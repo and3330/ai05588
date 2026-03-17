@@ -3,5 +3,8 @@ type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/ad-creatives/AdAngle1.tsx": () => import("../components/mockups/ad-creatives/AdAngle1.tsx"),
   "./components/mockups/ad-creatives/AdAngle2.tsx": () => import("../components/mockups/ad-creatives/AdAngle2.tsx"),
-  "./components/mockups/ad-creatives/AdAngle3.tsx": () => import("../components/mockups/ad-creatives/AdAngle3.tsx")
+  "./components/mockups/ad-creatives/AdAngle3.tsx": () => import("../components/mockups/ad-creatives/AdAngle3.tsx"),
+  "./components/mockups/ad-creatives/AdAngle4.tsx": () => import("../components/mockups/ad-creatives/AdAngle4.tsx"),
+  "./components/mockups/ad-creatives/AdAngle5.tsx": () => import("../components/mockups/ad-creatives/AdAngle5.tsx"),
+  "./components/mockups/ad-creatives/AdAngle6.tsx": () => import("../components/mockups/ad-creatives/AdAngle6.tsx")
 };
