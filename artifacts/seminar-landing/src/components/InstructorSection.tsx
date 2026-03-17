@@ -44,7 +44,7 @@ export function InstructorSection() {
                   <div className="p-2 rounded-lg bg-primary/10">
                     <Terminal className="w-5 h-5 text-primary" />
                   </div>
-                  <span className="text-foreground font-medium">10+ 年軟體開發經驗，轉型 AI 架構師</span>
+                  <span className="text-foreground font-medium">10+ 年連續創業者、資訊工程背景，轉型 AI 輔導顧問</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-primary/10">
