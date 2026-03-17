@@ -77,6 +77,13 @@ export function AILevelsSection() {
                 <span className="text-primary font-bold mt-0.5">2</span>
                 <span className="text-foreground">設計屬於自己的 AI 平台系統</span>
               </div>
+              <div className="flex items-center justify-center">
+                <ArrowDown className="w-5 h-5 text-primary/50" />
+              </div>
+              <div className="flex items-start gap-3 p-3 rounded-xl bg-gradient-to-r from-primary/20 to-accent/20 border border-primary/20">
+                <span className="text-primary font-bold mt-0.5">3</span>
+                <span className="text-foreground font-bold">讓 AI 教會 AI</span>
+              </div>
             </div>
             <p className="text-muted-foreground mt-5 leading-relaxed">
               從終點回推，用架構思維指揮 AI，打造完整、可運營的平台。
