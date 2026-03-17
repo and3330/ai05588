@@ -4,6 +4,7 @@ import { PainPointsSection } from "../components/PainPointsSection";
 import { AnalysisSection } from "../components/AnalysisSection";
 import { AILevelsSection } from "../components/AILevelsSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
+import { ToolsSection } from "../components/ToolsSection";
 import { SavingsSection } from "../components/SavingsSection";
 import { TargetAudienceSection } from "../components/TargetAudienceSection";
 import { InstructorSection } from "../components/InstructorSection";
@@ -24,6 +25,7 @@ export default function Home() {
         <AnalysisSection />
         <AILevelsSection />
         <CoursePreviewSection />
+        <ToolsSection />
         <SavingsSection />
         <TargetAudienceSection />
         <InstructorSection />
