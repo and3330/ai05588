@@ -11,8 +11,8 @@ export function Footer() {
           </div>
           
           <div className="flex gap-6">
-            <a href="#" className="text-muted-foreground hover:text-foreground transition-colors">服務條款</a>
-            <a href="#" className="text-muted-foreground hover:text-foreground transition-colors">隱私權政策</a>
+            <a href={`${import.meta.env.BASE_URL}terms`} className="text-muted-foreground hover:text-foreground transition-colors">服務條款</a>
+            <a href={`${import.meta.env.BASE_URL}privacy`} className="text-muted-foreground hover:text-foreground transition-colors">隱私權政策</a>
             <a href="#" className="text-muted-foreground hover:text-foreground transition-colors">聯絡我們</a>
           </div>
         </div>
