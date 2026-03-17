@@ -35,7 +35,8 @@ export function InstructorSection() {
               <div className="inline-block px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-sm font-semibold mb-4">
                 首席 AI 建站教練
               </div>
-              <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">Alex Chen</h2>
+              <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">Andy Cheng
+</h2>
               <p className="text-xl text-muted-foreground mb-8">
                 前資深全端工程師，現為 AI 無代碼技術推廣者。深信「未來的開發者就是會問問題的人」，致力於幫助非技術背景者跨越程式門檻。
               </p>
