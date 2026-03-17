@@ -5,6 +5,7 @@ import { AnalysisSection } from "../components/AnalysisSection";
 import { AILevelsSection } from "../components/AILevelsSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
 import { SavingsSection } from "../components/SavingsSection";
+import { TargetAudienceSection } from "../components/TargetAudienceSection";
 import { InstructorSection } from "../components/InstructorSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
 import { RegisterSection } from "../components/RegisterSection";
@@ -21,6 +22,7 @@ export default function Home() {
         <AILevelsSection />
         <CoursePreviewSection />
         <SavingsSection />
+        <TargetAudienceSection />
         <InstructorSection />
         <TestimonialsSection />
         <RegisterSection />
