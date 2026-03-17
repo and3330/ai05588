@@ -38,33 +38,33 @@
 }
 
 :root {
-  --background: 230 15% 10%;
-  --foreground: 210 40% 96%;
+  --background: 220 20% 97%;
+  --foreground: 230 25% 15%;
   
-  --card: 230 15% 14%;
-  --card-foreground: 210 40% 96%;
+  --card: 0 0% 100%;
+  --card-foreground: 230 25% 15%;
   
-  --popover: 230 15% 14%;
-  --popover-foreground: 210 40% 96%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 230 25% 15%;
   
-  --primary: 258 90% 66%;
-  --primary-foreground: 210 40% 98%;
+  --primary: 258 80% 58%;
+  --primary-foreground: 0 0% 100%;
   
-  --secondary: 230 15% 20%;
-  --secondary-foreground: 210 40% 96%;
+  --secondary: 220 15% 92%;
+  --secondary-foreground: 230 25% 20%;
   
-  --muted: 230 15% 18%;
-  --muted-foreground: 230 10% 60%;
+  --muted: 220 15% 94%;
+  --muted-foreground: 230 10% 45%;
   
-  --accent: 189 94% 43%;
-  --accent-foreground: 230 15% 10%;
+  --accent: 200 90% 45%;
+  --accent-foreground: 0 0% 100%;
   
   --destructive: 0 84% 60%;
-  --destructive-foreground: 210 40% 98%;
+  --destructive-foreground: 0 0% 100%;
 
-  --border: 230 15% 22%;
-  --input: 230 15% 20%;
-  --ring: 258 90% 66%;
+  --border: 220 15% 88%;
+  --input: 220 15% 90%;
+  --ring: 258 80% 58%;
 
   --radius: 1rem;
 }
@@ -94,6 +94,6 @@
   }
   
   .glass-panel {
-    @apply bg-white/5 backdrop-blur-lg border border-white/10 shadow-xl;
+    @apply bg-card/80 backdrop-blur-lg border border-border shadow-xl;
   }
 }

@@ -68,7 +68,7 @@ export function ToolsSection() {
               transition={{ delay: i * 0.05, duration: 0.4 }}
               className={`group bg-card border rounded-2xl p-6 text-center hover:-translate-y-2 transition-all duration-300 ${tool.secret ? "border-primary/50 hover:border-primary hover:shadow-[0_0_30px_-10px_rgba(139,92,246,0.4)]" : "border-border hover:border-primary/30 hover:shadow-[0_0_20px_-10px_rgba(139,92,246,0.2)]"}`}
             >
-              <div className="w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center bg-white/5 group-hover:bg-white/10 transition-colors">
+              <div className="w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center bg-muted group-hover:bg-primary/10 transition-colors">
                 {tool.secret ? (
                   <div className="relative">
                     <Lock className="w-8 h-8 text-primary animate-pulse" />

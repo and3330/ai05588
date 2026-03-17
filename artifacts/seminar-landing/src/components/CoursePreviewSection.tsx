@@ -56,7 +56,7 @@ export function CoursePreviewSection() {
               transition={{ delay: 0.1 * i, duration: 0.5 }}
               className="flex gap-6 p-8 rounded-2xl bg-card/50 border border-border hover:bg-card hover:border-primary/30 transition-all duration-300"
             >
-              <div className="shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center border border-white/5">
+              <div className="shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center border border-border">
                 <topic.icon className="w-8 h-8 text-primary" />
               </div>
               <div>

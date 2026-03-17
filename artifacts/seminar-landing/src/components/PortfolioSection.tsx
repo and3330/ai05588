@@ -133,8 +133,8 @@ export function PortfolioSection() {
               <div className={`relative w-full aspect-[16/10] bg-gradient-to-br ${project.color} flex items-center justify-center overflow-hidden`}>
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.05),transparent_60%)]" />
                 <project.icon className={`w-10 h-10 ${project.iconColor} opacity-40 group-hover:opacity-70 group-hover:scale-110 transition-all duration-300`} />
-                <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/30 backdrop-blur-sm">
-                  <span className="text-[10px] text-white/60">截圖待補</span>
+                <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-muted/80 backdrop-blur-sm">
+                  <span className="text-[10px] text-muted-foreground">截圖待補</span>
                 </div>
               </div>
 

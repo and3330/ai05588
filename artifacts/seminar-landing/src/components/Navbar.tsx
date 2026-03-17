@@ -41,7 +41,7 @@ export function Navbar() {
 
         <button 
           onClick={scrollToRegister}
-          className="px-5 py-2.5 rounded-full font-semibold text-sm bg-white/10 hover:bg-white/20 border border-white/10 text-white transition-all duration-200 hover:scale-105 active:scale-95"
+          className="px-5 py-2.5 rounded-full font-semibold text-sm bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm transition-all duration-200 hover:scale-105 active:scale-95"
         >
           免費報名
         </button>

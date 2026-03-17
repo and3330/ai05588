@@ -13,9 +13,9 @@ export function HeroSection() {
         <img 
           src={`${import.meta.env.BASE_URL}images/hero-bg.png`} 
           alt="Abstract Background" 
-          className="w-full h-full object-cover opacity-40 mix-blend-screen"
+          className="w-full h-full object-cover opacity-15"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/80 to-background" />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/90 to-background" />
       </div>
       <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8 text-center mt-10">
         <motion.div

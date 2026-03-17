@@ -21,7 +21,7 @@ export function InstructorSection() {
                 <img 
                   src={`${import.meta.env.BASE_URL}images/instructor.png`} 
                   alt="Instructor" 
-                  className="w-full h-auto rounded-2xl object-cover border border-white/10"
+                  className="w-full h-auto rounded-2xl object-cover border border-border shadow-sm"
                 />
               </div>
             </motion.div>
