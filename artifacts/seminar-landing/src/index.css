@@ -38,33 +38,32 @@
 }
 
 :root {
-  /* Enforce Dark Professional Tech Mode universally */
-  --background: 240 10% 4%;
-  --foreground: 210 40% 98%;
+  --background: 230 15% 10%;
+  --foreground: 210 40% 96%;
   
-  --card: 240 12% 8%;
-  --card-foreground: 210 40% 98%;
+  --card: 230 15% 14%;
+  --card-foreground: 210 40% 96%;
   
-  --popover: 240 12% 8%;
-  --popover-foreground: 210 40% 98%;
+  --popover: 230 15% 14%;
+  --popover-foreground: 210 40% 96%;
   
   --primary: 258 90% 66%;
   --primary-foreground: 210 40% 98%;
   
-  --secondary: 240 15% 15%;
-  --secondary-foreground: 210 40% 98%;
+  --secondary: 230 15% 20%;
+  --secondary-foreground: 210 40% 96%;
   
-  --muted: 240 15% 15%;
-  --muted-foreground: 240 10% 65%;
+  --muted: 230 15% 18%;
+  --muted-foreground: 230 10% 60%;
   
   --accent: 189 94% 43%;
-  --accent-foreground: 240 10% 4%;
+  --accent-foreground: 230 15% 10%;
   
   --destructive: 0 84% 60%;
   --destructive-foreground: 210 40% 98%;
 
-  --border: 240 15% 15%;
-  --input: 240 15% 15%;
+  --border: 230 15% 22%;
+  --input: 230 15% 20%;
   --ring: 258 90% 66%;
 
   --radius: 1rem;
