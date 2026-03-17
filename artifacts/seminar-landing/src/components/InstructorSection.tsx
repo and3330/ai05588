@@ -56,7 +56,7 @@ export function InstructorSection() {
                   <div className="p-2 rounded-lg bg-primary/10">
                     <Award className="w-5 h-5 text-primary" />
                   </div>
-                  <span className="text-foreground font-medium">知名企業內部 AI 轉型顧問</span>
+                  <span className="text-foreground font-medium">資深企業內部 AI 行銷轉型顧問</span>
                 </div>
               </div>
             </motion.div>
