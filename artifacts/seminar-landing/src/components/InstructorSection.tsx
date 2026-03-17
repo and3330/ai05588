@@ -50,7 +50,7 @@ export function InstructorSection() {
                   <div className="p-2 rounded-lg bg-primary/10">
                     <Star className="w-5 h-5 text-primary" />
                   </div>
-                  <span className="text-foreground font-medium">輔導超過 500 名非本科生成功上線產品</span>
+                  <span className="text-foreground font-medium">輔導超過數十位學員陪跑成功上線產品</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-primary/10">
