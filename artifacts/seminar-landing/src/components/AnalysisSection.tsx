@@ -9,10 +9,9 @@ function AnimatedCounter({ from, to, suffix = "", duration = 2 }: { from: number
   const rounded = useTransform(count, (latest) => Math.round(latest) + suffix);
 
   useEffect(() => {
-    if (isInView) {
-      const controls = animate(count, to, { duration, ease: "easeOut" });
-      return controls.stop;
-    }
+    if (!isInView) return;
+    const controls = animate(count, to, { duration, ease: "easeOut" });
+    return controls.stop;
   }, [isInView, count, to, duration]);
 
   return <motion.span ref={ref}>{rounded}</motion.span>;
