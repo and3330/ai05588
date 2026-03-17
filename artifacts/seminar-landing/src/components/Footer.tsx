@@ -18,7 +18,7 @@ export function Footer() {
         </div>
         
         <div className="mt-8 pt-8 border-t border-border/50 text-center md:text-left flex flex-col md:flex-row justify-between text-sm text-muted-foreground">
-          <p>© {new Date().getFullYear()} Vibe Code AI 學院. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} VibeCode 學院 版權所有</p>
           <p className="mt-2 md:mt-0">用 AI 賦能每一個創意</p>
         </div>
       </div>
