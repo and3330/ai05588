@@ -35,7 +35,7 @@ export function InstructorSection() {
               <div className="inline-block px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-sm font-semibold mb-4">你的AI教練</div>
               <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">Andy Cheng
 </h2>
-              <p className="text-xl text-muted-foreground mb-8">10年資深多產業行銷、教育顧問，連續創業12年創立與合夥15間品牌，現為 AI 專業轉型輔導顧問。成功整合3000名會員完整平台系統，打造超過8位數的收入，「未來的生意落在發會問問題的人」，致力於幫助非技術背景者創造自己的未來。</p>
+              <p className="text-xl text-muted-foreground mb-8">10年資深多產業行銷、教育顧問，連續創業12年創立與合夥15間品牌，現為 AI 專業轉型輔導顧問。成功整合千名會員完整平台系統，打造超過8位數的收入，「未來的生意落在發會問問題的人」，致力於幫助非技術背景者創造自己的未來。</p>
               
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
