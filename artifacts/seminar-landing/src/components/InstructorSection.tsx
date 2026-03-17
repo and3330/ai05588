@@ -32,9 +32,7 @@ export function InstructorSection() {
               viewport={{ once: true }}
               className="md:col-span-7"
             >
-              <div className="inline-block px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-sm font-semibold mb-4">
-                首席 AI 建站教練
-              </div>
+              <div className="inline-block px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-sm font-semibold mb-4">你的AI教練</div>
               <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">Andy Cheng
 </h2>
               <p className="text-xl text-muted-foreground mb-8">10年資深多產業行銷顧問，連續創業12年用有15間品牌，現為 AI 無代碼技術推廣者。成功整合3000名會員完整平台系統，打造超過8位數的收入，「未來的生意落在發會問問題的人」，致力於幫助非技術背景者創造自己的未來。</p>
