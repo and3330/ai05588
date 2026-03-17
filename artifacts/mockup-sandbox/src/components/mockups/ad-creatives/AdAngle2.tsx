@@ -6,157 +6,154 @@ export const AdAngle2: React.FC = () => {
       <style>
         {`
           @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
-          
-          body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            font-family: 'Noto Sans TC', sans-serif;
-            background-color: #1e1b4b;
-          }
-          
-          * {
-            box-sizing: border-box;
-          }
+          body, html { margin: 0; padding: 0; overflow: hidden; font-family: 'Noto Sans TC', sans-serif; }
+          * { box-sizing: border-box; }
         `}
       </style>
       <div 
-        className="w-full min-h-screen flex flex-col items-center justify-between relative overflow-hidden"
         style={{ 
+          width: 1080,
+          height: 1080,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          position: 'relative',
+          overflow: 'hidden',
           backgroundColor: '#1e1b4b',
-          padding: '8vw',
+          padding: 86,
+          fontFamily: "'Noto Sans TC', sans-serif",
         }}
       >
-        {/* Solid Color Blocks for clean tech look */}
         <div 
-          className="absolute top-0 right-0 z-0"
           style={{
-            width: '60vw',
-            height: '60vw',
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            width: 648,
+            height: 648,
             backgroundColor: '#7c3aed',
             borderRadius: '50%',
-            transform: 'translate(20vw, -20vw)',
-            opacity: '0.9'
+            transform: 'translate(216px, -216px)',
+            opacity: 0.9,
+            zIndex: 0,
           }}
         />
         <div 
-          className="absolute bottom-0 left-0 z-0"
           style={{
-            width: '40vw',
-            height: '40vw',
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            width: 432,
+            height: 432,
             backgroundColor: '#0ea5e9',
             borderRadius: '50%',
-            transform: 'translate(-15vw, 15vw)',
-            opacity: '0.2'
+            transform: 'translate(-162px, 162px)',
+            opacity: 0.2,
+            zIndex: 0,
           }}
         />
 
-        {/* Header Section */}
-        <div className="w-full flex flex-col items-start z-10" style={{ marginTop: '2vh' }}>
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', zIndex: 10, marginTop: 20 }}>
           <h1 
-            className="font-black text-white leading-tight"
-            style={{ fontSize: '11vw' }}
+            style={{ fontSize: 119, fontWeight: 900, color: 'white', lineHeight: 1.1, margin: 0 }}
           >
             30 分鐘，<br/>
             AI 幫你建好網站
           </h1>
           <p 
-            className="font-bold text-white/90"
-            style={{ fontSize: '5.5vw', marginTop: '3vh', backgroundColor: '#7c3aed', padding: '1vw 3vw', borderRadius: '1vw' }}
+            style={{ fontSize: 59, fontWeight: 700, color: 'rgba(255,255,255,0.9)', marginTop: 30, backgroundColor: '#7c3aed', padding: '11px 32px', borderRadius: 11, margin: 0, marginTop: 30 }}
           >
             不用寫任何一行程式碼
           </p>
         </div>
 
-        {/* Visual Element: Laptop Mockup */}
-        <div className="w-full flex items-center justify-center z-10 relative" style={{ margin: '6vh 0' }}>
-          {/* Laptop Screen */}
+        <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, position: 'relative', margin: '50px 0' }}>
           <div 
-            className="relative flex flex-col items-center justify-start"
             style={{
-              width: '80vw',
-              height: '50vw',
+              position: 'relative',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'flex-start',
+              width: 864,
+              height: 540,
               backgroundColor: '#ffffff',
-              border: '2vw solid #0f172a',
-              borderRadius: '3vw 3vw 0 0',
+              border: '22px solid #0f172a',
+              borderRadius: '32px 32px 0 0',
               borderBottom: 'none',
               overflow: 'hidden',
-              boxShadow: '0 2vw 5vw rgba(0,0,0,0.5)',
+              boxShadow: '0 22px 54px rgba(0,0,0,0.5)',
             }}
           >
-            {/* Window controls */}
             <div 
-              className="w-full flex items-center justify-start bg-slate-900"
-              style={{ padding: '1.5vw 2.5vw', height: '5vw' }}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', backgroundColor: '#0f172a', padding: '16px 27px', height: 54 }}
             >
-              <div className="rounded-full bg-slate-500" style={{ width: '1.5vw', height: '1.5vw', marginRight: '1vw' }}></div>
-              <div className="rounded-full bg-slate-500" style={{ width: '1.5vw', height: '1.5vw', marginRight: '1vw' }}></div>
-              <div className="rounded-full bg-slate-500" style={{ width: '1.5vw', height: '1.5vw' }}></div>
+              <div style={{ width: 16, height: 16, borderRadius: '50%', backgroundColor: '#64748b', marginRight: 11 }}></div>
+              <div style={{ width: 16, height: 16, borderRadius: '50%', backgroundColor: '#64748b', marginRight: 11 }}></div>
+              <div style={{ width: 16, height: 16, borderRadius: '50%', backgroundColor: '#64748b' }}></div>
             </div>
             
-            {/* Website Content Mockup */}
-            <div className="flex-1 w-full flex flex-col" style={{ backgroundColor: '#f8fafc' }}>
-              {/* Fake Website Header */}
-              <div className="w-full flex items-center justify-between bg-white border-b border-slate-200" style={{ padding: '2vw 3vw' }}>
-                <div className="bg-slate-800 rounded-sm" style={{ width: '10vw', height: '2vw' }}></div>
-                <div className="flex" style={{ gap: '2vw' }}>
-                  <div className="bg-slate-200 rounded-sm" style={{ width: '5vw', height: '1.5vw' }}></div>
-                  <div className="bg-slate-200 rounded-sm" style={{ width: '5vw', height: '1.5vw' }}></div>
-                  <div className="bg-slate-200 rounded-sm" style={{ width: '5vw', height: '1.5vw' }}></div>
+            <div style={{ flex: 1, width: '100%', display: 'flex', flexDirection: 'column', backgroundColor: '#f8fafc' }}>
+              <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'white', borderBottom: '1px solid #e2e8f0', padding: '22px 32px' }}>
+                <div style={{ width: 108, height: 22, backgroundColor: '#1e293b', borderRadius: 2 }}></div>
+                <div style={{ display: 'flex', gap: 22 }}>
+                  <div style={{ width: 54, height: 16, backgroundColor: '#e2e8f0', borderRadius: 2 }}></div>
+                  <div style={{ width: 54, height: 16, backgroundColor: '#e2e8f0', borderRadius: 2 }}></div>
+                  <div style={{ width: 54, height: 16, backgroundColor: '#e2e8f0', borderRadius: 2 }}></div>
                 </div>
               </div>
               
-              {/* Fake Website Body */}
-              <div className="flex-1 flex flex-col items-center justify-center w-full relative" style={{ padding: '3vw' }}>
-                {/* Hero section inside mockup */}
-                <div className="bg-indigo-50 rounded-lg w-full h-full flex flex-col items-center justify-center" style={{ border: '0.2vw solid #e2e8f0' }}>
-                  <div className="bg-slate-800 rounded" style={{ width: '35vw', height: '4vw', marginBottom: '2vw' }}></div>
-                  <div className="bg-slate-300 rounded" style={{ width: '25vw', height: '1.5vw', marginBottom: '1vw' }}></div>
-                  <div className="bg-slate-300 rounded" style={{ width: '20vw', height: '1.5vw', marginBottom: '4vw' }}></div>
-                  <div className="bg-cyan-500 rounded" style={{ width: '12vw', height: '4vw' }}></div>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '100%', position: 'relative', padding: 32 }}>
+                <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: '#eef2ff', borderRadius: 8, border: '2px solid #e2e8f0' }}>
+                  <div style={{ width: 378, height: 43, backgroundColor: '#1e293b', borderRadius: 4, marginBottom: 22 }}></div>
+                  <div style={{ width: 270, height: 16, backgroundColor: '#cbd5e1', borderRadius: 4, marginBottom: 11 }}></div>
+                  <div style={{ width: 216, height: 16, backgroundColor: '#cbd5e1', borderRadius: 4, marginBottom: 43 }}></div>
+                  <div style={{ width: 130, height: 43, backgroundColor: '#06b6d4', borderRadius: 4 }}></div>
                 </div>
               </div>
             </div>
           </div>
           
-          {/* Laptop Base */}
           <div 
-            className="absolute bottom-0 bg-slate-400 z-20"
             style={{
-              width: '90vw',
-              height: '2vw',
-              borderRadius: '0 0 1.5vw 1.5vw',
-              borderBottom: '0.5vw solid #64748b',
-              transform: 'translateY(1.8vw)',
-              boxShadow: '0 2vw 4vw rgba(0,0,0,0.6)',
+              position: 'absolute',
+              bottom: 0,
+              width: 972,
+              height: 22,
+              backgroundColor: '#94a3b8',
+              borderRadius: '0 0 16px 16px',
+              borderBottom: '5px solid #64748b',
+              transform: 'translateY(19px)',
+              boxShadow: '0 22px 43px rgba(0,0,0,0.6)',
+              zIndex: 20,
             }}
           >
-            {/* Trackpad notch */}
-            <div className="absolute top-0 left-1/2 bg-slate-500" style={{ width: '10vw', height: '0.5vw', transform: 'translateX(-50%)', borderRadius: '0 0 0.5vw 0.5vw' }}></div>
+            <div style={{ position: 'absolute', top: 0, left: '50%', width: 108, height: 5, backgroundColor: '#64748b', transform: 'translateX(-50%)', borderRadius: '0 0 5px 5px' }}></div>
           </div>
         </div>
 
-        {/* Footer Section */}
-        <div className="w-full flex flex-col items-center justify-end z-10" style={{ marginTop: 'auto' }}>
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', zIndex: 10, marginTop: 'auto' }}>
           <button 
-            className="w-full font-black text-white shadow-2xl"
             style={{ 
+              width: '100%',
               backgroundColor: '#0ea5e9',
-              fontSize: '6vw',
-              padding: '4.5vw',
-              borderRadius: '2vw',
-              marginBottom: '3vh',
-              letterSpacing: '0.2vw'
+              fontSize: 65,
+              padding: 49,
+              borderRadius: 22,
+              marginBottom: 30,
+              letterSpacing: 2,
+              fontWeight: 900,
+              color: 'white',
+              border: 'none',
+              boxShadow: '0 10px 30px rgba(14,165,233,0.3)',
             }}
           >
             立即報名 →
           </button>
           
           <div 
-            className="font-bold text-white/60 tracking-widest uppercase"
-            style={{ fontSize: '3.5vw' }}
+            style={{ fontSize: 38, fontWeight: 700, color: 'rgba(255,255,255,0.6)', letterSpacing: 3 }}
           >
             Nocoding AI 大學
           </div>

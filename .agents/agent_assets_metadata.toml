@@ -1,0 +1,38 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "UftQeh2RuoxYCbCfhAZqL"
+uri = "file://exports/Ad1-痛點.png"
+type = "image"
+title = "Angle 1 — 痛點：花太多錢請人做網站"
+
+[[outputs]]
+id = "NmArJUIbEar5sSDPpD9-D"
+uri = "file://exports/Ad2-成果.png"
+type = "image"
+title = "Angle 2 — 成果：30 分鐘 AI 建好網站"
+
+[[outputs]]
+id = "5hhx5Gy_-mCjyM12dYmU1"
+uri = "file://exports/Ad3-身份.png"
+type = "image"
+title = "Angle 3 — 身份：不會寫程式也能創業"
+
+[[outputs]]
+id = "w0Fe92rowVQ9S1uzzywH7"
+uri = "file://exports/Ad4-AI生態系.png"
+type = "image"
+title = "Angle 4 — AI 生態系：一人打造大平台"
+
+[[outputs]]
+id = "qaZdBdgm8c471_4wBEDgV"
+uri = "file://exports/Ad5-緊迫感.png"
+type = "image"
+title = "Angle 5 — 緊迫感：學不會 AI 就被淘汰"
+
+[[outputs]]
+id = "nCrWmfaZafijQEBJa4Fgp"
+uri = "file://exports/Ad6-創業家.png"
+type = "image"
+title = "Angle 6 — 創業家：人人都是創業家"
