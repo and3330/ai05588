@@ -4,7 +4,7 @@ import { BookOpen, MonitorPlay, Bot, Trophy } from "lucide-react";
 const topics = [
   {
     icon: BookOpen,
-    title: "Vibe Code 核心心法",
+    title: "AI 無代碼核心心法",
     desc: "拋棄傳統語法學習，教你如何用「人話」精準指揮 AI 產出高品質程式碼。"
   },
   {

@@ -52,7 +52,7 @@ export function AnalysisSection() {
                   <CheckCircle2 className="w-5 h-5 text-accent" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-foreground text-lg">AI Vibe Code 模式</h4>
+                  <h4 className="font-bold text-foreground text-lg">AI 無代碼模式</h4>
                   <p className="text-muted-foreground mt-1">自然語言即代碼，數小時即可上線，AI 自動化重構與維護，成本極低。</p>
                 </div>
               </div>

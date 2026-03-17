@@ -7,7 +7,7 @@ export function Footer() {
         <div className="flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
-            <span className="text-xl font-black tracking-tight text-foreground">Vibe<span className="text-primary">Code</span> 學院</span>
+            <span className="text-xl font-black tracking-tight text-foreground">Nocoding <span className="text-primary">AI</span> 大學</span>
           </div>
           
           <div className="flex gap-6">
@@ -18,7 +18,7 @@ export function Footer() {
         </div>
         
         <div className="mt-8 pt-8 border-t border-border/50 text-center md:text-left flex flex-col md:flex-row justify-between text-sm text-muted-foreground">
-          <p>© {new Date().getFullYear()} VibeCode 學院 版權所有</p>
+          <p>© {new Date().getFullYear()} Nocoding AI 大學 版權所有</p>
           <p className="mt-2 md:mt-0">用 AI 賦能每一個創意</p>
         </div>
       </div>

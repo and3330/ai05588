@@ -6,7 +6,7 @@ const testimonials = [
     name: "陳先生",
     role: "新創公司創辦人",
     image: `images/avatar-1.png`,
-    quote: "以前花了好幾十萬請人做網站，溝通成本極高。現在用 Vibe Code 方法，我自己一個週末就搞定了完整的預約系統！"
+    quote: "以前花了好幾十萬請人做網站，溝通成本極高。現在用 Nocoding AI 的方法，我自己一個週末就搞定了完整的預約系統！"
   },
   {
     name: "林小姐",

@@ -30,7 +30,7 @@ export function Navbar() {
           <div className="p-2 rounded-lg bg-gradient-to-br from-primary to-accent">
             <Sparkles className="w-5 h-5 text-white" />
           </div>
-          <span className="text-xl font-black tracking-tight">Vibe<span className="text-primary">Code</span> 學院</span>
+          <span className="text-xl font-black tracking-tight">Nocoding <span className="text-primary">AI</span> 大學</span>
         </div>
         
         <nav className="hidden md:flex items-center gap-8">
