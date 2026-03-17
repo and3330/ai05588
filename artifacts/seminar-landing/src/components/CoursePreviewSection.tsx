@@ -14,8 +14,8 @@ const topics = [
   },
   {
     icon: Bot,
-    title: "打造你的專屬 AI Agent",
-    desc: "讓 AI 成為你不疲倦的高級工程師，自動完成除錯、重構與部署流程。"
+    title: "告別複雜串接，擁有完整 AI 系統",
+    desc: "大家都在用 n8n、Make 串來串去搞得頭昏眼花？我們直接給你一套完整的可視覺化 AI 系統，不用再煩惱代碼，專注在你的業務上。"
   },
   {
     icon: Trophy,
