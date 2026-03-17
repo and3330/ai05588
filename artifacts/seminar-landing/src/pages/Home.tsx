@@ -13,6 +13,7 @@ import { TestimonialsSection } from "../components/TestimonialsSection";
 import { TakeawaysSection } from "../components/TakeawaysSection";
 import { HowToStartSection } from "../components/HowToStartSection";
 import { RegisterSection } from "../components/RegisterSection";
+import { FAQSection } from "../components/FAQSection";
 import { Footer } from "../components/Footer";
 
 export default function Home() {
@@ -26,7 +27,6 @@ export default function Home() {
         <AILevelsSection />
         <CoursePreviewSection />
         <ToolsSection />
-        <CurriculumSection />
         <SavingsSection />
         <InstructorSection />
         <PortfolioSection />
@@ -34,6 +34,8 @@ export default function Home() {
         <TakeawaysSection />
         <HowToStartSection />
         <RegisterSection />
+        <CurriculumSection />
+        <FAQSection />
       </main>
       <Footer />
     </div>
