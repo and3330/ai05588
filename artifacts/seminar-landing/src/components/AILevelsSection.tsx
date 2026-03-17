@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { MessageSquare, Layers, Globe, Briefcase, ArrowDown, ArrowRight } from "lucide-react";
+import { MessageSquare, Layers, ArrowDown, ArrowRight } from "lucide-react";
 
 export function AILevelsSection() {
   return (
@@ -84,39 +84,6 @@ export function AILevelsSection() {
           </motion.div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-50px" }}
-            transition={{ duration: 0.5 }}
-            className="bg-card border border-border rounded-2xl p-8 hover:border-primary/50 hover:shadow-[0_0_30px_-15px_rgba(139,92,246,0.3)] transition-all duration-300 group"
-          >
-            <div className="w-14 h-14 rounded-xl bg-accent/10 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-accent/20 transition-all duration-300">
-              <Globe className="w-7 h-7 text-accent" />
-            </div>
-            <h3 className="text-xl font-bold text-foreground mb-3">人人創建 AI 大平台的時代</h3>
-            <p className="text-muted-foreground leading-relaxed">
-              未來不再是少數工程師的專利。每個人都能用 AI 打造屬於自己的平台、建立自己的數位資產，開啟全新的商業模式。
-            </p>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-50px" }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="bg-card border border-border rounded-2xl p-8 hover:border-primary/50 hover:shadow-[0_0_30px_-15px_rgba(139,92,246,0.3)] transition-all duration-300 group"
-          >
-            <div className="w-14 h-14 rounded-xl bg-accent/10 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-accent/20 transition-all duration-300">
-              <Briefcase className="w-7 h-7 text-accent" />
-            </div>
-            <h3 className="text-xl font-bold text-foreground mb-3">掌握 AI，讓企業更想留住你</h3>
-            <p className="text-muted-foreground leading-relaxed">
-              會用 AI 建系統的人才，是每間企業爭相搶留的核心戰力。掌握這項技能，讓你的職場價值翻倍成長。
-            </p>
-          </motion.div>
-        </div>
       </div>
     </section>
   );
