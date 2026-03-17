@@ -32,9 +32,9 @@ export default function Home() {
         <PortfolioSection />
         <TestimonialsSection />
         <TakeawaysSection />
-        <HowToStartSection />
-        <RegisterSection />
         <CurriculumSection />
+        <RegisterSection />
+        <HowToStartSection />
         <FAQSection />
       </main>
       <Footer />
