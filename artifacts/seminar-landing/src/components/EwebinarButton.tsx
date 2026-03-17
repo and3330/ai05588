@@ -1,13 +1,16 @@
 import { useEffect, useRef } from "react";
 
 let widgetCounter = 0;
+let scriptLoaded = false;
+let scriptLoading = false;
+const pendingInits: Array<() => void> = [];
 
 const EWEBINAR_CONFIG = {
   isReview: false,
-  mode: "public" as const,
+  mode: "public",
   openInPopup: false,
-  for: "Registration" as const,
-  type: "Button" as const,
+  for: "Registration",
+  type: "Button",
   source: "\u53f0\u7063",
   url: "https://ictaorg.ewebinar.com/webinar/ai-23759",
   shortUrl: "https://ictaorg.ewebinar.com/webinar/23759",
@@ -47,6 +50,44 @@ const EWEBINAR_CONFIG = {
   },
 };
 
+function loadScript(callback: () => void) {
+  if (scriptLoaded) {
+    callback();
+    return;
+  }
+
+  pendingInits.push(callback);
+
+  if (scriptLoading) return;
+  scriptLoading = true;
+
+  const w = window as any;
+  w.eWidget = "_ew";
+  w._ew = w._ew || function (...args: any[]) {
+    (w._ew.q = w._ew.q || []).push(args);
+  };
+
+  const js = document.createElement("script");
+  js.src = "https://app.ewebinar.com/widget.js";
+  js.async = true;
+  js.onload = () => {
+    scriptLoaded = true;
+    pendingInits.forEach((fn) => fn());
+    pendingInits.length = 0;
+  };
+  document.head.appendChild(js);
+}
+
+function callEw(widgetId: string) {
+  const w = window as any;
+  if (typeof w._ew === "function") {
+    try {
+      w._ew("init", { ...EWEBINAR_CONFIG, root: widgetId });
+      if (typeof w.ewInit === "function") w.ewInit();
+    } catch (_) {}
+  }
+}
+
 interface EwebinarButtonProps {
   className?: string;
   children?: React.ReactNode;
@@ -57,33 +98,9 @@ export function EwebinarButton({ className, children }: EwebinarButtonProps) {
   const widgetId = idRef.current;
 
   useEffect(() => {
-    function initWidget() {
-      const w = window as any;
-      if (w._ew) {
-        w._ew("init", { ...EWEBINAR_CONFIG, root: widgetId });
-        if (w.ewInit) w.ewInit();
-      }
-    }
-
-    if (document.getElementById("_ew_script")) {
-      const checkReady = setInterval(() => {
-        if ((window as any)._ew) {
-          clearInterval(checkReady);
-          initWidget();
-        }
-      }, 200);
-      return () => clearInterval(checkReady);
-    }
-
-    (window as any)._ew = (window as any)._ew || function (...args: any[]) {
-      ((window as any)._ew.q = (window as any)._ew.q || []).push(args);
-    };
-
-    const js = document.createElement("script");
-    js.id = "_ew_script";
-    js.src = "https://app.ewebinar.com/widget.js";
-    js.onload = () => initWidget();
-    document.head.appendChild(js);
+    loadScript(() => {
+      setTimeout(() => callEw(widgetId), 300);
+    });
   }, [widgetId]);
 
   if (children) {
