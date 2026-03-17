@@ -31,11 +31,9 @@ export function RegisterSection() {
             </p>
             
             <a 
-              href="#register"
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById("register")?.scrollIntoView({ behavior: "smooth" });
-              }}
+              href="https://www.example.com/register"
+              target="_blank"
+              rel="noopener noreferrer"
               className="w-full mt-4 group relative inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 overflow-hidden hover:-translate-y-1"
             >
               保留我的免費名額
