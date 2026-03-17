@@ -2,6 +2,7 @@ import { Navbar } from "../components/Navbar";
 import { HeroSection } from "../components/HeroSection";
 import { PainPointsSection } from "../components/PainPointsSection";
 import { AnalysisSection } from "../components/AnalysisSection";
+import { AILevelsSection } from "../components/AILevelsSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
 import { InstructorSection } from "../components/InstructorSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
@@ -16,6 +17,7 @@ export default function Home() {
         <HeroSection />
         <PainPointsSection />
         <AnalysisSection />
+        <AILevelsSection />
         <CoursePreviewSection />
         <InstructorSection />
         <TestimonialsSection />
