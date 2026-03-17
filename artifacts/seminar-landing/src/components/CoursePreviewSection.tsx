@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { BookOpen, MonitorPlay, Bot, Trophy } from "lucide-react";
+import { BookOpen, MonitorPlay, Bot, Trophy, Headphones } from "lucide-react";
 
 const topics = [
   {
@@ -16,6 +16,11 @@ const topics = [
     icon: Bot,
     title: "告別複雜串接，擁有完整 AI 系統",
     desc: "大家都在用 n8n、Make 串來串去搞得頭昏眼花？我們直接給你一套完整的可視覺化 AI 系統，不用再煩惱代碼，專注在你的業務上。"
+  },
+  {
+    icon: Headphones,
+    title: "AI 客服系統",
+    desc: "打造 24 小時不間斷的智慧客服，自動回覆客戶問題、處理訂單查詢，讓你的服務永不打烊。"
   },
   {
     icon: Trophy,

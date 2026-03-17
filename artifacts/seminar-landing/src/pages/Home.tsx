@@ -1,12 +1,11 @@
 import { Navbar } from "../components/Navbar";
 import { HeroSection } from "../components/HeroSection";
+import { TargetAudienceSection } from "../components/TargetAudienceSection";
 import { PainPointsSection } from "../components/PainPointsSection";
-import { AnalysisSection } from "../components/AnalysisSection";
 import { AILevelsSection } from "../components/AILevelsSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
 import { ToolsSection } from "../components/ToolsSection";
 import { SavingsSection } from "../components/SavingsSection";
-import { TargetAudienceSection } from "../components/TargetAudienceSection";
 import { InstructorSection } from "../components/InstructorSection";
 import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
@@ -21,13 +20,12 @@ export default function Home() {
       <Navbar />
       <main>
         <HeroSection />
+        <TargetAudienceSection />
         <PainPointsSection />
-        <AnalysisSection />
         <AILevelsSection />
         <CoursePreviewSection />
         <ToolsSection />
         <SavingsSection />
-        <TargetAudienceSection />
         <InstructorSection />
         <PortfolioSection />
         <TestimonialsSection />
