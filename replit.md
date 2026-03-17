@@ -91,6 +91,19 @@ Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used b
 
 Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
 
+### `artifacts/seminar-landing` (`@workspace/seminar-landing`)
+
+React + Vite landing page for the AI no-code website building seminar (Vibe Code). Frontend-only, no backend API calls.
+
+- All content in Traditional Chinese (繁體中文)
+- Dark professional theme with gradients and animations
+- Sections: Hero, Pain Points, Analysis/Value, Course Preview, Instructor, Testimonials, Registration CTA, Footer
+- Uses framer-motion for scroll-triggered animations and animated counters
+- Responsive design (mobile + desktop)
+- CTA buttons scroll to the registration section (#register)
+- Generated images in `public/images/` (hero-bg, ai-concept, instructor, avatars)
+- Preview path: `/` (root)
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

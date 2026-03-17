@@ -1,0 +1,26 @@
+packages:
+  "framer-motion": "Scroll animations and page transitions"
+
+images:
+  - path: "artifacts/seminar-landing/public/images/hero-bg.png"
+    description: "Abstract dark mode tech gradient background with deep purple and cyan glowing waves, cinematic lighting"
+    aspect_ratio: "16:9"
+  - path: "artifacts/seminar-landing/public/images/ai-concept.png"
+    description: "Abstract 3D glowing nodes connecting to form a website wireframe, dark blue background, futuristic tech style"
+    aspect_ratio: "16:9"
+  - path: "artifacts/seminar-landing/public/images/instructor.png"
+    description: "Professional silhouette portrait of a tech instructor against a dark tech gradient background with glowing edge lighting"
+    aspect_ratio: "1:1"
+  - path: "artifacts/seminar-landing/public/images/avatar-1.png"
+    description: "Abstract minimalist 3D geometric shape avatar in purple and cyan tones"
+    aspect_ratio: "1:1"
+  - path: "artifacts/seminar-landing/public/images/avatar-2.png"
+    description: "Abstract minimalist 3D geometric shape avatar in blue and pink tones"
+    aspect_ratio: "1:1"
+  - path: "artifacts/seminar-landing/public/images/avatar-3.png"
+    description: "Abstract minimalist 3D geometric shape avatar in teal and indigo tones"
+    aspect_ratio: "1:1"
+
+notes:
+  - This is a frontend-only landing page for marketing purposes.
+  - Form submission simulates a network request and displays a success toast.

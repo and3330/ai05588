@@ -1,0 +1,27 @@
+import { Navbar } from "../components/Navbar";
+import { HeroSection } from "../components/HeroSection";
+import { PainPointsSection } from "../components/PainPointsSection";
+import { AnalysisSection } from "../components/AnalysisSection";
+import { CoursePreviewSection } from "../components/CoursePreviewSection";
+import { InstructorSection } from "../components/InstructorSection";
+import { TestimonialsSection } from "../components/TestimonialsSection";
+import { RegisterSection } from "../components/RegisterSection";
+import { Footer } from "../components/Footer";
+
+export default function Home() {
+  return (
+    <div className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground">
+      <Navbar />
+      <main>
+        <HeroSection />
+        <PainPointsSection />
+        <AnalysisSection />
+        <CoursePreviewSection />
+        <InstructorSection />
+        <TestimonialsSection />
+        <RegisterSection />
+      </main>
+      <Footer />
+    </div>
+  );
+}

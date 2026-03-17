@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "AI 無代碼建站說明會"
+version = "1.0.0"
+id = "artifacts/seminar-landing"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 24946
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/seminar-landing run dev"
+
+[services.env]
+PORT = "24946"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/seminar-landing", "run", "build"]
+publicDir = "artifacts/seminar-landing/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"

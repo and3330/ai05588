@@ -1,0 +1,70 @@
+import { motion } from "framer-motion";
+import { Quote } from "lucide-react";
+
+const testimonials = [
+  {
+    name: "陳先生",
+    role: "新創公司創辦人",
+    image: `images/avatar-1.png`,
+    quote: "以前花了好幾十萬請人做網站，溝通成本極高。現在用 Vibe Code 方法，我自己一個週末就搞定了完整的預約系統！"
+  },
+  {
+    name: "林小姐",
+    role: "自由工作者",
+    image: `images/avatar-2.png`,
+    quote: "完全沒有工程背景的我，透過 AI Agent 的協助，居然能做出這麼專業的網站，連客戶都不敢相信這是我自己做的。"
+  },
+  {
+    name: "張總監",
+    role: "行銷代理商",
+    image: `images/avatar-3.png`,
+    quote: "開發效率真的提升太多了！現在我們可以幫客戶更快速地上線活動網頁，成本大幅降低，利潤空間也變大了。"
+  }
+];
+
+export function TestimonialsSection() {
+  return (
+    <section id="testimonials" className="py-24 bg-background relative">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          className="text-center mb-16"
+        >
+          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">學員怎麼說？</h2>
+          <div className="w-24 h-1.5 bg-primary mx-auto rounded-full" />
+        </motion.div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+          {testimonials.map((testi, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-50px" }}
+              transition={{ delay: i * 0.15 }}
+              className="bg-card border border-border rounded-3xl p-8 relative hover:-translate-y-2 transition-transform duration-300"
+            >
+              <Quote className="absolute top-6 right-6 w-10 h-10 text-primary/10" />
+              <div className="flex items-center gap-4 mb-6">
+                <img 
+                  src={`${import.meta.env.BASE_URL}${testi.image}`} 
+                  alt={testi.name} 
+                  className="w-16 h-16 rounded-full border-2 border-primary/20 object-cover"
+                />
+                <div>
+                  <h4 className="text-lg font-bold text-foreground">{testi.name}</h4>
+                  <p className="text-sm text-muted-foreground">{testi.role}</p>
+                </div>
+              </div>
+              <p className="text-muted-foreground leading-relaxed">
+                "{testi.quote}"
+              </p>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
