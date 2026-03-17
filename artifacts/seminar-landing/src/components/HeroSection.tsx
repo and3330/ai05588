@@ -1,14 +1,10 @@
 import { motion } from "framer-motion";
 import { ArrowRight, Code, Sparkles, Zap } from "lucide-react";
+import { EwebinarButton } from "./EwebinarButton";
 
 export function HeroSection() {
-  const scrollToRegister = () => {
-    document.getElementById("register")?.scrollIntoView({ behavior: "smooth" });
-  };
-
   return (
     <section className="relative min-h-[95vh] flex items-center justify-center overflow-hidden pt-20">
-      {/* Background Image & Overlay */}
       <div className="absolute inset-0 z-0">
         <img 
           src={`${import.meta.env.BASE_URL}images/hero-bg.png`} 
@@ -39,16 +35,12 @@ export function HeroSection() {
           </p>
           
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <button 
-              onClick={scrollToRegister}
-              className="group relative px-8 py-4 w-full sm:w-auto rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-[0_0_40px_-10px_rgba(139,92,246,0.6)] hover:shadow-[0_0_60px_-15px_rgba(139,92,246,0.8)] transition-all duration-300 hover:-translate-y-1 overflow-hidden"
-            >
-              <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
-              <span className="relative flex items-center justify-center gap-2">
+            <EwebinarButton className="w-full sm:w-auto">
+              <span className="group relative px-8 py-4 w-full sm:w-auto rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-[0_0_40px_-10px_rgba(139,92,246,0.6)] hover:shadow-[0_0_60px_-15px_rgba(139,92,246,0.8)] transition-all duration-300 hover:-translate-y-1 overflow-hidden inline-flex items-center justify-center gap-2 cursor-pointer">
                 立即報名免費說明會
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </span>
-            </button>
+            </EwebinarButton>
             <a 
               href="#preview"
               className="px-8 py-4 w-full sm:w-auto rounded-xl font-medium text-foreground bg-card border border-border hover:bg-muted transition-colors duration-200 inline-flex items-center justify-center"

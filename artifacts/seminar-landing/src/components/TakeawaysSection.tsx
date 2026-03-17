@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { Lightbulb, MousePointerClick, Globe, Blocks, CheckCircle2 } from "lucide-react";
+import { EwebinarButton } from "./EwebinarButton";
 
 const takeaways = [
   {
@@ -29,10 +30,6 @@ const takeaways = [
 ];
 
 export function TakeawaysSection() {
-  const scrollToRegister = () => {
-    document.getElementById("register")?.scrollIntoView({ behavior: "smooth" });
-  };
-
   return (
     <section className="py-24 bg-background relative overflow-hidden">
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary/8 rounded-full blur-[150px] pointer-events-none" />
@@ -94,16 +91,12 @@ export function TakeawaysSection() {
           viewport={{ once: true }}
           className="text-center mt-14"
         >
-          <button
-            onClick={scrollToRegister}
-            className="group relative px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 hover:-translate-y-1 overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
-            <span className="relative flex items-center justify-center gap-2">
+          <EwebinarButton>
+            <span className="group relative px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 hover:-translate-y-1 overflow-hidden inline-flex items-center justify-center gap-2 cursor-pointer">
               我要報名免費說明會
               <CheckCircle2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
             </span>
-          </button>
+          </EwebinarButton>
         </motion.div>
       </div>
     </section>

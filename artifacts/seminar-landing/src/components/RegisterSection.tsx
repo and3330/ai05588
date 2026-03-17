@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { ArrowRight, Clock, ShieldCheck, ShoppingCart } from "lucide-react";
+import { EwebinarButton } from "./EwebinarButton";
 
 export function RegisterSection() {
   return (
@@ -31,15 +32,12 @@ export function RegisterSection() {
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <a 
-                href="https://www.example.com/register"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group relative inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 overflow-hidden hover:-translate-y-1"
-              >
-                保留我的免費名額
-                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </a>
+              <EwebinarButton className="inline-flex">
+                <span className="group relative inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 overflow-hidden hover:-translate-y-1 cursor-pointer">
+                  保留我的免費名額
+                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                </span>
+              </EwebinarButton>
 
               <a 
                 href="https://www.example.com/buy"
