@@ -7,6 +7,7 @@ import { CoursePreviewSection } from "../components/CoursePreviewSection";
 import { SavingsSection } from "../components/SavingsSection";
 import { TargetAudienceSection } from "../components/TargetAudienceSection";
 import { InstructorSection } from "../components/InstructorSection";
+import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
 import { RegisterSection } from "../components/RegisterSection";
 import { Footer } from "../components/Footer";
@@ -24,6 +25,7 @@ export default function Home() {
         <SavingsSection />
         <TargetAudienceSection />
         <InstructorSection />
+        <PortfolioSection />
         <TestimonialsSection />
         <RegisterSection />
       </main>

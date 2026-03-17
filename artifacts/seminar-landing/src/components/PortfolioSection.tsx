@@ -1,0 +1,144 @@
+import { motion } from "framer-motion";
+import { ExternalLink, Users, Gamepad2, ShoppingBag, MessageCircle, Palette, FileText, Radio, Building2 } from "lucide-react";
+
+const projects = [
+  {
+    icon: Users,
+    title: "講師派遣媒合系統",
+    result: "幫助千位講師受惠",
+    color: "from-violet-500/20 to-purple-500/20",
+    borderColor: "hover:border-violet-500/50",
+    iconColor: "text-violet-400",
+    tagColor: "bg-violet-500/10 text-violet-400 border-violet-500/20",
+  },
+  {
+    icon: Gamepad2,
+    title: "寵物養成遊戲化 APP",
+    result: "整合學員數千名",
+    color: "from-pink-500/20 to-rose-500/20",
+    borderColor: "hover:border-pink-500/50",
+    iconColor: "text-pink-400",
+    tagColor: "bg-pink-500/10 text-pink-400 border-pink-500/20",
+  },
+  {
+    icon: ShoppingBag,
+    title: "知識型電商整合官網",
+    result: "整合會員數千名",
+    color: "from-blue-500/20 to-cyan-500/20",
+    borderColor: "hover:border-blue-500/50",
+    iconColor: "text-blue-400",
+    tagColor: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  },
+  {
+    icon: MessageCircle,
+    title: "AI 夥伴朋友聊天室",
+    result: "AI 聊天應用系統",
+    color: "from-emerald-500/20 to-teal-500/20",
+    borderColor: "hover:border-emerald-500/50",
+    iconColor: "text-emerald-400",
+    tagColor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  },
+  {
+    icon: Palette,
+    title: "AI 創作設計平台",
+    result: "每天自動獲利",
+    color: "from-orange-500/20 to-amber-500/20",
+    borderColor: "hover:border-orange-500/50",
+    iconColor: "text-orange-400",
+    tagColor: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+  },
+  {
+    icon: FileText,
+    title: "AI 文章自動化 IP 經營平台",
+    result: "自動化經營 IP",
+    color: "from-cyan-500/20 to-sky-500/20",
+    borderColor: "hover:border-cyan-500/50",
+    iconColor: "text-cyan-400",
+    tagColor: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+  },
+  {
+    icon: Radio,
+    title: "自動化網路直播研討會平台",
+    result: "打造自動化講師銷售會",
+    color: "from-fuchsia-500/20 to-purple-500/20",
+    borderColor: "hover:border-fuchsia-500/50",
+    iconColor: "text-fuchsia-400",
+    tagColor: "bg-fuchsia-500/10 text-fuchsia-400 border-fuchsia-500/20",
+  },
+  {
+    icon: Building2,
+    title: "娛樂經紀公司展示官方網站",
+    result: "為公司帶來翻倍業績",
+    color: "from-indigo-500/20 to-blue-500/20",
+    borderColor: "hover:border-indigo-500/50",
+    iconColor: "text-indigo-400",
+    tagColor: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
+  },
+];
+
+export function PortfolioSection() {
+  return (
+    <section className="py-24 bg-muted/30 relative overflow-hidden border-y border-border/50">
+      <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
+      <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[120px] pointer-events-none" />
+
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+          className="text-center mb-16"
+        >
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary mb-6">
+            <ExternalLink className="w-4 h-4" />
+            <span className="text-sm font-bold tracking-wide">實戰作品集</span>
+          </div>
+          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
+            我用 AI <span className="text-primary">做了什麼</span>？
+          </h2>
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+            以下每個專案，都是用 AI 無代碼方式打造的真實商業系統。
+          </p>
+          <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
+        </motion.div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 max-w-6xl mx-auto">
+          {projects.map((project, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-50px" }}
+              transition={{ delay: i * 0.05, duration: 0.4 }}
+              className={`group bg-card border border-border rounded-2xl overflow-hidden ${project.borderColor} hover:shadow-lg transition-all duration-300 hover:-translate-y-1`}
+            >
+              <div className={`relative w-full aspect-[16/10] bg-gradient-to-br ${project.color} flex items-center justify-center overflow-hidden`}>
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.05),transparent_60%)]" />
+                <project.icon className={`w-12 h-12 ${project.iconColor} opacity-40 group-hover:opacity-70 group-hover:scale-110 transition-all duration-300`} />
+                <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/30 backdrop-blur-sm">
+                  <span className="text-[10px] text-white/60">截圖待補</span>
+                </div>
+              </div>
+
+              <div className="p-5">
+                <h3 className="text-base font-bold text-foreground mb-2.5 leading-snug">{project.title}</h3>
+                <div className={`inline-flex items-center px-2.5 py-1 rounded-full border text-xs font-medium ${project.tagColor}`}>
+                  {project.result}
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+
+        <motion.p
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          className="text-center text-muted-foreground mt-12 text-sm"
+        >
+          以上作品皆由講師使用 AI 無代碼技術獨立完成，無需任何程式基礎。
+        </motion.p>
+      </div>
+    </section>
+  );
+}
