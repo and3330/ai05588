@@ -77,6 +77,18 @@ export function HowToStartSection() {
             </motion.div>
           ))}
         </div>
+        <motion.div
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          className="text-center mt-14"
+        >
+          <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-card border border-border text-sm text-muted-foreground">
+            <span>課程由</span>
+            <span className="font-bold text-foreground">ICTA 線上課程平台系統</span>
+            <span>提供</span>
+          </div>
+        </motion.div>
       </div>
     </section>
   );
