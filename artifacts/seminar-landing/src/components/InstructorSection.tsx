@@ -38,7 +38,7 @@ export function InstructorSection() {
               <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">Andy Cheng
 </h2>
               <p className="text-xl text-muted-foreground mb-8">
-                前資深全端工程師，現為 AI 無代碼技術推廣者。深信「未來的開發者就是會問問題的人」，致力於幫助非技術背景者跨越程式門檻。
+                10年資深多產業行銷顧問，現為 AI 無代碼技術推廣者。成功整合3000名會員完整平台系統，打造超過8位數的收入，「未來的生意落在發會問問題的人」，致力於幫助非技術背景者創造自己的未來。
               </p>
               
               <div className="space-y-4">
