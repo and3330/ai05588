@@ -10,6 +10,7 @@ import { InstructorSection } from "../components/InstructorSection";
 import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
 import { TakeawaysSection } from "../components/TakeawaysSection";
+import { HowToStartSection } from "../components/HowToStartSection";
 import { RegisterSection } from "../components/RegisterSection";
 import { Footer } from "../components/Footer";
 
@@ -29,6 +30,7 @@ export default function Home() {
         <PortfolioSection />
         <TestimonialsSection />
         <TakeawaysSection />
+        <HowToStartSection />
         <RegisterSection />
       </main>
       <Footer />
