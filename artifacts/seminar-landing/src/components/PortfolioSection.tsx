@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ExternalLink, Users, Gamepad2, ShoppingBag, MessageCircle, Palette, FileText, Radio, Building2 } from "lucide-react";
+import { ExternalLink, Users, Gamepad2, ShoppingBag, MessageCircle, Palette, FileText, Radio, Building2, Compass, Film, MoreHorizontal } from "lucide-react";
 
 const projects = [
   {
@@ -74,6 +74,24 @@ const projects = [
     iconColor: "text-indigo-400",
     tagColor: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
   },
+  {
+    icon: Compass,
+    title: "自動化命理網站",
+    result: "AI 智慧命理分析",
+    color: "from-amber-500/20 to-yellow-500/20",
+    borderColor: "hover:border-amber-500/50",
+    iconColor: "text-amber-400",
+    tagColor: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+  },
+  {
+    icon: Film,
+    title: "企業完整宣傳影片",
+    result: "AI 影片自動化製作",
+    color: "from-rose-500/20 to-red-500/20",
+    borderColor: "hover:border-rose-500/50",
+    iconColor: "text-rose-400",
+    tagColor: "bg-rose-500/10 text-rose-400 border-rose-500/20",
+  },
 ];
 
 export function PortfolioSection() {
@@ -102,7 +120,7 @@ export function PortfolioSection() {
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 max-w-6xl mx-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 max-w-6xl mx-auto">
           {projects.map((project, i) => (
             <motion.div
               key={i}
@@ -114,15 +132,15 @@ export function PortfolioSection() {
             >
               <div className={`relative w-full aspect-[16/10] bg-gradient-to-br ${project.color} flex items-center justify-center overflow-hidden`}>
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.05),transparent_60%)]" />
-                <project.icon className={`w-12 h-12 ${project.iconColor} opacity-40 group-hover:opacity-70 group-hover:scale-110 transition-all duration-300`} />
+                <project.icon className={`w-10 h-10 ${project.iconColor} opacity-40 group-hover:opacity-70 group-hover:scale-110 transition-all duration-300`} />
                 <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/30 backdrop-blur-sm">
                   <span className="text-[10px] text-white/60">截圖待補</span>
                 </div>
               </div>
 
-              <div className="p-5">
-                <h3 className="text-base font-bold text-foreground mb-2.5 leading-snug">{project.title}</h3>
-                <div className={`inline-flex items-center px-2.5 py-1 rounded-full border text-xs font-medium ${project.tagColor}`}>
+              <div className="p-4">
+                <h3 className="text-sm font-bold text-foreground mb-2 leading-snug">{project.title}</h3>
+                <div className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-medium ${project.tagColor}`}>
                   {project.result}
                 </div>
               </div>
@@ -130,14 +148,20 @@ export function PortfolioSection() {
           ))}
         </div>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-center text-muted-foreground mt-12 text-sm"
+          className="text-center mt-12"
         >
-          以上作品皆由講師使用 AI 無代碼技術獨立完成，無需任何程式基礎。
-        </motion.p>
+          <div className="inline-flex items-center gap-3 px-6 py-3 rounded-2xl bg-card border border-border">
+            <MoreHorizontal className="w-5 h-5 text-primary animate-pulse" />
+            <span className="text-muted-foreground">還有好多好多，都可以在說明會跟你分享！</span>
+          </div>
+          <p className="text-muted-foreground mt-4 text-sm">
+            以上作品皆由講師使用 AI 無代碼技術獨立完成，無需任何程式基礎。
+          </p>
+        </motion.div>
       </div>
     </section>
   );
