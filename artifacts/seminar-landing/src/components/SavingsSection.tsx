@@ -1,6 +1,6 @@
 import { motion, useMotionValue, useTransform, animate, useInView } from "framer-motion";
 import { useEffect, useRef } from "react";
-import { TrendingDown } from "lucide-react";
+import { TrendingDown, ArrowRight } from "lucide-react";
 
 function AnimatedNumber({ from, to, prefix = "", suffix = "", duration = 2 }: { from: number, to: number, prefix?: string, suffix?: string, duration?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
