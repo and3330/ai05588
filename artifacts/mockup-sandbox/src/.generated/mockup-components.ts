@@ -6,5 +6,6 @@ export const modules: ModuleMap = {
   "./components/mockups/ad-creatives/AdAngle3.tsx": () => import("../components/mockups/ad-creatives/AdAngle3.tsx"),
   "./components/mockups/ad-creatives/AdAngle4.tsx": () => import("../components/mockups/ad-creatives/AdAngle4.tsx"),
   "./components/mockups/ad-creatives/AdAngle5.tsx": () => import("../components/mockups/ad-creatives/AdAngle5.tsx"),
-  "./components/mockups/ad-creatives/AdAngle6.tsx": () => import("../components/mockups/ad-creatives/AdAngle6.tsx")
+  "./components/mockups/ad-creatives/AdAngle6.tsx": () => import("../components/mockups/ad-creatives/AdAngle6.tsx"),
+  "./components/mockups/ad-creatives/ExportPage.tsx": () => import("../components/mockups/ad-creatives/ExportPage.tsx")
 };
