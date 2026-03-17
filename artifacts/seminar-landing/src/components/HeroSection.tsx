@@ -17,7 +17,6 @@ export function HeroSection() {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/80 to-background" />
       </div>
-
       <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8 text-center mt-10">
         <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -32,9 +31,7 @@ export function HeroSection() {
           
           <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-foreground mb-6 leading-[1.1] tracking-tight">
             零代碼，用 AI 打造你的 <br className="hidden md:block" />
-            <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent animate-gradient inline-block mt-2">
-              專屬網站系統
-            </span>
+            <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent animate-gradient inline-block mt-2">個人國際化大平台</span>
           </h1>
           
           <p className="text-lg md:text-xl text-muted-foreground mb-12 max-w-2xl mx-auto leading-relaxed">
