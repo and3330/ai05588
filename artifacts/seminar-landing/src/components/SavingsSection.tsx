@@ -1,6 +1,6 @@
 import { motion, useMotionValue, useTransform, animate, useInView } from "framer-motion";
 import { useEffect, useRef } from "react";
-import { ArrowRight, TrendingDown, Rocket, Users } from "lucide-react";
+import { TrendingDown } from "lucide-react";
 
 function AnimatedNumber({ from, to, prefix = "", suffix = "", duration = 2 }: { from: number, to: number, prefix?: string, suffix?: string, duration?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -103,50 +103,6 @@ export function SavingsSection() {
           ))}
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          className="max-w-4xl mx-auto bg-gradient-to-br from-primary/10 to-accent/10 border-2 border-primary/30 rounded-3xl p-8 md:p-12 text-center shadow-[0_0_60px_-20px_rgba(139,92,246,0.3)]"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-            <div className="flex items-center gap-4 justify-center md:justify-end">
-              <div className="w-14 h-14 rounded-xl bg-accent/20 flex items-center justify-center shrink-0">
-                <Rocket className="w-7 h-7 text-accent" />
-              </div>
-              <div className="text-left">
-                <p className="text-lg font-bold text-foreground">省錢又能接案</p>
-                <p className="text-sm text-muted-foreground">這套系統幫你省錢的同時，還能開始幫你賺錢</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 justify-center md:justify-start">
-              <div className="w-14 h-14 rounded-xl bg-primary/20 flex items-center justify-center shrink-0">
-                <Users className="w-7 h-7 text-primary" />
-              </div>
-              <div className="text-left">
-                <p className="text-lg font-bold text-foreground">人人都可以是 AI 顧問</p>
-                <p className="text-sm text-muted-foreground">掌握這項技能，你就是最搶手的 AI 人才</p>
-              </div>
-            </div>
-          </div>
-
-          <h3 className="text-2xl md:text-3xl font-black text-foreground mb-4">
-            你需要的就是最完整的 <span className="text-primary">AI 實戰經驗</span>！
-          </h3>
-          <p className="text-muted-foreground mb-8 max-w-xl mx-auto">
-            別再花冤枉錢，用最低成本打造你的數位帝國
-          </p>
-          <button
-            onClick={scrollToRegister}
-            className="group relative px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 hover:-translate-y-1 overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
-            <span className="relative flex items-center justify-center gap-2">
-              立即報名免費說明會
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </span>
-          </button>
-        </motion.div>
       </div>
     </section>
   );
