@@ -10,6 +10,7 @@ const projects = [
     borderColor: "hover:border-violet-500/50",
     iconColor: "text-violet-400",
     tagColor: "bg-violet-500/10 text-violet-400 border-violet-500/20",
+    image: "images/portfolio-1.png",
   },
   {
     icon: Gamepad2,
@@ -131,11 +132,21 @@ export function PortfolioSection() {
               className={`group bg-card border border-border rounded-2xl overflow-hidden ${project.borderColor} hover:shadow-lg transition-all duration-300 hover:-translate-y-1`}
             >
               <div className={`relative w-full aspect-[16/10] bg-gradient-to-br ${project.color} flex items-center justify-center overflow-hidden`}>
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.05),transparent_60%)]" />
-                <project.icon className={`w-10 h-10 ${project.iconColor} opacity-40 group-hover:opacity-70 group-hover:scale-110 transition-all duration-300`} />
-                <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-muted/80 backdrop-blur-sm">
-                  <span className="text-[10px] text-muted-foreground">截圖待補</span>
-                </div>
+                {project.image ? (
+                  <img
+                    src={`${import.meta.env.BASE_URL}${project.image}`}
+                    alt={project.title}
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                ) : (
+                  <>
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.05),transparent_60%)]" />
+                    <project.icon className={`w-10 h-10 ${project.iconColor} opacity-40 group-hover:opacity-70 group-hover:scale-110 transition-all duration-300`} />
+                    <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-muted/80 backdrop-blur-sm">
+                      <span className="text-[10px] text-muted-foreground">截圖待補</span>
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="p-4">
