@@ -134,7 +134,7 @@ export default function ScreenCapture() {
 
       <div
         ref={captureRef}
-        style={{ width: "390px", margin: "0 auto", overflow: "hidden" }}
+        style={{ width: "390px", margin: "60px auto 0", overflow: "hidden" }}
         className="bg-background text-foreground"
       >
         <Navbar />
