@@ -40,6 +40,7 @@ const projects = [
     borderColor: "hover:border-emerald-500/50",
     iconColor: "text-emerald-400",
     tagColor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+    image: "images/portfolio-4.png",
   },
   {
     icon: Palette,
