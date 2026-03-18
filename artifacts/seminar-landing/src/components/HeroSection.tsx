@@ -4,7 +4,7 @@ import { EwebinarButton } from "./EwebinarButton";
 
 export function HeroSection() {
   return (
-    <section className="relative min-h-[95vh] flex items-center justify-center overflow-hidden pt-20">
+    <section className="relative min-h-[95vh] flex flex-col items-center justify-center overflow-hidden pt-20">
       <div className="absolute inset-0 z-0">
         <img 
           src={`${import.meta.env.BASE_URL}images/hero-bg.png`} 
@@ -13,11 +13,28 @@ export function HeroSection() {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/90 to-background" />
       </div>
-      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8 text-center mt-10">
+
+      <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8 text-center mt-6">
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="max-w-5xl mx-auto mb-10"
+        >
+          <div className="relative rounded-2xl overflow-hidden shadow-2xl shadow-primary/20 border border-border/50">
+            <img
+              src={`${import.meta.env.BASE_URL}images/hero-banner.jpg`}
+              alt="2026 Nocoding AI 大課 — AI時代，人人都可以打造個人化國際大舞台"
+              className="w-full h-auto object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent opacity-40" />
+          </div>
+        </motion.div>
+
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
+          transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
           className="max-w-4xl mx-auto"
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary mb-8 backdrop-blur-sm">
