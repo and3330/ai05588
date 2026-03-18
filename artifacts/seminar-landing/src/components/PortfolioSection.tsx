@@ -20,6 +20,7 @@ const projects = [
     borderColor: "hover:border-pink-500/50",
     iconColor: "text-pink-400",
     tagColor: "bg-pink-500/10 text-pink-400 border-pink-500/20",
+    image: "images/portfolio-2.png",
   },
   {
     icon: ShoppingBag,
