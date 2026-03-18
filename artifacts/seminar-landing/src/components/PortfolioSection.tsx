@@ -30,6 +30,7 @@ const projects = [
     borderColor: "hover:border-blue-500/50",
     iconColor: "text-blue-400",
     tagColor: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+    image: "images/portfolio-3.png",
   },
   {
     icon: MessageCircle,
