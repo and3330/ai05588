@@ -70,6 +70,7 @@ const projects = [
     borderColor: "hover:border-fuchsia-500/50",
     iconColor: "text-fuchsia-400",
     tagColor: "bg-fuchsia-500/10 text-fuchsia-400 border-fuchsia-500/20",
+    image: "images/portfolio-7.png",
   },
   {
     icon: Building2,
