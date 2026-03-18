@@ -19,9 +19,10 @@ export function InstructorSection() {
                 <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[85%] h-[85%] rounded-full bg-gradient-to-br from-violet-500/20 via-purple-400/15 to-blue-500/10 blur-2xl" />
                 <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[70%] h-[30%] rounded-full bg-violet-500/10 blur-xl" />
                 <img 
-                  src={`${import.meta.env.BASE_URL}images/instructor.png`} 
+                  src={`${import.meta.env.BASE_URL}images/instructor.png?v=2`} 
                   alt="ANDY 小安老師" 
                   className="relative z-10 w-full max-w-[340px] h-auto object-contain drop-shadow-2xl"
+                  onError={(e) => { console.error('Instructor image failed to load'); }}
                 />
               </div>
             </motion.div>
