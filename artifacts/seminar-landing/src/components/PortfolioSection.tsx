@@ -90,6 +90,7 @@ const projects = [
     borderColor: "hover:border-amber-500/50",
     iconColor: "text-amber-400",
     tagColor: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+    image: "images/portfolio-9.png",
   },
   {
     icon: Film,
