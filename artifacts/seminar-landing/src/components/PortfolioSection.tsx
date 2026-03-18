@@ -60,6 +60,7 @@ const projects = [
     borderColor: "hover:border-cyan-500/50",
     iconColor: "text-cyan-400",
     tagColor: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
+    image: "images/portfolio-6.png",
   },
   {
     icon: Radio,
