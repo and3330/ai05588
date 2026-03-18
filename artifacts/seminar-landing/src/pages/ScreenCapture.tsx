@@ -31,7 +31,7 @@ export default function ScreenCapture() {
 
     try {
       const dataUrl = await toPng(captureRef.current, {
-        pixelRatio: 2,
+        pixelRatio: 3,
         backgroundColor: "#f8f9fc",
         cacheBust: true,
         filter: (node: HTMLElement) => {
