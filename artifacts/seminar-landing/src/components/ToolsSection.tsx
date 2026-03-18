@@ -9,7 +9,8 @@ const tools = [
   },
   {
     name: "Claude",
-    logo: "https://cdn.worldvectorlogo.com/logos/claude-ai-icon.svg",
+    logo: "images/claude-ai.png",
+    localLogo: true,
     desc: "高階 AI 推理與分析",
   },
   {
@@ -74,7 +75,7 @@ export function ToolsSection() {
                     <Lock className="w-8 h-8 text-primary animate-pulse" />
                   </div>
                 ) : tool.logo ? (
-                  <img src={tool.logo} alt={tool.name} className="w-10 h-10 object-contain" />
+                  <img src={tool.localLogo ? `${import.meta.env.BASE_URL}${tool.logo}` : tool.logo} alt={tool.name} className="w-10 h-10 object-contain" />
                 ) : (
                   <span className="text-lg font-black text-foreground">{tool.logoText}</span>
                 )}
