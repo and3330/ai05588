@@ -80,6 +80,7 @@ const projects = [
     borderColor: "hover:border-indigo-500/50",
     iconColor: "text-indigo-400",
     tagColor: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
+    image: "images/portfolio-8.png",
   },
   {
     icon: Compass,
