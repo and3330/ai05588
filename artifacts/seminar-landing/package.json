@@ -75,7 +75,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
-    "html-to-image": "^1.11.13",
-    "html2canvas": "^1.4.1"
+    "html2canvas": "^1.4.1",
+    "modern-screenshot": "^4.6.8"
   }
 }

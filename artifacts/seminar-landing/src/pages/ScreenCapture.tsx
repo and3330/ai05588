@@ -16,14 +16,10 @@ import { HowToStartSection } from "../components/HowToStartSection";
 import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
 import { Footer } from "../components/Footer";
-import { toPng } from "html-to-image";
+import { domToPng } from "modern-screenshot";
 
 const CAPTURE_CSS = `
-  .capture-active .capture-zone *[class*="fixed"] {
-    position: relative !important;
-  }
-  .capture-active .capture-zone [style*="position: fixed"],
-  .capture-active .capture-zone [style*="position:fixed"] {
+  .capture-active .capture-zone header[class*="fixed"] {
     position: relative !important;
   }
 `;
@@ -37,47 +33,54 @@ export default function ScreenCapture() {
   const doCapture = async () => {
     if (!captureRef.current || capturing) return;
     setCapturing(true);
-    setStatus("正在生成長圖，請稍候（約 10-30 秒）...");
+    setStatus("正在生成高清長圖，請稍候（約 15-60 秒）...");
 
     const style = document.createElement("style");
     style.textContent = CAPTURE_CSS;
     document.head.appendChild(style);
     document.body.classList.add("capture-active");
 
-    await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 200));
 
     try {
-      const dataUrl = await toPng(captureRef.current, {
-        pixelRatio: 3,
+      const dataUrl = await domToPng(captureRef.current, {
+        scale: 4,
         width: 390,
         backgroundColor: "#f8f9fc",
-        cacheBust: true,
-        filter: (node: HTMLElement) => {
-          if (node.tagName === "IFRAME") return false;
-          if (node.classList?.contains("ewebinar-widget")) return false;
+        quality: 1,
+        style: {
+          width: "390px",
+        },
+        filter: (node: Element | null) => {
+          if (!node) return true;
+          const el = node as HTMLElement;
+          if (el.tagName === "IFRAME") return false;
+          if (el.classList?.contains("ewebinar-widget")) return false;
           return true;
         },
       });
       setImageUrl(dataUrl);
-      setStatus("截圖完成！點擊下載按鈕儲存圖片。");
+      setStatus("高清截圖完成！點擊下載按鈕儲存圖片。");
     } catch (err) {
       console.error("Capture error:", err);
       setStatus("截圖失敗：" + String(err));
 
       try {
-        setStatus("嘗試低解析度截圖...");
-        const dataUrl = await toPng(captureRef.current!, {
-          pixelRatio: 1,
+        setStatus("嘗試較低解析度...");
+        const dataUrl = await domToPng(captureRef.current!, {
+          scale: 2,
           width: 390,
           backgroundColor: "#f8f9fc",
-          cacheBust: true,
-          filter: (node: HTMLElement) => {
-            if (node.tagName === "IFRAME") return false;
+          quality: 1,
+          filter: (node: Element | null) => {
+            if (!node) return true;
+            const el = node as HTMLElement;
+            if (el.tagName === "IFRAME") return false;
             return true;
           },
         });
         setImageUrl(dataUrl);
-        setStatus("截圖完成（低解析度）！點擊下載按鈕儲存圖片。");
+        setStatus("截圖完成（2x 解析度）！點擊下載按鈕儲存圖片。");
       } catch (err2) {
         setStatus("截圖失敗：" + String(err2));
       }
@@ -91,7 +94,7 @@ export default function ScreenCapture() {
   const downloadImage = () => {
     if (!imageUrl) return;
     const link = document.createElement("a");
-    link.download = "nocoding-ai-mobile.png";
+    link.download = "nocoding-ai-mobile-hd.png";
     link.href = imageUrl;
     link.click();
   };
