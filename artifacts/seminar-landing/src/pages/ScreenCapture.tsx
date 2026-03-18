@@ -32,8 +32,14 @@ export default function ScreenCapture() {
     try {
       const dataUrl = await toPng(captureRef.current, {
         pixelRatio: 3,
+        width: 390,
         backgroundColor: "#f8f9fc",
         cacheBust: true,
+        style: {
+          width: "390px",
+          minWidth: "390px",
+          overflow: "hidden",
+        },
         filter: (node: HTMLElement) => {
           if (node.tagName === "IFRAME") return false;
           if (node.classList?.contains("ewebinar-widget")) return false;
@@ -50,8 +56,14 @@ export default function ScreenCapture() {
         setStatus("嘗試低解析度截圖...");
         const dataUrl = await toPng(captureRef.current, {
           pixelRatio: 1,
+          width: 390,
           backgroundColor: "#f8f9fc",
           cacheBust: true,
+          style: {
+            width: "390px",
+            minWidth: "390px",
+            overflow: "hidden",
+          },
           filter: (node: HTMLElement) => {
             if (node.tagName === "IFRAME") return false;
             return true;
@@ -134,7 +146,7 @@ export default function ScreenCapture() {
 
       <div
         ref={captureRef}
-        style={{ width: "390px", margin: "60px auto 0", overflow: "hidden" }}
+        style={{ width: "390px", minWidth: "390px", maxWidth: "390px", margin: "60px auto 0", overflow: "hidden", boxSizing: "border-box" }}
         className="bg-background text-foreground"
       >
         <Navbar />
