@@ -94,12 +94,13 @@ const projects = [
   },
   {
     icon: Film,
-    title: "企業完整宣傳影片",
+    title: "育兒型醫療系統",
     result: "AI 影片自動化製作",
     color: "from-rose-500/20 to-red-500/20",
     borderColor: "hover:border-rose-500/50",
     iconColor: "text-rose-400",
     tagColor: "bg-rose-500/10 text-rose-400 border-rose-500/20",
+    image: "images/portfolio-10.png",
   },
 ];
 
