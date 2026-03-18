@@ -30,7 +30,39 @@ export default function ScreenCapture() {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
 
-  const doCapture = async () => {
+  const doCapture = async (scale: number) => {
+    if (!captureRef.current) throw new Error("No element");
+
+    return await domToPng(captureRef.current, {
+      scale,
+      width: 390,
+      backgroundColor: "#f8f9fc",
+      quality: 1,
+      style: {
+        width: "390px",
+      },
+      fetchOptions: {
+        mode: "cors" as RequestMode,
+      },
+      onCloneNode: (cloned: Node) => {
+        const el = cloned as HTMLElement;
+        if (el.querySelectorAll) {
+          el.querySelectorAll('link[href*="fonts.googleapis"]').forEach(link => link.remove());
+        }
+        return cloned;
+      },
+      filter: (node: Element | null) => {
+        if (!node) return true;
+        const el = node as HTMLElement;
+        if (el.tagName === "IFRAME") return false;
+        if (el.tagName === "LINK" && (el as HTMLLinkElement).href?.includes("fonts.googleapis")) return false;
+        if (el.classList?.contains("ewebinar-widget")) return false;
+        return true;
+      },
+    });
+  };
+
+  const handleCapture = async () => {
     if (!captureRef.current || capturing) return;
     setCapturing(true);
     setStatus("正在生成高清長圖，請稍候（約 15-60 秒）...");
@@ -43,45 +75,19 @@ export default function ScreenCapture() {
     await new Promise(r => setTimeout(r, 200));
 
     try {
-      const dataUrl = await domToPng(captureRef.current, {
-        scale: 4,
-        width: 390,
-        backgroundColor: "#f8f9fc",
-        quality: 1,
-        style: {
-          width: "390px",
-        },
-        filter: (node: Element | null) => {
-          if (!node) return true;
-          const el = node as HTMLElement;
-          if (el.tagName === "IFRAME") return false;
-          if (el.classList?.contains("ewebinar-widget")) return false;
-          return true;
-        },
-      });
+      const dataUrl = await doCapture(4);
       setImageUrl(dataUrl);
-      setStatus("高清截圖完成！點擊下載按鈕儲存圖片。");
+      setStatus("高清截圖完成（4x）！點擊下載按鈕儲存圖片。");
     } catch (err) {
-      console.error("Capture error:", err);
-      setStatus("截圖失敗：" + String(err));
+      console.error("4x capture error:", err);
 
       try {
-        setStatus("嘗試較低解析度...");
-        const dataUrl = await domToPng(captureRef.current!, {
-          scale: 2,
-          width: 390,
-          backgroundColor: "#f8f9fc",
-          quality: 1,
-          filter: (node: Element | null) => {
-            if (!node) return true;
-            const el = node as HTMLElement;
-            if (el.tagName === "IFRAME") return false;
-            return true;
-          },
-        });
+        setStatus("4x 失敗，嘗試 2x 解析度...");
+        const dataUrl = await doCapture(2);
         setImageUrl(dataUrl);
-        setStatus("截圖完成（2x 解析度）！點擊下載按鈕儲存圖片。");
+        setStatus("截圖完成（2x）！點擊下載按鈕儲存圖片。");
       } catch (err2) {
+        console.error("2x capture error:", err2);
         setStatus("截圖失敗：" + String(err2));
       }
     } finally {
@@ -121,7 +127,7 @@ export default function ScreenCapture() {
         <span style={{ fontSize: "14px", flex: 1 }}>{status}</span>
         <div style={{ display: "flex", gap: "8px" }}>
           <button
-            onClick={doCapture}
+            onClick={handleCapture}
             disabled={capturing}
             style={{
               padding: "8px 20px",
