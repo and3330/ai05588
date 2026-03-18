@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState } from "react";
 import { Navbar } from "../components/Navbar";
 import { HeroSection } from "../components/HeroSection";
 import { TargetAudienceSection } from "../components/TargetAudienceSection";
@@ -18,32 +18,33 @@ import { FAQSection } from "../components/FAQSection";
 import { Footer } from "../components/Footer";
 import { toPng } from "html-to-image";
 
+const CAPTURE_CSS = `
+  .capture-active .capture-zone *[class*="fixed"] {
+    position: relative !important;
+  }
+  .capture-active .capture-zone [style*="position: fixed"],
+  .capture-active .capture-zone [style*="position:fixed"] {
+    position: relative !important;
+  }
+`;
+
 export default function ScreenCapture() {
   const captureRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState("頁面已載入，點擊按鈕開始截圖");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
 
-  useEffect(() => {
-    const style = document.createElement("style");
-    style.textContent = `
-      .capture-zone, .capture-zone * {
-        position: static !important;
-      }
-      .capture-zone > header,
-      .capture-zone > main,
-      .capture-zone > footer {
-        position: relative !important;
-      }
-    `;
-    document.head.appendChild(style);
-    return () => { document.head.removeChild(style); };
-  }, []);
-
   const doCapture = async () => {
     if (!captureRef.current || capturing) return;
     setCapturing(true);
     setStatus("正在生成長圖，請稍候（約 10-30 秒）...");
+
+    const style = document.createElement("style");
+    style.textContent = CAPTURE_CSS;
+    document.head.appendChild(style);
+    document.body.classList.add("capture-active");
+
+    await new Promise(r => setTimeout(r, 100));
 
     try {
       const dataUrl = await toPng(captureRef.current, {
@@ -81,6 +82,8 @@ export default function ScreenCapture() {
         setStatus("截圖失敗：" + String(err2));
       }
     } finally {
+      document.body.classList.remove("capture-active");
+      document.head.removeChild(style);
       setCapturing(false);
     }
   };
@@ -153,7 +156,7 @@ export default function ScreenCapture() {
       <div
         ref={captureRef}
         className="capture-zone bg-background text-foreground"
-        style={{ width: "390px", minWidth: "390px", maxWidth: "390px", margin: "60px auto 0", overflow: "hidden", boxSizing: "border-box" }}
+        style={{ width: "390px", margin: "60px auto 0", overflow: "hidden" }}
       >
         <Navbar />
         <main>
