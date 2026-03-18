@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Navbar } from "../components/Navbar";
 import { HeroSection } from "../components/HeroSection";
 import { TargetAudienceSection } from "../components/TargetAudienceSection";
@@ -16,42 +16,52 @@ import { HowToStartSection } from "../components/HowToStartSection";
 import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
 import { Footer } from "../components/Footer";
-import html2canvas from "html2canvas";
+import { toPng } from "html-to-image";
 
 export default function ScreenCapture() {
   const captureRef = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState("載入中...");
+  const [status, setStatus] = useState("頁面已載入，點擊按鈕開始截圖");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setStatus("頁面已載入，點擊按鈕開始截圖");
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, []);
 
   const doCapture = async () => {
     if (!captureRef.current || capturing) return;
     setCapturing(true);
-    setStatus("正在生成長圖，請稍候...");
+    setStatus("正在生成長圖，請稍候（約 10-30 秒）...");
 
     try {
-      const canvas = await html2canvas(captureRef.current, {
-        scale: 2,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: "#ffffff",
-        width: 390,
-        windowWidth: 390,
-        logging: false,
+      const dataUrl = await toPng(captureRef.current, {
+        pixelRatio: 2,
+        backgroundColor: "#f8f9fc",
+        cacheBust: true,
+        filter: (node: HTMLElement) => {
+          if (node.tagName === "IFRAME") return false;
+          if (node.classList?.contains("ewebinar-widget")) return false;
+          return true;
+        },
       });
-
-      const url = canvas.toDataURL("image/png");
-      setImageUrl(url);
-      setStatus("截圖完成！點擊下方圖片可長按儲存，或點擊下載按鈕。");
+      setImageUrl(dataUrl);
+      setStatus("截圖完成！點擊下載按鈕儲存圖片。");
     } catch (err) {
+      console.error("Capture error:", err);
       setStatus("截圖失敗：" + String(err));
+
+      try {
+        setStatus("嘗試低解析度截圖...");
+        const dataUrl = await toPng(captureRef.current, {
+          pixelRatio: 1,
+          backgroundColor: "#f8f9fc",
+          cacheBust: true,
+          filter: (node: HTMLElement) => {
+            if (node.tagName === "IFRAME") return false;
+            return true;
+          },
+        });
+        setImageUrl(dataUrl);
+        setStatus("截圖完成（低解析度）！點擊下載按鈕儲存圖片。");
+      } catch (err2) {
+        setStatus("截圖失敗：" + String(err2));
+      }
     } finally {
       setCapturing(false);
     }
@@ -84,7 +94,7 @@ export default function ScreenCapture() {
           flexWrap: "wrap",
         }}
       >
-        <span style={{ fontSize: "14px" }}>{status}</span>
+        <span style={{ fontSize: "14px", flex: 1 }}>{status}</span>
         <div style={{ display: "flex", gap: "8px" }}>
           <button
             onClick={doCapture}
@@ -124,8 +134,8 @@ export default function ScreenCapture() {
 
       <div
         ref={captureRef}
-        style={{ width: "390px", margin: "0 auto", paddingTop: "0" }}
-        className="min-h-screen bg-background text-foreground"
+        style={{ width: "390px", margin: "0 auto", overflow: "hidden" }}
+        className="bg-background text-foreground"
       >
         <Navbar />
         <main>
@@ -162,42 +172,36 @@ export default function ScreenCapture() {
             padding: "60px 20px 20px",
           }}
         >
-          <button
-            onClick={() => setImageUrl(null)}
-            style={{
-              position: "fixed",
-              top: "10px",
-              right: "10px",
-              zIndex: 10001,
-              padding: "8px 16px",
-              borderRadius: "8px",
-              background: "#ef4444",
-              color: "white",
-              fontWeight: "bold",
-              border: "none",
-              cursor: "pointer",
-            }}
-          >
-            關閉
-          </button>
-          <button
-            onClick={downloadImage}
-            style={{
-              position: "fixed",
-              top: "10px",
-              left: "10px",
-              zIndex: 10001,
-              padding: "8px 16px",
-              borderRadius: "8px",
-              background: "#10b981",
-              color: "white",
-              fontWeight: "bold",
-              border: "none",
-              cursor: "pointer",
-            }}
-          >
-            下載 PNG
-          </button>
+          <div style={{ position: "fixed", top: 10, right: 10, zIndex: 10001, display: "flex", gap: "8px" }}>
+            <button
+              onClick={downloadImage}
+              style={{
+                padding: "8px 16px",
+                borderRadius: "8px",
+                background: "#10b981",
+                color: "white",
+                fontWeight: "bold",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              下載 PNG
+            </button>
+            <button
+              onClick={() => setImageUrl(null)}
+              style={{
+                padding: "8px 16px",
+                borderRadius: "8px",
+                background: "#ef4444",
+                color: "white",
+                fontWeight: "bold",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              關閉
+            </button>
+          </div>
           <img
             src={imageUrl}
             alt="手機版長圖"
