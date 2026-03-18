@@ -50,6 +50,7 @@ const projects = [
     borderColor: "hover:border-orange-500/50",
     iconColor: "text-orange-400",
     tagColor: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+    image: "images/portfolio-5.png",
   },
   {
     icon: FileText,
