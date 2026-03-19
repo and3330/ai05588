@@ -82,6 +82,41 @@ function loadEwebinarScript(callback: () => void) {
   document.head.appendChild(js);
 }
 
+function autoDismissCookieBanner() {
+  const dismiss = () => {
+    const selectors = [
+      '[class*="gdpr"] button',
+      '[class*="cookie"] button',
+      '[class*="consent"] button',
+      '[class*="banner"] button[class*="accept"]',
+      '[class*="banner"] button[class*="agree"]',
+      '[class*="Cookie"] button',
+      '.ewebinar-gdpr-banner button',
+      '[data-testid*="cookie"] button',
+      '[data-testid*="consent"] button',
+    ];
+
+    for (const sel of selectors) {
+      document.querySelectorAll(sel).forEach((btn) => {
+        (btn as HTMLElement).click();
+      });
+    }
+
+    document.querySelectorAll('[class*="gdpr"], [class*="cookie-banner"], [class*="cookie-consent"], .ewebinar-gdpr-banner').forEach((el) => {
+      (el as HTMLElement).style.display = "none";
+    });
+  };
+
+  dismiss();
+  setTimeout(dismiss, 1000);
+  setTimeout(dismiss, 3000);
+  setTimeout(dismiss, 5000);
+
+  const observer = new MutationObserver(() => { dismiss(); });
+  observer.observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => observer.disconnect(), 10000);
+}
+
 let hiddenWidgetId: string | null = null;
 
 function ensureHiddenWidget() {
@@ -102,6 +137,8 @@ function ensureHiddenWidget() {
       } catch (_) {}
     }
   });
+
+  autoDismissCookieBanner();
 
   return hiddenWidgetId;
 }
