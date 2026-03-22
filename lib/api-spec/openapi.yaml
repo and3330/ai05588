@@ -28,6 +28,8 @@ tags:
     description: Generation history operations
   - name: ai-tools
     description: AI tool generator operations
+  - name: stripe
+    description: Payment and checkout operations
 paths:
   /healthz:
     get:
@@ -225,6 +227,78 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /stripe/products:
+    get:
+      operationId: getStripeProducts
+      tags: [stripe]
+      summary: Get available products with prices
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductsResponse"
+  /stripe/checkout:
+    post:
+      operationId: createCheckout
+      tags: [stripe]
+      summary: Create a Stripe checkout session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutRequest"
+      responses:
+        "200":
+          description: Checkout session URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /stripe/purchase-status:
+    get:
+      operationId: getPurchaseStatus
+      tags: [stripe]
+      summary: Get current user purchase status
+      responses:
+        "200":
+          description: Purchase status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseStatusResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /stripe/checkout-session:
+    get:
+      operationId: getCheckoutSession
+      tags: [stripe]
+      summary: Get checkout session status
+      parameters:
+        - name: session_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Checkout session status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSessionStatus"
   /assignments/{lessonId}:
     get:
       operationId: getAssignment
@@ -1083,6 +1157,7 @@ components:
         - duration
         - unlocked
         - contents
+<<<<<<< HEAD
     OpenaiConversation:
       type: object
       properties:
@@ -1306,10 +1381,86 @@ components:
           enum: [deduction, topup, refund]
         description:
           type: string
+=======
+    ProductPrice:
+      type: object
+      properties:
+        id:
+          type: string
+        unitAmount:
+          type: integer
+        currency:
+          type: string
+        recurring:
+          type: object
+          nullable: true
+      required:
+        - id
+        - unitAmount
+        - currency
+    ProductItem:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+        prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductPrice"
+      required:
+        - id
+        - name
+        - prices
+    ProductsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductItem"
+      required:
+        - data
+    CheckoutRequest:
+      type: object
+      properties:
+        priceId:
+          type: string
+      required:
+        - priceId
+    CheckoutResponse:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+        - url
+    PurchaseItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        productName:
+          type: string
+        amount:
+          type: integer
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [pending, completed, failed, refunded]
+>>>>>>> 4f669dd (Task #8: Stripe 收費與課程購買系統)
         createdAt:
           type: string
       required:
         - id
+<<<<<<< HEAD
         - amount
         - type
         - description
@@ -1402,19 +1553,44 @@ components:
         - taskId
         - creditsUsed
     ArkVideoStatusResponse:
+=======
+        - productName
+        - amount
+        - currency
+        - status
+        - createdAt
+    PurchaseStatusResponse:
+      type: object
+      properties:
+        purchased:
+          type: boolean
+        purchases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseItem"
+      required:
+        - purchased
+        - purchases
+    CheckoutSessionStatus:
+>>>>>>> 4f669dd (Task #8: Stripe 收費與課程購買系統)
       type: object
       properties:
         status:
           type: string
+<<<<<<< HEAD
           enum: [pending, processing, completed, failed]
         videoUrl:
           type: string
           nullable: true
         errorMessage:
+=======
+        customerEmail:
+>>>>>>> 4f669dd (Task #8: Stripe 收費與課程購買系統)
           type: string
           nullable: true
       required:
         - status
+<<<<<<< HEAD
     GenerationRecord:
       type: object
       properties:
@@ -1476,3 +1652,5 @@ components:
         - inputs
         - result
         - createdAt
+=======
+>>>>>>> 4f669dd (Task #8: Stripe 收費與課程購買系統)

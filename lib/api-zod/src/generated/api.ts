@@ -179,6 +179,68 @@ export const SaveAssignmentResponse = zod.object({
 });
 
 /**
+ * @summary Get available products with prices
+ */
+export const GetStripeProductsResponse = zod.object({
+  data: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      description: zod.string().nullish(),
+      metadata: zod.object({}).passthrough().optional(),
+      prices: zod.array(
+        zod.object({
+          id: zod.string(),
+          unitAmount: zod.number(),
+          currency: zod.string(),
+          recurring: zod.object({}).passthrough().nullish(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a Stripe checkout session
+ */
+export const CreateCheckoutBody = zod.object({
+  priceId: zod.string(),
+});
+
+export const CreateCheckoutResponse = zod.object({
+  url: zod.string(),
+});
+
+/**
+ * @summary Get current user purchase status
+ */
+export const GetPurchaseStatusResponse = zod.object({
+  purchased: zod.boolean(),
+  purchases: zod.array(
+    zod.object({
+      id: zod.number(),
+      productName: zod.string(),
+      amount: zod.number(),
+      currency: zod.string(),
+      status: zod.enum(["pending", "completed", "failed", "refunded"]),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Get checkout session status
+ */
+export const GetCheckoutSessionQueryParams = zod.object({
+  session_id: zod.coerce.string(),
+});
+
+export const GetCheckoutSessionResponse = zod.object({
+  status: zod.string(),
+  customerEmail: zod.string().nullish(),
+});
+
+/**
  * @summary Get assignment for a specific lesson
  */
 export const GetAssignmentParams = zod.object({

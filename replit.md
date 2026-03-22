@@ -142,6 +142,47 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - Generation history: GET /api/generations
 - AI Tools routes: POST /api/ai-tools/generate (SSE streaming), GET /api/ai-tools/history, GET /api/ai-tools/history/:toolId
 
+## Stripe Payment Integration
+
+- **Package**: `stripe` (installed at workspace root)
+- **API Key**: `STRIPE_SECRET_KEY` environment secret (direct API key, not Replit connector)
+- **Webhook Secret**: `STRIPE_WEBHOOK_SECRET` (optional, for production signature verification)
+- **Mode**: One-time purchase (not subscription)
+- **Product**: "AI一人公司｜打造你的自動賺錢系統" course ($99 USD)
+- **Stripe Product ID**: `prod_UCBe0kUUlySmYS`
+- **Stripe Price ID**: `price_1TDnGzGe1ZlVwwmwB1PFx8zh`
+
+### Payment Flow
+1. Student sees purchase banner on dashboard (if not yet purchased)
+2. Clicks "立即購買" → creates Stripe Checkout session via `POST /api/stripe/checkout`
+3. Redirected to Stripe Checkout page
+4. On success → redirected to `/student-portal/checkout/success`
+5. Webhook (`POST /api/stripe/webhook`) handles `checkout.session.completed` → updates purchase status
+
+### Database Tables
+- `users.stripe_customer_id` — links user to Stripe customer
+- `purchases` table — tracks purchase records (userId, stripeCheckoutSessionId, stripePaymentIntentId, productName, amount, currency, status)
+
+### API Routes
+- `GET /api/stripe/products` — list Stripe products with prices
+- `POST /api/stripe/checkout` — create checkout session (requires auth)
+- `GET /api/stripe/purchase-status` — check if user has purchased (requires auth)
+- `GET /api/stripe/checkout-session` — query checkout session status
+- `POST /api/stripe/webhook` — Stripe webhook (registered before express.json())
+
+### Files
+- `artifacts/api-server/src/stripeClient.ts` — Stripe client initialization
+- `artifacts/api-server/src/webhookHandler.ts` — Webhook event handler
+- `artifacts/api-server/src/routes/stripe.ts` — Stripe API routes
+- `lib/db/src/schema/purchases.ts` — Purchases table schema
+- `scripts/src/seed-products.ts` — Seed script for creating Stripe products
+- `scripts/src/stripeClient.ts` — Stripe client for scripts
+- `artifacts/student-portal/src/pages/checkout-success.tsx` — Success page
+- `artifacts/student-portal/src/pages/checkout-cancel.tsx` — Cancel page
+
+### Landing Page CTA
+- "我想直接購買課程" button in RegisterSection now links to `/student-portal/dashboard` (where users see purchase banner if not yet purchased, or login redirect if not authenticated)
+
 ## AI Integration
 
 - **Provider**: Replit AI Integrations (OpenAI proxy) — no API key required, billed to Replit credits

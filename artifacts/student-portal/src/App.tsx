@@ -20,6 +20,8 @@ import GenerationHistory from "./pages/ai-tools/history";
 import AiTools from "./pages/ai-tools-generators";
 import AiToolDetail from "./pages/ai-tool-detail";
 import CreditTopup from "./pages/credit-topup";
+import CheckoutSuccess from "./pages/checkout-success";
+import CheckoutCancel from "./pages/checkout-cancel";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
 import { AlertCircle } from "lucide-react";
 
@@ -120,6 +122,12 @@ function Router() {
       </Route>
       <Route path="/ai-tools/:toolId">
         <ProtectedRoute component={ToolPageWrapper} />
+      </Route>
+      <Route path="/checkout/success">
+        <ProtectedRoute component={CheckoutSuccess} />
+      </Route>
+      <Route path="/checkout/cancel">
+        <ProtectedRoute component={CheckoutCancel} />
       </Route>
       
       <Route path="/">

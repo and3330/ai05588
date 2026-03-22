@@ -30,12 +30,16 @@ import type {
   ArkVideoStatusResponse,
   AssignmentResponse,
   AuthUser,
+  CheckoutRequest,
+  CheckoutResponse,
+  CheckoutSessionStatus,
   CreateOpenaiConversationBody,
   CreditTransaction,
   CreditsBalance,
   ErrorResponse,
   GenerateAiToolBody,
   GenerationRecord,
+  GetCheckoutSessionParams,
   HealthStatus,
   LessonDetail,
   LessonSummary,
@@ -44,6 +48,8 @@ import type {
   OpenaiConversation,
   OpenaiConversationWithMessages,
   OpenaiMessage,
+  ProductsResponse,
+  PurchaseStatusResponse,
   RegisterRequest,
   ReorderAdminContentsBody,
   SaveAssignmentRequest,
@@ -773,6 +779,339 @@ export const useSaveAssignment = <
 > => {
   return useMutation(getSaveAssignmentMutationOptions(options));
 };
+
+/**
+ * @summary Get available products with prices
+ */
+export const getGetStripeProductsUrl = () => {
+  return `/api/stripe/products`;
+};
+
+export const getStripeProducts = async (
+  options?: RequestInit,
+): Promise<ProductsResponse> => {
+  return customFetch<ProductsResponse>(getGetStripeProductsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetStripeProductsQueryKey = () => {
+  return [`/api/stripe/products`] as const;
+};
+
+export const getGetStripeProductsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getStripeProducts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getStripeProducts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetStripeProductsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getStripeProducts>>
+  > = ({ signal }) => getStripeProducts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getStripeProducts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetStripeProductsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getStripeProducts>>
+>;
+export type GetStripeProductsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get available products with prices
+ */
+
+export function useGetStripeProducts<
+  TData = Awaited<ReturnType<typeof getStripeProducts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getStripeProducts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetStripeProductsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a Stripe checkout session
+ */
+export const getCreateCheckoutUrl = () => {
+  return `/api/stripe/checkout`;
+};
+
+export const createCheckout = async (
+  checkoutRequest: CheckoutRequest,
+  options?: RequestInit,
+): Promise<CheckoutResponse> => {
+  return customFetch<CheckoutResponse>(getCreateCheckoutUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(checkoutRequest),
+  });
+};
+
+export const getCreateCheckoutMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCheckout>>,
+    TError,
+    { data: BodyType<CheckoutRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createCheckout>>,
+  TError,
+  { data: BodyType<CheckoutRequest> },
+  TContext
+> => {
+  const mutationKey = ["createCheckout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createCheckout>>,
+    { data: BodyType<CheckoutRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createCheckout(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateCheckoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createCheckout>>
+>;
+export type CreateCheckoutMutationBody = BodyType<CheckoutRequest>;
+export type CreateCheckoutMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Create a Stripe checkout session
+ */
+export const useCreateCheckout = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCheckout>>,
+    TError,
+    { data: BodyType<CheckoutRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createCheckout>>,
+  TError,
+  { data: BodyType<CheckoutRequest> },
+  TContext
+> => {
+  return useMutation(getCreateCheckoutMutationOptions(options));
+};
+
+/**
+ * @summary Get current user purchase status
+ */
+export const getGetPurchaseStatusUrl = () => {
+  return `/api/stripe/purchase-status`;
+};
+
+export const getPurchaseStatus = async (
+  options?: RequestInit,
+): Promise<PurchaseStatusResponse> => {
+  return customFetch<PurchaseStatusResponse>(getGetPurchaseStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPurchaseStatusQueryKey = () => {
+  return [`/api/stripe/purchase-status`] as const;
+};
+
+export const getGetPurchaseStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPurchaseStatus>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPurchaseStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPurchaseStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPurchaseStatus>>
+  > = ({ signal }) => getPurchaseStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPurchaseStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPurchaseStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPurchaseStatus>>
+>;
+export type GetPurchaseStatusQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get current user purchase status
+ */
+
+export function useGetPurchaseStatus<
+  TData = Awaited<ReturnType<typeof getPurchaseStatus>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPurchaseStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPurchaseStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get checkout session status
+ */
+export const getGetCheckoutSessionUrl = (params: GetCheckoutSessionParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/stripe/checkout-session?${stringifiedParams}`
+    : `/api/stripe/checkout-session`;
+};
+
+export const getCheckoutSession = async (
+  params: GetCheckoutSessionParams,
+  options?: RequestInit,
+): Promise<CheckoutSessionStatus> => {
+  return customFetch<CheckoutSessionStatus>(getGetCheckoutSessionUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCheckoutSessionQueryKey = (
+  params?: GetCheckoutSessionParams,
+) => {
+  return [`/api/stripe/checkout-session`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetCheckoutSessionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCheckoutSession>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetCheckoutSessionParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCheckoutSession>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetCheckoutSessionQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCheckoutSession>>
+  > = ({ signal }) => getCheckoutSession(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCheckoutSession>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCheckoutSessionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCheckoutSession>>
+>;
+export type GetCheckoutSessionQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get checkout session status
+ */
+
+export function useGetCheckoutSession<
+  TData = Awaited<ReturnType<typeof getCheckoutSession>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetCheckoutSessionParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCheckoutSession>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCheckoutSessionQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get assignment for a specific lesson

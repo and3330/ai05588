@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import Stripe from "stripe";
 import { db } from "@workspace/db";
-import { usersTable, creditTransactionsTable, ordersTable } from "@workspace/db/schema";
+import { usersTable, creditTransactionsTable, ordersTable, purchasesTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
+import { getStripeClient } from "../stripeClient";
 
 const router: IRouter = Router();
 
@@ -13,6 +14,7 @@ function getStripe(): Stripe {
 }
 
 const CREDITS_PER_NTD = 1;
+const COURSE_PRODUCT_NAME = "AI一人公司｜打造你的自動賺錢系統";
 
 async function fulfillOrder(orderId: number, userId: number, credits: number, orderNumber: string): Promise<boolean> {
   try {
@@ -216,6 +218,190 @@ router.get("/stripe/verify-payment", async (req, res) => {
   } catch (err) {
     console.error("Verify payment error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/stripe/products", async (_req, res) => {
+  try {
+    const stripe = getStripeClient();
+    const products = await stripe.products.list({ active: true, limit: 10 });
+
+    const courseProducts = products.data.filter(
+      (p) => p.metadata?.type === "course",
+    );
+
+    const productsWithPrices = await Promise.all(
+      courseProducts.map(async (product) => {
+        const prices = await stripe.prices.list({
+          product: product.id,
+          active: true,
+          limit: 5,
+        });
+        return {
+          id: product.id,
+          name: product.name,
+          description: product.description,
+          metadata: product.metadata,
+          prices: prices.data.map((p) => ({
+            id: p.id,
+            unitAmount: p.unit_amount,
+            currency: p.currency,
+            recurring: p.recurring,
+          })),
+        };
+      }),
+    );
+
+    res.json({ data: productsWithPrices });
+  } catch (err) {
+    console.error("Error listing products:", err);
+    res.status(500).json({ message: "無法取得產品列表" });
+  }
+});
+
+router.post("/stripe/checkout", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  try {
+    const { priceId } = req.body;
+    if (!priceId) {
+      res.status(400).json({ message: "缺少 priceId" });
+      return;
+    }
+
+    const stripe = getStripeClient();
+    const price = await stripe.prices.retrieve(priceId);
+    if (!price || !price.active) {
+      res.status(400).json({ message: "無效的價格方案" });
+      return;
+    }
+    const product = await stripe.products.retrieve(price.product as string);
+    if (!product || !product.active || product.metadata?.type !== "course") {
+      res.status(400).json({ message: "無效的產品" });
+      return;
+    }
+
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (!user) {
+      res.status(404).json({ message: "使用者不存在" });
+      return;
+    }
+
+    let customerId = user.stripeCustomerId;
+    if (!customerId) {
+      const customer = await stripe.customers.create({
+        email: user.email,
+        name: user.name,
+        metadata: { userId: String(user.id) },
+      });
+      customerId = customer.id;
+
+      await db
+        .update(usersTable)
+        .set({ stripeCustomerId: customerId })
+        .where(eq(usersTable.id, userId));
+    }
+
+    const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0] || req.get("host")}`;
+    const studentPortalBase = `${baseUrl}/student-portal`;
+
+    const session = await stripe.checkout.sessions.create({
+      customer: customerId,
+      payment_method_types: ["card"],
+      line_items: [{ price: priceId, quantity: 1 }],
+      mode: "payment",
+      success_url: `${studentPortalBase}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${studentPortalBase}/checkout/cancel`,
+      metadata: {
+        userId: String(user.id),
+      },
+    });
+
+    await db.insert(purchasesTable).values({
+      userId: user.id,
+      stripeCheckoutSessionId: session.id,
+      productName: COURSE_PRODUCT_NAME,
+      amount: 0,
+      currency: "usd",
+      status: "pending",
+    });
+
+    res.json({ url: session.url });
+  } catch (err) {
+    console.error("Checkout error:", err);
+    res.status(500).json({ message: "建立結帳失敗" });
+  }
+});
+
+router.get("/stripe/purchase-status", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  try {
+    const purchases = await db
+      .select()
+      .from(purchasesTable)
+      .where(eq(purchasesTable.userId, userId));
+
+    const hasPurchased = purchases.some((p) => p.status === "completed");
+
+    res.json({
+      purchased: hasPurchased,
+      purchases: purchases.map((p) => ({
+        id: p.id,
+        productName: p.productName,
+        amount: p.amount,
+        currency: p.currency,
+        status: p.status,
+        createdAt: p.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    console.error("Purchase status error:", err);
+    res.status(500).json({ message: "無法查詢購買狀態" });
+  }
+});
+
+router.get("/stripe/checkout-session", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  const sessionId = req.query.session_id as string;
+  if (!sessionId) {
+    res.status(400).json({ message: "缺少 session_id" });
+    return;
+  }
+
+  try {
+    const stripe = getStripeClient();
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+
+    if (session.metadata?.userId !== String(userId)) {
+      res.status(403).json({ message: "無權限查詢此結帳" });
+      return;
+    }
+
+    res.json({
+      status: session.payment_status,
+    });
+  } catch (err) {
+    console.error("Checkout session query error:", err);
+    res.status(500).json({ message: "無法查詢結帳狀態" });
   }
 });
 

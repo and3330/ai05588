@@ -395,3 +395,67 @@ export interface AiToolResultResponse {
 export type ReorderAdminContentsBody = {
   orderedIds: number[];
 };
+
+export type ProductPriceRecurring = { [key: string]: unknown } | null;
+
+export interface ProductPrice {
+  id: string;
+  unitAmount: number;
+  currency: string;
+  recurring?: ProductPriceRecurring;
+}
+
+export type ProductItemMetadata = { [key: string]: unknown };
+
+export interface ProductItem {
+  id: string;
+  name: string;
+  description?: string | null;
+  metadata?: ProductItemMetadata;
+  prices: ProductPrice[];
+}
+
+export interface ProductsResponse {
+  data: ProductItem[];
+}
+
+export interface CheckoutRequest {
+  priceId: string;
+}
+
+export interface CheckoutResponse {
+  url: string;
+}
+
+export type PurchaseItemStatus =
+  (typeof PurchaseItemStatus)[keyof typeof PurchaseItemStatus];
+
+export const PurchaseItemStatus = {
+  pending: "pending",
+  completed: "completed",
+  failed: "failed",
+  refunded: "refunded",
+} as const;
+
+export interface PurchaseItem {
+  id: number;
+  productName: string;
+  amount: number;
+  currency: string;
+  status: PurchaseItemStatus;
+  createdAt: string;
+}
+
+export interface PurchaseStatusResponse {
+  purchased: boolean;
+  purchases: PurchaseItem[];
+}
+
+export interface CheckoutSessionStatus {
+  status: string;
+  customerEmail?: string | null;
+}
+
+export type GetCheckoutSessionParams = {
+  session_id: string;
+};

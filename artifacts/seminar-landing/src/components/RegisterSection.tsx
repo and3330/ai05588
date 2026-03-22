@@ -40,7 +40,7 @@ export function RegisterSection() {
               </EwebinarButton>
 
               <a 
-                href="/student-portal/register"
+                href="/student-portal/dashboard"
                 className="group relative inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-bold text-foreground bg-card border-2 border-primary/50 hover:border-primary hover:bg-primary/10 shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden hover:-translate-y-1"
               >
                 <ShoppingCart className="w-5 h-5 text-primary" />

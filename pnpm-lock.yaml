@@ -163,6 +163,9 @@ importers:
       puppeteer-core:
         specifier: 13.0.0
         version: 13.0.0
+      stripe:
+        specifier: ^20.4.1
+        version: 20.4.1(@types/node@25.3.5)
     devDependencies:
       prettier:
         specifier: ^3.8.1

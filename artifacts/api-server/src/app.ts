@@ -5,6 +5,7 @@ import connectPgSimple from "connect-pg-simple";
 import { pool } from "@workspace/db";
 import type { Pool as PgPool } from "pg";
 import router from "./routes";
+import { handleStripeWebhook } from "./webhookHandler";
 
 declare module "express-session" {
   interface SessionData {
@@ -35,7 +36,14 @@ app.use(
     credentials: true,
   }),
 );
-app.use("/api/stripe/webhook", express.raw({ type: "application/json" }));
+
+app.post(
+  "/api/stripe/webhook",
+  express.raw({ type: "application/json" }),
+  handleStripeWebhook,
+);
+
+
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
