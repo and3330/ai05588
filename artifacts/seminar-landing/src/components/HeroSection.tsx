@@ -43,12 +43,12 @@ export function HeroSection() {
           </div>
           
           <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-foreground mb-6 leading-[1.1] tracking-tight">
-            不寫程式，用 AI 建立 <br className="hidden md:block" />
-            <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent animate-gradient inline-block mt-2">你的自動賺錢系統</span>
+            AI 一人公司<span className="mx-2 text-muted-foreground/50">｜</span><br className="hidden md:block" />
+            <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent animate-gradient inline-block mt-2">打造你的自動賺錢系統</span>
           </h1>
           
           <p className="text-lg md:text-xl text-muted-foreground mb-12 max-w-2xl mx-auto leading-relaxed">
-            不用請員工、不用寫程式、不用花大錢外包。一個人 + AI，就能打造一套 24 小時自動運轉的收入機器。
+            不寫程式，用 AI 建立你的收入機器。
           </p>
           
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
