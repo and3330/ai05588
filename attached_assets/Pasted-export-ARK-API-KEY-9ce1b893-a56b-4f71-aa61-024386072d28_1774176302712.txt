@@ -1,113 +1,0 @@
-export ARK_API_KEY="9ce1b893-a56b-4f71-aa61-024386072d28"    文字生圖  curl -X POST https://ark.ap-southeast.bytepluses.com/api/v3/images/generations \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $ARK_API_KEY" \
-  -d '{
-    "model": "ep-20260309013817-zbhwl",
-    "prompt": "Interstellar travel, a black hole, from which a nearly shattered vintage train bursts forth, visually striking, cinematic blockbuster, apocalyptic vibe, dynamic, contrasting colors, OC render, ray tracing, motion blur, depth of field, surrealism, deep blue. The image uses delicate and rich color layers to shape the subject and scene, with realistic textures. The dark style background’s light and shadow effects create an atmospheric mood, blending artistic fantasy with an exaggerated wide-angle perspective, lens flare, reflections, extreme light and shadow, intense gravitational pull, devouring.",
-    "sequential_image_generation": "disabled",
-    "response_format": "url",
-    "size": "2K",
-    "stream": false,
-    "watermark": true
-}'  文字生多圖  curl -X POST https://ark.ap-southeast.bytepluses.com/api/v3/images/generations \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $ARK_API_KEY" \
-  -d '{
-    "model": "ep-20260309013817-zbhwl",
-    "prompt": "Generate a series of 4 coherent illustrations focusing on the same corner of a courtyard across the four seasons, presented in a unified style that captures the unique colors, elements, and atmosphere of each season.",
-    "sequential_image_generation": "auto",
-    "sequential_image_generation_options": {
-        "max_images": 4
-    },
-    "response_format": "url",
-    "size": "2K",
-    "stream": true,
-    "watermark": true
-}'  參考圖像生圖  curl -X POST https://ark.ap-southeast.bytepluses.com/api/v3/images/generations \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $ARK_API_KEY" \
-  -d '{
-    "model": "ep-20260309013817-zbhwl",
-    "prompt": "Generate a close-up image of a dog lying on lush grass.",
-    "image": "https://ark-doc.tos-ap-southeast-1.bytepluses.com/doc_image/seedream4_imageToimage.png",
-    "sequential_image_generation": "disabled",
-    "response_format": "url",
-    "size": "2K",
-    "stream": false,
-    "watermark": true
-}'  圖像擴展多圖  curl -X POST https://ark.ap-southeast.bytepluses.com/api/v3/images/generations \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $ARK_API_KEY" \
-  -d '{
-    "model": "ep-20260309013817-zbhwl",
-    "prompt": "Using this LOGO as a reference, create a visual design system for an outdoor sports brand named GREEN, including packaging bags, hats, paper boxes, wristbands, lanyards, etc. Main visual tone is green, with a fun, simple, and modern style.",
-    "image": "https://ark-doc.tos-ap-southeast-1.bytepluses.com/doc_image/seedream4_imageToimages.png",
-    "sequential_image_generation": "auto",
-    "sequential_image_generation_options": {
-        "max_images": 5
-    },
-    "response_format": "url",
-    "size": "2K",
-    "stream": true,
-    "watermark": true
-}'  使用參考圖像生成圖像 curl -X POST https://ark.ap-southeast.bytepluses.com/api/v3/images/generations \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $ARK_API_KEY" \
-  -d '{
-    "model": "ep-20260309013817-zbhwl",
-    "prompt": "Replace the clothing in image 1 with the outfit from image 2.",
-    "image": ["https://ark-doc.tos-ap-southeast-1.bytepluses.com/doc_image/seedream4_imagesToimage_1.png", "https://ark-doc.tos-ap-southeast-1.bytepluses.com/doc_image/seedream4_imagesToimage_2.png"],
-    "sequential_image_generation": "disabled",
-    "response_format": "url",
-    "size": "2K",
-    "stream": false,
-    "watermark": true
-}'   使用參考圖像生成多圖像 curl -X POST https://ark.ap-southeast.bytepluses.com/api/v3/images/generations \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $ARK_API_KEY" \
-  -d '{
-    "model": "ep-20260309013817-zbhwl",
-    "prompt": "Generate 3 images of a girl and a cow plushie happily riding a roller coaster in an amusement park, depicting morning, noon, and night.",
-    "image": ["https://ark-doc.tos-ap-southeast-1.bytepluses.com/doc_image/seedream4_imagesToimages_1.png", "https://ark-doc.tos-ap-southeast-1.bytepluses.com/doc_image/seedream4_imagesToimages_2.png"],
-    "sequential_image_generation": "auto",
-    "sequential_image_generation_options": {
-        "max_images": 3
-    },
-    "response_format": "url",
-    "size": "2K",
-    "stream": true,
-    "watermark": true
-}'   文字聊天 curl https://ark.ap-southeast.bytepluses.com/api/v3/chat/completions \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $ARK_API_KEY" \
-  -d '{
-    "model": "ep-20260309164846-rlsd6",
-    "messages": [
-      {"role": "system","content": "You are an artificial intelligence assistant."},
-      {"role": "user","content": "What are the common cruciferous plants?"}
-    ]
-  }'   文字／圖片 生影片
-export ARK_API_KEY="d3ad50dc-9caf-4bf8-aef3-e2e1b850c0ed" # Create an image-to-video task
-curl -X POST https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $ARK_API_KEY" \
-  -d '{
-    "model": "ep-20260309165212-rs2rd",
-    "content": [
-        {
-            "type": "text",
-            "text": "At breakneck speed, drones thread through intricate obstacles or stunning natural wonders, delivering an immersive, heart-pounding flying experience.  --duration 5 --camerafixed false"
-        },
-        {
-            "type": "image_url",
-            "image_url": {
-                "url": "https://ark-doc.tos-ap-southeast-1.bytepluses.com/seepro_i2v%20.png"
-            }
-        }
-    ]
-}'  Query a task
-
-# Query a task (please fill in the id returned by step 1)
-curl -X GET https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks/{id} \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $ARK_API_KEY"
