@@ -180,10 +180,10 @@ export default function AssignmentPage() {
         initial={{ opacity: 0, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
       >
-        <Link href={`/lessons/lesson-${lessonId}`}>
+        <Link href="/dashboard">
           <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
             <ArrowLeft className="w-4 h-4" />
-            返回課程
+            返回課程總覽
           </span>
         </Link>
       </motion.div>
