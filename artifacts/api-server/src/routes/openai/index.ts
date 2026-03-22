@@ -37,27 +37,6 @@ const SYSTEM_PROMPT = `你是「Nocoding AI 大學」的 AI 助教，專門輔�
 - 如果學員問的問題超出課程範圍，友善地引導回課程主題
 - 善用 emoji 讓回覆更親切（但不要過度使用）`;
 
-function buildUserContext(assignment: {
-  currentWork: string | null;
-  targetAudience: string | null;
-  painPoint: string | null;
-  monetization: string | null;
-  aiSkillScore: number | null;
-  systemScore: number | null;
-  passiveIncomeScore: number | null;
-}) {
-  const parts: string[] = [];
-  if (assignment.currentWork) parts.push(`目前工作/技能：${assignment.currentWork}`);
-  if (assignment.targetAudience) parts.push(`目標客群：${assignment.targetAudience}`);
-  if (assignment.painPoint) parts.push(`能解決的問題：${assignment.painPoint}`);
-  if (assignment.monetization) parts.push(`變現方式：${assignment.monetization}`);
-  if (assignment.aiSkillScore != null) parts.push(`AI 工具熟練度：${assignment.aiSkillScore}/10`);
-  if (assignment.systemScore != null) parts.push(`自動化系統能力：${assignment.systemScore}/10`);
-  if (assignment.passiveIncomeScore != null) parts.push(`被動收入進度：${assignment.passiveIncomeScore}/10`);
-
-  if (parts.length === 0) return "";
-  return `\n\n【學員的作業資料】\n${parts.join("\n")}`;
-}
 
 router.get("/openai/conversations", async (req, res) => {
   if (!req.session.userId) {
@@ -251,14 +230,31 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
       .orderBy(asc(messages.createdAt));
 
     const userAssignments = await db
-      .select({ assignment: assignmentsTable })
+      .select({
+        assignment: assignmentsTable,
+        lessonTitle: lessonsTable.title,
+        lessonNumber: lessonsTable.lessonNumber,
+      })
       .from(assignmentsTable)
+      .innerJoin(lessonsTable, eq(assignmentsTable.lessonId, lessonsTable.id))
       .where(eq(assignmentsTable.userId, req.session.userId))
-      .orderBy(asc(assignmentsTable.lessonId));
+      .orderBy(asc(lessonsTable.lessonNumber));
 
     let contextStr = "";
     if (userAssignments.length > 0) {
-      contextStr = buildUserContext(userAssignments[0].assignment);
+      const contextParts = userAssignments.map((row) => {
+        const a = row.assignment;
+        const lines: string[] = [`--- 第 ${row.lessonNumber} 堂「${row.lessonTitle}」作業（${a.status === "submitted" ? "已提交" : "草稿"}）---`];
+        if (a.currentWork) lines.push(`目前工作/技能：${a.currentWork}`);
+        if (a.targetAudience) lines.push(`目標客群：${a.targetAudience}`);
+        if (a.painPoint) lines.push(`能解決的問題：${a.painPoint}`);
+        if (a.monetization) lines.push(`變現方式：${a.monetization}`);
+        if (a.aiSkillScore != null) lines.push(`AI 工具熟練度：${a.aiSkillScore}/10`);
+        if (a.systemScore != null) lines.push(`自動化系統能力：${a.systemScore}/10`);
+        if (a.passiveIncomeScore != null) lines.push(`被動收入進度：${a.passiveIncomeScore}/10`);
+        return lines.join("\n");
+      });
+      contextStr = `\n\n【學員的全部作業資料】\n${contextParts.join("\n\n")}`;
     }
 
     const chatMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
