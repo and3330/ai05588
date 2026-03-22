@@ -1,0 +1,416 @@
+import React from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Send, Bot, User, Loader2, ArrowLeft, Plus, MessageSquare, Trash2, Sparkles } from "lucide-react";
+import { Link } from "wouter";
+import {
+  useListOpenaiConversations,
+  useCreateOpenaiConversation,
+  useGetOpenaiConversation,
+  useDeleteOpenaiConversation,
+  getListOpenaiConversationsQueryKey,
+  getGetOpenaiConversationQueryKey,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+interface ChatMessage {
+  id?: number;
+  role: "user" | "assistant";
+  content: string;
+  createdAt?: string;
+  streaming?: boolean;
+}
+
+const QUICK_QUESTIONS = [
+  { label: "🎯 幫我整理定位", message: "請根據我的作業內容，幫我整理一下我的一人公司定位方向" },
+  { label: "👥 我適合幫助誰", message: "根據我的背景和技能，你覺得我最適合服務哪些客群？" },
+  { label: "💰 我可以怎麼收錢", message: "以我目前的定位，有哪些具體的變現方式可以嘗試？" },
+  { label: "📝 幫我優化作業", message: "請檢查我的作業內容，給我具體的優化建議" },
+];
+
+export default function AiChat() {
+  const queryClient = useQueryClient();
+  const [activeConvId, setActiveConvId] = React.useState<number | null>(null);
+  const [input, setInput] = React.useState("");
+  const [localMessages, setLocalMessages] = React.useState<ChatMessage[]>([]);
+  const [isStreaming, setIsStreaming] = React.useState(false);
+  const [showSidebar, setShowSidebar] = React.useState(false);
+  const messagesEndRef = React.useRef<HTMLDivElement>(null);
+  const inputRef = React.useRef<HTMLTextAreaElement>(null);
+
+  const { data: convList } = useListOpenaiConversations({
+    query: { queryKey: getListOpenaiConversationsQueryKey() },
+  });
+
+  const { data: activeConv } = useGetOpenaiConversation(activeConvId ?? 0, {
+    query: {
+      queryKey: getGetOpenaiConversationQueryKey(activeConvId ?? 0),
+      enabled: activeConvId != null && activeConvId > 0,
+    },
+  });
+
+  const createConv = useCreateOpenaiConversation({
+    mutation: {
+      onSuccess: (data) => {
+        queryClient.invalidateQueries({ queryKey: getListOpenaiConversationsQueryKey() });
+        setActiveConvId(data.id);
+        setLocalMessages([]);
+      },
+    },
+  });
+
+  const deleteConv = useDeleteOpenaiConversation({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListOpenaiConversationsQueryKey() });
+        if (activeConvId) {
+          setActiveConvId(null);
+          setLocalMessages([]);
+        }
+      },
+    },
+  });
+
+  React.useEffect(() => {
+    if (activeConv?.messages) {
+      setLocalMessages(
+        activeConv.messages.map((m) => ({
+          id: m.id,
+          role: m.role as "user" | "assistant",
+          content: m.content,
+          createdAt: m.createdAt,
+        })),
+      );
+    }
+  }, [activeConv]);
+
+  React.useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [localMessages]);
+
+  async function handleSend(messageText?: string) {
+    const text = (messageText ?? input).trim();
+    if (!text || isStreaming) return;
+
+    let convId = activeConvId;
+
+    if (!convId) {
+      const title = text.length > 20 ? text.slice(0, 20) + "..." : text;
+      try {
+        const newConv = await createConv.mutateAsync({ data: { title } });
+        convId = newConv.id;
+        setActiveConvId(convId);
+      } catch {
+        return;
+      }
+    }
+
+    setInput("");
+    const userMsg: ChatMessage = { role: "user", content: text };
+    const assistantMsg: ChatMessage = { role: "assistant", content: "", streaming: true };
+    setLocalMessages((prev) => [...prev, userMsg, assistantMsg]);
+    setIsStreaming(true);
+
+    try {
+      const resp = await fetch(`${BASE}/api/openai/conversations/${convId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: text }),
+        credentials: "include",
+      });
+
+      if (!resp.ok || !resp.body) {
+        throw new Error("請求失敗");
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let fullContent = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const jsonStr = line.slice(6);
+          try {
+            const data = JSON.parse(jsonStr);
+            if (data.done) break;
+            if (data.content) {
+              fullContent += data.content;
+              setLocalMessages((prev) => {
+                const updated = [...prev];
+                const last = updated[updated.length - 1];
+                if (last && last.role === "assistant") {
+                  updated[updated.length - 1] = { ...last, content: fullContent };
+                }
+                return updated;
+              });
+            }
+            if (data.error) {
+              setLocalMessages((prev) => {
+                const updated = [...prev];
+                const last = updated[updated.length - 1];
+                if (last && last.role === "assistant") {
+                  updated[updated.length - 1] = { ...last, content: data.error, streaming: false };
+                }
+                return updated;
+              });
+            }
+          } catch {}
+        }
+      }
+
+      setLocalMessages((prev) => {
+        const updated = [...prev];
+        const last = updated[updated.length - 1];
+        if (last && last.role === "assistant") {
+          updated[updated.length - 1] = { ...last, streaming: false };
+        }
+        return updated;
+      });
+
+      queryClient.invalidateQueries({ queryKey: getGetOpenaiConversationQueryKey(convId) });
+    } catch (err) {
+      setLocalMessages((prev) => {
+        const updated = [...prev];
+        const last = updated[updated.length - 1];
+        if (last && last.role === "assistant") {
+          updated[updated.length - 1] = {
+            ...last,
+            content: "抱歉，AI 助教暫時無法回覆，請稍後再試 😥",
+            streaming: false,
+          };
+        }
+        return updated;
+      });
+    } finally {
+      setIsStreaming(false);
+      inputRef.current?.focus();
+    }
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  }
+
+  function handleNewChat() {
+    setActiveConvId(null);
+    setLocalMessages([]);
+    setShowSidebar(false);
+    setInput("");
+  }
+
+  function handleSelectConv(id: number) {
+    setActiveConvId(id);
+    setShowSidebar(false);
+  }
+
+  const hasMessages = localMessages.length > 0;
+
+  return (
+    <div className="flex flex-col h-[calc(100vh-8rem)] md:h-[calc(100vh-5rem)] relative">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <Link href="/dashboard">
+            <span className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors cursor-pointer text-sm">
+              <ArrowLeft className="w-4 h-4" />
+              返回
+            </span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center">
+              <Bot className="w-4 h-4 text-white" />
+            </div>
+            <h1 className="text-lg font-bold text-foreground">AI 助教</h1>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleNewChat}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-primary hover:bg-primary/10 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span className="hidden sm:inline">新對話</span>
+          </button>
+          <button
+            onClick={() => setShowSidebar(!showSidebar)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:bg-muted transition-colors"
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span className="hidden sm:inline">歷史</span>
+          </button>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {showSidebar && (
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 20 }}
+            className="absolute top-12 right-0 w-72 bg-white rounded-xl shadow-xl border border-border z-20 max-h-[60vh] overflow-auto"
+          >
+            <div className="p-3 border-b border-border">
+              <p className="text-sm font-semibold text-foreground">歷史對話</p>
+            </div>
+            <div className="p-2">
+              {!convList || convList.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">還沒有對話記錄</p>
+              ) : (
+                convList.map((c) => (
+                  <div
+                    key={c.id}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
+                      c.id === activeConvId ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                    }`}
+                  >
+                    <span
+                      className="text-sm truncate flex-1"
+                      onClick={() => handleSelectConv(c.id)}
+                    >
+                      {c.title}
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (c.id === activeConvId) {
+                          handleNewChat();
+                        }
+                        deleteConv.mutate({ id: c.id });
+                      }}
+                      className="p-1 text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="flex-1 overflow-auto rounded-xl bg-gradient-to-b from-violet-50/50 to-transparent border border-border/50 p-4 space-y-4">
+        {!hasMessages ? (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex flex-col items-center justify-center h-full text-center space-y-6"
+          >
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center shadow-lg shadow-violet-500/20">
+              <Sparkles className="w-8 h-8 text-white" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-foreground mb-2">嗨！我是你的 AI 助教 👋</h2>
+              <p className="text-muted-foreground text-sm max-w-md">
+                我會根據你的作業內容，給你個人化的課程建議。
+                <br />
+                可以點擊下方快捷按鈕開始對話！
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-md">
+              {QUICK_QUESTIONS.map((q, i) => (
+                <motion.button
+                  key={i}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1 * i }}
+                  onClick={() => handleSend(q.message)}
+                  className="px-4 py-3 rounded-xl border border-primary/20 bg-white hover:bg-primary/5 hover:border-primary/40 text-sm text-left font-medium text-foreground transition-all duration-200"
+                >
+                  {q.label}
+                </motion.button>
+              ))}
+            </div>
+          </motion.div>
+        ) : (
+          localMessages.map((msg, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className={`flex gap-3 ${msg.role === "user" ? "flex-row-reverse" : ""}`}
+            >
+              <div
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  msg.role === "user"
+                    ? "bg-primary/10 text-primary"
+                    : "bg-gradient-to-br from-violet-500 to-blue-500 text-white"
+                }`}
+              >
+                {msg.role === "user" ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+              </div>
+              <div
+                className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                  msg.role === "user"
+                    ? "bg-primary text-primary-foreground rounded-tr-md"
+                    : "bg-white border border-border/50 shadow-sm rounded-tl-md"
+                }`}
+              >
+                {msg.content ? (
+                  <div className="whitespace-pre-wrap">{msg.content}</div>
+                ) : msg.streaming ? (
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>思考中...</span>
+                  </div>
+                ) : null}
+              </div>
+            </motion.div>
+          ))
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {hasMessages && (
+        <div className="flex gap-2 mt-2 overflow-x-auto pb-1 scrollbar-hide">
+          {QUICK_QUESTIONS.map((q, i) => (
+            <button
+              key={i}
+              onClick={() => handleSend(q.message)}
+              disabled={isStreaming}
+              className="shrink-0 px-3 py-1.5 rounded-full border border-primary/20 bg-white hover:bg-primary/5 text-xs font-medium text-foreground transition-colors disabled:opacity-50"
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-2 flex gap-2 items-end">
+        <textarea
+          ref={inputRef}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="輸入你的問題..."
+          rows={1}
+          className="flex-1 resize-none rounded-xl border border-border bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all placeholder:text-muted-foreground/60"
+          style={{ minHeight: "44px", maxHeight: "120px" }}
+          onInput={(e) => {
+            const target = e.target as HTMLTextAreaElement;
+            target.style.height = "auto";
+            target.style.height = Math.min(target.scrollHeight, 120) + "px";
+          }}
+        />
+        <button
+          onClick={() => handleSend()}
+          disabled={!input.trim() || isStreaming}
+          className="w-11 h-11 rounded-xl bg-primary text-white flex items-center justify-center hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md shadow-primary/20 shrink-0"
+        >
+          {isStreaming ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
+        </button>
+      </div>
+    </div>
+  );
+}

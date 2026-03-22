@@ -251,7 +251,12 @@ export default function LessonDetail() {
             <PenLine className="w-5 h-5" />
             完成我的定位作業
           </BeautifulButton>
-          <BeautifulButton variant="secondary" size="lg" className="gap-2">
+          <BeautifulButton
+            variant="secondary"
+            size="lg"
+            className="gap-2"
+            onClick={() => setLocation("/ai-chat")}
+          >
             <MessageCircle className="w-5 h-5" />
             問 AI 助教
           </BeautifulButton>

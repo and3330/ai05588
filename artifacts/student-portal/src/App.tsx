@@ -7,6 +7,7 @@ import Settings from "./pages/settings";
 import LessonDetail from "./pages/lesson-detail";
 import AssignmentPage from "./pages/assignment";
 import MyResults from "./pages/my-results";
+import AiChat from "./pages/ai-chat";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
 import { AlertCircle } from "lucide-react";
 
@@ -61,6 +62,9 @@ function Router() {
       </Route>
       <Route path="/results">
         <ProtectedRoute component={MyResults} />
+      </Route>
+      <Route path="/ai-chat">
+        <ProtectedRoute component={AiChat} />
       </Route>
       <Route path="/settings">
         <ProtectedRoute component={Settings} />

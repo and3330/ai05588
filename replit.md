@@ -112,7 +112,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 
 - All content in Traditional Chinese (繁體中文)
 - Light professional theme with purple/blue accents
-- Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Assignment (/assignments/:lessonId), My Results (/results), Settings
+- Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Assignment (/assignments/:lessonId), My Results (/results), AI Chat (/ai-chat), Settings
 - Session-based authentication (express-session + connect-pg-simple)
 - Sidebar layout with navigation and logout
 - Uses @workspace/api-client-react generated hooks for API calls
@@ -120,14 +120,18 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - Auth API routes: POST /api/auth/register, POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me
 - Lesson API routes: GET /api/lessons, GET /api/lessons/:slug
 - Assignment API routes: GET /api/assignments, GET /api/assignments/:lessonId, POST /api/assignments
+- AI Chat routes: GET/POST /api/openai/conversations, GET/DELETE /api/openai/conversations/:id, GET/POST /api/openai/conversations/:id/messages
 
-## AI Integration (for Task #7)
+## AI Integration
 
-- **Provider**: BytePlus ARK (火山引擎)
-- **Endpoint**: `https://ark.ap-southeast.bytepluses.com/api/v3/chat/completions`
-- **Model**: `ep-20260318174224-785hp`
-- **Auth**: Bearer token via `ARK_API_KEY` environment variable
-- **Usage**: AI 助教問答系統 (AI teaching assistant Q&A)
+- **Provider**: Replit AI Integrations (OpenAI proxy) — no API key required, billed to Replit credits
+- **Model**: gpt-4o via `@workspace/integrations-openai-ai-server`
+- **Chat API**: POST /api/openai/conversations/:id/messages (SSE streaming)
+- **Conversation API**: CRUD at /api/openai/conversations, /api/openai/conversations/:id
+- **DB tables**: conversations (id, user_id, title, created_at), messages (id, conversation_id, role, content, created_at)
+- **System prompt**: Course-specific AI teaching assistant with encouragement-based, concrete, guided response style
+- **Context**: Reads student's submitted assignments to provide personalized advice
+- **Frontend**: /ai-chat page with chat bubbles, 4 quick-question buttons, conversation history sidebar
 
 ### `scripts` (`@workspace/scripts`)
 
