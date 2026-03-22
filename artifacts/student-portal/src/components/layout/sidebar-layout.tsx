@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { useGetMe, useLogout } from "@workspace/api-client-react";
+import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles } from "lucide-react";
@@ -17,7 +17,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   
   const { data: user, isLoading, isError } = useGetMe({
     query: {
-      queryKey: ["auth", "me"],
+      queryKey: getGetMeQueryKey(),
       retry: false,
     },
   });
@@ -25,7 +25,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   const logoutMutation = useLogout({
     mutation: {
       onSuccess: () => {
-        queryClient.removeQueries({ queryKey: ["auth", "me"] });
+        queryClient.removeQueries({ queryKey: getGetMeQueryKey() });
         setLocation("/login");
       }
     }
