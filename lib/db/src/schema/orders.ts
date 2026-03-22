@@ -1,0 +1,19 @@
+import { pgTable, text, serial, integer, timestamp, real } from "drizzle-orm/pg-core";
+import { usersTable } from "./users";
+
+export const ordersTable = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  orderNumber: text("order_number").notNull().unique(),
+  productName: text("product_name").notNull(),
+  amount: real("amount").notNull(),
+  status: text("status", { enum: ["pending", "paid", "failed", "refunded"] }).notNull().default("pending"),
+  paymentMethod: text("payment_method"),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type Order = typeof ordersTable.$inferSelect;

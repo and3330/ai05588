@@ -10,6 +10,7 @@ import arkImagesRouter from "./ark-images";
 import arkVideosRouter from "./ark-videos";
 import generationsRouter from "./generations";
 import aiToolsRouter from "./ai-tools";
+import stripeRouter from "./stripe";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(arkImagesRouter);
 router.use(arkVideosRouter);
 router.use(generationsRouter);
 router.use(aiToolsRouter);
+router.use(stripeRouter);
 
 export default router;

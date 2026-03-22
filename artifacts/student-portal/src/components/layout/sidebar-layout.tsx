@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SidebarLayoutProps {
@@ -54,7 +54,12 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     { href: "/ai-tools", label: "AI 創作工具", icon: Wand2 },
     { href: "/settings", label: "個人設定", icon: Settings },
     ...(user.role === "admin"
-      ? [{ href: "/admin/lessons", label: "課程管理", icon: ShieldCheck }]
+      ? [
+          { href: "/admin/lessons", label: "課程管理", icon: ShieldCheck },
+          { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
+          { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
+          { href: "/admin/ai-tools", label: "AI 工具管理", icon: Wrench },
+        ]
       : []),
   ];
 
@@ -81,12 +86,15 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       </div>
 
       <div className="px-4 mb-6">
-        <Link href="/ai-tools">
-          <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer hover:bg-amber-100 transition-colors">
-            <Coins className="w-4 h-4 text-amber-600" />
-            <span className="text-sm font-bold text-amber-700">
-              {user.credits ?? 0} 點積分
-            </span>
+        <Link href="/topup">
+          <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer hover:bg-amber-100 transition-colors">
+            <div className="flex items-center gap-2">
+              <Coins className="w-4 h-4 text-amber-600" />
+              <span className="text-sm font-bold text-amber-700">
+                {user.credits ?? 0} 點積分
+              </span>
+            </div>
+            <span className="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">充值</span>
           </div>
         </Link>
       </div>

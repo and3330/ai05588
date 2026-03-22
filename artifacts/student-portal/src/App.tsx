@@ -11,11 +11,15 @@ import AiChat from "./pages/ai-chat";
 import AdminLessons from "./pages/admin/admin-lessons";
 import AdminLessonNew from "./pages/admin/admin-lesson-new";
 import AdminLessonEdit from "./pages/admin/admin-lesson-edit";
+import AdminOrders from "./pages/admin/admin-orders";
+import AdminAssignments from "./pages/admin/admin-assignments";
+import AdminAiTools from "./pages/admin/admin-ai-tools";
 import AIToolsOverview from "./pages/ai-tools/index";
 import ToolPage from "./pages/ai-tools/tool-page";
 import GenerationHistory from "./pages/ai-tools/history";
 import AiTools from "./pages/ai-tools-generators";
 import AiToolDetail from "./pages/ai-tool-detail";
+import CreditTopup from "./pages/credit-topup";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
 import { AlertCircle } from "lucide-react";
 
@@ -86,6 +90,9 @@ function Router() {
       <Route path="/settings">
         <ProtectedRoute component={Settings} />
       </Route>
+      <Route path="/topup">
+        <ProtectedRoute component={CreditTopup} />
+      </Route>
       <Route path="/admin/lessons/new">
         <ProtectedRoute component={AdminLessonNew} />
       </Route>
@@ -94,6 +101,15 @@ function Router() {
       </Route>
       <Route path="/admin/lessons">
         <ProtectedRoute component={AdminLessons} />
+      </Route>
+      <Route path="/admin/orders">
+        <ProtectedRoute component={AdminOrders} />
+      </Route>
+      <Route path="/admin/assignments">
+        <ProtectedRoute component={AdminAssignments} />
+      </Route>
+      <Route path="/admin/ai-tools">
+        <ProtectedRoute component={AdminAiTools} />
       </Route>
 
       <Route path="/ai-tools">

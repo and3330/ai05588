@@ -308,3 +308,23 @@ export const AI_TOOLS: AiToolDef[] = [
 export function getToolById(id: string): AiToolDef | undefined {
   return AI_TOOLS.find((t) => t.id === id);
 }
+
+export function mergeCustomTools(builtIn: AiToolDef[], customTools: Array<{
+  toolId: string;
+  name: string;
+  description: string;
+  systemPrompt: string;
+  fields: Array<{ name: string; label: string; placeholder: string }>;
+  lessonNumber: number | null;
+}>): AiToolDef[] {
+  const customDefs: AiToolDef[] = customTools.map((ct) => ({
+    id: ct.toolId,
+    name: ct.name,
+    description: ct.description,
+    systemPrompt: ct.systemPrompt,
+    fields: ct.fields,
+    lessonNumber: ct.lessonNumber ?? 0,
+  }));
+
+  return [...builtIn, ...customDefs];
+}

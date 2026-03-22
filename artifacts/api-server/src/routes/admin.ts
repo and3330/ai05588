@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable } from "@workspace/db/schema";
-import { eq, asc } from "drizzle-orm";
+import { usersTable, lessonsTable, lessonContentsTable, ordersTable, assignmentsTable, customAiToolsTable } from "@workspace/db/schema";
+import { eq, asc, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -321,6 +321,259 @@ router.put("/admin/lessons/:id/contents/reorder", requireAdmin, async (req, res)
     res.json(contents);
   } catch (err) {
     console.error("Admin reorder contents error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/orders", requireAdmin, async (_req, res) => {
+  try {
+    const orders = await db
+      .select({
+        id: ordersTable.id,
+        orderNumber: ordersTable.orderNumber,
+        productName: ordersTable.productName,
+        amount: ordersTable.amount,
+        status: ordersTable.status,
+        paymentMethod: ordersTable.paymentMethod,
+        note: ordersTable.note,
+        createdAt: ordersTable.createdAt,
+        updatedAt: ordersTable.updatedAt,
+        userId: ordersTable.userId,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+      })
+      .from(ordersTable)
+      .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
+      .orderBy(desc(ordersTable.createdAt));
+
+    res.json(orders);
+  } catch (err) {
+    console.error("Admin get orders error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/orders/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    const { status, note } = req.body;
+
+    const [updated] = await db
+      .update(ordersTable)
+      .set({ status, note, updatedAt: new Date() })
+      .where(eq(ordersTable.id, id))
+      .returning();
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到此訂單" });
+      return;
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update order error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/assignments", requireAdmin, async (_req, res) => {
+  try {
+    const assignments = await db
+      .select({
+        id: assignmentsTable.id,
+        userId: assignmentsTable.userId,
+        lessonId: assignmentsTable.lessonId,
+        currentWork: assignmentsTable.currentWork,
+        targetAudience: assignmentsTable.targetAudience,
+        painPoint: assignmentsTable.painPoint,
+        monetization: assignmentsTable.monetization,
+        aiSkillScore: assignmentsTable.aiSkillScore,
+        systemScore: assignmentsTable.systemScore,
+        passiveIncomeScore: assignmentsTable.passiveIncomeScore,
+        status: assignmentsTable.status,
+        submittedAt: assignmentsTable.submittedAt,
+        createdAt: assignmentsTable.createdAt,
+        updatedAt: assignmentsTable.updatedAt,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+        lessonTitle: lessonsTable.title,
+        lessonNumber: lessonsTable.lessonNumber,
+      })
+      .from(assignmentsTable)
+      .leftJoin(usersTable, eq(assignmentsTable.userId, usersTable.id))
+      .leftJoin(lessonsTable, eq(assignmentsTable.lessonId, lessonsTable.id))
+      .orderBy(desc(assignmentsTable.updatedAt));
+
+    res.json(assignments);
+  } catch (err) {
+    console.error("Admin get assignments error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/assignments/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+
+    const [assignment] = await db
+      .select({
+        id: assignmentsTable.id,
+        userId: assignmentsTable.userId,
+        lessonId: assignmentsTable.lessonId,
+        currentWork: assignmentsTable.currentWork,
+        targetAudience: assignmentsTable.targetAudience,
+        painPoint: assignmentsTable.painPoint,
+        monetization: assignmentsTable.monetization,
+        aiSkillScore: assignmentsTable.aiSkillScore,
+        systemScore: assignmentsTable.systemScore,
+        passiveIncomeScore: assignmentsTable.passiveIncomeScore,
+        status: assignmentsTable.status,
+        submittedAt: assignmentsTable.submittedAt,
+        createdAt: assignmentsTable.createdAt,
+        updatedAt: assignmentsTable.updatedAt,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+        lessonTitle: lessonsTable.title,
+        lessonNumber: lessonsTable.lessonNumber,
+      })
+      .from(assignmentsTable)
+      .leftJoin(usersTable, eq(assignmentsTable.userId, usersTable.id))
+      .leftJoin(lessonsTable, eq(assignmentsTable.lessonId, lessonsTable.id))
+      .where(eq(assignmentsTable.id, id));
+
+    if (!assignment) {
+      res.status(404).json({ message: "找不到此作業" });
+      return;
+    }
+
+    res.json(assignment);
+  } catch (err) {
+    console.error("Admin get assignment error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/custom-tools", requireAdmin, async (_req, res) => {
+  try {
+    const tools = await db
+      .select()
+      .from(customAiToolsTable)
+      .orderBy(asc(customAiToolsTable.sortOrder));
+
+    res.json(tools);
+  } catch (err) {
+    console.error("Admin get custom tools error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/custom-tools", requireAdmin, async (req, res) => {
+  try {
+    const { toolId, name, description, systemPrompt, fields, lessonNumber, enabled } = req.body;
+
+    if (!toolId || !name || !description || !systemPrompt || !fields) {
+      res.status(400).json({ message: "請填寫必要欄位" });
+      return;
+    }
+
+    const maxOrder = await db
+      .select({ max: customAiToolsTable.sortOrder })
+      .from(customAiToolsTable)
+      .limit(1);
+
+    const nextOrder = (maxOrder[0]?.max ?? 0) + 1;
+
+    const [tool] = await db
+      .insert(customAiToolsTable)
+      .values({
+        toolId,
+        name,
+        description,
+        systemPrompt,
+        fields,
+        lessonNumber: lessonNumber || null,
+        enabled: enabled !== false,
+        sortOrder: nextOrder,
+      })
+      .returning();
+
+    res.json(tool);
+  } catch (err) {
+    console.error("Admin create custom tool error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/custom-tools/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    const { name, description, systemPrompt, fields, lessonNumber, enabled, sortOrder } = req.body;
+
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    if (name !== undefined) updates.name = name;
+    if (description !== undefined) updates.description = description;
+    if (systemPrompt !== undefined) updates.systemPrompt = systemPrompt;
+    if (fields !== undefined) updates.fields = fields;
+    if (lessonNumber !== undefined) updates.lessonNumber = lessonNumber || null;
+    if (enabled !== undefined) updates.enabled = enabled;
+    if (sortOrder !== undefined) updates.sortOrder = sortOrder;
+
+    const [updated] = await db
+      .update(customAiToolsTable)
+      .set(updates)
+      .where(eq(customAiToolsTable.id, id))
+      .returning();
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到此工具" });
+      return;
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update custom tool error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/admin/custom-tools/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+
+    const [deleted] = await db
+      .delete(customAiToolsTable)
+      .where(eq(customAiToolsTable.id, id))
+      .returning();
+
+    if (!deleted) {
+      res.status(404).json({ message: "找不到此工具" });
+      return;
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Admin delete custom tool error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/users", requireAdmin, async (_req, res) => {
+  try {
+    const users = await db
+      .select({
+        id: usersTable.id,
+        name: usersTable.name,
+        email: usersTable.email,
+        role: usersTable.role,
+        credits: usersTable.credits,
+        createdAt: usersTable.createdAt,
+      })
+      .from(usersTable)
+      .orderBy(desc(usersTable.createdAt));
+
+    res.json(users);
+  } catch (err) {
+    console.error("Admin get users error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

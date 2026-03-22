@@ -1,12 +1,36 @@
 import { Router, type IRouter } from "express";
 import { ARK_TOOLS_MODEL, ARK_RESPONSES_URL } from "../lib/ark-client";
 import { db } from "@workspace/db";
-import { aiToolResultsTable } from "@workspace/db/schema";
+import { aiToolResultsTable, customAiToolsTable } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { GenerateAiToolBody } from "@workspace/api-zod";
-import { getToolById } from "../ai-tools-config";
+import { getToolById, type AiToolDef } from "../ai-tools-config";
 
 const router: IRouter = Router();
+
+async function resolveToolById(toolId: string): Promise<AiToolDef | null> {
+  const builtIn = getToolById(toolId);
+  if (builtIn) return builtIn;
+
+  const [custom] = await db
+    .select()
+    .from(customAiToolsTable)
+    .where(eq(customAiToolsTable.toolId, toolId))
+    .limit(1);
+
+  if (custom && custom.enabled) {
+    return {
+      id: custom.toolId,
+      name: custom.name,
+      description: custom.description,
+      systemPrompt: custom.systemPrompt,
+      fields: custom.fields,
+      lessonNumber: custom.lessonNumber ?? 0,
+    };
+  }
+
+  return null;
+}
 
 router.post("/ai-tools/generate", async (req, res) => {
   if (!req.session.userId) {
@@ -20,7 +44,7 @@ router.post("/ai-tools/generate", async (req, res) => {
     return;
   }
 
-  const tool = getToolById(parsed.data.toolId);
+  const tool = await resolveToolById(parsed.data.toolId);
   if (!tool) {
     res.status(400).json({ message: "找不到此工具" });
     return;
@@ -127,6 +151,45 @@ router.post("/ai-tools/generate", async (req, res) => {
       res.write(`data: ${JSON.stringify({ error: "AI 生成失敗，請稍後再試" })}\n\n`);
       res.end();
     }
+  }
+});
+
+router.get("/ai-tools/available", async (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  try {
+    const customTools = await db
+      .select()
+      .from(customAiToolsTable)
+      .where(eq(customAiToolsTable.enabled, true))
+      .orderBy(customAiToolsTable.sortOrder);
+
+    const { AI_TOOLS } = await import("../ai-tools-config");
+    const allTools = [
+      ...AI_TOOLS.map((t) => ({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        lessonNumber: t.lessonNumber,
+        fields: t.fields,
+        isCustom: false,
+      })),
+      ...customTools.map((t) => ({
+        id: t.toolId,
+        name: t.name,
+        description: t.description,
+        lessonNumber: t.lessonNumber,
+        fields: t.fields,
+        isCustom: true,
+      })),
+    ];
+
+    res.json(allTools);
+  } catch (err) {
+    console.error("AI tools available error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
   }
 });
 

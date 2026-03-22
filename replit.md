@@ -61,9 +61,11 @@ Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` 
 - Assignment routes: `src/routes/assignments.ts` — CRUD for student assignments per lesson
 - AI routes: `src/routes/ark-images.ts` (ARK image generation), `src/routes/ark-videos.ts` (ARK video generation), `src/routes/credits.ts` (credits balance/transactions), `src/routes/generations.ts` (generation history)
 - AI tool generators: `src/routes/ai-tools.ts` — SSE streaming generate + history endpoints for 12 course-specific tools
+- Stripe routes: `src/routes/stripe.ts` — POST /api/stripe/create-checkout (creates Stripe Checkout session), POST /api/stripe/webhook (Stripe webhook with signature verification), GET /api/stripe/verify-payment?order=X (polling fallback for payment confirmation)
 - Credits system: Atomic credit deduction with guarded UPDATE + transaction, automatic refund on API failure
+- Stripe top-up: Raw body parsing for webhook (configured in app.ts before JSON parser), idempotent fulfillment via atomic pending→paid transition, shared fulfillOrder() helper used by both webhook and verify endpoints
 - ARK API: Uses Volcengine ARK for image generation (ep-20260309013817-zbhwl) and video generation (ep-20260309165212-rs2rd)
-- Environment variables: ARK_IMAGE_API_KEY, ARK_VIDEO_API_KEY
+- Environment variables: ARK_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
 - Depends on: `@workspace/db`, `@workspace/api-zod`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
@@ -121,9 +123,10 @@ React + Vite student learning portal for "Nocoding AI 大學".
 
 - All content in Traditional Chinese (繁體中文)
 - Light professional theme with purple/blue accents
-- Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Assignment (/assignments/:lessonId), My Results (/results), AI Chat (/ai-chat), Settings, AI Tools Overview, Individual AI Tool Pages (6 tools), Generation History
-- AI Tool Generators: /tools (overview grid of 12 course-specific generators), /tools/:toolId (form + streaming result + history)
-- Admin pages (admin role only): Admin Lessons List (/admin/lessons), New Lesson (/admin/lessons/new), Edit Lesson (/admin/lessons/:id)
+- Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Assignment (/assignments/:lessonId), My Results (/results), AI Chat (/ai-chat), Settings, AI Tools Overview, Individual AI Tool Pages, Generation History, Credit Top-up (/topup)
+- AI Tool Generators: /tools (overview grid of 12 course-specific generators), /tools/:toolId (form + streaming result + history); supports custom tools loaded from API
+- Credit Top-up: /topup — preset amounts (NT$50, 100, 300, 500) + custom input, Stripe Checkout redirect, payment verification on return
+- Admin pages (admin role only): Admin Lessons List (/admin/lessons), New Lesson (/admin/lessons/new), Edit Lesson (/admin/lessons/:id), Order Management (/admin/orders), Assignment Review (/admin/assignments), AI Tool Management (/admin/ai-tools)
 - Session-based authentication (express-session + connect-pg-simple)
 - Sidebar layout with navigation and logout; admin users see "課程管理" link
 - Vimeo video player integration: lessons with vimeoUrl show embedded Vimeo player at top of lesson detail page

@@ -4,14 +4,43 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Wand2, Loader2, Clock, ChevronDown, ChevronUp } from "lucide-react";
 import { useGetAiToolHistoryByTool, getGetAiToolHistoryByToolQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getToolById } from "@/lib/ai-tools-config";
+import { getToolById, type AiToolDef } from "@/lib/ai-tools-config";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 
 export default function AiToolDetail() {
   const params = useParams<{ toolId: string }>();
   const toolId = params.toolId ?? "";
-  const tool = getToolById(toolId);
+  const builtInTool = getToolById(toolId);
   const queryClient = useQueryClient();
+
+  const [customTool, setCustomTool] = useState<AiToolDef | null>(null);
+  const [loadingTool, setLoadingTool] = useState(!builtInTool);
+
+  useEffect(() => {
+    if (builtInTool) return;
+    (async () => {
+      try {
+        const res = await fetch(`${import.meta.env.BASE_URL}api/ai-tools/available`, { credentials: "include" });
+        if (res.ok) {
+          const allTools = await res.json();
+          const found = allTools.find((t: { id: string }) => t.id === toolId);
+          if (found) {
+            setCustomTool({
+              id: found.id,
+              name: found.name,
+              description: found.description,
+              lessonNumber: found.lessonNumber ?? 0,
+              icon: "🤖",
+              fields: found.fields,
+            });
+          }
+        }
+      } catch {}
+      setLoadingTool(false);
+    })();
+  }, [toolId, builtInTool]);
+
+  const tool = builtInTool || customTool;
 
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [isGenerating, setIsGenerating] = useState(false);
@@ -99,6 +128,14 @@ export default function AiToolDetail() {
       resultRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }, [result]);
+
+  if (loadingTool) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   if (!tool) {
     return (
