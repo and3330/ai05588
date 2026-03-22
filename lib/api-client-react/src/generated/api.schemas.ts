@@ -44,6 +44,63 @@ export interface MessageResponse {
   message: string;
 }
 
+export type SaveAssignmentRequestStatus =
+  (typeof SaveAssignmentRequestStatus)[keyof typeof SaveAssignmentRequestStatus];
+
+export const SaveAssignmentRequestStatus = {
+  draft: "draft",
+  submitted: "submitted",
+} as const;
+
+export interface SaveAssignmentRequest {
+  lessonId: number;
+  currentWork?: string;
+  targetAudience?: string;
+  painPoint?: string;
+  monetization?: string;
+  /**
+   * @minimum 0
+   * @maximum 10
+   */
+  aiSkillScore?: number;
+  /**
+   * @minimum 0
+   * @maximum 10
+   */
+  systemScore?: number;
+  /**
+   * @minimum 0
+   * @maximum 10
+   */
+  passiveIncomeScore?: number;
+  status: SaveAssignmentRequestStatus;
+}
+
+export type AssignmentResponseStatus =
+  (typeof AssignmentResponseStatus)[keyof typeof AssignmentResponseStatus];
+
+export const AssignmentResponseStatus = {
+  draft: "draft",
+  submitted: "submitted",
+} as const;
+
+export interface AssignmentResponse {
+  id: number;
+  lessonId: number;
+  lessonTitle: string;
+  lessonNumber: number;
+  currentWork: string;
+  targetAudience: string;
+  painPoint: string;
+  monetization: string;
+  aiSkillScore: number;
+  systemScore: number;
+  passiveIncomeScore: number;
+  status: AssignmentResponseStatus;
+  submittedAt?: string | null;
+  updatedAt: string;
+}
+
 export interface LessonSummary {
   id: number;
   slug: string;

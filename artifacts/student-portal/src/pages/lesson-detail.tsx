@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useParams } from "wouter";
+import { Link, useParams, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -54,6 +54,7 @@ const itemVariants = {
 export default function LessonDetail() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug ?? "";
+  const [, setLocation] = useLocation();
   const { data: lesson, isLoading, isError } = useGetLessonBySlug(slug);
 
   if (isLoading) {
@@ -241,7 +242,12 @@ export default function LessonDetail() {
           助教提問來解答你的疑惑。
         </p>
         <div className="flex flex-col sm:flex-row gap-4">
-          <BeautifulButton variant="primary" size="lg" className="gap-2">
+          <BeautifulButton
+            variant="primary"
+            size="lg"
+            className="gap-2"
+            onClick={() => setLocation(`/assignments/${lesson.id}`)}
+          >
             <PenLine className="w-5 h-5" />
             完成我的定位作業
           </BeautifulButton>

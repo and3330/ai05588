@@ -5,6 +5,8 @@ import Register from "./pages/register";
 import Dashboard from "./pages/dashboard";
 import Settings from "./pages/settings";
 import LessonDetail from "./pages/lesson-detail";
+import AssignmentPage from "./pages/assignment";
+import MyResults from "./pages/my-results";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
 import { AlertCircle } from "lucide-react";
 
@@ -53,6 +55,12 @@ function Router() {
       </Route>
       <Route path="/lessons/:slug">
         <ProtectedRoute component={LessonDetail} />
+      </Route>
+      <Route path="/assignments/:lessonId">
+        <ProtectedRoute component={AssignmentPage} />
+      </Route>
+      <Route path="/results">
+        <ProtectedRoute component={MyResults} />
       </Route>
       <Route path="/settings">
         <ProtectedRoute component={Settings} />

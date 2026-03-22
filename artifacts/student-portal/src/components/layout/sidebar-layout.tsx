@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SidebarLayoutProps {
@@ -49,6 +49,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
   const navItems = [
     { href: "/dashboard", label: "我的課程", icon: BookOpen },
+    { href: "/results", label: "我的成果", icon: Award },
     { href: "/settings", label: "個人設定", icon: Settings },
   ];
 

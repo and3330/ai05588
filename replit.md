@@ -71,6 +71,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 - `src/schema/index.ts` — barrel re-export of all models
 - `src/schema/users.ts` — users table (id, name, email, passwordHash, role, createdAt)
 - `src/schema/lessons.ts` — lessons table (slug, lessonNumber, title, summary, duration, unlocked) + lesson_contents table (lessonId, type[subtitle|keypoint], orderIndex, title, body, icon)
+- `src/schema/assignments.ts` — assignments table (userId, lessonId, currentWork, targetAudience, painPoint, monetization, aiSkillScore, systemScore, passiveIncomeScore, status[draft|submitted], submittedAt, updatedAt)
 - `src/seed-lessons.ts` — seed script for 12 lessons + lesson 1 full content (run via `pnpm --filter @workspace/api-server exec tsx ../../lib/db/src/seed-lessons.ts`)
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)
@@ -111,13 +112,14 @@ React + Vite student learning portal for "Nocoding AI 大學".
 
 - All content in Traditional Chinese (繁體中文)
 - Light professional theme with purple/blue accents
-- Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Settings
+- Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Assignment (/assignments/:lessonId), My Results (/results), Settings
 - Session-based authentication (express-session + connect-pg-simple)
 - Sidebar layout with navigation and logout
 - Uses @workspace/api-client-react generated hooks for API calls
 - Preview path: `/student-portal/`
 - Auth API routes: POST /api/auth/register, POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me
 - Lesson API routes: GET /api/lessons, GET /api/lessons/:slug
+- Assignment API routes: GET /api/assignments, GET /api/assignments/:lessonId, POST /api/assignments
 
 ## AI Integration (for Task #7)
 

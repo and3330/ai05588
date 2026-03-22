@@ -99,3 +99,101 @@ export const GetLessonBySlugResponse = zod.object({
     }),
   ),
 });
+
+/**
+ * @summary Get all assignments for the current user
+ */
+export const GetAssignmentsResponseItem = zod.object({
+  id: zod.number(),
+  lessonId: zod.number(),
+  lessonTitle: zod.string(),
+  lessonNumber: zod.number(),
+  currentWork: zod.string(),
+  targetAudience: zod.string(),
+  painPoint: zod.string(),
+  monetization: zod.string(),
+  aiSkillScore: zod.number(),
+  systemScore: zod.number(),
+  passiveIncomeScore: zod.number(),
+  status: zod.enum(["draft", "submitted"]),
+  submittedAt: zod.string().nullish(),
+  updatedAt: zod.string(),
+});
+export const GetAssignmentsResponse = zod.array(GetAssignmentsResponseItem);
+
+/**
+ * @summary Create or update an assignment
+ */
+export const saveAssignmentBodyAiSkillScoreMin = 0;
+export const saveAssignmentBodyAiSkillScoreMax = 10;
+
+export const saveAssignmentBodySystemScoreMin = 0;
+export const saveAssignmentBodySystemScoreMax = 10;
+
+export const saveAssignmentBodyPassiveIncomeScoreMin = 0;
+export const saveAssignmentBodyPassiveIncomeScoreMax = 10;
+
+export const SaveAssignmentBody = zod.object({
+  lessonId: zod.number(),
+  currentWork: zod.string().optional(),
+  targetAudience: zod.string().optional(),
+  painPoint: zod.string().optional(),
+  monetization: zod.string().optional(),
+  aiSkillScore: zod
+    .number()
+    .min(saveAssignmentBodyAiSkillScoreMin)
+    .max(saveAssignmentBodyAiSkillScoreMax)
+    .optional(),
+  systemScore: zod
+    .number()
+    .min(saveAssignmentBodySystemScoreMin)
+    .max(saveAssignmentBodySystemScoreMax)
+    .optional(),
+  passiveIncomeScore: zod
+    .number()
+    .min(saveAssignmentBodyPassiveIncomeScoreMin)
+    .max(saveAssignmentBodyPassiveIncomeScoreMax)
+    .optional(),
+  status: zod.enum(["draft", "submitted"]),
+});
+
+export const SaveAssignmentResponse = zod.object({
+  id: zod.number(),
+  lessonId: zod.number(),
+  lessonTitle: zod.string(),
+  lessonNumber: zod.number(),
+  currentWork: zod.string(),
+  targetAudience: zod.string(),
+  painPoint: zod.string(),
+  monetization: zod.string(),
+  aiSkillScore: zod.number(),
+  systemScore: zod.number(),
+  passiveIncomeScore: zod.number(),
+  status: zod.enum(["draft", "submitted"]),
+  submittedAt: zod.string().nullish(),
+  updatedAt: zod.string(),
+});
+
+/**
+ * @summary Get assignment for a specific lesson
+ */
+export const GetAssignmentParams = zod.object({
+  lessonId: zod.coerce.number(),
+});
+
+export const GetAssignmentResponse = zod.object({
+  id: zod.number(),
+  lessonId: zod.number(),
+  lessonTitle: zod.string(),
+  lessonNumber: zod.number(),
+  currentWork: zod.string(),
+  targetAudience: zod.string(),
+  painPoint: zod.string(),
+  monetization: zod.string(),
+  aiSkillScore: zod.number(),
+  systemScore: zod.number(),
+  passiveIncomeScore: zod.number(),
+  status: zod.enum(["draft", "submitted"]),
+  submittedAt: zod.string().nullish(),
+  updatedAt: zod.string(),
+});

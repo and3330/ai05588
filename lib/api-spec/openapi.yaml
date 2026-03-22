@@ -14,6 +14,8 @@ tags:
     description: Authentication operations
   - name: lessons
     description: Course lesson operations
+  - name: assignments
+    description: Assignment operations
 paths:
   /healthz:
     get:
@@ -162,6 +164,85 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /assignments:
+    get:
+      operationId: getAssignments
+      tags: [assignments]
+      summary: Get all assignments for the current user
+      responses:
+        "200":
+          description: List of assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssignmentResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: saveAssignment
+      tags: [assignments]
+      summary: Create or update an assignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveAssignmentRequest"
+      responses:
+        "200":
+          description: Assignment saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /assignments/{lessonId}:
+    get:
+      operationId: getAssignment
+      tags: [assignments]
+      summary: Get assignment for a specific lesson
+      parameters:
+        - name: lessonId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Assignment data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Assignment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -229,6 +310,84 @@ components:
           type: string
       required:
         - message
+    SaveAssignmentRequest:
+      type: object
+      properties:
+        lessonId:
+          type: integer
+        currentWork:
+          type: string
+        targetAudience:
+          type: string
+        painPoint:
+          type: string
+        monetization:
+          type: string
+        aiSkillScore:
+          type: integer
+          minimum: 0
+          maximum: 10
+        systemScore:
+          type: integer
+          minimum: 0
+          maximum: 10
+        passiveIncomeScore:
+          type: integer
+          minimum: 0
+          maximum: 10
+        status:
+          type: string
+          enum: [draft, submitted]
+      required:
+        - lessonId
+        - status
+    AssignmentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        lessonId:
+          type: integer
+        lessonTitle:
+          type: string
+        lessonNumber:
+          type: integer
+        currentWork:
+          type: string
+        targetAudience:
+          type: string
+        painPoint:
+          type: string
+        monetization:
+          type: string
+        aiSkillScore:
+          type: integer
+        systemScore:
+          type: integer
+        passiveIncomeScore:
+          type: integer
+        status:
+          type: string
+          enum: [draft, submitted]
+        submittedAt:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+      required:
+        - id
+        - lessonId
+        - lessonTitle
+        - lessonNumber
+        - currentWork
+        - targetAudience
+        - painPoint
+        - monetization
+        - aiSkillScore
+        - systemScore
+        - passiveIncomeScore
+        - status
+        - updatedAt
     LessonSummary:
       type: object
       properties:

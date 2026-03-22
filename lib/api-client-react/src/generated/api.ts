@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AssignmentResponse,
   AuthUser,
   ErrorResponse,
   HealthStatus,
@@ -25,6 +26,7 @@ import type {
   LoginRequest,
   MessageResponse,
   RegisterRequest,
+  SaveAssignmentRequest,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -582,6 +584,254 @@ export function useGetLessonBySlug<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetLessonBySlugQueryOptions(slug, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get all assignments for the current user
+ */
+export const getGetAssignmentsUrl = () => {
+  return `/api/assignments`;
+};
+
+export const getAssignments = async (
+  options?: RequestInit,
+): Promise<AssignmentResponse[]> => {
+  return customFetch<AssignmentResponse[]>(getGetAssignmentsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAssignmentsQueryKey = () => {
+  return [`/api/assignments`] as const;
+};
+
+export const getGetAssignmentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAssignments>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAssignments>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAssignmentsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAssignments>>> = ({
+    signal,
+  }) => getAssignments({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAssignments>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAssignmentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAssignments>>
+>;
+export type GetAssignmentsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get all assignments for the current user
+ */
+
+export function useGetAssignments<
+  TData = Awaited<ReturnType<typeof getAssignments>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAssignments>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAssignmentsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create or update an assignment
+ */
+export const getSaveAssignmentUrl = () => {
+  return `/api/assignments`;
+};
+
+export const saveAssignment = async (
+  saveAssignmentRequest: SaveAssignmentRequest,
+  options?: RequestInit,
+): Promise<AssignmentResponse> => {
+  return customFetch<AssignmentResponse>(getSaveAssignmentUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(saveAssignmentRequest),
+  });
+};
+
+export const getSaveAssignmentMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveAssignment>>,
+    TError,
+    { data: BodyType<SaveAssignmentRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof saveAssignment>>,
+  TError,
+  { data: BodyType<SaveAssignmentRequest> },
+  TContext
+> => {
+  const mutationKey = ["saveAssignment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof saveAssignment>>,
+    { data: BodyType<SaveAssignmentRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return saveAssignment(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SaveAssignmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof saveAssignment>>
+>;
+export type SaveAssignmentMutationBody = BodyType<SaveAssignmentRequest>;
+export type SaveAssignmentMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Create or update an assignment
+ */
+export const useSaveAssignment = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveAssignment>>,
+    TError,
+    { data: BodyType<SaveAssignmentRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof saveAssignment>>,
+  TError,
+  { data: BodyType<SaveAssignmentRequest> },
+  TContext
+> => {
+  return useMutation(getSaveAssignmentMutationOptions(options));
+};
+
+/**
+ * @summary Get assignment for a specific lesson
+ */
+export const getGetAssignmentUrl = (lessonId: number) => {
+  return `/api/assignments/${lessonId}`;
+};
+
+export const getAssignment = async (
+  lessonId: number,
+  options?: RequestInit,
+): Promise<AssignmentResponse> => {
+  return customFetch<AssignmentResponse>(getGetAssignmentUrl(lessonId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAssignmentQueryKey = (lessonId: number) => {
+  return [`/api/assignments/${lessonId}`] as const;
+};
+
+export const getGetAssignmentQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAssignment>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  lessonId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAssignment>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAssignmentQueryKey(lessonId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAssignment>>> = ({
+    signal,
+  }) => getAssignment(lessonId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!lessonId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAssignment>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAssignmentQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAssignment>>
+>;
+export type GetAssignmentQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get assignment for a specific lesson
+ */
+
+export function useGetAssignment<
+  TData = Awaited<ReturnType<typeof getAssignment>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  lessonId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAssignment>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAssignmentQueryOptions(lessonId, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
