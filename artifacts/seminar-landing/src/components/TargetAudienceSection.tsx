@@ -4,26 +4,26 @@ import { Briefcase, Rocket, TrendingUp, Users, Globe, Award } from "lucide-react
 const audiences = [
   {
     icon: Briefcase,
-    title: "上班族",
-    desc: "讓系統更加流暢，用 AI 自動化繁瑣工作，提升效率成為公司不可或缺的人才。",
+    title: "想擺脫死薪水的上班族",
+    desc: "用下班時間打造你的 AI 副業系統，讓收入不再只靠一份薪水。系統幫你 24 小時賺錢，你只負責收錢。",
     color: "primary",
   },
   {
     icon: Rocket,
-    title: "創業者",
-    desc: "讓 AI 加速你的創業思維，快速驗證商業模式、打造 MVP，用最低成本啟動你的事業。",
+    title: "想低成本創業的人",
+    desc: "不用請員工、不用租辦公室。一個人 + AI 就能啟動一間公司，用最小風險驗證你的商業點子。",
     color: "accent",
   },
   {
     icon: TrendingUp,
-    title: "老闆",
-    desc: "讓 AI 幫助你變成一個聰明數錢的老闆！降低營運成本、優化流程，把時間花在決策而非瑣事。",
+    title: "想降本增效的老闆",
+    desc: "用 AI 取代整個營運團隊，把人事成本降低 90%。讓系統自動處理客服、行銷、收款，你只管決策。",
     color: "primary",
   },
   {
     icon: Users,
-    title: "家長與小孩",
-    desc: "講師另有開設專門的親子 AI 課程，讓孩子從小掌握未來最重要的技能，贏在起跑點。",
+    title: "想幫孩子提前佈局的家長",
+    desc: "講師另有開設專門的親子 AI 課程，讓孩子從小掌握 AI 時代的創業思維，比同齡人早十年起跑。",
     color: "accent",
   },
 ];
@@ -41,10 +41,10 @@ export function TargetAudienceSection() {
           className="text-center mb-16"
         >
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            這堂課程<span className="text-primary">適合誰</span>？
+            誰最需要這套<span className="text-primary">翻身系統</span>？
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            不論你的背景是什麼，只要你想用 AI 改變現狀，這裡就是你的起點。
+            不論你現在是什麼身份，只要你不甘於現狀，AI 一人公司就是你的翻身機會。
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
@@ -81,9 +81,9 @@ export function TargetAudienceSection() {
                 <div className="w-12 h-12 rounded-xl bg-accent/20 flex items-center justify-center mb-5">
                   <Globe className="w-6 h-6 text-accent" />
                 </div>
-                <h3 className="text-xl font-bold text-foreground mb-3">人人創建 AI 大平台的時代</h3>
+                <h3 className="text-xl font-bold text-foreground mb-3">一人公司時代已經來臨</h3>
                 <p className="text-muted-foreground leading-relaxed text-sm">
-                  未來不再是少數工程師的專利。每個人都能用 AI 打造屬於自己的平台、建立自己的數位資產，開啟全新的商業模式。
+                  AI 讓一個人就能做到過去整個團隊才能完成的事。建站、行銷、客服、收款——全部自動化，你只需要一台電腦。
                 </p>
               </div>
             </div>
@@ -94,9 +94,9 @@ export function TargetAudienceSection() {
                 <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center mb-5">
                   <Award className="w-6 h-6 text-primary" />
                 </div>
-                <h3 className="text-xl font-bold text-foreground mb-3">掌握 AI，讓企業更想留住你</h3>
+                <h3 className="text-xl font-bold text-foreground mb-3">現在入場，就是最早的一批人</h3>
                 <p className="text-muted-foreground leading-relaxed text-sm">
-                  會用 AI 建系統的人才，是每間企業爭相搶留的核心戰力。掌握這項技能，讓你的職場價值翻倍成長。
+                  99% 的人還在觀望，只有 1% 的人已經開始用 AI 建立自動賺錢系統。越早佈局，紅利越大。
                 </p>
               </div>
             </div>

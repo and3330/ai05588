@@ -14,10 +14,10 @@ export function AILevelsSection() {
           className="text-center mb-16"
         >
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            許多人用了 AI，卻還是<span className="text-primary">講不清楚</span>怎麼跟 AI 溝通
+            90% 的人用 AI 聊天，只有 1% 的人<span className="text-primary">用 AI 賺錢</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            差距不在工具，而在思維層次。學會高階整合思維，才能真正駕馭 AI。
+            差距不在工具，而在你有沒有「系統化思維」。學會用 AI 建系統，才能讓錢自動流進來。
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
@@ -31,21 +31,21 @@ export function AILevelsSection() {
             className="relative bg-card border border-border rounded-3xl p-8 md:p-10"
           >
             <div className="absolute -top-4 left-8 px-4 py-1.5 rounded-full bg-muted border border-border text-sm font-bold text-muted-foreground">
-              一般人的用法
+              大多數人的現狀
             </div>
             <div className="flex items-center gap-4 mb-6 mt-2">
               <div className="w-14 h-14 rounded-xl bg-muted flex items-center justify-center shrink-0">
                 <MessageSquare className="w-7 h-7 text-muted-foreground" />
               </div>
-              <h3 className="text-2xl font-black text-foreground">低階模式</h3>
+              <h3 className="text-2xl font-black text-foreground">用 AI 聊天</h3>
             </div>
             <div className="flex items-center gap-4 p-4 rounded-xl bg-muted/50 border border-border/50">
               <span className="text-muted-foreground text-lg">問一句</span>
               <ArrowRight className="w-5 h-5 text-muted-foreground shrink-0" />
-              <span className="text-muted-foreground text-lg">AI 寫一段</span>
+              <span className="text-muted-foreground text-lg">得到一個答案</span>
             </div>
             <p className="text-muted-foreground mt-5 leading-relaxed">
-              一問一答，只能拼湊零散的片段。沒有全局觀，做出來的東西缺乏系統性，無法成為真正可用的產品。
+              把 AI 當成高級搜尋引擎，問完就走。沒有系統、沒有累積、沒有收入——時間花了，錢沒進來。
             </p>
           </motion.div>
 
@@ -57,36 +57,36 @@ export function AILevelsSection() {
             className="relative bg-gradient-to-br from-primary/10 to-accent/10 border-2 border-primary/30 rounded-3xl p-8 md:p-10 shadow-[0_0_40px_-15px_rgba(139,92,246,0.3)]"
           >
             <div className="absolute -top-4 left-8 px-4 py-1.5 rounded-full bg-primary text-primary-foreground text-sm font-bold">
-              我們教的方法
+              我們教你的方法
             </div>
             <div className="flex items-center gap-4 mb-6 mt-2">
               <div className="w-14 h-14 rounded-xl bg-primary/20 flex items-center justify-center shrink-0">
                 <Layers className="w-7 h-7 text-primary" />
               </div>
-              <h3 className="text-2xl font-black text-foreground">高階整合思維</h3>
+              <h3 className="text-2xl font-black text-foreground">用 AI 建系統</h3>
             </div>
             <div className="space-y-3">
               <div className="flex items-start gap-3 p-3 rounded-xl bg-card/50 border border-primary/10">
                 <span className="text-primary font-bold mt-0.5">1</span>
-                <span className="text-foreground">按照最終目的，回推系統架構</span>
+                <span className="text-foreground">設計你的自動賺錢商業模式</span>
               </div>
               <div className="flex items-center justify-center">
                 <ArrowDown className="w-5 h-5 text-primary/50" />
               </div>
               <div className="flex items-start gap-3 p-3 rounded-xl bg-card/50 border border-primary/10">
                 <span className="text-primary font-bold mt-0.5">2</span>
-                <span className="text-foreground">設計屬於自己的 AI 平台系統</span>
+                <span className="text-foreground">用 AI 打造完整的收入系統</span>
               </div>
               <div className="flex items-center justify-center">
                 <ArrowDown className="w-5 h-5 text-primary/50" />
               </div>
               <div className="flex items-start gap-3 p-3 rounded-xl bg-gradient-to-r from-primary/20 to-accent/20 border border-primary/20">
                 <span className="text-primary font-bold mt-0.5">3</span>
-                <span className="text-foreground font-bold">讓 AI 教會 AI</span>
+                <span className="text-foreground font-bold">讓系統 24 小時自動運轉賺錢</span>
               </div>
             </div>
             <p className="text-muted-foreground mt-5 leading-relaxed">
-              從終點回推，用架構思維指揮 AI，打造完整、可運營的平台。
+              從終點回推，用系統化思維指揮 AI，打造一套會自動賺錢的商業機器。
             </p>
           </motion.div>
         </div>

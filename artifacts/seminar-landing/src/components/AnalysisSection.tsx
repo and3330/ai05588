@@ -23,7 +23,6 @@ export function AnalysisSection() {
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
           
-          {/* Left Side: Stats and Analysis */}
           <motion.div 
             initial={{ opacity: 0, x: -30 }}
             whileInView={{ opacity: 1, x: 0 }}
@@ -31,10 +30,10 @@ export function AnalysisSection() {
             transition={{ duration: 0.6 }}
           >
             <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 leading-tight">
-              為什麼 AI 無代碼建站 <br/><span className="text-primary">是未來趨勢？</span>
+              為什麼「AI 一人公司」<br/><span className="text-primary">是最聰明的創業方式？</span>
             </h2>
             <p className="text-lg text-muted-foreground mb-10">
-              傳統開發模式耗時、費力且成本高昂。現在，有了 AI Agent 的輔助，你只需要專注於業務邏輯與創意，剩下的實作全部交給 AI。
+              傳統創業要請人、租辦公室、燒大錢。現在有了 AI，一個人就能做到整個團隊的事——建系統、做行銷、收款、客服，全部自動化。
             </p>
 
             <div className="space-y-6 mb-12">
@@ -43,8 +42,8 @@ export function AnalysisSection() {
                   <XCircle className="w-5 h-5 text-destructive" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-foreground line-through opacity-70">傳統開發模式</h4>
-                  <p className="text-muted-foreground text-sm mt-1">需學習多種語言、開發週期長達數月、外包成本動輒數十萬。</p>
+                  <h4 className="font-bold text-foreground line-through opacity-70">傳統創業模式</h4>
+                  <p className="text-muted-foreground text-sm mt-1">需要團隊、高額資金、漫長的開發週期，風險大、回本慢。</p>
                 </div>
               </div>
               <div className="flex items-start gap-4">
@@ -52,8 +51,8 @@ export function AnalysisSection() {
                   <CheckCircle2 className="w-5 h-5 text-accent" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-foreground text-lg">AI 無代碼模式</h4>
-                  <p className="text-muted-foreground mt-1">自然語言即代碼，數小時即可上線，AI 自動化重構與維護，成本極低。</p>
+                  <h4 className="font-bold text-foreground text-lg">AI 一人公司模式</h4>
+                  <p className="text-muted-foreground mt-1">零人事成本、AI 自動化全流程、數小時即可上線，快速驗證、快速獲利。</p>
                 </div>
               </div>
             </div>
@@ -63,18 +62,17 @@ export function AnalysisSection() {
                 <div className="text-4xl font-black text-primary mb-2">
                   <AnimatedCounter from={0} to={90} suffix="%" />
                 </div>
-                <p className="text-sm font-medium text-muted-foreground">節省開發時間</p>
+                <p className="text-sm font-medium text-muted-foreground">節省營運成本</p>
               </div>
               <div className="p-6 rounded-2xl bg-card border border-border">
                 <div className="text-4xl font-black text-accent mb-2">
                   <AnimatedCounter from={0} to={500} suffix="+" />
                 </div>
-                <p className="text-sm font-medium text-muted-foreground">成功建站學員</p>
+                <p className="text-sm font-medium text-muted-foreground">成功啟動一人公司的學員</p>
               </div>
             </div>
           </motion.div>
 
-          {/* Right Side: Image */}
           <motion.div 
             initial={{ opacity: 0, scale: 0.9 }}
             whileInView={{ opacity: 1, scale: 1 }}
@@ -85,11 +83,10 @@ export function AnalysisSection() {
             <div className="absolute inset-0 bg-gradient-to-tr from-primary/30 to-accent/30 rounded-3xl blur-3xl opacity-50" />
             <img 
               src={`${import.meta.env.BASE_URL}images/ai-concept.png`}
-              alt="AI Concept"
+              alt="AI One-Person Company Concept"
               className="relative z-10 w-full h-auto rounded-3xl border border-white/10 shadow-2xl"
             />
             
-            {/* Floating Element */}
             <motion.div 
               animate={{ y: [0, -15, 0] }}
               transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
@@ -99,8 +96,8 @@ export function AnalysisSection() {
                 <Sparkles className="w-6 h-6 text-accent" />
               </div>
               <div>
-                <p className="text-sm font-bold text-foreground">部署成功</p>
-                <p className="text-xs text-muted-foreground">剛剛由 AI 完成</p>
+                <p className="text-sm font-bold text-foreground">系統已上線</p>
+                <p className="text-xs text-muted-foreground">開始自動賺錢</p>
               </div>
             </motion.div>
           </motion.div>

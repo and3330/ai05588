@@ -4,28 +4,28 @@ import { BookOpen, MonitorPlay, Bot, Trophy, Headphones } from "lucide-react";
 const topics = [
   {
     icon: BookOpen,
-    title: "AI 無代碼核心心法",
-    desc: "拋棄傳統語法學習，教你如何用「人話」精準指揮 AI 產出高品質程式碼。"
+    title: "AI 一人公司的賺錢邏輯",
+    desc: "拆解一個人如何用 AI 取代整個團隊，打造從 0 到自動收入的完整商業閉環。"
   },
   {
     icon: MonitorPlay,
-    title: "30 分鐘實戰演示",
-    desc: "現場示範從無到有，不寫一行扣，打造包含資料庫與會員系統的完整網站。"
+    title: "30 分鐘現場打造賺錢系統",
+    desc: "現場示範從無到有，不寫一行程式，打造包含會員系統、自動收款的完整商業平台。"
   },
   {
     icon: Bot,
-    title: "告別複雜串接，擁有完整 AI 系統",
-    desc: "大家都在用 n8n、Make 串來串去搞得頭昏眼花？我們直接給你一套完整的可視覺化 AI 系統，不用再煩惱代碼，專注在你的業務上。"
+    title: "一套完整的 AI 自動化系統",
+    desc: "別人還在用 n8n、Make 東拼西湊，我們直接給你一套完整的 AI 商業系統，讓你專注在賺錢這件事上。"
   },
   {
     icon: Headphones,
-    title: "AI 客服系統",
-    desc: "打造 24 小時不間斷的智慧客服，自動回覆客戶問題、處理訂單查詢，讓你的服務永不打烊。"
+    title: "AI 自動客服 = 24 小時業務員",
+    desc: "打造永不下班的 AI 客服，自動回覆、自動成交、自動收款——你睡覺時它幫你做生意。"
   },
   {
     icon: Trophy,
-    title: "成功案例與變現模式",
-    desc: "解析如何利用這項技能接案賺錢，或是快速驗證你的商業點子。"
+    title: "真實變現案例拆解",
+    desc: "分享學員如何從零開始，用 AI 一人公司模式實現月入數萬的被動收入。"
   }
 ];
 
@@ -39,10 +39,10 @@ export function CoursePreviewSection() {
           viewport={{ once: true, margin: "-100px" }}
           className="text-center mb-16"
         >
-          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">說明會你將學到什麼？</h2>
+          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">說明會帶你看到<span className="text-primary">完整賺錢藍圖</span></h2>
           <div className="w-24 h-1.5 bg-gradient-to-r from-accent to-primary mx-auto rounded-full" />
           <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto">
-            我們將在 90 分鐘的精華說明會中，為你拆解最先進的 AI 建站流程。
+            90 分鐘，為你拆解 AI 一人公司的完整系統，讓你看見從 0 到自動收入的清晰路徑。
           </p>
         </motion.div>
 

@@ -6,26 +6,26 @@ const takeaways = [
   {
     icon: Lightbulb,
     step: "01",
-    title: "原來 AI 系統要這樣用！",
-    desc: "打破你對 AI 的舊認知，掌握最高效的 AI 整合思維，讓 AI 真正為你工作。",
+    title: "看懂 AI 賺錢的底層邏輯",
+    desc: "打破你對 AI 的舊認知——AI 不只是工具，而是你的「自動化印鈔機」。掌握系統化思維，讓 AI 真正幫你賺錢。",
   },
   {
     icon: MousePointerClick,
     step: "02",
-    title: "不用燒腦，直接選一套系統開始",
-    desc: "我們為你準備好了成熟的系統模板，只要選擇、套用，馬上就能啟動你的事業。",
+    title: "拿到一套可直接啟動的賺錢系統",
+    desc: "不用從零摸索，我們為你準備好成熟的商業系統模板。選擇適合你的模式，馬上就能啟動你的一人公司。",
   },
   {
     icon: Globe,
     step: "03",
-    title: "直接獲得一套屬於自己的個人網站",
-    desc: "說明會結束後，你就能帶走一個完整的個人網站，開始對外接案或經營品牌。",
+    title: "帶走你的第一個自動收入平台",
+    desc: "說明會結束後，你就能帶走一個會自動運轉的商業平台——包含網站、會員系統、收款功能，開始接單賺錢。",
   },
   {
     icon: Blocks,
     step: "04",
-    title: "開始打造自己的未來整合系統",
-    desc: "從單一網站出發，一步步擴展成完整的 AI 自動化商業系統，建立你的數位帝國。",
+    title: "獲得完整的創業升級路線圖",
+    desc: "從第一筆收入開始，一步步擴展成完整的 AI 自動化商業帝國。流量、成交、回購——全部自動化。",
   },
 ];
 
@@ -43,13 +43,13 @@ export function TakeawaysSection() {
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary mb-6">
             <CheckCircle2 className="w-4 h-4" />
-            <span className="text-sm font-bold tracking-wide">說明會收穫</span>
+            <span className="text-sm font-bold tracking-wide">你的翻身起點</span>
           </div>
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            聽完你會<span className="text-primary">了解什麼</span>？
+            90 分鐘後，你將<span className="text-primary">帶走什麼</span>？
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            90 分鐘後，你將帶著全新的視野和實際可用的工具離開。
+            這不只是一場說明會，而是你人生升級的起點。帶走的不是筆記，是一整套可以開始賺錢的系統。
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
@@ -93,7 +93,7 @@ export function TakeawaysSection() {
         >
           <EwebinarButton>
             <span className="group relative px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 hover:-translate-y-1 overflow-hidden inline-flex items-center justify-center gap-2 cursor-pointer">
-              我要報名免費說明會
+              我要開始翻身之旅
               <CheckCircle2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
             </span>
           </EwebinarButton>

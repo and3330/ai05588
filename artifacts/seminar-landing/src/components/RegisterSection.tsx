@@ -18,9 +18,9 @@ export function RegisterSection() {
           <div className="text-center mb-10">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-destructive/10 border border-destructive/20 text-destructive mb-6">
               <Clock className="w-4 h-4" />
-              <span className="text-sm font-bold tracking-wide animate-pulse">最後倒數報名中</span>
+              <span className="text-sm font-bold tracking-wide animate-pulse">名額倒數中</span>
             </div>
-            <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">名額有限，立即免費報名！</h2>
+            <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">你的翻身機會，就在這一步</h2>
             <p className="text-muted-foreground text-lg">
               下一場說明會即將額滿，目前僅剩 <span className="text-accent font-bold text-2xl px-1">12</span> 個免費名額
             </p>
@@ -28,13 +28,13 @@ export function RegisterSection() {
 
           <div className="max-w-md mx-auto text-center space-y-6">
             <p className="text-muted-foreground leading-relaxed">
-              點擊下方按鈕，立即預約免費說明會席位。名額有限，額滿即止！
+              免費參加說明會，90 分鐘帶你看懂 AI 一人公司的完整賺錢系統。不來，你可能再等一年才敢行動。
             </p>
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <EwebinarButton className="inline-flex">
                 <span className="group relative inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 overflow-hidden hover:-translate-y-1 cursor-pointer">
-                  保留我的免費名額
+                  立即搶佔免費名額
                   <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </span>
               </EwebinarButton>

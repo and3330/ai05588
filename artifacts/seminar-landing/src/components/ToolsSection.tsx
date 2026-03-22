@@ -31,10 +31,10 @@ const tools = [
     desc: "AI 影片剪輯製作",
   },
   {
-    name: "神秘平台",
+    name: "神秘武器",
     logo: null,
     secret: true,
-    desc: "亞洲區域尚未被發現的無代碼整合平台",
+    desc: "亞洲區域尚未被發現的 AI 自動化賺錢平台",
   },
 ];
 
@@ -51,10 +51,10 @@ export function ToolsSection() {
           className="text-center mb-16"
         >
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            課程運用到的<span className="text-primary">工具</span>
+            你的<span className="text-primary">賺錢武器庫</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            我們精選最強大的 AI 工具組合，讓你用最少的學習成本達到最大效果。
+            這些就是幫你打造自動賺錢系統的 AI 工具——我們教你怎麼組合它們，變成你的印鈔機。
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>

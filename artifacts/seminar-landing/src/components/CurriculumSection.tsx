@@ -3,43 +3,43 @@ import { Lightbulb, Target, DollarSign, Cpu, Globe, Users, CreditCard, Search, B
 
 const phases = [
   {
-    label: "第一階段：思維啟蒙",
+    label: "第一階段：找到你的賺錢方向",
     color: "from-violet-500 to-purple-500",
     dotColor: "bg-violet-500",
     lessons: [
-      { num: 1, icon: Lightbulb, title: "AI 時代創業邏輯", desc: "看懂 AI 紅利與一人公司模式", result: "找到你的 AI 創業方向" },
-      { num: 2, icon: Target, title: "AI 職能評估", desc: "分析你的能力，選擇最適合的變現賽道", result: "你的「個人變現定位」" },
-      { num: 3, icon: DollarSign, title: "商業模式設計", desc: "會員制 / 點數 / 訂閱，開始收第一筆錢", result: "你的「賺錢架構」" },
+      { num: 1, icon: Lightbulb, title: "AI 時代的一人公司邏輯", desc: "看懂 AI 紅利，找到屬於你的自動賺錢模式", result: "你的 AI 創業方向" },
+      { num: 2, icon: Target, title: "個人變現定位", desc: "分析你的優勢，選擇最適合的賺錢賽道", result: "你的「變現定位」" },
+      { num: 3, icon: DollarSign, title: "商業模式設計", desc: "會員制 / 訂閱制 / 點數制，設計你的收入結構", result: "你的「賺錢架構」" },
     ],
   },
   {
-    label: "第二階段：系統打造",
+    label: "第二階段：打造你的賺錢系統",
     color: "from-blue-500 to-cyan-500",
     dotColor: "bg-blue-500",
     lessons: [
-      { num: 4, icon: Cpu, title: "No Coding + AI 操作心法", desc: "不用寫程式，用 AI 下指令開發系統", result: "掌握 AI 建系統能力" },
-      { num: 5, icon: Globe, title: "AI 快速建站實戰", desc: "Landing Page、商品頁、課程頁快速生成", result: "一個可用網站" },
-      { num: 6, icon: Users, title: "會員與點數系統", desc: "會員等級 + 點數回饋機制", result: "可持續收入模型" },
-      { num: 7, icon: CreditCard, title: "自動收錢系統", desc: "金流串接：信用卡 / LINE Pay / Stripe", result: "可以收錢的網站", hot: true },
+      { num: 4, icon: Cpu, title: "AI 建系統心法", desc: "不寫程式，用 AI 指令打造完整商業系統", result: "掌握 AI 建系統能力" },
+      { num: 5, icon: Globe, title: "AI 快速建站", desc: "銷售頁、商品頁、課程頁一鍵生成", result: "你的賺錢網站" },
+      { num: 6, icon: Users, title: "會員與回購系統", desc: "會員等級 + 點數回饋，讓客戶持續消費", result: "可持續收入模型" },
+      { num: 7, icon: CreditCard, title: "自動收錢系統", desc: "金流串接：信用卡 / LINE Pay / Stripe", result: "24 小時自動收款", hot: true },
     ],
   },
   {
-    label: "第三階段：流量與成交",
+    label: "第三階段：讓客戶自動找上門",
     color: "from-emerald-500 to-teal-500",
     dotColor: "bg-emerald-500",
     lessons: [
-      { num: 8, icon: Search, title: "SEO 流量系統", desc: "讓 Google 幫你帶來免費客戶", result: "長期流量入口" },
-      { num: 9, icon: BarChart3, title: "數據追蹤系統", desc: "用 GTM 掌握客戶行為與轉換", result: "數據化營運能力" },
-      { num: 10, icon: Megaphone, title: "META 廣告實戰", desc: "冷 / 熱 / 再行銷廣告架構", result: "可放大的流量來源" },
+      { num: 8, icon: Search, title: "SEO 自動流量", desc: "讓 Google 幫你帶來免費客戶", result: "長期免費流量" },
+      { num: 9, icon: BarChart3, title: "數據追蹤與優化", desc: "用數據掌握客戶行為，越賺越多", result: "數據化賺錢能力" },
+      { num: 10, icon: Megaphone, title: "META 廣告放大器", desc: "用廣告把收入從萬元放大到十萬", result: "可放大的收入來源" },
     ],
   },
   {
-    label: "第四階段：自動化與閉環",
+    label: "第四階段：自動化閉環，躺著也能賺",
     color: "from-orange-500 to-amber-500",
     dotColor: "bg-orange-500",
     lessons: [
-      { num: 11, icon: MessageSquare, title: "自動化成交系統", desc: "LINE / AI 客服自動回覆與成交", result: "自動成交系統" },
-      { num: 12, icon: RefreshCw, title: "AI 創業閉環", desc: "流量 → 收錢 → 回流 → 放大", result: "完整商業閉環", hot: true },
+      { num: 11, icon: MessageSquare, title: "AI 自動成交系統", desc: "AI 客服自動回覆、自動成交、自動收款", result: "全自動成交系統" },
+      { num: 12, icon: RefreshCw, title: "賺錢閉環", desc: "流量 → 成交 → 回購 → 放大，永動機模式", result: "完整賺錢閉環", hot: true },
     ],
   },
 ];
@@ -58,10 +58,10 @@ export function CurriculumSection() {
           className="text-center mb-16"
         >
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            12 堂課完整<span className="text-primary">課程大綱</span>
+            12 堂課，打造你的<span className="text-primary">自動賺錢系統</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            從零到一，四大階段帶你打造完整的 AI 自動化賺錢系統。
+            從零到自動收入，四大階段帶你完成「AI 一人公司」的完整佈局。
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>

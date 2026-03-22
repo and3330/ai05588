@@ -1,31 +1,31 @@
 import { motion } from "framer-motion";
-import { Code2, DollarSign, BrainCircuit, Gavel, Rocket } from "lucide-react";
+import { Clock, DollarSign, BrainCircuit, TrendingDown, Rocket } from "lucide-react";
 
 const points = [
   {
-    icon: Code2,
-    title: "想做網站，卻不會寫程式",
-    desc: "有很好的商業點子，卻因為缺乏技術背景而遲遲無法跨出第一步。"
+    icon: Clock,
+    title: "時間全被工作綁死",
+    desc: "每天忙到沒有自己的時間，收入卻沒有跟著成長。用時間換錢的模式讓你越來越疲憊。"
   },
   {
     icon: DollarSign,
-    title: "外包費用高昂且溝通困難",
-    desc: "找工程師報價動輒數萬到數十萬，且常常做出來的東西不符合期待。"
+    title: "收入遇到天花板",
+    desc: "不管怎麼努力，薪水就是那個數字。想加薪要看老闆臉色，想創業又怕風險太大。"
   },
   {
     icon: BrainCircuit,
-    title: "想跟上 AI 趨勢卻不知從何著手",
-    desc: "每天看到 AI 的新突破，知道這是未來趨勢，卻不知道如何應用在自己身上。"
+    title: "知道 AI 是機會，卻不知怎麼變現",
+    desc: "每天看到別人用 AI 賺錢的消息，自己卻只會用 ChatGPT 聊天，不知道怎麼把 AI 變成收入。"
   },
   {
-    icon: Gavel,
-    title: "學了工具卻做不出成品",
-    desc: "看過很多教學影片、買了工具，但最後還是無法整合出一個完整能用的網站。"
+    icon: TrendingDown,
+    title: "創業成本太高，不敢踏出第一步",
+    desc: "請人、租辦公室、買系統⋯⋯光想到創業要花的錢就卻步了。害怕投入之後血本無歸。"
   },
   {
     icon: Rocket,
-    title: "羨慕別人快速上線",
-    desc: "看著競爭對手快速推出產品驗證市場，自己卻只能乾著急錯失良機。"
+    title: "羨慕別人躺著賺，自己只能拼命做",
+    desc: "看著別人打造被動收入系統、環遊世界，自己卻還在用體力換錢，感覺被時代拋在後面。"
   }
 ];
 
@@ -39,7 +39,7 @@ export function PainPointsSection() {
           viewport={{ once: true, margin: "-100px" }}
           className="text-center mb-16"
         >
-          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">你是否也有這些困擾？</h2>
+          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">你是不是也<span className="text-primary">卡在這裡</span>？</h2>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full" />
         </motion.div>
 

@@ -1,30 +1,30 @@
 import { motion } from "framer-motion";
-import { CreditCard, Mail, UserCheck, GraduationCap, ArrowRight } from "lucide-react";
+import { CreditCard, Mail, UserCheck, Rocket, ArrowRight } from "lucide-react";
 
 const steps = [
   {
     icon: CreditCard,
     step: "1",
-    title: "付款成為會員",
-    desc: "選擇適合你的方案，完成付款後即刻成為 Nocoding AI 大學的正式會員。",
+    title: "加入一人公司計畫",
+    desc: "選擇適合你的方案，完成付款後即刻成為 Nocoding AI 大學的正式成員，開始你的翻身之旅。",
   },
   {
     icon: Mail,
     step: "2",
-    title: "收到 Email 通知",
-    desc: "系統會自動發送一封確認信到你的信箱，包含帳號資訊與登入方式。",
+    title: "收到啟動通知",
+    desc: "系統自動發送啟動信到你的信箱，包含登入資訊與你的專屬學習路線圖。",
   },
   {
     icon: UserCheck,
     step: "3",
-    title: "開通平台學習會員",
-    desc: "點擊信件中的連結，完成會員啟動，即可登入學習平台。",
+    title: "開通你的賺錢系統",
+    desc: "點擊連結完成啟動，立即獲得完整的 AI 商業系統模板，開始搭建你的一人公司。",
   },
   {
-    icon: GraduationCap,
+    icon: Rocket,
     step: "4",
-    title: "到學習專區直接上課",
-    desc: "進入學習專區，所有課程影片與資源隨時隨地任你觀看，無限次回放。",
+    title: "啟動你的第一筆收入",
+    desc: "跟著課程步驟，從建站到收款，一步步打造你的自動賺錢系統，開始迎接你的第一筆訂單。",
   },
 ];
 
@@ -41,10 +41,10 @@ export function HowToStartSection() {
           className="text-center mb-16"
         >
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            購買課程後<span className="text-accent">怎麼上課</span>？
+            四步驟，<span className="text-accent">啟動你的一人公司</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            只要四個簡單步驟，馬上開始你的 AI 學習旅程。
+            不用準備什麼，只要跟著做，你的自動賺錢系統就會開始運轉。
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-accent to-primary mx-auto rounded-full mt-8" />
         </motion.div>

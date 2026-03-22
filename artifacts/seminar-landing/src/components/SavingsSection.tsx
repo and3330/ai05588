@@ -1,54 +1,34 @@
-import { motion, useMotionValue, useTransform, animate, useInView } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { motion } from "framer-motion";
 import { TrendingDown, ArrowRight } from "lucide-react";
-
-function AnimatedNumber({ from, to, prefix = "", suffix = "", duration = 2 }: { from: number, to: number, prefix?: string, suffix?: string, duration?: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const isInView = useInView(ref, { once: true, margin: "-50px" });
-  const count = useMotionValue(from);
-  const rounded = useTransform(count, (latest) => prefix + Math.round(latest).toLocaleString() + suffix);
-
-  useEffect(() => {
-    if (!isInView) return;
-    const controls = animate(count, to, { duration, ease: "easeOut" });
-    return controls.stop;
-  }, [isInView, count, to, duration]);
-
-  return <motion.span ref={ref}>{rounded}</motion.span>;
-}
 
 const comparisons = [
   {
-    label: "做一個網站",
-    before: "10～15 萬",
-    after: "3,000 元內搞定",
-    highlight: "還能開始接案賺回來",
+    label: "請一個全職員工",
+    before: "月薪 4～6 萬",
+    after: "AI 全自動，0 人事成本",
+    highlight: "省下整個團隊的薪水",
   },
   {
-    label: "請人做一張設計圖",
-    before: "3,000 元 / 張",
-    after: "3 元就有圖片",
-    highlight: "省下 99.9%",
+    label: "外包做網站 + 系統",
+    before: "10～30 萬",
+    after: "自己用 AI 搞定",
+    highlight: "把錢省下來當利潤",
   },
   {
-    label: "請人整理資訊",
-    before: "每天 2,000 元",
-    after: "完全免費",
-    highlight: "AI 24 小時不休息",
+    label: "請客服人員",
+    before: "月薪 3～4 萬",
+    after: "AI 客服 24 小時免費上班",
+    highlight: "不請人也能服務全球客戶",
   },
   {
-    label: "請人寫文章排程",
-    before: "每月 30,000 元",
-    after: "一年只要 30,000 元",
-    highlight: "省下 11 個月的費用",
+    label: "請行銷團隊投廣告",
+    before: "月費 5～10 萬",
+    after: "AI 自動產內容 + 投放",
+    highlight: "一個人搞定整套行銷",
   },
 ];
 
 export function SavingsSection() {
-  const scrollToRegister = () => {
-    document.getElementById("register")?.scrollIntoView({ behavior: "smooth" });
-  };
-
   return (
     <section className="py-24 bg-muted/30 relative overflow-hidden border-y border-border/50">
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/10 rounded-full blur-[150px] pointer-events-none" />
@@ -63,13 +43,13 @@ export function SavingsSection() {
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent/10 border border-accent/20 text-accent mb-6">
             <TrendingDown className="w-4 h-4" />
-            <span className="text-sm font-bold tracking-wide">成本大比拼</span>
+            <span className="text-sm font-bold tracking-wide">一人公司 vs 傳統公司</span>
           </div>
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            AI 到底能幫你<span className="text-accent">省多少錢</span>？
+            AI 一人公司，<span className="text-accent">省掉 90% 營運成本</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            看看傳統做法 vs AI 做法的驚人差距
+            別人請 10 個人做的事，你一個人 + AI 就能搞定
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-accent to-primary mx-auto rounded-full mt-8" />
         </motion.div>
@@ -87,12 +67,12 @@ export function SavingsSection() {
               <p className="text-sm font-semibold text-muted-foreground mb-4 uppercase tracking-wider">{item.label}</p>
               <div className="flex items-center gap-4 mb-4">
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground mb-1">傳統做法</p>
+                  <p className="text-xs text-muted-foreground mb-1">傳統公司</p>
                   <p className="text-2xl font-black text-destructive line-through opacity-70">{item.before}</p>
                 </div>
                 <ArrowRight className="w-6 h-6 text-accent shrink-0" />
                 <div className="flex-1">
-                  <p className="text-xs text-muted-foreground mb-1">用 AI</p>
+                  <p className="text-xs text-muted-foreground mb-1">AI 一人公司</p>
                   <p className="text-2xl font-black text-accent">{item.after}</p>
                 </div>
               </div>

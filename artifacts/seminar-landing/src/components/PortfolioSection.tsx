@@ -119,13 +119,13 @@ export function PortfolioSection() {
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary mb-6">
             <ExternalLink className="w-4 h-4" />
-            <span className="text-sm font-bold tracking-wide">實戰作品集</span>
+            <span className="text-sm font-bold tracking-wide">講師的 AI 作品集</span>
           </div>
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            我用 AI <span className="text-primary">做了什麼</span>？
+            這些系統，都是<span className="text-primary">一個人用 AI 打造的</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            以下每個專案，都是用 AI 無代碼方式打造的真實商業系統。
+            不請工程師、不請設計師——每一套系統都在自動賺錢。你也可以做到。
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
@@ -176,10 +176,10 @@ export function PortfolioSection() {
         >
           <div className="inline-flex items-center gap-3 px-6 py-3 rounded-2xl bg-card border border-border">
             <MoreHorizontal className="w-5 h-5 text-primary animate-pulse" />
-            <span className="text-muted-foreground">還有好多好多，都可以在說明會跟你分享！</span>
+            <span className="text-muted-foreground">還有更多自動賺錢系統，說明會一次展示給你看！</span>
           </div>
           <p className="text-muted-foreground mt-4 text-sm">
-            以上作品皆由講師使用 AI 無代碼技術獨立完成，無需任何程式基礎。
+            以上作品皆由講師一人使用 AI 獨立完成，不需要任何程式基礎，你也做得到。
           </p>
         </motion.div>
       </div>
