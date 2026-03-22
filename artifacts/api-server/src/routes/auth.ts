@@ -59,6 +59,7 @@ router.post("/auth/register", async (req, res) => {
           name: user.name,
           email: user.email,
           role: user.role,
+          credits: user.credits,
         });
         res.status(201).json(data);
       });
@@ -114,6 +115,7 @@ router.post("/auth/login", async (req, res) => {
           name: user.name,
           email: user.email,
           role: user.role,
+          credits: user.credits,
         });
         res.json(data);
       });
@@ -161,6 +163,7 @@ router.get("/auth/me", async (req, res) => {
       name: user.name,
       email: user.email,
       role: user.role,
+      credits: user.credits,
     });
 
     res.json(data);

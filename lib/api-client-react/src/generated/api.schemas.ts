@@ -34,6 +34,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: AuthUserRole;
+  credits: number;
 }
 
 export interface ErrorResponse {
@@ -237,6 +238,116 @@ export interface AdminContentInput {
   title: string;
   body: string;
   icon?: string | null;
+}
+
+export interface CreditsBalance {
+  credits: number;
+}
+
+export type CreditTransactionType =
+  (typeof CreditTransactionType)[keyof typeof CreditTransactionType];
+
+export const CreditTransactionType = {
+  deduction: "deduction",
+  topup: "topup",
+  refund: "refund",
+} as const;
+
+export interface CreditTransaction {
+  id: number;
+  amount: number;
+  type: CreditTransactionType;
+  description: string;
+  createdAt: string;
+}
+
+export type ArkImageRequestToolType =
+  (typeof ArkImageRequestToolType)[keyof typeof ArkImageRequestToolType];
+
+export const ArkImageRequestToolType = {
+  "text-to-image": "text-to-image",
+  "text-to-multi-image": "text-to-multi-image",
+  "ref-image-to-image": "ref-image-to-image",
+  "image-expand-multi": "image-expand-multi",
+  "multi-image-fusion": "multi-image-fusion",
+} as const;
+
+export interface ArkImageRequest {
+  toolType: ArkImageRequestToolType;
+  prompt: string;
+  /**
+   * @minimum 1
+   * @maximum 4
+   */
+  imageCount?: number;
+  referenceImages?: string[];
+}
+
+export interface ArkImageResponse {
+  generationId: number;
+  images: string[];
+  creditsUsed: number;
+}
+
+export type ArkVideoRequestResolution =
+  (typeof ArkVideoRequestResolution)[keyof typeof ArkVideoRequestResolution];
+
+export const ArkVideoRequestResolution = {
+  "720p": "720p",
+  "1080p": "1080p",
+} as const;
+
+export interface ArkVideoRequest {
+  prompt: string;
+  referenceImage?: string;
+  resolution: ArkVideoRequestResolution;
+  /**
+   * @minimum 1
+   * @maximum 10
+   */
+  durationSeconds: number;
+}
+
+export interface ArkVideoResponse {
+  generationId: number;
+  taskId: string;
+  creditsUsed: number;
+}
+
+export type ArkVideoStatusResponseStatus =
+  (typeof ArkVideoStatusResponseStatus)[keyof typeof ArkVideoStatusResponseStatus];
+
+export const ArkVideoStatusResponseStatus = {
+  pending: "pending",
+  processing: "processing",
+  completed: "completed",
+  failed: "failed",
+} as const;
+
+export interface ArkVideoStatusResponse {
+  status: ArkVideoStatusResponseStatus;
+  videoUrl?: string | null;
+  errorMessage?: string | null;
+}
+
+export type GenerationRecordStatus =
+  (typeof GenerationRecordStatus)[keyof typeof GenerationRecordStatus];
+
+export const GenerationRecordStatus = {
+  pending: "pending",
+  processing: "processing",
+  completed: "completed",
+  failed: "failed",
+} as const;
+
+export interface GenerationRecord {
+  id: number;
+  toolType: string;
+  prompt: string;
+  status: GenerationRecordStatus;
+  resultUrls?: string[] | null;
+  creditsUsed: number;
+  createdAt: string;
 }
 
 export type ReorderAdminContentsBody = {

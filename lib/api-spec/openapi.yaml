@@ -20,6 +20,12 @@ tags:
     description: OpenAI AI chat operations
   - name: admin
     description: Admin management operations
+  - name: credits
+    description: Credits system operations
+  - name: ark
+    description: ARK AI generation operations
+  - name: generations
+    description: Generation history operations
 paths:
   /healthz:
     get:
@@ -609,6 +615,166 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /credits:
+    get:
+      operationId: getCredits
+      tags: [credits]
+      summary: Get current user credits balance
+      responses:
+        "200":
+          description: Credits balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditsBalance"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /credits/transactions:
+    get:
+      operationId: getCreditTransactions
+      tags: [credits]
+      summary: Get credit transaction history
+      responses:
+        "200":
+          description: List of credit transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditTransaction"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /ark/images:
+    post:
+      operationId: generateArkImage
+      tags: [ark]
+      summary: Generate images using ARK API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArkImageRequest"
+      responses:
+        "200":
+          description: Image generation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArkImageResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "402":
+          description: Insufficient credits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /ark/videos:
+    post:
+      operationId: generateArkVideo
+      tags: [ark]
+      summary: Generate video using ARK API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArkVideoRequest"
+      responses:
+        "200":
+          description: Video generation task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArkVideoResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "402":
+          description: Insufficient credits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /ark/videos/{taskId}:
+    get:
+      operationId: getArkVideoStatus
+      tags: [ark]
+      summary: Check video generation task status
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Video task status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArkVideoStatusResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /generations:
+    get:
+      operationId: getGenerations
+      tags: [generations]
+      summary: Get generation history
+      responses:
+        "200":
+          description: List of generation records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenerationRecord"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -657,11 +823,14 @@ components:
         role:
           type: string
           enum: [student, admin]
+        credits:
+          type: number
       required:
         - id
         - name
         - email
         - role
+        - credits
     ErrorResponse:
       type: object
       properties:
@@ -1042,3 +1211,142 @@ components:
         - orderIndex
         - title
         - body
+    CreditsBalance:
+      type: object
+      properties:
+        credits:
+          type: number
+      required:
+        - credits
+    CreditTransaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        amount:
+          type: number
+        type:
+          type: string
+          enum: [deduction, topup, refund]
+        description:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - amount
+        - type
+        - description
+        - createdAt
+    ArkImageRequest:
+      type: object
+      properties:
+        toolType:
+          type: string
+          enum:
+            - text-to-image
+            - text-to-multi-image
+            - ref-image-to-image
+            - image-expand-multi
+            - multi-image-fusion
+        prompt:
+          type: string
+        imageCount:
+          type: integer
+          minimum: 1
+          maximum: 4
+        referenceImages:
+          type: array
+          items:
+            type: string
+      required:
+        - toolType
+        - prompt
+    ArkImageResponse:
+      type: object
+      properties:
+        generationId:
+          type: integer
+        images:
+          type: array
+          items:
+            type: string
+        creditsUsed:
+          type: number
+      required:
+        - generationId
+        - images
+        - creditsUsed
+    ArkVideoRequest:
+      type: object
+      properties:
+        prompt:
+          type: string
+        referenceImage:
+          type: string
+        resolution:
+          type: string
+          enum: ["720p", "1080p"]
+        durationSeconds:
+          type: number
+          minimum: 1
+          maximum: 10
+      required:
+        - prompt
+        - resolution
+        - durationSeconds
+    ArkVideoResponse:
+      type: object
+      properties:
+        generationId:
+          type: integer
+        taskId:
+          type: string
+        creditsUsed:
+          type: number
+      required:
+        - generationId
+        - taskId
+        - creditsUsed
+    ArkVideoStatusResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, processing, completed, failed]
+        videoUrl:
+          type: string
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+      required:
+        - status
+    GenerationRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        toolType:
+          type: string
+        prompt:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, completed, failed]
+        resultUrls:
+          type: array
+          items:
+            type: string
+          nullable: true
+        creditsUsed:
+          type: number
+        createdAt:
+          type: string
+      required:
+        - id
+        - toolType
+        - prompt
+        - status
+        - creditsUsed
+        - createdAt

@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SidebarLayoutProps {
@@ -31,7 +31,6 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     }
   });
 
-  // Protect route
   React.useEffect(() => {
     if (!isLoading && isError) {
       setLocation("/login");
@@ -51,6 +50,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     { href: "/dashboard", label: "我的課程", icon: BookOpen },
     { href: "/results", label: "我的成果", icon: Award },
     { href: "/ai-chat", label: "AI 助教", icon: Bot },
+    { href: "/ai-tools", label: "AI 創作工具", icon: Wand2 },
     { href: "/settings", label: "個人設定", icon: Settings },
     ...(user.role === "admin"
       ? [{ href: "/admin/lessons", label: "課程管理", icon: ShieldCheck }]
@@ -72,11 +72,22 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         </span>
       </div>
 
-      <div className="px-4 mb-8">
+      <div className="px-4 mb-4">
         <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10">
           <p className="text-sm text-muted-foreground mb-1">歡迎回來，</p>
           <p className="font-bold text-foreground truncate">{user.name}</p>
         </div>
+      </div>
+
+      <div className="px-4 mb-6">
+        <Link href="/ai-tools">
+          <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer hover:bg-amber-100 transition-colors">
+            <Coins className="w-4 h-4 text-amber-600" />
+            <span className="text-sm font-bold text-amber-700">
+              {user.credits ?? 0} 點積分
+            </span>
+          </div>
+        </Link>
       </div>
 
       <nav className="flex-1 px-4 space-y-2">
@@ -120,7 +131,6 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row font-sans">
-      {/* Mobile Top Bar */}
       <div className="md:hidden flex items-center justify-between p-4 bg-white/80 backdrop-blur-md border-b border-border sticky top-0 z-40">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
@@ -136,7 +146,6 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         </button>
       </div>
 
-      {/* Mobile Menu Overlay */}
       <AnimatePresence>
         {isMobileMenuOpen && (
           <motion.div
@@ -150,12 +159,10 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         )}
       </AnimatePresence>
 
-      {/* Desktop Sidebar */}
       <div className="hidden md:flex w-72 flex-col bg-white border-r border-border/60 shadow-xl shadow-black/5 z-10">
         <SidebarContent />
       </div>
 
-      {/* Main Content */}
       <main className="flex-1 p-4 sm:p-6 lg:p-10 overflow-auto">
         <div className="max-w-5xl mx-auto">
           {children}

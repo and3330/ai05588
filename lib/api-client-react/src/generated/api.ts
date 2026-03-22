@@ -22,10 +22,18 @@ import type {
   AdminLesson,
   AdminLessonDetail,
   AdminLessonInput,
+  ArkImageRequest,
+  ArkImageResponse,
+  ArkVideoRequest,
+  ArkVideoResponse,
+  ArkVideoStatusResponse,
   AssignmentResponse,
   AuthUser,
   CreateOpenaiConversationBody,
+  CreditTransaction,
+  CreditsBalance,
   ErrorResponse,
+  GenerationRecord,
   HealthStatus,
   LessonDetail,
   LessonSummary,
@@ -2127,3 +2135,488 @@ export const useDeleteAdminContent = <
 > => {
   return useMutation(getDeleteAdminContentMutationOptions(options));
 };
+
+/**
+ * @summary Get current user credits balance
+ */
+export const getGetCreditsUrl = () => {
+  return `/api/credits`;
+};
+
+export const getCredits = async (
+  options?: RequestInit,
+): Promise<CreditsBalance> => {
+  return customFetch<CreditsBalance>(getGetCreditsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCreditsQueryKey = () => {
+  return [`/api/credits`] as const;
+};
+
+export const getGetCreditsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCredits>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCredits>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCreditsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCredits>>> = ({
+    signal,
+  }) => getCredits({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCredits>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCreditsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCredits>>
+>;
+export type GetCreditsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get current user credits balance
+ */
+
+export function useGetCredits<
+  TData = Awaited<ReturnType<typeof getCredits>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCredits>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCreditsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get credit transaction history
+ */
+export const getGetCreditTransactionsUrl = () => {
+  return `/api/credits/transactions`;
+};
+
+export const getCreditTransactions = async (
+  options?: RequestInit,
+): Promise<CreditTransaction[]> => {
+  return customFetch<CreditTransaction[]>(getGetCreditTransactionsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCreditTransactionsQueryKey = () => {
+  return [`/api/credits/transactions`] as const;
+};
+
+export const getGetCreditTransactionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCreditTransactions>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCreditTransactions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCreditTransactionsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCreditTransactions>>
+  > = ({ signal }) => getCreditTransactions({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCreditTransactions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCreditTransactionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCreditTransactions>>
+>;
+export type GetCreditTransactionsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get credit transaction history
+ */
+
+export function useGetCreditTransactions<
+  TData = Awaited<ReturnType<typeof getCreditTransactions>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCreditTransactions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCreditTransactionsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Generate images using ARK API
+ */
+export const getGenerateArkImageUrl = () => {
+  return `/api/ark/images`;
+};
+
+export const generateArkImage = async (
+  arkImageRequest: ArkImageRequest,
+  options?: RequestInit,
+): Promise<ArkImageResponse> => {
+  return customFetch<ArkImageResponse>(getGenerateArkImageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(arkImageRequest),
+  });
+};
+
+export const getGenerateArkImageMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateArkImage>>,
+    TError,
+    { data: BodyType<ArkImageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateArkImage>>,
+  TError,
+  { data: BodyType<ArkImageRequest> },
+  TContext
+> => {
+  const mutationKey = ["generateArkImage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateArkImage>>,
+    { data: BodyType<ArkImageRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateArkImage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateArkImageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateArkImage>>
+>;
+export type GenerateArkImageMutationBody = BodyType<ArkImageRequest>;
+export type GenerateArkImageMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate images using ARK API
+ */
+export const useGenerateArkImage = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateArkImage>>,
+    TError,
+    { data: BodyType<ArkImageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateArkImage>>,
+  TError,
+  { data: BodyType<ArkImageRequest> },
+  TContext
+> => {
+  return useMutation(getGenerateArkImageMutationOptions(options));
+};
+
+/**
+ * @summary Generate video using ARK API
+ */
+export const getGenerateArkVideoUrl = () => {
+  return `/api/ark/videos`;
+};
+
+export const generateArkVideo = async (
+  arkVideoRequest: ArkVideoRequest,
+  options?: RequestInit,
+): Promise<ArkVideoResponse> => {
+  return customFetch<ArkVideoResponse>(getGenerateArkVideoUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(arkVideoRequest),
+  });
+};
+
+export const getGenerateArkVideoMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateArkVideo>>,
+    TError,
+    { data: BodyType<ArkVideoRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateArkVideo>>,
+  TError,
+  { data: BodyType<ArkVideoRequest> },
+  TContext
+> => {
+  const mutationKey = ["generateArkVideo"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateArkVideo>>,
+    { data: BodyType<ArkVideoRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateArkVideo(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateArkVideoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateArkVideo>>
+>;
+export type GenerateArkVideoMutationBody = BodyType<ArkVideoRequest>;
+export type GenerateArkVideoMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate video using ARK API
+ */
+export const useGenerateArkVideo = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateArkVideo>>,
+    TError,
+    { data: BodyType<ArkVideoRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateArkVideo>>,
+  TError,
+  { data: BodyType<ArkVideoRequest> },
+  TContext
+> => {
+  return useMutation(getGenerateArkVideoMutationOptions(options));
+};
+
+/**
+ * @summary Check video generation task status
+ */
+export const getGetArkVideoStatusUrl = (taskId: string) => {
+  return `/api/ark/videos/${taskId}`;
+};
+
+export const getArkVideoStatus = async (
+  taskId: string,
+  options?: RequestInit,
+): Promise<ArkVideoStatusResponse> => {
+  return customFetch<ArkVideoStatusResponse>(getGetArkVideoStatusUrl(taskId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetArkVideoStatusQueryKey = (taskId: string) => {
+  return [`/api/ark/videos/${taskId}`] as const;
+};
+
+export const getGetArkVideoStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getArkVideoStatus>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  taskId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getArkVideoStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetArkVideoStatusQueryKey(taskId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getArkVideoStatus>>
+  > = ({ signal }) => getArkVideoStatus(taskId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!taskId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getArkVideoStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetArkVideoStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getArkVideoStatus>>
+>;
+export type GetArkVideoStatusQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Check video generation task status
+ */
+
+export function useGetArkVideoStatus<
+  TData = Awaited<ReturnType<typeof getArkVideoStatus>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  taskId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getArkVideoStatus>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetArkVideoStatusQueryOptions(taskId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get generation history
+ */
+export const getGetGenerationsUrl = () => {
+  return `/api/generations`;
+};
+
+export const getGenerations = async (
+  options?: RequestInit,
+): Promise<GenerationRecord[]> => {
+  return customFetch<GenerationRecord[]>(getGetGenerationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGenerationsQueryKey = () => {
+  return [`/api/generations`] as const;
+};
+
+export const getGetGenerationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGenerations>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGenerations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGenerationsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGenerations>>> = ({
+    signal,
+  }) => getGenerations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGenerations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGenerationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGenerations>>
+>;
+export type GetGenerationsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get generation history
+ */
+
+export function useGetGenerations<
+  TData = Awaited<ReturnType<typeof getGenerations>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGenerations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGenerationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

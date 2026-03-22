@@ -40,6 +40,7 @@ export const LoginResponse = zod.object({
   name: zod.string(),
   email: zod.string(),
   role: zod.enum(["student", "admin"]),
+  credits: zod.number(),
 });
 
 /**
@@ -57,6 +58,7 @@ export const GetMeResponse = zod.object({
   name: zod.string(),
   email: zod.string(),
   role: zod.enum(["student", "admin"]),
+  credits: zod.number(),
 });
 
 /**
@@ -450,3 +452,100 @@ export const DeleteAdminContentParams = zod.object({
 export const DeleteAdminContentResponse = zod.object({
   message: zod.string(),
 });
+
+/**
+ * @summary Get current user credits balance
+ */
+export const GetCreditsResponse = zod.object({
+  credits: zod.number(),
+});
+
+/**
+ * @summary Get credit transaction history
+ */
+export const GetCreditTransactionsResponseItem = zod.object({
+  id: zod.number(),
+  amount: zod.number(),
+  type: zod.enum(["deduction", "topup", "refund"]),
+  description: zod.string(),
+  createdAt: zod.string(),
+});
+export const GetCreditTransactionsResponse = zod.array(
+  GetCreditTransactionsResponseItem,
+);
+
+/**
+ * @summary Generate images using ARK API
+ */
+export const generateArkImageBodyImageCountMax = 4;
+
+export const GenerateArkImageBody = zod.object({
+  toolType: zod.enum([
+    "text-to-image",
+    "text-to-multi-image",
+    "ref-image-to-image",
+    "image-expand-multi",
+    "multi-image-fusion",
+  ]),
+  prompt: zod.string(),
+  imageCount: zod
+    .number()
+    .min(1)
+    .max(generateArkImageBodyImageCountMax)
+    .optional(),
+  referenceImages: zod.array(zod.string()).optional(),
+});
+
+export const GenerateArkImageResponse = zod.object({
+  generationId: zod.number(),
+  images: zod.array(zod.string()),
+  creditsUsed: zod.number(),
+});
+
+/**
+ * @summary Generate video using ARK API
+ */
+export const generateArkVideoBodyDurationSecondsMax = 10;
+
+export const GenerateArkVideoBody = zod.object({
+  prompt: zod.string(),
+  referenceImage: zod.string().optional(),
+  resolution: zod.enum(["720p", "1080p"]),
+  durationSeconds: zod
+    .number()
+    .min(1)
+    .max(generateArkVideoBodyDurationSecondsMax),
+});
+
+export const GenerateArkVideoResponse = zod.object({
+  generationId: zod.number(),
+  taskId: zod.string(),
+  creditsUsed: zod.number(),
+});
+
+/**
+ * @summary Check video generation task status
+ */
+export const GetArkVideoStatusParams = zod.object({
+  taskId: zod.coerce.string(),
+});
+
+export const GetArkVideoStatusResponse = zod.object({
+  status: zod.enum(["pending", "processing", "completed", "failed"]),
+  videoUrl: zod.string().nullish(),
+  errorMessage: zod.string().nullish(),
+});
+
+/**
+ * @summary Get generation history
+ */
+export const GetGenerationsResponseItem = zod.object({
+  id: zod.number(),
+  toolType: zod.string(),
+  prompt: zod.string(),
+  status: zod.enum(["pending", "processing", "completed", "failed"]),
+  resultUrls: zod.array(zod.string()).nullish(),
+  creditsUsed: zod.number(),
+  createdAt: zod.string(),
+});
+export const GetGenerationsResponse = zod.array(GetGenerationsResponseItem);

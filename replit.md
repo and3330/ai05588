@@ -58,6 +58,11 @@ Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` 
 - App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, session middleware (connect-pg-simple), routes at `/api`
 - Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /healthz`; `src/routes/auth.ts` exposes auth endpoints
 - Auth: bcryptjs for password hashing, express-session for session management
+- Assignment routes: `src/routes/assignments.ts` — CRUD for student assignments per lesson
+- AI routes: `src/routes/ark-images.ts` (ARK image generation), `src/routes/ark-videos.ts` (ARK video generation), `src/routes/credits.ts` (credits balance/transactions), `src/routes/generations.ts` (generation history)
+- Credits system: Atomic credit deduction with guarded UPDATE + transaction, automatic refund on API failure
+- ARK API: Uses Volcengine ARK for image generation (ep-20260309013817-zbhwl) and video generation (ep-20260309165212-rs2rd)
+- Environment variables: ARK_IMAGE_API_KEY, ARK_VIDEO_API_KEY
 - Depends on: `@workspace/db`, `@workspace/api-zod`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
@@ -69,9 +74,11 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
 - `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/users.ts` — users table (id, name, email, passwordHash, role, createdAt)
+- `src/schema/users.ts` — users table (id, name, email, passwordHash, role, credits, createdAt)
 - `src/schema/lessons.ts` — lessons table (slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl) + lesson_contents table (lessonId, type[subtitle|keypoint], orderIndex, title, body, icon)
 - `src/schema/assignments.ts` — assignments table (userId, lessonId, currentWork, targetAudience, painPoint, monetization, aiSkillScore, systemScore, passiveIncomeScore, status[draft|submitted], submittedAt, updatedAt)
+- `src/schema/credit-transactions.ts` — credit_transactions table (id, userId, amount, type, description, createdAt)
+- `src/schema/generation-history.ts` — generation_history table (id, userId, toolType, prompt, params, status, resultUrls, arkTaskId, creditsUsed, errorMessage, createdAt, updatedAt)
 - `src/seed-lessons.ts` — seed script for 12 lessons + lesson 1 full content (run via `pnpm --filter @workspace/api-server exec tsx ../../lib/db/src/seed-lessons.ts`)
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)
@@ -112,7 +119,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 
 - All content in Traditional Chinese (繁體中文)
 - Light professional theme with purple/blue accents
-- Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Assignment (/assignments/:lessonId), My Results (/results), AI Chat (/ai-chat), Settings
+- Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Assignment (/assignments/:lessonId), My Results (/results), AI Chat (/ai-chat), Settings, AI Tools Overview, Individual AI Tool Pages (6 tools), Generation History
 - Admin pages (admin role only): Admin Lessons List (/admin/lessons), New Lesson (/admin/lessons/new), Edit Lesson (/admin/lessons/:id)
 - Session-based authentication (express-session + connect-pg-simple)
 - Sidebar layout with navigation and logout; admin users see "課程管理" link
@@ -124,6 +131,9 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - Assignment API routes: GET /api/assignments, GET /api/assignments/:lessonId, POST /api/assignments
 - AI Chat routes: GET/POST /api/openai/conversations, GET/DELETE /api/openai/conversations/:id, GET/POST /api/openai/conversations/:id/messages
 - Admin API routes (admin role required): GET/POST /api/admin/lessons, GET/PUT/DELETE /api/admin/lessons/:id, POST /api/admin/lessons/:id/contents, PUT /api/admin/lessons/:id/contents/reorder, PUT/DELETE /api/admin/contents/:id
+- Credit API routes: GET /api/credits, GET /api/credits/transactions
+- ARK AI routes: POST /api/ark/images, POST /api/ark/videos, GET /api/ark/videos/:taskId
+- Generation history: GET /api/generations
 
 ## AI Integration
 

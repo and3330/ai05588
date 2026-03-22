@@ -12,4 +12,5 @@ export interface AuthUser {
   name: string;
   email: string;
   role: AuthUserRole;
+  credits: number;
 }

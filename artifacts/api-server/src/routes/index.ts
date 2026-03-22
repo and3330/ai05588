@@ -5,6 +5,10 @@ import lessonsRouter from "./lessons";
 import assignmentsRouter from "./assignments";
 import openaiRouter from "./openai/index";
 import adminRouter from "./admin";
+import creditsRouter from "./credits";
+import arkImagesRouter from "./ark-images";
+import arkVideosRouter from "./ark-videos";
+import generationsRouter from "./generations";
 
 const router: IRouter = Router();
 
@@ -14,5 +18,9 @@ router.use(lessonsRouter);
 router.use(assignmentsRouter);
 router.use(openaiRouter);
 router.use(adminRouter);
+router.use(creditsRouter);
+router.use(arkImagesRouter);
+router.use(arkVideosRouter);
+router.use(generationsRouter);
 
 export default router;

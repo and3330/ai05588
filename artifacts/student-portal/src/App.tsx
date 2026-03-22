@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useParams } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Login from "./pages/login";
 import Register from "./pages/register";
@@ -11,6 +11,9 @@ import AiChat from "./pages/ai-chat";
 import AdminLessons from "./pages/admin/admin-lessons";
 import AdminLessonNew from "./pages/admin/admin-lesson-new";
 import AdminLessonEdit from "./pages/admin/admin-lesson-edit";
+import AIToolsOverview from "./pages/ai-tools/index";
+import ToolPage from "./pages/ai-tools/tool-page";
+import GenerationHistory from "./pages/ai-tools/history";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
 import { AlertCircle } from "lucide-react";
 
@@ -46,6 +49,11 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   );
 }
 
+function ToolPageWrapper() {
+  const params = useParams<{ toolId: string }>();
+  return <ToolPage toolId={params.toolId ?? ""} />;
+}
+
 function Router() {
   return (
     <Switch>
@@ -70,7 +78,6 @@ function Router() {
       <Route path="/settings">
         <ProtectedRoute component={Settings} />
       </Route>
-
       <Route path="/admin/lessons/new">
         <ProtectedRoute component={AdminLessonNew} />
       </Route>
@@ -79,6 +86,16 @@ function Router() {
       </Route>
       <Route path="/admin/lessons">
         <ProtectedRoute component={AdminLessons} />
+      </Route>
+
+      <Route path="/ai-tools">
+        <ProtectedRoute component={AIToolsOverview} />
+      </Route>
+      <Route path="/ai-tools/history">
+        <ProtectedRoute component={GenerationHistory} />
+      </Route>
+      <Route path="/ai-tools/:toolId">
+        <ProtectedRoute component={ToolPageWrapper} />
       </Route>
       
       <Route path="/">
