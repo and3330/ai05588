@@ -41,16 +41,28 @@ router.post("/auth/register", async (req, res) => {
       .values({ name, email, passwordHash })
       .returning();
 
-    req.session.userId = user.id;
-
-    const data = LoginResponse.parse({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
+    req.session.regenerate((err) => {
+      if (err) {
+        console.error("Session regenerate error:", err);
+        res.status(500).json({ message: "伺服器錯誤" });
+        return;
+      }
+      req.session.userId = user.id;
+      req.session.save((saveErr) => {
+        if (saveErr) {
+          console.error("Session save error:", saveErr);
+          res.status(500).json({ message: "伺服器錯誤" });
+          return;
+        }
+        const data = LoginResponse.parse({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        });
+        res.status(201).json(data);
+      });
     });
-
-    res.status(201).json(data);
   } catch (err) {
     console.error("Register error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -84,16 +96,28 @@ router.post("/auth/login", async (req, res) => {
       return;
     }
 
-    req.session.userId = user.id;
-
-    const data = LoginResponse.parse({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
+    req.session.regenerate((regenErr) => {
+      if (regenErr) {
+        console.error("Session regenerate error:", regenErr);
+        res.status(500).json({ message: "伺服器錯誤" });
+        return;
+      }
+      req.session.userId = user.id;
+      req.session.save((saveErr) => {
+        if (saveErr) {
+          console.error("Session save error:", saveErr);
+          res.status(500).json({ message: "伺服器錯誤" });
+          return;
+        }
+        const data = LoginResponse.parse({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        });
+        res.json(data);
+      });
     });
-
-    res.json(data);
   } catch (err) {
     console.error("Login error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
