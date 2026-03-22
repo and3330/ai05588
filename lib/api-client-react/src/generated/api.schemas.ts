@@ -43,3 +43,41 @@ export interface ErrorResponse {
 export interface MessageResponse {
   message: string;
 }
+
+export interface LessonSummary {
+  id: number;
+  slug: string;
+  lessonNumber: number;
+  title: string;
+  summary: string;
+  duration: string;
+  unlocked: boolean;
+}
+
+export type LessonContentItemType =
+  (typeof LessonContentItemType)[keyof typeof LessonContentItemType];
+
+export const LessonContentItemType = {
+  subtitle: "subtitle",
+  keypoint: "keypoint",
+} as const;
+
+export interface LessonContentItem {
+  id: number;
+  type: LessonContentItemType;
+  orderIndex: number;
+  title: string;
+  body: string;
+  icon?: string | null;
+}
+
+export interface LessonDetail {
+  id: number;
+  slug: string;
+  lessonNumber: number;
+  title: string;
+  summary: string;
+  duration: string;
+  unlocked: boolean;
+  contents: LessonContentItem[];
+}

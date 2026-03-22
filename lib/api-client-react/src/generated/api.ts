@@ -20,6 +20,8 @@ import type {
   AuthUser,
   ErrorResponse,
   HealthStatus,
+  LessonDetail,
+  LessonSummary,
   LoginRequest,
   MessageResponse,
   RegisterRequest,
@@ -418,6 +420,168 @@ export function useGetMe<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get all lessons
+ */
+export const getGetLessonsUrl = () => {
+  return `/api/lessons`;
+};
+
+export const getLessons = async (
+  options?: RequestInit,
+): Promise<LessonSummary[]> => {
+  return customFetch<LessonSummary[]>(getGetLessonsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLessonsQueryKey = () => {
+  return [`/api/lessons`] as const;
+};
+
+export const getGetLessonsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLessons>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLessons>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLessonsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLessons>>> = ({
+    signal,
+  }) => getLessons({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLessons>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLessonsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLessons>>
+>;
+export type GetLessonsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get all lessons
+ */
+
+export function useGetLessons<
+  TData = Awaited<ReturnType<typeof getLessons>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLessons>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLessonsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get a single lesson with contents
+ */
+export const getGetLessonBySlugUrl = (slug: string) => {
+  return `/api/lessons/${slug}`;
+};
+
+export const getLessonBySlug = async (
+  slug: string,
+  options?: RequestInit,
+): Promise<LessonDetail> => {
+  return customFetch<LessonDetail>(getGetLessonBySlugUrl(slug), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLessonBySlugQueryKey = (slug: string) => {
+  return [`/api/lessons/${slug}`] as const;
+};
+
+export const getGetLessonBySlugQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLessonBySlug>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  slug: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLessonBySlug>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLessonBySlugQueryKey(slug);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLessonBySlug>>> = ({
+    signal,
+  }) => getLessonBySlug(slug, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!slug,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLessonBySlug>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLessonBySlugQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLessonBySlug>>
+>;
+export type GetLessonBySlugQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a single lesson with contents
+ */
+
+export function useGetLessonBySlug<
+  TData = Awaited<ReturnType<typeof getLessonBySlug>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  slug: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLessonBySlug>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLessonBySlugQueryOptions(slug, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

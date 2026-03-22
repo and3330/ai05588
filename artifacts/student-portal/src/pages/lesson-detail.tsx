@@ -1,0 +1,256 @@
+import React from "react";
+import { Link, useParams } from "wouter";
+import { motion } from "framer-motion";
+import {
+  ArrowLeft,
+  Clock,
+  Loader2,
+  BookOpen,
+  Zap,
+  Users,
+  Rocket,
+  AlertTriangle,
+  Shield,
+  TrendingUp,
+  Compass,
+  Map,
+  CheckCircle2,
+  PenLine,
+  MessageCircle,
+  Star,
+} from "lucide-react";
+import { useGetLessonBySlug } from "@workspace/api-client-react";
+import { BeautifulButton } from "@/components/ui/beautiful-button";
+
+const ICON_MAP: Record<string, React.ElementType> = {
+  zap: Zap,
+  users: Users,
+  rocket: Rocket,
+  "alert-triangle": AlertTriangle,
+  shield: Shield,
+  "trending-up": TrendingUp,
+  compass: Compass,
+  map: Map,
+  star: Star,
+};
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.1 },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { type: "spring" as const, stiffness: 300, damping: 24 },
+  },
+};
+
+export default function LessonDetail() {
+  const params = useParams<{ slug: string }>();
+  const slug = params.slug ?? "";
+  const { data: lesson, isLoading, isError } = useGetLessonBySlug(slug);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-32">
+        <Loader2 className="w-10 h-10 text-primary animate-spin" />
+      </div>
+    );
+  }
+
+  if (isError || !lesson) {
+    return (
+      <div className="text-center py-20 space-y-4">
+        <BookOpen className="w-12 h-12 text-muted-foreground mx-auto" />
+        <h2 className="text-2xl font-display font-bold text-foreground">
+          找不到此課程
+        </h2>
+        <p className="text-muted-foreground">此課程可能尚未開放或不存在。</p>
+        <Link href="/dashboard">
+          <BeautifulButton variant="primary" size="lg">
+            返回課程總覽
+          </BeautifulButton>
+        </Link>
+      </div>
+    );
+  }
+
+  const subtitles = lesson.contents.filter((c) => c.type === "subtitle");
+  const keypoints = lesson.contents.filter((c) => c.type === "keypoint");
+  const totalSections = subtitles.length + keypoints.length;
+
+  return (
+    <div className="space-y-8 pb-12">
+      <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
+        <Link href="/dashboard">
+          <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
+            <ArrowLeft className="w-4 h-4" />
+            返回課程總覽
+          </span>
+        </Link>
+      </motion.div>
+
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="glass-panel p-8 sm:p-10 rounded-[2rem] relative overflow-hidden"
+      >
+        <div className="absolute top-0 right-0 w-72 h-72 bg-gradient-to-bl from-primary/20 to-secondary/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
+        <div className="relative z-10">
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            <span className="inline-block px-3 py-1 bg-primary/10 text-primary text-sm font-bold rounded-lg">
+              第 {lesson.lessonNumber} 堂
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-secondary/10 text-secondary text-sm font-medium rounded-lg">
+              <Clock className="w-3.5 h-3.5" />
+              {lesson.duration}
+            </span>
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground mb-4">
+            {lesson.title}
+          </h1>
+          <p className="text-lg text-muted-foreground max-w-3xl leading-relaxed">
+            {lesson.summary}
+          </p>
+        </div>
+      </motion.div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.15 }}
+        className="bg-card rounded-2xl p-5 border border-border/50 shadow-sm"
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-muted-foreground">
+            學習進度
+          </span>
+          <span className="text-sm font-bold text-primary">
+            0 / {totalSections} 區塊
+          </span>
+        </div>
+        <div className="mt-3 h-2.5 bg-muted rounded-full overflow-hidden">
+          <div className="h-full bg-gradient-to-r from-primary to-secondary rounded-full w-0 transition-all duration-500" />
+        </div>
+      </motion.div>
+
+      {subtitles.length > 0 && (
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="show"
+          className="space-y-6"
+        >
+          <h2 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-primary" />
+            課程內容
+          </h2>
+
+          {subtitles.map((item, idx) => {
+            const IconComp = item.icon ? ICON_MAP[item.icon] : BookOpen;
+            return (
+              <motion.div
+                key={item.id}
+                variants={itemVariants}
+                className="bg-card rounded-2xl p-6 sm:p-8 border border-border/50 shadow-lg shadow-black/[0.03] relative overflow-hidden group hover:border-primary/20 transition-colors"
+              >
+                <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-primary to-secondary rounded-r-full" />
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 group-hover:scale-110 transition-transform">
+                    {IconComp && <IconComp className="w-6 h-6" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-xs font-bold text-primary/60 uppercase tracking-wide">
+                        Part {idx + 1}
+                      </span>
+                    </div>
+                    <h3 className="text-xl font-display font-bold text-foreground mb-3">
+                      {item.title}
+                    </h3>
+                    <p className="text-muted-foreground leading-relaxed">
+                      {item.body}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </motion.div>
+      )}
+
+      {keypoints.length > 0 && (
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="show"
+          className="space-y-6"
+        >
+          <h2 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
+            <Star className="w-5 h-5 text-secondary" />
+            重點摘要
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {keypoints.map((item, idx) => {
+              const IconComp = item.icon ? ICON_MAP[item.icon] : CheckCircle2;
+              return (
+                <motion.div
+                  key={item.id}
+                  variants={itemVariants}
+                  className="bg-card rounded-2xl p-6 border border-border/50 shadow-lg shadow-black/[0.03] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 group"
+                >
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary shrink-0 group-hover:scale-110 transition-transform">
+                      {IconComp && <IconComp className="w-5 h-5" />}
+                    </div>
+                    <span className="text-xs font-bold text-secondary/60 uppercase tracking-wide">
+                      Key Point {idx + 1}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-foreground mb-2 font-display">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {item.body}
+                  </p>
+                </motion.div>
+              );
+            })}
+          </div>
+        </motion.div>
+      )}
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+        className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-[2rem] p-8 sm:p-10 border border-primary/10"
+      >
+        <h2 className="text-2xl font-display font-bold text-foreground mb-3">
+          準備好行動了嗎？
+        </h2>
+        <p className="text-muted-foreground mb-8 max-w-2xl">
+          完成這堂課的學習後，透過定位作業鞏固你的理解，或向 AI
+          助教提問來解答你的疑惑。
+        </p>
+        <div className="flex flex-col sm:flex-row gap-4">
+          <BeautifulButton variant="primary" size="lg" className="gap-2">
+            <PenLine className="w-5 h-5" />
+            完成我的定位作業
+          </BeautifulButton>
+          <BeautifulButton variant="secondary" size="lg" className="gap-2">
+            <MessageCircle className="w-5 h-5" />
+            問 AI 助教
+          </BeautifulButton>
+        </div>
+      </motion.div>
+    </div>
+  );
+}

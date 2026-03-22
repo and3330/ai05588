@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: auth
     description: Authentication operations
+  - name: lessons
+    description: Course lesson operations
 paths:
   /healthz:
     get:
@@ -110,6 +112,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /lessons:
+    get:
+      operationId: getLessons
+      tags: [lessons]
+      summary: Get all lessons
+      responses:
+        "200":
+          description: List of lessons
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LessonSummary"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /lessons/{slug}:
+    get:
+      operationId: getLessonBySlug
+      tags: [lessons]
+      summary: Get a single lesson with contents
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Lesson detail with contents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonDetail"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Lesson not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -177,3 +229,81 @@ components:
           type: string
       required:
         - message
+    LessonSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        lessonNumber:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        duration:
+          type: string
+        unlocked:
+          type: boolean
+      required:
+        - id
+        - slug
+        - lessonNumber
+        - title
+        - summary
+        - duration
+        - unlocked
+    LessonContentItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [subtitle, keypoint]
+        orderIndex:
+          type: integer
+        title:
+          type: string
+        body:
+          type: string
+        icon:
+          type: string
+          nullable: true
+      required:
+        - id
+        - type
+        - orderIndex
+        - title
+        - body
+    LessonDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        lessonNumber:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        duration:
+          type: string
+        unlocked:
+          type: boolean
+        contents:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonContentItem"
+      required:
+        - id
+        - slug
+        - lessonNumber
+        - title
+        - summary
+        - duration
+        - unlocked
+        - contents

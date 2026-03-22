@@ -58,3 +58,44 @@ export const GetMeResponse = zod.object({
   email: zod.string(),
   role: zod.enum(["student", "admin"]),
 });
+
+/**
+ * @summary Get all lessons
+ */
+export const GetLessonsResponseItem = zod.object({
+  id: zod.number(),
+  slug: zod.string(),
+  lessonNumber: zod.number(),
+  title: zod.string(),
+  summary: zod.string(),
+  duration: zod.string(),
+  unlocked: zod.boolean(),
+});
+export const GetLessonsResponse = zod.array(GetLessonsResponseItem);
+
+/**
+ * @summary Get a single lesson with contents
+ */
+export const GetLessonBySlugParams = zod.object({
+  slug: zod.coerce.string(),
+});
+
+export const GetLessonBySlugResponse = zod.object({
+  id: zod.number(),
+  slug: zod.string(),
+  lessonNumber: zod.number(),
+  title: zod.string(),
+  summary: zod.string(),
+  duration: zod.string(),
+  unlocked: zod.boolean(),
+  contents: zod.array(
+    zod.object({
+      id: zod.number(),
+      type: zod.enum(["subtitle", "keypoint"]),
+      orderIndex: zod.number(),
+      title: zod.string(),
+      body: zod.string(),
+      icon: zod.string().nullish(),
+    }),
+  ),
+});

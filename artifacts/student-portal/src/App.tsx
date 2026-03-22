@@ -4,6 +4,7 @@ import Login from "./pages/login";
 import Register from "./pages/register";
 import Dashboard from "./pages/dashboard";
 import Settings from "./pages/settings";
+import LessonDetail from "./pages/lesson-detail";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
 import { AlertCircle } from "lucide-react";
 
@@ -49,6 +50,9 @@ function Router() {
       {/* Protected Routes */}
       <Route path="/dashboard">
         <ProtectedRoute component={Dashboard} />
+      </Route>
+      <Route path="/lessons/:slug">
+        <ProtectedRoute component={LessonDetail} />
       </Route>
       <Route path="/settings">
         <ProtectedRoute component={Settings} />
