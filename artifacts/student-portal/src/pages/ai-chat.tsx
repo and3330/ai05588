@@ -32,6 +32,7 @@ const QUICK_QUESTIONS = [
 export default function AiChat() {
   const queryClient = useQueryClient();
   const [activeConvId, setActiveConvId] = React.useState<number | null>(null);
+  const [isNewChat, setIsNewChat] = React.useState(false);
   const [input, setInput] = React.useState("");
   const [localMessages, setLocalMessages] = React.useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = React.useState(false);
@@ -42,6 +43,12 @@ export default function AiChat() {
   const { data: convList } = useListOpenaiConversations({
     query: { queryKey: getListOpenaiConversationsQueryKey() },
   });
+
+  React.useEffect(() => {
+    if (activeConvId === null && !isNewChat && convList && convList.length > 0) {
+      setActiveConvId(convList[0].id);
+    }
+  }, [convList, activeConvId, isNewChat]);
 
   const { data: activeConv } = useGetOpenaiConversation(activeConvId ?? 0, {
     query: {
@@ -101,6 +108,7 @@ export default function AiChat() {
         const newConv = await createConv.mutateAsync({ data: { title } });
         convId = newConv.id;
         setActiveConvId(convId);
+        setIsNewChat(false);
       } catch {
         return;
       }
@@ -205,6 +213,7 @@ export default function AiChat() {
 
   function handleNewChat() {
     setActiveConvId(null);
+    setIsNewChat(true);
     setLocalMessages([]);
     setShowSidebar(false);
     setInput("");
@@ -212,6 +221,7 @@ export default function AiChat() {
 
   function handleSelectConv(id: number) {
     setActiveConvId(id);
+    setIsNewChat(false);
     setShowSidebar(false);
   }
 
