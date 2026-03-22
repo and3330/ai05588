@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ interface SidebarLayoutProps {
 export function SidebarLayout({ children }: SidebarLayoutProps) {
   const [location, setLocation] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const queryClient = useQueryClient();
   
   const { data: user, isLoading, isError } = useGetMe({
     query: {
@@ -23,6 +25,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   const logoutMutation = useLogout({
     mutation: {
       onSuccess: () => {
+        queryClient.removeQueries({ queryKey: ["auth", "me"] });
         setLocation("/login");
       }
     }

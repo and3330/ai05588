@@ -1,6 +1,7 @@
 import React from "react";
 import { useLocation, Link } from "wouter";
 import { useRegister } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -21,6 +22,7 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 export default function Register() {
   const [, setLocation] = useLocation();
   const [apiError, setApiError] = React.useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -30,6 +32,7 @@ export default function Register() {
   const registerMutation = useRegister({
     mutation: {
       onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
         setLocation("/dashboard");
       },
       onError: (error: Error & { data?: { message?: string } }) => {
