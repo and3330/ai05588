@@ -1,0 +1,77 @@
+import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import Login from "./pages/login";
+import Register from "./pages/register";
+import Dashboard from "./pages/dashboard";
+import Settings from "./pages/settings";
+import { SidebarLayout } from "./components/layout/sidebar-layout";
+import { AlertCircle } from "lucide-react";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+function NotFound() {
+  return (
+    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-background text-center p-4">
+      <div className="w-16 h-16 bg-destructive/10 text-destructive rounded-2xl flex items-center justify-center mb-6">
+        <AlertCircle className="w-8 h-8" />
+      </div>
+      <h1 className="text-3xl font-display font-bold text-foreground mb-2">找不到頁面</h1>
+      <p className="text-muted-foreground mb-8">您尋找的頁面不存在或已被移除。</p>
+      <a href="/dashboard" className="px-6 py-3 rounded-xl bg-primary text-white font-medium hover:bg-primary/90 transition-colors">
+        返回首頁
+      </a>
+    </div>
+  );
+}
+
+// Protected route wrapper
+function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  return (
+    <SidebarLayout>
+      <Component />
+    </SidebarLayout>
+  );
+}
+
+function Router() {
+  return (
+    <Switch>
+      <Route path="/login" component={Login} />
+      <Route path="/register" component={Register} />
+      
+      {/* Protected Routes */}
+      <Route path="/dashboard">
+        <ProtectedRoute component={Dashboard} />
+      </Route>
+      <Route path="/settings">
+        <ProtectedRoute component={Settings} />
+      </Route>
+      
+      {/* Root redirect */}
+      <Route path="/">
+        <Redirect to="/dashboard" />
+      </Route>
+      
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+        <Router />
+      </WouterRouter>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

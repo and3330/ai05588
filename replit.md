@@ -55,8 +55,9 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
 
 - Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
+- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, session middleware (connect-pg-simple), routes at `/api`
+- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /healthz`; `src/routes/auth.ts` exposes auth endpoints
+- Auth: bcryptjs for password hashing, express-session for session management
 - Depends on: `@workspace/db`, `@workspace/api-zod`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
@@ -68,7 +69,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
 - `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
+- `src/schema/users.ts` — users table (id, name, email, passwordHash, role, createdAt)
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)
 
@@ -93,16 +94,27 @@ Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHea
 
 ### `artifacts/seminar-landing` (`@workspace/seminar-landing`)
 
-React + Vite landing page for the AI no-code website building seminar (Vibe Code). Frontend-only, no backend API calls.
+React + Vite landing page for "Nocoding AI 大學" — course: "AI 一人公司｜打造你的自動賺錢系統". Frontend-only, no backend API calls.
 
 - All content in Traditional Chinese (繁體中文)
-- Dark professional theme with gradients and animations
-- Sections: Hero, Pain Points, Analysis/Value, Course Preview, Instructor, Testimonials, Registration CTA, Footer
-- Uses framer-motion for scroll-triggered animations and animated counters
-- Responsive design (mobile + desktop)
-- CTA buttons scroll to the registration section (#register)
-- Generated images in `public/images/` (hero-bg, ai-concept, instructor, avatars)
+- Light professional theme with purple/blue accents
+- 14 sections: Hero, Pain Points, Target Audience, AI Levels, Course Preview, Tools, Portfolio, Savings, Takeaways, How To Start, Curriculum, FAQ, Register, Footer
+- Uses framer-motion for scroll-triggered animations
+- eWebinar integration for CTA buttons
 - Preview path: `/` (root)
+
+### `artifacts/student-portal` (`@workspace/student-portal`)
+
+React + Vite student learning portal for "Nocoding AI 大學".
+
+- All content in Traditional Chinese (繁體中文)
+- Light professional theme with purple/blue accents
+- Pages: Login, Register, Dashboard, Settings
+- Session-based authentication (express-session + connect-pg-simple)
+- Sidebar layout with navigation and logout
+- Uses @workspace/api-client-react generated hooks for API calls
+- Preview path: `/student-portal/`
+- Auth API routes: POST /api/auth/register, POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me
 
 ### `scripts` (`@workspace/scripts`)
 

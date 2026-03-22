@@ -1,0 +1,149 @@
+import { Router, type IRouter } from "express";
+import bcrypt from "bcryptjs";
+import { db } from "@workspace/db";
+import { usersTable } from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
+import {
+  RegisterBody,
+  LoginBody,
+  LoginResponse,
+  GetMeResponse,
+  LogoutResponse,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+router.post("/auth/register", async (req, res) => {
+  try {
+    const parsed = RegisterBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "請填寫所有必填欄位" });
+      return;
+    }
+
+    const { name, email, password } = parsed.data;
+
+    const existing = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email))
+      .limit(1);
+
+    if (existing.length > 0) {
+      res.status(409).json({ message: "此 Email 已被註冊" });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const [user] = await db
+      .insert(usersTable)
+      .values({ name, email, passwordHash })
+      .returning();
+
+    (req.session as any).userId = user.id;
+
+    const data = LoginResponse.parse({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    });
+
+    res.status(201).json(data);
+  } catch (err) {
+    console.error("Register error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/auth/login", async (req, res) => {
+  try {
+    const parsed = LoginBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "請填寫 Email 和密碼" });
+      return;
+    }
+
+    const { email, password } = parsed.data;
+
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email))
+      .limit(1);
+
+    if (!user) {
+      res.status(401).json({ message: "Email 或密碼錯誤" });
+      return;
+    }
+
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) {
+      res.status(401).json({ message: "Email 或密碼錯誤" });
+      return;
+    }
+
+    (req.session as any).userId = user.id;
+
+    const data = LoginResponse.parse({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    });
+
+    res.json(data);
+  } catch (err) {
+    console.error("Login error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/auth/logout", (req, res) => {
+  req.session.destroy((err) => {
+    if (err) {
+      console.error("Logout error:", err);
+      res.status(500).json({ message: "登出失敗" });
+      return;
+    }
+    res.clearCookie("connect.sid");
+    const data = LogoutResponse.parse({ message: "已成功登出" });
+    res.json(data);
+  });
+});
+
+router.get("/auth/me", async (req, res) => {
+  const userId = (req.session as any)?.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  try {
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (!user) {
+      res.status(401).json({ message: "使用者不存在" });
+      return;
+    }
+
+    const data = GetMeResponse.parse({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    });
+
+    res.json(data);
+  } catch (err) {
+    console.error("Get me error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+export default router;

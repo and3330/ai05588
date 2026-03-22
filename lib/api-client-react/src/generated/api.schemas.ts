@@ -8,3 +8,38 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface RegisterRequest {
+  /** @minLength 1 */
+  name: string;
+  email: string;
+  /** @minLength 6 */
+  password: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export type AuthUserRole = (typeof AuthUserRole)[keyof typeof AuthUserRole];
+
+export const AuthUserRole = {
+  student: "student",
+  admin: "admin",
+} as const;
+
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  role: AuthUserRole;
+}
+
+export interface ErrorResponse {
+  message: string;
+}
+
+export interface MessageResponse {
+  message: string;
+}

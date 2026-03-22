@@ -1,0 +1,19 @@
+packages:
+  "framer-motion": "For fluid page transitions, staggered list reveals, and micro-interactions"
+  "react-hook-form": "For robust form state management in login and register forms"
+  "@hookform/resolvers": "To integrate Zod validation seamlessly with react-hook-form"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility to merge Tailwind CSS classes without style conflicts"
+
+images:
+  - path: "artifacts/student-portal/public/images/login-bg.png"
+    description: "Abstract 3D mesh gradient in elegant light purple, indigo, and soft pink. Clean, premium, minimal corporate aesthetic with soft studio lighting. High resolution, no text."
+    aspect_ratio: "16:9"
+  - path: "artifacts/student-portal/public/images/logo.png"
+    description: "Minimal geometric flat vector logo for an AI technology academy. Composed of simple shapes in deep purple and vibrant blue. Transparent background."
+    aspect_ratio: "1:1"
+
+notes:
+  - Assumes @workspace/api-client-react exports the Orval generated hooks and schemas.
+  - The API uses session cookies for authentication, so credentials are included implicitly or explicitly in the generated custom-fetch.
+  - Wouter is used for routing.
