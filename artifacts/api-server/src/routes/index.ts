@@ -4,6 +4,7 @@ import authRouter from "./auth";
 import lessonsRouter from "./lessons";
 import assignmentsRouter from "./assignments";
 import openaiRouter from "./openai/index";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(authRouter);
 router.use(lessonsRouter);
 router.use(assignmentsRouter);
 router.use(openaiRouter);
+router.use(adminRouter);
 
 export default router;

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useGetLessonBySlug } from "@workspace/api-client-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
+import { VimeoPlayer } from "@/components/vimeo-player";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   zap: Zap,
@@ -96,6 +97,16 @@ export default function LessonDetail() {
           </span>
         </Link>
       </motion.div>
+
+      {lesson.vimeoUrl && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.05 }}
+        >
+          <VimeoPlayer url={lesson.vimeoUrl} />
+        </motion.div>
+      )}
 
       <motion.div
         initial={{ opacity: 0, y: -10 }}

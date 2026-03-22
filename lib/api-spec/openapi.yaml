@@ -18,6 +18,8 @@ tags:
     description: Assignment operations
   - name: openai
     description: OpenAI AI chat operations
+  - name: admin
+    description: Admin management operations
 paths:
   /healthz:
     get:
@@ -360,6 +362,253 @@ paths:
           description: SSE stream of assistant text chunks
           content:
             text/event-stream: {}
+  /admin/lessons:
+    get:
+      operationId: getAdminLessons
+      tags: [admin]
+      summary: Get all lessons (admin)
+      responses:
+        "200":
+          description: List of all lessons
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminLesson"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createAdminLesson
+      tags: [admin]
+      summary: Create a new lesson
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLessonInput"
+      responses:
+        "201":
+          description: Lesson created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLesson"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/lessons/{id}:
+    get:
+      operationId: getAdminLesson
+      tags: [admin]
+      summary: Get a single lesson with contents (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lesson detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLessonDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateAdminLesson
+      tags: [admin]
+      summary: Update a lesson
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLessonInput"
+      responses:
+        "200":
+          description: Lesson updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLesson"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteAdminLesson
+      tags: [admin]
+      summary: Delete a lesson
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lesson deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/lessons/{id}/contents:
+    post:
+      operationId: createAdminContent
+      tags: [admin]
+      summary: Create a content block for a lesson
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminContentInput"
+      responses:
+        "201":
+          description: Content created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminContent"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/lessons/{id}/contents/reorder:
+    put:
+      operationId: reorderAdminContents
+      tags: [admin]
+      summary: Reorder content blocks
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                orderedIds:
+                  type: array
+                  items:
+                    type: integer
+              required:
+                - orderedIds
+      responses:
+        "200":
+          description: Contents reordered
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminContent"
+  /admin/contents/{id}:
+    put:
+      operationId: updateAdminContent
+      tags: [admin]
+      summary: Update a content block
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminContentInput"
+      responses:
+        "200":
+          description: Content updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminContent"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteAdminContent
+      tags: [admin]
+      summary: Delete a content block
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Content deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -522,6 +771,9 @@ components:
           type: string
         unlocked:
           type: boolean
+        vimeoUrl:
+          type: string
+          nullable: true
       required:
         - id
         - slug
@@ -570,6 +822,9 @@ components:
           type: string
         unlocked:
           type: boolean
+        vimeoUrl:
+          type: string
+          nullable: true
         contents:
           type: array
           items:
@@ -597,6 +852,61 @@ components:
         - id
         - title
         - createdAt
+    AdminLesson:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        lessonNumber:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        duration:
+          type: string
+        unlocked:
+          type: boolean
+        vimeoUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - slug
+        - lessonNumber
+        - title
+        - summary
+        - duration
+        - unlocked
+        - createdAt
+    AdminLessonInput:
+      type: object
+      properties:
+        slug:
+          type: string
+        lessonNumber:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        duration:
+          type: string
+        unlocked:
+          type: boolean
+        vimeoUrl:
+          type: string
+          nullable: true
+      required:
+        - slug
+        - lessonNumber
+        - title
+        - summary
+        - duration
     OpenaiMessage:
       type: object
       properties:
@@ -650,3 +960,85 @@ components:
         - title
         - createdAt
         - messages
+    AdminLessonDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        lessonNumber:
+          type: integer
+        title:
+          type: string
+        summary:
+          type: string
+        duration:
+          type: string
+        unlocked:
+          type: boolean
+        vimeoUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        contents:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminContent"
+      required:
+        - id
+        - slug
+        - lessonNumber
+        - title
+        - summary
+        - duration
+        - unlocked
+        - createdAt
+        - contents
+    AdminContent:
+      type: object
+      properties:
+        id:
+          type: integer
+        lessonId:
+          type: integer
+        type:
+          type: string
+          enum: [subtitle, keypoint]
+        orderIndex:
+          type: integer
+        title:
+          type: string
+        body:
+          type: string
+        icon:
+          type: string
+          nullable: true
+      required:
+        - id
+        - lessonId
+        - type
+        - orderIndex
+        - title
+        - body
+    AdminContentInput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [subtitle, keypoint]
+        orderIndex:
+          type: integer
+        title:
+          type: string
+        body:
+          type: string
+        icon:
+          type: string
+          nullable: true
+      required:
+        - type
+        - orderIndex
+        - title
+        - body

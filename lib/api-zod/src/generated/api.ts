@@ -70,6 +70,7 @@ export const GetLessonsResponseItem = zod.object({
   summary: zod.string(),
   duration: zod.string(),
   unlocked: zod.boolean(),
+  vimeoUrl: zod.string().nullish(),
 });
 export const GetLessonsResponse = zod.array(GetLessonsResponseItem);
 
@@ -88,6 +89,7 @@ export const GetLessonBySlugResponse = zod.object({
   summary: zod.string(),
   duration: zod.string(),
   unlocked: zod.boolean(),
+  vimeoUrl: zod.string().nullish(),
   contents: zod.array(
     zod.object({
       id: zod.number(),
@@ -273,4 +275,178 @@ export const SendOpenaiMessageParams = zod.object({
 
 export const SendOpenaiMessageBody = zod.object({
   content: zod.string(),
+});
+
+/**
+ * @summary Get all lessons (admin)
+ */
+export const GetAdminLessonsResponseItem = zod.object({
+  id: zod.number(),
+  slug: zod.string(),
+  lessonNumber: zod.number(),
+  title: zod.string(),
+  summary: zod.string(),
+  duration: zod.string(),
+  unlocked: zod.boolean(),
+  vimeoUrl: zod.string().nullish(),
+  createdAt: zod.string(),
+});
+export const GetAdminLessonsResponse = zod.array(GetAdminLessonsResponseItem);
+
+/**
+ * @summary Create a new lesson
+ */
+export const CreateAdminLessonBody = zod.object({
+  slug: zod.string(),
+  lessonNumber: zod.number(),
+  title: zod.string(),
+  summary: zod.string(),
+  duration: zod.string(),
+  unlocked: zod.boolean().optional(),
+  vimeoUrl: zod.string().nullish(),
+});
+
+/**
+ * @summary Get a single lesson with contents (admin)
+ */
+export const GetAdminLessonParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetAdminLessonResponse = zod.object({
+  id: zod.number(),
+  slug: zod.string(),
+  lessonNumber: zod.number(),
+  title: zod.string(),
+  summary: zod.string(),
+  duration: zod.string(),
+  unlocked: zod.boolean(),
+  vimeoUrl: zod.string().nullish(),
+  createdAt: zod.string(),
+  contents: zod.array(
+    zod.object({
+      id: zod.number(),
+      lessonId: zod.number(),
+      type: zod.enum(["subtitle", "keypoint"]),
+      orderIndex: zod.number(),
+      title: zod.string(),
+      body: zod.string(),
+      icon: zod.string().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary Update a lesson
+ */
+export const UpdateAdminLessonParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateAdminLessonBody = zod.object({
+  slug: zod.string(),
+  lessonNumber: zod.number(),
+  title: zod.string(),
+  summary: zod.string(),
+  duration: zod.string(),
+  unlocked: zod.boolean().optional(),
+  vimeoUrl: zod.string().nullish(),
+});
+
+export const UpdateAdminLessonResponse = zod.object({
+  id: zod.number(),
+  slug: zod.string(),
+  lessonNumber: zod.number(),
+  title: zod.string(),
+  summary: zod.string(),
+  duration: zod.string(),
+  unlocked: zod.boolean(),
+  vimeoUrl: zod.string().nullish(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Delete a lesson
+ */
+export const DeleteAdminLessonParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteAdminLessonResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary Create a content block for a lesson
+ */
+export const CreateAdminContentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CreateAdminContentBody = zod.object({
+  type: zod.enum(["subtitle", "keypoint"]),
+  orderIndex: zod.number(),
+  title: zod.string(),
+  body: zod.string(),
+  icon: zod.string().nullish(),
+});
+
+/**
+ * @summary Reorder content blocks
+ */
+export const ReorderAdminContentsParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ReorderAdminContentsBody = zod.object({
+  orderedIds: zod.array(zod.number()),
+});
+
+export const ReorderAdminContentsResponseItem = zod.object({
+  id: zod.number(),
+  lessonId: zod.number(),
+  type: zod.enum(["subtitle", "keypoint"]),
+  orderIndex: zod.number(),
+  title: zod.string(),
+  body: zod.string(),
+  icon: zod.string().nullish(),
+});
+export const ReorderAdminContentsResponse = zod.array(
+  ReorderAdminContentsResponseItem,
+);
+
+/**
+ * @summary Update a content block
+ */
+export const UpdateAdminContentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateAdminContentBody = zod.object({
+  type: zod.enum(["subtitle", "keypoint"]),
+  orderIndex: zod.number(),
+  title: zod.string(),
+  body: zod.string(),
+  icon: zod.string().nullish(),
+});
+
+export const UpdateAdminContentResponse = zod.object({
+  id: zod.number(),
+  lessonId: zod.number(),
+  type: zod.enum(["subtitle", "keypoint"]),
+  orderIndex: zod.number(),
+  title: zod.string(),
+  body: zod.string(),
+  icon: zod.string().nullish(),
+});
+
+/**
+ * @summary Delete a content block
+ */
+export const DeleteAdminContentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteAdminContentResponse = zod.object({
+  message: zod.string(),
 });

@@ -1,0 +1,194 @@
+import React from "react";
+import { Link, useLocation } from "wouter";
+import { ArrowLeft, Save, Loader2, Video } from "lucide-react";
+import { useCreateAdminLesson, getGetAdminLessonsQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { VimeoPlayer } from "@/components/vimeo-player";
+
+export default function AdminLessonNew() {
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+
+  const [form, setForm] = React.useState({
+    slug: "",
+    lessonNumber: 1,
+    title: "",
+    summary: "",
+    duration: "",
+    unlocked: false,
+    vimeoUrl: "",
+  });
+
+  const [error, setError] = React.useState("");
+
+  const createMutation = useCreateAdminLesson({
+    mutation: {
+      onSuccess: (data) => {
+        queryClient.invalidateQueries({ queryKey: getGetAdminLessonsQueryKey() });
+        setLocation(`/admin/lessons/${data.id}`);
+      },
+      onError: (err: any) => {
+        setError(err?.data?.message || "建立失敗，請重試");
+      },
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+
+    if (!form.slug || !form.title || !form.summary || !form.duration) {
+      setError("請填寫所有必填欄位");
+      return;
+    }
+
+    createMutation.mutate({
+      data: {
+        slug: form.slug,
+        lessonNumber: form.lessonNumber,
+        title: form.title,
+        summary: form.summary,
+        duration: form.duration,
+        unlocked: form.unlocked,
+        vimeoUrl: form.vimeoUrl || null,
+      },
+    });
+  };
+
+  return (
+    <div className="space-y-6 pb-12">
+      <Link href="/admin/lessons">
+        <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
+          <ArrowLeft className="w-4 h-4" />
+          返回課程列表
+        </span>
+      </Link>
+
+      <h1 className="text-2xl font-display font-bold text-foreground">新建課程</h1>
+
+      {error && (
+        <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-xl text-sm">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+              課程代碼 (slug) <span className="text-destructive">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.slug}
+              onChange={(e) => setForm({ ...form, slug: e.target.value })}
+              className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+              placeholder="lesson-13"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+              課程編號 <span className="text-destructive">*</span>
+            </label>
+            <input
+              type="number"
+              value={form.lessonNumber}
+              onChange={(e) => setForm({ ...form, lessonNumber: parseInt(e.target.value) || 0 })}
+              className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+            課程標題 <span className="text-destructive">*</span>
+          </label>
+          <input
+            type="text"
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+            課程摘要 <span className="text-destructive">*</span>
+          </label>
+          <textarea
+            value={form.summary}
+            onChange={(e) => setForm({ ...form, summary: e.target.value })}
+            rows={3}
+            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+              時長 <span className="text-destructive">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.duration}
+              onChange={(e) => setForm({ ...form, duration: e.target.value })}
+              className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+              placeholder="45 分鐘"
+            />
+          </div>
+          <div className="flex items-end">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <div className="relative">
+                <input
+                  type="checkbox"
+                  checked={form.unlocked}
+                  onChange={(e) => setForm({ ...form, unlocked: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-muted rounded-full peer-checked:bg-primary transition-colors" />
+                <div className="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-5" />
+              </div>
+              <span className="text-sm font-medium text-foreground">
+                {form.unlocked ? "已開放" : "未開放"}
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5 flex items-center gap-2">
+            <Video className="w-4 h-4" />
+            Vimeo 影片網址
+          </label>
+          <input
+            type="url"
+            value={form.vimeoUrl}
+            onChange={(e) => setForm({ ...form, vimeoUrl: e.target.value })}
+            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+            placeholder="https://vimeo.com/123456789"
+          />
+          {form.vimeoUrl && (
+            <div className="mt-3">
+              <VimeoPlayer url={form.vimeoUrl} />
+            </div>
+          )}
+        </div>
+
+        <div className="pt-2">
+          <button
+            type="submit"
+            disabled={createMutation.isPending}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition-colors shadow-md shadow-primary/20 disabled:opacity-50"
+          >
+            {createMutation.isPending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            建立課程
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

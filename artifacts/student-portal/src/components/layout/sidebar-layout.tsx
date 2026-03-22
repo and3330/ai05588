@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SidebarLayoutProps {
@@ -52,6 +52,9 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     { href: "/results", label: "我的成果", icon: Award },
     { href: "/ai-chat", label: "AI 助教", icon: Bot },
     { href: "/settings", label: "個人設定", icon: Settings },
+    ...(user.role === "admin"
+      ? [{ href: "/admin/lessons", label: "課程管理", icon: ShieldCheck }]
+      : []),
   ];
 
   const handleLogout = () => {
@@ -78,7 +81,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
       <nav className="flex-1 px-4 space-y-2">
         {navItems.map((item) => {
-          const isActive = location === item.href;
+          const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
           return (
             <Link key={item.href} href={item.href}>
               <span

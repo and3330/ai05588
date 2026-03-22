@@ -8,6 +8,7 @@ export const lessonsTable = pgTable("lessons", {
   summary: text("summary").notNull(),
   duration: text("duration").notNull(),
   unlocked: boolean("unlocked").notNull().default(false),
+  vimeoUrl: text("vimeo_url"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

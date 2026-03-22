@@ -8,6 +8,9 @@ import LessonDetail from "./pages/lesson-detail";
 import AssignmentPage from "./pages/assignment";
 import MyResults from "./pages/my-results";
 import AiChat from "./pages/ai-chat";
+import AdminLessons from "./pages/admin/admin-lessons";
+import AdminLessonNew from "./pages/admin/admin-lesson-new";
+import AdminLessonEdit from "./pages/admin/admin-lesson-edit";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
 import { AlertCircle } from "lucide-react";
 
@@ -35,7 +38,6 @@ function NotFound() {
   );
 }
 
-// Protected route wrapper
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   return (
     <SidebarLayout>
@@ -50,7 +52,6 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       
-      {/* Protected Routes */}
       <Route path="/dashboard">
         <ProtectedRoute component={Dashboard} />
       </Route>
@@ -69,8 +70,17 @@ function Router() {
       <Route path="/settings">
         <ProtectedRoute component={Settings} />
       </Route>
+
+      <Route path="/admin/lessons/new">
+        <ProtectedRoute component={AdminLessonNew} />
+      </Route>
+      <Route path="/admin/lessons/:id">
+        <ProtectedRoute component={AdminLessonEdit} />
+      </Route>
+      <Route path="/admin/lessons">
+        <ProtectedRoute component={AdminLessons} />
+      </Route>
       
-      {/* Root redirect */}
       <Route path="/">
         <Redirect to="/dashboard" />
       </Route>

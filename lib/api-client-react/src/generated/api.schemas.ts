@@ -109,6 +109,7 @@ export interface LessonSummary {
   summary: string;
   duration: string;
   unlocked: boolean;
+  vimeoUrl?: string | null;
 }
 
 export type LessonContentItemType =
@@ -136,6 +137,7 @@ export interface LessonDetail {
   summary: string;
   duration: string;
   unlocked: boolean;
+  vimeoUrl?: string | null;
   contents: LessonContentItem[];
 }
 
@@ -143,6 +145,28 @@ export interface OpenaiConversation {
   id: number;
   title: string;
   createdAt: string;
+}
+
+export interface AdminLesson {
+  id: number;
+  slug: string;
+  lessonNumber: number;
+  title: string;
+  summary: string;
+  duration: string;
+  unlocked: boolean;
+  vimeoUrl?: string | null;
+  createdAt: string;
+}
+
+export interface AdminLessonInput {
+  slug: string;
+  lessonNumber: number;
+  title: string;
+  summary: string;
+  duration: string;
+  unlocked?: boolean;
+  vimeoUrl?: string | null;
 }
 
 export interface OpenaiMessage {
@@ -167,3 +191,54 @@ export interface OpenaiConversationWithMessages {
   createdAt: string;
   messages: OpenaiMessage[];
 }
+
+export type AdminContentType =
+  (typeof AdminContentType)[keyof typeof AdminContentType];
+
+export const AdminContentType = {
+  subtitle: "subtitle",
+  keypoint: "keypoint",
+} as const;
+
+export interface AdminContent {
+  id: number;
+  lessonId: number;
+  type: AdminContentType;
+  orderIndex: number;
+  title: string;
+  body: string;
+  icon?: string | null;
+}
+
+export interface AdminLessonDetail {
+  id: number;
+  slug: string;
+  lessonNumber: number;
+  title: string;
+  summary: string;
+  duration: string;
+  unlocked: boolean;
+  vimeoUrl?: string | null;
+  createdAt: string;
+  contents: AdminContent[];
+}
+
+export type AdminContentInputType =
+  (typeof AdminContentInputType)[keyof typeof AdminContentInputType];
+
+export const AdminContentInputType = {
+  subtitle: "subtitle",
+  keypoint: "keypoint",
+} as const;
+
+export interface AdminContentInput {
+  type: AdminContentInputType;
+  orderIndex: number;
+  title: string;
+  body: string;
+  icon?: string | null;
+}
+
+export type ReorderAdminContentsBody = {
+  orderedIds: number[];
+};

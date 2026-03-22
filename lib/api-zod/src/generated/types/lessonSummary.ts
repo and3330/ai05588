@@ -14,4 +14,5 @@ export interface LessonSummary {
   summary: string;
   duration: string;
   unlocked: boolean;
+  vimeoUrl?: string | null;
 }

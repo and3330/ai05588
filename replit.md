@@ -70,7 +70,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
 - `src/schema/index.ts` — barrel re-export of all models
 - `src/schema/users.ts` — users table (id, name, email, passwordHash, role, createdAt)
-- `src/schema/lessons.ts` — lessons table (slug, lessonNumber, title, summary, duration, unlocked) + lesson_contents table (lessonId, type[subtitle|keypoint], orderIndex, title, body, icon)
+- `src/schema/lessons.ts` — lessons table (slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl) + lesson_contents table (lessonId, type[subtitle|keypoint], orderIndex, title, body, icon)
 - `src/schema/assignments.ts` — assignments table (userId, lessonId, currentWork, targetAudience, painPoint, monetization, aiSkillScore, systemScore, passiveIncomeScore, status[draft|submitted], submittedAt, updatedAt)
 - `src/seed-lessons.ts` — seed script for 12 lessons + lesson 1 full content (run via `pnpm --filter @workspace/api-server exec tsx ../../lib/db/src/seed-lessons.ts`)
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
@@ -113,14 +113,17 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - All content in Traditional Chinese (繁體中文)
 - Light professional theme with purple/blue accents
 - Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Assignment (/assignments/:lessonId), My Results (/results), AI Chat (/ai-chat), Settings
+- Admin pages (admin role only): Admin Lessons List (/admin/lessons), New Lesson (/admin/lessons/new), Edit Lesson (/admin/lessons/:id)
 - Session-based authentication (express-session + connect-pg-simple)
-- Sidebar layout with navigation and logout
+- Sidebar layout with navigation and logout; admin users see "課程管理" link
+- Vimeo video player integration: lessons with vimeoUrl show embedded Vimeo player at top of lesson detail page
 - Uses @workspace/api-client-react generated hooks for API calls
 - Preview path: `/student-portal/`
 - Auth API routes: POST /api/auth/register, POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me
 - Lesson API routes: GET /api/lessons, GET /api/lessons/:slug
 - Assignment API routes: GET /api/assignments, GET /api/assignments/:lessonId, POST /api/assignments
 - AI Chat routes: GET/POST /api/openai/conversations, GET/DELETE /api/openai/conversations/:id, GET/POST /api/openai/conversations/:id/messages
+- Admin API routes (admin role required): GET/POST /api/admin/lessons, GET/PUT/DELETE /api/admin/lessons/:id, POST /api/admin/lessons/:id/contents, PUT /api/admin/lessons/:id/contents/reorder, PUT/DELETE /api/admin/contents/:id
 
 ## AI Integration
 

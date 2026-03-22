@@ -21,6 +21,7 @@ router.get("/lessons", async (req, res) => {
         summary: lessonsTable.summary,
         duration: lessonsTable.duration,
         unlocked: lessonsTable.unlocked,
+        vimeoUrl: lessonsTable.vimeoUrl,
       })
       .from(lessonsTable)
       .orderBy(asc(lessonsTable.lessonNumber));
@@ -76,6 +77,7 @@ router.get("/lessons/:slug", async (req, res) => {
       summary: lesson.summary,
       duration: lesson.duration,
       unlocked: lesson.unlocked,
+      vimeoUrl: lesson.vimeoUrl,
       contents,
     });
   } catch (err) {
