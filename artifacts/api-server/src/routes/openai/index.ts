@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { getArkChatClient, ARK_CHAT_MODEL } from "../../lib/ark-client";
 import { db } from "@workspace/db";
 import { conversations, messages, assignmentsTable, lessonsTable } from "@workspace/db/schema";
 import { eq, and, asc, desc } from "drizzle-orm";
@@ -271,8 +271,8 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
 
     let fullResponse = "";
 
-    const stream = await openai.chat.completions.create({
-      model: "gpt-4o",
+    const stream = await getArkChatClient().chat.completions.create({
+      model: ARK_CHAT_MODEL,
       max_completion_tokens: 8192,
       messages: chatMessages,
       stream: true,

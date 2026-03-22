@@ -494,6 +494,16 @@ export const GenerateArkImageBody = zod.object({
     .max(generateArkImageBodyImageCountMax)
     .optional(),
   referenceImages: zod.array(zod.string()).optional(),
+  size: zod
+    .enum([
+      "1024x1024",
+      "1280x720",
+      "720x1280",
+      "1536x1024",
+      "1024x1536",
+      "2048x2048",
+    ])
+    .optional(),
 });
 
 export const GenerateArkImageResponse = zod.object({
@@ -515,6 +525,7 @@ export const GenerateArkVideoBody = zod.object({
     .number()
     .min(1)
     .max(generateArkVideoBodyDurationSecondsMax),
+  aspectRatio: zod.enum(["1:1", "16:9", "9:16", "4:3", "3:4"]).optional(),
 });
 
 export const GenerateArkVideoResponse = zod.object({

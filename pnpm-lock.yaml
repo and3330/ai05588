@@ -203,6 +203,9 @@ importers:
       express-session:
         specifier: ^1.19.0
         version: 1.19.0
+      openai:
+        specifier: ^6.32.0
+        version: 6.32.0(ws@8.19.0)(zod@4.3.6)
     devDependencies:
       '@types/bcryptjs':
         specifier: ^3.0.0

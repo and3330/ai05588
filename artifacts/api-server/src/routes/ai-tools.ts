@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { ARK_TOOLS_MODEL, ARK_RESPONSES_URL } from "../lib/ark-client";
 import { db } from "@workspace/db";
 import { aiToolResultsTable } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
@@ -26,6 +26,12 @@ router.post("/ai-tools/generate", async (req, res) => {
     return;
   }
 
+  const arkApiKey = process.env.ARK_API_KEY;
+  if (!arkApiKey) {
+    res.status(500).json({ message: "AI 服務尚未設定" });
+    return;
+  }
+
   const inputLines = tool.fields.map(
     (f) => `${f.label}：${(parsed.data.inputs as Record<string, string>)[f.name] || "（未填寫）"}`,
   );
@@ -38,21 +44,66 @@ router.post("/ai-tools/generate", async (req, res) => {
 
     let fullResponse = "";
 
-    const stream = await openai.chat.completions.create({
-      model: "gpt-4o",
-      max_completion_tokens: 8192,
-      messages: [
-        { role: "system", content: tool.systemPrompt },
-        { role: "user", content: userMessage },
-      ],
-      stream: true,
+    const arkResponse = await fetch(ARK_RESPONSES_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${arkApiKey}`,
+      },
+      body: JSON.stringify({
+        model: ARK_TOOLS_MODEL,
+        stream: true,
+        input: [
+          {
+            role: "system",
+            content: [{ type: "input_text", text: tool.systemPrompt }],
+          },
+          {
+            role: "user",
+            content: [{ type: "input_text", text: userMessage }],
+          },
+        ],
+      }),
     });
 
-    for await (const chunk of stream) {
-      const content = chunk.choices[0]?.delta?.content;
-      if (content) {
-        fullResponse += content;
-        res.write(`data: ${JSON.stringify({ content })}\n\n`);
+    if (!arkResponse.ok) {
+      const errText = await arkResponse.text();
+      console.error("ARK Responses API error:", arkResponse.status, errText);
+      res.status(500).json({ message: "AI 生成失敗，請稍後再試" });
+      return;
+    }
+
+    const reader = arkResponse.body?.getReader();
+    if (!reader) {
+      res.status(500).json({ message: "AI 生成失敗" });
+      return;
+    }
+
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const data = line.slice(6).trim();
+        if (data === "[DONE]") continue;
+
+        try {
+          const parsed2 = JSON.parse(data);
+          if (parsed2.type === "response.output_text.delta" && parsed2.delta) {
+            fullResponse += parsed2.delta;
+            res.write(`data: ${JSON.stringify({ content: parsed2.delta })}\n\n`);
+          }
+        } catch {
+          // skip unparseable lines
+        }
       }
     }
 

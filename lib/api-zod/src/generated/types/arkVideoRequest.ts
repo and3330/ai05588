@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ArkVideoRequestAspectRatio } from "./arkVideoRequestAspectRatio";
 import type { ArkVideoRequestResolution } from "./arkVideoRequestResolution";
 
 export interface ArkVideoRequest {
@@ -16,4 +17,5 @@ export interface ArkVideoRequest {
    * @maximum 10
    */
   durationSeconds: number;
+  aspectRatio?: ArkVideoRequestAspectRatio;
 }

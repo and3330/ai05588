@@ -54,12 +54,12 @@ router.post("/ark/videos", async (req, res) => {
       return;
     }
 
-    const { prompt, referenceImage, resolution, durationSeconds } = parsed.data;
+    const { prompt, referenceImage, resolution, durationSeconds, aspectRatio } = parsed.data;
 
     const rate = CREDITS_PER_SECOND[resolution] ?? 3.4;
     const creditsNeeded = Math.ceil(rate * durationSeconds * 10) / 10;
 
-    const arkApiKey = process.env.ARK_VIDEO_API_KEY;
+    const arkApiKey = process.env.ARK_API_KEY;
     if (!arkApiKey) {
       res.status(500).json({ message: "AI 影片服務尚未設定" });
       return;
@@ -134,6 +134,9 @@ router.post("/ark/videos", async (req, res) => {
       }
       if (durationSeconds) {
         arkRequestBody.duration = durationSeconds;
+      }
+      if (aspectRatio) {
+        arkRequestBody.aspect_ratio = aspectRatio;
       }
 
       const arkResponse = await fetch(ARK_VIDEO_API_URL, {
@@ -217,7 +220,7 @@ router.get("/ark/videos/:taskId", async (req, res) => {
       return;
     }
 
-    const arkApiKey = process.env.ARK_VIDEO_API_KEY;
+    const arkApiKey = process.env.ARK_API_KEY;
     if (!arkApiKey) {
       res.status(500).json({ message: "AI 影片服務尚未設定" });
       return;

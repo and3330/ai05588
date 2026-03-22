@@ -62,7 +62,7 @@ router.post("/ark/images", async (req, res) => {
       return;
     }
 
-    const { toolType, prompt, imageCount, referenceImages } = parsed.data;
+    const { toolType, prompt, imageCount, referenceImages, size } = parsed.data;
 
     if (TOOLS_REQUIRING_REFS.has(toolType) && (!referenceImages || referenceImages.length === 0)) {
       res.status(400).json({ message: "此工具需要上傳參考圖片" });
@@ -81,7 +81,7 @@ router.post("/ark/images", async (req, res) => {
 
     const creditsNeeded = numImages * CREDITS_PER_IMAGE;
 
-    const arkApiKey = process.env.ARK_IMAGE_API_KEY;
+    const arkApiKey = process.env.ARK_API_KEY;
     if (!arkApiKey) {
       res.status(500).json({ message: "AI 圖片服務尚未設定" });
       return;
@@ -135,10 +135,11 @@ router.post("/ark/images", async (req, res) => {
     const generationId = result.generation.id;
 
     try {
+      const imageSize = size || "2048x2048";
       const arkRequestBody: Record<string, unknown> = {
         model: ARK_IMAGE_MODEL,
         prompt,
-        size: "2048x2048",
+        size: imageSize,
         n: numImages,
       };
 

@@ -272,6 +272,18 @@ export const ArkImageRequestToolType = {
   "multi-image-fusion": "multi-image-fusion",
 } as const;
 
+export type ArkImageRequestSize =
+  (typeof ArkImageRequestSize)[keyof typeof ArkImageRequestSize];
+
+export const ArkImageRequestSize = {
+  "1024x1024": "1024x1024",
+  "1280x720": "1280x720",
+  "720x1280": "720x1280",
+  "1536x1024": "1536x1024",
+  "1024x1536": "1024x1536",
+  "2048x2048": "2048x2048",
+} as const;
+
 export interface ArkImageRequest {
   toolType: ArkImageRequestToolType;
   prompt: string;
@@ -281,6 +293,7 @@ export interface ArkImageRequest {
    */
   imageCount?: number;
   referenceImages?: string[];
+  size?: ArkImageRequestSize;
 }
 
 export interface ArkImageResponse {
@@ -297,6 +310,17 @@ export const ArkVideoRequestResolution = {
   "1080p": "1080p",
 } as const;
 
+export type ArkVideoRequestAspectRatio =
+  (typeof ArkVideoRequestAspectRatio)[keyof typeof ArkVideoRequestAspectRatio];
+
+export const ArkVideoRequestAspectRatio = {
+  "1:1": "1:1",
+  "16:9": "16:9",
+  "9:16": "9:16",
+  "4:3": "4:3",
+  "3:4": "3:4",
+} as const;
+
 export interface ArkVideoRequest {
   prompt: string;
   referenceImage?: string;
@@ -306,6 +330,7 @@ export interface ArkVideoRequest {
    * @maximum 10
    */
   durationSeconds: number;
+  aspectRatio?: ArkVideoRequestAspectRatio;
 }
 
 export interface ArkVideoResponse {

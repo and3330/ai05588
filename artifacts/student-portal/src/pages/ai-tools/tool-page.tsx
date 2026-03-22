@@ -121,6 +121,8 @@ export default function ToolPage({ toolId }: { toolId: string }) {
 
   const [prompt, setPrompt] = React.useState("");
   const [imageCount, setImageCount] = React.useState(2);
+  const [imageSize, setImageSize] = React.useState<string>("1024x1024");
+  const [videoAspectRatio, setVideoAspectRatio] = React.useState<string>("16:9");
   const [resolution, setResolution] = React.useState<"720p" | "1080p">("720p");
   const [durationSeconds, setDurationSeconds] = React.useState(5);
   const [uploadedImages, setUploadedImages] = React.useState<string[]>([]);
@@ -246,6 +248,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
           referenceImage: uploadedImages[0] || undefined,
           resolution,
           durationSeconds,
+          aspectRatio: videoAspectRatio as "1:1" | "16:9" | "9:16" | "4:3" | "3:4",
         },
       });
     } else {
@@ -255,6 +258,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
           prompt: prompt.trim(),
           imageCount: config.showImageCount ? imageCount : undefined,
           referenceImages: uploadedImages.length > 0 ? uploadedImages : undefined,
+          size: imageSize as "1024x1024" | "1280x720" | "720x1280" | "1536x1024" | "1024x1536" | "2048x2048",
         },
       });
     }
@@ -364,8 +368,64 @@ export default function ToolPage({ toolId }: { toolId: string }) {
             </div>
           )}
 
+          {!config.isVideo && (
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-2">
+                圖片尺寸
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { value: "1024x1024", label: "1:1", desc: "1024×1024" },
+                  { value: "1280x720", label: "橫向", desc: "1280×720" },
+                  { value: "720x1280", label: "直向", desc: "720×1280" },
+                  { value: "1536x1024", label: "3:2 橫", desc: "1536×1024" },
+                  { value: "1024x1536", label: "2:3 直", desc: "1024×1536" },
+                  { value: "2048x2048", label: "2K", desc: "2048×2048" },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => setImageSize(opt.value)}
+                    className={`py-2.5 px-2 rounded-xl font-medium transition-all text-center ${
+                      imageSize === opt.value
+                        ? "bg-primary text-white shadow-md"
+                        : "bg-muted text-muted-foreground hover:bg-muted/80"
+                    }`}
+                  >
+                    <div className="text-sm">{opt.label}</div>
+                    <div className="text-xs mt-0.5 opacity-80">{opt.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {config.showResolution && (
             <div>
+              <label className="block text-sm font-semibold text-foreground mb-2">
+                影片比例
+              </label>
+              <div className="grid grid-cols-3 gap-2 mb-4">
+                {([
+                  { value: "16:9", label: "16:9", desc: "橫向" },
+                  { value: "9:16", label: "9:16", desc: "直向" },
+                  { value: "1:1", label: "1:1", desc: "正方" },
+                  { value: "4:3", label: "4:3", desc: "傳統" },
+                  { value: "3:4", label: "3:4", desc: "直立" },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => setVideoAspectRatio(opt.value)}
+                    className={`py-2.5 px-2 rounded-xl font-medium transition-all text-center ${
+                      videoAspectRatio === opt.value
+                        ? "bg-primary text-white shadow-md"
+                        : "bg-muted text-muted-foreground hover:bg-muted/80"
+                    }`}
+                  >
+                    <div className="text-sm">{opt.label}</div>
+                    <div className="text-xs mt-0.5 opacity-80">{opt.desc}</div>
+                  </button>
+                ))}
+              </div>
               <label className="block text-sm font-semibold text-foreground mb-2">
                 解析度
               </label>

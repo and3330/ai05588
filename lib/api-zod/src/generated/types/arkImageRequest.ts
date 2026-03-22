@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ArkImageRequestSize } from "./arkImageRequestSize";
 import type { ArkImageRequestToolType } from "./arkImageRequestToolType";
 
 export interface ArkImageRequest {
@@ -16,4 +17,5 @@ export interface ArkImageRequest {
    */
   imageCount?: number;
   referenceImages?: string[];
+  size?: ArkImageRequestSize;
 }
