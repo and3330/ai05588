@@ -50,6 +50,11 @@ router.get("/lessons/:slug", async (req, res) => {
       return;
     }
 
+    if (!lesson.unlocked) {
+      res.status(403).json({ message: "此課程尚未開放" });
+      return;
+    }
+
     const contents = await db
       .select({
         id: lessonContentsTable.id,
