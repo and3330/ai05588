@@ -3,15 +3,35 @@ import cors from "cors";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "@workspace/db";
+import type { Pool as PgPool } from "pg";
 import router from "./routes";
+
+declare module "express-session" {
+  interface SessionData {
+    userId: number;
+  }
+}
 
 const PgStore = connectPgSimple(session);
 
+const isProduction = process.env.NODE_ENV === "production";
+
+if (!process.env.SESSION_SECRET) {
+  if (isProduction) {
+    throw new Error("SESSION_SECRET environment variable is required in production");
+  }
+  console.warn("WARNING: SESSION_SECRET not set, using development fallback");
+}
+
 const app: Express = express();
+
+app.set("trust proxy", 1);
 
 app.use(
   cors({
-    origin: true,
+    origin: isProduction
+      ? process.env.CORS_ORIGIN || false
+      : true,
     credentials: true,
   }),
 );
@@ -21,14 +41,14 @@ app.use(express.urlencoded({ extended: true }));
 app.use(
   session({
     store: new PgStore({
-      pool: pool as any,
+      pool: pool as unknown as PgPool,
       createTableIfMissing: true,
     }),
-    secret: process.env.SESSION_SECRET || "nocoding-ai-university-secret-key",
+    secret: process.env.SESSION_SECRET || "dev-only-fallback-secret",
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: false,
+      secure: isProduction,
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000,
       sameSite: "lax",

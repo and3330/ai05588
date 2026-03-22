@@ -32,8 +32,8 @@ export default function Register() {
       onSuccess: () => {
         setLocation("/dashboard");
       },
-      onError: (error: any) => {
-        setApiError(error.response?.data?.message || "註冊失敗，請換一個信箱試試。");
+      onError: (error: Error & { data?: { message?: string } }) => {
+        setApiError(error.data?.message || "註冊失敗，請換一個信箱試試。");
       }
     }
   });

@@ -41,7 +41,7 @@ router.post("/auth/register", async (req, res) => {
       .values({ name, email, passwordHash })
       .returning();
 
-    (req.session as any).userId = user.id;
+    req.session.userId = user.id;
 
     const data = LoginResponse.parse({
       id: user.id,
@@ -84,7 +84,7 @@ router.post("/auth/login", async (req, res) => {
       return;
     }
 
-    (req.session as any).userId = user.id;
+    req.session.userId = user.id;
 
     const data = LoginResponse.parse({
       id: user.id,
@@ -114,7 +114,7 @@ router.post("/auth/logout", (req, res) => {
 });
 
 router.get("/auth/me", async (req, res) => {
-  const userId = (req.session as any)?.userId;
+  const userId = req.session.userId;
   if (!userId) {
     res.status(401).json({ message: "未登入" });
     return;

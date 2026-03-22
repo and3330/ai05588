@@ -31,8 +31,8 @@ export default function Login() {
       onSuccess: () => {
         setLocation("/dashboard");
       },
-      onError: (error: any) => {
-        setApiError(error.response?.data?.message || "登入失敗，請檢查帳號密碼。");
+      onError: (error: Error & { data?: { message?: string } }) => {
+        setApiError(error.data?.message || "登入失敗，請檢查帳號密碼。");
       }
     }
   });

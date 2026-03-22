@@ -16,7 +16,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   const { data: user, isLoading, isError } = useGetMe({
     query: {
       retry: false,
-    }
+    } as const,
   });
   
   const logoutMutation = useLogout({
