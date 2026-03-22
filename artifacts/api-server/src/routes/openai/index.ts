@@ -4,6 +4,7 @@ import { db } from "@workspace/db";
 import { conversations, messages, assignmentsTable, lessonsTable } from "@workspace/db/schema";
 import { eq, and, asc, desc } from "drizzle-orm";
 import { SendOpenaiMessageBody, CreateOpenaiConversationBody } from "@workspace/api-zod";
+import { reserveCredits, settleCredits, refundReservation, calculateCredits, type TokenUsage } from "../../lib/credit-billing";
 
 const router: IRouter = Router();
 
@@ -217,6 +218,12 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
       return;
     }
 
+    const reserved = await reserveCredits(req.session.userId);
+    if (!reserved) {
+      res.status(402).json({ message: "積分不足，請先充值" });
+      return;
+    }
+
     await db.insert(messages).values({
       conversationId: id,
       role: "user",
@@ -270,20 +277,37 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
     res.setHeader("Connection", "keep-alive");
 
     let fullResponse = "";
+    let tokenUsage: TokenUsage | null = null;
 
-    const stream = await getArkChatClient().chat.completions.create({
-      model: ARK_CHAT_MODEL,
-      max_completion_tokens: 8192,
-      messages: chatMessages,
-      stream: true,
-    });
+    try {
+      const stream = await getArkChatClient().chat.completions.create({
+        model: ARK_CHAT_MODEL,
+        max_completion_tokens: 8192,
+        messages: chatMessages,
+        stream: true,
+        stream_options: { include_usage: true },
+      });
 
-    for await (const chunk of stream) {
-      const content = chunk.choices[0]?.delta?.content;
-      if (content) {
-        fullResponse += content;
-        res.write(`data: ${JSON.stringify({ content })}\n\n`);
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content;
+        if (content) {
+          fullResponse += content;
+          res.write(`data: ${JSON.stringify({ content })}\n\n`);
+        }
+        if (chunk.usage) {
+          tokenUsage = {
+            promptTokens: chunk.usage.prompt_tokens ?? 0,
+            completionTokens: chunk.usage.completion_tokens ?? 0,
+            totalTokens: chunk.usage.total_tokens ?? 0,
+          };
+        }
       }
+    } catch (streamErr) {
+      console.error("AI stream error:", streamErr);
+      await refundReservation(req.session.userId);
+      res.write(`data: ${JSON.stringify({ error: "AI 助教暫時無法回覆" })}\n\n`);
+      res.end();
+      return;
     }
 
     await db.insert(messages).values({
@@ -292,7 +316,18 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
       content: fullResponse,
     });
 
-    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+    let creditsUsed = 1;
+    if (tokenUsage) {
+      creditsUsed = calculateCredits(tokenUsage);
+    }
+
+    await settleCredits(
+      req.session.userId,
+      creditsUsed,
+      `AI 助教對話（${tokenUsage ? `${tokenUsage.totalTokens} tokens` : "1 次"}）`,
+    );
+
+    res.write(`data: ${JSON.stringify({ done: true, creditsUsed, tokenUsage })}\n\n`);
     res.end();
   } catch (err) {
     console.error("Send message error:", err);

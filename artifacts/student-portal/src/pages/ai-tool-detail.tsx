@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Link, useParams } from "wouter";
 import { motion } from "framer-motion";
 import { ArrowLeft, Wand2, Loader2, Clock, ChevronDown, ChevronUp } from "lucide-react";
-import { useGetAiToolHistoryByTool, getGetAiToolHistoryByToolQueryKey } from "@workspace/api-client-react";
+import { useGetAiToolHistoryByTool, getGetAiToolHistoryByToolQueryKey, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getToolById, type AiToolDef } from "@/lib/ai-tools-config";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
@@ -80,7 +80,13 @@ export default function AiToolDetail() {
 
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
-        throw new Error((errData as { message?: string }).message || "生成失敗");
+        const msg = (errData as { message?: string }).message || "生成失敗";
+        if (response.status === 402) {
+          setError("積分不足，請先前往充值頁面購買積分。");
+          setIsGenerating(false);
+          return;
+        }
+        throw new Error(msg);
       }
 
       const reader = response.body?.getReader();
@@ -102,6 +108,9 @@ export default function AiToolDetail() {
           if (!line.startsWith("data: ")) continue;
           try {
             const data = JSON.parse(line.slice(6));
+            if (data.done && data.creditsUsed) {
+              queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+            }
             if (data.content) {
               accumulated += data.content;
               setResult(accumulated);

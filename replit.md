@@ -62,7 +62,7 @@ Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` 
 - AI routes: `src/routes/ark-images.ts` (ARK image generation), `src/routes/ark-videos.ts` (ARK video generation), `src/routes/credits.ts` (credits balance/transactions), `src/routes/generations.ts` (generation history)
 - AI tool generators: `src/routes/ai-tools.ts` — SSE streaming generate + history endpoints for 12 course-specific tools
 - Stripe routes: `src/routes/stripe.ts` — POST /api/stripe/create-checkout (creates Stripe Checkout session), POST /api/stripe/webhook (Stripe webhook with signature verification), GET /api/stripe/verify-payment?order=X (polling fallback for payment confirmation)
-- Credits system: Atomic credit deduction with guarded UPDATE + transaction, automatic refund on API failure
+- Credits system: Token-based billing with reserve/settle pattern — reserves 5 credits upfront atomically, settles actual amount based on token usage after generation, refunds on API failure. Credit billing helper at `src/lib/credit-billing.ts`
 - Stripe top-up: Raw body parsing for webhook (configured in app.ts before JSON parser), idempotent fulfillment via atomic pending→paid transition, shared fulfillOrder() helper used by both webhook and verify endpoints
 - ARK API: Uses Volcengine ARK for image generation (ep-20260309013817-zbhwl) and video generation (ep-20260309165212-rs2rd)
 - Environment variables: ARK_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET

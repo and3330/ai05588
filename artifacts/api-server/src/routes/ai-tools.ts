@@ -5,6 +5,7 @@ import { aiToolResultsTable, customAiToolsTable } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { GenerateAiToolBody } from "@workspace/api-zod";
 import { getToolById, type AiToolDef } from "../ai-tools-config";
+import { reserveCredits, settleCredits, refundReservation, calculateCredits, type TokenUsage } from "../lib/credit-billing";
 
 const router: IRouter = Router();
 
@@ -56,6 +57,12 @@ router.post("/ai-tools/generate", async (req, res) => {
     return;
   }
 
+  const reserved = await reserveCredits(req.session.userId);
+  if (!reserved) {
+    res.status(402).json({ message: "積分不足，請先充值" });
+    return;
+  }
+
   const inputLines = tool.fields.map(
     (f) => `${f.label}：${(parsed.data.inputs as Record<string, string>)[f.name] || "（未填寫）"}`,
   );
@@ -67,6 +74,7 @@ router.post("/ai-tools/generate", async (req, res) => {
     res.setHeader("Connection", "keep-alive");
 
     let fullResponse = "";
+    const usageRef: { value: TokenUsage | null } = { value: null };
 
     const arkResponse = await fetch(ARK_RESPONSES_URL, {
       method: "POST",
@@ -93,14 +101,40 @@ router.post("/ai-tools/generate", async (req, res) => {
     if (!arkResponse.ok) {
       const errText = await arkResponse.text();
       console.error("ARK Responses API error:", arkResponse.status, errText);
+      await refundReservation(req.session.userId);
       res.status(500).json({ message: "AI 生成失敗，請稍後再試" });
       return;
     }
 
     const reader = arkResponse.body?.getReader();
     if (!reader) {
+      await refundReservation(req.session.userId);
       res.status(500).json({ message: "AI 生成失敗" });
       return;
+    }
+
+    function processLine(line: string) {
+      if (!line.startsWith("data: ")) return;
+      const data = line.slice(6).trim();
+      if (data === "[DONE]") return;
+
+      try {
+        const parsed2 = JSON.parse(data);
+        if (parsed2.type === "response.output_text.delta" && parsed2.delta) {
+          fullResponse += parsed2.delta;
+          res.write(`data: ${JSON.stringify({ content: parsed2.delta })}\n\n`);
+        }
+        if (parsed2.type === "response.completed" && parsed2.response?.usage) {
+          const u = parsed2.response.usage;
+          usageRef.value = {
+            promptTokens: u.input_tokens ?? u.prompt_tokens ?? 0,
+            completionTokens: u.output_tokens ?? u.completion_tokens ?? 0,
+            totalTokens: (u.input_tokens ?? u.prompt_tokens ?? 0) + (u.output_tokens ?? u.completion_tokens ?? 0),
+          };
+        }
+      } catch {
+        // skip unparseable lines
+      }
     }
 
     const decoder = new TextDecoder();
@@ -115,20 +149,12 @@ router.post("/ai-tools/generate", async (req, res) => {
       buffer = lines.pop() ?? "";
 
       for (const line of lines) {
-        if (!line.startsWith("data: ")) continue;
-        const data = line.slice(6).trim();
-        if (data === "[DONE]") continue;
-
-        try {
-          const parsed2 = JSON.parse(data);
-          if (parsed2.type === "response.output_text.delta" && parsed2.delta) {
-            fullResponse += parsed2.delta;
-            res.write(`data: ${JSON.stringify({ content: parsed2.delta })}\n\n`);
-          }
-        } catch {
-          // skip unparseable lines
-        }
+        processLine(line);
       }
+    }
+
+    if (buffer.trim()) {
+      processLine(buffer.trim());
     }
 
     const [saved] = await db
@@ -141,10 +167,23 @@ router.post("/ai-tools/generate", async (req, res) => {
       })
       .returning();
 
-    res.write(`data: ${JSON.stringify({ done: true, resultId: saved.id })}\n\n`);
+    let creditsUsed = 1;
+    const tokenUsage = usageRef.value;
+    if (tokenUsage) {
+      creditsUsed = calculateCredits(tokenUsage);
+    }
+
+    const desc = tokenUsage
+      ? `AI 工具「${tool.name}」（${tokenUsage.totalTokens} tokens）`
+      : `AI 工具「${tool.name}」（1 次）`;
+
+    await settleCredits(req.session.userId, creditsUsed, desc);
+
+    res.write(`data: ${JSON.stringify({ done: true, resultId: saved.id, creditsUsed, tokenUsage })}\n\n`);
     res.end();
   } catch (err) {
     console.error("AI tool generate error:", err);
+    await refundReservation(req.session.userId);
     if (!res.headersSent) {
       res.status(500).json({ message: "AI 生成失敗，請稍後再試" });
     } else {

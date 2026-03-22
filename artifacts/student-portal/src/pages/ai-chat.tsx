@@ -9,6 +9,7 @@ import {
   useDeleteOpenaiConversation,
   getListOpenaiConversationsQueryKey,
   getGetOpenaiConversationQueryKey,
+  getGetMeQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -128,6 +129,19 @@ export default function AiChat() {
         credentials: "include",
       });
 
+      if (resp.status === 402) {
+        setLocalMessages((prev) => {
+          const updated = [...prev];
+          const last = updated[updated.length - 1];
+          if (last && last.role === "assistant") {
+            updated[updated.length - 1] = { ...last, content: "積分不足，請先前往充值頁面購買積分。", streaming: false };
+          }
+          return updated;
+        });
+        setIsStreaming(false);
+        return;
+      }
+
       if (!resp.ok || !resp.body) {
         throw new Error("請求失敗");
       }
@@ -149,7 +163,12 @@ export default function AiChat() {
           const jsonStr = line.slice(6);
           try {
             const data = JSON.parse(jsonStr);
-            if (data.done) break;
+            if (data.done) {
+              if (data.creditsUsed) {
+                queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+              }
+              break;
+            }
             if (data.content) {
               fullContent += data.content;
               setLocalMessages((prev) => {
