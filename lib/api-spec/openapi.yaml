@@ -26,6 +26,8 @@ tags:
     description: ARK AI generation operations
   - name: generations
     description: Generation history operations
+  - name: ai-tools
+    description: AI tool generator operations
 paths:
   /healthz:
     get:
@@ -775,6 +777,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /ai-tools/generate:
+    post:
+      operationId: generateAiTool
+      tags: [ai-tools]
+      summary: Generate AI tool result
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateAiToolBody"
+      responses:
+        "200":
+          description: SSE stream of AI generated result
+          content:
+            text/event-stream: {}
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /ai-tools/history:
+    get:
+      operationId: getAiToolHistory
+      tags: [ai-tools]
+      summary: Get all AI tool results for current user
+      responses:
+        "200":
+          description: List of AI tool results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiToolResultResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /ai-tools/history/{toolId}:
+    get:
+      operationId: getAiToolHistoryByTool
+      tags: [ai-tools]
+      summary: Get AI tool results for a specific tool
+      parameters:
+        - name: toolId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of AI tool results for this tool
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiToolResultResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -1349,4 +1425,37 @@ components:
         - prompt
         - status
         - creditsUsed
+        - createdAt
+    GenerateAiToolBody:
+      type: object
+      properties:
+        toolId:
+          type: string
+        inputs:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+        - toolId
+        - inputs
+    AiToolResultResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        toolId:
+          type: string
+        inputs:
+          type: object
+          additionalProperties:
+            type: string
+        result:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - toolId
+        - inputs
+        - result
         - createdAt

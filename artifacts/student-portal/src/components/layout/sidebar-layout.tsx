@@ -48,6 +48,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
   const navItems = [
     { href: "/dashboard", label: "我的課程", icon: BookOpen },
+    { href: "/tools", label: "AI 工具", icon: Wand2 },
     { href: "/results", label: "我的成果", icon: Award },
     { href: "/ai-chat", label: "AI 助教", icon: Bot },
     { href: "/ai-tools", label: "AI 創作工具", icon: Wand2 },
@@ -92,7 +93,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
       <nav className="flex-1 px-4 space-y-2">
         {navItems.map((item) => {
-          const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
+          const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href + "/"));
           return (
             <Link key={item.href} href={item.href}>
               <span

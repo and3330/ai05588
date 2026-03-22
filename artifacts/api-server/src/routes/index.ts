@@ -9,6 +9,7 @@ import creditsRouter from "./credits";
 import arkImagesRouter from "./ark-images";
 import arkVideosRouter from "./ark-videos";
 import generationsRouter from "./generations";
+import aiToolsRouter from "./ai-tools";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(creditsRouter);
 router.use(arkImagesRouter);
 router.use(arkVideosRouter);
 router.use(generationsRouter);
+router.use(aiToolsRouter);
 
 export default router;

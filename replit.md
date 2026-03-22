@@ -60,6 +60,7 @@ Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` 
 - Auth: bcryptjs for password hashing, express-session for session management
 - Assignment routes: `src/routes/assignments.ts` — CRUD for student assignments per lesson
 - AI routes: `src/routes/ark-images.ts` (ARK image generation), `src/routes/ark-videos.ts` (ARK video generation), `src/routes/credits.ts` (credits balance/transactions), `src/routes/generations.ts` (generation history)
+- AI tool generators: `src/routes/ai-tools.ts` — SSE streaming generate + history endpoints for 12 course-specific tools
 - Credits system: Atomic credit deduction with guarded UPDATE + transaction, automatic refund on API failure
 - ARK API: Uses Volcengine ARK for image generation (ep-20260309013817-zbhwl) and video generation (ep-20260309165212-rs2rd)
 - Environment variables: ARK_IMAGE_API_KEY, ARK_VIDEO_API_KEY
@@ -79,6 +80,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 - `src/schema/assignments.ts` — assignments table (userId, lessonId, currentWork, targetAudience, painPoint, monetization, aiSkillScore, systemScore, passiveIncomeScore, status[draft|submitted], submittedAt, updatedAt)
 - `src/schema/credit-transactions.ts` — credit_transactions table (id, userId, amount, type, description, createdAt)
 - `src/schema/generation-history.ts` — generation_history table (id, userId, toolType, prompt, params, status, resultUrls, arkTaskId, creditsUsed, errorMessage, createdAt, updatedAt)
+- `src/schema/ai-tool-results.ts` — ai_tool_results table (userId, toolId, inputs JSONB, result text, createdAt)
 - `src/seed-lessons.ts` — seed script for 12 lessons + lesson 1 full content (run via `pnpm --filter @workspace/api-server exec tsx ../../lib/db/src/seed-lessons.ts`)
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)
@@ -120,6 +122,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - All content in Traditional Chinese (繁體中文)
 - Light professional theme with purple/blue accents
 - Pages: Login, Register, Dashboard (course listing), Lesson Detail (/lessons/:slug), Assignment (/assignments/:lessonId), My Results (/results), AI Chat (/ai-chat), Settings, AI Tools Overview, Individual AI Tool Pages (6 tools), Generation History
+- AI Tool Generators: /tools (overview grid of 12 course-specific generators), /tools/:toolId (form + streaming result + history)
 - Admin pages (admin role only): Admin Lessons List (/admin/lessons), New Lesson (/admin/lessons/new), Edit Lesson (/admin/lessons/:id)
 - Session-based authentication (express-session + connect-pg-simple)
 - Sidebar layout with navigation and logout; admin users see "課程管理" link
@@ -134,6 +137,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - Credit API routes: GET /api/credits, GET /api/credits/transactions
 - ARK AI routes: POST /api/ark/images, POST /api/ark/videos, GET /api/ark/videos/:taskId
 - Generation history: GET /api/generations
+- AI Tools routes: POST /api/ai-tools/generate (SSE streaming), GET /api/ai-tools/history, GET /api/ai-tools/history/:toolId
 
 ## AI Integration
 
@@ -145,6 +149,16 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - **System prompt**: Course-specific AI teaching assistant with encouragement-based, concrete, guided response style
 - **Context**: Reads student's submitted assignments to provide personalized advice
 - **Frontend**: /ai-chat page with chat bubbles, 4 quick-question buttons, conversation history sidebar
+
+### AI Tools (12 Generators)
+
+- **DB table**: ai_tool_results (id, user_id, tool_id, inputs JSONB, result text, created_at)
+- **Tool config**: `artifacts/api-server/src/ai-tools-config.ts` (server), `artifacts/student-portal/src/lib/ai-tools-config.ts` (client)
+- **API**: POST /api/ai-tools/generate (SSE streaming), GET /api/ai-tools/history, GET /api/ai-tools/history/:toolId
+- **Frontend pages**: /tools (overview grid), /tools/:toolId (form + generation + history)
+- **Sidebar**: "AI 工具" nav entry with Wand2 icon
+- **Lesson link**: Each lesson detail page has "使用本課 AI 工具" button linking to its corresponding tool
+- **12 tools**: life-positioning, monetization-positioning, income-model, system-blueprint, content-generator, sales-flow, automation-flow, scaling-strategy, income-structure, brand-positioning, business-integration, life-blueprint
 
 ### `scripts` (`@workspace/scripts`)
 

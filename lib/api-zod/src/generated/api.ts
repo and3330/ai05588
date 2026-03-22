@@ -549,3 +549,41 @@ export const GetGenerationsResponseItem = zod.object({
   createdAt: zod.string(),
 });
 export const GetGenerationsResponse = zod.array(GetGenerationsResponseItem);
+
+/**
+ * @summary Generate AI tool result
+ */
+export const GenerateAiToolBody = zod.object({
+  toolId: zod.string(),
+  inputs: zod.record(zod.string(), zod.string()),
+});
+
+/**
+ * @summary Get all AI tool results for current user
+ */
+export const GetAiToolHistoryResponseItem = zod.object({
+  id: zod.number(),
+  toolId: zod.string(),
+  inputs: zod.record(zod.string(), zod.string()),
+  result: zod.string(),
+  createdAt: zod.string(),
+});
+export const GetAiToolHistoryResponse = zod.array(GetAiToolHistoryResponseItem);
+
+/**
+ * @summary Get AI tool results for a specific tool
+ */
+export const GetAiToolHistoryByToolParams = zod.object({
+  toolId: zod.coerce.string(),
+});
+
+export const GetAiToolHistoryByToolResponseItem = zod.object({
+  id: zod.number(),
+  toolId: zod.string(),
+  inputs: zod.record(zod.string(), zod.string()),
+  result: zod.string(),
+  createdAt: zod.string(),
+});
+export const GetAiToolHistoryByToolResponse = zod.array(
+  GetAiToolHistoryByToolResponseItem,
+);

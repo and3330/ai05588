@@ -18,10 +18,12 @@ import {
   PenLine,
   MessageCircle,
   Star,
+  Wand2,
 } from "lucide-react";
 import { useGetLessonBySlug } from "@workspace/api-client-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { VimeoPlayer } from "@/components/vimeo-player";
+import { getToolByLessonNumber } from "@/lib/ai-tools-config";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   zap: Zap,
@@ -86,6 +88,7 @@ export default function LessonDetail() {
   const subtitles = lesson.contents.filter((c) => c.type === "subtitle");
   const keypoints = lesson.contents.filter((c) => c.type === "keypoint");
   const totalSections = subtitles.length + keypoints.length;
+  const matchingTool = getToolByLessonNumber(lesson.lessonNumber);
 
   return (
     <div className="space-y-8 pb-12">
@@ -252,7 +255,7 @@ export default function LessonDetail() {
           完成這堂課的學習後，透過定位作業鞏固你的理解，或向 AI
           助教提問來解答你的疑惑。
         </p>
-        <div className="flex flex-col sm:flex-row gap-4">
+        <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
           <BeautifulButton
             variant="primary"
             size="lg"
@@ -262,8 +265,19 @@ export default function LessonDetail() {
             <PenLine className="w-5 h-5" />
             完成我的定位作業
           </BeautifulButton>
+          {matchingTool && (
+            <BeautifulButton
+              variant="secondary"
+              size="lg"
+              className="gap-2"
+              onClick={() => setLocation(`/tools/${matchingTool.id}`)}
+            >
+              <Wand2 className="w-5 h-5" />
+              使用本課 AI 工具
+            </BeautifulButton>
+          )}
           <BeautifulButton
-            variant="secondary"
+            variant="outline"
             size="lg"
             className="gap-2"
             onClick={() => setLocation("/ai-chat")}

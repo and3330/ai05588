@@ -14,6 +14,8 @@ import AdminLessonEdit from "./pages/admin/admin-lesson-edit";
 import AIToolsOverview from "./pages/ai-tools/index";
 import ToolPage from "./pages/ai-tools/tool-page";
 import GenerationHistory from "./pages/ai-tools/history";
+import AiTools from "./pages/ai-tools-generators";
+import AiToolDetail from "./pages/ai-tool-detail";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
 import { AlertCircle } from "lucide-react";
 
@@ -74,6 +76,12 @@ function Router() {
       </Route>
       <Route path="/ai-chat">
         <ProtectedRoute component={AiChat} />
+      </Route>
+      <Route path="/tools/:toolId">
+        <ProtectedRoute component={AiToolDetail} />
+      </Route>
+      <Route path="/tools">
+        <ProtectedRoute component={AiTools} />
       </Route>
       <Route path="/settings">
         <ProtectedRoute component={Settings} />

@@ -350,6 +350,23 @@ export interface GenerationRecord {
   createdAt: string;
 }
 
+export type GenerateAiToolBodyInputs = { [key: string]: string };
+
+export interface GenerateAiToolBody {
+  toolId: string;
+  inputs: GenerateAiToolBodyInputs;
+}
+
+export type AiToolResultResponseInputs = { [key: string]: string };
+
+export interface AiToolResultResponse {
+  id: number;
+  toolId: string;
+  inputs: AiToolResultResponseInputs;
+  result: string;
+  createdAt: string;
+}
+
 export type ReorderAdminContentsBody = {
   orderedIds: number[];
 };

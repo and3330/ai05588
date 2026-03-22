@@ -22,6 +22,7 @@ import type {
   AdminLesson,
   AdminLessonDetail,
   AdminLessonInput,
+  AiToolResultResponse,
   ArkImageRequest,
   ArkImageResponse,
   ArkVideoRequest,
@@ -33,6 +34,7 @@ import type {
   CreditTransaction,
   CreditsBalance,
   ErrorResponse,
+  GenerateAiToolBody,
   GenerationRecord,
   HealthStatus,
   LessonDetail,
@@ -2613,6 +2615,259 @@ export function useGetGenerations<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetGenerationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Generate AI tool result
+ */
+export const getGenerateAiToolUrl = () => {
+  return `/api/ai-tools/generate`;
+};
+
+export const generateAiTool = async (
+  generateAiToolBody: GenerateAiToolBody,
+  options?: RequestInit,
+): Promise<unknown> => {
+  return customFetch<unknown>(getGenerateAiToolUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(generateAiToolBody),
+  });
+};
+
+export const getGenerateAiToolMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateAiTool>>,
+    TError,
+    { data: BodyType<GenerateAiToolBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateAiTool>>,
+  TError,
+  { data: BodyType<GenerateAiToolBody> },
+  TContext
+> => {
+  const mutationKey = ["generateAiTool"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateAiTool>>,
+    { data: BodyType<GenerateAiToolBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateAiTool(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateAiToolMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateAiTool>>
+>;
+export type GenerateAiToolMutationBody = BodyType<GenerateAiToolBody>;
+export type GenerateAiToolMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate AI tool result
+ */
+export const useGenerateAiTool = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateAiTool>>,
+    TError,
+    { data: BodyType<GenerateAiToolBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateAiTool>>,
+  TError,
+  { data: BodyType<GenerateAiToolBody> },
+  TContext
+> => {
+  return useMutation(getGenerateAiToolMutationOptions(options));
+};
+
+/**
+ * @summary Get all AI tool results for current user
+ */
+export const getGetAiToolHistoryUrl = () => {
+  return `/api/ai-tools/history`;
+};
+
+export const getAiToolHistory = async (
+  options?: RequestInit,
+): Promise<AiToolResultResponse[]> => {
+  return customFetch<AiToolResultResponse[]>(getGetAiToolHistoryUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAiToolHistoryQueryKey = () => {
+  return [`/api/ai-tools/history`] as const;
+};
+
+export const getGetAiToolHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAiToolHistory>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAiToolHistory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAiToolHistoryQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAiToolHistory>>
+  > = ({ signal }) => getAiToolHistory({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAiToolHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAiToolHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAiToolHistory>>
+>;
+export type GetAiToolHistoryQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get all AI tool results for current user
+ */
+
+export function useGetAiToolHistory<
+  TData = Awaited<ReturnType<typeof getAiToolHistory>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAiToolHistory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAiToolHistoryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get AI tool results for a specific tool
+ */
+export const getGetAiToolHistoryByToolUrl = (toolId: string) => {
+  return `/api/ai-tools/history/${toolId}`;
+};
+
+export const getAiToolHistoryByTool = async (
+  toolId: string,
+  options?: RequestInit,
+): Promise<AiToolResultResponse[]> => {
+  return customFetch<AiToolResultResponse[]>(
+    getGetAiToolHistoryByToolUrl(toolId),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAiToolHistoryByToolQueryKey = (toolId: string) => {
+  return [`/api/ai-tools/history/${toolId}`] as const;
+};
+
+export const getGetAiToolHistoryByToolQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAiToolHistoryByTool>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  toolId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAiToolHistoryByTool>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAiToolHistoryByToolQueryKey(toolId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAiToolHistoryByTool>>
+  > = ({ signal }) =>
+    getAiToolHistoryByTool(toolId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!toolId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAiToolHistoryByTool>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAiToolHistoryByToolQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAiToolHistoryByTool>>
+>;
+export type GetAiToolHistoryByToolQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get AI tool results for a specific tool
+ */
+
+export function useGetAiToolHistoryByTool<
+  TData = Awaited<ReturnType<typeof getAiToolHistoryByTool>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  toolId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAiToolHistoryByTool>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAiToolHistoryByToolQueryOptions(toolId, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
