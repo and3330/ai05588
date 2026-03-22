@@ -47,7 +47,7 @@ router.get("/admin/lessons", requireAdmin, async (_req, res) => {
 
 router.get("/admin/lessons/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {
       res.status(400).json({ message: "無效的課程 ID" });
       return;
@@ -112,7 +112,7 @@ router.post("/admin/lessons", requireAdmin, async (req, res) => {
 
 router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {
       res.status(400).json({ message: "無效的課程 ID" });
       return;
@@ -152,7 +152,7 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
 
 router.delete("/admin/lessons/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {
       res.status(400).json({ message: "無效的課程 ID" });
       return;
@@ -177,7 +177,7 @@ router.delete("/admin/lessons/:id", requireAdmin, async (req, res) => {
 
 router.post("/admin/lessons/:id/contents", requireAdmin, async (req, res) => {
   try {
-    const lessonId = parseInt(req.params.id, 10);
+    const lessonId = parseInt(req.params.id as string, 10);
     if (isNaN(lessonId)) {
       res.status(400).json({ message: "無效的課程 ID" });
       return;
@@ -222,7 +222,7 @@ router.post("/admin/lessons/:id/contents", requireAdmin, async (req, res) => {
 
 router.put("/admin/contents/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {
       res.status(400).json({ message: "無效的內容 ID" });
       return;
@@ -256,7 +256,7 @@ router.put("/admin/contents/:id", requireAdmin, async (req, res) => {
 
 router.delete("/admin/contents/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {
       res.status(400).json({ message: "無效的內容 ID" });
       return;
@@ -281,7 +281,7 @@ router.delete("/admin/contents/:id", requireAdmin, async (req, res) => {
 
 router.put("/admin/lessons/:id/contents/reorder", requireAdmin, async (req, res) => {
   try {
-    const lessonId = parseInt(req.params.id, 10);
+    const lessonId = parseInt(req.params.id as string, 10);
     if (isNaN(lessonId)) {
       res.status(400).json({ message: "無效的課程 ID" });
       return;

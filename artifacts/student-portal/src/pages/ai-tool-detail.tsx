@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Link, useParams } from "wouter";
 import { motion } from "framer-motion";
 import { ArrowLeft, Wand2, Loader2, Clock, ChevronDown, ChevronUp } from "lucide-react";
-import { useGetAiToolHistoryByTool } from "@workspace/api-client-react";
+import { useGetAiToolHistoryByTool, getGetAiToolHistoryByToolQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getToolById } from "@/lib/ai-tools-config";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
@@ -20,7 +20,7 @@ export default function AiToolDetail() {
   const resultRef = useRef<HTMLDivElement>(null);
 
   const { data: history, isLoading: historyLoading } = useGetAiToolHistoryByTool(toolId, {
-    query: { enabled: !!toolId },
+    query: { queryKey: getGetAiToolHistoryByToolQueryKey(toolId), enabled: !!toolId },
   });
 
   const handleInputChange = useCallback((fieldName: string, value: string) => {

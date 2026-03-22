@@ -33,7 +33,7 @@ export default function AdminLessonEdit() {
   const queryClient = useQueryClient();
 
   const { data: lesson, isLoading } = useGetAdminLesson(lessonId, {
-    query: { enabled: lessonId > 0 },
+    query: { queryKey: getGetAdminLessonQueryKey(lessonId), enabled: lessonId > 0 },
   });
 
   const [form, setForm] = React.useState({
