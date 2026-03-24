@@ -4,13 +4,18 @@ import { TargetAudienceSection } from "../components/TargetAudienceSection";
 import { PainPointsSection } from "../components/PainPointsSection";
 import { AILevelsSection } from "../components/AILevelsSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
+import { UseCasesSection } from "../components/UseCasesSection";
 import { ToolsSection } from "../components/ToolsSection";
 import { CurriculumSection } from "../components/CurriculumSection";
+import { BonusSection } from "../components/BonusSection";
+import { SupportSection } from "../components/SupportSection";
 import { SavingsSection } from "../components/SavingsSection";
 import { InstructorSection } from "../components/InstructorSection";
 import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
 import { TakeawaysSection } from "../components/TakeawaysSection";
+import { PricingSection } from "../components/PricingSection";
+import { GuaranteeSection } from "../components/GuaranteeSection";
 import { HowToStartSection } from "../components/HowToStartSection";
 import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
@@ -26,6 +31,7 @@ export default function Home() {
         <PainPointsSection />
         <AILevelsSection />
         <CoursePreviewSection />
+        <UseCasesSection />
         <ToolsSection />
         <SavingsSection />
         <InstructorSection />
@@ -33,6 +39,10 @@ export default function Home() {
         <TestimonialsSection />
         <TakeawaysSection />
         <CurriculumSection />
+        <BonusSection />
+        <SupportSection />
+        <PricingSection />
+        <GuaranteeSection />
         <RegisterSection />
         <HowToStartSection />
         <FAQSection />
