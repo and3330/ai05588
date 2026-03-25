@@ -212,7 +212,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - **Frontend pages**: /tools (overview grid), /tools/:toolId (form + generation + history)
 - **Sidebar**: "AI 工具" nav entry with Wand2 icon
 - **Lesson link**: Each lesson detail page has "使用本課 AI 工具" button linking to its corresponding tool
-- **12 tools**: life-positioning (人生定位×變現定位), business-model-you (個人商業模式畫布), income-model, system-blueprint, content-generator, sales-flow, automation-flow, scaling-strategy, income-structure, brand-positioning, business-integration, life-blueprint
+- **12 tools**: life-positioning (人生定位×變現定位), business-model-you (個人商業模式畫布), self-introduction (我的自我介紹), system-blueprint, content-generator, sales-flow, automation-flow, scaling-strategy, income-structure, brand-positioning, business-integration, life-blueprint
 
 ### `scripts` (`@workspace/scripts`)
 
