@@ -180,8 +180,18 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - `artifacts/student-portal/src/pages/checkout-success.tsx` — Success page
 - `artifacts/student-portal/src/pages/checkout-cancel.tsx` — Cancel page
 
-### Landing Page CTA
-- "我想直接購買課程" button in RegisterSection now links to `/student-portal/dashboard` (where users see purchase banner if not yet purchased, or login redirect if not authenticated)
+### Landing Page Direct Purchase (Unauthenticated Checkout)
+- `POST /api/stripe/landing-checkout` — unauthenticated endpoint; accepts `{ name, email, plan }`, creates Stripe Checkout session (TWD currency)
+  - plan="seminar" → NT$5,980; plan="direct" → NT$6,980
+  - Returns `{ url }` for Stripe Checkout redirect
+- Webhook handles `checkout.session.completed` with `metadata.type === "landing_purchase"`:
+  - Checks `payment_status === "paid"` before proceeding
+  - Auto-creates user account (if email not already registered) with crypto-secure random password
+  - Records purchase in `purchases` table
+  - Sends welcome email via Resend (`RESEND_API_KEY` env var) with login credentials
+  - If user already exists, records purchase without creating new account
+- PricingSection component has inline name/email form for direct purchase
+- Email utility: `artifacts/api-server/src/lib/email.ts` — uses Resend SDK; requires `RESEND_API_KEY` and optional `FROM_EMAIL` env vars
 
 ## AI Integration
 

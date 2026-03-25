@@ -221,6 +221,66 @@ router.get("/stripe/verify-payment", async (req, res) => {
   }
 });
 
+router.post("/stripe/landing-checkout", async (req, res) => {
+  const { email, name, plan } = req.body as { email?: string; name?: string; plan?: string };
+
+  if (!email || !name) {
+    res.status(400).json({ message: "請填寫姓名和 Email" });
+    return;
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    res.status(400).json({ message: "請填寫有效的 Email" });
+    return;
+  }
+
+  const isSeminarPlan = plan === "seminar";
+  const amount = isSeminarPlan ? 5980 : 6980;
+  const planLabel = isSeminarPlan ? "說明會限定優惠" : "直接購買";
+
+  try {
+    const stripe = getStripe();
+
+    const baseUrl = process.env.REPLIT_DEV_DOMAIN
+      ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+      : `https://${process.env.REPLIT_DOMAINS?.split(",")[0] || "localhost:3000"}`;
+
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ["card"],
+      customer_email: email,
+      line_items: [
+        {
+          price_data: {
+            currency: "twd",
+            product_data: {
+              name: `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`,
+              description: `完整課程方案（${planLabel}）｜含 6 大素材包 + 終身學員社群`,
+            },
+            unit_amount: amount * 100,
+          },
+          quantity: 1,
+        },
+      ],
+      mode: "payment",
+      success_url: `${baseUrl}/?payment=success`,
+      cancel_url: `${baseUrl}/?payment=cancel`,
+      metadata: {
+        type: "landing_purchase",
+        customerName: name,
+        customerEmail: email,
+        plan: isSeminarPlan ? "seminar" : "direct",
+        amount: String(amount),
+      },
+    });
+
+    res.json({ url: session.url });
+  } catch (err) {
+    console.error("Landing checkout error:", err);
+    res.status(500).json({ message: "建立付款連結失敗" });
+  }
+});
+
 router.get("/stripe/products", async (_req, res) => {
   try {
     const stripe = getStripeClient();

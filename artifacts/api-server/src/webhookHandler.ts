@@ -4,6 +4,8 @@ import { db } from "@workspace/db";
 import { purchasesTable, usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
+import bcrypt from "bcryptjs";
+import { sendWelcomeEmail } from "./lib/email";
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const stripe = getStripeClient();
@@ -46,7 +48,11 @@ export async function handleStripeWebhook(req: Request, res: Response) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
-        await handleCheckoutCompleted(session);
+        if (session.metadata?.type === "landing_purchase") {
+          await handleLandingPurchaseCompleted(session);
+        } else {
+          await handleCheckoutCompleted(session);
+        }
         break;
       }
       case "checkout.session.expired": {
@@ -62,6 +68,106 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   } catch (err) {
     console.error("Webhook handler error:", err);
     res.status(500).json({ error: "Webhook processing failed" });
+  }
+}
+
+import crypto from "crypto";
+
+function generateRandomPassword(length = 12): string {
+  return crypto.randomBytes(length).toString("base64url").slice(0, length);
+}
+
+async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) {
+  console.log(`Landing purchase completed: ${session.id}, payment_status: ${session.payment_status}`);
+
+  if (session.payment_status !== "paid") {
+    console.warn(`Landing purchase ${session.id} not yet paid (status: ${session.payment_status}), skipping account creation`);
+    return;
+  }
+
+  const customerEmail = session.metadata?.customerEmail || session.customer_email || "";
+  const customerName = session.metadata?.customerName || "學員";
+
+  if (!customerEmail) {
+    console.error("Landing purchase missing email, session:", session.id);
+    return;
+  }
+
+  const existing = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, customerEmail))
+    .limit(1);
+
+  let userId: number;
+  let tempPassword: string | null = null;
+
+  if (existing.length > 0) {
+    userId = existing[0].id;
+    console.log(`Existing user found for landing purchase: ${userId}`);
+  } else {
+    tempPassword = generateRandomPassword();
+    const passwordHash = await bcrypt.hash(tempPassword, 10);
+
+    const [newUser] = await db
+      .insert(usersTable)
+      .values({
+        name: customerName,
+        email: customerEmail,
+        passwordHash,
+        role: "student",
+        credits: 0,
+      })
+      .returning();
+
+    userId = newUser.id;
+    console.log(`New user created for landing purchase: ${userId}, email: ${customerEmail}`);
+  }
+
+  const existingPurchase = await db
+    .select()
+    .from(purchasesTable)
+    .where(eq(purchasesTable.stripeCheckoutSessionId, session.id))
+    .limit(1);
+
+  if (existingPurchase.length > 0) {
+    await db
+      .update(purchasesTable)
+      .set({
+        status: "completed",
+        stripePaymentIntentId: session.payment_intent as string,
+        amount: session.amount_total ?? 0,
+        currency: session.currency ?? "twd",
+        updatedAt: new Date(),
+      })
+      .where(eq(purchasesTable.stripeCheckoutSessionId, session.id));
+  } else {
+    await db.insert(purchasesTable).values({
+      userId,
+      stripeCheckoutSessionId: session.id,
+      stripePaymentIntentId: session.payment_intent as string,
+      productName: "AI一人公司｜打造你的自動賺錢系統",
+      amount: session.amount_total ?? 0,
+      currency: session.currency ?? "twd",
+      status: "completed",
+    });
+  }
+
+  const baseUrl = process.env.REPLIT_DEV_DOMAIN
+    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+    : `https://${process.env.REPLIT_DOMAINS?.split(",")[0] || "localhost:3000"}`;
+
+  const loginUrl = `${baseUrl}/student-portal/login`;
+
+  if (tempPassword) {
+    await sendWelcomeEmail({
+      to: customerEmail,
+      name: customerName,
+      password: tempPassword,
+      loginUrl,
+    });
+  } else {
+    console.log(`User already exists (${customerEmail}), purchase recorded. No password email needed.`);
   }
 }
 

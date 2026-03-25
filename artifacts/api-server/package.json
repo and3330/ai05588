@@ -19,6 +19,7 @@
     "express": "^5",
     "express-session": "^1.19.0",
     "openai": "^6.32.0",
+    "resend": "^6.9.4",
     "stripe": "^20.4.1"
   },
   "devDependencies": {
