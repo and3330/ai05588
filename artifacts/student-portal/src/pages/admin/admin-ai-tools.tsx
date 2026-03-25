@@ -43,7 +43,7 @@ export default function AdminAiTools() {
 
   const fetchTools = React.useCallback(async () => {
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/admin/custom-tools`, { credentials: "include" });
+      const res = await fetch(`/api/admin/custom-tools`, { credentials: "include" });
       if (res.ok) setTools(await res.json());
     } catch (err) {
       console.error(err);
@@ -80,8 +80,8 @@ export default function AdminAiTools() {
     setSaving(true);
     try {
       const url = isNew
-        ? `${import.meta.env.BASE_URL}api/admin/custom-tools`
-        : `${import.meta.env.BASE_URL}api/admin/custom-tools/${editing.id}`;
+        ? `/api/admin/custom-tools`
+        : `/api/admin/custom-tools/${editing.id}`;
       const method = isNew ? "POST" : "PUT";
 
       const res = await fetch(url, {
@@ -113,7 +113,7 @@ export default function AdminAiTools() {
   const handleDelete = async (id: number) => {
     if (!confirm("確定要刪除此工具嗎？")) return;
     try {
-      await fetch(`${import.meta.env.BASE_URL}api/admin/custom-tools/${id}`, {
+      await fetch(`/api/admin/custom-tools/${id}`, {
         method: "DELETE",
         credentials: "include",
       });
@@ -125,7 +125,7 @@ export default function AdminAiTools() {
 
   const handleToggle = async (tool: CustomTool) => {
     try {
-      await fetch(`${import.meta.env.BASE_URL}api/admin/custom-tools/${tool.id}`, {
+      await fetch(`/api/admin/custom-tools/${tool.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

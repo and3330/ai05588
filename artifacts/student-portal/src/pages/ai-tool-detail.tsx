@@ -20,7 +20,7 @@ export default function AiToolDetail() {
     if (builtInTool) return;
     (async () => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}api/ai-tools/available`, { credentials: "include" });
+        const res = await fetch(`/api/ai-tools/available`, { credentials: "include" });
         if (res.ok) {
           const allTools = await res.json();
           const found = allTools.find((t: { id: string }) => t.id === toolId);
@@ -70,8 +70,7 @@ export default function AiToolDetail() {
     setError("");
 
     try {
-      const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
-      const response = await fetch(`${baseUrl}/api/ai-tools/generate`, {
+      const response = await fetch(`/api/ai-tools/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

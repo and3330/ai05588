@@ -44,7 +44,7 @@ export default function AdminOrders() {
 
   const fetchOrders = React.useCallback(async () => {
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/admin/orders`, { credentials: "include" });
+      const res = await fetch(`/api/admin/orders`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setOrders(data);
@@ -77,7 +77,7 @@ export default function AdminOrders() {
 
   const handleSaveOrder = async (id: number) => {
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/admin/orders/${id}`, {
+      const res = await fetch(`/api/admin/orders/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

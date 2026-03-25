@@ -36,7 +36,7 @@ export default function AiTools() {
   React.useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}api/ai-tools/available`, { credentials: "include" });
+        const res = await fetch(`/api/ai-tools/available`, { credentials: "include" });
         if (res.ok) {
           const data: CustomToolItem[] = await res.json();
           setCustomTools(data.filter((t) => t.isCustom));

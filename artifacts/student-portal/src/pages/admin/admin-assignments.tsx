@@ -35,7 +35,7 @@ export default function AdminAssignments() {
   React.useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}api/admin/assignments`, { credentials: "include" });
+        const res = await fetch(`/api/admin/assignments`, { credentials: "include" });
         if (res.ok) setAssignments(await res.json());
       } catch (err) {
         console.error(err);

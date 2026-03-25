@@ -30,7 +30,7 @@ export default function CreditTopup() {
       (async () => {
         try {
           const res = await fetch(
-            `${import.meta.env.BASE_URL}api/stripe/verify-payment?order=${orderNumber}`,
+            `/api/stripe/verify-payment?order=${orderNumber}`,
             { credentials: "include" },
           );
           const data = await res.json();
@@ -64,7 +64,7 @@ export default function CreditTopup() {
     setError("");
 
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/stripe/create-checkout`, {
+      const res = await fetch(`/api/stripe/create-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
