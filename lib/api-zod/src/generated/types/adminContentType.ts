@@ -12,4 +12,5 @@ export type AdminContentType =
 export const AdminContentType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
+  image: "image",
 } as const;

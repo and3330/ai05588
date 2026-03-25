@@ -19,6 +19,9 @@ import {
   MessageCircle,
   Star,
   Wand2,
+  Image as ImageIcon,
+  ZoomIn,
+  X,
 } from "lucide-react";
 import { useGetLessonBySlug } from "@workspace/api-client-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
@@ -55,11 +58,19 @@ const itemVariants = {
   },
 };
 
+function resolveImageUrl(imageUrl: string) {
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
+  if (imageUrl.startsWith("http")) return imageUrl;
+  if (imageUrl.startsWith("/objects/")) return `${baseUrl}/api/storage${imageUrl}`;
+  return `${baseUrl}/api/storage/objects/${imageUrl}`;
+}
+
 export default function LessonDetail() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug ?? "";
   const [, setLocation] = useLocation();
   const { data: lesson, isLoading, isError } = useGetLessonBySlug(slug);
+  const [lightboxImage, setLightboxImage] = React.useState<{ url: string; title: string } | null>(null);
 
   if (isLoading) {
     return (
@@ -88,6 +99,7 @@ export default function LessonDetail() {
 
   const subtitles = lesson.contents.filter((c) => c.type === "subtitle");
   const keypoints = lesson.contents.filter((c) => c.type === "keypoint");
+  const images = lesson.contents.filter((c) => c.type === "image");
   const totalSections = subtitles.length + keypoints.length;
   const matchingTool = getToolByLessonNumber(lesson.lessonNumber);
   const slides = (lesson as any).slides || [];
@@ -252,6 +264,69 @@ export default function LessonDetail() {
             })}
           </div>
         </motion.div>
+      )}
+
+      {images.length > 0 && (
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="show"
+          className="space-y-6"
+        >
+          <h2 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
+            <ImageIcon className="w-5 h-5 text-orange-500" />
+            參考圖片
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {images.map((item) => (
+              <motion.div
+                key={item.id}
+                variants={itemVariants}
+                className="bg-card rounded-2xl overflow-hidden border border-border/50 shadow-lg shadow-black/[0.03] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 group cursor-pointer"
+                onClick={() => setLightboxImage({ url: resolveImageUrl(item.body), title: item.title })}
+              >
+                <div className="relative">
+                  <img
+                    src={resolveImageUrl(item.body)}
+                    alt={item.title}
+                    className="w-full aspect-[16/10] object-cover"
+                  />
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                    <ZoomIn className="w-8 h-8 text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow-lg" />
+                  </div>
+                </div>
+                <div className="px-4 py-3">
+                  <p className="text-sm font-medium text-foreground">{item.title}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
+      )}
+
+      {lightboxImage && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setLightboxImage(null)}
+        >
+          <button
+            onClick={() => setLightboxImage(null)}
+            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+          >
+            <X className="w-6 h-6" />
+          </button>
+          <div className="max-w-5xl max-h-[90vh] relative" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.title}
+              className="max-w-full max-h-[85vh] object-contain rounded-lg"
+            />
+            {lightboxImage.title && (
+              <p className="text-center text-white/80 mt-3 text-sm">{lightboxImage.title}</p>
+            )}
+          </div>
+        </div>
       )}
 
       <motion.div

@@ -17,7 +17,7 @@ export const lessonContentsTable = pgTable("lesson_contents", {
   lessonId: integer("lesson_id")
     .notNull()
     .references(() => lessonsTable.id, { onDelete: "cascade" }),
-  type: text("type", { enum: ["subtitle", "keypoint"] }).notNull(),
+  type: text("type", { enum: ["subtitle", "keypoint", "image"] }).notNull(),
   orderIndex: integer("order_index").notNull(),
   title: text("title").notNull(),
   body: text("body").notNull(),

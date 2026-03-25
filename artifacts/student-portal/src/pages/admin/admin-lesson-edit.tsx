@@ -248,11 +248,13 @@ export default function AdminLessonEdit() {
   });
 
   const [contentForm, setContentForm] = React.useState({
-    type: "subtitle" as "subtitle" | "keypoint",
+    type: "subtitle" as "subtitle" | "keypoint" | "image",
     title: "",
     body: "",
     icon: "",
   });
+  const [isUploadingImage, setIsUploadingImage] = React.useState(false);
+  const contentImageRef = React.useRef<HTMLInputElement>(null);
   const [editingContentId, setEditingContentId] = React.useState<number | null>(null);
   const [showContentForm, setShowContentForm] = React.useState(false);
 
@@ -317,6 +319,7 @@ export default function AdminLessonEdit() {
     setContentForm({ type: "subtitle", title: "", body: "", icon: "" });
     setEditingContentId(null);
     setShowContentForm(false);
+    setIsUploadingImage(false);
   };
 
   const handleSaveLesson = () => {
@@ -334,9 +337,39 @@ export default function AdminLessonEdit() {
     });
   };
 
+  const handleContentImageUpload = async (file: File) => {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
+    setIsUploadingImage(true);
+    try {
+      const urlRes = await fetch(`${baseUrl}/api/storage/uploads/request-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      if (!urlRes.ok) throw new Error("無法取得上傳網址");
+      const { uploadURL, objectPath } = await urlRes.json();
+
+      const uploadRes = await fetch(uploadURL, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!uploadRes.ok) throw new Error("上傳失敗");
+
+      setContentForm((prev) => ({ ...prev, body: objectPath }));
+    } catch (err) {
+      console.error("Image upload error:", err);
+      alert("圖片上傳失敗，請重試");
+    } finally {
+      setIsUploadingImage(false);
+      if (contentImageRef.current) contentImageRef.current.value = "";
+    }
+  };
+
   const handleSaveContent = () => {
     const data = {
-      type: contentForm.type as "subtitle" | "keypoint",
+      type: contentForm.type as "subtitle" | "keypoint" | "image",
       title: contentForm.title,
       body: contentForm.body,
       icon: contentForm.icon || null,
@@ -354,7 +387,7 @@ export default function AdminLessonEdit() {
 
   const handleEditContent = (content: AdminContent) => {
     setContentForm({
-      type: content.type as "subtitle" | "keypoint",
+      type: content.type as "subtitle" | "keypoint" | "image",
       title: content.title,
       body: content.body,
       icon: content.icon ?? "",
@@ -568,48 +601,125 @@ export default function AdminLessonEdit() {
                 <label className="block text-xs font-medium text-muted-foreground mb-1">類型</label>
                 <select
                   value={contentForm.type}
-                  onChange={(e) => setContentForm({ ...contentForm, type: e.target.value as "subtitle" | "keypoint" })}
+                  onChange={(e) => {
+                    const newType = e.target.value as "subtitle" | "keypoint" | "image";
+                    setContentForm({
+                      ...contentForm,
+                      type: newType,
+                      body: newType === "image" ? "" : contentForm.body,
+                      title: newType === "image" && !contentForm.title ? "參考圖片" : contentForm.title,
+                    });
+                  }}
                   className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 >
                   <option value="subtitle">次標題</option>
                   <option value="keypoint">重點</option>
+                  <option value="image">參考圖片</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">圖示 (icon)</label>
-                <input
-                  type="text"
-                  value={contentForm.icon}
-                  onChange={(e) => setContentForm({ ...contentForm, icon: e.target.value })}
-                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                  placeholder="zap, rocket, shield..."
-                />
-              </div>
+              {contentForm.type !== "image" && (
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">圖示 (icon)</label>
+                  <input
+                    type="text"
+                    value={contentForm.icon}
+                    onChange={(e) => setContentForm({ ...contentForm, icon: e.target.value })}
+                    className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    placeholder="zap, rocket, shield..."
+                  />
+                </div>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">標題</label>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                {contentForm.type === "image" ? "圖片說明（標題）" : "標題"}
+              </label>
               <input
                 type="text"
                 value={contentForm.title}
                 onChange={(e) => setContentForm({ ...contentForm, title: e.target.value })}
                 className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                placeholder={contentForm.type === "image" ? "例：系統架構圖、流程示意圖..." : ""}
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">內容</label>
-              <textarea
-                value={contentForm.body}
-                onChange={(e) => setContentForm({ ...contentForm, body: e.target.value })}
-                rows={3}
-                className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"
-              />
-            </div>
+            {contentForm.type === "image" ? (
+              <div className="space-y-3">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">上傳圖片</label>
+                <input
+                  ref={contentImageRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleContentImageUpload(file);
+                  }}
+                />
+                {contentForm.body ? (
+                  <div className="relative">
+                    <img
+                      src={(() => {
+                        const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
+                        if (contentForm.body.startsWith("http")) return contentForm.body;
+                        if (contentForm.body.startsWith("/objects/")) return `${baseUrl}/api/storage${contentForm.body}`;
+                        return `${baseUrl}/api/storage/objects/${contentForm.body}`;
+                      })()}
+                      alt={contentForm.title || "預覽"}
+                      className="w-full max-h-64 object-contain rounded-lg border border-border/50 bg-background"
+                    />
+                    <button
+                      onClick={() => {
+                        setContentForm({ ...contentForm, body: "" });
+                        contentImageRef.current?.click();
+                      }}
+                      className="absolute top-2 right-2 px-2 py-1 text-xs bg-black/60 text-white rounded-lg hover:bg-black/80 transition-colors"
+                    >
+                      更換圖片
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => contentImageRef.current?.click()}
+                    disabled={isUploadingImage}
+                    className="w-full py-8 border-2 border-dashed border-border/50 rounded-xl text-center hover:border-primary/30 hover:bg-primary/5 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {isUploadingImage ? (
+                      <div className="flex flex-col items-center gap-2">
+                        <Loader2 className="w-6 h-6 text-primary animate-spin" />
+                        <span className="text-sm text-muted-foreground">正在上傳...</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center gap-2">
+                        <Upload className="w-6 h-6 text-muted-foreground/60" />
+                        <span className="text-sm text-muted-foreground">點擊選擇圖片上傳</span>
+                      </div>
+                    )}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">內容</label>
+                <textarea
+                  value={contentForm.body}
+                  onChange={(e) => setContentForm({ ...contentForm, body: e.target.value })}
+                  rows={3}
+                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none"
+                />
+              </div>
+            )}
 
             <button
               onClick={handleSaveContent}
-              disabled={createContentMutation.isPending || updateContentMutation.isPending || !contentForm.title || !contentForm.body}
+              disabled={
+                createContentMutation.isPending ||
+                updateContentMutation.isPending ||
+                !contentForm.title ||
+                !contentForm.body ||
+                isUploadingImage
+              }
               className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
             >
               {(createContentMutation.isPending || updateContentMutation.isPending) ? (
@@ -655,17 +765,26 @@ export default function AdminLessonEdit() {
                     <span className={`text-xs font-bold uppercase px-1.5 py-0.5 rounded ${
                       content.type === "subtitle"
                         ? "bg-primary/10 text-primary"
+                        : content.type === "image"
+                        ? "bg-orange-100 text-orange-600"
                         : "bg-secondary/10 text-secondary"
                     }`}>
-                      {content.type === "subtitle" ? "次標題" : "重點"}
+                      {content.type === "subtitle" ? "次標題" : content.type === "image" ? "圖片" : "重點"}
                     </span>
                     <span className="text-sm font-medium text-foreground truncate">
                       {content.title}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                    {content.body}
-                  </p>
+                  {content.type === "image" ? (
+                    <div className="flex items-center gap-2 mt-1">
+                      <Image className="w-3 h-3 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground">已上傳圖片</span>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                      {content.body}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">

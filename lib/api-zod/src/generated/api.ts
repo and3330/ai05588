@@ -95,7 +95,7 @@ export const GetLessonBySlugResponse = zod.object({
   contents: zod.array(
     zod.object({
       id: zod.number(),
-      type: zod.enum(["subtitle", "keypoint"]),
+      type: zod.enum(["subtitle", "keypoint", "image"]),
       orderIndex: zod.number(),
       title: zod.string(),
       body: zod.string(),
@@ -391,7 +391,7 @@ export const GetAdminLessonResponse = zod.object({
     zod.object({
       id: zod.number(),
       lessonId: zod.number(),
-      type: zod.enum(["subtitle", "keypoint"]),
+      type: zod.enum(["subtitle", "keypoint", "image"]),
       orderIndex: zod.number(),
       title: zod.string(),
       body: zod.string(),
@@ -448,7 +448,7 @@ export const CreateAdminContentParams = zod.object({
 });
 
 export const CreateAdminContentBody = zod.object({
-  type: zod.enum(["subtitle", "keypoint"]),
+  type: zod.enum(["subtitle", "keypoint", "image"]),
   orderIndex: zod.number(),
   title: zod.string(),
   body: zod.string(),
@@ -469,7 +469,7 @@ export const ReorderAdminContentsBody = zod.object({
 export const ReorderAdminContentsResponseItem = zod.object({
   id: zod.number(),
   lessonId: zod.number(),
-  type: zod.enum(["subtitle", "keypoint"]),
+  type: zod.enum(["subtitle", "keypoint", "image"]),
   orderIndex: zod.number(),
   title: zod.string(),
   body: zod.string(),
@@ -487,7 +487,7 @@ export const UpdateAdminContentParams = zod.object({
 });
 
 export const UpdateAdminContentBody = zod.object({
-  type: zod.enum(["subtitle", "keypoint"]),
+  type: zod.enum(["subtitle", "keypoint", "image"]),
   orderIndex: zod.number(),
   title: zod.string(),
   body: zod.string(),
@@ -497,7 +497,7 @@ export const UpdateAdminContentBody = zod.object({
 export const UpdateAdminContentResponse = zod.object({
   id: zod.number(),
   lessonId: zod.number(),
-  type: zod.enum(["subtitle", "keypoint"]),
+  type: zod.enum(["subtitle", "keypoint", "image"]),
   orderIndex: zod.number(),
   title: zod.string(),
   body: zod.string(),

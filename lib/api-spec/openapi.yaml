@@ -1108,7 +1108,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [subtitle, keypoint]
+          enum: [subtitle, keypoint, image]
         orderIndex:
           type: integer
         title:
@@ -1157,7 +1157,6 @@ components:
         - duration
         - unlocked
         - contents
-<<<<<<< HEAD
     OpenaiConversation:
       type: object
       properties:
@@ -1325,7 +1324,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [subtitle, keypoint]
+          enum: [subtitle, keypoint, image]
         orderIndex:
           type: integer
         title:
@@ -1347,7 +1346,7 @@ components:
       properties:
         type:
           type: string
-          enum: [subtitle, keypoint]
+          enum: [subtitle, keypoint, image]
         orderIndex:
           type: integer
         title:
@@ -1381,7 +1380,14 @@ components:
           enum: [deduction, topup, refund]
         description:
           type: string
-=======
+        createdAt:
+          type: string
+      required:
+        - id
+        - amount
+        - type
+        - description
+        - createdAt
     ProductPrice:
       type: object
       properties:
@@ -1455,16 +1461,37 @@ components:
         status:
           type: string
           enum: [pending, completed, failed, refunded]
->>>>>>> 4f669dd (Task #8: Stripe 收費與課程購買系統)
         createdAt:
           type: string
       required:
         - id
-<<<<<<< HEAD
+        - productName
         - amount
-        - type
-        - description
+        - currency
+        - status
         - createdAt
+    PurchaseStatusResponse:
+      type: object
+      properties:
+        purchased:
+          type: boolean
+        purchases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseItem"
+      required:
+        - purchased
+        - purchases
+    CheckoutSessionStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        customerEmail:
+          type: string
+          nullable: true
+      required:
+        - status
     ArkImageRequest:
       type: object
       properties:
@@ -1553,44 +1580,19 @@ components:
         - taskId
         - creditsUsed
     ArkVideoStatusResponse:
-=======
-        - productName
-        - amount
-        - currency
-        - status
-        - createdAt
-    PurchaseStatusResponse:
-      type: object
-      properties:
-        purchased:
-          type: boolean
-        purchases:
-          type: array
-          items:
-            $ref: "#/components/schemas/PurchaseItem"
-      required:
-        - purchased
-        - purchases
-    CheckoutSessionStatus:
->>>>>>> 4f669dd (Task #8: Stripe 收費與課程購買系統)
       type: object
       properties:
         status:
           type: string
-<<<<<<< HEAD
           enum: [pending, processing, completed, failed]
         videoUrl:
           type: string
           nullable: true
         errorMessage:
-=======
-        customerEmail:
->>>>>>> 4f669dd (Task #8: Stripe 收費與課程購買系統)
           type: string
           nullable: true
       required:
         - status
-<<<<<<< HEAD
     GenerationRecord:
       type: object
       properties:
@@ -1652,5 +1654,3 @@ components:
         - inputs
         - result
         - createdAt
-=======
->>>>>>> 4f669dd (Task #8: Stripe 收費與課程購買系統)
