@@ -1,31 +1,35 @@
 import { motion } from "framer-motion";
-import { Check, ArrowRight, Crown, Zap } from "lucide-react";
+import { Check, ArrowRight, Crown, Zap, Gift } from "lucide-react";
 import { EwebinarButton } from "./EwebinarButton";
 
 const plans = [
   {
-    name: "免費說明會",
+    name: "免費說明會 + 限定優惠",
     price: "NT$ 0",
-    priceNote: "完全免費",
+    priceNote: "說明會免費",
+    discountedPrice: "NT$ 5,980",
+    originalPrice: "NT$ 15,800",
+    discountLabel: "說明會限定價",
     icon: Zap,
     color: "from-blue-500 to-cyan-500",
     borderColor: "border-blue-500/30 hover:border-blue-500/60",
     popular: false,
     features: [
-      "90 分鐘線上直播",
+      "90 分鐘線上直播說明會",
       "AI 一人公司完整藍圖",
       "現場示範系統搭建",
-      "真實變現案例拆解",
-      "限時優惠資格",
+      "說明會後獨享最低價 NT$5,980",
+      "所有素材包全部贈送",
     ],
-    cta: "立即報名免費說明會",
+    cta: "先免費聽說明會",
     ctaStyle: "bg-card border-2 border-blue-500/50 text-foreground hover:bg-blue-500/10",
     isEwebinar: true,
   },
   {
-    name: "完整課程方案",
-    price: "NT$ 15,800",
-    priceNote: "早鳥優惠中",
+    name: "直接購買完整課程",
+    price: "NT$ 6,980",
+    priceNote: "",
+    originalPrice: "NT$ 15,800",
     icon: Crown,
     color: "from-primary to-accent",
     borderColor: "border-primary/40 hover:border-primary",
@@ -33,13 +37,13 @@ const plans = [
     features: [
       "12 堂完整影音課程",
       "AI 自動賺錢系統全套建置",
-      "6 大素材包（價值超過課程）",
+      "所有素材包免費贈送",
       "專屬學員社群終身存取",
       "ANDY 老師親自技術支援",
       "課程持續更新",
       "1V1 專屬顧問服務",
     ],
-    cta: "立即加入完整課程",
+    cta: "立即購買，馬上開始",
     ctaStyle: "bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40",
     href: "/student-portal/dashboard",
   },
@@ -61,7 +65,7 @@ export function PricingSection() {
             選擇你的<span className="text-primary">起步方式</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            不確定？先免費參加說明會，看懂系統再做決定
+            先聽說明會拿最低價，或直接購買馬上開始
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
@@ -78,7 +82,7 @@ export function PricingSection() {
             >
               {plan.popular && (
                 <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-to-r from-primary to-accent text-white text-sm font-bold shadow-lg">
-                  最受歡迎
+                  不想等，直接開始
                 </div>
               )}
 
@@ -89,10 +93,24 @@ export function PricingSection() {
                 <h3 className="text-xl font-bold text-foreground">{plan.name}</h3>
               </div>
 
-              <div className="mb-6">
-                <span className="text-4xl font-black text-foreground">{plan.price}</span>
-                <span className="text-sm text-muted-foreground ml-2">{plan.priceNote}</span>
+              <div className="mb-2">
+                <span className="text-sm text-muted-foreground line-through mr-2">{plan.originalPrice}</span>
               </div>
+              <div className="mb-1">
+                <span className="text-4xl font-black text-foreground">{plan.price}</span>
+                {plan.priceNote && (
+                  <span className="text-sm text-muted-foreground ml-2">{plan.priceNote}</span>
+                )}
+              </div>
+              {"discountedPrice" in plan && plan.discountedPrice && (
+                <div className="mb-6">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/10 text-green-600 text-sm font-bold">
+                    <Gift className="w-3.5 h-3.5" />
+                    {plan.discountLabel}：{plan.discountedPrice}
+                  </span>
+                </div>
+              )}
+              {!("discountedPrice" in plan && plan.discountedPrice) && <div className="mb-6" />}
 
               <ul className="space-y-3 mb-8">
                 {plan.features.map((feature, fi) => (
