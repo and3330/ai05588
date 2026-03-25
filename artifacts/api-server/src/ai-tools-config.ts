@@ -138,6 +138,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "education", label: "畢業於哪裡", placeholder: "例如：畢業於台灣大學資訊管理系、曾赴美進修..." },
       { name: "achievements", label: "我有什麼樣的成就", placeholder: "例如：創辦過 3 間公司、幫助 500+ 學員轉型、營收破千萬..." },
       { name: "experience", label: "我有什麼樣的經驗", placeholder: "例如：10 年行銷經驗、曾任上市公司主管、輔導過 200 家企業..." },
+      { name: "lifeStory", label: "我的人生故事", placeholder: "例如：從小在鄉下長大、家境不好靠自己打拼、一路從工廠做到創業、中間經歷了無數次失敗..." },
       { name: "worstStory", label: "我人生最悲慘的故事", placeholder: "例如：曾經負債百萬、公司倒閉、被合夥人背叛、生過一場大病..." },
       { name: "bestStory", label: "我人生最成功的那一次", placeholder: "例如：第一次月收入破 50 萬、幫助學員從零到月入 10 萬、獲得國際獎項..." },
     ],
@@ -153,6 +154,7 @@ export const AI_TOOLS: AiToolDef[] = [
 用「故事型」結構撰寫，包含：
 - 開場破冰（用一句話勾住注意力）
 - 我的背景（學歷 + 經歷，簡潔有力）
+- 我的人生故事（用學員提供的人生經歷串成一條故事線，展現成長軌跡）
 - 低谷故事（人生最悲慘的經歷，展現真實和脆弱）
 - 轉折與覺醒（從谷底到轉變的關鍵時刻）
 - 巔峰成就（最成功的那一次，建立信任感）
