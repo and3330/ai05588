@@ -160,7 +160,7 @@ function DirectPurchaseCard() {
 
       <ul className="space-y-3 mb-6">
         {[
-          "12 堂完整影音課程",
+          "17 堂完整影音課程",
           "AI 自動賺錢系統全套建置",
           "所有素材包免費贈送",
           "專屬學員社群終身存取",
