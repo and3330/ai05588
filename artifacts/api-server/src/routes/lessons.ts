@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { lessonsTable, lessonContentsTable } from "@workspace/db/schema";
+import { lessonsTable, lessonContentsTable, lessonSlidesTable } from "@workspace/db/schema";
 import { eq, asc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -69,6 +69,17 @@ router.get("/lessons/:slug", async (req, res) => {
       .where(eq(lessonContentsTable.lessonId, lesson.id))
       .orderBy(asc(lessonContentsTable.orderIndex));
 
+    const slides = await db
+      .select({
+        id: lessonSlidesTable.id,
+        orderIndex: lessonSlidesTable.orderIndex,
+        imageUrl: lessonSlidesTable.imageUrl,
+        caption: lessonSlidesTable.caption,
+      })
+      .from(lessonSlidesTable)
+      .where(eq(lessonSlidesTable.lessonId, lesson.id))
+      .orderBy(asc(lessonSlidesTable.orderIndex));
+
     res.json({
       id: lesson.id,
       slug: lesson.slug,
@@ -79,6 +90,7 @@ router.get("/lessons/:slug", async (req, res) => {
       unlocked: lesson.unlocked,
       vimeoUrl: lesson.vimeoUrl,
       contents,
+      slides,
     });
   } catch (err) {
     console.error("Get lesson error:", err);

@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, ordersTable, assignmentsTable, customAiToolsTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable } from "@workspace/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -70,7 +70,13 @@ router.get("/admin/lessons/:id", requireAdmin, async (req, res) => {
       .where(eq(lessonContentsTable.lessonId, id))
       .orderBy(asc(lessonContentsTable.orderIndex));
 
-    res.json({ ...lesson, contents });
+    const slides = await db
+      .select()
+      .from(lessonSlidesTable)
+      .where(eq(lessonSlidesTable.lessonId, id))
+      .orderBy(asc(lessonSlidesTable.orderIndex));
+
+    res.json({ ...lesson, contents, slides });
   } catch (err) {
     console.error("Admin get lesson error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -553,6 +559,163 @@ router.delete("/admin/custom-tools/:id", requireAdmin, async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     console.error("Admin delete custom tool error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/lessons/:id/slides", requireAdmin, async (req, res) => {
+  try {
+    const lessonId = parseInt(req.params.id as string, 10);
+    if (isNaN(lessonId)) {
+      res.status(400).json({ message: "無效的課程 ID" });
+      return;
+    }
+
+    const slides = await db
+      .select()
+      .from(lessonSlidesTable)
+      .where(eq(lessonSlidesTable.lessonId, lessonId))
+      .orderBy(asc(lessonSlidesTable.orderIndex));
+
+    res.json(slides);
+  } catch (err) {
+    console.error("Admin get slides error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/lessons/:id/slides", requireAdmin, async (req, res) => {
+  try {
+    const lessonId = parseInt(req.params.id as string, 10);
+    if (isNaN(lessonId)) {
+      res.status(400).json({ message: "無效的課程 ID" });
+      return;
+    }
+
+    const [lesson] = await db
+      .select({ id: lessonsTable.id })
+      .from(lessonsTable)
+      .where(eq(lessonsTable.id, lessonId))
+      .limit(1);
+
+    if (!lesson) {
+      res.status(404).json({ message: "找不到此課程" });
+      return;
+    }
+
+    const { imageUrl, caption } = req.body;
+    if (!imageUrl) {
+      res.status(400).json({ message: "請提供圖片路徑" });
+      return;
+    }
+
+    const existing = await db
+      .select({ id: lessonSlidesTable.id })
+      .from(lessonSlidesTable)
+      .where(eq(lessonSlidesTable.lessonId, lessonId));
+
+    const nextOrder = existing.length;
+
+    const [slide] = await db
+      .insert(lessonSlidesTable)
+      .values({
+        lessonId,
+        orderIndex: nextOrder,
+        imageUrl,
+        caption: caption || null,
+      })
+      .returning();
+
+    res.status(201).json(slide);
+  } catch (err) {
+    console.error("Admin create slide error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/slides/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ message: "無效的簡報 ID" });
+      return;
+    }
+
+    const { caption } = req.body;
+
+    const [updated] = await db
+      .update(lessonSlidesTable)
+      .set({ ...(caption !== undefined && { caption: caption || null }) })
+      .where(eq(lessonSlidesTable.id, id))
+      .returning();
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到此簡報" });
+      return;
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update slide error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/admin/slides/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ message: "無效的簡報 ID" });
+      return;
+    }
+
+    const [deleted] = await db
+      .delete(lessonSlidesTable)
+      .where(eq(lessonSlidesTable.id, id))
+      .returning();
+
+    if (!deleted) {
+      res.status(404).json({ message: "找不到此簡報" });
+      return;
+    }
+
+    res.json({ message: "簡報已刪除" });
+  } catch (err) {
+    console.error("Admin delete slide error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/lessons/:id/slides/reorder", requireAdmin, async (req, res) => {
+  try {
+    const lessonId = parseInt(req.params.id as string, 10);
+    if (isNaN(lessonId)) {
+      res.status(400).json({ message: "無效的課程 ID" });
+      return;
+    }
+
+    const { orderedIds } = req.body;
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      res.status(400).json({ message: "請提供排序後的簡報 ID 陣列" });
+      return;
+    }
+
+    for (let i = 0; i < orderedIds.length; i++) {
+      await db
+        .update(lessonSlidesTable)
+        .set({ orderIndex: i })
+        .where(eq(lessonSlidesTable.id, orderedIds[i]));
+    }
+
+    const slides = await db
+      .select()
+      .from(lessonSlidesTable)
+      .where(eq(lessonSlidesTable.lessonId, lessonId))
+      .orderBy(asc(lessonSlidesTable.orderIndex));
+
+    res.json(slides);
+  } catch (err) {
+    console.error("Admin reorder slides error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

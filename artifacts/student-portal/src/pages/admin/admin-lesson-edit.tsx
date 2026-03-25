@@ -11,6 +11,9 @@ import {
   ChevronDown,
   Video,
   Edit,
+  Image,
+  Upload,
+  Presentation,
 } from "lucide-react";
 import {
   useGetAdminLesson,
@@ -25,6 +28,204 @@ import {
 import type { AdminContent } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { VimeoPlayer } from "@/components/vimeo-player";
+
+interface SlideItem {
+  id: number;
+  lessonId: number;
+  orderIndex: number;
+  imageUrl: string;
+  caption: string | null;
+}
+
+function SlideManager({ lessonId, slides: initialSlides, onUpdate }: {
+  lessonId: number;
+  slides: SlideItem[];
+  onUpdate: () => void;
+}) {
+  const [slides, setSlides] = React.useState<SlideItem[]>(initialSlides);
+  const [isUploading, setIsUploading] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
+
+  React.useEffect(() => {
+    setSlides(initialSlides);
+  }, [initialSlides]);
+
+  const resolveImageUrl = (imageUrl: string) => {
+    if (imageUrl.startsWith("http")) return imageUrl;
+    if (imageUrl.startsWith("/objects/")) return `${baseUrl}/api/storage${imageUrl}`;
+    return `${baseUrl}/api/storage/objects/${imageUrl}`;
+  };
+
+  const handleUpload = async (files: FileList) => {
+    setIsUploading(true);
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (!file.type.startsWith("image/")) continue;
+
+        const urlRes = await fetch(`${baseUrl}/api/storage/uploads/request-url`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            name: file.name,
+            size: file.size,
+            contentType: file.type,
+          }),
+        });
+
+        if (!urlRes.ok) throw new Error("無法取得上傳網址");
+        const { uploadURL, objectPath } = await urlRes.json();
+
+        const uploadRes = await fetch(uploadURL, {
+          method: "PUT",
+          headers: { "Content-Type": file.type },
+          body: file,
+        });
+
+        if (!uploadRes.ok) throw new Error("上傳失敗");
+
+        await fetch(`${baseUrl}/api/admin/lessons/${lessonId}/slides`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ imageUrl: objectPath }),
+        });
+      }
+
+      onUpdate();
+    } catch (err) {
+      console.error("Upload error:", err);
+      alert("上傳失敗，請重試");
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleDelete = async (slideId: number) => {
+    if (!confirm("確定要刪除這張簡報嗎？")) return;
+    try {
+      await fetch(`${baseUrl}/api/admin/slides/${slideId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      onUpdate();
+    } catch (err) {
+      console.error("Delete error:", err);
+    }
+  };
+
+  const handleMove = async (index: number, direction: "up" | "down") => {
+    const newSlides = [...slides];
+    const newIndex = direction === "up" ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= newSlides.length) return;
+
+    [newSlides[index], newSlides[newIndex]] = [newSlides[newIndex], newSlides[index]];
+    setSlides(newSlides);
+
+    const orderedIds = newSlides.map((s) => s.id);
+    try {
+      await fetch(`${baseUrl}/api/admin/lessons/${lessonId}/slides/reorder`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ orderedIds }),
+      });
+      onUpdate();
+    } catch (err) {
+      console.error("Reorder error:", err);
+    }
+  };
+
+  return (
+    <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm space-y-5">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+          <Presentation className="w-5 h-5 text-primary" />
+          課程簡報
+        </h2>
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => e.target.files && handleUpload(e.target.files)}
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-primary/10 text-primary rounded-lg font-medium hover:bg-primary/20 transition-colors disabled:opacity-50"
+          >
+            {isUploading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Upload className="w-3.5 h-3.5" />
+            )}
+            上傳簡報圖片
+          </button>
+        </div>
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        上傳簡報頁面的截圖（支援 JPG、PNG 等圖片格式），可一次上傳多張。學員在課程頁面可以全螢幕瀏覽簡報。
+      </p>
+
+      {slides.length === 0 ? (
+        <div className="text-center py-12 border-2 border-dashed border-border/50 rounded-xl">
+          <Image className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">尚未上傳任何簡報</p>
+          <p className="text-xs text-muted-foreground/60 mt-1">點擊上方按鈕上傳簡報圖片</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          {slides.map((slide, idx) => (
+            <div
+              key={slide.id}
+              className="relative group rounded-lg overflow-hidden border border-border/50 bg-background"
+            >
+              <img
+                src={resolveImageUrl(slide.imageUrl)}
+                alt={slide.caption || `簡報 ${idx + 1}`}
+                className="w-full aspect-[16/9] object-cover"
+              />
+              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100">
+                {idx > 0 && (
+                  <button
+                    onClick={() => handleMove(idx, "up")}
+                    className="p-1.5 rounded bg-white/90 text-gray-700 hover:bg-white transition-colors"
+                  >
+                    <ChevronUp className="w-4 h-4" />
+                  </button>
+                )}
+                {idx < slides.length - 1 && (
+                  <button
+                    onClick={() => handleMove(idx, "down")}
+                    className="p-1.5 rounded bg-white/90 text-gray-700 hover:bg-white transition-colors"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  onClick={() => handleDelete(slide.id)}
+                  className="p-1.5 rounded bg-red-500/90 text-white hover:bg-red-600 transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="absolute top-1.5 left-1.5 bg-black/60 text-white text-xs px-1.5 py-0.5 rounded">
+                {idx + 1}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AdminLessonEdit() {
   const params = useParams<{ id: string }>();
@@ -486,6 +687,14 @@ export default function AdminLessonEdit() {
           </div>
         )}
       </div>
+
+      <SlideManager
+        lessonId={lessonId}
+        slides={(lesson as any).slides || []}
+        onUpdate={() => {
+          queryClient.invalidateQueries({ queryKey: getGetAdminLessonQueryKey(lessonId) });
+        }}
+      />
     </div>
   );
 }

@@ -24,5 +24,17 @@ export const lessonContentsTable = pgTable("lesson_contents", {
   icon: text("icon"),
 });
 
+export const lessonSlidesTable = pgTable("lesson_slides", {
+  id: serial("id").primaryKey(),
+  lessonId: integer("lesson_id")
+    .notNull()
+    .references(() => lessonsTable.id, { onDelete: "cascade" }),
+  orderIndex: integer("order_index").notNull().default(0),
+  imageUrl: text("image_url").notNull(),
+  caption: text("caption"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export type Lesson = typeof lessonsTable.$inferSelect;
 export type LessonContent = typeof lessonContentsTable.$inferSelect;
+export type LessonSlide = typeof lessonSlidesTable.$inferSelect;

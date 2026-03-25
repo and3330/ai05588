@@ -23,6 +23,7 @@ import {
 import { useGetLessonBySlug } from "@workspace/api-client-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { VimeoPlayer } from "@/components/vimeo-player";
+import { SlideViewer } from "@/components/slide-viewer";
 import { getToolByLessonNumber } from "@/lib/ai-tools-config";
 
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -89,6 +90,7 @@ export default function LessonDetail() {
   const keypoints = lesson.contents.filter((c) => c.type === "keypoint");
   const totalSections = subtitles.length + keypoints.length;
   const matchingTool = getToolByLessonNumber(lesson.lessonNumber);
+  const slides = (lesson as any).slides || [];
 
   return (
     <div className="space-y-8 pb-12">
@@ -108,6 +110,16 @@ export default function LessonDetail() {
           transition={{ delay: 0.05 }}
         >
           <VimeoPlayer url={lesson.vimeoUrl} />
+        </motion.div>
+      )}
+
+      {slides.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+        >
+          <SlideViewer slides={slides} lessonTitle={lesson.title} />
         </motion.div>
       )}
 
