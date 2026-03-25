@@ -63,12 +63,10 @@ export function AdAngle3() {
         <h1 
           style={{ 
             fontSize: 119,
-            marginBottom: 32,
             fontWeight: 900,
             lineHeight: 1.1,
             letterSpacing: -2,
             color: '#111827',
-            margin: 0,
             marginBottom: 32,
           }}
         >
@@ -79,13 +77,11 @@ export function AdAngle3() {
         <p 
           style={{ 
             fontSize: 65,
-            marginBottom: 86,
             borderLeft: '11px solid #0ea5e9',
             paddingLeft: 32,
             lineHeight: 1.4,
             fontWeight: 700,
             color: '#374151',
-            margin: 0,
             marginBottom: 86,
           }}
         >

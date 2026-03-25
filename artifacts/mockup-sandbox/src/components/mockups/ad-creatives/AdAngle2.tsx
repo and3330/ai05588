@@ -62,7 +62,7 @@ export const AdAngle2: React.FC = () => {
             AI 幫你建好網站
           </h1>
           <p 
-            style={{ fontSize: 59, fontWeight: 700, color: 'rgba(255,255,255,0.9)', marginTop: 30, backgroundColor: '#7c3aed', padding: '11px 32px', borderRadius: 11, margin: 0, marginTop: 30 }}
+            style={{ fontSize: 59, fontWeight: 700, color: 'rgba(255,255,255,0.9)', marginTop: 30, backgroundColor: '#7c3aed', padding: '11px 32px', borderRadius: 11 }}
           >
             不用寫任何一行程式碼
           </p>

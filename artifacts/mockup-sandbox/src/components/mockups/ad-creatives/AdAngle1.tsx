@@ -66,12 +66,10 @@ export const AdAngle1 = () => {
             style={{ 
               color: '#111827',
               fontSize: 119,
-              marginBottom: 65,
               position: 'relative',
               fontWeight: 900,
               lineHeight: 1.1,
               letterSpacing: -2,
-              margin: 0,
               marginBottom: 65,
             }}
           >

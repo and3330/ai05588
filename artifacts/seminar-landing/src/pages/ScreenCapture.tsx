@@ -41,17 +41,13 @@ export default function ScreenCapture() {
       style: {
         width: "390px",
       },
-      fetchOptions: {
-        mode: "cors" as RequestMode,
-      },
-      onCloneNode: (cloned: Node) => {
+      onCloneNode: (cloned: Node): void => {
         const el = cloned as HTMLElement;
         if (el.querySelectorAll) {
           el.querySelectorAll('link[href*="fonts.googleapis"]').forEach(link => link.remove());
         }
-        return cloned;
       },
-      filter: (node: Element | null) => {
+      filter: (node: Node) => {
         if (!node) return true;
         const el = node as HTMLElement;
         if (el.tagName === "IFRAME") return false;

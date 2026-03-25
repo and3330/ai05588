@@ -6,6 +6,6 @@ export function getStripeClient(): Stripe {
     throw new Error("STRIPE_SECRET_KEY environment variable is required");
   }
   return new Stripe(secretKey, {
-    apiVersion: "2025-04-30.basil",
+    apiVersion: "2026-02-25.clover",
   });
 }
