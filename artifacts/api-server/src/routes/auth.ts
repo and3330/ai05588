@@ -35,10 +35,12 @@ router.post("/auth/register", async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
+    const ADMIN_EMAIL = "andy@cms-edu.com";
+    const role = email.toLowerCase() === ADMIN_EMAIL ? "admin" : "student";
 
     const [user] = await db
       .insert(usersTable)
-      .values({ name, email, passwordHash })
+      .values({ name, email, passwordHash, role })
       .returning();
 
     req.session.regenerate((err) => {
