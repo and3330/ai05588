@@ -2,6 +2,7 @@ import app from "./app";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
+import { seedLessons } from "./seed-lessons";
 
 const ADMIN_EMAIL = "andy@cms-edu.com";
 
@@ -25,6 +26,11 @@ async function ensureAdmin() {
   }
 }
 
+async function startup() {
+  await ensureAdmin();
+  await seedLessons();
+}
+
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
@@ -39,7 +45,7 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-ensureAdmin().then(() => {
+startup().then(() => {
   app.listen(port, () => {
     console.log(`Server listening on port ${port}`);
   });
