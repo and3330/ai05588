@@ -1,36 +1,36 @@
 import { motion } from "framer-motion";
-import { Wand2, Type, FileText, Palette, Layout, BookOpen } from "lucide-react";
+import { Wand2, Layout, Palette, Settings, Package, BookOpen, Users } from "lucide-react";
 
 const bonuses = [
   {
-    icon: Wand2,
-    title: "50+ AI 自動化模板",
-    desc: "客服、銷售、行銷自動化流程模板，複製貼上直接用。",
-  },
-  {
-    icon: FileText,
-    title: "Prompt 提示詞模板庫",
-    desc: "經過驗證的 AI 指令模板，涵蓋建站、寫文案、做設計等場景。",
+    icon: Layout,
+    title: "所有專業網站模板包",
+    desc: "各行業的精美網站模板，只要修改文字和圖片就可以直接上線，省下大量開發時間。",
   },
   {
     icon: Palette,
-    title: "設計風格素材庫",
-    desc: "多種專業設計風格參考，一鍵套用讓作品質感大提升。",
+    title: "風格素材庫",
+    desc: "告訴你去哪裡找到最好的素材，不用再花時間大海撈針，直接用就對了。",
   },
   {
-    icon: Layout,
-    title: "專業網站模板包",
-    desc: "各行業專屬網站模板，修改文字和圖片就能快速上線。",
+    icon: Settings,
+    title: "AI 自動化模板設定教學",
+    desc: "手把手教你如何設定自動化模板，讓你的系統真正跑起來、幫你賺錢。",
   },
   {
-    icon: Type,
-    title: "精選商用字型包",
-    desc: "中英文商用授權字型，讓你的網站文字更有品牌識別度。",
+    icon: Package,
+    title: "各種底層 API 商用套件",
+    desc: "直接提供給你，幫你省下大筆購買費用，不用再去買貴的套件。",
   },
   {
     icon: BookOpen,
-    title: "超詳細課程講義",
+    title: "完整課程講義",
     desc: "圖文並茂的電子書講義，課後隨時複習，不怕忘記任何步驟。",
+  },
+  {
+    icon: Users,
+    title: "最完整的交流群",
+    desc: "加入學員專屬社群，與同學交流心得、分享作品，持續互相學習成長。",
   },
 ];
 
@@ -51,10 +51,10 @@ export function BonusSection() {
             <span className="text-sm font-bold tracking-wide">報名加碼再送</span>
           </div>
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            <span className="text-primary">6 大素材包</span>，價值超過課程本身
+            賺錢落地<span className="text-primary">所有需要的東西</span>，一次給你
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            報名即送！讓你的作品更上一層樓的實用素材
+            這就是我們跟別人不一樣的地方——不只教你，還把工具全部打包給你
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-accent to-primary mx-auto rounded-full mt-8" />
         </motion.div>
