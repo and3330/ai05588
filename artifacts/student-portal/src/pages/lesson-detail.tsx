@@ -22,6 +22,7 @@ import {
   Image as ImageIcon,
   ZoomIn,
   X,
+  Presentation,
 } from "lucide-react";
 import { useGetLessonBySlug } from "@workspace/api-client-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
@@ -132,6 +133,28 @@ export default function LessonDetail() {
           transition={{ delay: 0.1 }}
         >
           <SlideViewer slides={slides} lessonTitle={lesson.title} />
+        </motion.div>
+      )}
+
+      {lesson.googleSlidesUrl && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.12 }}
+          className="space-y-3"
+        >
+          <h2 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
+            <Presentation className="w-5 h-5 text-primary" />
+            課程簡報
+          </h2>
+          <div className="rounded-2xl overflow-hidden border border-border/50 shadow-lg shadow-black/[0.03] bg-card">
+            <iframe
+              src={lesson.googleSlidesUrl.includes("/embed") ? lesson.googleSlidesUrl : `${lesson.googleSlidesUrl.replace(/\/edit.*$|\/pub.*$|\/$/, "")}/embed?start=false&loop=false&delayms=3000`}
+              className="w-full aspect-[16/9]"
+              allowFullScreen
+              title={`${lesson.title} 簡報`}
+            />
+          </div>
         </motion.div>
       )}
 

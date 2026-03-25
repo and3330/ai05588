@@ -1093,6 +1093,9 @@ components:
         vimeoUrl:
           type: string
           nullable: true
+        googleSlidesUrl:
+          type: string
+          nullable: true
       required:
         - id
         - slug
@@ -1144,6 +1147,9 @@ components:
         vimeoUrl:
           type: string
           nullable: true
+        googleSlidesUrl:
+          type: string
+          nullable: true
         contents:
           type: array
           items:
@@ -1191,6 +1197,9 @@ components:
         vimeoUrl:
           type: string
           nullable: true
+        googleSlidesUrl:
+          type: string
+          nullable: true
         createdAt:
           type: string
       required:
@@ -1218,6 +1227,9 @@ components:
         unlocked:
           type: boolean
         vimeoUrl:
+          type: string
+          nullable: true
+        googleSlidesUrl:
           type: string
           nullable: true
       required:
@@ -1297,6 +1309,9 @@ components:
         unlocked:
           type: boolean
         vimeoUrl:
+          type: string
+          nullable: true
+        googleSlidesUrl:
           type: string
           nullable: true
         createdAt:

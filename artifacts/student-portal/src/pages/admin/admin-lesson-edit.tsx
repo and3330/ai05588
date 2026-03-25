@@ -245,6 +245,7 @@ export default function AdminLessonEdit() {
     duration: "",
     unlocked: false,
     vimeoUrl: "",
+    googleSlidesUrl: "",
   });
 
   const [contentForm, setContentForm] = React.useState({
@@ -268,6 +269,7 @@ export default function AdminLessonEdit() {
         duration: lesson.duration,
         unlocked: lesson.unlocked,
         vimeoUrl: lesson.vimeoUrl ?? "",
+        googleSlidesUrl: lesson.googleSlidesUrl ?? "",
       });
     }
   }, [lesson]);
@@ -333,6 +335,7 @@ export default function AdminLessonEdit() {
         duration: form.duration,
         unlocked: form.unlocked,
         vimeoUrl: form.vimeoUrl || null,
+        googleSlidesUrl: form.googleSlidesUrl || null,
       },
     });
   };
@@ -558,6 +561,32 @@ export default function AdminLessonEdit() {
           {form.vimeoUrl && (
             <div className="mt-3">
               <VimeoPlayer url={form.vimeoUrl} />
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5 flex items-center gap-2">
+            <Presentation className="w-4 h-4" />
+            Google Slides 嵌入網址
+          </label>
+          <input
+            type="url"
+            value={form.googleSlidesUrl}
+            onChange={(e) => setForm({ ...form, googleSlidesUrl: e.target.value })}
+            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+            placeholder="https://docs.google.com/presentation/d/PRESENTATION_ID/embed"
+          />
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            請將 Google 簡報「發佈到網路」後，貼上嵌入連結。格式：https://docs.google.com/presentation/d/.../embed
+          </p>
+          {form.googleSlidesUrl && (
+            <div className="mt-3 rounded-xl overflow-hidden border border-border/50">
+              <iframe
+                src={form.googleSlidesUrl.includes("/embed") ? form.googleSlidesUrl : `${form.googleSlidesUrl.replace(/\/edit.*$|\/pub.*$|\/$/, "")}/embed?start=false&loop=false&delayms=3000`}
+                className="w-full aspect-[16/9]"
+                allowFullScreen
+              />
             </div>
           )}
         </div>

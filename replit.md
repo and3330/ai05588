@@ -78,7 +78,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
 - `src/schema/index.ts` — barrel re-export of all models
 - `src/schema/users.ts` — users table (id, name, email, passwordHash, role, credits, createdAt)
-- `src/schema/lessons.ts` — lessons table (slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl) + lesson_contents table (lessonId, type[subtitle|keypoint], orderIndex, title, body, icon) + lesson_slides table (lessonId, orderIndex, imageUrl, caption)
+- `src/schema/lessons.ts` — lessons table (slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl, googleSlidesUrl) + lesson_contents table (lessonId, type[subtitle|keypoint|image], orderIndex, title, body, icon) + lesson_slides table (lessonId, orderIndex, imageUrl, caption)
 - `src/schema/assignments.ts` — assignments table (userId, lessonId, currentWork, targetAudience, painPoint, monetization, aiSkillScore, systemScore, passiveIncomeScore, status[draft|submitted], submittedAt, updatedAt)
 - `src/schema/credit-transactions.ts` — credit_transactions table (id, userId, amount, type, description, createdAt)
 - `src/schema/generation-history.ts` — generation_history table (id, userId, toolType, prompt, params, status, resultUrls, arkTaskId, creditsUsed, errorMessage, createdAt, updatedAt)
@@ -130,6 +130,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - Session-based authentication (express-session + connect-pg-simple)
 - Sidebar layout with navigation and logout; admin users see "課程管理" link
 - Vimeo video player integration: lessons with vimeoUrl show embedded Vimeo player at top of lesson detail page
+- Google Slides embed: lessons with googleSlidesUrl show embedded Google Slides iframe; admin can set URL in lesson edit/new pages; URL auto-normalizes to /embed format
 - Uses @workspace/api-client-react generated hooks for API calls
 - Preview path: `/student-portal/`
 - Auth API routes: POST /api/auth/register, POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me

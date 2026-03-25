@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, Save, Loader2, Video } from "lucide-react";
+import { ArrowLeft, Save, Loader2, Video, Presentation } from "lucide-react";
 import { useCreateAdminLesson, getGetAdminLessonsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { VimeoPlayer } from "@/components/vimeo-player";
@@ -17,6 +17,7 @@ export default function AdminLessonNew() {
     duration: "",
     unlocked: false,
     vimeoUrl: "",
+    googleSlidesUrl: "",
   });
 
   const [error, setError] = React.useState("");
@@ -51,6 +52,7 @@ export default function AdminLessonNew() {
         duration: form.duration,
         unlocked: form.unlocked,
         vimeoUrl: form.vimeoUrl || null,
+        googleSlidesUrl: form.googleSlidesUrl || null,
       },
     });
   };
@@ -172,6 +174,23 @@ export default function AdminLessonNew() {
               <VimeoPlayer url={form.vimeoUrl} />
             </div>
           )}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5 flex items-center gap-2">
+            <Presentation className="w-4 h-4" />
+            Google Slides 嵌入網址
+          </label>
+          <input
+            type="url"
+            value={form.googleSlidesUrl}
+            onChange={(e) => setForm({ ...form, googleSlidesUrl: e.target.value })}
+            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+            placeholder="https://docs.google.com/presentation/d/PRESENTATION_ID/embed"
+          />
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            請將 Google 簡報「發佈到網路」後，貼上嵌入連結
+          </p>
         </div>
 
         <div className="pt-2">

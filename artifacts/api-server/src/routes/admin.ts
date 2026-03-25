@@ -85,7 +85,7 @@ router.get("/admin/lessons/:id", requireAdmin, async (req, res) => {
 
 router.post("/admin/lessons", requireAdmin, async (req, res) => {
   try {
-    const { slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl } = req.body;
+    const { slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl, googleSlidesUrl } = req.body;
 
     if (!slug || !title || !summary || !duration || lessonNumber == null) {
       res.status(400).json({ message: "請填寫所有必填欄位" });
@@ -102,6 +102,7 @@ router.post("/admin/lessons", requireAdmin, async (req, res) => {
         duration,
         unlocked: unlocked ?? false,
         vimeoUrl: vimeoUrl || null,
+        googleSlidesUrl: googleSlidesUrl || null,
       })
       .returning();
 
@@ -124,7 +125,7 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl } = req.body;
+    const { slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl, googleSlidesUrl } = req.body;
 
     const [updated] = await db
       .update(lessonsTable)
@@ -136,6 +137,7 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
         ...(duration !== undefined && { duration }),
         ...(unlocked !== undefined && { unlocked }),
         ...(vimeoUrl !== undefined && { vimeoUrl: vimeoUrl || null }),
+        ...(googleSlidesUrl !== undefined && { googleSlidesUrl: googleSlidesUrl || null }),
       })
       .where(eq(lessonsTable.id, id))
       .returning();

@@ -111,6 +111,7 @@ export interface LessonSummary {
   duration: string;
   unlocked: boolean;
   vimeoUrl?: string | null;
+  googleSlidesUrl?: string | null;
 }
 
 export type LessonContentItemType =
@@ -140,6 +141,7 @@ export interface LessonDetail {
   duration: string;
   unlocked: boolean;
   vimeoUrl?: string | null;
+  googleSlidesUrl?: string | null;
   contents: LessonContentItem[];
 }
 
@@ -158,6 +160,7 @@ export interface AdminLesson {
   duration: string;
   unlocked: boolean;
   vimeoUrl?: string | null;
+  googleSlidesUrl?: string | null;
   createdAt: string;
 }
 
@@ -169,6 +172,7 @@ export interface AdminLessonInput {
   duration: string;
   unlocked?: boolean;
   vimeoUrl?: string | null;
+  googleSlidesUrl?: string | null;
 }
 
 export interface OpenaiMessage {
@@ -222,6 +226,7 @@ export interface AdminLessonDetail {
   duration: string;
   unlocked: boolean;
   vimeoUrl?: string | null;
+  googleSlidesUrl?: string | null;
   createdAt: string;
   contents: AdminContent[];
 }
