@@ -2,17 +2,17 @@ import { useRef, useState } from "react";
 import { Navbar } from "../components/Navbar";
 import { HeroSection } from "../components/HeroSection";
 import { TargetAudienceSection } from "../components/TargetAudienceSection";
-import { PainPointsSection } from "../components/PainPointsSection";
-import { AILevelsSection } from "../components/AILevelsSection";
+import { MarketTruthSection } from "../components/MarketTruthSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
-import { ToolsSection } from "../components/ToolsSection";
-import { CurriculumSection } from "../components/CurriculumSection";
-import { SavingsSection } from "../components/SavingsSection";
 import { InstructorSection } from "../components/InstructorSection";
 import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
-import { TakeawaysSection } from "../components/TakeawaysSection";
-import { HowToStartSection } from "../components/HowToStartSection";
+import { StudentOutcomesSection } from "../components/StudentOutcomesSection";
+import { CurriculumSection } from "../components/CurriculumSection";
+import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSection";
+import { ComparisonSection } from "../components/ComparisonSection";
+import { PricingSection } from "../components/PricingSection";
+import { GuaranteeSection } from "../components/GuaranteeSection";
 import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
 import { Footer } from "../components/Footer";
@@ -167,18 +167,18 @@ export default function ScreenCapture() {
         <main>
           <HeroSection />
           <TargetAudienceSection />
-          <PainPointsSection />
-          <AILevelsSection />
+          <MarketTruthSection />
           <CoursePreviewSection />
-          <ToolsSection />
-          <SavingsSection />
           <InstructorSection />
           <PortfolioSection />
           <TestimonialsSection />
-          <TakeawaysSection />
+          <StudentOutcomesSection />
           <CurriculumSection />
+          <ExclusiveResourcesSection />
+          <ComparisonSection />
+          <PricingSection />
+          <GuaranteeSection />
           <RegisterSection />
-          <HowToStartSection />
           <FAQSection />
         </main>
         <Footer />

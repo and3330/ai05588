@@ -112,7 +112,7 @@ React + Vite landing page for "Nocoding AI 大學" — course: "AI 一人公司�
 
 - All content in Traditional Chinese (繁體中文)
 - Light professional theme with purple/blue accents
-- 14 sections: Hero, Pain Points, Target Audience, AI Levels, Course Preview, Tools, Portfolio, Savings, Takeaways, How To Start, Curriculum, FAQ, Register, Footer
+- 15 sections: Hero, Target Audience, Market Truth (3-layer market: 工具紅海→應用競爭→變現藍海), Course Preview, Instructor (strengthened: "I do it, not just teach"), Portfolio, Testimonials, Student Outcomes (before/after comparison table), Curriculum (17 lessons), Exclusive Resources (merged bonuses+support+platform+teacher+traffic), 5-Dimension Comparison Table, Pricing, Guarantee, Register, FAQ
 - Uses framer-motion for scroll-triggered animations
 - eWebinar integration for CTA buttons
 - Preview path: `/` (root)
