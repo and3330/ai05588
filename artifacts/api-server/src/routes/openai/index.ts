@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { getArkChatClient, ARK_CHAT_MODEL } from "../../lib/ark-client";
 import { db } from "@workspace/db";
-import { conversations, messages, assignmentsTable, lessonsTable } from "@workspace/db/schema";
+import { conversations, messages, assignmentsTable, lessonsTable, aiToolResultsTable } from "@workspace/db/schema";
+import { AI_TOOLS } from "../../ai-tools-config";
 import { eq, and, asc, desc } from "drizzle-orm";
 import { SendOpenaiMessageBody, CreateOpenaiConversationBody } from "@workspace/api-zod";
 import { reserveCredits, settleCredits, refundReservation, calculateCredits, type TokenUsage } from "../../lib/credit-billing";
@@ -39,11 +40,17 @@ const SYSTEM_PROMPT = `你是「Nocoding AI 大學」的 AI 助教，專門輔�
 16. 內容複利系統｜一份內容十個平台
 17. AI 創業閉環｜打造你的自動賺錢機器
 
+你能看到的學員資料：
+- 【學員的 AI 工具成果（我的成果）】：學員使用各堂課的 AI 工具所產出的內容，按堂課分類
+- 【學員的作業表單資料】：學員在作業表單中填寫的定位、客群等基本資訊
+- 如果學員還沒有任何成果，代表他尚未使用 AI 工具，你應該鼓勵他先去完成對應堂課的工具練習
+
 回答原則：
 - 使用繁體中文回覆
 - 語氣溫暖但專業，像一位好朋友兼導師
 - 回答要具體、可操作，不要太長（控制在 300 字以內）
 - 適時鼓勵學員，肯定他們的進步
+- 當學員詢問建議時，優先參考他們的 AI 工具成果來給出個人化回覆
 - 如果學員問的問題超出課程範圍，友善地引導回課程主題
 - 善用 emoji 讓回覆更親切（但不要過度使用）`;
 
@@ -256,7 +263,47 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
       .where(eq(assignmentsTable.userId, req.session.userId))
       .orderBy(asc(lessonsTable.lessonNumber));
 
+    const toolResults = await db
+      .select()
+      .from(aiToolResultsTable)
+      .where(eq(aiToolResultsTable.userId, req.session.userId))
+      .orderBy(desc(aiToolResultsTable.createdAt))
+      .limit(30);
+
+    const toolNameMap = new Map(AI_TOOLS.map((t) => [t.id, { name: t.name, lessonNumber: t.lessonNumber }]));
+
     let contextStr = "";
+
+    if (toolResults.length > 0) {
+      const resultsByLesson = new Map<number, string[]>();
+      for (const r of toolResults) {
+        const toolInfo = toolNameMap.get(r.toolId);
+        const lessonNum = toolInfo?.lessonNumber ?? 0;
+        const toolName = toolInfo?.name ?? r.toolId;
+        const truncated = r.result.length > 600 ? r.result.slice(0, 600) + "…（截斷）" : r.result;
+        const inputSummary = Object.entries(r.inputs as Record<string, string>)
+          .map(([k, v]) => `${k}：${typeof v === "string" && v.length > 60 ? v.slice(0, 60) + "…" : v}`)
+          .join("｜");
+        const entry = `🔧 工具「${toolName}」\n輸入：${inputSummary}\n成果：\n${truncated}`;
+        if (!resultsByLesson.has(lessonNum)) resultsByLesson.set(lessonNum, []);
+        resultsByLesson.get(lessonNum)!.push(entry);
+      }
+
+      const parts: string[] = [];
+      const sortedLessons = [...resultsByLesson.keys()].sort((a, b) => a - b);
+      let totalChars = 0;
+      const MAX_CONTEXT_CHARS = 6000;
+      for (const lessonNum of sortedLessons) {
+        if (totalChars >= MAX_CONTEXT_CHARS) break;
+        const entries = resultsByLesson.get(lessonNum)!;
+        const latest = entries.slice(0, 2);
+        const section = `--- 第 ${lessonNum} 堂課成果（共 ${entries.length} 筆，顯示最近 ${latest.length} 筆）---\n${latest.join("\n\n")}`;
+        totalChars += section.length;
+        parts.push(section);
+      }
+      contextStr += `\n\n【學員的 AI 工具成果（我的成果）】\n${parts.join("\n\n")}`;
+    }
+
     if (userAssignments.length > 0) {
       const contextParts = userAssignments.map((row) => {
         const a = row.assignment;
@@ -270,7 +317,7 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
         if (a.passiveIncomeScore != null) lines.push(`被動收入進度：${a.passiveIncomeScore}/10`);
         return lines.join("\n");
       });
-      contextStr = `\n\n【學員的全部作業資料】\n${contextParts.join("\n\n")}`;
+      contextStr += `\n\n【學員的作業表單資料】\n${contextParts.join("\n\n")}`;
     }
 
     const chatMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
