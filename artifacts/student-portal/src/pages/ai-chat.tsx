@@ -13,7 +13,6 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
-const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 interface ChatMessage {
   id?: number;
@@ -122,7 +121,7 @@ export default function AiChat() {
     setIsStreaming(true);
 
     try {
-      const resp = await fetch(`${BASE}/api/openai/conversations/${convId}/messages`, {
+      const resp = await fetch(`/api/openai/conversations/${convId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: text }),
