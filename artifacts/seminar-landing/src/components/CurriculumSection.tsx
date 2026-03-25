@@ -24,12 +24,13 @@ const phases = [
     badge: "第 4－8 單元",
     color: "from-blue-500 to-cyan-500",
     dotColor: "bg-blue-500",
+    milestone: "里程碑：可以收錢的完整官網上線",
     lessons: [
-      { num: 4, icon: FileText, title: "用 AI 把素材變成官網文案", desc: "首頁標題 · 關於我 · 服務介紹 · 行動呼籲", result: "完整官網文案" },
-      { num: 5, icon: Cpu, title: "No Coding + AI 操作心法", desc: "怎麼下指令 · 讓AI幫你開發 · Replit AI 實操", result: "掌握AI建系統能力" },
-      { num: 6, icon: Globe, title: "AI 快速建站實戰", desc: "Landing Page · 商品頁 · 課程頁快速生成", result: "第一個可用網站" },
-      { num: 7, icon: Users, title: "會員與點數系統", desc: "會員等級設計 · 點數回饋機制 · 長期黏著度", result: "可持續收入模型" },
-      { num: 8, icon: CreditCard, title: "自動收錢系統｜串接金流", desc: "信用卡 / LINE Pay / Stripe · 註冊→付款→成為會員完整流程", result: "可以收錢的完整網站", hot: true },
+      { num: 4, icon: FileText, title: "素材變官網文案", desc: "首頁標題 · 關於我 · 服務介紹 · 行動呼籲 · AI 一鍵產出", result: "完整官網文案" },
+      { num: 5, icon: Cpu, title: "認識 Replit，生出第一頁", desc: "註冊帳號 · 認識介面 · AI 指令實操 · 生出你的第一個網頁", result: "第一個可用頁面" },
+      { num: 6, icon: Globe, title: "打造完整個人官網", desc: "Landing Page · 商品頁 · 課程頁 · 關於我頁面完整建置", result: "完整個人官網" },
+      { num: 7, icon: CreditCard, title: "金流串接，開始收錢", desc: "信用卡 / LINE Pay / Stripe · 註冊→付款→成為會員完整流程", result: "可以收錢的網站", hot: true },
+      { num: 8, icon: Users, title: "會員系統，自動化流程", desc: "會員等級設計 · 自動開通權限 · 點數回饋 · 自動化營運流程", result: "自動化會員系統" },
     ],
   },
   {
@@ -37,12 +38,13 @@ const phases = [
     badge: "第 9－12 單元",
     color: "from-emerald-500 to-teal-500",
     dotColor: "bg-emerald-500",
-    warning: "⚠️ 卡點警示：有流量但不成交？第12單元專門解決這個問題",
+    warning: "卡點：有流量但不成交？第12單元解決",
+    milestone: "里程碑：流量進來，訂單自動成交",
     lessons: [
-      { num: 9, icon: Search, title: "SEO 流量系統｜讓 Google 帶來免費客戶", desc: "收錄邏輯 · 關鍵字佈局 · AI文章批量生產", result: "長期免費流量入口" },
-      { num: 10, icon: BarChart3, title: "數據追蹤系統｜用 GTM 掌握客戶行為", desc: "點擊／註冊／成交追蹤 · 找出轉換斷點 · 數據化決策", result: "數據化營運能力" },
-      { num: 11, icon: Megaphone, title: "META 廣告實戰｜快速獲取精準客戶", desc: "冷流量／熱流量／再行銷架構 · AI輔助廣告文案", result: "可放大的付費流量" },
-      { num: 12, icon: ShieldCheck, title: "成交心理學｜有流量但不成交怎麼辦", desc: "銷售頁優化 · 信任建立機制 · 流量轉換訂單", result: "提升整體轉換率" },
+      { num: 9, icon: Search, title: "SEO 流量系統｜免費客戶入口", desc: "收錄邏輯 · 關鍵字佈局 · AI文章批量生產 · 長期免費流量", result: "免費客戶入口" },
+      { num: 10, icon: BarChart3, title: "GTM 數據追蹤｜客戶行為分析", desc: "點擊／註冊／成交追蹤 · 找出轉換斷點 · 數據化決策", result: "數據化營運能力" },
+      { num: 11, icon: Megaphone, title: "META 廣告實戰｜精準流量獲取", desc: "冷流量／熱流量／再行銷架構 · AI輔助廣告文案", result: "可放大的付費流量", hot: true },
+      { num: 12, icon: ShieldCheck, title: "成交心理學｜流量轉換訂單", desc: "銷售頁優化 · 信任建立機制 · 成交話術 · 訂單轉換", result: "提升整體轉換率" },
     ],
   },
   {
@@ -126,10 +128,17 @@ export function CurriculumSection() {
                 })}
               </div>
 
-              {phase.warning && (
+              {"warning" in phase && phase.warning && (
                 <div className="mt-3 mx-2 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-orange-500/5 border border-orange-500/20 text-orange-400 text-xs">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  <span>{phase.warning.replace("⚠️ ", "")}</span>
+                  <span>{phase.warning}</span>
+                </div>
+              )}
+
+              {"milestone" in phase && phase.milestone && (
+                <div className="mt-3 mx-2 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-emerald-600 text-xs font-medium">
+                  <span>🏁</span>
+                  <span>{phase.milestone}</span>
                 </div>
               )}
             </motion.div>
