@@ -14,6 +14,7 @@ import { InstructorSection } from "../components/InstructorSection";
 import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
 import { TakeawaysSection } from "../components/TakeawaysSection";
+import { ComparisonSection } from "../components/ComparisonSection";
 import { PricingSection } from "../components/PricingSection";
 import { GuaranteeSection } from "../components/GuaranteeSection";
 import { HowToStartSection } from "../components/HowToStartSection";
@@ -41,6 +42,7 @@ export default function Home() {
         <CurriculumSection />
         <BonusSection />
         <SupportSection />
+        <ComparisonSection />
         <PricingSection />
         <GuaranteeSection />
         <RegisterSection />
