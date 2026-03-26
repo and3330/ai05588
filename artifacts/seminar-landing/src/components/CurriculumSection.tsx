@@ -14,9 +14,9 @@ const phases = [
     color: "from-violet-500 to-purple-500",
     dotColor: "bg-violet-500",
     lessons: [
-      { num: 1, icon: Lightbulb, title: "AI 時代正在淘汰誰？找到你的定位", desc: "AI衝擊 · 三種槓桿 · 定位草稿 · 五大AI工具介紹", result: "你的專屬定位草稿" },
-      { num: 2, icon: Target, title: "找到你的變現定位，打造一人商業模式", desc: "能力 vs 結果 · 變現公式 · 教學型／販售型／服務型 · 官網規劃", result: "你的賺錢角色 + 商業模式草稿" },
-      { num: 3, icon: Heart, title: "打造你的人生故事，建立信任感", desc: "感動公式 · 六個自我介紹元素 · AI整理故事 · 官網靈魂素材", result: "完整自我介紹故事稿" },
+      { num: 1, icon: Lightbulb, title: "AI 時代淘汰誰？AI 系統一人公司", desc: "AI衝擊 · 三種槓桿 · AI系統思維 · 五大AI工具介紹", result: "你的一人公司藍圖" },
+      { num: 2, icon: Target, title: "商業模式設計｜AI 打造你的第一個收入模型", desc: "收入模型 · 變現公式 · 教學型／販售型／服務型 · 商業模式設計", result: "你的第一個收入模型" },
+      { num: 3, icon: Heart, title: "打造你的人生故事｜感動別人之前，先說清楚你是誰", desc: "感動公式 · 六個自我介紹元素 · AI整理故事 · 官網靈魂素材", result: "完整自我介紹故事稿" },
     ],
   },
   {
@@ -26,9 +26,9 @@ const phases = [
     dotColor: "bg-blue-500",
     milestone: "里程碑：可以收錢的完整官網上線",
     lessons: [
-      { num: 4, icon: FileText, title: "素材變官網文案", desc: "首頁標題 · 關於我 · 服務介紹 · 行動呼籲 · AI 一鍵產出", result: "完整官網文案" },
-      { num: 5, icon: Cpu, title: "認識 Replit，生出第一頁", desc: "註冊帳號 · 認識介面 · AI 指令實操 · 生出你的第一個網頁", result: "第一個可用頁面" },
-      { num: 6, icon: Globe, title: "打造完整個人官網", desc: "Landing Page · 商品頁 · 課程頁 · 關於我頁面完整建置", result: "完整個人官網" },
+      { num: 4, icon: FileText, title: "正式落地官方網站｜先為你的商業模式做出第一步", desc: "官網架構 · 首頁標題 · 關於我 · 服務介紹 · 行動呼籲", result: "你的第一個官方網站" },
+      { num: 5, icon: Cpu, title: "Replit 的基礎架構邏輯課程｜為系統增加能量", desc: "認識介面 · 架構邏輯 · AI 指令實操 · 系統化建站思維", result: "掌握建站核心邏輯" },
+      { num: 6, icon: Globe, title: "正式落地你的網站｜與你的客人開始第一次接觸", desc: "Landing Page · 商品頁 · 課程頁 · 關於我頁面完整建置", result: "完整上線的官方網站" },
       { num: 7, icon: CreditCard, title: "金流串接，開始收錢", desc: "信用卡 / LINE Pay / Stripe · 註冊→付款→成為會員完整流程", result: "可以收錢的網站", hot: true },
       { num: 8, icon: Users, title: "會員系統，自動化流程", desc: "會員等級設計 · 自動開通權限 · 點數回饋 · 自動化營運流程", result: "自動化會員系統" },
     ],
