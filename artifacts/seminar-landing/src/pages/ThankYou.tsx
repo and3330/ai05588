@@ -38,7 +38,21 @@ export default function ThankYou() {
 
   useEffect(() => {
     getAttendeeData()
-      .then((data) => setAttendee(data))
+      .then((data) => {
+        setAttendee(data);
+        if (sessionStorage.getItem("registration_tracked")) return;
+        if (typeof window.fbq === "function") {
+          window.fbq("track", "CompleteRegistration", {
+            content_name: "AI一人公司 線上說明會",
+          });
+        }
+        if (typeof window.gtag === "function") {
+          window.gtag("event", "sign_up", {
+            method: "ewebinar",
+          });
+        }
+        sessionStorage.setItem("registration_tracked", "1");
+      })
       .finally(() => setLoading(false));
   }, []);
 

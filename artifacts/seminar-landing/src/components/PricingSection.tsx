@@ -116,6 +116,21 @@ function DirectPurchaseCard() {
 
     setLoading(true);
     try {
+      if (typeof window.fbq === "function") {
+        window.fbq("track", "InitiateCheckout", {
+          content_name: "AI一人公司｜打造你的自動賺錢系統",
+          currency: "TWD",
+          value: 6980,
+        });
+      }
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "begin_checkout", {
+          currency: "TWD",
+          value: 6980,
+          items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6980 }],
+        });
+      }
+
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

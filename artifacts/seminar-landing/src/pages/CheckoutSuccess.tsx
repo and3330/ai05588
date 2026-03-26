@@ -19,6 +19,8 @@ export default function CheckoutSuccess() {
   const [info, setInfo] = useState<PurchaseInfo | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [tracked, setTracked] = useState(false);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("session_id");
@@ -34,6 +36,35 @@ export default function CheckoutSuccess() {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (tracked || !info || info.status !== "paid") return;
+
+    const key = `purchase_tracked_${info.sessionId}`;
+    if (sessionStorage.getItem(key)) return;
+
+    const amount = parseFloat(info.amount) || 0;
+    const productName = info.productName || "AI一人公司｜打造你的自動賺錢系統";
+
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "Purchase", {
+        content_name: productName,
+        currency: "TWD",
+        value: amount,
+      });
+    }
+    if (typeof window.gtag === "function") {
+      window.gtag("event", "purchase", {
+        transaction_id: info.sessionId,
+        currency: "TWD",
+        value: amount,
+        items: [{ item_name: productName, price: amount }],
+      });
+    }
+
+    sessionStorage.setItem(key, "1");
+    setTracked(true);
+  }, [info, tracked]);
 
   if (loading) {
     return (
