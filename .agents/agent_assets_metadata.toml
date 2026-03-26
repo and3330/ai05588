@@ -120,3 +120,9 @@ id = "JtRF_kj3_A6XQSi2uXlSU"
 uri = "file://screenshots/ad-sq5.jpg"
 type = "image"
 title = "方形廣告 5：前後對比"
+
+[[outputs]]
+id = "C8lkHZItCp6Vbj4An86SJ"
+uri = "file://artifacts/mockup-sandbox/src/components/mockups/ad-creatives/海外廣告文案.md"
+type = "text"
+title = "海外市場廣告文案（香港 + 馬來西亞）"
