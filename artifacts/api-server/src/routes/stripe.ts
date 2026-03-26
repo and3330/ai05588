@@ -4,6 +4,7 @@ import { db } from "@workspace/db";
 import { usersTable, creditTransactionsTable, ordersTable, purchasesTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getStripeClient } from "../stripeClient";
+import { getBaseUrl } from "../lib/base-url";
 
 const router: IRouter = Router();
 
@@ -89,10 +90,7 @@ router.post("/stripe/create-checkout", async (req, res) => {
       })
       .returning();
 
-    const baseUrl = process.env.REPLIT_DEV_DOMAIN
-      ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-      : "http://localhost:3000";
-
+    const baseUrl = getBaseUrl();
     const studentPortalBase = `${baseUrl}/student-portal`;
 
     const session = await stripe.checkout.sessions.create({
@@ -126,46 +124,6 @@ router.post("/stripe/create-checkout", async (req, res) => {
     console.error("Stripe checkout error:", err);
     res.status(500).json({ message: "建立付款連結失敗" });
   }
-});
-
-router.post("/stripe/webhook", async (req, res) => {
-  const stripe = getStripe();
-  const sig = req.headers["stripe-signature"] as string;
-  const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!endpointSecret) {
-    console.error("STRIPE_WEBHOOK_SECRET is not set — rejecting webhook");
-    res.status(500).send("Webhook configuration error");
-    return;
-  }
-
-  if (!sig) {
-    res.status(400).send("Missing stripe-signature header");
-    return;
-  }
-
-  let event: Stripe.Event;
-  try {
-    event = stripe.webhooks.constructEvent(req.body as Buffer, sig, endpointSecret);
-  } catch (err) {
-    console.error("Webhook signature verification failed:", err);
-    res.status(400).send("Webhook signature verification failed");
-    return;
-  }
-
-  if (event.type === "checkout.session.completed") {
-    const session = event.data.object as Stripe.Checkout.Session;
-    const userId = parseInt(session.metadata?.userId || "0", 10);
-    const credits = parseInt(session.metadata?.credits || "0", 10);
-    const orderId = parseInt(session.metadata?.orderId || "0", 10);
-    const orderNumber = session.metadata?.orderNumber || "";
-
-    if (userId && credits && orderId) {
-      await fulfillOrder(orderId, userId, credits, orderNumber);
-    }
-  }
-
-  res.json({ received: true });
 });
 
 router.get("/stripe/verify-payment", async (req, res) => {
@@ -252,9 +210,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   try {
     const stripe = getStripe();
 
-    const baseUrl = process.env.REPLIT_DEV_DOMAIN
-      ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-      : `https://${process.env.REPLIT_DOMAINS?.split(",")[0] || "localhost:3000"}`;
+    const baseUrl = getBaseUrl();
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
@@ -384,7 +340,7 @@ router.post("/stripe/checkout", async (req, res) => {
         .where(eq(usersTable.id, userId));
     }
 
-    const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0] || req.get("host")}`;
+    const baseUrl = getBaseUrl();
     const studentPortalBase = `${baseUrl}/student-portal`;
 
     const session = await stripe.checkout.sessions.create({

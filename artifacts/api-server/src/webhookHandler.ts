@@ -1,11 +1,12 @@
 import type { Request, Response } from "express";
 import { getStripeClient } from "./stripeClient";
 import { db } from "@workspace/db";
-import { purchasesTable, usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { purchasesTable, usersTable, ordersTable, creditTransactionsTable } from "@workspace/db/schema";
+import { eq, and, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
 import { sendWelcomeEmail } from "./lib/email";
+import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
 
 export async function handleStripeWebhook(req: Request, res: Response) {
@@ -51,6 +52,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.type === "landing_purchase") {
           await handleLandingPurchaseCompleted(session);
+        } else if (session.metadata?.orderId && session.metadata?.credits) {
+          await handleCreditTopupCompleted(session);
         } else {
           await handleCheckoutCompleted(session);
         }
@@ -164,9 +167,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     });
   }
 
-  const baseUrl = process.env.REPLIT_DEV_DOMAIN
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}`
-    : `https://${process.env.REPLIT_DOMAINS?.split(",")[0] || "localhost:3000"}`;
+  const baseUrl = getBaseUrl();
 
   const loginUrl = `${baseUrl}/student-portal/login`;
 
@@ -233,6 +234,51 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
       .update(usersTable)
       .set({ stripeCustomerId: customerId })
       .where(eq(usersTable.id, Number(userId)));
+  }
+}
+
+async function handleCreditTopupCompleted(session: Stripe.Checkout.Session) {
+  const userId = parseInt(session.metadata?.userId || "0", 10);
+  const credits = parseInt(session.metadata?.credits || "0", 10);
+  const orderId = parseInt(session.metadata?.orderId || "0", 10);
+  const orderNumber = session.metadata?.orderNumber || "";
+
+  if (!userId || !credits || !orderId) {
+    console.error("Credit topup missing metadata:", session.id);
+    return;
+  }
+
+  console.log(`Credit topup completed: user=${userId}, credits=${credits}, order=${orderNumber}`);
+
+  try {
+    await db.transaction(async (tx) => {
+      const updated = await tx
+        .update(ordersTable)
+        .set({ status: "paid", updatedAt: new Date() })
+        .where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, "pending")))
+        .returning({ id: ordersTable.id });
+
+      if (updated.length === 0) {
+        console.log(`Credit topup order ${orderNumber} already fulfilled or not found`);
+        return;
+      }
+
+      await tx
+        .update(usersTable)
+        .set({ credits: sql`${usersTable.credits} + ${credits}` })
+        .where(eq(usersTable.id, userId));
+
+      await tx.insert(creditTransactionsTable).values({
+        userId,
+        amount: credits,
+        type: "topup",
+        description: `Stripe 充值 ${credits} 點（訂單 ${orderNumber}）`,
+      });
+
+      console.log(`Credits added via webhook: user=${userId}, credits=${credits}, order=${orderNumber}`);
+    });
+  } catch (err) {
+    console.error("Error fulfilling credit topup:", err);
   }
 }
 
