@@ -1,6 +1,5 @@
 import { motion } from "framer-motion";
-import { Clock, ShieldCheck, ShoppingCart } from "lucide-react";
-import { EwebinarButton } from "./EwebinarButton";
+import { Clock, ShieldCheck, ShoppingCart, ArrowDown } from "lucide-react";
 
 export function RegisterSection() {
   return (
@@ -30,7 +29,16 @@ export function RegisterSection() {
           </div>
 
           <div className="max-w-md mx-auto space-y-6">
-            <EwebinarButton />
+            <div className="text-center">
+              <div className="inline-flex items-center gap-2 text-primary font-semibold text-lg mb-2">
+                <ArrowDown className="w-5 h-5 animate-bounce" />
+                點擊下方按鈕，立即免費報名
+                <ArrowDown className="w-5 h-5 animate-bounce" />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                頁面底部的紅色報名按鈕，一鍵完成報名！
+              </p>
+            </div>
 
             <div className="text-center">
               <a 

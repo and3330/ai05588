@@ -10,6 +10,7 @@ import CheckoutSuccess from "./pages/CheckoutSuccess";
 import ThankYou from "./pages/ThankYou";
 import ScreenCapture from "./pages/ScreenCapture";
 import NotFound from "@/pages/not-found";
+import { EwebinarFixedBar } from "./components/EwebinarButton";
 
 const queryClient = new QueryClient();
 
@@ -35,6 +36,7 @@ function App() {
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
           <Router />
         </WouterRouter>
+        <EwebinarFixedBar />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

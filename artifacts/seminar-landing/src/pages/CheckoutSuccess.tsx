@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle, ArrowRight, Loader2, Download, BookOpen, PartyPopper, MessageCircle } from "lucide-react";
 import { Footer } from "../components/Footer";
-import { EwebinarButton } from "../components/EwebinarButton";
 
 interface PurchaseInfo {
   status: string;
@@ -192,10 +191,15 @@ export default function CheckoutSuccess() {
             <p className="text-muted-foreground mb-4">
               報名說明會，了解更多課程內容與 AI 一人公司的完整架構
             </p>
-            <EwebinarButton className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5">
+            <a
+              href="https://ictaorg.ewebinar.com/webinar/23759"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+            >
               立即參加說明會
               <ArrowRight className="w-5 h-5" />
-            </EwebinarButton>
+            </a>
           </motion.div>
 
           <motion.div

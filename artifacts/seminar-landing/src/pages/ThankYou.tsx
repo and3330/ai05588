@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle, ArrowRight, Sparkles, Clock, CalendarCheck, Download, Loader2, MessageCircle } from "lucide-react";
 import { Footer } from "../components/Footer";
-import { EwebinarButton } from "../components/EwebinarButton";
 
 interface AttendeeData {
   firstName?: string;
@@ -170,10 +169,15 @@ export default function ThankYou() {
             <p className="text-muted-foreground mb-4">
               如果錯過了時間，可以重新選擇一場適合的說明會場次
             </p>
-            <EwebinarButton className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5">
+            <a
+              href="https://ictaorg.ewebinar.com/webinar/23759"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+            >
               重新報名說明會
               <ArrowRight className="w-5 h-5" />
-            </EwebinarButton>
+            </a>
           </motion.div>
 
           <motion.div
