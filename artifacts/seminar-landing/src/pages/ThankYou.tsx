@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle, ArrowRight, Sparkles, Clock, CalendarCheck, Download, Loader2, MessageCircle } from "lucide-react";
+import { CheckCircle, ArrowRight, Clock, CalendarCheck, Download, Loader2, MessageCircle, ExternalLink } from "lucide-react";
 import { Footer } from "../components/Footer";
 
 interface AttendeeData {
@@ -124,11 +124,39 @@ export default function ThankYou() {
               transition={{ delay: 0.5 }}
               className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
             >
-              <Sparkles className="w-8 h-8 text-primary mx-auto mb-3" />
-              <h3 className="font-bold text-foreground mb-1">說明會限定</h3>
-              <p className="text-sm text-muted-foreground">參加者享 NT$5,980 獨家優惠價</p>
+              <ExternalLink className="w-8 h-8 text-primary mx-auto mb-3" />
+              <h3 className="font-bold text-foreground mb-1">進入說明會</h3>
+              <p className="text-sm text-muted-foreground">也可以直接點下方連結進入</p>
             </motion.div>
           </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.55 }}
+            className="bg-gradient-to-br from-blue-50 to-primary/5 rounded-2xl p-8 border border-primary/20 mb-10"
+          >
+            <h3 className="text-lg font-bold text-foreground mb-3">你的說明會連結</h3>
+            <div className="bg-white rounded-xl p-4 border border-border mb-4">
+              <a
+                href="https://ictaorg.ewebinar.com/webinar/23759"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:text-primary/80 break-all text-sm font-medium underline underline-offset-2"
+              >
+                https://ictaorg.ewebinar.com/webinar/23759
+              </a>
+            </div>
+            <a
+              href="https://ictaorg.ewebinar.com/webinar/23759"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+            >
+              立即進入說明會
+              <ArrowRight className="w-5 h-5" />
+            </a>
+          </motion.div>
 
           <motion.div
             initial={{ opacity: 0, y: 10 }}
