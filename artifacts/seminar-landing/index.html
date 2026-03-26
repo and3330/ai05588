@@ -8,15 +8,17 @@
     <meta name="keywords" content="AI課程,一人公司,無代碼建站,被動收入,AI自動化,線上課程,ANDY小安老師,Nocoding AI,AI賺錢,個人品牌,自動收款系統" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="ANDY 小安老師 — Nocoding AI 大學" />
-    <link rel="canonical" href="/" />
-    <meta property="og:url" content="/" />
     <script>
       (function(){
         var u = window.location.origin + '/';
-        var c = document.querySelector('link[rel="canonical"]');
-        if(c) c.href = u;
-        var o = document.querySelector('meta[property="og:url"]');
-        if(o) o.content = u;
+        var link = document.createElement('link');
+        link.rel = 'canonical';
+        link.href = u;
+        document.head.appendChild(link);
+        var meta = document.createElement('meta');
+        meta.setAttribute('property', 'og:url');
+        meta.content = u;
+        document.head.appendChild(meta);
       })();
     </script>
     <script type="application/ld+json">
