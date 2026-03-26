@@ -1,8 +1,58 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle, ArrowRight, Sparkles, Clock, CalendarCheck, Download } from "lucide-react";
+import { CheckCircle, ArrowRight, Sparkles, Clock, CalendarCheck, Download, Loader2 } from "lucide-react";
 import { Footer } from "../components/Footer";
 
+interface AttendeeData {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  [key: string]: unknown;
+}
+
+async function getAttendeeData(): Promise<AttendeeData | null> {
+  try {
+    const str = new URL(window.location.href).searchParams.get("data") || "";
+    if (!str) return null;
+    const cipherText = decodeURIComponent(window.atob(str));
+    const pwUtf8 = new TextEncoder().encode("ewebinar");
+    const pwHash = await crypto.subtle.digest("SHA-256", pwUtf8);
+    const ivStr = atob(cipherText).slice(0, 12);
+    const iv = new Uint8Array(Array.from(ivStr).map((ch) => ch.charCodeAt(0)));
+    const alg = { name: "AES-GCM" as const, iv };
+    const key = await crypto.subtle.importKey("raw", pwHash, alg, false, ["decrypt"]);
+    const ctStr = atob(cipherText).slice(12);
+    const ctUint8 = new Uint8Array(Array.from(ctStr).map((ch) => ch.charCodeAt(0)));
+    const plainBuffer = await crypto.subtle.decrypt(alg, key, ctUint8);
+    const decrypted = new TextDecoder().decode(plainBuffer);
+    return JSON.parse(decrypted);
+  } catch {
+    return null;
+  }
+}
+
 export default function ThankYou() {
+  const [attendee, setAttendee] = useState<AttendeeData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getAttendeeData()
+      .then((data) => setAttendee(data))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const displayName = attendee?.firstName
+    ? `${attendee.firstName}${attendee.lastName || ""}`
+    : null;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <div className="flex-1 flex items-center justify-center px-4 py-16">
@@ -22,10 +72,13 @@ export default function ThankYou() {
           </motion.div>
 
           <h1 className="text-4xl sm:text-5xl font-black text-foreground mb-4">
-            報名成功！🎉
+            {displayName ? `${displayName}，報名成功！🎉` : "報名成功！🎉"}
           </h1>
           <p className="text-xl text-muted-foreground mb-10">
             你已成功預約<span className="text-primary font-bold">「AI 一人公司」</span>線上說明會
+            {attendee?.email && (
+              <span className="block text-base mt-2">確認信已寄到 <span className="font-medium text-foreground">{attendee.email}</span></span>
+            )}
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
