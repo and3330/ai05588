@@ -10,7 +10,7 @@ const EWEBINAR_CONFIG = {
   url: "https://noncodingai.com/",
   shortUrl: "https://ictaorg.ewebinar.com/webinar/23759",
   sessions: [],
-  formType: "LatestForm",
+  formType: "FastRendering",
   ewebinar: {
     title: "AI%20%E4%B8%80%E4%BA%BA%E5%85%AC%E5%8F%B8%EF%BD%9C%E6%89%93%E9%80%A0%E4%BD%A0%E7%9A%84%E8%87%AA%E5%8B%95%E8%B3%BA%E9%8C%A2%E7%B3%BB%E7%B5%B1",
     borderRadius: 0,
@@ -63,7 +63,7 @@ function loadWidgetScript() {
   if (fjs?.parentNode) fjs.parentNode.insertBefore(js, fjs);
 }
 
-let widgetCounter = 0;
+let counter = 0;
 
 interface EwebinarButtonProps {
   className?: string;
@@ -71,7 +71,7 @@ interface EwebinarButtonProps {
 }
 
 export function EwebinarButton({ className, children }: EwebinarButtonProps) {
-  const rootId = useRef(`ew_root_${++widgetCounter}`);
+  const rootId = useRef(`ew_${++counter}`);
   const initialized = useRef(false);
 
   useEffect(() => {
@@ -89,38 +89,41 @@ export function EwebinarButton({ className, children }: EwebinarButtonProps) {
 
   if (children) {
     return (
-      <div className={className} style={{ display: "inline-block" }}>
-        <div id={rootId.current} style={{ display: "none" }} />
+      <div className={className} style={{ position: "relative", display: "inline-block" }}>
+        {children}
         <div
-          style={{ cursor: "pointer" }}
-          onClick={() => {
-            const container = document.getElementById(rootId.current);
-            const btn = container?.querySelector("button, a, [role='button']") as HTMLElement | null;
-            if (btn) {
-              btn.click();
-            } else {
-              window.open("https://ictaorg.ewebinar.com/webinar/23759", "_blank");
-            }
+          id={rootId.current}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            opacity: 0,
+            cursor: "pointer",
+            zIndex: 10,
           }}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              const container = document.getElementById(rootId.current);
-              const btn = container?.querySelector("button, a, [role='button']") as HTMLElement | null;
-              if (btn) btn.click();
-            }
-          }}
-        >
-          {children}
-        </div>
+        />
       </div>
     );
   }
 
   return (
-    <div className={className}>
-      <div id={rootId.current} />
+    <div className={className} style={{ position: "relative", display: "inline-block" }}>
+      <span style={{ visibility: "hidden" }}>免費報名</span>
+      <div
+        id={rootId.current}
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      />
     </div>
   );
 }
