@@ -1,12 +1,10 @@
-import { Sparkles } from "lucide-react";
-
 export function Footer() {
   return (
     <footer className="bg-background py-12 border-t border-border">
       <div className="container mx-auto px-4">
         <div className="flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-primary" />
+            <img src="/logo-nobg.png" alt="Nocoding AI 大學" className="w-8 h-8 object-contain" />
             <span className="text-xl font-black tracking-tight text-foreground">Nocoding <span className="text-primary">AI</span> 大學</span>
           </div>
           

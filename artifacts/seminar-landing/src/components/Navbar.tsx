@@ -1,5 +1,4 @@
 import { motion } from "framer-motion";
-import { Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { EwebinarButton } from "./EwebinarButton";
 
@@ -24,9 +23,7 @@ export function Navbar() {
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-primary to-accent">
-            <Sparkles className="w-5 h-5 text-white" />
-          </div>
+          <img src="/logo-nobg.png" alt="Nocoding AI 大學" className="w-9 h-9 object-contain" />
           <span className="text-xl font-black tracking-tight">Nocoding <span className="text-primary">AI</span> 大學</span>
         </div>
         

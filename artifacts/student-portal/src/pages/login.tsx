@@ -8,7 +8,7 @@ import { z } from "zod";
 import { motion } from "framer-motion";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { BeautifulInput } from "@/components/ui/beautiful-input";
-import { Sparkles, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 // Matches LoginBody schema from API
 const loginSchema = z.object({
@@ -67,9 +67,7 @@ export default function Login() {
             transition={{ duration: 0.5 }}
           >
             <div className="flex items-center gap-3 mb-10">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-lg shadow-primary/30">
-                <Sparkles className="w-6 h-6 text-white" />
-              </div>
+              <img src="/logo-nobg.png" alt="Nocoding AI 大學" className="w-12 h-12 object-contain" />
               <span className="font-display font-bold text-2xl text-foreground">
                 Nocoding AI 大學
               </span>
