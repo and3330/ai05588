@@ -71,10 +71,17 @@ function loadWidgetScript() {
 
 let counter = 0;
 
+const HIDDEN_PATHS = ["/checkout"];
+
 export function EwebinarFixedBar() {
   const rootId = useRef(`ew_${++counter}`);
   const initialized = useRef(false);
   const [widgetFailed, setWidgetFailed] = useState(false);
+
+  const pathname = window.location.pathname.replace(/\/$/, "");
+  const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+  const localPath = base ? pathname.replace(base, "") || "/" : pathname || "/";
+  const hidden = HIDDEN_PATHS.some((p) => localPath === p || localPath.startsWith(p + "/"));
 
   useEffect(() => {
     if (initialized.current) return;
@@ -97,6 +104,8 @@ export function EwebinarFixedBar() {
 
     return () => clearTimeout(timeout);
   }, []);
+
+  if (hidden) return null;
 
   return (
     <>
