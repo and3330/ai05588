@@ -90,8 +90,11 @@ export async function sendWelcomeEmail(options: {
             <h3 style="color: #7c3aed; font-size: 16px; margin: 0 0 8px;">
               🎁 學員專屬推薦工具：Typeless Pro
             </h3>
-            <p style="color: #374151; font-size: 14px; line-height: 1.8; margin: 0 0 12px;">
+            <p style="color: #374151; font-size: 14px; line-height: 1.8; margin: 0 0 4px;">
               不管你是要用 AI 還是打字，都不用再手打了！Typeless 讓你用語音直接輸入，就算不會打字，一樣可以用 AI 加系統，效率翻倍。
+            </p>
+            <p style="color: #7c3aed; font-size: 15px; font-weight: bold; margin: 0 0 12px;">
+              想用但不會打字，也想學 AI 嗎？就下載它吧！
             </p>
             <a href="https://www.typeless.com/?via=anting" style="display: inline-block; background: #7c3aed; color: white; text-decoration: none; padding: 10px 24px; border-radius: 8px; font-weight: bold; font-size: 14px;">
               免費下載 Typeless Pro →

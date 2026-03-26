@@ -127,8 +127,11 @@ export default function ThankYou() {
               <Download className="w-5 h-5 text-primary" />
               <h3 className="text-lg font-bold text-foreground">等待說明會的期間，先裝好這個工具！</h3>
             </div>
-            <p className="text-muted-foreground mb-4">
+            <p className="text-muted-foreground mb-2">
               <span className="font-bold text-foreground">Typeless Pro</span> — 不用打字，用語音直接輸入。不管你要用 AI 還是日常打字，都不用再手打了。就算不會打字，一樣可以用 AI 加系統！
+            </p>
+            <p className="text-primary font-bold mb-4">
+              想用但不會打字，也想學 AI 嗎？就下載它吧！
             </p>
             <a
               href="https://www.typeless.com/?via=anting"

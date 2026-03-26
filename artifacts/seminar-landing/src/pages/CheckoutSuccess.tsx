@@ -132,14 +132,17 @@ export default function CheckoutSuccess() {
               <Download className="w-5 h-5 text-primary" />
               <h3 className="text-lg font-bold text-foreground">推薦你先裝好這個工具！</h3>
             </div>
-            <p className="text-muted-foreground mb-4">
+            <p className="text-muted-foreground mb-2">
               <span className="font-bold text-foreground">Typeless Pro</span> — 不用打字，用語音直接輸入。不管你要用 AI 還是日常打字，都不用再手打了。
+            </p>
+            <p className="text-primary font-bold mb-4">
+              想用但不會打字，也想學 AI 嗎？就下載它吧！
             </p>
             <a
               href="https://www.typeless.com/?via=anting"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white border border-primary/30 text-primary font-bold hover:bg-primary/5 transition-all"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
             >
               免費下載 Typeless Pro
               <ArrowRight className="w-4 h-4" />

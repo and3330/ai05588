@@ -15,6 +15,7 @@ import { PricingSection } from "../components/PricingSection";
 import { GuaranteeSection } from "../components/GuaranteeSection";
 import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
+import { TypelessProSection } from "../components/TypelessProSection";
 import { LineCtaSection } from "../components/LineCtaSection";
 import { Footer } from "../components/Footer";
 
@@ -39,6 +40,7 @@ export default function Home() {
         <GuaranteeSection />
         <RegisterSection />
         <FAQSection />
+        <TypelessProSection />
         <LineCtaSection />
       </main>
       <Footer />
