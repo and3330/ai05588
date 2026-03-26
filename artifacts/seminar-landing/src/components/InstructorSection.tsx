@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Award, Star, Terminal, DollarSign, Rocket, Users } from "lucide-react";
+import { Award, Star, Terminal, DollarSign, Rocket, Users, Instagram } from "lucide-react";
 
 const proofPoints = [
   {
@@ -64,7 +64,18 @@ export function InstructorSection() {
             >
               <div className="inline-block px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-sm font-semibold mb-4">你的 AI 教練</div>
               <h2 className="text-3xl md:text-5xl font-black text-foreground mb-1">ANDY 小安老師</h2>
-              <p className="text-lg text-muted-foreground mb-4">Andy Cheng</p>
+              <div className="flex items-center gap-3 mb-4">
+                <p className="text-lg text-muted-foreground">Andy Cheng</p>
+                <a
+                  href="https://www.instagram.com/andy.talking"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white text-sm font-medium hover:opacity-90 transition-opacity"
+                >
+                  <Instagram className="w-4 h-4" />
+                  <span>Instagram</span>
+                </a>
+              </div>
 
               <div className="relative p-5 rounded-2xl bg-gradient-to-r from-primary/5 to-accent/5 border border-primary/20 mb-8">
                 <p className="text-lg text-foreground font-bold leading-relaxed">
