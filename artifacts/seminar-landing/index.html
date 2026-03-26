@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>Nocoding AI 大學｜AI 一人公司 打造你的自動賺錢系統｜ANDY 小安老師</title>
-    <meta name="description" content="不寫程式，用 AI 建立你的收入機器。17 堂課帶你從零開始打造個人品牌官網、自動收款、AI 客服、廣告投放，建立真正的被動收入系統。ANDY 小安老師手把手教學。" />
-    <meta name="keywords" content="AI課程,一人公司,無代碼建站,被動收入,AI自動化,線上課程,ANDY小安老師,Nocoding AI,AI賺錢,個人品牌,自動收款系統" />
+    <title>AI 一人公司｜不寫程式，打造你的自動賺錢系統 — Nocoding AI 大學</title>
+    <meta name="description" content="免費說明會報名中！不寫程式，用 AI 90 分鐘學會打造形象網站、自動收款、LINE Bot、AI 客服、Email 行銷。17 堂課從零建立被動收入系統。ANDY 小安老師手把手帶你實作。" />
+    <meta name="keywords" content="AI課程,AI一人公司,無代碼建站,被動收入,AI自動化,線上課程,ANDY小安老師,Nocoding AI,AI賺錢,個人品牌,自動收款系統,LINE Bot,AI客服,免費說明會" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="ANDY 小安老師 — Nocoding AI 大學" />
     <script>
@@ -19,43 +19,64 @@
         meta.setAttribute('property', 'og:url');
         meta.content = u;
         document.head.appendChild(meta);
+        document.querySelectorAll('meta[property="og:image"],meta[name="twitter:image"]').forEach(function(m){
+          var src = m.getAttribute('content');
+          if(src && src.startsWith('/')) m.setAttribute('content', window.location.origin + src);
+        });
       })();
     </script>
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "Course",
-      "name": "AI一人公司｜打造你的自動賺錢系統",
-      "description": "不寫程式，用 AI 建立你的收入機器。17 堂課帶你從零開始打造個人品牌官網、自動收款、AI 客服、廣告投放，建立真正的被動收入系統。",
+      "name": "AI 一人公司｜打造你的自動賺錢系統",
+      "description": "不寫程式，用 AI 建立你的收入機器。17 堂課帶你從零開始打造形象網站、自動收款、LINE Bot、AI 客服、Email 行銷，建立真正的被動收入系統。ANDY 小安老師手把手帶你實作。",
       "provider": {
         "@type": "Organization",
-        "name": "Nocoding AI 大學"
+        "name": "Nocoding AI 大學",
+        "url": "https://noncodingai.com"
       },
       "instructor": {
         "@type": "Person",
         "name": "ANDY 小安老師"
       },
       "inLanguage": "zh-TW",
-      "offers": {
-        "@type": "Offer",
-        "price": "5980",
-        "priceCurrency": "TWD",
-        "availability": "https://schema.org/InStock"
-      }
+      "numberOfCredits": "17",
+      "hasCourseInstance": {
+        "@type": "CourseInstance",
+        "courseMode": "online",
+        "name": "免費線上說明會"
+      },
+      "offers": [
+        {
+          "@type": "Offer",
+          "name": "說明會限定優惠",
+          "price": "5980",
+          "priceCurrency": "TWD",
+          "availability": "https://schema.org/InStock"
+        },
+        {
+          "@type": "Offer",
+          "name": "直接購買",
+          "price": "6980",
+          "priceCurrency": "TWD",
+          "availability": "https://schema.org/InStock"
+        }
+      ]
     }
     </script>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta property="og:title" content="Nocoding AI 大學｜AI 一人公司 打造你的自動賺錢系統" />
-    <meta property="og:description" content="不寫程式，用 AI 建立你的收入機器。17 堂課從零打造個人品牌官網、自動收款、AI 客服，建立被動收入系統。ANDY 小安老師手把手教學。" />
+    <meta property="og:title" content="AI 一人公司｜不寫程式，打造你的自動賺錢系統" />
+    <meta property="og:description" content="免費說明會報名中！用 AI 90 分鐘學會打造形象網站、自動收款、LINE Bot、AI 客服。17 堂課從零建立被動收入系統。ANDY 小安老師手把手帶你實作。" />
     <meta property="og:image" content="/og-image.jpg" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="zh_TW" />
     <meta property="og:site_name" content="Nocoding AI 大學" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Nocoding AI 大學｜AI 一人公司 打造你的自動賺錢系統" />
-    <meta name="twitter:description" content="不寫程式，用 AI 建立你的收入機器。17 堂課從零打造被動收入系統。ANDY 小安老師手把手教學。" />
+    <meta name="twitter:title" content="AI 一人公司｜不寫程式，打造你的自動賺錢系統" />
+    <meta name="twitter:description" content="免費說明會報名中！17 堂課從零建立被動收入系統。ANDY 小安老師手把手帶你實作。" />
     <meta name="twitter:image" content="/og-image.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
