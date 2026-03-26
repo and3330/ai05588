@@ -110,6 +110,7 @@ export interface LessonSummary {
   summary: string;
   duration: string;
   unlocked: boolean;
+  completed: boolean;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
 }
@@ -140,6 +141,7 @@ export interface LessonDetail {
   summary: string;
   duration: string;
   unlocked: boolean;
+  completed: boolean;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
   contents: LessonContentItem[];

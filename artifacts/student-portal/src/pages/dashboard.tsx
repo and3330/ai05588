@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { PlayCircle, Clock, ArrowRight, Lock, BookOpen, Loader2, Coins, Sparkles } from "lucide-react";
+import { PlayCircle, Clock, ArrowRight, Lock, BookOpen, Loader2, Coins, Sparkles, CheckCircle2 } from "lucide-react";
 import { useGetMe, useGetLessons } from "@workspace/api-client-react";
 
 const containerVariants = {
@@ -24,6 +24,7 @@ export default function Dashboard() {
   const { data: user } = useGetMe();
   const { data: lessons, isLoading } = useGetLessons();
 
+  const completedCount = lessons?.filter((l) => l.completed).length ?? 0;
   const unlockedCount = lessons?.filter((l) => l.unlocked).length ?? 0;
   const totalCount = lessons?.length ?? 12;
   const credits = user?.credits ?? 0;
@@ -92,7 +93,7 @@ export default function Dashboard() {
             課程總覽
           </h2>
           <span className="px-4 py-1.5 rounded-full bg-primary/10 text-primary font-medium text-sm">
-            已開放 {unlockedCount}/{totalCount} 堂
+            已完成 {completedCount}/{totalCount} 堂
           </span>
         </div>
 
@@ -134,18 +135,25 @@ function LessonCard({
     summary: string;
     duration: string;
     unlocked: boolean;
+    completed: boolean;
   };
 }) {
   return (
     <div
-      className={`group h-full bg-card rounded-[1.5rem] p-6 shadow-lg shadow-black/[0.03] border border-border/50 transition-all duration-300 relative overflow-hidden flex flex-col ${
-        lesson.unlocked
-          ? "hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 cursor-pointer"
-          : "opacity-70"
+      className={`group h-full bg-card rounded-[1.5rem] p-6 shadow-lg shadow-black/[0.03] border transition-all duration-300 relative overflow-hidden flex flex-col ${
+        lesson.completed
+          ? "border-green-500/30 hover:shadow-xl hover:border-green-500/50 hover:-translate-y-1 cursor-pointer"
+          : lesson.unlocked
+            ? "border-border/50 hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 cursor-pointer"
+            : "border-border/50 opacity-70"
       }`}
     >
       <div className="absolute top-6 right-6">
-        {lesson.unlocked ? (
+        {lesson.completed ? (
+          <div className="w-8 h-8 rounded-full bg-green-500/15 flex items-center justify-center text-green-600">
+            <CheckCircle2 className="w-4 h-4" />
+          </div>
+        ) : lesson.unlocked ? (
           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
             <PlayCircle className="w-4 h-4" />
           </div>
@@ -157,7 +165,11 @@ function LessonCard({
       </div>
 
       <div className="mb-4">
-        <span className="inline-block px-3 py-1 bg-secondary/10 text-secondary text-xs font-bold rounded-lg mb-3">
+        <span className={`inline-block px-3 py-1 text-xs font-bold rounded-lg mb-3 ${
+          lesson.completed
+            ? "bg-green-500/10 text-green-600"
+            : "bg-secondary/10 text-secondary"
+        }`}>
           第 {lesson.lessonNumber} 堂
         </span>
         <h3 className="text-xl font-bold font-display text-foreground pr-10">
@@ -175,14 +187,19 @@ function LessonCard({
           {lesson.duration}
         </div>
 
-        {lesson.unlocked ? (
+        {lesson.completed ? (
+          <span className="text-green-600 font-bold text-sm flex items-center">
+            已完成
+            <ArrowRight className="w-4 h-4 ml-1" />
+          </span>
+        ) : lesson.unlocked ? (
           <span className="text-primary font-bold text-sm flex items-center group/btn hover:text-secondary transition-colors">
             開始學習
             <ArrowRight className="w-4 h-4 ml-1 transform group-hover:translate-x-1 transition-transform" />
           </span>
         ) : (
           <span className="text-sm font-medium text-muted-foreground">
-            即將開放
+            完成上一堂解鎖
           </span>
         )}
       </div>

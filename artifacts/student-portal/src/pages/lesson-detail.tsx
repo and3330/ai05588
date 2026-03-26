@@ -24,7 +24,13 @@ import {
   X,
   Presentation,
 } from "lucide-react";
-import { useGetLessonBySlug } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetLessonBySlug,
+  useCompleteLesson,
+  getGetLessonsQueryKey,
+  getGetLessonBySlugQueryKey,
+} from "@workspace/api-client-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { VimeoPlayer } from "@/components/vimeo-player";
 import { SlideViewer } from "@/components/slide-viewer";
@@ -70,7 +76,18 @@ export default function LessonDetail() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug ?? "";
   const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
   const { data: lesson, isLoading, isError } = useGetLessonBySlug(slug);
+  const completeMutation = useCompleteLesson({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetLessonsQueryKey() });
+        queryClient.invalidateQueries({
+          queryKey: getGetLessonBySlugQueryKey(slug),
+        });
+      },
+    },
+  });
   const [lightboxImage, setLightboxImage] = React.useState<{ url: string; title: string } | null>(null);
 
   if (isLoading) {
@@ -352,6 +369,53 @@ export default function LessonDetail() {
         </div>
       )}
 
+      {!lesson.completed && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35 }}
+          className="bg-gradient-to-br from-green-500/5 to-emerald-500/5 rounded-[2rem] p-8 sm:p-10 border border-green-500/20"
+        >
+          <h2 className="text-2xl font-display font-bold text-foreground mb-3">
+            完成這堂課程
+          </h2>
+          <p className="text-muted-foreground mb-6 max-w-2xl">
+            看完課程影片與內容後，點擊下方按鈕標記完成，即可解鎖下一堂課程。
+          </p>
+          <BeautifulButton
+            variant="primary"
+            size="lg"
+            className="gap-2"
+            disabled={completeMutation.isPending}
+            onClick={() => completeMutation.mutate({ id: lesson.id })}
+          >
+            <CheckCircle2 className="w-5 h-5" />
+            {completeMutation.isPending ? "處理中..." : "我已完成這堂課"}
+          </BeautifulButton>
+        </motion.div>
+      )}
+
+      {lesson.completed && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35 }}
+          className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 rounded-[2rem] p-6 sm:p-8 border border-green-500/30 flex items-center gap-4"
+        >
+          <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-6 h-6 text-green-600" />
+          </div>
+          <div>
+            <h3 className="text-lg font-display font-bold text-foreground">
+              已完成此堂課程
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              下一堂課已解鎖，繼續前進吧！
+            </p>
+          </div>
+        </motion.div>
+      )}
+
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -359,11 +423,10 @@ export default function LessonDetail() {
         className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-[2rem] p-8 sm:p-10 border border-primary/10"
       >
         <h2 className="text-2xl font-display font-bold text-foreground mb-3">
-          準備好行動了嗎？
+          延伸學習
         </h2>
         <p className="text-muted-foreground mb-8 max-w-2xl">
-          完成這堂課的學習後，透過定位作業鞏固你的理解，或向 AI
-          助教提問來解答你的疑惑。
+          透過定位作業鞏固你的理解，或向 AI 助教提問來解答你的疑惑。
         </p>
         <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
           <BeautifulButton
