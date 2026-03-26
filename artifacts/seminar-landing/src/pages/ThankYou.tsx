@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle, ArrowRight, Sparkles, Clock, CalendarCheck, Download, Loader2 } from "lucide-react";
+import { CheckCircle, ArrowRight, Sparkles, Clock, CalendarCheck, Download, Loader2, MessageCircle } from "lucide-react";
 import { Footer } from "../components/Footer";
+import { EwebinarButton } from "../components/EwebinarButton";
 
 interface AttendeeData {
   firstName?: string;
@@ -137,6 +138,44 @@ export default function ThankYou() {
             >
               免費下載 Typeless Pro
               <ArrowRight className="w-4 h-4" />
+            </a>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.7 }}
+            className="bg-card rounded-2xl p-8 border border-border/50 shadow-sm mb-8"
+          >
+            <h3 className="text-lg font-bold text-foreground mb-2">
+              錯過說明會？再次報名
+            </h3>
+            <p className="text-muted-foreground mb-4">
+              如果錯過了時間，可以重新選擇一場適合的說明會場次
+            </p>
+            <EwebinarButton className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5">
+              重新報名說明會
+              <ArrowRight className="w-5 h-5" />
+            </EwebinarButton>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.8 }}
+            className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm mb-8"
+          >
+            <p className="text-muted-foreground mb-3">
+              還有問題嗎？可以直接問官方
+            </p>
+            <a
+              href="https://lin.ee/xTi1XBz"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#06C755] text-white font-bold hover:bg-[#05b34d] transition-all hover:-translate-y-0.5 shadow-md"
+            >
+              <MessageCircle className="w-5 h-5" />
+              加入 LINE 直接詢問官方
             </a>
           </motion.div>
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff } from "lucide-react";
+import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle } from "lucide-react";
 
 const features = [
   "17 堂完整影音課程",
@@ -254,8 +254,22 @@ export default function Checkout() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.5 }}
-          className="text-center mt-16"
+          className="text-center mt-16 space-y-6"
         >
+          <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm max-w-md mx-auto">
+            <p className="text-muted-foreground mb-3">
+              還有問題嗎？可以直接問官方
+            </p>
+            <a
+              href="https://lin.ee/xTi1XBz"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#06C755] text-white font-bold hover:bg-[#05b34d] transition-all hover:-translate-y-0.5 shadow-md"
+            >
+              <MessageCircle className="w-5 h-5" />
+              加入 LINE 直接詢問官方
+            </a>
+          </div>
           <p className="text-sm text-muted-foreground">
             Nocoding AI 大學 · ANDY 小安老師 · ICTA 國際兒童才藝協會
           </p>
