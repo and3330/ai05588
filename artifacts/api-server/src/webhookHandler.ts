@@ -122,6 +122,8 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       passwordHash = await bcrypt.hash(tempPassword, 10);
     }
 
+    const PURCHASE_BONUS_CREDITS = 500;
+
     const [newUser] = await db
       .insert(usersTable)
       .values({
@@ -129,13 +131,20 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         email: customerEmail,
         passwordHash,
         role: "student",
-        credits: 0,
+        credits: PURCHASE_BONUS_CREDITS,
       })
       .returning();
 
+    await db.insert(creditTransactionsTable).values({
+      userId: newUser.id,
+      amount: PURCHASE_BONUS_CREDITS,
+      type: "topup",
+      description: "購買課程贈送 500 點積分",
+    });
+
     userId = newUser.id;
     isNewUser = true;
-    console.log(`New user created for landing purchase: ${userId}, email: ${customerEmail}`);
+    console.log(`New user created for landing purchase: ${userId}, email: ${customerEmail}, credits: ${PURCHASE_BONUS_CREDITS}`);
   }
 
   const existingPurchase = await db
