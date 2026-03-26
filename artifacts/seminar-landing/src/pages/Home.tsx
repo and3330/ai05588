@@ -1,6 +1,7 @@
 import { Navbar } from "../components/Navbar";
 import { HeroSection } from "../components/HeroSection";
 import { TargetAudienceSection } from "../components/TargetAudienceSection";
+import { VimeoSection } from "../components/VimeoSection";
 import { MarketTruthSection } from "../components/MarketTruthSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
 import { InstructorSection } from "../components/InstructorSection";
@@ -23,6 +24,7 @@ export default function Home() {
       <main>
         <HeroSection />
         <TargetAudienceSection />
+        <VimeoSection />
         <MarketTruthSection />
         <CoursePreviewSection />
         <InstructorSection />
