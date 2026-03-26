@@ -1,4 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
+
+const EWEBINAR_URL = "https://ictaorg.ewebinar.com/webinar/23759";
 
 const EWEBINAR_CONFIG = {
   isReview: false,
@@ -8,7 +11,7 @@ const EWEBINAR_CONFIG = {
   type: "RegForm",
   source: "官網說明會",
   url: "https://noncodingai.com/",
-  shortUrl: "https://ictaorg.ewebinar.com/webinar/23759",
+  shortUrl: EWEBINAR_URL,
   sessions: [],
   formType: "FastRendering",
   ewebinar: {
@@ -65,14 +68,10 @@ function loadWidgetScript() {
 
 let counter = 0;
 
-interface EwebinarButtonProps {
-  className?: string;
-  children?: React.ReactNode;
-}
-
-export function EwebinarButton({ className, children }: EwebinarButtonProps) {
+export function EwebinarButton() {
   const rootId = useRef(`ew_${++counter}`);
   const initialized = useRef(false);
+  const [widgetLoaded, setWidgetLoaded] = useState(false);
 
   useEffect(() => {
     if (initialized.current) return;
@@ -85,11 +84,36 @@ export function EwebinarButton({ className, children }: EwebinarButtonProps) {
       ew("init", { ...EWEBINAR_CONFIG, root: rootId.current });
       if (typeof w.ewInit === "function") w.ewInit();
     }
+
+    const checkInterval = setInterval(() => {
+      const container = document.getElementById(rootId.current);
+      if (container && container.querySelector("form, .ewebinar__RegForm, input")) {
+        setWidgetLoaded(true);
+        clearInterval(checkInterval);
+      }
+    }, 500);
+
+    setTimeout(() => clearInterval(checkInterval), 8000);
+
+    return () => clearInterval(checkInterval);
   }, []);
 
   return (
-    <div className={className}>
+    <div>
       <div id={rootId.current} />
+      {!widgetLoaded && (
+        <div className="text-center">
+          <a
+            href={EWEBINAR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 hover:-translate-y-1"
+          >
+            立即免費報名說明會
+            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          </a>
+        </div>
+      )}
     </div>
   );
 }
