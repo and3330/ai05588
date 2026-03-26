@@ -56,15 +56,12 @@ function SeminarCard() {
         <span className="text-4xl font-black text-foreground">NT$ 0</span>
         <span className="text-sm text-muted-foreground ml-2">說明會免費</span>
       </div>
-      <div className="mb-2">
+      <div className="mb-6">
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/10 text-green-600 text-sm font-bold">
           <Gift className="w-3.5 h-3.5" />
           說明會限定價：NT$ 5,980
         </span>
       </div>
-      <p className="text-xs text-muted-foreground mb-6">
-        約 HK$1,460 ／ MYR 810 ／ SGD 245
-      </p>
 
       <ul className="space-y-3 mb-8">
         {[
