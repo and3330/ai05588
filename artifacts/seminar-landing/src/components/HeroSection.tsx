@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight, DollarSign, Sparkles, UserCheck } from "lucide-react";
+import { ArrowRight, Globe, Mail, Bot, BarChart3, CreditCard, MessageSquare, Sparkles } from "lucide-react";
 
 
 export function HeroSection() {
@@ -67,25 +67,31 @@ export function HeroSection() {
             </a>
           </div>
           
-          <div className="mt-20 grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-3xl mx-auto border-t border-border/50 pt-10">
-            {[
-              { icon: UserCheck, text: "一個人就是一間公司" },
-              { icon: DollarSign, text: "睡覺時系統幫你賺錢" },
-              { icon: Sparkles, text: "AI 自動化整套流程" }
-            ].map((feature, i) => (
-              <motion.div 
-                key={i} 
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 + (i * 0.1) }}
-                className="flex items-center justify-center gap-3 text-muted-foreground"
-              >
-                <div className="p-2 rounded-lg bg-card/50 border border-border">
-                  <feature.icon className="w-5 h-5 text-accent" />
-                </div>
-                <span className="font-medium">{feature.text}</span>
-              </motion.div>
-            ))}
+          <div className="mt-20 max-w-4xl mx-auto border-t border-border/50 pt-10">
+            <p className="text-center text-muted-foreground mb-6 text-sm font-medium tracking-wide">學完你將擁有的 AI 自動化系統</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
+              {[
+                { icon: Globe, text: "形象網站" },
+                { icon: Mail, text: "自動 Email" },
+                { icon: Bot, text: "LINE Bot" },
+                { icon: CreditCard, text: "自動收款" },
+                { icon: MessageSquare, text: "AI 客服" },
+                { icon: BarChart3, text: "數據分析" },
+              ].map((feature, i) => (
+                <motion.div 
+                  key={i} 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.5 + (i * 0.08) }}
+                  className="flex flex-col items-center gap-2 text-muted-foreground"
+                >
+                  <div className="p-3 rounded-xl bg-card/80 border border-border shadow-sm">
+                    <feature.icon className="w-5 h-5 text-accent" />
+                  </div>
+                  <span className="text-sm font-medium">{feature.text}</span>
+                </motion.div>
+              ))}
+            </div>
           </div>
         </motion.div>
       </div>
