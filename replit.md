@@ -207,13 +207,17 @@ React + Vite student learning portal for "Nocoding AI 大學".
 
 ### AI Tools (12 Generators)
 
-- **DB table**: ai_tool_results (id, user_id, tool_id, inputs JSONB, result text, created_at)
+- **DB tables**: ai_tool_results (id, user_id, tool_id, inputs JSONB, result text, created_at), ai_tool_overrides (tool_id PK, enabled, updated_at)
 - **Tool config**: `artifacts/api-server/src/ai-tools-config.ts` (server), `artifacts/student-portal/src/lib/ai-tools-config.ts` (client)
-- **API**: POST /api/ai-tools/generate (SSE streaming), GET /api/ai-tools/history, GET /api/ai-tools/history/:toolId
-- **Frontend pages**: /tools (overview grid), /tools/:toolId (form + generation + history)
-- **Sidebar**: "AI 工具" nav entry with Wand2 icon
+- **API**: POST /api/ai-tools/generate (SSE streaming, enforces lesson unlock + enabled check), GET /api/ai-tools/available (filtered by unlocked lessons + enabled state for students, all for admin), GET /api/ai-tools/history, GET /api/ai-tools/history/:toolId
+- **Admin API**: GET /api/admin/all-tools (all built-in + custom tools with enabled status), PUT /api/admin/all-tools/:toolId/toggle (enable/disable any tool), PUT /api/admin/all-tools/:toolId/lesson (change lesson for custom tools)
+- **Admin page**: /admin/all-tools — unified tool management center showing all tools with toggle switches
+- **Frontend pages**: /tools (overview grid, filtered by lesson access), /tools/:toolId (form + generation + history)
+- **Access control**: Students only see tools for unlocked lessons; admin sees all. Both listing and generation endpoints enforce this server-side.
+- **Sidebar**: "AI 工具" nav entry with Wand2 icon; admin gets "AI 工具中心" and "自訂工具編輯"
 - **Lesson link**: Each lesson detail page has "使用本課 AI 工具" button linking to its corresponding tool
-- **12 tools**: life-positioning (人生定位×變現定位), business-model-you (個人商業模式畫布), self-introduction (我的自我介紹), system-blueprint, content-generator, sales-flow, automation-flow, scaling-strategy, income-structure, brand-positioning, business-integration, life-blueprint
+- **12 built-in tools**: life-positioning (人生定位×變現定位), business-model-you (個人商業模式畫布), self-introduction (我的自我介紹), system-blueprint, content-generator, sales-flow, automation-flow, scaling-strategy, income-structure, brand-positioning, business-integration, life-blueprint
+- **Test accounts**: student1@test.com / test1234 (小明), student2@test.com / test1234 (小美)
 
 ### AI 助手共享池 (Shared AI Tools Pool)
 

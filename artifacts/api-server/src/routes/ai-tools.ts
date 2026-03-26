@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { ARK_TOOLS_MODEL, ARK_RESPONSES_URL } from "../lib/ark-client";
 import { db } from "@workspace/db";
-import { aiToolResultsTable, customAiToolsTable } from "@workspace/db/schema";
+import { aiToolResultsTable, customAiToolsTable, aiToolOverridesTable, lessonsTable, usersTable } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { GenerateAiToolBody } from "@workspace/api-zod";
 import { getToolById, type AiToolDef } from "../ai-tools-config";
@@ -9,9 +9,33 @@ import { reserveCredits, settleCredits, refundReservation, calculateCredits, typ
 
 const router: IRouter = Router();
 
-async function resolveToolById(toolId: string): Promise<AiToolDef | null> {
+async function resolveToolForUser(toolId: string, userId: number): Promise<AiToolDef | null> {
+  const [user] = await db
+    .select({ role: usersTable.role })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  const isAdmin = user?.role === "admin";
+
   const builtIn = getToolById(toolId);
-  if (builtIn) return builtIn;
+  if (builtIn) {
+    const [override] = await db
+      .select()
+      .from(aiToolOverridesTable)
+      .where(eq(aiToolOverridesTable.toolId, toolId))
+      .limit(1);
+
+    if (override && !override.enabled) return null;
+
+    if (!isAdmin) {
+      const lessons = await db.select().from(lessonsTable);
+      const unlockedNums = new Set(lessons.filter((l) => l.unlocked).map((l) => l.lessonNumber));
+      if (!unlockedNums.has(builtIn.lessonNumber)) return null;
+    }
+
+    return builtIn;
+  }
 
   const [custom] = await db
     .select()
@@ -20,6 +44,12 @@ async function resolveToolById(toolId: string): Promise<AiToolDef | null> {
     .limit(1);
 
   if (custom && custom.enabled) {
+    if (!isAdmin && custom.lessonNumber != null) {
+      const lessons = await db.select().from(lessonsTable);
+      const unlockedNums = new Set(lessons.filter((l) => l.unlocked).map((l) => l.lessonNumber));
+      if (!unlockedNums.has(custom.lessonNumber)) return null;
+    }
+
     return {
       id: custom.toolId,
       name: custom.name,
@@ -45,7 +75,7 @@ router.post("/ai-tools/generate", async (req, res) => {
     return;
   }
 
-  const tool = await resolveToolById(parsed.data.toolId);
+  const tool = await resolveToolForUser(parsed.data.toolId, req.session.userId);
   if (!tool) {
     res.status(400).json({ message: "找不到此工具" });
     return;
@@ -199,6 +229,22 @@ router.get("/ai-tools/available", async (req, res) => {
     return;
   }
   try {
+    const [user] = await db
+      .select({ role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, req.session.userId))
+      .limit(1);
+
+    const isAdmin = user?.role === "admin";
+
+    const lessons = await db.select().from(lessonsTable);
+    const unlockedLessonNumbers = new Set(
+      lessons.filter((l) => l.unlocked).map((l) => l.lessonNumber),
+    );
+
+    const overrides = await db.select().from(aiToolOverridesTable);
+    const overrideMap = new Map(overrides.map((o) => [o.toolId, o.enabled]));
+
     const customTools = await db
       .select()
       .from(customAiToolsTable)
@@ -206,8 +252,22 @@ router.get("/ai-tools/available", async (req, res) => {
       .orderBy(customAiToolsTable.sortOrder);
 
     const { AI_TOOLS } = await import("../ai-tools-config");
+
+    const builtInFiltered = AI_TOOLS.filter((t) => {
+      const enabledOverride = overrideMap.has(t.id) ? overrideMap.get(t.id)! : true;
+      if (!enabledOverride) return false;
+      if (isAdmin) return true;
+      return unlockedLessonNumbers.has(t.lessonNumber);
+    });
+
+    const customFiltered = customTools.filter((t) => {
+      if (isAdmin) return true;
+      if (t.lessonNumber == null) return true;
+      return unlockedLessonNumbers.has(t.lessonNumber);
+    });
+
     const allTools = [
-      ...AI_TOOLS.map((t) => ({
+      ...builtInFiltered.map((t) => ({
         id: t.id,
         name: t.name,
         description: t.description,
@@ -215,7 +275,7 @@ router.get("/ai-tools/available", async (req, res) => {
         fields: t.fields,
         isCustom: false,
       })),
-      ...customTools.map((t) => ({
+      ...customFiltered.map((t) => ({
         id: t.toolId,
         name: t.name,
         description: t.description,

@@ -59,7 +59,8 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           { href: "/admin/lessons", label: "課程管理", icon: ShieldCheck },
           { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
           { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
-          { href: "/admin/ai-tools", label: "AI 工具管理", icon: Wrench },
+          { href: "/admin/all-tools", label: "AI 工具中心", icon: Wrench },
+          { href: "/admin/ai-tools", label: "自訂工具編輯", icon: Wrench },
           { href: "/admin/shared-tools", label: "助手審核", icon: Sparkles },
         ]
       : []),

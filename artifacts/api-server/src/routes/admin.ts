@@ -1,7 +1,8 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable } from "@workspace/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
+import { AI_TOOLS } from "../ai-tools-config";
 
 const router: IRouter = Router();
 
@@ -739,6 +740,128 @@ router.get("/admin/users", requireAdmin, async (_req, res) => {
     res.json(users);
   } catch (err) {
     console.error("Admin get users error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/all-tools", requireAdmin, async (_req, res) => {
+  try {
+    const overrides = await db.select().from(aiToolOverridesTable);
+    const overrideMap = new Map(overrides.map((o) => [o.toolId, o.enabled]));
+
+    const customTools = await db
+      .select()
+      .from(customAiToolsTable)
+      .orderBy(asc(customAiToolsTable.sortOrder));
+
+    const builtInList = AI_TOOLS.map((t) => ({
+      toolId: t.id,
+      name: t.name,
+      description: t.description,
+      lessonNumber: t.lessonNumber,
+      enabled: overrideMap.has(t.id) ? overrideMap.get(t.id)! : true,
+      isBuiltIn: true,
+    }));
+
+    const customList = customTools.map((t) => ({
+      toolId: t.toolId,
+      name: t.name,
+      description: t.description,
+      lessonNumber: t.lessonNumber,
+      enabled: t.enabled,
+      isBuiltIn: false,
+    }));
+
+    res.json([...builtInList, ...customList]);
+  } catch (err) {
+    console.error("Admin get all tools error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/all-tools/:toolId/toggle", requireAdmin, async (req, res) => {
+  try {
+    const { toolId } = req.params;
+    const { enabled } = req.body;
+
+    if (typeof enabled !== "boolean") {
+      res.status(400).json({ message: "請提供 enabled 布林值" });
+      return;
+    }
+
+    const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
+
+    if (isBuiltIn) {
+      const [existing] = await db
+        .select()
+        .from(aiToolOverridesTable)
+        .where(eq(aiToolOverridesTable.toolId, toolId))
+        .limit(1);
+
+      if (existing) {
+        await db
+          .update(aiToolOverridesTable)
+          .set({ enabled, updatedAt: new Date() })
+          .where(eq(aiToolOverridesTable.toolId, toolId));
+      } else {
+        await db.insert(aiToolOverridesTable).values({ toolId, enabled });
+      }
+    } else {
+      const [custom] = await db
+        .select()
+        .from(customAiToolsTable)
+        .where(eq(customAiToolsTable.toolId, toolId))
+        .limit(1);
+
+      if (!custom) {
+        res.status(404).json({ message: "找不到此工具" });
+        return;
+      }
+
+      await db
+        .update(customAiToolsTable)
+        .set({ enabled, updatedAt: new Date() })
+        .where(eq(customAiToolsTable.toolId, toolId));
+    }
+
+    res.json({ toolId, enabled });
+  } catch (err) {
+    console.error("Admin toggle tool error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/all-tools/:toolId/lesson", requireAdmin, async (req, res) => {
+  try {
+    const { toolId } = req.params;
+    const { lessonNumber } = req.body;
+
+    const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
+
+    if (isBuiltIn) {
+      res.status(400).json({ message: "內建工具的課程對應已固定，無法修改" });
+      return;
+    }
+
+    const [custom] = await db
+      .select()
+      .from(customAiToolsTable)
+      .where(eq(customAiToolsTable.toolId, toolId))
+      .limit(1);
+
+    if (!custom) {
+      res.status(404).json({ message: "找不到此工具" });
+      return;
+    }
+
+    await db
+      .update(customAiToolsTable)
+      .set({ lessonNumber: lessonNumber || null, updatedAt: new Date() })
+      .where(eq(customAiToolsTable.toolId, toolId));
+
+    res.json({ toolId, lessonNumber });
+  } catch (err) {
+    console.error("Admin update tool lesson error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

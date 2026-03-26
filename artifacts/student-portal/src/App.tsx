@@ -13,6 +13,7 @@ import AdminLessonEdit from "./pages/admin/admin-lesson-edit";
 import AdminOrders from "./pages/admin/admin-orders";
 import AdminAssignments from "./pages/admin/admin-assignments";
 import AdminAiTools from "./pages/admin/admin-ai-tools";
+import AdminAllTools from "./pages/admin/admin-all-tools";
 import AdminSharedTools from "./pages/admin/admin-shared-tools";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
@@ -117,6 +118,9 @@ function Router() {
       </Route>
       <Route path="/admin/ai-tools">
         <ProtectedRoute component={AdminAiTools} />
+      </Route>
+      <Route path="/admin/all-tools">
+        <ProtectedRoute component={AdminAllTools} />
       </Route>
       <Route path="/admin/shared-tools">
         <ProtectedRoute component={AdminSharedTools} />
