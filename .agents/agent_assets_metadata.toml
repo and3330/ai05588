@@ -42,3 +42,9 @@ id = "8raG7YWaLdcWpm06SH2bY"
 uri = "file://exports/mobile-full-page.png"
 type = "image"
 title = "手機版完整長圖截圖 (iPhone 390px, 2x 高解析度)"
+
+[[outputs]]
+id = "8OLu868p2UOvDNxLRK8e9"
+uri = "file://docs/sales-script.md"
+type = "text"
+title = "AI 一人公司 銷講逐字腳本（90-120 分鐘）"
