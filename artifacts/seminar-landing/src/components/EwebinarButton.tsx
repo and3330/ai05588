@@ -1,8 +1,4 @@
-import { useEffect, useRef, useCallback } from "react";
-
-let scriptLoaded = false;
-let scriptLoading = false;
-const pendingCallbacks: Array<() => void> = [];
+import { useEffect, useCallback, useRef } from "react";
 
 const EWEBINAR_URL = "https://ictaorg.ewebinar.com/webinar/23759";
 
@@ -51,15 +47,13 @@ const EWEBINAR_CONFIG = {
   },
 };
 
-function loadEwebinarScript(callback: () => void) {
-  if (scriptLoaded) {
-    callback();
-    return;
-  }
+let widgetReady = false;
+let widgetRootId = "ew_widget_root";
+let scriptLoaded = false;
 
-  pendingCallbacks.push(callback);
-  if (scriptLoading) return;
-  scriptLoading = true;
+function initWidget() {
+  if (scriptLoaded) return;
+  scriptLoaded = true;
 
   const w = window as any;
   w.eWidget = "_ew";
@@ -67,80 +61,55 @@ function loadEwebinarScript(callback: () => void) {
     (w._ew.q = w._ew.q || []).push(args);
   };
 
+  let container = document.getElementById(widgetRootId);
+  if (!container) {
+    container = document.createElement("div");
+    container.id = widgetRootId;
+    container.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;";
+    document.body.appendChild(container);
+  }
+
   const js = document.createElement("script");
   js.src = "https://app.ewebinar.com/widget.js";
   js.async = true;
   js.onload = () => {
-    scriptLoaded = true;
-    pendingCallbacks.forEach((fn) => fn());
-    pendingCallbacks.length = 0;
-  };
-  js.onerror = () => {
-    pendingCallbacks.forEach((fn) => fn());
-    pendingCallbacks.length = 0;
+    try {
+      if (typeof w._ew === "function") {
+        w._ew("init", { ...EWEBINAR_CONFIG, root: widgetRootId, openInPopup: true });
+        if (typeof w.ewInit === "function") w.ewInit();
+      }
+    } catch (_) {}
+
+    setTimeout(() => {
+      const btn = document.querySelector(`#${widgetRootId} button, #${widgetRootId} [role="button"]`);
+      if (btn) {
+        widgetReady = true;
+      }
+    }, 2000);
   };
   document.head.appendChild(js);
 }
 
-function autoDismissCookieBanner() {
-  const dismiss = () => {
-    const selectors = [
-      '[class*="gdpr"] button',
-      '[class*="cookie"] button',
-      '[class*="consent"] button',
-      '[class*="banner"] button[class*="accept"]',
-      '[class*="banner"] button[class*="agree"]',
-      '[class*="Cookie"] button',
-      '.ewebinar-gdpr-banner button',
-      '[data-testid*="cookie"] button',
-      '[data-testid*="consent"] button',
-    ];
+function tryOpenPopup(): boolean {
+  const w = window as any;
 
-    for (const sel of selectors) {
-      document.querySelectorAll(sel).forEach((btn) => {
-        (btn as HTMLElement).click();
-      });
+  if (widgetReady) {
+    const btn = document.querySelector(`#${widgetRootId} button, #${widgetRootId} [role="button"]`) as HTMLElement | null;
+    if (btn) {
+      btn.click();
+      return true;
     }
+  }
 
-    document.querySelectorAll('[class*="gdpr"], [class*="cookie-banner"], [class*="cookie-consent"], .ewebinar-gdpr-banner').forEach((el) => {
-      (el as HTMLElement).style.display = "none";
-    });
-  };
+  if (w.eWebinarRegistration && typeof w.eWebinarRegistration.open === "function") {
+    try { w.eWebinarRegistration.open(); return true; } catch (_) {}
+  }
 
-  dismiss();
-  setTimeout(dismiss, 1000);
-  setTimeout(dismiss, 3000);
-  setTimeout(dismiss, 5000);
+  if (typeof w._ew === "function" && w._ew.q === undefined) {
+    try { w._ew("openPopup"); return true; } catch (_) {}
+  }
 
-  const observer = new MutationObserver(() => { dismiss(); });
-  observer.observe(document.body, { childList: true, subtree: true });
-  setTimeout(() => observer.disconnect(), 10000);
-}
-
-let hiddenWidgetId: string | null = null;
-
-function ensureHiddenWidget() {
-  if (hiddenWidgetId) return hiddenWidgetId;
-
-  hiddenWidgetId = "ew_hidden_root";
-  const container = document.createElement("div");
-  container.id = hiddenWidgetId;
-  container.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:0;height:0;overflow:hidden;pointer-events:none;";
-  document.body.appendChild(container);
-
-  loadEwebinarScript(() => {
-    const w = window as any;
-    if (typeof w._ew === "function") {
-      try {
-        w._ew("init", { ...EWEBINAR_CONFIG, root: hiddenWidgetId, openInPopup: true });
-        if (typeof w.ewInit === "function") w.ewInit();
-      } catch (_) {}
-    }
-  });
-
-  autoDismissCookieBanner();
-
-  return hiddenWidgetId;
+  return false;
 }
 
 interface EwebinarButtonProps {
@@ -154,27 +123,14 @@ export function EwebinarButton({ className, children }: EwebinarButtonProps) {
   useEffect(() => {
     if (!initialized.current) {
       initialized.current = true;
-      ensureHiddenWidget();
+      initWidget();
     }
   }, []);
 
   const handleClick = useCallback(() => {
-    const w = window as any;
-
-    const hiddenBtn = document.querySelector(`#${hiddenWidgetId} button, #${hiddenWidgetId} [role="button"]`);
-    if (hiddenBtn) {
-      (hiddenBtn as HTMLElement).click();
-      return;
+    if (!tryOpenPopup()) {
+      window.open(EWEBINAR_URL, "_blank", "noopener,noreferrer");
     }
-
-    if (typeof w._ew === "function") {
-      try {
-        w._ew("openPopup");
-      } catch (_) {}
-      return;
-    }
-
-    window.open(EWEBINAR_URL, "_blank", "noopener,noreferrer");
   }, []);
 
   if (children) {
@@ -193,11 +149,7 @@ export function EwebinarButton({ className, children }: EwebinarButtonProps) {
   }
 
   return (
-    <button
-      className={className}
-      onClick={handleClick}
-      style={{ cursor: "pointer" }}
-    >
+    <button className={className} onClick={handleClick} style={{ cursor: "pointer" }}>
       免費報名
     </button>
   );
