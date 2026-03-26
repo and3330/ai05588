@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { Check, ArrowRight, Crown, Zap, Gift, Loader2, Eye, EyeOff } from "lucide-react";
-import { EwebinarButton } from "./EwebinarButton";
+
 import { useState } from "react";
 
 export function PricingSection() {
@@ -80,12 +80,13 @@ function SeminarCard() {
         ))}
       </ul>
 
-      <EwebinarButton className="w-full">
-        <span className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-card border-2 border-blue-500/50 text-foreground hover:bg-blue-500/10">
-          先免費聽說明會
-          <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-        </span>
-      </EwebinarButton>
+      <a
+        href="#register"
+        className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-card border-2 border-blue-500/50 text-foreground hover:bg-blue-500/10"
+      >
+        先免費聽說明會
+        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+      </a>
     </motion.div>
   );
 }

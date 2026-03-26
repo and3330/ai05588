@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { ArrowRight, DollarSign, Sparkles, UserCheck } from "lucide-react";
-import { EwebinarButton } from "./EwebinarButton";
+
 
 export function HeroSection() {
   return (
@@ -52,12 +52,13 @@ export function HeroSection() {
           </p>
           
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <EwebinarButton className="w-full sm:w-auto">
-              <span className="group relative px-8 py-4 w-full sm:w-auto rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-[0_0_40px_-10px_rgba(139,92,246,0.6)] hover:shadow-[0_0_60px_-15px_rgba(139,92,246,0.8)] transition-all duration-300 hover:-translate-y-1 overflow-hidden inline-flex items-center justify-center gap-2 cursor-pointer">
-                免費領取你的賺錢藍圖
-                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </span>
-            </EwebinarButton>
+            <a
+              href="#register"
+              className="group w-full sm:w-auto px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-[0_0_40px_-10px_rgba(139,92,246,0.6)] hover:shadow-[0_0_60px_-15px_rgba(139,92,246,0.8)] transition-all duration-300 hover:-translate-y-1 overflow-hidden inline-flex items-center justify-center gap-2"
+            >
+              免費領取你的賺錢藍圖
+              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+            </a>
             <a 
               href="#preview"
               className="px-8 py-4 w-full sm:w-auto rounded-xl font-medium text-foreground bg-card border border-border hover:bg-muted transition-colors duration-200 inline-flex items-center justify-center"

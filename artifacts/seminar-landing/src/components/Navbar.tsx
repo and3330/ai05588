@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { EwebinarButton } from "./EwebinarButton";
+
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -33,11 +33,12 @@ export function Navbar() {
           <a href="#testimonials" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員見證</a>
         </nav>
 
-        <EwebinarButton>
-          <span className="px-5 py-2.5 rounded-full font-semibold text-sm bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer inline-block">
-            免費報名
-          </span>
-        </EwebinarButton>
+        <a
+          href="#register"
+          className="px-5 py-2.5 rounded-full font-semibold text-sm bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer inline-block"
+        >
+          免費報名
+        </a>
       </div>
     </motion.header>
   );

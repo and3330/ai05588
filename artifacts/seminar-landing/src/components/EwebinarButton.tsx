@@ -5,7 +5,7 @@ const EWEBINAR_CONFIG = {
   mode: "public",
   openInPopup: false,
   for: "Registration",
-  type: "Button",
+  type: "RegForm",
   source: "官網說明會",
   url: "https://noncodingai.com/",
   shortUrl: "https://ictaorg.ewebinar.com/webinar/23759",
@@ -87,43 +87,9 @@ export function EwebinarButton({ className, children }: EwebinarButtonProps) {
     }
   }, []);
 
-  if (children) {
-    return (
-      <div className={className} style={{ position: "relative", display: "inline-block" }}>
-        {children}
-        <div
-          id={rootId.current}
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: "100%",
-            opacity: 0,
-            cursor: "pointer",
-            zIndex: 10,
-          }}
-        />
-      </div>
-    );
-  }
-
   return (
-    <div className={className} style={{ position: "relative", display: "inline-block" }}>
-      <span style={{ visibility: "hidden" }}>免費報名</span>
-      <div
-        id={rootId.current}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      />
+    <div className={className}>
+      <div id={rootId.current} />
     </div>
   );
 }
