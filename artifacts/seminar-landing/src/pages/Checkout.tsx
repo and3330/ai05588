@@ -1,0 +1,237 @@
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift } from "lucide-react";
+
+const features = [
+  "17 堂完整影音課程",
+  "AI 自動賺錢系統全套建置",
+  "所有專業網站模板包",
+  "AI 自動化模板教學",
+  "底層 API 商用套件",
+  "完整課程講義",
+  "專屬學員社群終身存取",
+  "ANDY 老師 1V1 親自解答",
+  "課程持續更新",
+  "專屬會員平台",
+  "學不會免費重修保證",
+];
+
+const highlights = [
+  { icon: BookOpen, text: "17 堂課 · 4 大階段", sub: "從定位到自動賺錢" },
+  { icon: Cpu, text: "AI 全自動系統", sub: "建站、收款、客服、流量" },
+  { icon: Users, text: "共享平台流量", sub: "一上架就有曝光" },
+  { icon: Headphones, text: "老師親自解答", sub: "1V1 專屬顧問服務" },
+];
+
+export default function Checkout() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const apiBase = "/api";
+
+  async function handlePurchase(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    if (!name.trim() || !email.trim()) {
+      setError("請填寫姓名和 Email");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), plan: "seminar" }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立付款連結失敗");
+        return;
+      }
+
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch {
+      setError("網路錯誤，請稍後再試");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-background relative overflow-hidden">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-primary/8 rounded-full blur-[150px] pointer-events-none" />
+      <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-accent/8 rounded-full blur-[120px] pointer-events-none" />
+
+      <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="text-center mb-12"
+        >
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary mb-6">
+            <Crown className="w-4 h-4" />
+            <span className="text-sm font-bold tracking-wide">說明會限定優惠</span>
+          </div>
+          <h1 className="text-3xl md:text-5xl font-black text-foreground mb-4 leading-tight">
+            AI 一人公司<br className="hidden md:block" />
+            <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">打造你的自動賺錢系統</span>
+          </h1>
+          <p className="text-lg text-muted-foreground max-w-xl mx-auto">
+            不寫程式，用 AI 建立你的收入機器。17 堂課帶你完成完整佈局。
+          </p>
+        </motion.div>
+
+        <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6, delay: 0.2 }}
+            className="space-y-6"
+          >
+            <div className="grid grid-cols-2 gap-4">
+              {highlights.map((h, i) => (
+                <div key={i} className="p-4 rounded-xl bg-card border border-border">
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center mb-3">
+                    <h.icon className="w-5 h-5 text-primary" />
+                  </div>
+                  <h3 className="text-sm font-bold text-foreground mb-0.5">{h.text}</h3>
+                  <p className="text-xs text-muted-foreground">{h.sub}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-card border border-border rounded-2xl p-6">
+              <h3 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
+                <Gift className="w-5 h-5 text-accent" />
+                報名即享全部內容
+              </h3>
+              <ul className="space-y-2.5">
+                {features.map((feature, fi) => (
+                  <li key={fi} className="flex items-start gap-3">
+                    <div className="w-5 h-5 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0 mt-0.5">
+                      <Check className="w-3 h-3 text-white" />
+                    </div>
+                    <span className="text-sm text-foreground">{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="flex items-center gap-3 px-5 py-4 rounded-xl bg-gradient-to-r from-primary/5 to-accent/5 border border-primary/20">
+              <ShieldCheck className="w-6 h-6 text-primary shrink-0" />
+              <div>
+                <p className="text-sm font-bold text-foreground">學不會？免費重來！</p>
+                <p className="text-xs text-muted-foreground">認真學完仍做不出來，免費重修直到學會</p>
+              </div>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, x: 30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6, delay: 0.3 }}
+          >
+            <div className="sticky top-8 rounded-2xl border-2 border-primary/40 bg-card p-8 shadow-xl shadow-primary/5 ring-1 ring-primary/10">
+              <div className="text-center mb-6">
+                <div className="flex items-center justify-center gap-1 mb-3">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                  ))}
+                </div>
+                <div className="mb-2">
+                  <span className="text-sm text-muted-foreground line-through mr-2">NT$ 15,800</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$9,820</span>
+                </div>
+                <div className="mb-1">
+                  <span className="text-5xl font-black text-foreground">NT$ 5,980</span>
+                </div>
+                <p className="text-sm text-muted-foreground">說明會限定優惠價</p>
+              </div>
+
+              <div className="w-full h-px bg-border my-6" />
+
+              <form onSubmit={handlePurchase} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">你的姓名</label>
+                  <input
+                    type="text"
+                    placeholder="例：王小明"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">你的 Email</label>
+                  <input
+                    type="email"
+                    placeholder="例：you@email.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                    required
+                  />
+                </div>
+
+                {error && (
+                  <p className="text-red-500 text-sm text-center">{error}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 text-lg"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      處理中...
+                    </>
+                  ) : (
+                    <>
+                      立即報名，馬上開始
+                      <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <p className="text-center text-xs text-muted-foreground mt-4">
+                付款後系統自動建立帳號，登入資訊會寄到你的 Email
+              </p>
+
+              <div className="mt-6 flex items-center justify-center gap-4 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5" /> 安全加密付款
+                </span>
+                <span className="flex items-center gap-1">
+                  <RefreshCw className="w-3.5 h-3.5" /> 課程終身更新
+                </span>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.5 }}
+          className="text-center mt-16"
+        >
+          <p className="text-sm text-muted-foreground">
+            Nocoding AI 大學 · ANDY 小安老師 · ICTA 國際兒童才藝協會
+          </p>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
