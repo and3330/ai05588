@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { ARK_TOOLS_MODEL, ARK_RESPONSES_URL } from "../lib/ark-client";
+import { getArkChatClient, ARK_CHAT_MODEL } from "../lib/ark-client";
 import { db } from "@workspace/db";
 import { aiToolResultsTable, customAiToolsTable, aiToolOverridesTable, lessonsTable, usersTable } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
@@ -102,89 +102,43 @@ router.post("/ai-tools/generate", async (req, res) => {
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
+    res.flushHeaders();
 
     let fullResponse = "";
-    const usageRef: { value: TokenUsage | null } = { value: null };
+    let tokenUsage: TokenUsage | null = null;
 
-    const arkResponse = await fetch(ARK_RESPONSES_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${arkApiKey}`,
-      },
-      body: JSON.stringify({
-        model: ARK_TOOLS_MODEL,
-        stream: true,
-        input: [
-          {
-            role: "system",
-            content: [{ type: "input_text", text: tool.systemPrompt }],
-          },
-          {
-            role: "user",
-            content: [{ type: "input_text", text: userMessage }],
-          },
+    try {
+      const stream = await getArkChatClient().chat.completions.create({
+        model: ARK_CHAT_MODEL,
+        max_completion_tokens: 8192,
+        messages: [
+          { role: "system", content: tool.systemPrompt },
+          { role: "user", content: userMessage },
         ],
-      }),
-    });
+        stream: true,
+        stream_options: { include_usage: true },
+      });
 
-    if (!arkResponse.ok) {
-      const errText = await arkResponse.text();
-      console.error("ARK Responses API error:", arkResponse.status, errText);
-      await refundReservation(req.session.userId);
-      res.status(500).json({ message: "AI 生成失敗，請稍後再試" });
-      return;
-    }
-
-    const reader = arkResponse.body?.getReader();
-    if (!reader) {
-      await refundReservation(req.session.userId);
-      res.status(500).json({ message: "AI 生成失敗" });
-      return;
-    }
-
-    function processLine(line: string) {
-      if (!line.startsWith("data: ")) return;
-      const data = line.slice(6).trim();
-      if (data === "[DONE]") return;
-
-      try {
-        const parsed2 = JSON.parse(data);
-        if (parsed2.type === "response.output_text.delta" && parsed2.delta) {
-          fullResponse += parsed2.delta;
-          res.write(`data: ${JSON.stringify({ content: parsed2.delta })}\n\n`);
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content;
+        if (content) {
+          fullResponse += content;
+          res.write(`data: ${JSON.stringify({ content })}\n\n`);
         }
-        if (parsed2.type === "response.completed" && parsed2.response?.usage) {
-          const u = parsed2.response.usage;
-          usageRef.value = {
-            promptTokens: u.input_tokens ?? u.prompt_tokens ?? 0,
-            completionTokens: u.output_tokens ?? u.completion_tokens ?? 0,
-            totalTokens: (u.input_tokens ?? u.prompt_tokens ?? 0) + (u.output_tokens ?? u.completion_tokens ?? 0),
+        if (chunk.usage) {
+          tokenUsage = {
+            promptTokens: chunk.usage.prompt_tokens ?? 0,
+            completionTokens: chunk.usage.completion_tokens ?? 0,
+            totalTokens: chunk.usage.total_tokens ?? 0,
           };
         }
-      } catch {
-        // skip unparseable lines
       }
-    }
-
-    const decoder = new TextDecoder();
-    let buffer = "";
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-
-      for (const line of lines) {
-        processLine(line);
-      }
-    }
-
-    if (buffer.trim()) {
-      processLine(buffer.trim());
+    } catch (streamErr) {
+      console.error("AI tool stream error:", streamErr);
+      await refundReservation(req.session.userId);
+      res.write(`data: ${JSON.stringify({ error: "AI 生成失敗，請稍後再試" })}\n\n`);
+      res.end();
+      return;
     }
 
     const [saved] = await db
@@ -198,16 +152,15 @@ router.post("/ai-tools/generate", async (req, res) => {
       .returning();
 
     let creditsUsed = 1;
-    const tokenUsage = usageRef.value;
     if (tokenUsage) {
       creditsUsed = calculateCredits(tokenUsage);
     }
 
-    const desc = tokenUsage
+    const usageDesc = tokenUsage
       ? `AI 工具「${tool.name}」（${tokenUsage.totalTokens} tokens）`
       : `AI 工具「${tool.name}」（1 次）`;
 
-    await settleCredits(req.session.userId, creditsUsed, desc);
+    await settleCredits(req.session.userId, creditsUsed, usageDesc);
 
     res.write(`data: ${JSON.stringify({ done: true, resultId: saved.id, creditsUsed, tokenUsage })}\n\n`);
     res.end();

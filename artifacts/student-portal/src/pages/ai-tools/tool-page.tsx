@@ -121,7 +121,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
 
   const [prompt, setPrompt] = React.useState("");
   const [imageCount, setImageCount] = React.useState(2);
-  const [imageSize, setImageSize] = React.useState<string>("1024x1024");
+  const [imageSize, setImageSize] = React.useState<string>("2048x2048");
   const [videoAspectRatio, setVideoAspectRatio] = React.useState<string>("16:9");
   const [resolution, setResolution] = React.useState<"720p" | "1080p">("720p");
   const [durationSeconds, setDurationSeconds] = React.useState(5);
@@ -258,7 +258,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
           prompt: prompt.trim(),
           imageCount: config.showImageCount ? imageCount : undefined,
           referenceImages: uploadedImages.length > 0 ? uploadedImages : undefined,
-          size: imageSize as "1024x1024" | "1280x720" | "720x1280" | "1536x1024" | "1024x1536" | "2048x2048",
+          size: imageSize,
         },
       });
     }
@@ -375,12 +375,12 @@ export default function ToolPage({ toolId }: { toolId: string }) {
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {([
-                  { value: "1024x1024", label: "1:1", desc: "1024×1024" },
-                  { value: "1280x720", label: "橫向", desc: "1280×720" },
-                  { value: "720x1280", label: "直向", desc: "720×1280" },
-                  { value: "1536x1024", label: "3:2 橫", desc: "1536×1024" },
-                  { value: "1024x1536", label: "2:3 直", desc: "1024×1536" },
-                  { value: "2048x2048", label: "2K", desc: "2048×2048" },
+                  { value: "2048x2048", label: "1:1", desc: "2048×2048" },
+                  { value: "2560x1440", label: "橫向", desc: "2560×1440" },
+                  { value: "1440x2560", label: "直向", desc: "1440×2560" },
+                  { value: "2880x1920", label: "3:2 橫", desc: "2880×1920" },
+                  { value: "1920x2880", label: "2:3 直", desc: "1920×2880" },
+                  { value: "1920x1920", label: "標準", desc: "1920×1920" },
                 ] as const).map((opt) => (
                   <button
                     key={opt.value}

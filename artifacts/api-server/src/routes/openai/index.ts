@@ -331,6 +331,7 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
+    res.flushHeaders();
 
     let fullResponse = "";
     let tokenUsage: TokenUsage | null = null;
@@ -387,6 +388,7 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
     res.end();
   } catch (err) {
     console.error("Send message error:", err);
+    await refundReservation(req.session.userId);
     if (!res.headersSent) {
       res.status(500).json({ message: "AI 助教暫時無法回覆，請稍後再試" });
     } else {

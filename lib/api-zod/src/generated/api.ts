@@ -564,14 +564,8 @@ export const GenerateArkImageBody = zod.object({
     .optional(),
   referenceImages: zod.array(zod.string()).optional(),
   size: zod
-    .enum([
-      "1024x1024",
-      "1280x720",
-      "720x1280",
-      "1536x1024",
-      "1024x1536",
-      "2048x2048",
-    ])
+    .string()
+    .regex(/^\d+x\d+$/)
     .optional(),
 });
 

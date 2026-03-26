@@ -136,6 +136,12 @@ router.post("/ark/images", async (req, res) => {
 
     try {
       const imageSize = size || "2048x2048";
+      const [w, h] = imageSize.split("x").map(Number);
+      if (!w || !h || w * h < 3686400) {
+        await refundCredits(userId, creditsNeeded, generationId, toolType, "圖片尺寸不符合要求");
+        res.status(400).json({ message: `圖片解析度至少需要 3,686,400 像素（目前 ${w}×${h} = ${w * h}），請選擇較大的尺寸` });
+        return;
+      }
       const arkRequestBody: Record<string, unknown> = {
         model: ARK_IMAGE_MODEL,
         prompt,
