@@ -196,17 +196,6 @@ export async function seedLessons() {
           );
         }
         inserted++;
-      } else if (existing.title !== lesson.title || existing.summary !== lesson.summary) {
-        await db
-          .update(lessonsTable)
-          .set({
-            title: lesson.title,
-            summary: lesson.summary,
-            duration: lesson.duration,
-            slug: lesson.slug,
-          })
-          .where(eq(lessonsTable.id, existing.id));
-        updated++;
       }
     }
 
