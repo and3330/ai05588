@@ -3,8 +3,20 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ElementType;
+}
+
+interface NavGroup {
+  title: string;
+  emoji: string;
+  items: NavItem[];
+}
 
 interface SidebarLayoutProps {
   children: React.ReactNode;
@@ -46,25 +58,65 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     );
   }
 
-  const navItems = [
-    { href: "/dashboard", label: "我的課程", icon: BookOpen },
-    { href: "/tools", label: "AI 工具", icon: Wand2 },
-    { href: "/results", label: "我的成果", icon: Award },
-    { href: "/ai-chat", label: "AI 助教", icon: Bot },
-    { href: "/ai-tools", label: "AI 創作工具", icon: Wand2 },
-    { href: "/shared-tools", label: "AI 助手共享池", icon: Users },
-    { href: "/settings", label: "個人設定", icon: Settings },
-    ...(user.role === "admin"
-      ? [
-          { href: "/admin/lessons", label: "課程管理", icon: ShieldCheck },
-          { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
-          { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
-          { href: "/admin/all-tools", label: "AI 工具中心", icon: Wrench },
-          { href: "/admin/ai-tools", label: "自訂工具編輯", icon: Wrench },
-          { href: "/admin/shared-tools", label: "助手審核", icon: Sparkles },
-        ]
-      : []),
+  const studentGroups: NavGroup[] = [
+    {
+      title: "學習中心",
+      emoji: "📚",
+      items: [
+        { href: "/dashboard", label: "我的課程", icon: BookOpen },
+        { href: "/results", label: "我的成果", icon: Award },
+      ],
+    },
+    {
+      title: "AI 工具",
+      emoji: "🤖",
+      items: [
+        { href: "/tools", label: "AI 工具", icon: Wand2 },
+        { href: "/ai-tools", label: "AI 創作工具", icon: Wand2 },
+        { href: "/ai-chat", label: "AI 助教", icon: Bot },
+        { href: "/shared-tools", label: "AI 助手共享池", icon: Users },
+      ],
+    },
+    {
+      title: "帳戶",
+      emoji: "⚙️",
+      items: [
+        { href: "/settings", label: "個人設定", icon: Settings },
+      ],
+    },
   ];
+
+  const adminGroups: NavGroup[] = user.role === "admin"
+    ? [
+        {
+          title: "教學管理",
+          emoji: "📚",
+          items: [
+            { href: "/admin/lessons", label: "課程管理", icon: ShieldCheck },
+            { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
+          ],
+        },
+        {
+          title: "營運管理",
+          emoji: "🛒",
+          items: [
+            { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
+            { href: "/admin/users", label: "學員用戶管理", icon: Users },
+          ],
+        },
+        {
+          title: "AI 工具管理",
+          emoji: "🤖",
+          items: [
+            { href: "/admin/all-tools", label: "AI 工具中心", icon: Wrench },
+            { href: "/admin/ai-tools", label: "自訂工具編輯", icon: Wrench },
+            { href: "/admin/shared-tools", label: "助手審核", icon: Sparkles },
+          ],
+        },
+      ]
+    : [];
+
+  const allGroups = [...studentGroups, ...adminGroups];
 
   const handleLogout = () => {
     logoutMutation.mutate();
@@ -100,26 +152,15 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         </Link>
       </div>
 
-      <nav className="flex-1 px-4 space-y-2">
-        {navItems.map((item) => {
-          const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href + "/"));
-          return (
-            <Link key={item.href} href={item.href}>
-              <span
-                className={cn(
-                  "flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-200 group cursor-pointer",
-                  isActive 
-                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/20" 
-                    : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                )}
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                <item.icon className={cn("w-5 h-5 transition-transform duration-200", !isActive && "group-hover:scale-110")} />
-                {item.label}
-              </span>
-            </Link>
-          );
-        })}
+      <nav className="flex-1 px-4 space-y-1 overflow-y-auto">
+        {allGroups.map((group) => (
+          <NavGroupSection
+            key={group.title}
+            group={group}
+            location={location}
+            onNavigate={() => setIsMobileMenuOpen(false)}
+          />
+        ))}
       </nav>
 
       <div className="p-4 mt-auto">
@@ -178,6 +219,68 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           {children}
         </div>
       </main>
+    </div>
+  );
+}
+
+function NavGroupSection({
+  group,
+  location,
+  onNavigate,
+}: {
+  group: NavGroup;
+  location: string;
+  onNavigate: () => void;
+}) {
+  const [isOpen, setIsOpen] = React.useState(true);
+
+  return (
+    <div className="mb-1">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold text-muted-foreground/70 uppercase tracking-wider hover:text-muted-foreground transition-colors"
+      >
+        <span>{group.emoji} {group.title}</span>
+        <ChevronDown
+          className={cn(
+            "w-3.5 h-3.5 transition-transform duration-200",
+            isOpen ? "rotate-0" : "-rotate-90"
+          )}
+        />
+      </button>
+      <AnimatePresence initial={false}>
+        {isOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="space-y-1 pb-2">
+              {group.items.map((item) => {
+                const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href + "/"));
+                return (
+                  <Link key={item.href} href={item.href}>
+                    <span
+                      className={cn(
+                        "flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium transition-all duration-200 group cursor-pointer text-sm",
+                        isActive
+                          ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
+                          : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                      )}
+                      onClick={onNavigate}
+                    >
+                      <item.icon className={cn("w-4 h-4 transition-transform duration-200", !isActive && "group-hover:scale-110")} />
+                      {item.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import AdminAssignments from "./pages/admin/admin-assignments";
 import AdminAiTools from "./pages/admin/admin-ai-tools";
 import AdminAllTools from "./pages/admin/admin-all-tools";
 import AdminSharedTools from "./pages/admin/admin-shared-tools";
+import AdminUsers from "./pages/admin/admin-users";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
 import MySharedTools from "./pages/shared-tools/my-tools";
@@ -124,6 +125,9 @@ function Router() {
       </Route>
       <Route path="/admin/shared-tools">
         <ProtectedRoute component={AdminSharedTools} />
+      </Route>
+      <Route path="/admin/users">
+        <ProtectedRoute component={AdminUsers} />
       </Route>
 
       <Route path="/shared-tools/my">
