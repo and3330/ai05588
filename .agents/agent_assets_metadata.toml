@@ -48,3 +48,9 @@ id = "8OLu868p2UOvDNxLRK8e9"
 uri = "file://docs/sales-script.md"
 type = "text"
 title = "AI 一人公司 銷講逐字腳本（90-120 分鐘）"
+
+[[outputs]]
+id = "tMj6eizbVsiB7C59gv69X"
+uri = "file://docs/promo-video-script.md"
+type = "text"
+title = "前導片主旨稿（20~60 秒）"
