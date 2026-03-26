@@ -86,6 +86,18 @@ export async function sendWelcomeEmail(options: {
             </a>
           </div>
 
+          <div style="background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 12px; padding: 24px; margin-bottom: 24px;">
+            <h3 style="color: #7c3aed; font-size: 16px; margin: 0 0 8px;">
+              🎁 學員專屬推薦工具：Typeless Pro
+            </h3>
+            <p style="color: #374151; font-size: 14px; line-height: 1.8; margin: 0 0 12px;">
+              不管你是要用 AI 還是打字，都不用再手打了！Typeless 讓你用語音直接輸入，就算不會打字，一樣可以用 AI 加系統，效率翻倍。
+            </p>
+            <a href="https://www.typeless.com/?via=anting" style="display: inline-block; background: #7c3aed; color: white; text-decoration: none; padding: 10px 24px; border-radius: 8px; font-weight: bold; font-size: 14px;">
+              免費下載 Typeless Pro →
+            </a>
+          </div>
+
           <div style="border-top: 1px solid #e5e7eb; padding-top: 24px; text-align: center;">
             <p style="color: #9ca3af; font-size: 12px; margin: 0;">
               如有任何問題，請聯繫 ANDY 老師：andy@cms-edu.com

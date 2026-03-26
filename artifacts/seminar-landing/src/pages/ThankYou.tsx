@@ -1,0 +1,102 @@
+import { motion } from "framer-motion";
+import { CheckCircle, ArrowRight, Sparkles, Clock, CalendarCheck, Download } from "lucide-react";
+import { Footer } from "../components/Footer";
+
+export default function ThankYou() {
+  return (
+    <div className="min-h-screen bg-background flex flex-col">
+      <div className="flex-1 flex items-center justify-center px-4 py-16">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="max-w-2xl w-full text-center"
+        >
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, type: "spring", stiffness: 200, damping: 15 }}
+            className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-8"
+          >
+            <CheckCircle className="w-10 h-10 text-green-600" />
+          </motion.div>
+
+          <h1 className="text-4xl sm:text-5xl font-black text-foreground mb-4">
+            報名成功！🎉
+          </h1>
+          <p className="text-xl text-muted-foreground mb-10">
+            你已成功預約<span className="text-primary font-bold">「AI 一人公司」</span>線上說明會
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
+            >
+              <CalendarCheck className="w-8 h-8 text-primary mx-auto mb-3" />
+              <h3 className="font-bold text-foreground mb-1">查看信箱</h3>
+              <p className="text-sm text-muted-foreground">說明會連結已寄到你的 Email</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
+            >
+              <Clock className="w-8 h-8 text-primary mx-auto mb-3" />
+              <h3 className="font-bold text-foreground mb-1">準時參加</h3>
+              <p className="text-sm text-muted-foreground">依照信件中的時間上線觀看</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
+              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
+            >
+              <Sparkles className="w-8 h-8 text-primary mx-auto mb-3" />
+              <h3 className="font-bold text-foreground mb-1">說明會限定</h3>
+              <p className="text-sm text-muted-foreground">參加者享 NT$5,980 獨家優惠價</p>
+            </motion.div>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6 }}
+            className="bg-gradient-to-br from-primary/5 to-accent/5 rounded-2xl p-8 border border-primary/20 mb-8"
+          >
+            <div className="flex items-center justify-center gap-2 mb-3">
+              <Download className="w-5 h-5 text-primary" />
+              <h3 className="text-lg font-bold text-foreground">等待說明會的期間，先裝好這個工具！</h3>
+            </div>
+            <p className="text-muted-foreground mb-4">
+              <span className="font-bold text-foreground">Typeless Pro</span> — 不用打字，用語音直接輸入。不管你要用 AI 還是日常打字，都不用再手打了。就算不會打字，一樣可以用 AI 加系統！
+            </p>
+            <a
+              href="https://www.typeless.com/?via=anting"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-8 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+            >
+              免費下載 Typeless Pro
+              <ArrowRight className="w-4 h-4" />
+            </a>
+          </motion.div>
+
+          <a
+            href="/"
+            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm"
+          >
+            ← 返回首頁
+          </a>
+        </motion.div>
+      </div>
+
+      <Footer />
+    </div>
+  );
+}
