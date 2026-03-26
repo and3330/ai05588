@@ -1,4 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
+
+const EWEBINAR_URL = "https://ictaorg.ewebinar.com/webinar/23759";
 
 const EWEBINAR_CONFIG = {
   isReview: false,
@@ -8,7 +11,7 @@ const EWEBINAR_CONFIG = {
   type: "FixedBar",
   source: "官網說明會",
   url: "https://noncodingai.com/",
-  shortUrl: "https://ictaorg.ewebinar.com/webinar/23759",
+  shortUrl: EWEBINAR_URL,
   sessions: [],
   formType: "LatestForm",
   ewebinar: {
@@ -71,6 +74,7 @@ let counter = 0;
 export function EwebinarFixedBar() {
   const rootId = useRef(`ew_${++counter}`);
   const initialized = useRef(false);
+  const [widgetFailed, setWidgetFailed] = useState(false);
 
   useEffect(() => {
     if (initialized.current) return;
@@ -83,7 +87,35 @@ export function EwebinarFixedBar() {
       ew("init", { ...EWEBINAR_CONFIG, root: rootId.current });
       if (typeof w.ewInit === "function") w.ewInit();
     }
+
+    const timeout = setTimeout(() => {
+      const fixedBarEl = document.querySelector(".ewebinar__FixedBar, .ewebinar__Widget");
+      if (!fixedBarEl) {
+        setWidgetFailed(true);
+      }
+    }, 6000);
+
+    return () => clearTimeout(timeout);
   }, []);
 
-  return <div id={rootId.current} />;
+  return (
+    <>
+      <div id={rootId.current} />
+      {widgetFailed && (
+        <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#cf3939] shadow-lg">
+          <div className="container mx-auto px-4 py-3 flex items-center justify-center">
+            <a
+              href={EWEBINAR_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-white font-bold text-base hover:opacity-90 transition-opacity"
+            >
+              立即免費報名說明會
+              <ArrowRight className="w-5 h-5" />
+            </a>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }
