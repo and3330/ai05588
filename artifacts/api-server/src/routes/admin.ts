@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable } from "@workspace/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
 import { AI_TOOLS } from "../ai-tools-config";
 
@@ -862,6 +862,65 @@ router.put("/admin/all-tools/:toolId/lesson", requireAdmin, async (req, res) => 
     res.json({ toolId, lessonNumber });
   } catch (err) {
     console.error("Admin update tool lesson error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/progress", requireAdmin, async (_req, res) => {
+  try {
+    const lessons = await db
+      .select({
+        id: lessonsTable.id,
+        lessonNumber: lessonsTable.lessonNumber,
+        title: lessonsTable.title,
+      })
+      .from(lessonsTable)
+      .orderBy(asc(lessonsTable.lessonNumber));
+
+    const students = await db
+      .select({
+        id: usersTable.id,
+        name: usersTable.name,
+        email: usersTable.email,
+        createdAt: usersTable.createdAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.role, "student"))
+      .orderBy(desc(usersTable.createdAt));
+
+    const allProgress = await db
+      .select({
+        userId: lessonProgressTable.userId,
+        lessonId: lessonProgressTable.lessonId,
+        completedAt: lessonProgressTable.completedAt,
+      })
+      .from(lessonProgressTable);
+
+    const progressMap = new Map<number, Set<number>>();
+    for (const row of allProgress) {
+      if (!progressMap.has(row.userId)) {
+        progressMap.set(row.userId, new Set());
+      }
+      progressMap.get(row.userId)!.add(row.lessonId);
+    }
+
+    const totalLessons = lessons.length;
+    const studentsWithProgress = students.map((s) => {
+      const completedSet = progressMap.get(s.id) ?? new Set();
+      const completedCount = completedSet.size;
+      const completedLessonIds = Array.from(completedSet);
+      return {
+        ...s,
+        completedCount,
+        totalLessons,
+        progressPercent: totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0,
+        completedLessonIds,
+      };
+    });
+
+    res.json({ lessons, students: studentsWithProgress });
+  } catch (err) {
+    console.error("Admin get progress error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
