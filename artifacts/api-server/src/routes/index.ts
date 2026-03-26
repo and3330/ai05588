@@ -12,6 +12,7 @@ import generationsRouter from "./generations";
 import aiToolsRouter from "./ai-tools";
 import stripeRouter from "./stripe";
 import storageRouter from "./storage";
+import sharedToolsRouter from "./shared-tools";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(generationsRouter);
 router.use(aiToolsRouter);
 router.use(stripeRouter);
 router.use(storageRouter);
+router.use(sharedToolsRouter);
 
 export default router;

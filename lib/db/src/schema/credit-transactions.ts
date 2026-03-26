@@ -7,7 +7,7 @@ export const creditTransactionsTable = pgTable("credit_transactions", {
     .notNull()
     .references(() => usersTable.id, { onDelete: "cascade" }),
   amount: real("amount").notNull(),
-  type: text("type", { enum: ["deduction", "topup", "refund"] }).notNull(),
+  type: text("type", { enum: ["deduction", "topup", "refund", "earning"] }).notNull(),
   description: text("description").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

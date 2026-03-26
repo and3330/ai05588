@@ -215,6 +215,29 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - **Lesson link**: Each lesson detail page has "使用本課 AI 工具" button linking to its corresponding tool
 - **12 tools**: life-positioning (人生定位×變現定位), business-model-you (個人商業模式畫布), self-introduction (我的自我介紹), system-blueprint, content-generator, sales-flow, automation-flow, scaling-strategy, income-structure, brand-positioning, business-integration, life-blueprint
 
+### AI 助手共享池 (Shared AI Tools Pool)
+
+Students can create their own AI assistants (system prompt + custom input fields), submit them for admin review, and once approved they appear in a shared pool for all students to use.
+
+- **DB tables**: `shared_ai_tools` (creatorId, name, description, systemPrompt, fields, pricePerUse, status[draft/pending/approved/rejected], rejectionReason, usageCount), `shared_tool_earnings` (toolId, userId, creatorId, totalAmount, creatorShare, platformShare)
+- **Credit type**: `credit_transactions.type` extended with `"earning"` for creator revenue share
+- **Revenue split**: 70% to creator, 30% to platform
+- **API routes**: 
+  - `GET /api/shared-tools/pool` — list approved shared tools
+  - `GET /api/shared-tools/pool/:id` — get single approved tool
+  - `POST /api/shared-tools/pool/:id/use` — use a shared tool (SSE streaming, auto billing + revenue split)
+  - `GET /api/shared-tools/my` — list own shared tools
+  - `GET /api/shared-tools/my/earnings` — get earnings history
+  - `POST /api/shared-tools` — create new tool
+  - `PUT /api/shared-tools/:id` — edit own tool
+  - `POST /api/shared-tools/:id/submit` — submit for review
+  - `GET /api/admin/shared-tools` — admin list all shared tools
+  - `POST /api/admin/shared-tools/:id/approve` — admin approve
+  - `POST /api/admin/shared-tools/:id/reject` — admin reject with reason
+- **Frontend pages**: /shared-tools (browse pool), /shared-tools/use/:id (use tool), /shared-tools/my (manage own tools + earnings), /admin/shared-tools (admin review)
+- **Sidebar**: "AI 助手共享池" nav entry with Users icon, admin gets "助手審核" entry
+- **Key files**: `lib/db/src/schema/shared-ai-tools.ts`, `artifacts/api-server/src/routes/shared-tools.ts`, `artifacts/student-portal/src/pages/shared-tools/`
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

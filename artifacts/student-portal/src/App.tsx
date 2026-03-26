@@ -14,6 +14,10 @@ import AdminLessonEdit from "./pages/admin/admin-lesson-edit";
 import AdminOrders from "./pages/admin/admin-orders";
 import AdminAssignments from "./pages/admin/admin-assignments";
 import AdminAiTools from "./pages/admin/admin-ai-tools";
+import AdminSharedTools from "./pages/admin/admin-shared-tools";
+import SharedToolsPool from "./pages/shared-tools/pool";
+import SharedToolUse from "./pages/shared-tools/use";
+import MySharedTools from "./pages/shared-tools/my-tools";
 import AIToolsOverview from "./pages/ai-tools/index";
 import ToolPage from "./pages/ai-tools/tool-page";
 import GenerationHistory from "./pages/ai-tools/history";
@@ -112,6 +116,19 @@ function Router() {
       </Route>
       <Route path="/admin/ai-tools">
         <ProtectedRoute component={AdminAiTools} />
+      </Route>
+      <Route path="/admin/shared-tools">
+        <ProtectedRoute component={AdminSharedTools} />
+      </Route>
+
+      <Route path="/shared-tools/my">
+        <ProtectedRoute component={MySharedTools} />
+      </Route>
+      <Route path="/shared-tools/use/:id">
+        <ProtectedRoute component={SharedToolUse} />
+      </Route>
+      <Route path="/shared-tools">
+        <ProtectedRoute component={SharedToolsPool} />
       </Route>
 
       <Route path="/ai-tools">

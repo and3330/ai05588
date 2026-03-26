@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SidebarLayoutProps {
@@ -52,6 +52,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     { href: "/results", label: "我的成果", icon: Award },
     { href: "/ai-chat", label: "AI 助教", icon: Bot },
     { href: "/ai-tools", label: "AI 創作工具", icon: Wand2 },
+    { href: "/shared-tools", label: "AI 助手共享池", icon: Users },
     { href: "/settings", label: "個人設定", icon: Settings },
     ...(user.role === "admin"
       ? [
@@ -59,6 +60,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
           { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
           { href: "/admin/ai-tools", label: "AI 工具管理", icon: Wrench },
+          { href: "/admin/shared-tools", label: "助手審核", icon: Sparkles },
         ]
       : []),
   ];
