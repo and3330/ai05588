@@ -6,6 +6,7 @@ import Home from "./pages/Home";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Checkout from "./pages/Checkout";
+import CheckoutSuccess from "./pages/CheckoutSuccess";
 import ThankYou from "./pages/ThankYou";
 import ScreenCapture from "./pages/ScreenCapture";
 import NotFound from "@/pages/not-found";
@@ -16,6 +17,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/checkout/success" component={CheckoutSuccess} />
       <Route path="/checkout" component={Checkout} />
       <Route path="/thank-you" component={ThankYou} />
       <Route path="/terms" component={Terms} />

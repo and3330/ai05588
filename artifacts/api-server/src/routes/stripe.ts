@@ -273,8 +273,8 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         },
       ],
       mode: "payment",
-      success_url: `${baseUrl}/?payment=success`,
-      cancel_url: `${baseUrl}/?payment=cancel`,
+      success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/checkout?cancelled=1`,
       metadata: {
         type: "landing_purchase",
         customerName: name,
@@ -475,6 +475,38 @@ router.get("/stripe/checkout-session", async (req, res) => {
   } catch (err) {
     console.error("Checkout session query error:", err);
     res.status(500).json({ message: "無法查詢結帳狀態" });
+  }
+});
+
+router.get("/stripe/landing-purchase-info", async (req, res) => {
+  const sessionId = req.query.session_id as string;
+  if (!sessionId) {
+    res.status(400).json({ message: "缺少 session_id" });
+    return;
+  }
+
+  try {
+    const stripe = getStripe();
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+
+    if (session.metadata?.type !== "landing_purchase") {
+      res.status(404).json({ message: "找不到此訂單" });
+      return;
+    }
+
+    res.json({
+      status: session.payment_status,
+      email: session.metadata?.customerEmail || session.customer_email || "",
+      name: session.metadata?.customerName || "",
+      amount: session.metadata?.amount || "",
+      currency: "TWD",
+      sessionId: session.id,
+      plan: session.metadata?.plan || "",
+      productName: "AI一人公司｜打造你的自動賺錢系統",
+    });
+  } catch (err) {
+    console.error("Landing purchase info error:", err);
+    res.status(500).json({ message: "無法查詢訂單" });
   }
 });
 

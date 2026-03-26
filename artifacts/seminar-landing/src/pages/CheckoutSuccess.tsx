@@ -1,0 +1,170 @@
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { CheckCircle, ArrowRight, Loader2, Download, BookOpen, PartyPopper } from "lucide-react";
+import { Footer } from "../components/Footer";
+
+interface PurchaseInfo {
+  status: string;
+  email: string;
+  name: string;
+  amount: string;
+  currency: string;
+  sessionId: string;
+  plan: string;
+  productName: string;
+}
+
+export default function CheckoutSuccess() {
+  const [info, setInfo] = useState<PurchaseInfo | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get("session_id");
+
+    if (!sessionId) {
+      setLoading(false);
+      return;
+    }
+
+    fetch(`/api/stripe/landing-purchase-info?session_id=${sessionId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setInfo(data))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      </div>
+    );
+  }
+
+  const ewebinarPixelUrl = info
+    ? `https://api.ewebinar.com/v1/conversion/pixel/989?webinarId=23759&email=${encodeURIComponent(info.email)}&amount=${encodeURIComponent(info.amount)}&currency=${encodeURIComponent(info.currency)}&orderId=${encodeURIComponent(info.sessionId)}&productId=nocoding-ai-course&productName=${encodeURIComponent(info.productName)}`
+    : null;
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col">
+      <div className="flex-1 flex items-center justify-center px-4 py-16">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="max-w-2xl w-full text-center"
+        >
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, type: "spring", stiffness: 200, damping: 15 }}
+            className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-8"
+          >
+            <CheckCircle className="w-10 h-10 text-green-600" />
+          </motion.div>
+
+          <h1 className="text-4xl sm:text-5xl font-black text-foreground mb-4">
+            {info?.name ? `${info.name}，` : ""}付款成功！
+          </h1>
+          <p className="text-xl text-muted-foreground mb-2">
+            恭喜你正式成為<span className="text-primary font-bold">「AI 一人公司」</span>學員
+          </p>
+          {info?.email && (
+            <p className="text-base text-muted-foreground mb-10">
+              帳號已建立，登入信已寄到 <span className="font-medium text-foreground">{info.email}</span>
+            </p>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
+            >
+              <BookOpen className="w-8 h-8 text-primary mx-auto mb-3" />
+              <h3 className="font-bold text-foreground mb-1">登入學員後台</h3>
+              <p className="text-sm text-muted-foreground">用你剛剛設定的密碼登入</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
+            >
+              <PartyPopper className="w-8 h-8 text-primary mx-auto mb-3" />
+              <h3 className="font-bold text-foreground mb-1">開始學習</h3>
+              <p className="text-sm text-muted-foreground">17 堂課程等你來挑戰</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
+              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
+            >
+              <Download className="w-8 h-8 text-primary mx-auto mb-3" />
+              <h3 className="font-bold text-foreground mb-1">下載工具</h3>
+              <p className="text-sm text-muted-foreground">先裝好 Typeless Pro</p>
+            </motion.div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-10">
+            <a
+              href="/student-portal/login"
+              className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+            >
+              進入學員後台
+              <ArrowRight className="w-5 h-5" />
+            </a>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6 }}
+            className="bg-gradient-to-br from-primary/5 to-accent/5 rounded-2xl p-8 border border-primary/20 mb-8"
+          >
+            <div className="flex items-center justify-center gap-2 mb-3">
+              <Download className="w-5 h-5 text-primary" />
+              <h3 className="text-lg font-bold text-foreground">推薦你先裝好這個工具！</h3>
+            </div>
+            <p className="text-muted-foreground mb-4">
+              <span className="font-bold text-foreground">Typeless Pro</span> — 不用打字，用語音直接輸入。不管你要用 AI 還是日常打字，都不用再手打了。
+            </p>
+            <a
+              href="https://www.typeless.com/?via=anting"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white border border-primary/30 text-primary font-bold hover:bg-primary/5 transition-all"
+            >
+              免費下載 Typeless Pro
+              <ArrowRight className="w-4 h-4" />
+            </a>
+          </motion.div>
+
+          <a
+            href="/"
+            className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm"
+          >
+            ← 返回首頁
+          </a>
+        </motion.div>
+      </div>
+
+      {ewebinarPixelUrl && (
+        <img
+          src={ewebinarPixelUrl}
+          width={1}
+          height={1}
+          alt=""
+          style={{ position: "absolute", left: -9999, top: -9999 }}
+        />
+      )}
+
+      <Footer />
+    </div>
+  );
+}
