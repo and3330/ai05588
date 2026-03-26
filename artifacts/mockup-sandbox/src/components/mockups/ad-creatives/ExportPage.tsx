@@ -6,8 +6,18 @@ import AdAngle3 from "./AdAngle3";
 import AdAngle4 from "./AdAngle4";
 import AdAngle5 from "./AdAngle5";
 import AdAngle6 from "./AdAngle6";
+import AdSquare1 from "./AdSquare1";
+import AdSquare2 from "./AdSquare2";
+import AdSquare3 from "./AdSquare3";
+import AdSquare4 from "./AdSquare4";
+import AdSquare5 from "./AdSquare5";
 
 const ads = [
+  { id: "sq1", label: "方形 1 — AI 創業家", Component: AdSquare1 },
+  { id: "sq2", label: "方形 2 — 被動收入", Component: AdSquare2 },
+  { id: "sq3", label: "方形 3 — 系統總覽", Component: AdSquare3 },
+  { id: "sq4", label: "方形 4 — 抉擇", Component: AdSquare4 },
+  { id: "sq5", label: "方形 5 — 前後對比", Component: AdSquare5 },
   { id: "ad1", label: "Angle 1 — 痛點", Component: AdAngle1 },
   { id: "ad2", label: "Angle 2 — 成果", Component: AdAngle2 },
   { id: "ad3", label: "Angle 3 — 身份", Component: AdAngle3 },
@@ -138,7 +148,7 @@ export default function ExportPage() {
             cursor: downloadingAll ? "not-allowed" : "pointer",
           }}
         >
-          {downloadingAll ? "匯出中..." : "一鍵下載全部 6 張"}
+          {downloadingAll ? "匯出中..." : "一鍵下載全部"}
         </button>
       </div>
 

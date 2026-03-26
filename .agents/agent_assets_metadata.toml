@@ -90,3 +90,33 @@ id = "Jx_AScUxCopOtv-00I6NQ"
 uri = "file://attached_assets/ad-square-transformation.png"
 type = "image"
 title = "廣告圖 5：前後對比"
+
+[[outputs]]
+id = "TaexJ0eWp89HGhhRKczP7"
+uri = "file://screenshots/ad-sq1.jpg"
+type = "image"
+title = "方形廣告 1：AI 創業家"
+
+[[outputs]]
+id = "-zhNDkx4ALrQF3NU0h6EW"
+uri = "file://screenshots/ad-sq2.jpg"
+type = "image"
+title = "方形廣告 2：被動收入"
+
+[[outputs]]
+id = "G0VOcJKOWHMlNkyWWfdFz"
+uri = "file://screenshots/ad-sq3.jpg"
+type = "image"
+title = "方形廣告 3：系統總覽"
+
+[[outputs]]
+id = "ZXxYM1Kg7Doq5huYbaXa8"
+uri = "file://screenshots/ad-sq4.jpg"
+type = "image"
+title = "方形廣告 4：抉擇"
+
+[[outputs]]
+id = "JtRF_kj3_A6XQSi2uXlSU"
+uri = "file://screenshots/ad-sq5.jpg"
+type = "image"
+title = "方形廣告 5：前後對比"

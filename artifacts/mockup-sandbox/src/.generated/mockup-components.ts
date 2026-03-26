@@ -7,5 +7,10 @@ export const modules: ModuleMap = {
   "./components/mockups/ad-creatives/AdAngle4.tsx": () => import("../components/mockups/ad-creatives/AdAngle4.tsx"),
   "./components/mockups/ad-creatives/AdAngle5.tsx": () => import("../components/mockups/ad-creatives/AdAngle5.tsx"),
   "./components/mockups/ad-creatives/AdAngle6.tsx": () => import("../components/mockups/ad-creatives/AdAngle6.tsx"),
+  "./components/mockups/ad-creatives/AdSquare1.tsx": () => import("../components/mockups/ad-creatives/AdSquare1.tsx"),
+  "./components/mockups/ad-creatives/AdSquare2.tsx": () => import("../components/mockups/ad-creatives/AdSquare2.tsx"),
+  "./components/mockups/ad-creatives/AdSquare3.tsx": () => import("../components/mockups/ad-creatives/AdSquare3.tsx"),
+  "./components/mockups/ad-creatives/AdSquare4.tsx": () => import("../components/mockups/ad-creatives/AdSquare4.tsx"),
+  "./components/mockups/ad-creatives/AdSquare5.tsx": () => import("../components/mockups/ad-creatives/AdSquare5.tsx"),
   "./components/mockups/ad-creatives/ExportPage.tsx": () => import("../components/mockups/ad-creatives/ExportPage.tsx")
 };
