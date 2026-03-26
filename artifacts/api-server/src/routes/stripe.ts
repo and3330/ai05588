@@ -16,6 +16,8 @@ function getStripe(): Stripe {
 const CREDITS_PER_NTD = 1;
 const COURSE_PRODUCT_NAME = "AI一人公司｜打造你的自動賺錢系統";
 
+export const pendingPasswordHashes = new Map<string, string>();
+
 async function fulfillOrder(orderId: number, userId: number, credits: number, orderNumber: string): Promise<boolean> {
   try {
     const result = await db.transaction(async (tx) => {
@@ -222,7 +224,7 @@ router.get("/stripe/verify-payment", async (req, res) => {
 });
 
 router.post("/stripe/landing-checkout", async (req, res) => {
-  const { email, name, plan } = req.body as { email?: string; name?: string; plan?: string };
+  const { email, name, plan, password } = req.body as { email?: string; name?: string; plan?: string; password?: string };
 
   if (!email || !name) {
     res.status(400).json({ message: "請填寫姓名和 Email" });
@@ -238,6 +240,14 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   const isSeminarPlan = plan === "seminar";
   const amount = isSeminarPlan ? 5980 : 6980;
   const planLabel = isSeminarPlan ? "說明會限定優惠" : "直接購買";
+
+  if (!password || password.length < 6) {
+    res.status(400).json({ message: "密碼至少需要 6 個字元" });
+    return;
+  }
+
+  const bcrypt = await import("bcryptjs");
+  const passwordHash = await bcrypt.hash(password, 10);
 
   try {
     const stripe = getStripe();
@@ -273,6 +283,9 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         amount: String(amount),
       },
     });
+
+    pendingPasswordHashes.set(session.id, passwordHash);
+    setTimeout(() => pendingPasswordHashes.delete(session.id), 2 * 60 * 60 * 1000);
 
     res.json({ url: session.url });
   } catch (err) {

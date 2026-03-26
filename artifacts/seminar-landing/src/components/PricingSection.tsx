@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Check, ArrowRight, Crown, Zap, Gift, Loader2 } from "lucide-react";
+import { Check, ArrowRight, Crown, Zap, Gift, Loader2, Eye, EyeOff } from "lucide-react";
 import { EwebinarButton } from "./EwebinarButton";
 import { useState } from "react";
 
@@ -93,6 +93,8 @@ function SeminarCard() {
 function DirectPurchaseCard() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -102,8 +104,13 @@ function DirectPurchaseCard() {
     e.preventDefault();
     setError("");
 
-    if (!name.trim() || !email.trim()) {
-      setError("請填寫姓名和 Email");
+    if (!name.trim() || !email.trim() || !password) {
+      setError("請填寫所有欄位");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("密碼至少需要 6 個字元");
       return;
     }
 
@@ -112,7 +119,7 @@ function DirectPurchaseCard() {
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), plan: "direct" }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "direct" }),
       });
 
       const data = await res.json();
@@ -194,6 +201,24 @@ function DirectPurchaseCard() {
           className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
           required
         />
+        <div className="relative">
+          <input
+            type={showPassword ? "text" : "password"}
+            placeholder="設定登入密碼（至少 6 字元）"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm pr-12"
+            required
+            minLength={6}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        </div>
         {error && (
           <p className="text-red-500 text-sm text-center">{error}</p>
         )}
@@ -217,7 +242,7 @@ function DirectPurchaseCard() {
       </form>
 
       <p className="text-center text-xs text-muted-foreground mt-3">
-        付款後系統會自動建立帳號，並將登入資訊寄到你的 Email
+        付款後即可用此密碼登入學員後台
       </p>
     </motion.div>
   );

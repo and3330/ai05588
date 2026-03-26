@@ -17,8 +17,9 @@ const FROM_EMAIL = process.env.FROM_EMAIL || "Nocoding AI 大學 <onboarding@res
 export async function sendWelcomeEmail(options: {
   to: string;
   name: string;
-  password: string;
   loginUrl: string;
+  password?: string;
+  userSetPassword?: boolean;
 }): Promise<boolean> {
   const resend = getResend();
 
@@ -27,6 +28,34 @@ export async function sendWelcomeEmail(options: {
     console.warn("User account was created but email delivery failed. Admin should manually provide login credentials.");
     return false;
   }
+
+  const credentialsBlock = options.userSetPassword
+    ? `
+            <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email</p>
+              <p style="margin: 0 0 16px; color: #111827; font-weight: bold;">${options.to}</p>
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入密碼</p>
+              <p style="margin: 0; color: #111827; font-weight: bold;">你在購買時設定的密碼</p>
+            </div>
+    `
+    : options.password
+    ? `
+            <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email</p>
+              <p style="margin: 0 0 16px; color: #111827; font-weight: bold;">${options.to}</p>
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">初始密碼</p>
+              <p style="margin: 0; color: #111827; font-weight: bold;">${options.password}</p>
+            </div>
+            <p style="color: #ef4444; font-size: 13px; margin: 12px 0;">
+              ⚠️ 請登入後立即修改密碼，確保帳號安全。
+            </p>
+    `
+    : `
+            <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email</p>
+              <p style="margin: 0; color: #111827; font-weight: bold;">${options.to}</p>
+            </div>
+    `;
 
   try {
     await resend.emails.send({
@@ -48,16 +77,7 @@ export async function sendWelcomeEmail(options: {
               感謝你購買完整課程！你的學員帳號已經自動開通，以下是你的登入資訊：
             </p>
 
-            <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
-              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email</p>
-              <p style="margin: 0 0 16px; color: #111827; font-weight: bold;">${options.to}</p>
-              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">初始密碼</p>
-              <p style="margin: 0; color: #111827; font-weight: bold;">${options.password}</p>
-            </div>
-
-            <p style="color: #ef4444; font-size: 13px; margin: 12px 0;">
-              ⚠️ 請登入後立即修改密碼，確保帳號安全。
-            </p>
+            ${credentialsBlock}
           </div>
 
           <div style="text-align: center; margin-bottom: 32px;">

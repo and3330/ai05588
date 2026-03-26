@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift } from "lucide-react";
+import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff } from "lucide-react";
 
 const features = [
   "17 堂完整影音課程",
@@ -26,6 +26,8 @@ const highlights = [
 export default function Checkout() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -35,8 +37,13 @@ export default function Checkout() {
     e.preventDefault();
     setError("");
 
-    if (!name.trim() || !email.trim()) {
-      setError("請填寫姓名和 Email");
+    if (!name.trim() || !email.trim() || !password) {
+      setError("請填寫所有欄位");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("密碼至少需要 6 個字元");
       return;
     }
 
@@ -45,7 +52,7 @@ export default function Checkout() {
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), plan: "seminar" }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "seminar" }),
       });
 
       const data = await res.json();
@@ -180,6 +187,28 @@ export default function Checkout() {
                     className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                     required
                   />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">設定登入密碼</label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      placeholder="至少 6 個字元"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm pr-12"
+                      required
+                      minLength={6}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">付款後即可用此密碼登入學員後台</p>
                 </div>
 
                 {error && (

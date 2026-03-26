@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
 import { sendWelcomeEmail } from "./lib/email";
+import { pendingPasswordHashes } from "./routes/stripe";
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const stripe = getStripeClient();
@@ -100,14 +101,23 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     .limit(1);
 
   let userId: number;
+  let isNewUser = false;
   let tempPassword: string | null = null;
 
   if (existing.length > 0) {
     userId = existing[0].id;
     console.log(`Existing user found for landing purchase: ${userId}`);
   } else {
-    tempPassword = generateRandomPassword();
-    const passwordHash = await bcrypt.hash(tempPassword, 10);
+    const storedHash = pendingPasswordHashes.get(session.id);
+    let passwordHash: string;
+
+    if (storedHash) {
+      passwordHash = storedHash;
+      pendingPasswordHashes.delete(session.id);
+    } else {
+      tempPassword = generateRandomPassword();
+      passwordHash = await bcrypt.hash(tempPassword, 10);
+    }
 
     const [newUser] = await db
       .insert(usersTable)
@@ -121,6 +131,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       .returning();
 
     userId = newUser.id;
+    isNewUser = true;
     console.log(`New user created for landing purchase: ${userId}, email: ${customerEmail}`);
   }
 
@@ -159,13 +170,22 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
 
   const loginUrl = `${baseUrl}/student-portal/login`;
 
-  if (tempPassword) {
-    await sendWelcomeEmail({
-      to: customerEmail,
-      name: customerName,
-      password: tempPassword,
-      loginUrl,
-    });
+  if (isNewUser) {
+    if (tempPassword) {
+      await sendWelcomeEmail({
+        to: customerEmail,
+        name: customerName,
+        loginUrl,
+        password: tempPassword,
+      });
+    } else {
+      await sendWelcomeEmail({
+        to: customerEmail,
+        name: customerName,
+        loginUrl,
+        userSetPassword: true,
+      });
+    }
   } else {
     console.log(`User already exists (${customerEmail}), purchase recorded. No password email needed.`);
   }
