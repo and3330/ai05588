@@ -54,3 +54,9 @@ id = "tMj6eizbVsiB7C59gv69X"
 uri = "file://docs/promo-video-script.md"
 type = "text"
 title = "前導片主旨稿（20~60 秒）"
+
+[[outputs]]
+id = "e4Q0i9R0pHt5GKlhUramf"
+uri = "file://docs/ad-copies.md"
+type = "text"
+title = "廣告文案集（Facebook / IG / LINE / Google / 短影片）"
