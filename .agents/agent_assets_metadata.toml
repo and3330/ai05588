@@ -60,3 +60,33 @@ id = "e4Q0i9R0pHt5GKlhUramf"
 uri = "file://docs/ad-copies.md"
 type = "text"
 title = "廣告文案集（Facebook / IG / LINE / Google / 短影片）"
+
+[[outputs]]
+id = "cJinYZ39_9rFdsYRfDToD"
+uri = "file://attached_assets/ad-square-ai-entrepreneur.png"
+type = "image"
+title = "廣告圖 1：AI 創業家"
+
+[[outputs]]
+id = "YFWNPgyalS1yRynUDnEI8"
+uri = "file://attached_assets/ad-square-passive-income.png"
+type = "image"
+title = "廣告圖 2：被動收入"
+
+[[outputs]]
+id = "UhvQC6iFd8sYpkPtTAp9u"
+uri = "file://attached_assets/ad-square-system-overview.png"
+type = "image"
+title = "廣告圖 3：系統總覽"
+
+[[outputs]]
+id = "t41W5v17eKunKhqofkLlE"
+uri = "file://attached_assets/ad-square-crossroads.png"
+type = "image"
+title = "廣告圖 4：抉擇十字路口"
+
+[[outputs]]
+id = "Jx_AScUxCopOtv-00I6NQ"
+uri = "file://attached_assets/ad-square-transformation.png"
+type = "image"
+title = "廣告圖 5：前後對比"
