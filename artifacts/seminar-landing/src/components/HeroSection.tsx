@@ -62,7 +62,7 @@ export function HeroSection() {
               href="#preview"
               className="px-8 py-4 w-full sm:w-auto rounded-xl font-medium text-foreground bg-card border border-border hover:bg-muted transition-colors duration-200 inline-flex items-center justify-center"
             >
-              看看系統怎麼幫你賺錢
+              先看完整課程內容
             </a>
           </div>
           
