@@ -12,5 +12,11 @@ export const modules: ModuleMap = {
   "./components/mockups/ad-creatives/AdSquare3.tsx": () => import("../components/mockups/ad-creatives/AdSquare3.tsx"),
   "./components/mockups/ad-creatives/AdSquare4.tsx": () => import("../components/mockups/ad-creatives/AdSquare4.tsx"),
   "./components/mockups/ad-creatives/AdSquare5.tsx": () => import("../components/mockups/ad-creatives/AdSquare5.tsx"),
+  "./components/mockups/ad-creatives/AdSquareHK1.tsx": () => import("../components/mockups/ad-creatives/AdSquareHK1.tsx"),
+  "./components/mockups/ad-creatives/AdSquareHK2.tsx": () => import("../components/mockups/ad-creatives/AdSquareHK2.tsx"),
+  "./components/mockups/ad-creatives/AdSquareHK3.tsx": () => import("../components/mockups/ad-creatives/AdSquareHK3.tsx"),
+  "./components/mockups/ad-creatives/AdSquareMY1.tsx": () => import("../components/mockups/ad-creatives/AdSquareMY1.tsx"),
+  "./components/mockups/ad-creatives/AdSquareMY2.tsx": () => import("../components/mockups/ad-creatives/AdSquareMY2.tsx"),
+  "./components/mockups/ad-creatives/AdSquareMY3.tsx": () => import("../components/mockups/ad-creatives/AdSquareMY3.tsx"),
   "./components/mockups/ad-creatives/ExportPage.tsx": () => import("../components/mockups/ad-creatives/ExportPage.tsx")
 };
