@@ -1,5 +1,5 @@
 import React from "react";
-import { useLocation, Link } from "wouter";
+import { useLocation } from "wouter";
 import { useLogin, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -116,12 +116,17 @@ export default function Login() {
               </BeautifulButton>
             </form>
 
-            <p className="mt-8 text-center text-muted-foreground font-medium">
-              還沒有帳號嗎？{" "}
-              <Link href="/register" className="text-primary hover:text-secondary transition-colors underline underline-offset-4 decoration-2">
-                立即註冊
-              </Link>
-            </p>
+            <div className="mt-8 p-4 rounded-xl bg-primary/5 border border-primary/10 text-center">
+              <p className="text-sm text-muted-foreground">
+                還沒有帳號嗎？購買課程後系統會自動建立你的學員帳號。
+              </p>
+              <a
+                href="/"
+                className="inline-block mt-2 text-primary hover:text-secondary transition-colors font-medium text-sm underline underline-offset-4 decoration-2"
+              >
+                前往了解課程 →
+              </a>
+            </div>
           </motion.div>
         </div>
       </div>
