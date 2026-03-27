@@ -2,9 +2,62 @@ import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { BeautifulInput } from "@/components/ui/beautiful-input";
+import { Loader2, Check, AlertCircle, Eye, EyeOff } from "lucide-react";
 
 export default function Settings() {
   const { data: user } = useGetMe();
+  const [currentPassword, setCurrentPassword] = React.useState("");
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showCurrent, setShowCurrent] = React.useState(false);
+  const [showNew, setShowNew] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [success, setSuccess] = React.useState(false);
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(false);
+
+    if (newPassword.length < 6) {
+      setError("新密碼至少需要 6 個字元");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError("兩次輸入的新密碼不一致");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/auth/change-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.message || "修改失敗");
+        return;
+      }
+
+      setSuccess(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+
+      setTimeout(() => setSuccess(false), 4000);
+    } catch {
+      setError("網路錯誤，請稍後再試");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -37,13 +90,88 @@ export default function Settings() {
             defaultValue={user?.email}
             disabled
           />
+        </div>
+      </div>
 
-          <div className="pt-4">
-            <BeautifulButton disabled>
-              儲存變更 (開發中)
+      <div className="bg-card rounded-[2rem] p-8 shadow-lg shadow-black/[0.03] border border-border/50">
+        <h2 className="text-xl font-bold font-display mb-6">修改密碼</h2>
+
+        <form onSubmit={handleChangePassword} className="space-y-5">
+          <div className="relative">
+            <BeautifulInput
+              label="目前密碼"
+              type={showCurrent ? "text" : "password"}
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="輸入目前的密碼"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowCurrent(!showCurrent)}
+              className="absolute right-4 top-[38px] text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+
+          <div className="relative">
+            <BeautifulInput
+              label="新密碼"
+              type={showNew ? "text" : "password"}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="至少 6 個字元"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowNew(!showNew)}
+              className="absolute right-4 top-[38px] text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+
+          <BeautifulInput
+            label="確認新密碼"
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="再次輸入新密碼"
+            required
+          />
+
+          {error && (
+            <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 px-4 py-3 rounded-xl">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              {error}
+            </div>
+          )}
+
+          {success && (
+            <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 px-4 py-3 rounded-xl">
+              <Check className="w-4 h-4 flex-shrink-0" />
+              密碼已修改成功
+            </div>
+          )}
+
+          <div className="pt-2">
+            <BeautifulButton
+              type="submit"
+              disabled={submitting || !currentPassword || !newPassword || !confirmPassword}
+            >
+              {submitting ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  修改中...
+                </span>
+              ) : (
+                "確認修改密碼"
+              )}
             </BeautifulButton>
           </div>
-        </div>
+        </form>
       </div>
     </div>
   );

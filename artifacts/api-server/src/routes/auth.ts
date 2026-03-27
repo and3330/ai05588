@@ -141,6 +141,59 @@ router.post("/auth/logout", (req, res) => {
   });
 });
 
+router.post("/auth/change-password", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  const { currentPassword, newPassword } = req.body as {
+    currentPassword?: string;
+    newPassword?: string;
+  };
+
+  if (!currentPassword || !newPassword) {
+    res.status(400).json({ message: "請填寫目前密碼和新密碼" });
+    return;
+  }
+
+  if (newPassword.length < 6) {
+    res.status(400).json({ message: "新密碼至少需要 6 個字元" });
+    return;
+  }
+
+  try {
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (!user) {
+      res.status(401).json({ message: "使用者不存在" });
+      return;
+    }
+
+    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!valid) {
+      res.status(403).json({ message: "目前密碼不正確" });
+      return;
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    await db
+      .update(usersTable)
+      .set({ passwordHash: newHash })
+      .where(eq(usersTable.id, userId));
+
+    res.json({ message: "密碼已更新成功" });
+  } catch (err) {
+    console.error("Change password error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.get("/auth/me", async (req, res) => {
   const userId = req.session.userId;
   if (!userId) {
