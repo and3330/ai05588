@@ -4,57 +4,64 @@ import { Newspaper, ExternalLink } from "lucide-react";
 const mediaItems = [
   {
     name: "經濟日報",
+    image: `${import.meta.env.BASE_URL}images/media-udn.png`,
     url: "https://share.google/glbdh892cIzbRkgAc",
   },
   {
     name: "工商時報",
+    image: `${import.meta.env.BASE_URL}images/media-ctee.png`,
     url: "https://www.ctee.com.tw/news/20260327700614-431202",
   },
   {
-    name: "中時電子報",
+    name: "中國時報",
+    image: `${import.meta.env.BASE_URL}images/media-chinatimes.png`,
     url: "https://turnnewsapp.com/ct/eventct/399111.html",
   },
 ];
 
 export function MediaCoverageSection() {
   return (
-    <section className="py-16 bg-background">
+    <section className="py-24 bg-muted/20 border-y border-border/50">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-center mb-10"
+          className="text-center mb-12"
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary mb-6">
             <Newspaper className="w-4 h-4" />
             <span className="text-sm font-medium">媒體報導</span>
           </div>
-          <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+          <h2 className="text-3xl md:text-5xl font-bold text-foreground">
             各大媒體爭相報導
           </h2>
         </motion.div>
 
-        <div className="flex flex-col sm:flex-row items-stretch justify-center gap-5 max-w-4xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
           {mediaItems.map((item, i) => (
             <motion.a
               key={i}
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              initial={{ opacity: 0, y: 15 }}
+              initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: i * 0.1 }}
-              className="group flex-1 flex items-center justify-between gap-4 bg-card rounded-2xl p-6 border border-border/50 shadow-lg shadow-black/[0.03] hover:border-primary/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+              transition={{ delay: i * 0.12 }}
+              className="group bg-card rounded-2xl border border-border/50 shadow-lg shadow-black/[0.03] overflow-hidden hover:border-primary/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
             >
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                  <Newspaper className="w-6 h-6 text-primary" />
-                </div>
-                <span className="text-lg font-bold text-foreground">{item.name}</span>
+              <div className="aspect-[4/3] overflow-hidden">
+                <img
+                  src={item.image}
+                  alt={`${item.name}報導`}
+                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                />
               </div>
-              <ExternalLink className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+              <div className="p-5 flex items-center justify-between">
+                <span className="text-lg font-bold text-foreground">{item.name}</span>
+                <ExternalLink className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
+              </div>
             </motion.a>
           ))}
         </div>
