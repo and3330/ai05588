@@ -5,6 +5,7 @@ import { VimeoSection } from "../components/VimeoSection";
 import { MarketTruthSection } from "../components/MarketTruthSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
 import { InstructorSection } from "../components/InstructorSection";
+import { MediaCoverageSection } from "../components/MediaCoverageSection";
 import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
 import { StudentOutcomesSection } from "../components/StudentOutcomesSection";
@@ -29,6 +30,7 @@ export default function Home() {
         <MarketTruthSection />
         <CoursePreviewSection />
         <InstructorSection />
+        <MediaCoverageSection />
         <PortfolioSection />
         <TestimonialsSection />
         <StudentOutcomesSection />
