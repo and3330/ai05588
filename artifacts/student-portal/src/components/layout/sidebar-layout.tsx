@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -164,6 +164,18 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           />
         ))}
       </nav>
+
+      <div className="px-4 mt-4">
+        <a
+          href="https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex w-full items-center gap-3 px-4 py-3 rounded-xl font-medium text-green-700 bg-green-50 hover:bg-green-100 border border-green-200 transition-all duration-200"
+        >
+          <MessageCircle className="w-5 h-5" />
+          加入 LINE 社群
+        </a>
+      </div>
 
       <div className="p-4 mt-auto">
         <button
