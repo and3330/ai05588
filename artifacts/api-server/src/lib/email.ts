@@ -13,6 +13,7 @@ function getResend(): Resend | null {
 }
 
 const FROM_EMAIL = process.env.FROM_EMAIL || "Nocoding AI 大學 <onboarding@resend.dev>";
+const ADMIN_EMAIL = "Service@cms-edu.com";
 
 export async function sendWelcomeEmail(options: {
   to: string;
@@ -116,6 +117,141 @@ export async function sendWelcomeEmail(options: {
     return true;
   } catch (err) {
     console.error("Failed to send welcome email:", err);
+    return false;
+  }
+}
+
+export async function sendAdminPurchaseNotification(options: {
+  customerName: string;
+  customerEmail: string;
+  amount: number;
+  currency: string;
+  plan: string;
+  sessionId: string;
+}): Promise<boolean> {
+  const resend = getResend();
+
+  if (!resend) {
+    console.warn("RESEND_API_KEY not set — admin purchase notification NOT sent");
+    return false;
+  }
+
+  const formattedAmount = options.currency.toUpperCase() === "TWD"
+    ? `NT$ ${(options.amount / 100).toLocaleString()}`
+    : `${options.currency.toUpperCase()} ${(options.amount / 100).toFixed(2)}`;
+
+  const now = new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei" });
+
+  try {
+    await resend.emails.send({
+      from: FROM_EMAIL,
+      to: ADMIN_EMAIL,
+      subject: `🎉 新學員購買通知 — ${options.customerName}`,
+      html: `
+        <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+          <div style="text-align: center; margin-bottom: 24px;">
+            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
+            <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">新學員購買通知</p>
+          </div>
+
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 24px; margin-bottom: 24px;">
+            <h2 style="color: #16a34a; font-size: 18px; margin: 0 0 16px;">✅ 有新學員完成購買！</h2>
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px; width: 100px;">姓名</td>
+                <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.customerName}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">Email</td>
+                <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.customerEmail}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">金額</td>
+                <td style="padding: 8px 0; color: #111827; font-weight: bold;">${formattedAmount}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">方案</td>
+                <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.plan === "seminar" ? "說明會限定優惠" : "直接購買"}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">時間</td>
+                <td style="padding: 8px 0; color: #111827;">${now}</td>
+              </tr>
+            </table>
+          </div>
+
+          <div style="text-align: center; color: #9ca3af; font-size: 12px;">
+            <p>此為系統自動通知，來自 Nocoding AI 大學</p>
+          </div>
+        </div>
+      `,
+    });
+    console.log("Admin purchase notification sent for:", options.customerEmail);
+    return true;
+  } catch (err) {
+    console.error("Failed to send admin purchase notification:", err);
+    return false;
+  }
+}
+
+export async function sendAdminRegistrationNotification(options: {
+  name: string;
+  email: string;
+  source?: string;
+}): Promise<boolean> {
+  const resend = getResend();
+
+  if (!resend) {
+    console.warn("RESEND_API_KEY not set — admin registration notification NOT sent");
+    return false;
+  }
+
+  const now = new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei" });
+
+  try {
+    await resend.emails.send({
+      from: FROM_EMAIL,
+      to: ADMIN_EMAIL,
+      subject: `📋 新說明會報名通知 — ${options.name}`,
+      html: `
+        <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+          <div style="text-align: center; margin-bottom: 24px;">
+            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
+            <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">新說明會報名通知</p>
+          </div>
+
+          <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 24px; margin-bottom: 24px;">
+            <h2 style="color: #2563eb; font-size: 18px; margin: 0 0 16px;">📋 有人報名了說明會！</h2>
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px; width: 100px;">姓名</td>
+                <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.name}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">Email</td>
+                <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.email}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">來源</td>
+                <td style="padding: 8px 0; color: #111827;">${options.source || "eWebinar 說明會"}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">時間</td>
+                <td style="padding: 8px 0; color: #111827;">${now}</td>
+              </tr>
+            </table>
+          </div>
+
+          <div style="text-align: center; color: #9ca3af; font-size: 12px;">
+            <p>此為系統自動通知，來自 Nocoding AI 大學</p>
+          </div>
+        </div>
+      `,
+    });
+    console.log("Admin registration notification sent for:", options.email);
+    return true;
+  } catch (err) {
+    console.error("Failed to send admin registration notification:", err);
     return false;
   }
 }

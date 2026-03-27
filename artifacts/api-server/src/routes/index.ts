@@ -13,6 +13,7 @@ import aiToolsRouter from "./ai-tools";
 import stripeRouter from "./stripe";
 import storageRouter from "./storage";
 import sharedToolsRouter from "./shared-tools";
+import notifyRouter from "./notify";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(aiToolsRouter);
 router.use(stripeRouter);
 router.use(storageRouter);
 router.use(sharedToolsRouter);
+router.use(notifyRouter);
 
 export default router;

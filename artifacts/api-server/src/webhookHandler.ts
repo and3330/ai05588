@@ -5,7 +5,7 @@ import { purchasesTable, usersTable, ordersTable, creditTransactionsTable } from
 import { eq, and, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
-import { sendWelcomeEmail } from "./lib/email";
+import { sendWelcomeEmail, sendAdminPurchaseNotification } from "./lib/email";
 import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
 
@@ -199,6 +199,17 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   } else {
     console.log(`User already exists (${customerEmail}), purchase recorded. No password email needed.`);
   }
+
+  if (existingPurchase.length === 0 || existingPurchase[0].status !== "completed") {
+    sendAdminPurchaseNotification({
+      customerName,
+      customerEmail,
+      amount: session.amount_total ?? 0,
+      currency: session.currency ?? "twd",
+      plan: session.metadata?.plan || "direct",
+      sessionId: session.id,
+    }).catch((err) => console.error("Admin purchase notification error:", err));
+  }
 }
 
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
@@ -243,6 +254,25 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
       .update(usersTable)
       .set({ stripeCustomerId: customerId })
       .where(eq(usersTable.id, Number(userId)));
+  }
+
+  if (userId && (existingPurchases.length === 0 || existingPurchases[0].status !== "completed")) {
+    const [user] = await db
+      .select({ name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.id, Number(userId)))
+      .limit(1);
+
+    if (user) {
+      sendAdminPurchaseNotification({
+        customerName: user.name,
+        customerEmail: user.email,
+        amount: session.amount_total ?? 0,
+        currency: session.currency ?? "twd",
+        plan: "direct",
+        sessionId: session.id,
+      }).catch((err) => console.error("Admin purchase notification error:", err));
+    }
   }
 }
 
