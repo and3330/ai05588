@@ -830,6 +830,70 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
   }
 });
 
+router.post("/admin/users/:id/credits", requireAdmin, async (req: Request, res: Response) => {
+  const userId = parseInt(req.params.id, 10);
+  if (isNaN(userId)) {
+    res.status(400).json({ message: "無效的用戶 ID" });
+    return;
+  }
+
+  const { amount, description } = req.body as {
+    amount?: number;
+    description?: string;
+  };
+
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount === 0) {
+    res.status(400).json({ message: "請輸入有效的調整數量" });
+    return;
+  }
+
+  if (!description?.trim()) {
+    res.status(400).json({ message: "請輸入調整原因" });
+    return;
+  }
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [user] = await tx
+        .select({ id: usersTable.id, credits: usersTable.credits })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+
+      if (!user) return { error: "找不到此用戶", status: 404 };
+
+      const newCredits = user.credits + amount;
+      if (newCredits < 0) {
+        return { error: `積分不足，目前餘額 ${user.credits}`, status: 400 };
+      }
+
+      await tx
+        .update(usersTable)
+        .set({ credits: newCredits })
+        .where(eq(usersTable.id, userId));
+
+      await tx.insert(creditTransactionsTable).values({
+        userId,
+        amount,
+        type: amount > 0 ? "topup" : "deduction",
+        description: description.trim(),
+      });
+
+      return { credits: newCredits };
+    });
+
+    if ("error" in result) {
+      res.status(result.status).json({ message: result.error });
+      return;
+    }
+
+    res.json({ success: true, credits: result.credits });
+  } catch (err) {
+    console.error("Admin adjust credits error:", err);
+    res.status(500).json({ message: "調整積分失敗" });
+  }
+});
+
 router.get("/admin/all-tools", requireAdmin, async (_req, res) => {
   try {
     const overrides = await db.select().from(aiToolOverridesTable);
