@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "wouter";
 import { ArrowRight } from "lucide-react";
 
 const EWEBINAR_URL = "https://ictaorg.ewebinar.com/webinar/23759";
@@ -78,12 +79,11 @@ export function EwebinarFixedBar() {
   const initialized = useRef(false);
   const [widgetFailed, setWidgetFailed] = useState(false);
 
-  const pathname = window.location.pathname.replace(/\/$/, "");
-  const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
-  const localPath = base ? pathname.replace(base, "") || "/" : pathname || "/";
-  const hidden = HIDDEN_PATHS.some((p) => localPath === p || localPath.startsWith(p + "/"));
+  const [location] = useLocation();
+  const hidden = HIDDEN_PATHS.some((p) => location === p || location.startsWith(p + "/"));
 
   useEffect(() => {
+    if (hidden) return;
     if (initialized.current) return;
     initialized.current = true;
     loadWidgetScript();
@@ -103,7 +103,7 @@ export function EwebinarFixedBar() {
     }, 6000);
 
     return () => clearTimeout(timeout);
-  }, []);
+  }, [hidden]);
 
   if (hidden) return null;
 
