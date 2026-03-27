@@ -59,7 +59,7 @@ function SeminarCard() {
       <div className="mb-6">
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-500/10 text-green-600 text-sm font-bold">
           <Gift className="w-3.5 h-3.5" />
-          說明會限定價：NT$ 5,980
+          說明會專屬隱藏優惠
         </span>
       </div>
 
@@ -68,7 +68,7 @@ function SeminarCard() {
           "50 分鐘線上直播說明會",
           "AI 一人公司完整藍圖",
           "現場示範系統搭建",
-          "說明會後獨享最低價 NT$5,980",
+          "說明會後獨享最低隱藏優惠價",
           "所有素材包全部贈送",
         ].map((feature, fi) => (
           <li key={fi} className="flex items-start gap-3">
