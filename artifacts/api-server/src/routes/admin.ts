@@ -811,7 +811,7 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
 
     if (sendEmail !== false) {
       const baseUrl = getBaseUrl();
-      const loginUrl = `${baseUrl}/student-portal/`;
+      const loginUrl = `${baseUrl}/student-portal/login`;
       sendWelcomeEmail({
         to: email.toLowerCase(),
         name,
