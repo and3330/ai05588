@@ -18,8 +18,37 @@ function getTransporter(): nodemailer.Transporter | null {
   return transporter;
 }
 
-const FROM_EMAIL = process.env.FROM_EMAIL || `Nocoding AI 大學 <${process.env.GMAIL_USER || "noreply@example.com"}>`;
+const GMAIL_USER = process.env.GMAIL_USER || "noreply@example.com";
+const FROM_EMAIL = `Nocoding AI 大學 <${GMAIL_USER}>`;
 const ADMIN_EMAIL = "Service@cms-edu.com";
+const REPLY_TO = "Service@cms-edu.com";
+const UNSUBSCRIBE_URL = "https://lin.ee/xTi1XBz";
+
+function baseHeaders() {
+  return {
+    "Reply-To": REPLY_TO,
+    "List-Unsubscribe": `<${UNSUBSCRIBE_URL}>`,
+    "X-Mailer": "Nocoding-AI-University",
+    "Precedence": "bulk",
+  };
+}
+
+function stripHtmlToText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<hr[^>]*>/gi, "\n---\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<\/h[1-6]>/gi, "\n")
+    .replace(/<\/div>/gi, "\n")
+    .replace(/<a[^>]+href="([^"]*)"[^>]*>[^<]*<\/a>/gi, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 export async function sendWelcomeEmail(options: {
   to: string;
@@ -54,7 +83,7 @@ export async function sendWelcomeEmail(options: {
               <p style="margin: 0; color: #111827; font-weight: bold;">${options.password}</p>
             </div>
             <p style="color: #ef4444; font-size: 13px; margin: 12px 0;">
-              ⚠️ 請登入後立即修改密碼，確保帳號安全。
+              請登入後立即修改密碼，確保帳號安全。
             </p>
     `
     : `
@@ -64,12 +93,7 @@ export async function sendWelcomeEmail(options: {
             </div>
     `;
 
-  try {
-    await mailer.sendMail({
-      from: FROM_EMAIL,
-      to: options.to,
-      subject: "歡迎加入！你的AI一人公司之旅，從現在開始 🚀",
-      html: `
+  const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
 
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
@@ -86,11 +110,11 @@ export async function sendWelcomeEmail(options: {
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">🚀 第一件事：下載 Typeless</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">第一件事：下載 Typeless</h3>
 
           <p>在你進入課程之前，我想先問你一件事：</p>
 
-          <p>👉 你下載 Typeless 了嗎？</p>
+          <p>你下載 Typeless 了嗎？</p>
 
           <p>Typeless 是這套課程最重要的工具之一。</p>
 
@@ -103,14 +127,14 @@ export async function sendWelcomeEmail(options: {
           <p>如果還沒下載，現在就去裝好它：</p>
 
           <p>
-            <a href="https://www.typeless.com/?via=anting" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">🔗 https://www.typeless.com/?via=anting</a>
+            <a href="https://www.typeless.com/?via=anting" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">https://www.typeless.com/?via=anting</a>
           </p>
 
           <p>裝好之後，你會發現學習速度快了兩倍。</p>
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">🚀 第二件事：進入你的學員後台</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">第二件事：進入你的學員後台</h3>
 
           <p>一切準備就緒，現在點擊下方連結，</p>
 
@@ -119,7 +143,7 @@ export async function sendWelcomeEmail(options: {
           ${credentialsBlock}
 
           <p>
-            <a href="${options.loginUrl}" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">👉 ${options.loginUrl}</a>
+            <a href="${options.loginUrl}" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">${options.loginUrl}</a>
           </p>
 
           <p>進去之後，從第一單元開始，</p>
@@ -154,8 +178,25 @@ export async function sendWelcomeEmail(options: {
             AI一人公司課程 創辦人
           </p>
 
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <p style="color: #9ca3af; font-size: 13px;">
+            此信件由 Nocoding AI 大學系統自動發送。<br/>
+            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
+            如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。
+          </p>
+
         </div>
-      `,
+  `;
+
+  try {
+    await mailer.sendMail({
+      from: FROM_EMAIL,
+      to: options.to,
+      subject: "歡迎加入 Nocoding AI 大學 — 你的課程已開通",
+      headers: baseHeaders(),
+      html: htmlBody,
+      text: stripHtmlToText(htmlBody),
     });
     console.log("Welcome email sent to:", options.to);
     return true;
@@ -186,12 +227,7 @@ export async function sendAdminPurchaseNotification(options: {
 
   const now = new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei" });
 
-  try {
-    await mailer.sendMail({
-      from: FROM_EMAIL,
-      to: ADMIN_EMAIL,
-      subject: `🎉 新學員購買通知 — ${options.customerName}`,
-      html: `
+  const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
           <div style="text-align: center; margin-bottom: 24px;">
             <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
@@ -199,7 +235,7 @@ export async function sendAdminPurchaseNotification(options: {
           </div>
 
           <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 24px; margin-bottom: 24px;">
-            <h2 style="color: #16a34a; font-size: 18px; margin: 0 0 16px;">✅ 有新學員完成購買！</h2>
+            <h2 style="color: #16a34a; font-size: 18px; margin: 0 0 16px;">有新學員完成購買</h2>
             <table style="width: 100%; border-collapse: collapse;">
               <tr>
                 <td style="padding: 8px 0; color: #6b7280; font-size: 14px; width: 100px;">姓名</td>
@@ -228,7 +264,16 @@ export async function sendAdminPurchaseNotification(options: {
             <p>此為系統自動通知，來自 Nocoding AI 大學</p>
           </div>
         </div>
-      `,
+  `;
+
+  try {
+    await mailer.sendMail({
+      from: FROM_EMAIL,
+      to: ADMIN_EMAIL,
+      subject: `新學員購買通知 — ${options.customerName}`,
+      headers: baseHeaders(),
+      html: htmlBody,
+      text: stripHtmlToText(htmlBody),
     });
     console.log("Admin purchase notification sent for:", options.customerEmail);
     return true;
@@ -252,12 +297,7 @@ export async function sendAdminRegistrationNotification(options: {
 
   const now = new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei" });
 
-  try {
-    await mailer.sendMail({
-      from: FROM_EMAIL,
-      to: ADMIN_EMAIL,
-      subject: `📋 新說明會報名通知 — ${options.name}`,
-      html: `
+  const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
           <div style="text-align: center; margin-bottom: 24px;">
             <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
@@ -265,7 +305,7 @@ export async function sendAdminRegistrationNotification(options: {
           </div>
 
           <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 24px; margin-bottom: 24px;">
-            <h2 style="color: #2563eb; font-size: 18px; margin: 0 0 16px;">📋 有人報名了說明會！</h2>
+            <h2 style="color: #2563eb; font-size: 18px; margin: 0 0 16px;">有人報名了說明會</h2>
             <table style="width: 100%; border-collapse: collapse;">
               <tr>
                 <td style="padding: 8px 0; color: #6b7280; font-size: 14px; width: 100px;">姓名</td>
@@ -290,7 +330,16 @@ export async function sendAdminRegistrationNotification(options: {
             <p>此為系統自動通知，來自 Nocoding AI 大學</p>
           </div>
         </div>
-      `,
+  `;
+
+  try {
+    await mailer.sendMail({
+      from: FROM_EMAIL,
+      to: ADMIN_EMAIL,
+      subject: `新說明會報名通知 — ${options.name}`,
+      headers: baseHeaders(),
+      html: htmlBody,
+      text: stripHtmlToText(htmlBody),
     });
     console.log("Admin registration notification sent for:", options.email);
     return true;
@@ -311,12 +360,7 @@ export async function sendRegistrationThankYouEmail(options: {
     return false;
   }
 
-  try {
-    await mailer.sendMail({
-      from: FROM_EMAIL,
-      to: options.to,
-      subject: "感謝你報名 AI 一人公司說明會！期待與你見面 🎯",
-      html: `
+  const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
 
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
@@ -325,7 +369,7 @@ export async function sendRegistrationThankYouEmail(options: {
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">🤖 為什麼現在是最好的時機？</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">為什麼現在是最好的時機？</h3>
 
           <p>AI 正在改變每一個行業的遊戲規則。</p>
 
@@ -339,27 +383,27 @@ export async function sendRegistrationThankYouEmail(options: {
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">💡 在說明會之前，你可以先想想這些問題：</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">在說明會之前，你可以先想想這些問題：</h3>
 
-          <p>1️⃣ 你有沒有一個想法，一直想做但還沒開始？</p>
+          <p>1. 你有沒有一個想法，一直想做但還沒開始？</p>
 
-          <p>2️⃣ 你是不是覺得創業太難、門檻太高？</p>
+          <p>2. 你是不是覺得創業太難、門檻太高？</p>
 
-          <p>3️⃣ 你有沒有想過，如果有人手把手教你，你願意試試看？</p>
+          <p>3. 你有沒有想過，如果有人手把手教你，你願意試試看？</p>
 
           <p>如果以上任何一個答案是「有」，那你來對地方了。</p>
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">🚀 說明會你會學到什麼？</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">說明會你會學到什麼？</h3>
 
-          <p>✅ AI 一人公司的完整架構是什麼</p>
+          <p>- AI 一人公司的完整架構是什麼</p>
 
-          <p>✅ 不會寫程式的人，怎麼用 AI 建立自動賺錢系統</p>
+          <p>- 不會寫程式的人，怎麼用 AI 建立自動賺錢系統</p>
 
-          <p>✅ 17 堂課的學習路徑，每一堂結束都有具體成果</p>
+          <p>- 17 堂課的學習路徑，每一堂結束都有具體成果</p>
 
-          <p>✅ 真實學員案例分享</p>
+          <p>- 真實學員案例分享</p>
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
@@ -378,13 +422,22 @@ export async function sendRegistrationThankYouEmail(options: {
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
           <p style="color: #9ca3af; font-size: 13px;">
-            有任何問題，歡迎隨時聯繫我們：<br/>
-            LINE：<a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方 LINE</a><br/>
-            WhatsApp：<a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a>
+            此信件由 Nocoding AI 大學系統自動發送。<br/>
+            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
+            如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。
           </p>
 
         </div>
-      `,
+  `;
+
+  try {
+    await mailer.sendMail({
+      from: FROM_EMAIL,
+      to: options.to,
+      subject: "感謝你報名 AI 一人公司說明會 — 期待與你見面",
+      headers: baseHeaders(),
+      html: htmlBody,
+      text: stripHtmlToText(htmlBody),
     });
     console.log("Registration thank you email sent to:", options.to);
     return true;
