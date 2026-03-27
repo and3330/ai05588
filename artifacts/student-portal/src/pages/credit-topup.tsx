@@ -167,7 +167,7 @@ export default function CreditTopup() {
         <div className="border-t border-border/50 pt-6">
           <h3 className="text-lg font-bold font-display mb-4 flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
-            選擇充值金額
+            選擇充值金額（新臺幣 TWD）
           </h3>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
@@ -193,7 +193,8 @@ export default function CreditTopup() {
                   </div>
                 )}
                 <div className="text-2xl font-bold text-foreground">NT${amount}</div>
-                <div className="text-sm text-muted-foreground mt-1">{amount} 點</div>
+                <div className="text-xs text-muted-foreground mt-1">≈ HK${Math.round(amount * 0.24)} ／ MYR {Math.round(amount * 0.14)}</div>
+                <div className="text-sm text-muted-foreground mt-0.5">{amount} 點</div>
               </motion.button>
             ))}
           </div>
@@ -240,9 +241,14 @@ export default function CreditTopup() {
                   />
                 </div>
                 {customAmount && parseInt(customAmount, 10) > 0 && (
-                  <p className="text-sm text-muted-foreground mt-2 text-left">
-                    可獲得 <span className="font-bold text-primary">{parseInt(customAmount, 10)}</span> 點積分
-                  </p>
+                  <div className="mt-2 text-left">
+                    <p className="text-sm text-muted-foreground">
+                      可獲得 <span className="font-bold text-primary">{parseInt(customAmount, 10)}</span> 點積分
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      ≈ HK${Math.round(parseInt(customAmount, 10) * 0.24).toLocaleString()} ／ MYR {Math.round(parseInt(customAmount, 10) * 0.14).toLocaleString()} ／ SGD {Math.round(parseInt(customAmount, 10) * 0.04).toLocaleString()}
+                    </p>
+                  </div>
                 )}
               </motion.div>
             )}
@@ -257,12 +263,17 @@ export default function CreditTopup() {
         )}
 
         <div className="mt-6 pt-6 border-t border-border/50">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-1">
             <span className="text-muted-foreground">充值金額</span>
             <span className="text-2xl font-bold text-foreground">
               NT${effectiveAmount > 0 ? effectiveAmount.toLocaleString() : "0"}
             </span>
           </div>
+          {effectiveAmount > 0 && (
+            <p className="text-xs text-muted-foreground text-right mb-4">
+              ≈ HK${Math.round(effectiveAmount * 0.24).toLocaleString()} ／ MYR {Math.round(effectiveAmount * 0.14).toLocaleString()} ／ SGD {Math.round(effectiveAmount * 0.04).toLocaleString()}
+            </p>
+          )}
           <div className="flex items-center justify-between mb-6">
             <span className="text-muted-foreground">獲得積分</span>
             <span className="text-2xl font-bold text-primary">
@@ -292,6 +303,9 @@ export default function CreditTopup() {
 
           <p className="text-xs text-muted-foreground text-center mt-3">
             付款由 Stripe 安全處理，支援信用卡 / Debit Card
+          </p>
+          <p className="text-xs text-muted-foreground/60 text-center mt-1">
+            所有價格以新臺幣（TWD）計價，其他幣值為參考匯率，實際扣款以信用卡帳單為準
           </p>
         </div>
       </div>
