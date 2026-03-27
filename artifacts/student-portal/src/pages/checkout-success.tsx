@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle, ArrowRight, Loader2, AlertTriangle } from "lucide-react";
+import { CheckCircle, ArrowRight, Loader2, AlertTriangle, MessageCircle, Phone } from "lucide-react";
 import { Link } from "wouter";
 
 export default function CheckoutSuccess() {
@@ -60,6 +60,27 @@ export default function CheckoutSuccess() {
               <ArrowRight className="w-5 h-5" />
             </span>
           </Link>
+
+          <div className="flex flex-col sm:flex-row gap-3 justify-center mt-6">
+            <a
+              href="https://lin.ee/xTi1XBz"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#06C755] text-white font-medium text-sm hover:bg-[#05b34d] transition-all"
+            >
+              <MessageCircle className="w-4 h-4" />
+              LINE 聯繫客服
+            </a>
+            <a
+              href="https://wa.me/85251648207"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#25D366] text-white font-medium text-sm hover:bg-[#1da851] transition-all"
+            >
+              <Phone className="w-4 h-4" />
+              WhatsApp 聯繫客服
+            </a>
+          </div>
         </motion.div>
       </div>
     );

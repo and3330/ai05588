@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle, ArrowRight, Loader2, Download, BookOpen, PartyPopper, MessageCircle } from "lucide-react";
+import { CheckCircle, ArrowRight, Loader2, Download, BookOpen, PartyPopper, MessageCircle, Phone } from "lucide-react";
 import { Footer } from "../components/Footer";
 
 interface PurchaseInfo {
@@ -211,15 +211,26 @@ export default function CheckoutSuccess() {
             <p className="text-muted-foreground mb-3">
               還有問題嗎？可以直接問官方
             </p>
-            <a
-              href="https://lin.ee/xTi1XBz"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#06C755] text-white font-bold hover:bg-[#05b34d] transition-all hover:-translate-y-0.5 shadow-md"
-            >
-              <MessageCircle className="w-5 h-5" />
-              加入 LINE 直接詢問官方
-            </a>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <a
+                href="https://lin.ee/xTi1XBz"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#06C755] text-white font-bold hover:bg-[#05b34d] transition-all hover:-translate-y-0.5 shadow-md"
+              >
+                <MessageCircle className="w-5 h-5" />
+                LINE 詢問
+              </a>
+              <a
+                href="https://wa.me/85251648207"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#25D366] text-white font-bold hover:bg-[#1da851] transition-all hover:-translate-y-0.5 shadow-md"
+              >
+                <Phone className="w-5 h-5" />
+                WhatsApp 詢問
+              </a>
+            </div>
           </motion.div>
 
           <a

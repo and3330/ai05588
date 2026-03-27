@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle } from "lucide-react";
+import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone } from "lucide-react";
 
 const features = [
   "17 堂完整影音課程",
@@ -275,15 +275,26 @@ export default function Checkout() {
             <p className="text-muted-foreground mb-3">
               還有問題嗎？可以直接問官方
             </p>
-            <a
-              href="https://lin.ee/xTi1XBz"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#06C755] text-white font-bold hover:bg-[#05b34d] transition-all hover:-translate-y-0.5 shadow-md"
-            >
-              <MessageCircle className="w-5 h-5" />
-              加入 LINE 直接詢問官方
-            </a>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <a
+                href="https://lin.ee/xTi1XBz"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#06C755] text-white font-bold hover:bg-[#05b34d] transition-all hover:-translate-y-0.5 shadow-md"
+              >
+                <MessageCircle className="w-5 h-5" />
+                LINE 詢問
+              </a>
+              <a
+                href="https://wa.me/85251648207"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#25D366] text-white font-bold hover:bg-[#1da851] transition-all hover:-translate-y-0.5 shadow-md"
+              >
+                <Phone className="w-5 h-5" />
+                WhatsApp 詢問
+              </a>
+            </div>
           </div>
           <p className="text-sm text-muted-foreground">
             Nocoding AI 大學 · ANDY 小安老師 · ICTA 國際兒童才藝協會

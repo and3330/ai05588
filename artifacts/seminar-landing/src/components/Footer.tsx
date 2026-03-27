@@ -11,7 +11,8 @@ export function Footer() {
           <div className="flex gap-6">
             <a href={`${import.meta.env.BASE_URL}terms`} className="text-muted-foreground hover:text-foreground transition-colors">服務條款</a>
             <a href={`${import.meta.env.BASE_URL}privacy`} className="text-muted-foreground hover:text-foreground transition-colors">隱私權政策</a>
-            <a href="https://lin.ee/xTi1XBz" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground transition-colors">聯絡我們</a>
+            <a href="https://lin.ee/xTi1XBz" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground transition-colors">LINE 聯絡</a>
+            <a href="https://wa.me/85251648207" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground transition-colors">WhatsApp</a>
             <a href="/student-portal/login" className="text-xs text-muted-foreground/60 hover:text-muted-foreground transition-colors">學員後台</a>
           </div>
         </div>
