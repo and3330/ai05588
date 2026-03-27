@@ -103,7 +103,7 @@ export async function sendWelcomeEmail(options: {
           <p>如果還沒下載，現在就去裝好它：</p>
 
           <p>
-            <a href="https://typeless.app" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">🔗 https://typeless.app</a>
+            <a href="https://www.typeless.com/?via=anting" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">🔗 https://www.typeless.com/?via=anting</a>
           </p>
 
           <p>裝好之後，你會發現學習速度快了兩倍。</p>
@@ -296,6 +296,100 @@ export async function sendAdminRegistrationNotification(options: {
     return true;
   } catch (err) {
     console.error("Failed to send admin registration notification:", err);
+    return false;
+  }
+}
+
+export async function sendRegistrationThankYouEmail(options: {
+  to: string;
+  name: string;
+}): Promise<boolean> {
+  const mailer = getTransporter();
+
+  if (!mailer) {
+    console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — registration thank you email NOT sent to", options.to);
+    return false;
+  }
+
+  try {
+    await mailer.sendMail({
+      from: FROM_EMAIL,
+      to: options.to,
+      subject: "感謝你報名 AI 一人公司說明會！期待與你見面 🎯",
+      html: `
+        <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
+
+          <p style="font-size: 16px;">嗨 ${options.name}，</p>
+
+          <p>非常感謝你參加我們的 AI 一人公司課程說明會，希望你在說明會中能有很好的收穫。</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">🤖 為什麼現在是最好的時機？</h3>
+
+          <p>AI 正在改變每一個行業的遊戲規則。</p>
+
+          <p>過去，你需要一整個團隊才能建立一套線上事業——工程師、設計師、行銷人員、客服人員。</p>
+
+          <p>但現在，AI 讓<strong>一個人就能做到整個團隊的事</strong>。</p>
+
+          <p>建網站、做行銷、收款、客服——全部可以自動化。</p>
+
+          <p>你需要的，只是一套正確的系統，和一個願意帶你走的人。</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">💡 在說明會之前，你可以先想想這些問題：</h3>
+
+          <p>1️⃣ 你有沒有一個想法，一直想做但還沒開始？</p>
+
+          <p>2️⃣ 你是不是覺得創業太難、門檻太高？</p>
+
+          <p>3️⃣ 你有沒有想過，如果有人手把手教你，你願意試試看？</p>
+
+          <p>如果以上任何一個答案是「有」，那你來對地方了。</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">🚀 說明會你會學到什麼？</h3>
+
+          <p>✅ AI 一人公司的完整架構是什麼</p>
+
+          <p>✅ 不會寫程式的人，怎麼用 AI 建立自動賺錢系統</p>
+
+          <p>✅ 17 堂課的學習路徑，每一堂結束都有具體成果</p>
+
+          <p>✅ 真實學員案例分享</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <p>在 AI 時代，最大的風險不是失敗，</p>
+
+          <p>而是<strong>什麼都沒做</strong>。</p>
+
+          <p>我們說明會見！</p>
+
+          <p style="margin-top: 28px;">
+            小安 鄭安廷<br/>
+            ICTA 國際兒童才藝協會<br/>
+            AI一人公司課程 創辦人
+          </p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <p style="color: #9ca3af; font-size: 13px;">
+            有任何問題，歡迎隨時聯繫我們：<br/>
+            LINE：<a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方 LINE</a><br/>
+            WhatsApp：<a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a>
+          </p>
+
+        </div>
+      `,
+    });
+    console.log("Registration thank you email sent to:", options.to);
+    return true;
+  } catch (err) {
+    console.error("Failed to send registration thank you email:", err);
     return false;
   }
 }
