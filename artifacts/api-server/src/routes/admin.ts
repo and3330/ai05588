@@ -1,8 +1,12 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable } from "@workspace/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
+import { sendWelcomeEmail } from "../lib/email";
+import { getBaseUrl } from "../lib/base-url";
 
 const router: IRouter = Router();
 
@@ -741,6 +745,88 @@ router.get("/admin/users", requireAdmin, async (_req, res) => {
   } catch (err) {
     console.error("Admin get users error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+const PURCHASE_BONUS_CREDITS = 500;
+
+router.post("/admin/users", requireAdmin, async (req: Request, res: Response) => {
+  const { name, email, sendEmail } = req.body as {
+    name?: string;
+    email?: string;
+    sendEmail?: boolean;
+  };
+
+  if (!name || !email) {
+    res.status(400).json({ message: "請填寫姓名和 Email" });
+    return;
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    res.status(400).json({ message: "無效的 Email 格式" });
+    return;
+  }
+
+  try {
+    const [existing] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.email, email.toLowerCase()))
+      .limit(1);
+
+    if (existing) {
+      res.status(409).json({ message: "此 Email 已存在" });
+      return;
+    }
+
+    const tempPassword = crypto.randomBytes(6).toString("base64url");
+    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+    const [newUser] = await db
+      .insert(usersTable)
+      .values({
+        name,
+        email: email.toLowerCase(),
+        passwordHash: hashedPassword,
+        role: "student",
+        credits: PURCHASE_BONUS_CREDITS,
+      })
+      .returning({ id: usersTable.id });
+
+    await db.insert(purchasesTable).values({
+      userId: newUser.id,
+      productName: "AI一人公司｜打造你的自動賺錢系統",
+      amount: 0,
+      currency: "twd",
+      status: "completed",
+    });
+
+    await db.insert(creditTransactionsTable).values({
+      userId: newUser.id,
+      amount: PURCHASE_BONUS_CREDITS,
+      type: "topup",
+      description: "購買課程贈送 500 點積分",
+    });
+
+    if (sendEmail !== false) {
+      const baseUrl = getBaseUrl();
+      const loginUrl = `${baseUrl}/student-portal/`;
+      sendWelcomeEmail({
+        to: email.toLowerCase(),
+        name,
+        loginUrl,
+        password: tempPassword,
+      }).catch((err) => console.error("Failed to send welcome email for admin-created user:", err));
+    }
+
+    res.json({
+      success: true,
+      user: { id: newUser.id, name, email: email.toLowerCase() },
+    });
+  } catch (err) {
+    console.error("Admin create user error:", err);
+    res.status(500).json({ message: "建立用戶失敗" });
   }
 });
 
