@@ -35,7 +35,7 @@ async function getUserProgress(userId: number) {
 
 function isLessonUnlocked(
   lesson: { id: number; lessonNumber: number },
-  allLessons: { id: number; lessonNumber: number }[],
+  allLessons: { id: number; lessonNumber: number; requireAssignment?: boolean }[],
   completedSet: Set<number>,
   submittedSet: Set<number>,
 ): boolean {
@@ -46,7 +46,11 @@ function isLessonUnlocked(
   );
   if (!prevLesson) return false;
 
-  return completedSet.has(prevLesson.id) && submittedSet.has(prevLesson.id);
+  if (!completedSet.has(prevLesson.id)) return false;
+
+  if (prevLesson.requireAssignment && !submittedSet.has(prevLesson.id)) return false;
+
+  return true;
 }
 
 router.get("/lessons", async (req, res) => {
@@ -65,6 +69,7 @@ router.get("/lessons", async (req, res) => {
         summary: lessonsTable.summary,
         duration: lessonsTable.duration,
         unlocked: lessonsTable.unlocked,
+        requireAssignment: lessonsTable.requireAssignment,
         vimeoUrl: lessonsTable.vimeoUrl,
         googleSlidesUrl: lessonsTable.googleSlidesUrl,
       })
@@ -101,6 +106,7 @@ router.get("/lessons/:slug", async (req, res) => {
         slug: lessonsTable.slug,
         lessonNumber: lessonsTable.lessonNumber,
         unlocked: lessonsTable.unlocked,
+        requireAssignment: lessonsTable.requireAssignment,
       })
       .from(lessonsTable)
       .orderBy(asc(lessonsTable.lessonNumber));
@@ -116,7 +122,11 @@ router.get("/lessons/:slug", async (req, res) => {
     const userUnlocked = isLessonUnlocked(lesson, allLessons, completedSet, submittedSet);
 
     if (!userUnlocked) {
-      res.status(403).json({ message: "請先完成上一堂課程並提交作業" });
+      const prevLesson = allLessons.find((l) => l.lessonNumber === lesson.lessonNumber - 1);
+      const msg = prevLesson?.requireAssignment
+        ? "請先完成上一堂課程並提交作業"
+        : "請先完成上一堂課程";
+      res.status(403).json({ message: msg });
       return;
     }
 
@@ -190,6 +200,7 @@ router.post("/lessons/:id/complete", async (req, res) => {
         id: lessonsTable.id,
         lessonNumber: lessonsTable.lessonNumber,
         unlocked: lessonsTable.unlocked,
+        requireAssignment: lessonsTable.requireAssignment,
       })
       .from(lessonsTable)
       .orderBy(asc(lessonsTable.lessonNumber));

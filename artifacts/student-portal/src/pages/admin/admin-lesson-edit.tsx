@@ -244,6 +244,7 @@ export default function AdminLessonEdit() {
     summary: "",
     duration: "",
     unlocked: false,
+    requireAssignment: false,
     vimeoUrl: "",
     googleSlidesUrl: "",
   });
@@ -268,6 +269,7 @@ export default function AdminLessonEdit() {
         summary: lesson.summary,
         duration: lesson.duration,
         unlocked: lesson.unlocked,
+        requireAssignment: (lesson as any).requireAssignment ?? false,
         vimeoUrl: lesson.vimeoUrl ?? "",
         googleSlidesUrl: lesson.googleSlidesUrl ?? "",
       });
@@ -334,9 +336,10 @@ export default function AdminLessonEdit() {
         summary: form.summary,
         duration: form.duration,
         unlocked: form.unlocked,
+        requireAssignment: form.requireAssignment,
         vimeoUrl: form.vimeoUrl || null,
         googleSlidesUrl: form.googleSlidesUrl || null,
-      },
+      } as any,
     });
   };
 
@@ -541,6 +544,23 @@ export default function AdminLessonEdit() {
               </div>
               <span className="text-sm font-medium text-foreground">
                 {form.unlocked ? "已開放" : "未開放"}
+              </span>
+            </label>
+          </div>
+          <div className="flex items-end">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <div className="relative">
+                <input
+                  type="checkbox"
+                  checked={form.requireAssignment}
+                  onChange={(e) => setForm({ ...form, requireAssignment: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-muted rounded-full peer-checked:bg-amber-500 transition-colors" />
+                <div className="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-5" />
+              </div>
+              <span className="text-sm font-medium text-foreground">
+                {form.requireAssignment ? "需繳交作業" : "無需作業"}
               </span>
             </label>
           </div>

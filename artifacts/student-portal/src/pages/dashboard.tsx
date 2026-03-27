@@ -108,17 +108,21 @@ export default function Dashboard() {
             animate="show"
             className="grid grid-cols-1 md:grid-cols-2 gap-6"
           >
-            {lessons?.map((lesson) => (
-              <motion.div key={lesson.id} variants={itemVariants}>
-                {lesson.unlocked ? (
-                  <Link href={`/lessons/${lesson.slug}`}>
-                    <LessonCard lesson={lesson} />
-                  </Link>
-                ) : (
-                  <LessonCard lesson={lesson} />
-                )}
-              </motion.div>
-            ))}
+            {lessons?.map((lesson, idx) => {
+              const prevLesson = idx > 0 ? lessons[idx - 1] : null;
+              const prevRequiresAssignment = prevLesson?.requireAssignment ?? false;
+              return (
+                <motion.div key={lesson.id} variants={itemVariants}>
+                  {lesson.unlocked ? (
+                    <Link href={`/lessons/${lesson.slug}`}>
+                      <LessonCard lesson={lesson} prevRequiresAssignment={prevRequiresAssignment} />
+                    </Link>
+                  ) : (
+                    <LessonCard lesson={lesson} prevRequiresAssignment={prevRequiresAssignment} />
+                  )}
+                </motion.div>
+              );
+            })}
           </motion.div>
         )}
       </div>
@@ -128,6 +132,7 @@ export default function Dashboard() {
 
 function LessonCard({
   lesson,
+  prevRequiresAssignment,
 }: {
   lesson: {
     lessonNumber: number;
@@ -137,7 +142,9 @@ function LessonCard({
     unlocked: boolean;
     completed: boolean;
     submitted?: boolean;
+    requireAssignment?: boolean;
   };
+  prevRequiresAssignment: boolean;
 }) {
   return (
     <div
@@ -200,7 +207,7 @@ function LessonCard({
           </span>
         ) : (
           <span className="text-sm font-medium text-muted-foreground">
-            完成上一堂並提交回報
+            {prevRequiresAssignment ? "完成上一堂課並提交作業" : "完成上一堂課解鎖"}
           </span>
         )}
       </div>
