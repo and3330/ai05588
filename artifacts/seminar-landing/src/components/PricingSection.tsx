@@ -1,5 +1,5 @@
-import { motion } from "framer-motion";
-import { Check, ArrowRight, Crown, Zap, Gift, Loader2, Eye, EyeOff } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Check, ArrowRight, Crown, Zap, Gift, Loader2, Eye, EyeOff, CreditCard, Banknote, X, ShieldCheck } from "lucide-react";
 
 import { useState } from "react";
 
@@ -98,10 +98,11 @@ function DirectPurchaseCard() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
 
   const apiBase = "/api";
 
-  async function handlePurchase(e: React.FormEvent) {
+  function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
 
@@ -115,6 +116,11 @@ function DirectPurchaseCard() {
       return;
     }
 
+    setShowPaymentModal(true);
+  }
+
+  async function handleCreditCardPayment() {
+    setShowPaymentModal(false);
     setLoading(true);
     try {
       if (typeof window.fbq === "function") {
@@ -152,6 +158,11 @@ function DirectPurchaseCard() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleInstallmentPayment() {
+    setShowPaymentModal(false);
+    window.open("https://lin.ee/xTi1XBz", "_blank");
   }
 
   return (
@@ -203,7 +214,7 @@ function DirectPurchaseCard() {
         ))}
       </ul>
 
-      <form onSubmit={handlePurchase} className="space-y-3">
+      <form onSubmit={handleFormSubmit} className="space-y-3">
         <input
           type="text"
           placeholder="你的姓名"
@@ -263,6 +274,72 @@ function DirectPurchaseCard() {
       <p className="text-center text-xs text-muted-foreground mt-3">
         付款後即可用此密碼登入學員後台
       </p>
+
+      <AnimatePresence>
+        {showPaymentModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            onClick={() => setShowPaymentModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
+              className="bg-card rounded-2xl border border-border shadow-2xl p-6 sm:p-8 max-w-md w-full relative"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => setShowPaymentModal(false)}
+                className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <h3 className="text-xl font-bold text-foreground mb-2 text-center">選擇付款方式</h3>
+              <p className="text-sm text-muted-foreground text-center mb-6">請選擇你偏好的付款方式</p>
+
+              <div className="space-y-3">
+                <button
+                  onClick={handleCreditCardPayment}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-primary/30 hover:border-primary bg-primary/5 hover:bg-primary/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0">
+                    <CreditCard className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-primary transition-colors">信用卡一次付清</p>
+                    <p className="text-xs text-muted-foreground">安全加密線上刷卡，即時開通</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </button>
+
+                <button
+                  onClick={handleInstallmentPayment}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-green-500/30 hover:border-green-500 bg-green-500/5 hover:bg-green-500/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center shrink-0">
+                    <Banknote className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">現金分期付款</p>
+                    <p className="text-xs text-muted-foreground">台灣地區適用，透過 LINE 安排分期</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </button>
+              </div>
+
+              <p className="text-center text-xs text-muted-foreground mt-4">
+                <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
+                所有付款資訊皆受安全加密保護
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
