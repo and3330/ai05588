@@ -1,18 +1,24 @@
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
-let resendClient: Resend | null = null;
+let transporter: nodemailer.Transporter | null = null;
 
-function getResend(): Resend | null {
-  if (!process.env.RESEND_API_KEY) {
+function getTransporter(): nodemailer.Transporter | null {
+  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
     return null;
   }
-  if (!resendClient) {
-    resendClient = new Resend(process.env.RESEND_API_KEY);
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: process.env.GMAIL_USER,
+        pass: process.env.GMAIL_APP_PASSWORD,
+      },
+    });
   }
-  return resendClient;
+  return transporter;
 }
 
-const FROM_EMAIL = process.env.FROM_EMAIL || "Nocoding AI 大學 <onboarding@resend.dev>";
+const FROM_EMAIL = process.env.FROM_EMAIL || `Nocoding AI 大學 <${process.env.GMAIL_USER || "noreply@example.com"}>`;
 const ADMIN_EMAIL = "Service@cms-edu.com";
 
 export async function sendWelcomeEmail(options: {
@@ -22,10 +28,10 @@ export async function sendWelcomeEmail(options: {
   password?: string;
   userSetPassword?: boolean;
 }): Promise<boolean> {
-  const resend = getResend();
+  const mailer = getTransporter();
 
-  if (!resend) {
-    console.warn("RESEND_API_KEY not set — welcome email NOT sent to", options.to);
+  if (!mailer) {
+    console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — welcome email NOT sent to", options.to);
     console.warn("User account was created but email delivery failed. Admin should manually provide login credentials.");
     return false;
   }
@@ -59,7 +65,7 @@ export async function sendWelcomeEmail(options: {
     `;
 
   try {
-    await resend.emails.send({
+    await mailer.sendMail({
       from: FROM_EMAIL,
       to: options.to,
       subject: "歡迎加入 Nocoding AI 大學！🎉 你的帳號已開通",
@@ -129,10 +135,10 @@ export async function sendAdminPurchaseNotification(options: {
   plan: string;
   sessionId: string;
 }): Promise<boolean> {
-  const resend = getResend();
+  const mailer = getTransporter();
 
-  if (!resend) {
-    console.warn("RESEND_API_KEY not set — admin purchase notification NOT sent");
+  if (!mailer) {
+    console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — admin purchase notification NOT sent");
     return false;
   }
 
@@ -143,7 +149,7 @@ export async function sendAdminPurchaseNotification(options: {
   const now = new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei" });
 
   try {
-    await resend.emails.send({
+    await mailer.sendMail({
       from: FROM_EMAIL,
       to: ADMIN_EMAIL,
       subject: `🎉 新學員購買通知 — ${options.customerName}`,
@@ -199,17 +205,17 @@ export async function sendAdminRegistrationNotification(options: {
   email: string;
   source?: string;
 }): Promise<boolean> {
-  const resend = getResend();
+  const mailer = getTransporter();
 
-  if (!resend) {
-    console.warn("RESEND_API_KEY not set — admin registration notification NOT sent");
+  if (!mailer) {
+    console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — admin registration notification NOT sent");
     return false;
   }
 
   const now = new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei" });
 
   try {
-    await resend.emails.send({
+    await mailer.sendMail({
       from: FROM_EMAIL,
       to: ADMIN_EMAIL,
       subject: `📋 新說明會報名通知 — ${options.name}`,
