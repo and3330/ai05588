@@ -1,53 +1,59 @@
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
-let transporter: nodemailer.Transporter | null = null;
+let resendClient: Resend | null = null;
 
-function getTransporter(): nodemailer.Transporter | null {
-  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+function getResend(): Resend | null {
+  if (!process.env.RESEND_API_KEY) {
     return null;
   }
-  if (!transporter) {
-    transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.GMAIL_USER,
-        pass: process.env.GMAIL_APP_PASSWORD,
-      },
-    });
+  if (!resendClient) {
+    resendClient = new Resend(process.env.RESEND_API_KEY);
   }
-  return transporter;
+  return resendClient;
 }
 
-const GMAIL_USER = process.env.GMAIL_USER || "noreply@example.com";
-const FROM_EMAIL = `Nocoding AI 大學 <${GMAIL_USER}>`;
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "Nocoding AI 大學 <onboarding@resend.dev>";
 const ADMIN_EMAIL = "Service@cms-edu.com";
 const REPLY_TO = "Service@cms-edu.com";
 const UNSUBSCRIBE_URL = "https://lin.ee/xTi1XBz";
 
-function baseHeaders() {
-  return {
-    "Reply-To": REPLY_TO,
-    "List-Unsubscribe": `<${UNSUBSCRIBE_URL}>`,
-    "X-Mailer": "Nocoding-AI-University",
-    "Precedence": "bulk",
-  };
-}
+async function sendEmail(options: {
+  to: string;
+  subject: string;
+  html: string;
+  replyTo?: string;
+}): Promise<boolean> {
+  const resend = getResend();
 
-function stripHtmlToText(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<hr[^>]*>/gi, "\n---\n")
-    .replace(/<\/p>/gi, "\n")
-    .replace(/<\/h[1-6]>/gi, "\n")
-    .replace(/<\/div>/gi, "\n")
-    .replace(/<a[^>]+href="([^"]*)"[^>]*>[^<]*<\/a>/gi, "$1")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  if (!resend) {
+    console.warn("RESEND_API_KEY not set — email NOT sent to", options.to);
+    return false;
+  }
+
+  try {
+    const { error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: options.to,
+      subject: options.subject,
+      replyTo: options.replyTo || REPLY_TO,
+      html: options.html,
+      headers: {
+        "List-Unsubscribe": `<${UNSUBSCRIBE_URL}>`,
+        "X-Mailer": "Nocoding-AI-University",
+      },
+    });
+
+    if (error) {
+      console.error("Resend error:", error);
+      return false;
+    }
+
+    console.log("Email sent via Resend to:", options.to);
+    return true;
+  } catch (err) {
+    console.error("Failed to send email via Resend:", err);
+    return false;
+  }
 }
 
 export async function sendWelcomeEmail(options: {
@@ -57,14 +63,6 @@ export async function sendWelcomeEmail(options: {
   password?: string;
   userSetPassword?: boolean;
 }): Promise<boolean> {
-  const mailer = getTransporter();
-
-  if (!mailer) {
-    console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — welcome email NOT sent to", options.to);
-    console.warn("User account was created but email delivery failed. Admin should manually provide login credentials.");
-    return false;
-  }
-
   const credentialsBlock = options.userSetPassword
     ? `
             <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
@@ -189,21 +187,16 @@ export async function sendWelcomeEmail(options: {
         </div>
   `;
 
-  try {
-    await mailer.sendMail({
-      from: FROM_EMAIL,
-      to: options.to,
-      subject: "歡迎加入 Nocoding AI 大學 — 你的課程已開通",
-      headers: baseHeaders(),
-      html: htmlBody,
-      text: stripHtmlToText(htmlBody),
-    });
+  const result = await sendEmail({
+    to: options.to,
+    subject: "歡迎加入 Nocoding AI 大學 — 你的課程已開通",
+    html: htmlBody,
+  });
+
+  if (result) {
     console.log("Welcome email sent to:", options.to);
-    return true;
-  } catch (err) {
-    console.error("Failed to send welcome email:", err);
-    return false;
   }
+  return result;
 }
 
 export async function sendAdminPurchaseNotification(options: {
@@ -214,13 +207,6 @@ export async function sendAdminPurchaseNotification(options: {
   plan: string;
   sessionId: string;
 }): Promise<boolean> {
-  const mailer = getTransporter();
-
-  if (!mailer) {
-    console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — admin purchase notification NOT sent");
-    return false;
-  }
-
   const formattedAmount = options.currency.toUpperCase() === "TWD"
     ? `NT$ ${(options.amount / 100).toLocaleString()}`
     : `${options.currency.toUpperCase()} ${(options.amount / 100).toFixed(2)}`;
@@ -266,21 +252,16 @@ export async function sendAdminPurchaseNotification(options: {
         </div>
   `;
 
-  try {
-    await mailer.sendMail({
-      from: FROM_EMAIL,
-      to: ADMIN_EMAIL,
-      subject: `新學員購買通知 — ${options.customerName}`,
-      headers: baseHeaders(),
-      html: htmlBody,
-      text: stripHtmlToText(htmlBody),
-    });
+  const result = await sendEmail({
+    to: ADMIN_EMAIL,
+    subject: `新學員購買通知 — ${options.customerName}`,
+    html: htmlBody,
+  });
+
+  if (result) {
     console.log("Admin purchase notification sent for:", options.customerEmail);
-    return true;
-  } catch (err) {
-    console.error("Failed to send admin purchase notification:", err);
-    return false;
   }
+  return result;
 }
 
 export async function sendAdminRegistrationNotification(options: {
@@ -288,13 +269,6 @@ export async function sendAdminRegistrationNotification(options: {
   email: string;
   source?: string;
 }): Promise<boolean> {
-  const mailer = getTransporter();
-
-  if (!mailer) {
-    console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — admin registration notification NOT sent");
-    return false;
-  }
-
   const now = new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei" });
 
   const htmlBody = `
@@ -332,34 +306,22 @@ export async function sendAdminRegistrationNotification(options: {
         </div>
   `;
 
-  try {
-    await mailer.sendMail({
-      from: FROM_EMAIL,
-      to: ADMIN_EMAIL,
-      subject: `新說明會報名通知 — ${options.name}`,
-      headers: baseHeaders(),
-      html: htmlBody,
-      text: stripHtmlToText(htmlBody),
-    });
+  const result = await sendEmail({
+    to: ADMIN_EMAIL,
+    subject: `新說明會報名通知 — ${options.name}`,
+    html: htmlBody,
+  });
+
+  if (result) {
     console.log("Admin registration notification sent for:", options.email);
-    return true;
-  } catch (err) {
-    console.error("Failed to send admin registration notification:", err);
-    return false;
   }
+  return result;
 }
 
 export async function sendRegistrationThankYouEmail(options: {
   to: string;
   name: string;
 }): Promise<boolean> {
-  const mailer = getTransporter();
-
-  if (!mailer) {
-    console.warn("GMAIL_USER / GMAIL_APP_PASSWORD not set — registration thank you email NOT sent to", options.to);
-    return false;
-  }
-
   const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
 
@@ -430,19 +392,14 @@ export async function sendRegistrationThankYouEmail(options: {
         </div>
   `;
 
-  try {
-    await mailer.sendMail({
-      from: FROM_EMAIL,
-      to: options.to,
-      subject: "感謝你報名 AI 一人公司說明會 — 期待與你見面",
-      headers: baseHeaders(),
-      html: htmlBody,
-      text: stripHtmlToText(htmlBody),
-    });
+  const result = await sendEmail({
+    to: options.to,
+    subject: "感謝你報名 AI 一人公司說明會 — 期待與你見面",
+    html: htmlBody,
+  });
+
+  if (result) {
     console.log("Registration thank you email sent to:", options.to);
-    return true;
-  } catch (err) {
-    console.error("Failed to send registration thank you email:", err);
-    return false;
   }
+  return result;
 }
