@@ -5,10 +5,49 @@ import {
   lessonContentsTable,
   lessonSlidesTable,
   lessonProgressTable,
+  assignmentsTable,
 } from "@workspace/db/schema";
-import { eq, asc, and, inArray } from "drizzle-orm";
+import { eq, asc, and } from "drizzle-orm";
 
 const router: IRouter = Router();
+
+async function getUserProgress(userId: number) {
+  const completedRows = await db
+    .select({ lessonId: lessonProgressTable.lessonId })
+    .from(lessonProgressTable)
+    .where(eq(lessonProgressTable.userId, userId));
+
+  const submittedRows = await db
+    .select({ lessonId: assignmentsTable.lessonId })
+    .from(assignmentsTable)
+    .where(
+      and(
+        eq(assignmentsTable.userId, userId),
+        eq(assignmentsTable.status, "submitted"),
+      ),
+    );
+
+  return {
+    completedSet: new Set(completedRows.map((r) => r.lessonId)),
+    submittedSet: new Set(submittedRows.map((r) => r.lessonId)),
+  };
+}
+
+function isLessonUnlocked(
+  lesson: { id: number; lessonNumber: number },
+  allLessons: { id: number; lessonNumber: number }[],
+  completedSet: Set<number>,
+  submittedSet: Set<number>,
+): boolean {
+  if (lesson.lessonNumber === 1) return true;
+
+  const prevLesson = allLessons.find(
+    (l) => l.lessonNumber === lesson.lessonNumber - 1,
+  );
+  if (!prevLesson) return false;
+
+  return completedSet.has(prevLesson.id) && submittedSet.has(prevLesson.id);
+}
 
 router.get("/lessons", async (req, res) => {
   if (!req.session.userId) {
@@ -32,29 +71,14 @@ router.get("/lessons", async (req, res) => {
       .from(lessonsTable)
       .orderBy(asc(lessonsTable.lessonNumber));
 
-    const completedRows = await db
-      .select({ lessonId: lessonProgressTable.lessonId })
-      .from(lessonProgressTable)
-      .where(eq(lessonProgressTable.userId, req.session.userId));
-
-    const completedSet = new Set(completedRows.map((r) => r.lessonId));
+    const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
 
     const enriched = lessons.map((lesson) => {
       const completed = completedSet.has(lesson.id);
+      const submitted = submittedSet.has(lesson.id);
+      const userUnlocked = isLessonUnlocked(lesson, lessons, completedSet, submittedSet);
 
-      let userUnlocked = lesson.unlocked;
-      if (lesson.lessonNumber === 1) {
-        userUnlocked = true;
-      } else {
-        const prevLesson = lessons.find(
-          (l) => l.lessonNumber === lesson.lessonNumber - 1,
-        );
-        if (prevLesson && completedSet.has(prevLesson.id)) {
-          userUnlocked = true;
-        }
-      }
-
-      return { ...lesson, completed, unlocked: userUnlocked };
+      return { ...lesson, completed, submitted, unlocked: userUnlocked };
     });
 
     res.json(enriched);
@@ -88,27 +112,11 @@ router.get("/lessons/:slug", async (req, res) => {
       return;
     }
 
-    const completedRows = await db
-      .select({ lessonId: lessonProgressTable.lessonId })
-      .from(lessonProgressTable)
-      .where(eq(lessonProgressTable.userId, req.session.userId));
-
-    const completedSet = new Set(completedRows.map((r) => r.lessonId));
-
-    let userUnlocked = lesson.unlocked;
-    if (lesson.lessonNumber === 1) {
-      userUnlocked = true;
-    } else {
-      const prevLesson = allLessons.find(
-        (l) => l.lessonNumber === lesson.lessonNumber - 1,
-      );
-      if (prevLesson && completedSet.has(prevLesson.id)) {
-        userUnlocked = true;
-      }
-    }
+    const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
+    const userUnlocked = isLessonUnlocked(lesson, allLessons, completedSet, submittedSet);
 
     if (!userUnlocked) {
-      res.status(403).json({ message: "此課程尚未開放" });
+      res.status(403).json({ message: "請先完成上一堂課程並提交作業" });
       return;
     }
 
@@ -192,24 +200,8 @@ router.post("/lessons/:id/complete", async (req, res) => {
       return;
     }
 
-    const completedRows = await db
-      .select({ lessonId: lessonProgressTable.lessonId })
-      .from(lessonProgressTable)
-      .where(eq(lessonProgressTable.userId, req.session.userId));
-
-    const completedSet = new Set(completedRows.map((r) => r.lessonId));
-
-    let userUnlocked = lesson.unlocked;
-    if (lesson.lessonNumber === 1) {
-      userUnlocked = true;
-    } else {
-      const prevLesson = allLessons.find(
-        (l) => l.lessonNumber === lesson.lessonNumber - 1,
-      );
-      if (prevLesson && completedSet.has(prevLesson.id)) {
-        userUnlocked = true;
-      }
-    }
+    const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
+    const userUnlocked = isLessonUnlocked(lesson, allLessons, completedSet, submittedSet);
 
     if (!userUnlocked) {
       res.status(403).json({ message: "此課程尚未解鎖，無法標記完成" });

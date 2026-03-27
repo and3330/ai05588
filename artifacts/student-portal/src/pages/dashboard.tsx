@@ -136,6 +136,7 @@ function LessonCard({
     duration: string;
     unlocked: boolean;
     completed: boolean;
+    submitted?: boolean;
   };
 }) {
   return (
@@ -199,7 +200,7 @@ function LessonCard({
           </span>
         ) : (
           <span className="text-sm font-medium text-muted-foreground">
-            完成上一堂解鎖
+            完成上一堂並提交回報
           </span>
         )}
       </div>
