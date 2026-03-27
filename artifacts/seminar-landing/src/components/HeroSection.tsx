@@ -42,13 +42,13 @@ export function HeroSection() {
             <span className="text-sm font-medium tracking-wide">AI 一人公司實戰系統</span>
           </div>
           
-          <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-foreground mb-6 leading-[1.1] tracking-tight">
+          <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-foreground mb-4 leading-[1.1] tracking-tight">
             AI 一人公司<span className="mx-2 text-muted-foreground/50">｜</span><br className="hidden md:block" />
-            <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent animate-gradient inline-block mt-2">打造你的自動賺錢系統</span>
+            <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent animate-gradient inline-block mt-2">一個人，也可以是一間公司</span>
           </h1>
           
           <p className="text-lg md:text-xl text-muted-foreground mb-12 max-w-2xl mx-auto leading-relaxed">
-            不寫程式，用 AI 建立你的收入機器。
+            用 Vibe Coding 打造你的定位、網站、收入系統
           </p>
           
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
