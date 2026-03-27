@@ -68,54 +68,92 @@ export async function sendWelcomeEmail(options: {
     await mailer.sendMail({
       from: FROM_EMAIL,
       to: options.to,
-      subject: "歡迎加入 Nocoding AI 大學！🎉 你的帳號已開通",
+      subject: "歡迎加入！你的AI一人公司之旅，從現在開始 🚀",
       html: `
-        <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-          <div style="text-align: center; margin-bottom: 32px;">
-            <h1 style="color: #7c3aed; font-size: 24px; margin: 0;">Nocoding AI 大學</h1>
-            <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">AI 一人公司｜打造你的自動賺錢系統</p>
-          </div>
+        <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
 
-          <div style="background: #f9fafb; border-radius: 12px; padding: 32px; margin-bottom: 24px;">
-            <h2 style="color: #111827; font-size: 20px; margin: 0 0 16px;">
-              嗨 ${options.name}，歡迎加入！
-            </h2>
-            <p style="color: #374151; line-height: 1.8; margin: 0 0 16px;">
-              感謝你購買完整課程！你的學員帳號已經自動開通，以下是你的登入資訊：
-            </p>
+          <p style="font-size: 16px;">嗨 ${options.name}，</p>
 
-            ${credentialsBlock}
-          </div>
+          <p>感謝你的信任，歡迎加入「AI一人公司」課程！</p>
 
-          <div style="text-align: center; margin-bottom: 32px;">
-            <a href="${options.loginUrl}" style="display: inline-block; background: linear-gradient(135deg, #7c3aed, #3b82f6); color: white; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: bold; font-size: 16px;">
-              立即登入學員後台
-            </a>
-          </div>
+          <p>你今天做了一個很重要的決定。</p>
 
-          <div style="background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 12px; padding: 24px; margin-bottom: 24px;">
-            <h3 style="color: #7c3aed; font-size: 16px; margin: 0 0 8px;">
-              🎁 學員專屬推薦工具：Typeless Pro
-            </h3>
-            <p style="color: #374151; font-size: 14px; line-height: 1.8; margin: 0 0 4px;">
-              不管你是要用 AI 還是打字，都不用再手打了！Typeless 讓你用語音直接輸入，就算不會打字，一樣可以用 AI 加系統，效率翻倍。
-            </p>
-            <p style="color: #7c3aed; font-size: 15px; font-weight: bold; margin: 0 0 12px;">
-              想用但不會打字，也想學 AI 嗎？就下載它吧！
-            </p>
-            <a href="https://www.typeless.com/?via=anting" style="display: inline-block; background: #7c3aed; color: white; text-decoration: none; padding: 10px 24px; border-radius: 8px; font-weight: bold; font-size: 14px;">
-              免費下載 Typeless Pro →
-            </a>
-          </div>
+          <p>不是因為你買了一堂課，</p>
 
-          <div style="border-top: 1px solid #e5e7eb; padding-top: 24px; text-align: center;">
-            <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-              如有任何問題，請聯繫 ANDY 老師：andy@cms-edu.com
-            </p>
-            <p style="color: #9ca3af; font-size: 12px; margin-top: 8px;">
-              © Nocoding AI 大學 — ICTA 國際兒童才藝協會
-            </p>
-          </div>
+          <p>而是因為你選擇了開始行動。</p>
+
+          <p>在AI時代，開始永遠比完美更重要。</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">🚀 第一件事：下載 Typeless</h3>
+
+          <p>在你進入課程之前，我想先問你一件事：</p>
+
+          <p>👉 你下載 Typeless 了嗎？</p>
+
+          <p>Typeless 是這套課程最重要的工具之一。</p>
+
+          <p>它可以讓你按一個鍵就開始講話，</p>
+
+          <p>AI幫你把話整理成重點、文案、指令，</p>
+
+          <p>完全不用打字。</p>
+
+          <p>如果還沒下載，現在就去裝好它：</p>
+
+          <p>
+            <a href="https://typeless.app" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">🔗 https://typeless.app</a>
+          </p>
+
+          <p>裝好之後，你會發現學習速度快了兩倍。</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">🚀 第二件事：進入你的學員後台</h3>
+
+          <p>一切準備就緒，現在點擊下方連結，</p>
+
+          <p>登入你的專屬學員後台：</p>
+
+          ${credentialsBlock}
+
+          <p>
+            <a href="${options.loginUrl}" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">👉 ${options.loginUrl}</a>
+          </p>
+
+          <p>進去之後，從第一單元開始，</p>
+
+          <p>跟著每一堂課的作業做，</p>
+
+          <p>你會發現每一堂結束都有一個具體的成果。</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <p>最後我想跟你說一件事：</p>
+
+          <p>我從20歲開始創業，</p>
+
+          <p>失敗過，賠過幾千萬，</p>
+
+          <p>也重新站起來了。</p>
+
+          <p>我把這一路走來最精華的東西，</p>
+
+          <p>全部放進這17堂課裡。</p>
+
+          <p>你不是一個人在走這條路。</p>
+
+          <p>有問題，找我。</p>
+
+          <p>我們課堂上見！</p>
+
+          <p style="margin-top: 28px;">
+            小安 鄭安廷<br/>
+            ICTA 國際兒童才藝協會<br/>
+            AI一人公司課程 創辦人
+          </p>
+
         </div>
       `,
     });
