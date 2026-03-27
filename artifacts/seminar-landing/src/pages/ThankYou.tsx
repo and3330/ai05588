@@ -37,7 +37,7 @@ export default function ThankYou() {
 
   useEffect(() => {
     getAttendeeData()
-      .then((data) => {
+      .then(async (data) => {
         setAttendee(data);
         if (sessionStorage.getItem("registration_tracked")) return;
         if (typeof window.fbq === "function") {
@@ -50,7 +50,26 @@ export default function ThankYou() {
             method: "ewebinar",
           });
         }
-        sessionStorage.setItem("registration_tracked", "1");
+
+        const name = data?.firstName
+          ? `${data.firstName}${data.lastName || ""}`
+          : "朋友";
+        const email = data?.email;
+        let notifyOk = false;
+        if (email) {
+          try {
+            const res = await fetch("/api/notify/seminar-registration", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name, email, source: "eWebinar 說明會" }),
+            });
+            notifyOk = res.ok;
+          } catch {}
+        }
+
+        if (notifyOk || !email) {
+          sessionStorage.setItem("registration_tracked", "1");
+        }
       })
       .finally(() => setLoading(false));
   }, []);
