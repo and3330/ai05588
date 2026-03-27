@@ -10,6 +10,7 @@ interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
+  external?: boolean;
 }
 
 interface NavGroup {
@@ -83,6 +84,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       items: [
         { href: "/credit-history", label: "積分紀錄", icon: History },
         { href: "/settings", label: "個人設定", icon: Settings },
+        { href: "https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default", label: "加入 LINE 社群", icon: MessageCircle, external: true },
       ],
     },
   ];
@@ -164,18 +166,6 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           />
         ))}
       </nav>
-
-      <div className="px-4 mt-4">
-        <a
-          href="https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex w-full items-center gap-3 px-4 py-3 rounded-xl font-medium text-green-700 bg-green-50 hover:bg-green-100 border border-green-200 transition-all duration-200"
-        >
-          <MessageCircle className="w-5 h-5" />
-          加入 LINE 社群
-        </a>
-      </div>
 
       <div className="p-4 mt-auto">
         <button
@@ -274,6 +264,21 @@ function NavGroupSection({
             <div className="space-y-1 pb-2">
               {group.items.map((item) => {
                 const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href + "/"));
+                if (item.external) {
+                  return (
+                    <a
+                      key={item.href}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium transition-all duration-200 group cursor-pointer text-sm text-green-700 hover:bg-green-50"
+                      onClick={onNavigate}
+                    >
+                      <item.icon className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
+                      {item.label}
+                    </a>
+                  );
+                }
                 return (
                   <Link key={item.href} href={item.href}>
                     <span
