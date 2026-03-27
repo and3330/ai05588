@@ -12,6 +12,7 @@ import {
   FileEdit,
   ChevronDown,
   ChevronUp,
+  Trash2,
 } from "lucide-react";
 
 interface SharedToolAdmin {
@@ -65,6 +66,22 @@ export default function AdminSharedTools() {
   if (user?.role !== "admin") {
     return <div className="text-center py-20 text-muted-foreground">沒有權限</div>;
   }
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("確定要刪除此助手嗎？此操作無法復原。")) return;
+    setProcessingId(id);
+    try {
+      const res = await fetch(`/api/admin/shared-tools/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (res.ok) fetchTools();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setProcessingId(null);
+    }
+  };
 
   const filtered = tools.filter((t) => filter === "all" || t.status === filter);
 
@@ -249,6 +266,21 @@ export default function AdminSharedTools() {
                           退回原因：{tool.rejectionReason}
                         </div>
                       )}
+
+                      <div className="flex justify-end pt-2 border-t border-border">
+                        <button
+                          onClick={() => handleDelete(tool.id)}
+                          disabled={processingId === tool.id}
+                          className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-xl transition-colors disabled:opacity-50"
+                        >
+                          {processingId === tool.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
+                          刪除助手
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}

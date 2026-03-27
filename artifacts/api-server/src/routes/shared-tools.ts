@@ -592,4 +592,32 @@ router.post("/admin/shared-tools/:id/reject", requireAdmin, async (req, res) => 
   }
 });
 
+router.delete("/admin/shared-tools/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ message: "無效的 ID" });
+      return;
+    }
+
+    const [tool] = await db
+      .select()
+      .from(sharedAiToolsTable)
+      .where(eq(sharedAiToolsTable.id, id))
+      .limit(1);
+
+    if (!tool) {
+      res.status(404).json({ message: "找不到此助手" });
+      return;
+    }
+
+    await db.delete(sharedAiToolsTable).where(eq(sharedAiToolsTable.id, id));
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Delete shared tool error:", err);
+    res.status(500).json({ message: "刪除失敗" });
+  }
+});
+
 export default router;
