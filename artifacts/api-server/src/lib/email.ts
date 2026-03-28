@@ -17,6 +17,73 @@ const ADMIN_EMAIL = "Service@cms-edu.com";
 const REPLY_TO = "Service@cms-edu.com";
 const UNSUBSCRIBE_URL = "https://lin.ee/xTi1XBz";
 
+let cachedAudienceId: string | null = null;
+const AUDIENCE_NAME = "Nocoding AI 大學";
+
+async function getOrCreateAudienceId(): Promise<string | null> {
+  const resend = getResend();
+  if (!resend) return null;
+
+  if (cachedAudienceId) return cachedAudienceId;
+
+  try {
+    const { data: audiences } = await resend.audiences.list();
+    const existing = audiences?.data?.find((a: { name: string }) => a.name === AUDIENCE_NAME);
+    if (existing) {
+      cachedAudienceId = existing.id;
+      return cachedAudienceId;
+    }
+
+    const { data: created } = await resend.audiences.create({ name: AUDIENCE_NAME });
+    if (created) {
+      cachedAudienceId = created.id;
+      return cachedAudienceId;
+    }
+  } catch (err) {
+    console.error("Failed to get/create Resend audience:", err);
+  }
+  return null;
+}
+
+export async function addContactToAudience(options: {
+  email: string;
+  firstName?: string;
+  lastName?: string;
+}): Promise<boolean> {
+  const resend = getResend();
+  if (!resend) {
+    console.warn("RESEND_API_KEY not set — contact NOT synced:", options.email);
+    return false;
+  }
+
+  const audienceId = await getOrCreateAudienceId();
+  if (!audienceId) {
+    console.error("No Resend audience available, cannot add contact:", options.email);
+    return false;
+  }
+
+  try {
+    const { error } = await resend.contacts.create({
+      audienceId,
+      email: options.email,
+      firstName: options.firstName || "",
+      lastName: options.lastName || "",
+      unsubscribed: false,
+    });
+
+    if (error) {
+      console.error("Resend add contact error:", error);
+      return false;
+    }
+
+    console.log("Contact added to Resend audience:", options.email);
+    return true;
+  } catch (err) {
+    console.error("Failed to add contact to Resend:", err);
+    return false;
+  }
+}
+
 async function sendEmail(options: {
   to: string;
   subject: string;

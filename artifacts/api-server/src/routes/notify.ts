@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { sendRegistrationThankYouEmail } from "../lib/email";
+import { sendRegistrationThankYouEmail, addContactToAudience } from "../lib/email";
 
 const router: IRouter = Router();
 
@@ -52,6 +52,10 @@ router.post("/notify/seminar-registration", async (req: Request, res: Response) 
 
   try {
     const thankYouSent = await sendRegistrationThankYouEmail({ to: email, name: userName });
+
+    addContactToAudience({ email, firstName: userName }).catch((err) =>
+      console.error("Resend contact sync error:", err)
+    );
 
     if (!thankYouSent) {
       res.status(502).json({ message: "通知發送失敗" });

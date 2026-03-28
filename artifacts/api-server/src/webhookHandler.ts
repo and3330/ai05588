@@ -5,7 +5,7 @@ import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consu
 import { eq, and, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
-import { sendWelcomeEmail, sendAdminPurchaseNotification } from "./lib/email";
+import { sendWelcomeEmail, sendAdminPurchaseNotification, addContactToAudience } from "./lib/email";
 import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
 
@@ -147,6 +147,10 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     userId = newUser.id;
     isNewUser = true;
     console.log(`New user created for landing purchase: ${userId}, email: ${customerEmail}, credits: ${PURCHASE_BONUS_CREDITS}`);
+
+    addContactToAudience({ email: customerEmail, firstName: customerName }).catch((err) =>
+      console.error("Resend contact sync error (landing purchase):", err)
+    );
   }
 
   const existingPurchase = await db
