@@ -330,6 +330,11 @@ async function handleConsultationCompleted(session: Stripe.Checkout.Session) {
     return;
   }
 
+  if (session.payment_status !== "paid") {
+    console.warn(`Consultation ${session.id} not yet paid (status: ${session.payment_status}), skipping`);
+    return;
+  }
+
   console.log(`Consultation payment completed: booking=${bookingId}, session=${session.id}`);
 
   try {
