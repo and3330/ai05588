@@ -50,3 +50,4 @@ Thumbs.db
 
 # Prevent accidental credential commits
 attached_assets/*.txt
+cookie.jar

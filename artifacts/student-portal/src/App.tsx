@@ -17,6 +17,7 @@ import AdminAllTools from "./pages/admin/admin-all-tools";
 import AdminSharedTools from "./pages/admin/admin-shared-tools";
 import AdminUsers from "./pages/admin/admin-users";
 import AdminProgress from "./pages/admin/admin-progress";
+import AdminFinance from "./pages/admin/admin-finance";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
 import MySharedTools from "./pages/shared-tools/my-tools";
@@ -136,6 +137,9 @@ function Router() {
       </Route>
       <Route path="/admin/progress">
         <ProtectedRoute component={AdminProgress} />
+      </Route>
+      <Route path="/admin/finance">
+        <ProtectedRoute component={AdminFinance} />
       </Route>
 
       <Route path="/shared-tools/my">

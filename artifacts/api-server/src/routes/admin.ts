@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable } from "@workspace/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -1117,6 +1117,245 @@ router.get("/admin/progress", requireAdmin, async (_req, res) => {
     res.json({ lessons, students: studentsWithProgress });
   } catch (err) {
     console.error("Admin get progress error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/finance/expenses", requireAdmin, async (_req, res) => {
+  try {
+    const expenses = await db
+      .select()
+      .from(expensesTable)
+      .orderBy(desc(expensesTable.date));
+    res.json(expenses);
+  } catch (err) {
+    console.error("Admin get expenses error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/finance/expenses", requireAdmin, async (req, res) => {
+  try {
+    const { category, description, amount, currency, date, note } = req.body;
+    if (!category || !description || !amount || !date) {
+      res.status(400).json({ message: "缺少必填欄位" });
+      return;
+    }
+    const [expense] = await db
+      .insert(expensesTable)
+      .values({
+        category,
+        description,
+        amount: Number(amount),
+        currency: currency || "TWD",
+        date: new Date(date),
+        note: note || null,
+      })
+      .returning();
+    res.json(expense);
+  } catch (err) {
+    console.error("Admin create expense error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/finance/expenses/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { category, description, amount, currency, date, note } = req.body;
+    const [updated] = await db
+      .update(expensesTable)
+      .set({
+        ...(category && { category }),
+        ...(description && { description }),
+        ...(amount !== undefined && { amount: Number(amount) }),
+        ...(currency && { currency }),
+        ...(date && { date: new Date(date) }),
+        note: note ?? null,
+        updatedAt: new Date(),
+      })
+      .where(eq(expensesTable.id, id))
+      .returning();
+    if (!updated) {
+      res.status(404).json({ message: "找不到此支出記錄" });
+      return;
+    }
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update expense error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/admin/finance/expenses/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [deleted] = await db
+      .delete(expensesTable)
+      .where(eq(expensesTable.id, id))
+      .returning();
+    if (!deleted) {
+      res.status(404).json({ message: "找不到此支出記錄" });
+      return;
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Admin delete expense error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/finance/income", requireAdmin, async (_req, res) => {
+  try {
+    const income = await db
+      .select()
+      .from(incomeRecordsTable)
+      .orderBy(desc(incomeRecordsTable.date));
+    res.json(income);
+  } catch (err) {
+    console.error("Admin get income error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/finance/income", requireAdmin, async (req, res) => {
+  try {
+    const { category, description, amount, currency, date, note, orderId, purchaseId } = req.body;
+    if (!category || !description || !amount || !date) {
+      res.status(400).json({ message: "缺少必填欄位" });
+      return;
+    }
+    const [record] = await db
+      .insert(incomeRecordsTable)
+      .values({
+        category,
+        description,
+        amount: Number(amount),
+        currency: currency || "TWD",
+        date: new Date(date),
+        note: note || null,
+        orderId: orderId ? Number(orderId) : null,
+        purchaseId: purchaseId ? Number(purchaseId) : null,
+      })
+      .returning();
+    res.json(record);
+  } catch (err) {
+    console.error("Admin create income error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/finance/income/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { category, description, amount, currency, date, note, orderId, purchaseId } = req.body;
+    const [updated] = await db
+      .update(incomeRecordsTable)
+      .set({
+        ...(category && { category }),
+        ...(description && { description }),
+        ...(amount !== undefined && { amount: Number(amount) }),
+        ...(currency && { currency }),
+        ...(date && { date: new Date(date) }),
+        note: note ?? null,
+        orderId: orderId ? Number(orderId) : null,
+        purchaseId: purchaseId ? Number(purchaseId) : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(incomeRecordsTable.id, id))
+      .returning();
+    if (!updated) {
+      res.status(404).json({ message: "找不到此收入記錄" });
+      return;
+    }
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update income error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/admin/finance/income/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const [deleted] = await db
+      .delete(incomeRecordsTable)
+      .where(eq(incomeRecordsTable.id, id))
+      .returning();
+    if (!deleted) {
+      res.status(404).json({ message: "找不到此收入記錄" });
+      return;
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Admin delete income error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
+  try {
+    const [expenses, income, purchases, orders] = await Promise.all([
+      db.select().from(expensesTable),
+      db.select().from(incomeRecordsTable),
+      db.select({
+        amount: purchasesTable.amount,
+        status: purchasesTable.status,
+        createdAt: purchasesTable.createdAt,
+      }).from(purchasesTable),
+      db.select({
+        amount: ordersTable.amount,
+        status: ordersTable.status,
+        createdAt: ordersTable.createdAt,
+      }).from(ordersTable),
+    ]);
+
+    const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+    const totalManualIncome = income.reduce((sum, i) => sum + i.amount, 0);
+
+    const completedPurchases = purchases.filter((p) => p.status === "completed");
+    const paidOrders = orders.filter((o) => o.status === "paid");
+    const totalPurchaseIncome = completedPurchases.reduce((sum, p) => sum + p.amount / 100, 0);
+    const totalOrderIncome = paidOrders.reduce((sum, o) => sum + o.amount, 0);
+    const totalAutoIncome = totalPurchaseIncome + totalOrderIncome;
+
+    const totalIncome = totalManualIncome + totalAutoIncome;
+    const netProfit = totalIncome - totalExpenses;
+
+    const now = new Date();
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const thisMonthExpenses = expenses
+      .filter((e) => new Date(e.date) >= thisMonthStart)
+      .reduce((sum, e) => sum + e.amount, 0);
+    const thisMonthManualIncome = income
+      .filter((i) => new Date(i.date) >= thisMonthStart)
+      .reduce((sum, i) => sum + i.amount, 0);
+    const thisMonthPurchaseIncome = completedPurchases
+      .filter((p) => new Date(p.createdAt) >= thisMonthStart)
+      .reduce((sum, p) => sum + p.amount / 100, 0);
+    const thisMonthOrderIncome = paidOrders
+      .filter((o) => new Date(o.createdAt) >= thisMonthStart)
+      .reduce((sum, o) => sum + o.amount, 0);
+    const thisMonthIncome = thisMonthManualIncome + thisMonthPurchaseIncome + thisMonthOrderIncome;
+
+    res.json({
+      totalExpenses,
+      totalIncome,
+      totalManualIncome,
+      totalAutoIncome,
+      totalPurchaseIncome,
+      totalOrderIncome,
+      netProfit,
+      thisMonthExpenses,
+      thisMonthIncome,
+      thisMonthProfit: thisMonthIncome - thisMonthExpenses,
+      expenseCount: expenses.length,
+      incomeCount: income.length,
+      purchaseCount: completedPurchases.length,
+      orderCount: paidOrders.length,
+    });
+  } catch (err) {
+    console.error("Admin finance summary error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

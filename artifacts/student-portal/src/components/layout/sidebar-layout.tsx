@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -112,6 +112,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           emoji: "🛒",
           items: [
             { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
+            { href: "/admin/finance", label: "損益管理", icon: PieChart },
             { href: "/admin/users", label: "學員用戶管理", icon: Users },
             { href: "/admin/progress", label: "學習進度", icon: BarChart3 },
           ],
