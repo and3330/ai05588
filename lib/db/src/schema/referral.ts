@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
 export const referralRewardsTable = pgTable("referral_rewards", {
@@ -42,3 +42,16 @@ export const referralWithdrawalsTable = pgTable("referral_withdrawals", {
 });
 
 export type ReferralWithdrawal = typeof referralWithdrawalsTable.$inferSelect;
+
+export const referralTrackingTable = pgTable("referral_tracking", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  referralCode: text("referral_code").notNull(),
+  source: text("source").notNull().default("unknown"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  uniqueIndex("referral_tracking_email_idx").on(table.email),
+]);
+
+export type ReferralTracking = typeof referralTrackingTable.$inferSelect;

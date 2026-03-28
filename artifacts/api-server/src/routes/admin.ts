@@ -7,7 +7,7 @@ import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
 import { sendWelcomeEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
-import { generateUniqueReferralCode, processReferralCommission, processReferralReward } from "./referral";
+import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 
 const router: IRouter = Router();
 
@@ -833,12 +833,18 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
       return;
     }
 
+    let effectiveReferralCode = referralCode?.toUpperCase().trim() || "";
+    if (!effectiveReferralCode) {
+      const tracked = await lookupReferralByEmail(email);
+      if (tracked) effectiveReferralCode = tracked;
+    }
+
     let referrerId: number | null = null;
-    if (referralCode) {
+    if (effectiveReferralCode) {
       const [referrer] = await db
         .select({ id: usersTable.id })
         .from(usersTable)
-        .where(eq(usersTable.referralCode, referralCode.toUpperCase().trim()))
+        .where(eq(usersTable.referralCode, effectiveReferralCode))
         .limit(1);
       if (referrer) referrerId = referrer.id;
     }

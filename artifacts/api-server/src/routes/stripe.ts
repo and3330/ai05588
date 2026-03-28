@@ -5,6 +5,7 @@ import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consu
 import { eq, and, sql, desc } from "drizzle-orm";
 import { getStripeClient } from "../stripeClient";
 import { getBaseUrl } from "../lib/base-url";
+import { lookupReferralByEmail } from "./referral";
 
 const router: IRouter = Router();
 
@@ -212,6 +213,12 @@ router.post("/stripe/landing-checkout", async (req, res) => {
 
     const baseUrl = getBaseUrl();
 
+    let finalReferralCode = referralCode?.toUpperCase().trim() || "";
+    if (!finalReferralCode && email) {
+      const tracked = await lookupReferralByEmail(email);
+      if (tracked) finalReferralCode = tracked;
+    }
+
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
       customer_email: email,
@@ -237,7 +244,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         customerEmail: email,
         plan: isSeminarPlan ? "seminar" : "direct",
         amount: String(amount),
-        ...(referralCode ? { referralCode: referralCode.toUpperCase().trim() } : {}),
+        ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
       },
     });
 

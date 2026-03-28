@@ -65,6 +65,21 @@ export default function ThankYou() {
             });
             notifyOk = res.ok;
           } catch {}
+
+          const refCode = localStorage.getItem("referral_code");
+          if (refCode) {
+            try {
+              await fetch("/api/referral/track", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  email,
+                  referralCode: refCode,
+                  source: "seminar_registration",
+                }),
+              });
+            } catch {}
+          }
         }
 
         if (notifyOk || !email) {

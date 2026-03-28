@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, referralCommissionsTable, referralWithdrawalsTable, referralRewardsTable, creditTransactionsTable } from "@workspace/db/schema";
+import { usersTable, referralCommissionsTable, referralWithdrawalsTable, referralRewardsTable, creditTransactionsTable, referralTrackingTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -328,6 +328,81 @@ router.get("/admin/referral/stats", requireAdmin, async (_req: Request, res: Res
     res.status(500).json({ error: "查詢失敗" });
   }
 });
+
+router.post("/referral/track", async (req: Request, res: Response) => {
+  try {
+    const { email, referralCode, source } = req.body as {
+      email?: string;
+      referralCode?: string;
+      source?: string;
+    };
+
+    if (!email || !referralCode) {
+      res.status(400).json({ error: "缺少 email 或推薦碼" });
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      res.status(400).json({ error: "無效的 Email 格式" });
+      return;
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedCode = referralCode.toUpperCase().trim();
+
+    const [referrer] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.referralCode, normalizedCode))
+      .limit(1);
+
+    if (!referrer) {
+      res.json({ success: false, message: "推薦碼無效" });
+      return;
+    }
+
+    await pool.query(
+      `INSERT INTO referral_tracking (email, referral_code, source, created_at, updated_at)
+       VALUES ($1, $2, $3, NOW(), NOW())
+       ON CONFLICT (email) DO NOTHING`,
+      [normalizedEmail, normalizedCode, source || "unknown"],
+    );
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("推薦碼追蹤失敗:", err);
+    res.status(500).json({ error: "追蹤失敗" });
+  }
+});
+
+router.get("/admin/referral/tracking", requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    const result = await pool.query(
+      `SELECT rt.*, u.name as referrer_name
+       FROM referral_tracking rt
+       LEFT JOIN users u ON u.referral_code = rt.referral_code
+       ORDER BY rt.updated_at DESC
+       LIMIT 200`,
+    );
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: "查詢失敗" });
+  }
+});
+
+export async function lookupReferralByEmail(email: string): Promise<string | null> {
+  try {
+    const result = await pool.query(
+      "SELECT referral_code FROM referral_tracking WHERE email = $1 LIMIT 1",
+      [email.toLowerCase().trim()],
+    );
+    return result.rows[0]?.referral_code || null;
+  } catch (err) {
+    console.error("推薦碼 email 查詢失敗:", err);
+    return null;
+  }
+}
 
 export async function processReferralCommission(
   buyerUserId: number,

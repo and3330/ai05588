@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X } from "lucide-react";
+import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus } from "lucide-react";
 
 const features = [
   "17 堂完整影音課程",
@@ -28,9 +28,15 @@ export default function Checkout() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [referralCodeInput, setReferralCodeInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("referral_code");
+    if (stored) setReferralCodeInput(stored);
+  }, []);
 
   const apiBase = "/api";
 
@@ -70,10 +76,20 @@ export default function Checkout() {
         });
       }
 
+      const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
+      if (effectiveRefCode) {
+        localStorage.setItem("referral_code", effectiveRefCode);
+        fetch(`${apiBase}/referral/track`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim(), referralCode: effectiveRefCode, source: "checkout_input" }),
+        }).catch(() => {});
+      }
+
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "seminar", referralCode: localStorage.getItem("referral_code") || undefined }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "seminar", referralCode: effectiveRefCode }),
       });
 
       const data = await res.json();
@@ -235,6 +251,21 @@ export default function Checkout() {
                     </button>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">付款後即可用此密碼登入學員後台</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">
+                    <span className="flex items-center gap-1.5">
+                      <UserPlus className="w-3.5 h-3.5 text-primary" />
+                      推薦碼（選填）
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="如有朋友推薦，請輸入推薦碼"
+                    value={referralCodeInput}
+                    onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider"
+                  />
                 </div>
 
                 {error && (
