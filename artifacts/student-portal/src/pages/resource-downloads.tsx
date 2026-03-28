@@ -12,10 +12,13 @@ import {
   AlertCircle,
   CheckCircle2,
   Gift,
+  Filter,
 } from "lucide-react";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
+
+type FilterType = "all" | "free" | "paid";
 
 interface Resource {
   id: number;
@@ -66,6 +69,7 @@ export default function ResourceDownloads() {
   const [loading, setLoading] = React.useState(true);
   const [downloading, setDownloading] = React.useState<number | null>(null);
   const [toast, setToast] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [filter, setFilter] = React.useState<FilterType>("all");
 
   React.useEffect(() => {
     fetch("/api/resources", { credentials: "include" })
@@ -168,6 +172,34 @@ export default function ResourceDownloads() {
         )}
       </motion.div>
 
+      <motion.div variants={itemVariants} className="flex items-center gap-2 flex-wrap">
+        {([
+          { key: "all" as FilterType, label: "全部", count: resources.length },
+          { key: "free" as FilterType, label: "免費", count: resources.filter((r) => r.creditCost === 0).length },
+          { key: "paid" as FilterType, label: "付費", count: resources.filter((r) => r.creditCost > 0).length },
+        ]).map((f) => (
+          <button
+            key={f.key}
+            onClick={() => setFilter(f.key)}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+              filter === f.key
+                ? "bg-primary text-white shadow-sm"
+                : "bg-muted/60 text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            {f.key === "free" && <Gift className="w-3.5 h-3.5" />}
+            {f.key === "paid" && <Coins className="w-3.5 h-3.5" />}
+            {f.key === "all" && <Filter className="w-3.5 h-3.5" />}
+            {f.label}
+            <span className={`text-xs px-1.5 py-0.5 rounded-full ${
+              filter === f.key ? "bg-white/20" : "bg-background"
+            }`}>
+              {f.count}
+            </span>
+          </button>
+        ))}
+      </motion.div>
+
       {resources.length === 0 ? (
         <motion.div variants={itemVariants} className="text-center py-16">
           <FileDown className="w-12 h-12 text-muted-foreground/40 mx-auto mb-4" />
@@ -175,26 +207,39 @@ export default function ResourceDownloads() {
         </motion.div>
       ) : (
         <>
-          <ResourceSection
-            title="免費資源"
-            subtitle="免費提供，直接下載使用"
-            icon={<Gift className="w-5 h-5 text-green-600" />}
-            badgeClass="bg-green-50 text-green-700 border-green-200"
-            resources={resources.filter((r) => r.creditCost === 0)}
-            downloading={downloading}
-            user={user}
-            onDownload={handleDownload}
-          />
-          <ResourceSection
-            title="積分資源"
-            subtitle="使用積分兌換進階資源"
-            icon={<Coins className="w-5 h-5 text-amber-600" />}
-            badgeClass="bg-amber-50 text-amber-700 border-amber-200"
-            resources={resources.filter((r) => r.creditCost > 0)}
-            downloading={downloading}
-            user={user}
-            onDownload={handleDownload}
-          />
+          {(filter === "all" || filter === "free") && (
+            <ResourceSection
+              title="免費資源"
+              subtitle="免費提供，直接下載使用"
+              icon={<Gift className="w-5 h-5 text-green-600" />}
+              badgeClass="bg-green-50 text-green-700 border-green-200"
+              resources={resources.filter((r) => r.creditCost === 0)}
+              downloading={downloading}
+              user={user}
+              onDownload={handleDownload}
+            />
+          )}
+          {(filter === "all" || filter === "paid") && (
+            <ResourceSection
+              title="積分資源"
+              subtitle="使用積分兌換進階資源"
+              icon={<Coins className="w-5 h-5 text-amber-600" />}
+              badgeClass="bg-amber-50 text-amber-700 border-amber-200"
+              resources={resources.filter((r) => r.creditCost > 0)}
+              downloading={downloading}
+              user={user}
+              onDownload={handleDownload}
+            />
+          )}
+          {((filter === "free" && resources.filter((r) => r.creditCost === 0).length === 0) ||
+            (filter === "paid" && resources.filter((r) => r.creditCost > 0).length === 0)) && (
+            <motion.div variants={itemVariants} className="text-center py-16">
+              <FileDown className="w-12 h-12 text-muted-foreground/40 mx-auto mb-4" />
+              <p className="text-muted-foreground">
+                {filter === "free" ? "目前沒有免費資源" : "目前沒有付費資源"}
+              </p>
+            </motion.div>
+          )}
         </>
       )}
     </motion.div>
