@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { sendAdminRegistrationNotification, sendRegistrationThankYouEmail } from "../lib/email";
+import { sendRegistrationThankYouEmail } from "../lib/email";
 
 const router: IRouter = Router();
 
@@ -51,16 +51,9 @@ router.post("/notify/seminar-registration", async (req: Request, res: Response) 
   const userName = name || "朋友";
 
   try {
-    const [thankYouSent, adminSent] = await Promise.all([
-      sendRegistrationThankYouEmail({ to: email, name: userName }),
-      sendAdminRegistrationNotification({
-        name: userName,
-        email,
-        source: source || "eWebinar 說明會",
-      }),
-    ]);
+    const thankYouSent = await sendRegistrationThankYouEmail({ to: email, name: userName });
 
-    if (!thankYouSent && !adminSent) {
+    if (!thankYouSent) {
       res.status(502).json({ message: "通知發送失敗" });
       return;
     }
