@@ -184,7 +184,7 @@ export default function ConsultationPage() {
       <div className="mb-8">
         <h1 className="text-2xl font-display font-bold text-foreground">小安老師一對一預約</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          預約 ANDY 小安老師的一對一諮詢服務，獲得專屬指導
+          預約 Andy 小安老師的一對一諮詢服務。所有內容都可以詢問，包括：定位釐清、網站問題、商業診斷、營運方式、企業轉型、企業補助、行銷廣告、品牌經營、IP 打造
         </p>
       </div>
 
