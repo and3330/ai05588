@@ -365,7 +365,7 @@ router.post("/referral/track", async (req: Request, res: Response) => {
     await pool.query(
       `INSERT INTO referral_tracking (email, referral_code, source, created_at, updated_at)
        VALUES ($1, $2, $3, NOW(), NOW())
-       ON CONFLICT (email) DO NOTHING`,
+       ON CONFLICT (email) DO UPDATE SET referral_code = $2, source = $3, updated_at = NOW()`,
       [normalizedEmail, normalizedCode, source || "unknown"],
     );
 
@@ -386,6 +386,37 @@ router.get("/admin/referral/tracking", requireAdmin, async (_req: Request, res: 
        LIMIT 200`,
     );
     res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: "查詢失敗" });
+  }
+});
+
+router.get("/referral/lookup/:email", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { email } = req.params;
+    const result = await pool.query(
+      "SELECT * FROM referral_tracking WHERE email = $1 LIMIT 1",
+      [email.toLowerCase().trim()],
+    );
+    if (result.rows.length === 0) {
+      res.json({ found: false });
+      return;
+    }
+    const row = result.rows[0];
+    const [referrer] = await db
+      .select({ id: usersTable.id, name: usersTable.name })
+      .from(usersTable)
+      .where(eq(usersTable.referralCode, row.referral_code))
+      .limit(1);
+    res.json({
+      found: true,
+      email: row.email,
+      referralCode: row.referral_code,
+      source: row.source,
+      referrerName: referrer?.name || null,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    });
   } catch (err) {
     res.status(500).json({ error: "查詢失敗" });
   }
