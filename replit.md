@@ -270,7 +270,7 @@ Students can create their own AI assistants (system prompt + custom input fields
 - **Commission flow**: 10% on referred user's purchases/topups; 7-day pending→confirmed cooling period (hourly cron); manual bank transfer withdrawals (min NT$500, fee NT$30)
 - **Registration integration**: `auth.ts` register creates referral code + links referrer; Stripe webhook (`webhookHandler.ts`) handles landing purchase referral
 - **Landing referral capture**: `?ref=CODE` URL param stored in localStorage, sent with checkout
-- **Referral tracking (email binding)**: `referral_tracking` table persists email+referralCode bindings server-side (first-write-wins, unique per email). Auto-bound on `/thank-you` page after eWebinar seminar registration; manual input on `/checkout` page. Stripe landing-checkout and admin manual activation fall back to tracking table lookup when no referralCode is provided by frontend.
+- **Referral tracking (email binding)**: `referral_tracking` table persists email+referralCode bindings server-side (latest-write-wins upsert, unique per email). Auto-bound on `/thank-you` page after eWebinar seminar registration; manual input on `/checkout` page. Stripe landing-checkout and admin manual activation fall back to tracking table lookup when no referralCode is provided by frontend.
 - **Frontend**: `/referral` page in student portal; sidebar link under 帳戶 group; Checkout page has referral code input field
 
 ### `scripts` (`@workspace/scripts`)
