@@ -90,7 +90,7 @@ router.get("/admin/lessons/:id", requireAdmin, async (req, res) => {
 
 router.post("/admin/lessons", requireAdmin, async (req, res) => {
   try {
-    const { slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, releaseDate, vimeoUrl, googleSlidesUrl } = req.body;
+    const { slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl } = req.body;
 
     if (!slug || !title || !summary || !duration || lessonNumber == null) {
       res.status(400).json({ message: "請填寫所有必填欄位" });
@@ -107,6 +107,7 @@ router.post("/admin/lessons", requireAdmin, async (req, res) => {
         duration,
         unlocked: unlocked ?? false,
         requireAssignment: requireAssignment ?? false,
+        aiToolId: aiToolId || null,
         releaseDate: releaseDate ? new Date(releaseDate) : null,
         vimeoUrl: vimeoUrl || null,
         googleSlidesUrl: googleSlidesUrl || null,
@@ -132,7 +133,7 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, releaseDate, vimeoUrl, googleSlidesUrl } = req.body;
+    const { slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl } = req.body;
 
     const [updated] = await db
       .update(lessonsTable)
@@ -144,6 +145,7 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
         ...(duration !== undefined && { duration }),
         ...(unlocked !== undefined && { unlocked }),
         ...(requireAssignment !== undefined && { requireAssignment }),
+        ...(aiToolId !== undefined && { aiToolId: aiToolId || null }),
         ...(releaseDate !== undefined && { releaseDate: releaseDate ? new Date(releaseDate) : null }),
         ...(vimeoUrl !== undefined && { vimeoUrl: vimeoUrl || null }),
         ...(googleSlidesUrl !== undefined && { googleSlidesUrl: googleSlidesUrl || null }),

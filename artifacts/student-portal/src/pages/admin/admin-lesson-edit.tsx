@@ -14,7 +14,9 @@ import {
   Image,
   Upload,
   Presentation,
+  Wand2,
 } from "lucide-react";
+import { AI_TOOLS } from "@/lib/ai-tools-config";
 import {
   useGetAdminLesson,
   useUpdateAdminLesson,
@@ -245,6 +247,7 @@ export default function AdminLessonEdit() {
     duration: "",
     unlocked: false,
     requireAssignment: false,
+    aiToolId: "",
     releaseDate: "",
     vimeoUrl: "",
     googleSlidesUrl: "",
@@ -279,6 +282,7 @@ export default function AdminLessonEdit() {
         duration: lesson.duration,
         unlocked: lesson.unlocked,
         requireAssignment: (lesson as any).requireAssignment ?? false,
+        aiToolId: (lesson as any).aiToolId ?? "",
         releaseDate: releaseDateLocal,
         vimeoUrl: lesson.vimeoUrl ?? "",
         googleSlidesUrl: lesson.googleSlidesUrl ?? "",
@@ -347,6 +351,7 @@ export default function AdminLessonEdit() {
         duration: form.duration,
         unlocked: form.unlocked,
         requireAssignment: form.requireAssignment,
+        aiToolId: form.aiToolId || null,
         releaseDate: form.releaseDate ? new Date(form.releaseDate).toISOString() : null,
         vimeoUrl: form.vimeoUrl || null,
         googleSlidesUrl: form.googleSlidesUrl || null,
@@ -576,6 +581,32 @@ export default function AdminLessonEdit() {
             </label>
           </div>
         </div>
+
+        {form.requireAssignment && (
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1.5 flex items-center gap-2">
+              <Wand2 className="w-4 h-4" />
+              連結 AI 工具（作業）
+            </label>
+            <select
+              value={form.aiToolId}
+              onChange={(e) => setForm({ ...form, aiToolId: e.target.value })}
+              className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+            >
+              <option value="">不指定 AI 工具</option>
+              {AI_TOOLS.map((tool) => (
+                <option key={tool.id} value={tool.id}>
+                  {tool.icon} {tool.name}（原第 {tool.lessonNumber} 堂）
+                </option>
+              ))}
+            </select>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {form.aiToolId
+                ? `學員完成此課程後，會被引導前往「${AI_TOOLS.find(t => t.id === form.aiToolId)?.name}」做作業`
+                : "未指定工具時，學員仍需繳交文字作業"}
+            </p>
+          </div>
+        )}
 
         <div>
           <label className="block text-sm font-medium text-muted-foreground mb-1.5">

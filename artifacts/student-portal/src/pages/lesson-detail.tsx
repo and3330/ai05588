@@ -36,7 +36,7 @@ import {
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { VimeoPlayer } from "@/components/vimeo-player";
 import { SlideViewer } from "@/components/slide-viewer";
-import { getToolByLessonNumber } from "@/lib/ai-tools-config";
+import { getToolById } from "@/lib/ai-tools-config";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   zap: Zap,
@@ -141,7 +141,7 @@ export default function LessonDetail() {
   const keypoints = lesson.contents.filter((c) => c.type === "keypoint");
   const images = lesson.contents.filter((c) => c.type === "image");
   const totalSections = subtitles.length + keypoints.length;
-  const matchingTool = getToolByLessonNumber(lesson.lessonNumber);
+  const matchingTool = (lesson as any).aiToolId ? getToolById((lesson as any).aiToolId) : undefined;
   const slides = (lesson as any).slides || [];
 
   return (
@@ -465,23 +465,23 @@ export default function LessonDetail() {
         >
           <div className="flex items-start gap-4">
             <div className="w-14 h-14 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
-              <PenLine className="w-7 h-7 text-amber-600" />
+              {matchingTool ? <Wand2 className="w-7 h-7 text-amber-600" /> : <PenLine className="w-7 h-7 text-amber-600" />}
             </div>
             <div className="flex-1">
               <h2 className="text-2xl font-display font-bold text-foreground mb-2">
                 課程已完成！別忘了交作業 ✏️
               </h2>
               <p className="text-muted-foreground mb-6 max-w-2xl text-base leading-relaxed">
-                恭喜你完成這堂課！不過要記得，<span className="text-amber-700 font-bold">交完作業才能開啟下一堂課</span>喔！趕快去完成你的定位作業吧 💪
+                恭喜你完成這堂課！不過要記得，<span className="text-amber-700 font-bold">交完作業才能開啟下一堂課</span>喔！{matchingTool ? `趕快去使用「${matchingTool.name}」完成作業吧 💪` : "趕快去完成作業吧 💪"}
               </p>
               <BeautifulButton
                 variant="primary"
                 size="lg"
                 className="gap-2"
-                onClick={() => setLocation(`/assignments/${lesson.id}`)}
+                onClick={() => setLocation(matchingTool ? `/tools/${matchingTool.id}` : `/assignments/${lesson.id}`)}
               >
-                <PenLine className="w-5 h-5" />
-                立即前往交作業
+                {matchingTool ? <Wand2 className="w-5 h-5" /> : <PenLine className="w-5 h-5" />}
+                {matchingTool ? `前往做作業：${matchingTool.name}` : "立即前往交作業"}
               </BeautifulButton>
             </div>
           </div>
@@ -498,7 +498,7 @@ export default function LessonDetail() {
             <div className="bg-gradient-to-br from-amber-500/10 to-orange-500/10 rounded-[2rem] p-6 sm:p-8 border border-amber-500/30">
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
-                  <PenLine className="w-6 h-6 text-amber-600" />
+                  {matchingTool ? <Wand2 className="w-6 h-6 text-amber-600" /> : <PenLine className="w-6 h-6 text-amber-600" />}
                 </div>
                 <div>
                   <h3 className="text-lg font-display font-bold text-foreground">
@@ -511,10 +511,10 @@ export default function LessonDetail() {
                     variant="primary"
                     size="sm"
                     className="gap-2 mt-4"
-                    onClick={() => setLocation(`/assignments/${lesson.id}`)}
+                    onClick={() => setLocation(matchingTool ? `/tools/${matchingTool.id}` : `/assignments/${lesson.id}`)}
                   >
-                    <PenLine className="w-4 h-4" />
-                    前往交作業
+                    {matchingTool ? <Wand2 className="w-4 h-4" /> : <PenLine className="w-4 h-4" />}
+                    {matchingTool ? `前往做作業：${matchingTool.name}` : "前往交作業"}
                   </BeautifulButton>
                 </div>
               </div>
@@ -552,50 +552,55 @@ export default function LessonDetail() {
         </motion.div>
       )}
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-[2rem] p-8 sm:p-10 border border-primary/10"
-      >
-        <h2 className="text-2xl font-display font-bold text-foreground mb-3">
-          延伸學習
-        </h2>
-        <p className="text-muted-foreground mb-8 max-w-2xl">
-          透過定位作業鞏固你的理解，或向 AI 助教提問來解答你的疑惑。
-        </p>
-        <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
-          <BeautifulButton
-            variant="primary"
-            size="lg"
-            className="gap-2"
-            onClick={() => setLocation(`/assignments/${lesson.id}`)}
-          >
-            <PenLine className="w-5 h-5" />
-            完成我的定位作業
-          </BeautifulButton>
-          {matchingTool && (
+      {((lesson as any).requireAssignment || matchingTool) && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-[2rem] p-8 sm:p-10 border border-primary/10"
+        >
+          <h2 className="text-2xl font-display font-bold text-foreground mb-3">
+            延伸學習
+          </h2>
+          <p className="text-muted-foreground mb-8 max-w-2xl">
+            {matchingTool
+              ? "透過 AI 工具完成本堂作業，鞏固你的理解。"
+              : "完成作業鞏固你的理解，或向 AI 助教提問來解答你的疑惑。"}
+          </p>
+          <div className="flex flex-col sm:flex-row gap-4 flex-wrap">
+            {matchingTool ? (
+              <BeautifulButton
+                variant="primary"
+                size="lg"
+                className="gap-2"
+                onClick={() => setLocation(`/tools/${matchingTool.id}`)}
+              >
+                <Wand2 className="w-5 h-5" />
+                前往做作業：{matchingTool.name}
+              </BeautifulButton>
+            ) : (lesson as any).requireAssignment ? (
+              <BeautifulButton
+                variant="primary"
+                size="lg"
+                className="gap-2"
+                onClick={() => setLocation(`/assignments/${lesson.id}`)}
+              >
+                <PenLine className="w-5 h-5" />
+                完成我的作業
+              </BeautifulButton>
+            ) : null}
             <BeautifulButton
-              variant="secondary"
+              variant="outline"
               size="lg"
               className="gap-2"
-              onClick={() => setLocation(`/tools/${matchingTool.id}`)}
+              onClick={() => setLocation("/ai-chat")}
             >
-              <Wand2 className="w-5 h-5" />
-              使用本課 AI 工具
+              <MessageCircle className="w-5 h-5" />
+              問 AI 助教
             </BeautifulButton>
-          )}
-          <BeautifulButton
-            variant="outline"
-            size="lg"
-            className="gap-2"
-            onClick={() => setLocation("/ai-chat")}
-          >
-            <MessageCircle className="w-5 h-5" />
-            問 AI 助教
-          </BeautifulButton>
-        </div>
-      </motion.div>
+          </div>
+        </motion.div>
+      )}
     </div>
   );
 }
