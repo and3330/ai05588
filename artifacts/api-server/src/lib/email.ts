@@ -219,6 +219,24 @@ export async function sendWelcomeEmail(options: {
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">第三件事：加入學員社群</h3>
+
+          <p>學習路上，有人一起走會更快。</p>
+
+          <p>加入我們的學員社群，和其他同學交流、互相幫助：</p>
+
+          <p>
+            <a href="https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">加入 LINE 社群</a>
+          </p>
+
+          <p>
+            <a href="https://chat.whatsapp.com/Ba3ScKmzPUl6rFbOybbkoR" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">加入 WhatsApp 社群</a>
+          </p>
+
+          <p>有任何問題都可以在社群裡面問，我會親自回覆。</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
           <p>最後我想跟你說一件事：</p>
 
           <p>我從20歲開始創業，</p>
