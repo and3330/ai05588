@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -102,6 +102,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       title: "帳戶",
       emoji: "⚙️",
       items: [
+        { href: "/referral", label: "推薦分潤", icon: Gift },
         { href: "/credit-history", label: "積分紀錄", icon: History },
         { href: "/settings", label: "個人設定", icon: Settings },
       ],

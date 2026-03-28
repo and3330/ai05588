@@ -182,7 +182,7 @@ router.get("/stripe/verify-payment", async (req, res) => {
 });
 
 router.post("/stripe/landing-checkout", async (req, res) => {
-  const { email, name, plan, password } = req.body as { email?: string; name?: string; plan?: string; password?: string };
+  const { email, name, plan, password, referralCode } = req.body as { email?: string; name?: string; plan?: string; password?: string; referralCode?: string };
 
   if (!email || !name) {
     res.status(400).json({ message: "請填寫姓名和 Email" });
@@ -237,6 +237,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         customerEmail: email,
         plan: isSeminarPlan ? "seminar" : "direct",
         amount: String(amount),
+        ...(referralCode ? { referralCode: referralCode.toUpperCase().trim() } : {}),
       },
     });
 

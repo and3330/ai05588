@@ -261,6 +261,17 @@ Students can create their own AI assistants (system prompt + custom input fields
 - **Schema file**: `lib/db/src/schema/resources.ts`
 - **Migration**: `lib/db/drizzle/0005_add_announcements_and_resources.sql`
 
+### Referral System (推薦分潤)
+
+- **DB tables**: `referral_commissions`, `referral_rewards`, `referral_withdrawals` (in `lib/db/src/schema/referral.ts`); `users` extended with `referral_code`, `referred_by`, `referral_balance`
+- **Backend routes**: `artifacts/api-server/src/routes/referral.ts`
+  - Student: GET `/api/referral/my`, `/api/referral/validate/:code`, `/api/referral/friends`, `/api/referral/commissions`, `/api/referral/withdrawals`; POST `/api/referral/withdraw`
+  - Admin: GET `/api/admin/referral/stats`, `/api/admin/referral/withdrawals`; PATCH `/api/admin/referral/withdrawals/:id`
+- **Commission flow**: 10% on referred user's purchases/topups; 7-day pending→confirmed cooling period (hourly cron); manual bank transfer withdrawals (min NT$500, fee NT$30)
+- **Registration integration**: `auth.ts` register creates referral code + links referrer; Stripe webhook (`webhookHandler.ts`) handles landing purchase referral
+- **Landing referral capture**: `?ref=CODE` URL param stored in localStorage, sent with checkout
+- **Frontend**: `/referral` page in student portal; sidebar link under 帳戶 group
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

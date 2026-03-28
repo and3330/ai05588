@@ -73,7 +73,7 @@ export default function Checkout() {
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "seminar" }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "seminar", referralCode: localStorage.getItem("referral_code") || undefined }),
       });
 
       const data = await res.json();

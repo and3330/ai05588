@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, real } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, real, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -10,6 +10,9 @@ export const usersTable = pgTable("users", {
   role: text("role", { enum: ["student", "admin"] }).notNull().default("student"),
   credits: real("credits").notNull().default(0),
   stripeCustomerId: text("stripe_customer_id"),
+  referralCode: text("referral_code").unique(),
+  referredBy: integer("referred_by"),
+  referralBalance: integer("referral_balance").default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

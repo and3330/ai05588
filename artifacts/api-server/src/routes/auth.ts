@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
+import { generateUniqueReferralCode, processReferralReward } from "./referral";
 import {
   RegisterBody,
   LoginBody,
@@ -22,6 +23,7 @@ router.post("/auth/register", async (req, res) => {
     }
 
     const { name, email, password } = parsed.data;
+    const referralCode = (req.body as any).referralCode;
 
     const existing = await db
       .select()
@@ -34,14 +36,38 @@ router.post("/auth/register", async (req, res) => {
       return;
     }
 
+    let referrerId: number | null = null;
+    if (referralCode) {
+      const [referrer] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.referralCode, referralCode.toUpperCase().trim()))
+        .limit(1);
+      if (referrer) referrerId = referrer.id;
+    }
+
     const passwordHash = await bcrypt.hash(password, 10);
     const ADMIN_EMAIL = "andy@cms-edu.com";
     const role = email.toLowerCase() === ADMIN_EMAIL ? "admin" : "student";
+    const newReferralCode = await generateUniqueReferralCode();
 
     const [user] = await db
       .insert(usersTable)
-      .values({ name, email, passwordHash, role })
+      .values({
+        name,
+        email,
+        passwordHash,
+        role,
+        referralCode: newReferralCode,
+        referredBy: referrerId,
+      })
       .returning();
+
+    if (referrerId) {
+      processReferralReward(referrerId, user.id).catch((err) =>
+        console.error("推薦獎勵處理失敗:", err),
+      );
+    }
 
     req.session.regenerate((err) => {
       if (err) {

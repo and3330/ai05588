@@ -81,5 +81,10 @@ if (Number.isNaN(port) || port <= 0) {
 startup().then(() => {
   app.listen(port, () => {
     console.log(`Server listening on port ${port}`);
+
+    import("./routes/referral").then(({ confirmPendingCommissions }) => {
+      confirmPendingCommissions();
+      setInterval(confirmPendingCommissions, 60 * 60 * 1000);
+    });
   });
 });

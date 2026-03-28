@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import { sendWelcomeEmail, sendAdminPurchaseNotification, addContactToAudience } from "./lib/email";
 import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
+import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const stripe = getStripeClient();
@@ -126,6 +127,19 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
 
     const PURCHASE_BONUS_CREDITS = 500;
 
+    let referrerId: number | null = null;
+    const metaRefCode = session.metadata?.referralCode;
+    if (metaRefCode) {
+      const [referrer] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.referralCode, metaRefCode))
+        .limit(1);
+      if (referrer) referrerId = referrer.id;
+    }
+
+    const newReferralCode = await generateUniqueReferralCode();
+
     const [newUser] = await db
       .insert(usersTable)
       .values({
@@ -134,8 +148,16 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         passwordHash,
         role: "student",
         credits: PURCHASE_BONUS_CREDITS,
+        referralCode: newReferralCode,
+        referredBy: referrerId,
       })
       .returning();
+
+    if (referrerId) {
+      processReferralReward(referrerId, newUser.id).catch((err) =>
+        console.error("推薦獎勵處理失敗:", err),
+      );
+    }
 
     await db.insert(creditTransactionsTable).values({
       userId: newUser.id,
@@ -215,6 +237,13 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       plan: session.metadata?.plan || "direct",
       sessionId: session.id,
     }).catch((err) => console.error("Admin purchase notification error:", err));
+
+    const amountTWD = Math.round((session.amount_total ?? 0) / 100);
+    if (amountTWD > 0) {
+      processReferralCommission(userId, amountTWD, "course_purchase", undefined, `購買課程 NT$${amountTWD} (${session.id})`).catch((err) =>
+        console.error("Referral commission error (landing):", err),
+      );
+    }
   }
 }
 
@@ -322,6 +351,13 @@ async function handleCreditTopupCompleted(session: Stripe.Checkout.Session) {
 
       console.log(`Credits added via webhook: user=${userId}, credits=${credits}, order=${orderNumber}`);
     });
+
+    const topupAmount = Math.round((session.amount_total ?? 0) / 100);
+    if (topupAmount > 0) {
+      processReferralCommission(userId, topupAmount, "credit_topup", orderId, `儲值積分 NT$${topupAmount}`).catch((err) =>
+        console.error("Referral commission error (topup):", err),
+      );
+    }
   } catch (err) {
     console.error("Error fulfilling credit topup:", err);
   }

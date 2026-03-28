@@ -35,6 +35,7 @@ import AiTools from "./pages/ai-tools-generators";
 import AiToolDetail from "./pages/ai-tool-detail";
 import CreditTopup from "./pages/credit-topup";
 import CreditHistory from "./pages/credit-history";
+import ReferralPage from "./pages/referral";
 import CheckoutSuccess from "./pages/checkout-success";
 import CheckoutCancel from "./pages/checkout-cancel";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
@@ -126,6 +127,9 @@ function Router() {
       </Route>
       <Route path="/credit-history">
         <ProtectedRoute component={CreditHistory} />
+      </Route>
+      <Route path="/referral">
+        <ProtectedRoute component={ReferralPage} />
       </Route>
       <Route path="/admin/lessons/new">
         <ProtectedRoute component={AdminLessonNew} />

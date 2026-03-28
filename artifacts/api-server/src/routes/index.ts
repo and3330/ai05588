@@ -15,6 +15,7 @@ import storageRouter from "./storage";
 import sharedToolsRouter from "./shared-tools";
 import notifyRouter from "./notify";
 import boardRouter from "./board";
+import referralRouter from "./referral";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(storageRouter);
 router.use(sharedToolsRouter);
 router.use(notifyRouter);
 router.use(boardRouter);
+router.use(referralRouter);
 
 export default router;
