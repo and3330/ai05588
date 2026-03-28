@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ExternalLink, Mic, Code2, Monitor, Smartphone, Globe } from "lucide-react";
+import { ExternalLink, Mic, Code2, Monitor, Smartphone, Globe, Download, Apple } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 
 const containerVariants = {
@@ -45,6 +45,11 @@ const SOFTWARE_LIST = [
     iconBg: "bg-blue-500/15",
     iconColor: "text-blue-600",
     platforms: ["Mac", "Windows", "iOS", "Android", "Web"],
+    notes: [
+      { icon: "desktop", text: "點擊下方按鈕可直接下載電腦桌面版（Mac / Windows）" },
+      { icon: "android", text: "Android / Google 用戶：請至 Google Play 商店搜尋「Replit」下載" },
+      { icon: "apple", text: "蘋果用戶：請至 App Store 搜尋「Replit」下載" },
+    ],
   },
 ];
 
@@ -117,6 +122,19 @@ export default function SoftwareRecommendations() {
                       <PlatformBadge key={p} label={p} />
                     ))}
                   </div>
+
+                  {(sw as any).notes && (
+                    <div className="space-y-2 bg-white/60 rounded-xl p-4 border border-border/30">
+                      {(sw as any).notes.map((note: { icon: string; text: string }, i: number) => (
+                        <div key={i} className="flex items-start gap-2.5 text-sm text-foreground">
+                          {note.icon === "desktop" && <Download className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />}
+                          {note.icon === "android" && <Smartphone className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />}
+                          {note.icon === "apple" && <Apple className="w-4 h-4 text-gray-700 mt-0.5 shrink-0" />}
+                          <span>{note.text}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   <BeautifulButton
                     variant="primary"
