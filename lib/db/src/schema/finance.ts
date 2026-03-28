@@ -24,6 +24,7 @@ export const incomeRecordsTable = pgTable("income_records", {
   description: text("description").notNull(),
   amount: real("amount").notNull(),
   currency: text("currency").notNull().default("TWD"),
+  feeRate: real("fee_rate").default(0),
   orderId: integer("order_id").references(() => ordersTable.id, { onDelete: "set null" }),
   purchaseId: integer("purchase_id").references(() => purchasesTable.id, { onDelete: "set null" }),
   date: timestamp("date").notNull(),

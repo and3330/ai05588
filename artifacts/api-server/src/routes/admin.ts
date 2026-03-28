@@ -1224,9 +1224,14 @@ router.get("/admin/finance/income", requireAdmin, async (_req, res) => {
 
 router.post("/admin/finance/income", requireAdmin, async (req, res) => {
   try {
-    const { category, description, amount, currency, date, note, orderId, purchaseId } = req.body;
+    const { category, description, amount, currency, feeRate, date, note, orderId, purchaseId } = req.body;
     if (!category || !description || !amount || !date) {
       res.status(400).json({ message: "缺少必填欄位" });
+      return;
+    }
+    const parsedFeeRate = feeRate !== undefined ? Number(feeRate) : 0;
+    if (parsedFeeRate < 0 || parsedFeeRate > 100) {
+      res.status(400).json({ message: "手續費率必須在 0-100% 之間" });
       return;
     }
     const [record] = await db
@@ -1236,6 +1241,7 @@ router.post("/admin/finance/income", requireAdmin, async (req, res) => {
         description,
         amount: Number(amount),
         currency: currency || "TWD",
+        feeRate: parsedFeeRate,
         date: new Date(date),
         note: note || null,
         orderId: orderId ? Number(orderId) : null,
@@ -1252,7 +1258,14 @@ router.post("/admin/finance/income", requireAdmin, async (req, res) => {
 router.put("/admin/finance/income/:id", requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const { category, description, amount, currency, date, note, orderId, purchaseId } = req.body;
+    const { category, description, amount, currency, feeRate, date, note, orderId, purchaseId } = req.body;
+    if (feeRate !== undefined) {
+      const parsedRate = Number(feeRate);
+      if (parsedRate < 0 || parsedRate > 100) {
+        res.status(400).json({ message: "手續費率必須在 0-100% 之間" });
+        return;
+      }
+    }
     const [updated] = await db
       .update(incomeRecordsTable)
       .set({
@@ -1260,6 +1273,7 @@ router.put("/admin/finance/income/:id", requireAdmin, async (req, res) => {
         ...(description && { description }),
         ...(amount !== undefined && { amount: Number(amount) }),
         ...(currency && { currency }),
+        ...(feeRate !== undefined && { feeRate: Number(feeRate) }),
         ...(date && { date: new Date(date) }),
         note: note ?? null,
         orderId: orderId ? Number(orderId) : null,
@@ -1314,17 +1328,23 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
       }).from(ordersTable),
     ]);
 
+    const STRIPE_FEE_RATE = 0.06;
+
     const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
     const totalManualIncome = income.reduce((sum, i) => sum + i.amount, 0);
+    const totalManualFees = income.reduce((sum, i) => sum + i.amount * ((i.feeRate || 0) / 100), 0);
 
     const completedPurchases = purchases.filter((p) => p.status === "completed");
     const paidOrders = orders.filter((o) => o.status === "paid");
     const totalPurchaseIncome = completedPurchases.reduce((sum, p) => sum + p.amount / 100, 0);
     const totalOrderIncome = paidOrders.reduce((sum, o) => sum + o.amount, 0);
     const totalAutoIncome = totalPurchaseIncome + totalOrderIncome;
+    const totalStripeFees = totalAutoIncome * STRIPE_FEE_RATE;
 
     const totalIncome = totalManualIncome + totalAutoIncome;
-    const netProfit = totalIncome - totalExpenses;
+    const totalFees = totalStripeFees + totalManualFees;
+    const totalNetIncome = totalIncome - totalFees;
+    const netProfit = totalNetIncome - totalExpenses;
 
     const now = new Date();
     const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -1334,13 +1354,20 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
     const thisMonthManualIncome = income
       .filter((i) => new Date(i.date) >= thisMonthStart)
       .reduce((sum, i) => sum + i.amount, 0);
+    const thisMonthManualFees = income
+      .filter((i) => new Date(i.date) >= thisMonthStart)
+      .reduce((sum, i) => sum + i.amount * ((i.feeRate || 0) / 100), 0);
     const thisMonthPurchaseIncome = completedPurchases
       .filter((p) => new Date(p.createdAt) >= thisMonthStart)
       .reduce((sum, p) => sum + p.amount / 100, 0);
     const thisMonthOrderIncome = paidOrders
       .filter((o) => new Date(o.createdAt) >= thisMonthStart)
       .reduce((sum, o) => sum + o.amount, 0);
-    const thisMonthIncome = thisMonthManualIncome + thisMonthPurchaseIncome + thisMonthOrderIncome;
+    const thisMonthAutoIncome = thisMonthPurchaseIncome + thisMonthOrderIncome;
+    const thisMonthStripeFees = thisMonthAutoIncome * STRIPE_FEE_RATE;
+    const thisMonthIncome = thisMonthManualIncome + thisMonthAutoIncome;
+    const thisMonthFees = thisMonthStripeFees + thisMonthManualFees;
+    const thisMonthNetIncome = thisMonthIncome - thisMonthFees;
 
     res.json({
       totalExpenses,
@@ -1349,10 +1376,16 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
       totalAutoIncome,
       totalPurchaseIncome,
       totalOrderIncome,
+      totalFees,
+      totalStripeFees,
+      totalManualFees,
+      totalNetIncome,
       netProfit,
       thisMonthExpenses,
       thisMonthIncome,
-      thisMonthProfit: thisMonthIncome - thisMonthExpenses,
+      thisMonthFees,
+      thisMonthNetIncome,
+      thisMonthProfit: thisMonthNetIncome - thisMonthExpenses,
       expenseCount: expenses.length,
       incomeCount: income.length,
       purchaseCount: completedPurchases.length,

@@ -33,6 +33,7 @@ interface IncomeRecord {
   description: string;
   amount: number;
   currency: string;
+  feeRate: number | null;
   date: string;
   note: string | null;
   orderId: number | null;
@@ -46,9 +47,15 @@ interface Summary {
   totalAutoIncome: number;
   totalPurchaseIncome: number;
   totalOrderIncome: number;
+  totalFees: number;
+  totalStripeFees: number;
+  totalManualFees: number;
+  totalNetIncome: number;
   netProfit: number;
   thisMonthExpenses: number;
   thisMonthIncome: number;
+  thisMonthFees: number;
+  thisMonthNetIncome: number;
   thisMonthProfit: number;
   expenseCount: number;
   incomeCount: number;
@@ -294,6 +301,7 @@ export default function AdminFinance() {
               },
               { name: "description", label: "說明", type: "text", defaultValue: editingIncome?.description || "" },
               { name: "amount", label: "金額 (NT$)", type: "number", defaultValue: editingIncome?.amount?.toString() || "" },
+              { name: "feeRate", label: "手續費率 (%)", type: "number", defaultValue: editingIncome?.feeRate?.toString() || "0" },
               { name: "date", label: "日期", type: "date", defaultValue: editingIncome ? toInputDate(editingIncome.date) : new Date().toISOString().split("T")[0] },
               { name: "note", label: "備註", type: "text", defaultValue: editingIncome?.note || "" },
             ]}
@@ -305,32 +313,38 @@ export default function AdminFinance() {
 }
 
 function OverviewTab({ summary }: { summary: Summary }) {
-  const profitColor = summary.netProfit >= 0 ? "text-green-600" : "text-red-600";
   const monthProfitColor = summary.thisMonthProfit >= 0 ? "text-green-600" : "text-red-600";
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          label="總收入"
+          label="總收入（税前）"
           value={formatCurrency(summary.totalIncome)}
           icon={<TrendingUp className="w-5 h-5" />}
           color="green"
-          sub={`${summary.purchaseCount} 筆課程 + ${summary.orderCount} 筆充值 + ${summary.incomeCount} 筆手動`}
+          sub={`${summary.purchaseCount + summary.orderCount} 筆 Stripe + ${summary.incomeCount} 筆手動`}
         />
         <StatCard
-          label="總支出"
-          value={formatCurrency(summary.totalExpenses)}
-          icon={<TrendingDown className="w-5 h-5" />}
-          color="red"
-          sub={`共 ${summary.expenseCount} 筆`}
+          label="總手續費"
+          value={`-${formatCurrency(Math.round(summary.totalFees))}`}
+          icon={<ArrowDownRight className="w-5 h-5" />}
+          color="orange"
+          sub={`Stripe 6%: ${formatCurrency(Math.round(summary.totalStripeFees))} / 其他: ${formatCurrency(Math.round(summary.totalManualFees))}`}
+        />
+        <StatCard
+          label="實際收入（税後）"
+          value={formatCurrency(Math.round(summary.totalNetIncome))}
+          icon={<DollarSign className="w-5 h-5" />}
+          color="blue"
+          sub="扣除手續費後的實際入帳金額"
         />
         <StatCard
           label="淨利潤"
-          value={formatCurrency(summary.netProfit)}
-          icon={<DollarSign className="w-5 h-5" />}
+          value={formatCurrency(Math.round(summary.netProfit))}
+          icon={<BarChart3 className="w-5 h-5" />}
           color={summary.netProfit >= 0 ? "green" : "red"}
-          sub={summary.netProfit >= 0 ? "盈利中" : "虧損中"}
+          sub={`實際收入 - 支出 ${formatCurrency(summary.totalExpenses)}`}
         />
       </div>
 
@@ -339,18 +353,22 @@ function OverviewTab({ summary }: { summary: Summary }) {
           <Calendar className="w-5 h-5 text-primary" />
           本月損益
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 rounded-xl bg-green-50 border border-green-200">
             <p className="text-sm text-green-700 mb-1">本月收入</p>
             <p className="text-xl font-bold text-green-700">{formatCurrency(summary.thisMonthIncome)}</p>
           </div>
-          <div className="p-4 rounded-xl bg-red-50 border border-red-200">
-            <p className="text-sm text-red-700 mb-1">本月支出</p>
-            <p className="text-xl font-bold text-red-700">{formatCurrency(summary.thisMonthExpenses)}</p>
+          <div className="p-4 rounded-xl bg-orange-50 border border-orange-200">
+            <p className="text-sm text-orange-700 mb-1">本月手續費</p>
+            <p className="text-xl font-bold text-orange-700">-{formatCurrency(Math.round(summary.thisMonthFees))}</p>
           </div>
-          <div className={`p-4 rounded-xl ${summary.thisMonthProfit >= 0 ? "bg-blue-50 border border-blue-200" : "bg-orange-50 border border-orange-200"}`}>
-            <p className={`text-sm mb-1 ${summary.thisMonthProfit >= 0 ? "text-blue-700" : "text-orange-700"}`}>本月淨利</p>
-            <p className={`text-xl font-bold ${monthProfitColor}`}>{formatCurrency(summary.thisMonthProfit)}</p>
+          <div className="p-4 rounded-xl bg-blue-50 border border-blue-200">
+            <p className="text-sm text-blue-700 mb-1">本月實際收入</p>
+            <p className="text-xl font-bold text-blue-700">{formatCurrency(Math.round(summary.thisMonthNetIncome))}</p>
+          </div>
+          <div className={`p-4 rounded-xl ${summary.thisMonthProfit >= 0 ? "bg-emerald-50 border border-emerald-200" : "bg-red-50 border border-red-200"}`}>
+            <p className={`text-sm mb-1 ${summary.thisMonthProfit >= 0 ? "text-emerald-700" : "text-red-700"}`}>本月淨利</p>
+            <p className={`text-xl font-bold ${monthProfitColor}`}>{formatCurrency(Math.round(summary.thisMonthProfit))}</p>
           </div>
         </div>
       </div>
@@ -360,27 +378,38 @@ function OverviewTab({ summary }: { summary: Summary }) {
         <div className="space-y-3">
           <div className="flex items-center justify-between py-2 border-b border-border/30">
             <span className="text-sm text-muted-foreground">課程銷售（Stripe 自動）</span>
-            <span className="font-bold text-green-600 flex items-center gap-1">
-              <ArrowUpRight className="w-4 h-4" />
-              {formatCurrency(summary.totalPurchaseIncome)}
-              <span className="text-xs text-muted-foreground font-normal ml-1">({summary.purchaseCount} 筆)</span>
-            </span>
+            <div className="text-right">
+              <span className="font-bold text-green-600 flex items-center gap-1 justify-end">
+                <ArrowUpRight className="w-4 h-4" />
+                {formatCurrency(summary.totalPurchaseIncome)}
+                <span className="text-xs text-muted-foreground font-normal ml-1">({summary.purchaseCount} 筆)</span>
+              </span>
+              <span className="text-xs text-orange-600">手續費 6%: -{formatCurrency(Math.round(summary.totalPurchaseIncome * 0.06))}</span>
+            </div>
           </div>
           <div className="flex items-center justify-between py-2 border-b border-border/30">
             <span className="text-sm text-muted-foreground">積分充值（Stripe 自動）</span>
-            <span className="font-bold text-green-600 flex items-center gap-1">
-              <ArrowUpRight className="w-4 h-4" />
-              {formatCurrency(summary.totalOrderIncome)}
-              <span className="text-xs text-muted-foreground font-normal ml-1">({summary.orderCount} 筆)</span>
-            </span>
+            <div className="text-right">
+              <span className="font-bold text-green-600 flex items-center gap-1 justify-end">
+                <ArrowUpRight className="w-4 h-4" />
+                {formatCurrency(summary.totalOrderIncome)}
+                <span className="text-xs text-muted-foreground font-normal ml-1">({summary.orderCount} 筆)</span>
+              </span>
+              <span className="text-xs text-orange-600">手續費 6%: -{formatCurrency(Math.round(summary.totalOrderIncome * 0.06))}</span>
+            </div>
           </div>
           <div className="flex items-center justify-between py-2">
             <span className="text-sm text-muted-foreground">手動記錄收入</span>
-            <span className="font-bold text-green-600 flex items-center gap-1">
-              <ArrowUpRight className="w-4 h-4" />
-              {formatCurrency(summary.totalManualIncome)}
-              <span className="text-xs text-muted-foreground font-normal ml-1">({summary.incomeCount} 筆)</span>
-            </span>
+            <div className="text-right">
+              <span className="font-bold text-green-600 flex items-center gap-1 justify-end">
+                <ArrowUpRight className="w-4 h-4" />
+                {formatCurrency(summary.totalManualIncome)}
+                <span className="text-xs text-muted-foreground font-normal ml-1">({summary.incomeCount} 筆)</span>
+              </span>
+              {summary.totalManualFees > 0 && (
+                <span className="text-xs text-orange-600">手續費: -{formatCurrency(Math.round(summary.totalManualFees))}</span>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -405,6 +434,7 @@ function StatCard({
     green: "bg-green-50 border-green-200 text-green-700",
     red: "bg-red-50 border-red-200 text-red-700",
     blue: "bg-blue-50 border-blue-200 text-blue-700",
+    orange: "bg-orange-50 border-orange-200 text-orange-700",
   };
   const cls = colorMap[color] || colorMap.blue;
 
@@ -535,12 +565,18 @@ function IncomeTab({
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">類別</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">說明</th>
                   <th className="text-right px-4 py-3 font-medium text-muted-foreground">金額</th>
+                  <th className="text-right px-4 py-3 font-medium text-muted-foreground">手續費率</th>
+                  <th className="text-right px-4 py-3 font-medium text-muted-foreground">手續費</th>
+                  <th className="text-right px-4 py-3 font-medium text-muted-foreground">實收</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">備註</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">操作</th>
                 </tr>
               </thead>
               <tbody>
-                {income.map((r) => (
+                {income.map((r) => {
+                  const fee = r.amount * ((r.feeRate || 0) / 100);
+                  const net = r.amount - fee;
+                  return (
                   <tr key={r.id} className="border-b border-border/30 hover:bg-muted/20 transition-colors">
                     <td className="px-4 py-3 whitespace-nowrap">{formatDate(r.date)}</td>
                     <td className="px-4 py-3">
@@ -550,6 +586,9 @@ function IncomeTab({
                     </td>
                     <td className="px-4 py-3">{r.description}</td>
                     <td className="px-4 py-3 text-right font-bold text-green-600">{formatCurrency(r.amount)}</td>
+                    <td className="px-4 py-3 text-right text-muted-foreground">{(r.feeRate || 0)}%</td>
+                    <td className="px-4 py-3 text-right text-orange-600">{fee > 0 ? `-${formatCurrency(Math.round(fee))}` : "-"}</td>
+                    <td className="px-4 py-3 text-right font-bold text-blue-600">{formatCurrency(Math.round(net))}</td>
                     <td className="px-4 py-3 text-muted-foreground text-xs max-w-[200px] truncate">{r.note || "-"}</td>
                     <td className="px-4 py-3 text-center">
                       <div className="flex items-center justify-center gap-1">
@@ -562,7 +601,8 @@ function IncomeTab({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -649,7 +689,7 @@ function FormModal({
                   value={values[f.name]}
                   onChange={(e) => setValues((prev) => ({ ...prev, [f.name]: e.target.value }))}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                  required={f.name !== "note"}
+                  required={f.name !== "note" && f.name !== "feeRate"}
                 />
               )}
             </div>
