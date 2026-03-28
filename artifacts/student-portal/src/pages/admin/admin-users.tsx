@@ -33,6 +33,8 @@ function AddUserModal({
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [sendEmail, setSendEmail] = React.useState(true);
+  const [purchaseAmount, setPurchaseAmount] = React.useState("");
+  const [referralCode, setReferralCode] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState(false);
@@ -42,6 +44,8 @@ function AddUserModal({
       setName("");
       setEmail("");
       setSendEmail(true);
+      setPurchaseAmount("");
+      setReferralCode("");
       setError(null);
       setSuccess(false);
     }
@@ -59,7 +63,13 @@ function AddUserModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), sendEmail }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          sendEmail,
+          purchaseAmount: purchaseAmount ? parseFloat(purchaseAmount) : undefined,
+          referralCode: referralCode.trim() || undefined,
+        }),
       });
 
       const data = await res.json();
@@ -133,6 +143,36 @@ function AddUserModal({
                 required
                 className="w-full px-4 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">
+                購買金額 (NT$)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={purchaseAmount}
+                onChange={(e) => setPurchaseAmount(e.target.value)}
+                placeholder="例：5980（留空則記錄為 0）"
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              />
+              <p className="text-xs text-muted-foreground mt-1">實際收到的金額，用於訂單記錄和推薦佣金計算</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">
+                推薦碼
+              </label>
+              <input
+                type="text"
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value)}
+                placeholder="選填，推薦人的推薦碼"
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              />
+              <p className="text-xs text-muted-foreground mt-1">填入後推薦人將獲得積分獎勵，若有購買金額則另計 10% 佣金</p>
             </div>
 
             <label className="flex items-center gap-2.5 cursor-pointer select-none">

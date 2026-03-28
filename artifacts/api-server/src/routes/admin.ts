@@ -7,6 +7,7 @@ import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
 import { sendWelcomeEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
+import { generateUniqueReferralCode, processReferralCommission, processReferralReward } from "./referral";
 
 const router: IRouter = Router();
 
@@ -801,10 +802,12 @@ router.get("/admin/users", requireAdmin, async (_req, res) => {
 const PURCHASE_BONUS_CREDITS = 500;
 
 router.post("/admin/users", requireAdmin, async (req: Request, res: Response) => {
-  const { name, email, sendEmail } = req.body as {
+  const { name, email, sendEmail, purchaseAmount, referralCode } = req.body as {
     name?: string;
     email?: string;
     sendEmail?: boolean;
+    purchaseAmount?: number;
+    referralCode?: string;
   };
 
   if (!name || !email) {
@@ -830,8 +833,21 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
       return;
     }
 
+    let referrerId: number | null = null;
+    if (referralCode) {
+      const [referrer] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.referralCode, referralCode.toUpperCase().trim()))
+        .limit(1);
+      if (referrer) referrerId = referrer.id;
+    }
+
     const tempPassword = crypto.randomBytes(6).toString("base64url");
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
+    const newRefCode = await generateUniqueReferralCode();
+
+    const realAmount = purchaseAmount && purchaseAmount > 0 ? Math.round(purchaseAmount * 100) : 0;
 
     const [newUser] = await db
       .insert(usersTable)
@@ -841,13 +857,15 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
         passwordHash: hashedPassword,
         role: "student",
         credits: PURCHASE_BONUS_CREDITS,
+        referralCode: newRefCode,
+        referredBy: referrerId,
       })
       .returning({ id: usersTable.id });
 
     await db.insert(purchasesTable).values({
       userId: newUser.id,
       productName: "AI一人公司｜打造你的自動賺錢系統",
-      amount: 0,
+      amount: realAmount,
       currency: "twd",
       status: "completed",
     });
@@ -858,6 +876,23 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
       type: "topup",
       description: "購買課程贈送 500 點積分",
     });
+
+    if (referrerId) {
+      processReferralReward(referrerId, newUser.id).catch((err) =>
+        console.error("推薦獎勵處理失敗:", err),
+      );
+
+      const displayAmount = purchaseAmount && purchaseAmount > 0 ? purchaseAmount : 0;
+      if (displayAmount > 0) {
+        processReferralCommission(
+          newUser.id,
+          displayAmount,
+          "course_purchase",
+          undefined,
+          `手動開通購買課程 NT$${displayAmount}`,
+        ).catch((err) => console.error("手動開通推薦佣金錯誤:", err));
+      }
+    }
 
     if (sendEmail !== false) {
       const baseUrl = getBaseUrl();
