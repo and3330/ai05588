@@ -1,17 +1,34 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Megaphone, Plus, Pencil, Trash2, Pin, PinOff, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Loader2, Megaphone, Plus, Pencil, Trash2, Pin, PinOff, Eye, EyeOff, BookOpen } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
+
+const CATEGORIES = [
+  { value: "announcement", label: "公告", icon: "📢", color: "bg-blue-100 text-blue-700" },
+  { value: "knowledge", label: "知識", icon: "📚", color: "bg-purple-100 text-purple-700" },
+] as const;
+
+type CategoryValue = typeof CATEGORIES[number]["value"];
 
 interface Announcement {
   id: number;
   title: string;
   content: string;
+  category: CategoryValue;
   pinned: boolean;
   published: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+function CategoryBadge({ category }: { category: CategoryValue }) {
+  const cat = CATEGORIES.find((c) => c.value === category) || CATEGORIES[0];
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${cat.color}`}>
+      {cat.icon} {cat.label}
+    </span>
+  );
 }
 
 export default function AdminAnnouncements() {
@@ -22,6 +39,7 @@ export default function AdminAnnouncements() {
   const [editingId, setEditingId] = React.useState<number | null>(null);
   const [formTitle, setFormTitle] = React.useState("");
   const [formContent, setFormContent] = React.useState("");
+  const [formCategory, setFormCategory] = React.useState<CategoryValue>("announcement");
   const [formPinned, setFormPinned] = React.useState(false);
   const [formPublished, setFormPublished] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
@@ -45,6 +63,7 @@ export default function AdminAnnouncements() {
     setEditingId(null);
     setFormTitle("");
     setFormContent("");
+    setFormCategory("announcement");
     setFormPinned(false);
     setFormPublished(true);
   };
@@ -53,6 +72,7 @@ export default function AdminAnnouncements() {
     setEditingId(a.id);
     setFormTitle(a.title);
     setFormContent(a.content);
+    setFormCategory(a.category || "announcement");
     setFormPinned(a.pinned);
     setFormPublished(a.published);
     setShowForm(true);
@@ -68,7 +88,7 @@ export default function AdminAnnouncements() {
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: formTitle, content: formContent, pinned: formPinned, published: formPublished }),
+        body: JSON.stringify({ title: formTitle, content: formContent, category: formCategory, pinned: formPinned, published: formPublished }),
       });
       resetForm();
       fetchData();
@@ -148,6 +168,26 @@ export default function AdminAnnouncements() {
             {editingId ? "編輯公告" : "新增公告"}
           </h3>
           <div>
+            <label className="block text-sm font-medium text-foreground mb-1">分類</label>
+            <div className="flex gap-3">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat.value}
+                  type="button"
+                  onClick={() => setFormCategory(cat.value)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 transition-all text-sm font-medium ${
+                    formCategory === cat.value
+                      ? "border-primary bg-primary/5 text-primary"
+                      : "border-border bg-background text-muted-foreground hover:border-primary/30"
+                  }`}
+                >
+                  <span>{cat.icon}</span>
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
             <label className="block text-sm font-medium text-foreground mb-1">標題</label>
             <input
               type="text"
@@ -196,6 +236,7 @@ export default function AdminAnnouncements() {
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
+                  <CategoryBadge category={a.category || "announcement"} />
                   {a.pinned && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium">
                       <Pin className="w-3 h-3" />

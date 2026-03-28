@@ -4,6 +4,7 @@ export const announcementsTable = pgTable("announcements", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
   content: text("content").notNull(),
+  category: text("category").notNull().default("announcement"),
   pinned: boolean("pinned").notNull().default(false),
   published: boolean("published").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),

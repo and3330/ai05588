@@ -1,11 +1,12 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { Megaphone, Pin, Loader2, Calendar, ArrowLeft, ChevronRight } from "lucide-react";
+import { Megaphone, BookOpen, Pin, Loader2, Calendar, ArrowLeft, ChevronRight } from "lucide-react";
 
 interface Announcement {
   id: number;
   title: string;
   content: string;
+  category: string;
   pinned: boolean;
   createdAt: string;
 }
@@ -31,10 +32,34 @@ function getPreview(content: string, maxLen = 60) {
   return text.slice(0, maxLen) + "…";
 }
 
+const TABS = [
+  { value: "all", label: "全部" },
+  { value: "announcement", label: "公告", icon: "📢" },
+  { value: "knowledge", label: "知識", icon: "📚" },
+] as const;
+
+type TabValue = typeof TABS[number]["value"];
+
+function CategoryTag({ category }: { category: string }) {
+  if (category === "knowledge") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-xs font-medium shrink-0">
+        📚 知識
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-medium shrink-0">
+      📢 公告
+    </span>
+  );
+}
+
 export default function Announcements() {
   const [announcements, setAnnouncements] = React.useState<Announcement[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [selectedId, setSelectedId] = React.useState<number | null>(null);
+  const [activeTab, setActiveTab] = React.useState<TabValue>("all");
 
   React.useEffect(() => {
     fetch("/api/announcements", { credentials: "include" })
@@ -52,6 +77,10 @@ export default function Announcements() {
     );
   }
 
+  const filtered = activeTab === "all"
+    ? announcements
+    : announcements.filter((a) => (a.category || "announcement") === activeTab);
+
   const selected = announcements.find((a) => a.id === selectedId);
 
   if (selected) {
@@ -62,7 +91,7 @@ export default function Announcements() {
           className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors font-medium"
         >
           <ArrowLeft className="w-4 h-4" />
-          返回公告列表
+          返回列表
         </button>
 
         <div className={`rounded-2xl p-6 sm:p-8 border ${
@@ -71,6 +100,7 @@ export default function Announcements() {
             : "bg-white border-border"
         }`}>
           <div className="flex items-start gap-3 mb-4">
+            <CategoryTag category={selected.category || "announcement"} />
             {selected.pinned && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-medium shrink-0">
                 <Pin className="w-3 h-3" />
@@ -96,18 +126,34 @@ export default function Announcements() {
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="show" className="space-y-8">
       <motion.div variants={itemVariants}>
-        <h1 className="text-3xl font-display font-bold text-foreground">課程公告</h1>
+        <h1 className="text-3xl font-display font-bold text-foreground">最新公告</h1>
         <p className="text-muted-foreground mt-2 text-lg">老師的最新消息與課程動態</p>
       </motion.div>
 
-      {announcements.length === 0 ? (
+      <motion.div variants={itemVariants} className="flex gap-2">
+        {TABS.map((tab) => (
+          <button
+            key={tab.value}
+            onClick={() => setActiveTab(tab.value)}
+            className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+              activeTab === tab.value
+                ? "bg-primary text-white shadow-sm"
+                : "bg-white border border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"
+            }`}
+          >
+            {"icon" in tab ? `${tab.icon} ` : ""}{tab.label}
+          </button>
+        ))}
+      </motion.div>
+
+      {filtered.length === 0 ? (
         <motion.div variants={itemVariants} className="text-center py-16">
           <Megaphone className="w-12 h-12 text-muted-foreground/40 mx-auto mb-4" />
-          <p className="text-muted-foreground">目前還沒有公告</p>
+          <p className="text-muted-foreground">目前還沒有{activeTab === "knowledge" ? "知識文章" : activeTab === "announcement" ? "公告" : "內容"}</p>
         </motion.div>
       ) : (
         <div className="space-y-3">
-          {announcements.map((a) => (
+          {filtered.map((a) => (
             <motion.div
               key={a.id}
               variants={itemVariants}
@@ -121,6 +167,7 @@ export default function Announcements() {
               <div className="flex items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
+                    <CategoryTag category={a.category || "announcement"} />
                     {a.pinned && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-medium shrink-0">
                         <Pin className="w-2.5 h-2.5" />

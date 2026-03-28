@@ -1437,7 +1437,7 @@ router.get("/admin/announcements", requireAdmin, async (_req: Request, res: Resp
 
 router.post("/admin/announcements", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const { title, content, pinned, published } = req.body;
+    const { title, content, category, pinned, published } = req.body;
     if (!title || !content) {
       res.status(400).json({ message: "標題與內容為必填" });
       return;
@@ -1445,6 +1445,7 @@ router.post("/admin/announcements", requireAdmin, async (req: Request, res: Resp
     const [row] = await db.insert(announcementsTable).values({
       title,
       content,
+      category: category || "announcement",
       pinned: pinned ?? false,
       published: published ?? true,
     }).returning();
@@ -1458,10 +1459,11 @@ router.post("/admin/announcements", requireAdmin, async (req: Request, res: Resp
 router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id);
-    const { title, content, pinned, published } = req.body;
+    const { title, content, category, pinned, published } = req.body;
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
     if (content !== undefined) updateData.content = content;
+    if (category !== undefined) updateData.category = category;
     if (pinned !== undefined) updateData.pinned = pinned;
     if (published !== undefined) updateData.published = published;
 

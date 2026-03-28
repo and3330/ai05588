@@ -83,7 +83,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       title: "公告 & 資源",
       emoji: "📢",
       items: [
-        { href: "/announcements", label: "課程公告", icon: Megaphone },
+        { href: "/announcements", label: "最新公告", icon: Megaphone },
         { href: "/downloads", label: "資源下載區", icon: FileDown },
         { href: "/software", label: "軟體推薦下載", icon: Download },
       ],
