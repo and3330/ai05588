@@ -23,10 +23,12 @@ import {
   ZoomIn,
   X,
   Presentation,
+  ArrowRight,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetLessonBySlug,
+  useGetLessons,
   useCompleteLesson,
   getGetLessonsQueryKey,
   getGetLessonBySlugQueryKey,
@@ -78,7 +80,9 @@ export default function LessonDetail() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { data: lesson, isLoading, isError } = useGetLessonBySlug(slug);
+  const { data: allLessons } = useGetLessons();
   const [showAssignmentReminder, setShowAssignmentReminder] = React.useState(false);
+  const [justCompleted, setJustCompleted] = React.useState(false);
   const completeMutation = useCompleteLesson({
     mutation: {
       onSuccess: () => {
@@ -88,11 +92,25 @@ export default function LessonDetail() {
         });
         if ((lesson as any)?.requireAssignment) {
           setShowAssignmentReminder(true);
+        } else {
+          setJustCompleted(true);
         }
       },
     },
   });
   const [lightboxImage, setLightboxImage] = React.useState<{ url: string; title: string } | null>(null);
+
+  React.useEffect(() => {
+    setJustCompleted(false);
+    setShowAssignmentReminder(false);
+  }, [slug]);
+
+  const nextLesson = React.useMemo(() => {
+    if (!lesson || !allLessons) return null;
+    const sorted = [...allLessons].sort((a, b) => a.lessonNumber - b.lessonNumber);
+    const idx = sorted.findIndex((l) => l.id === lesson.id);
+    return idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1] : null;
+  }, [lesson, allLessons]);
 
   if (isLoading) {
     return (
@@ -373,7 +391,7 @@ export default function LessonDetail() {
         </div>
       )}
 
-      {!lesson.completed && !showAssignmentReminder && (
+      {!lesson.completed && !showAssignmentReminder && !justCompleted && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -401,6 +419,40 @@ export default function LessonDetail() {
             <CheckCircle2 className="w-5 h-5" />
             {completeMutation.isPending ? "處理中..." : "我已完成這堂課"}
           </BeautifulButton>
+        </motion.div>
+      )}
+
+      {justCompleted && !showAssignmentReminder && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: "spring", stiffness: 300, damping: 24 }}
+          className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 rounded-[2rem] p-8 sm:p-10 border border-green-500/30"
+        >
+          <div className="flex items-center gap-4 mb-4">
+            <div className="w-14 h-14 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-7 h-7 text-green-600" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-display font-bold text-foreground">
+                恭喜完成這堂課！🎉
+              </h2>
+              <p className="text-muted-foreground mt-1">
+                {nextLesson ? "繼續保持，前往下一堂課吧！" : "你已完成所有課程，太棒了！"}
+              </p>
+            </div>
+          </div>
+          {nextLesson && (
+            <BeautifulButton
+              variant="primary"
+              size="lg"
+              className="gap-2"
+              onClick={() => setLocation(`/lessons/${nextLesson.slug}`)}
+            >
+              往下一堂課：第 {nextLesson.lessonNumber} 堂
+              <ArrowRight className="w-5 h-5" />
+            </BeautifulButton>
+          )}
         </motion.div>
       )}
 
@@ -468,20 +520,33 @@ export default function LessonDetail() {
               </div>
             </div>
           ) : (
-            <div className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 rounded-[2rem] p-6 sm:p-8 border border-green-500/30 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-6 h-6 text-green-600" />
+            <div className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 rounded-[2rem] p-6 sm:p-8 border border-green-500/30">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-6 h-6 text-green-600" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-display font-bold text-foreground">
+                    已完成此堂課程
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    {(lesson as any).submitted
+                      ? "作業已繳交，下一堂課已解鎖，繼續前進吧！"
+                      : "下一堂課已解鎖，繼續前進吧！"}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-lg font-display font-bold text-foreground">
-                  已完成此堂課程
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {(lesson as any).submitted
-                    ? "作業已繳交，下一堂課已解鎖，繼續前進吧！"
-                    : "下一堂課已解鎖，繼續前進吧！"}
-                </p>
-              </div>
+              {nextLesson && (
+                <BeautifulButton
+                  variant="primary"
+                  size="sm"
+                  className="gap-2 mt-4"
+                  onClick={() => setLocation(`/lessons/${nextLesson.slug}`)}
+                >
+                  往下一堂課：第 {nextLesson.lessonNumber} 堂
+                  <ArrowRight className="w-4 h-4" />
+                </BeautifulButton>
+              )}
             </div>
           )}
         </motion.div>
