@@ -259,7 +259,7 @@ export default function ReferralPage() {
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="flex items-start gap-2">
                 <ChevronRight className="w-4 h-4 mt-0.5 text-primary shrink-0" />
-                <span>好友使用推薦連結或推薦碼註冊後，雙方皆可獲得積分獎勵（推薦人 20 點、新用戶 10 點）</span>
+                <span>好友使用推薦連結或推薦碼下單後，雙方各獲得 200 積分獎勵</span>
               </li>
               <li className="flex items-start gap-2">
                 <ChevronRight className="w-4 h-4 mt-0.5 text-primary shrink-0" />

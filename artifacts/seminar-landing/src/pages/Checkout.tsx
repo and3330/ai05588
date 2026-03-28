@@ -266,6 +266,10 @@ export default function Checkout() {
                     onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
                     className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider"
                   />
+                  <p className="text-xs text-primary/80 mt-1.5 flex items-center gap-1">
+                    <Gift className="w-3 h-3" />
+                    輸入推薦碼，你跟好友都可以額外獲得 200 積分！
+                  </p>
                 </div>
 
                 {error && (
