@@ -21,6 +21,10 @@ import AdminFinance from "./pages/admin/admin-finance";
 import AdminConsultations from "./pages/admin/admin-consultations";
 import ConsultationPage from "./pages/consultation";
 import SoftwareRecommendations from "./pages/software-recommendations";
+import Announcements from "./pages/announcements";
+import ResourceDownloads from "./pages/resource-downloads";
+import AdminAnnouncements from "./pages/admin/admin-announcements";
+import AdminResources from "./pages/admin/admin-resources";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
 import MySharedTools from "./pages/shared-tools/my-tools";
@@ -108,6 +112,12 @@ function Router() {
       <Route path="/software">
         <ProtectedRoute component={SoftwareRecommendations} />
       </Route>
+      <Route path="/announcements">
+        <ProtectedRoute component={Announcements} />
+      </Route>
+      <Route path="/downloads">
+        <ProtectedRoute component={ResourceDownloads} />
+      </Route>
       <Route path="/settings">
         <ProtectedRoute component={Settings} />
       </Route>
@@ -152,6 +162,12 @@ function Router() {
       </Route>
       <Route path="/admin/consultations">
         <ProtectedRoute component={AdminConsultations} />
+      </Route>
+      <Route path="/admin/announcements">
+        <ProtectedRoute component={AdminAnnouncements} />
+      </Route>
+      <Route path="/admin/resources">
+        <ProtectedRoute component={AdminResources} />
       </Route>
 
       <Route path="/shared-tools/my">

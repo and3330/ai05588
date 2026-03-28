@@ -1,0 +1,13 @@
+import { pgTable, text, serial, timestamp, boolean } from "drizzle-orm/pg-core";
+
+export const announcementsTable = pgTable("announcements", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  pinned: boolean("pinned").notNull().default(false),
+  published: boolean("published").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type Announcement = typeof announcementsTable.$inferSelect;

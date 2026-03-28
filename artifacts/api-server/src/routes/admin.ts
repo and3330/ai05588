@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable } from "@workspace/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -1417,6 +1417,150 @@ router.put("/admin/consultations/:id", requireAdmin, async (req, res) => {
     res.json(updated);
   } catch (err) {
     console.error("Admin update consultation error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/announcements", requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    const rows = await db.select().from(announcementsTable).orderBy(desc(announcementsTable.pinned), desc(announcementsTable.createdAt));
+    res.json(rows);
+  } catch (err) {
+    console.error("Admin get announcements error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/announcements", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { title, content, pinned, published } = req.body;
+    if (!title || !content) {
+      res.status(400).json({ message: "標題與內容為必填" });
+      return;
+    }
+    const [row] = await db.insert(announcementsTable).values({
+      title,
+      content,
+      pinned: pinned ?? false,
+      published: published ?? true,
+    }).returning();
+    res.json(row);
+  } catch (err) {
+    console.error("Admin create announcement error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { title, content, pinned, published } = req.body;
+    const updateData: Record<string, unknown> = { updatedAt: new Date() };
+    if (title !== undefined) updateData.title = title;
+    if (content !== undefined) updateData.content = content;
+    if (pinned !== undefined) updateData.pinned = pinned;
+    if (published !== undefined) updateData.published = published;
+
+    const [updated] = await db.update(announcementsTable).set(updateData).where(eq(announcementsTable.id, id)).returning();
+    if (!updated) {
+      res.status(404).json({ message: "找不到此公告" });
+      return;
+    }
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update announcement error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/admin/announcements/:id", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    const [deleted] = await db.delete(announcementsTable).where(eq(announcementsTable.id, id)).returning();
+    if (!deleted) {
+      res.status(404).json({ message: "找不到此公告" });
+      return;
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Admin delete announcement error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/resources", requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    const rows = await db.select().from(resourcesTable).orderBy(desc(resourcesTable.createdAt));
+    res.json(rows);
+  } catch (err) {
+    console.error("Admin get resources error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/resources", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { title, description, category, fileUrl, fileName, fileSize, externalUrl, creditCost, published } = req.body;
+    if (!title) {
+      res.status(400).json({ message: "標題為必填" });
+      return;
+    }
+    const [row] = await db.insert(resourcesTable).values({
+      title,
+      description: description || null,
+      category: category || "file",
+      fileUrl: fileUrl || null,
+      fileName: fileName || null,
+      fileSize: fileSize || null,
+      externalUrl: externalUrl || null,
+      creditCost: creditCost ?? 0,
+      published: published ?? true,
+    }).returning();
+    res.json(row);
+  } catch (err) {
+    console.error("Admin create resource error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/resources/:id", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { title, description, category, fileUrl, fileName, fileSize, externalUrl, creditCost, published } = req.body;
+    const updateData: Record<string, unknown> = { updatedAt: new Date() };
+    if (title !== undefined) updateData.title = title;
+    if (description !== undefined) updateData.description = description;
+    if (category !== undefined) updateData.category = category;
+    if (fileUrl !== undefined) updateData.fileUrl = fileUrl;
+    if (fileName !== undefined) updateData.fileName = fileName;
+    if (fileSize !== undefined) updateData.fileSize = fileSize;
+    if (externalUrl !== undefined) updateData.externalUrl = externalUrl;
+    if (creditCost !== undefined) updateData.creditCost = creditCost;
+    if (published !== undefined) updateData.published = published;
+
+    const [updated] = await db.update(resourcesTable).set(updateData).where(eq(resourcesTable.id, id)).returning();
+    if (!updated) {
+      res.status(404).json({ message: "找不到此資源" });
+      return;
+    }
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update resource error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/admin/resources/:id", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    const [deleted] = await db.delete(resourcesTable).where(eq(resourcesTable.id, id)).returning();
+    if (!deleted) {
+      res.status(404).json({ message: "找不到此資源" });
+      return;
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Admin delete resource error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

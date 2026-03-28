@@ -243,6 +243,24 @@ Students can create their own AI assistants (system prompt + custom input fields
 - **Sidebar**: "AI 助手共享池" nav entry with Users icon, admin gets "助手審核" entry
 - **Key files**: `lib/db/src/schema/shared-ai-tools.ts`, `artifacts/api-server/src/routes/shared-tools.ts`, `artifacts/student-portal/src/pages/shared-tools/`
 
+### Course Announcements
+
+- **DB table**: `announcements` (id, title, content, pinned, published, created_at, updated_at)
+- **Admin API**: GET/POST/PUT/DELETE `/api/admin/announcements` — full CRUD with pin & publish toggles
+- **Student API**: GET `/api/announcements` — returns published announcements, pinned first
+- **Frontend pages**: `/announcements` (student view), `/admin/announcements` (admin management)
+- **Schema file**: `lib/db/src/schema/announcements.ts`
+
+### Resource Downloads
+
+- **DB table**: `resources` (id, title, description, category[template/file/link], fileUrl, fileName, fileSize, externalUrl, creditCost, downloadCount, published, created_at, updated_at)
+- **Admin API**: GET/POST/PUT/DELETE `/api/admin/resources` — full CRUD with file upload via object storage
+- **Student API**: GET `/api/resources` (list published), POST `/api/resources/:id/download` (download with credit deduction)
+- **Credit deduction**: Downloads with `creditCost > 0` deduct credits from user balance and log a `credit_transactions` entry
+- **Frontend pages**: `/downloads` (student browse & download), `/admin/resources` (admin management with file upload)
+- **Schema file**: `lib/db/src/schema/resources.ts`
+- **Migration**: `lib/db/drizzle/0005_add_announcements_and_resources.sql`
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

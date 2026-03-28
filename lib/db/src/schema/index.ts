@@ -14,3 +14,5 @@ export * from "./ai-tool-overrides";
 export * from "./lesson-progress";
 export * from "./finance";
 export * from "./consultations";
+export * from "./announcements";
+export * from "./resources";
