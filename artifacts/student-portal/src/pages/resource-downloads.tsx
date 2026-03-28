@@ -11,6 +11,7 @@ import {
   Download,
   AlertCircle,
   CheckCircle2,
+  Gift,
 } from "lucide-react";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -173,86 +174,159 @@ export default function ResourceDownloads() {
           <p className="text-muted-foreground">目前還沒有可下載的資源</p>
         </motion.div>
       ) : (
-        <div className="grid gap-4">
-          {resources.map((r) => {
-            const Icon = categoryIcons[r.category] || FileText;
-            const isDownloading = downloading === r.id;
-            const cantAfford = r.creditCost > 0 && user && user.credits < r.creditCost;
-
-            return (
-              <motion.div
-                key={r.id}
-                variants={itemVariants}
-                className="bg-white rounded-2xl p-6 border border-border hover:shadow-md transition-shadow"
-              >
-                <div className="flex flex-col sm:flex-row gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                    <Icon className="w-6 h-6 text-primary" />
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-3 flex-wrap">
-                      <div>
-                        <h3 className="text-lg font-display font-bold text-foreground">{r.title}</h3>
-                        {r.description && (
-                          <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{r.description}</p>
-                        )}
-                      </div>
-                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-muted text-xs font-medium text-muted-foreground shrink-0">
-                        {categoryLabels[r.category] || r.category}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-4 mt-3 flex-wrap">
-                      {r.fileName && r.fileSize && (
-                        <span className="text-xs text-muted-foreground">
-                          {r.fileName} ({formatFileSize(r.fileSize)})
-                        </span>
-                      )}
-                      <span className="text-xs text-muted-foreground">
-                        {r.downloadCount} 次下載
-                      </span>
-                      {r.creditCost > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
-                          <Coins className="w-3.5 h-3.5" />
-                          需要 {r.creditCost} 積分
-                        </span>
-                      ) : (
-                        <span className="text-xs font-medium text-green-600">免費</span>
-                      )}
-                    </div>
-
-                    <div className="mt-4">
-                      <BeautifulButton
-                        variant={cantAfford ? "outline" : "primary"}
-                        size="sm"
-                        className="gap-2"
-                        disabled={isDownloading || !!cantAfford}
-                        onClick={() => handleDownload(r)}
-                      >
-                        {isDownloading ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : r.category === "link" ? (
-                          <ExternalLink className="w-4 h-4" />
-                        ) : (
-                          <Download className="w-4 h-4" />
-                        )}
-                        {isDownloading
-                          ? "處理中..."
-                          : cantAfford
-                          ? "積分不足"
-                          : r.category === "link"
-                          ? "前往取得"
-                          : "下載"}
-                      </BeautifulButton>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
+        <>
+          <ResourceSection
+            title="免費資源"
+            subtitle="免費提供，直接下載使用"
+            icon={<Gift className="w-5 h-5 text-green-600" />}
+            badgeClass="bg-green-50 text-green-700 border-green-200"
+            resources={resources.filter((r) => r.creditCost === 0)}
+            downloading={downloading}
+            user={user}
+            onDownload={handleDownload}
+          />
+          <ResourceSection
+            title="積分資源"
+            subtitle="使用積分兌換進階資源"
+            icon={<Coins className="w-5 h-5 text-amber-600" />}
+            badgeClass="bg-amber-50 text-amber-700 border-amber-200"
+            resources={resources.filter((r) => r.creditCost > 0)}
+            downloading={downloading}
+            user={user}
+            onDownload={handleDownload}
+          />
+        </>
       )}
+    </motion.div>
+  );
+}
+
+function ResourceSection({
+  title,
+  subtitle,
+  icon,
+  badgeClass,
+  resources,
+  downloading,
+  user,
+  onDownload,
+}: {
+  title: string;
+  subtitle: string;
+  icon: React.ReactNode;
+  badgeClass: string;
+  resources: Resource[];
+  downloading: number | null;
+  user: any;
+  onDownload: (r: Resource) => void;
+}) {
+  if (resources.length === 0) return null;
+
+  return (
+    <motion.div variants={itemVariants} className="space-y-4">
+      <div className="flex items-center gap-3">
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-semibold ${badgeClass}`}>
+          {icon}
+          {title}
+        </div>
+        <span className="text-sm text-muted-foreground">{subtitle}</span>
+      </div>
+      <div className="grid gap-4">
+        {resources.map((r) => (
+          <ResourceCard
+            key={r.id}
+            resource={r}
+            downloading={downloading === r.id}
+            cantAfford={r.creditCost > 0 && user && user.credits < r.creditCost}
+            onDownload={onDownload}
+          />
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
+function ResourceCard({
+  resource: r,
+  downloading: isDownloading,
+  cantAfford,
+  onDownload,
+}: {
+  resource: Resource;
+  downloading: boolean;
+  cantAfford: boolean;
+  onDownload: (r: Resource) => void;
+}) {
+  const Icon = categoryIcons[r.category] || FileText;
+
+  return (
+    <motion.div
+      variants={itemVariants}
+      className="bg-white rounded-2xl p-6 border border-border hover:shadow-md transition-shadow"
+    >
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+          <Icon className="w-6 h-6 text-primary" />
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h3 className="text-lg font-display font-bold text-foreground">{r.title}</h3>
+              {r.description && (
+                <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{r.description}</p>
+              )}
+            </div>
+            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-muted text-xs font-medium text-muted-foreground shrink-0">
+              {categoryLabels[r.category] || r.category}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-4 mt-3 flex-wrap">
+            {r.fileName && r.fileSize && (
+              <span className="text-xs text-muted-foreground">
+                {r.fileName} ({formatFileSize(r.fileSize)})
+              </span>
+            )}
+            <span className="text-xs text-muted-foreground">
+              {r.downloadCount} 次下載
+            </span>
+            {r.creditCost > 0 ? (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
+                <Coins className="w-3.5 h-3.5" />
+                需要 {r.creditCost} 積分
+              </span>
+            ) : (
+              <span className="text-xs font-medium text-green-600">免費</span>
+            )}
+          </div>
+
+          <div className="mt-4">
+            <BeautifulButton
+              variant={cantAfford ? "outline" : "primary"}
+              size="sm"
+              className="gap-2"
+              disabled={isDownloading || !!cantAfford}
+              onClick={() => onDownload(r)}
+            >
+              {isDownloading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : r.category === "link" ? (
+                <ExternalLink className="w-4 h-4" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              {isDownloading
+                ? "處理中..."
+                : cantAfford
+                ? "積分不足"
+                : r.category === "link"
+                ? "前往取得"
+                : "下載"}
+            </BeautifulButton>
+          </div>
+        </div>
+      </div>
     </motion.div>
   );
 }
