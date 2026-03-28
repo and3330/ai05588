@@ -78,6 +78,7 @@ export default function AdminConsultations() {
 
   const freeCount = bookings.filter((b) => b.planType === "free_30min").length;
   const paidCount = bookings.filter((b) => b.planType !== "free_30min").length;
+  const pendingFreeCount = bookings.filter((b) => b.planType === "free_30min" && b.status === "pending").length;
 
   const filtered = bookings.filter((b) => {
     const matchSearch =
@@ -87,6 +88,39 @@ export default function AdminConsultations() {
     const matchStatus = statusFilter === "all" || b.status === statusFilter;
     return matchSearch && matchStatus;
   });
+
+  const handleQuickConfirm = async (id: number) => {
+    try {
+      const res = await fetch(`/api/admin/consultations/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ status: "confirmed" }),
+      });
+      if (res.ok) {
+        fetchBookings();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleQuickCancel = async (id: number) => {
+    if (!confirm("確定要取消此免費諮詢嗎？取消後學員可重新申請。")) return;
+    try {
+      const res = await fetch(`/api/admin/consultations/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ status: "cancelled" }),
+      });
+      if (res.ok) {
+        fetchBookings();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const handleSave = async (id: number) => {
     try {
@@ -117,7 +151,13 @@ export default function AdminConsultations() {
           <h1 className="text-2xl font-display font-bold text-foreground">諮詢管理</h1>
           <p className="text-sm text-muted-foreground mt-1">查看所有學員的一對一諮詢記錄</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          {pendingFreeCount > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
+              <Clock className="w-4 h-4 text-amber-600" />
+              <span className="font-bold text-amber-600 text-sm">{pendingFreeCount} 筆待確認</span>
+            </div>
+          )}
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-green-50 border border-green-100">
             <Gift className="w-4 h-4 text-green-600" />
             <span className="font-bold text-green-600 text-sm">{freeCount} 筆免費</span>
@@ -200,7 +240,7 @@ export default function AdminConsultations() {
                   </td>
                   <td className="px-4 py-3 text-center">
                     <span className={cn("inline-block px-2.5 py-1 rounded-lg text-xs font-medium", statusColors[b.status] || "bg-gray-100 text-gray-600")}>
-                      {statusLabels[b.status] || b.status}
+                      {b.planType === "free_30min" && b.status === "pending" ? "待確認" : (statusLabels[b.status] || b.status)}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-muted-foreground text-xs">
@@ -243,6 +283,21 @@ export default function AdminConsultations() {
                             取消
                           </button>
                         </div>
+                      </div>
+                    ) : b.planType === "free_30min" && b.status === "pending" ? (
+                      <div className="flex gap-1">
+                        <button
+                          onClick={() => handleQuickConfirm(b.id)}
+                          className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-medium transition-colors"
+                        >
+                          確認
+                        </button>
+                        <button
+                          onClick={() => handleQuickCancel(b.id)}
+                          className="px-3 py-1.5 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-xs font-medium transition-colors"
+                        >
+                          拒絕
+                        </button>
                       </div>
                     ) : (
                       <button

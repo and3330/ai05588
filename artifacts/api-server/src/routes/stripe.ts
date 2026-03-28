@@ -579,7 +579,8 @@ router.post("/consultation/free", async (req, res) => {
         ),
       );
 
-    if (existing.length > 0) {
+    const activeExisting = existing.filter((b) => b.status !== "cancelled");
+    if (activeExisting.length > 0) {
       res.status(400).json({ message: "您已使用過免費諮詢額度" });
       return;
     }
@@ -591,11 +592,11 @@ router.post("/consultation/free", async (req, res) => {
         planType: "free_30min",
         amount: 0,
         currency: "TWD",
-        status: "confirmed",
+        status: "pending",
       })
       .returning();
 
-    res.json({ message: "免費諮詢預約成功！請透過 LINE 與老師聯繫安排時間。", booking });
+    res.json({ message: "免費諮詢已送出申請！請等待老師確認後安排時間。", booking });
   } catch (err: unknown) {
     if (err instanceof Error && "code" in err && (err as Record<string, unknown>).code === "23505") {
       res.status(400).json({ message: "您已使用過免費諮詢額度" });
@@ -619,7 +620,7 @@ router.get("/consultation/status", async (req, res) => {
       .where(eq(consultationBookingsTable.userId, req.session.userId))
       .orderBy(desc(consultationBookingsTable.createdAt));
 
-    const hasUsedFree = bookings.some((b) => b.planType === "free_30min");
+    const hasUsedFree = bookings.some((b) => b.planType === "free_30min" && b.status !== "cancelled");
 
     res.json({ hasUsedFree, bookings });
   } catch (err) {

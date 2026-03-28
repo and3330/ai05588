@@ -215,10 +215,23 @@ export default function ConsultationPage() {
               每位學員享有一次免費 30 分鐘諮詢機會，預約後請透過 LINE 與老師安排時間。
             </p>
             {hasUsedFree ? (
-              <div className="flex items-center gap-2 text-sm text-green-600 font-medium">
-                <Check className="w-4 h-4" />
-                已使用免費諮詢額度
-              </div>
+              (() => {
+                const freeBooking = bookings.find((b) => b.planType === "free_30min" && b.status !== "cancelled");
+                if (freeBooking?.status === "pending") {
+                  return (
+                    <div className="flex items-center gap-2 text-sm text-amber-600 font-medium">
+                      <Clock className="w-4 h-4" />
+                      已送出申請，等待老師確認中
+                    </div>
+                  );
+                }
+                return (
+                  <div className="flex items-center gap-2 text-sm text-green-600 font-medium">
+                    <Check className="w-4 h-4" />
+                    已使用免費諮詢額度
+                  </div>
+                );
+              })()
             ) : (
               <button
                 onClick={handleFreeClaim}
@@ -346,7 +359,7 @@ export default function ConsultationPage() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={cn("inline-block px-2.5 py-1 rounded-lg text-xs font-medium", statusColors[b.status] || "bg-gray-100 text-gray-600")}>
-                        {statusLabels[b.status] || b.status}
+                        {b.planType === "free_30min" && b.status === "pending" ? "待確認" : (statusLabels[b.status] || b.status)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground text-xs">
