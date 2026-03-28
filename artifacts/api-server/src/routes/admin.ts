@@ -342,26 +342,70 @@ router.put("/admin/lessons/:id/contents/reorder", requireAdmin, async (req, res)
 
 router.get("/admin/orders", requireAdmin, async (_req, res) => {
   try {
-    const orders = await db
-      .select({
-        id: ordersTable.id,
-        orderNumber: ordersTable.orderNumber,
-        productName: ordersTable.productName,
-        amount: ordersTable.amount,
-        status: ordersTable.status,
-        paymentMethod: ordersTable.paymentMethod,
-        note: ordersTable.note,
-        createdAt: ordersTable.createdAt,
-        updatedAt: ordersTable.updatedAt,
-        userId: ordersTable.userId,
-        userName: usersTable.name,
-        userEmail: usersTable.email,
-      })
-      .from(ordersTable)
-      .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
-      .orderBy(desc(ordersTable.createdAt));
+    const [orders, purchases] = await Promise.all([
+      db
+        .select({
+          id: ordersTable.id,
+          orderNumber: ordersTable.orderNumber,
+          productName: ordersTable.productName,
+          amount: ordersTable.amount,
+          status: ordersTable.status,
+          paymentMethod: ordersTable.paymentMethod,
+          note: ordersTable.note,
+          createdAt: ordersTable.createdAt,
+          updatedAt: ordersTable.updatedAt,
+          userId: ordersTable.userId,
+          userName: usersTable.name,
+          userEmail: usersTable.email,
+        })
+        .from(ordersTable)
+        .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
+        .orderBy(desc(ordersTable.createdAt)),
+      db
+        .select({
+          id: purchasesTable.id,
+          stripeCheckoutSessionId: purchasesTable.stripeCheckoutSessionId,
+          productName: purchasesTable.productName,
+          amount: purchasesTable.amount,
+          currency: purchasesTable.currency,
+          status: purchasesTable.status,
+          createdAt: purchasesTable.createdAt,
+          updatedAt: purchasesTable.updatedAt,
+          userId: purchasesTable.userId,
+          userName: usersTable.name,
+          userEmail: usersTable.email,
+        })
+        .from(purchasesTable)
+        .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
+        .orderBy(desc(purchasesTable.createdAt)),
+    ]);
 
-    res.json(orders);
+    const purchaseRows = purchases.map((p) => ({
+      id: p.id,
+      orderNumber: `PUR-${String(p.id).padStart(6, "0")}`,
+      productName: p.productName,
+      amount: (p.currency?.toUpperCase() === "TWD" ? p.amount / 100 : p.amount / 100),
+      status: p.status === "completed" ? "paid" : p.status,
+      paymentMethod: "Stripe",
+      note: null as string | null,
+      createdAt: p.createdAt,
+      updatedAt: p.updatedAt,
+      userId: p.userId,
+      userName: p.userName,
+      userEmail: p.userEmail,
+      source: "purchase" as const,
+    }));
+
+    const orderRows = orders.map((o) => ({
+      ...o,
+      source: "order" as const,
+    }));
+
+    const combined = [...orderRows, ...purchaseRows].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    res.json(combined);
   } catch (err) {
     console.error("Admin get orders error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
