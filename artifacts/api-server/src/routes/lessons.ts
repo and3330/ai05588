@@ -70,6 +70,7 @@ router.get("/lessons", async (req, res) => {
         duration: lessonsTable.duration,
         unlocked: lessonsTable.unlocked,
         requireAssignment: lessonsTable.requireAssignment,
+        releaseDate: lessonsTable.releaseDate,
         vimeoUrl: lessonsTable.vimeoUrl,
         googleSlidesUrl: lessonsTable.googleSlidesUrl,
       })
@@ -77,13 +78,19 @@ router.get("/lessons", async (req, res) => {
       .orderBy(asc(lessonsTable.lessonNumber));
 
     const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
+    const now = new Date();
 
     const enriched = lessons.map((lesson) => {
       const completed = completedSet.has(lesson.id);
       const submitted = submittedSet.has(lesson.id);
-      const userUnlocked = isLessonUnlocked(lesson, lessons, completedSet, submittedSet);
 
-      return { ...lesson, completed, submitted, unlocked: userUnlocked };
+      const released = !lesson.releaseDate || lesson.releaseDate <= now;
+      if (!released) {
+        return { ...lesson, completed, submitted, unlocked: false, releaseDate: lesson.releaseDate?.toISOString() || null };
+      }
+
+      const userUnlocked = isLessonUnlocked(lesson, lessons, completedSet, submittedSet);
+      return { ...lesson, completed, submitted, unlocked: userUnlocked, releaseDate: lesson.releaseDate?.toISOString() || null };
     });
 
     res.json(enriched);
@@ -107,6 +114,7 @@ router.get("/lessons/:slug", async (req, res) => {
         lessonNumber: lessonsTable.lessonNumber,
         unlocked: lessonsTable.unlocked,
         requireAssignment: lessonsTable.requireAssignment,
+        releaseDate: lessonsTable.releaseDate,
       })
       .from(lessonsTable)
       .orderBy(asc(lessonsTable.lessonNumber));
@@ -115,6 +123,15 @@ router.get("/lessons/:slug", async (req, res) => {
 
     if (!lesson) {
       res.status(404).json({ message: "找不到此課程" });
+      return;
+    }
+
+    const now = new Date();
+    const released = !lesson.releaseDate || lesson.releaseDate <= now;
+
+    if (!released) {
+      const dateStr = lesson.releaseDate!.toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "long", day: "numeric" });
+      res.status(403).json({ message: `此課程將於 ${dateStr} 開放` });
       return;
     }
 
@@ -201,6 +218,7 @@ router.post("/lessons/:id/complete", async (req, res) => {
         lessonNumber: lessonsTable.lessonNumber,
         unlocked: lessonsTable.unlocked,
         requireAssignment: lessonsTable.requireAssignment,
+        releaseDate: lessonsTable.releaseDate,
       })
       .from(lessonsTable)
       .orderBy(asc(lessonsTable.lessonNumber));
@@ -208,6 +226,12 @@ router.post("/lessons/:id/complete", async (req, res) => {
     const lesson = allLessons.find((l) => l.id === lessonId);
     if (!lesson) {
       res.status(404).json({ message: "找不到此課程" });
+      return;
+    }
+
+    const now = new Date();
+    if (lesson.releaseDate && lesson.releaseDate > now) {
+      res.status(403).json({ message: "此課程尚未開放" });
       return;
     }
 

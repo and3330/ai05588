@@ -10,6 +10,7 @@ import {
   Video,
   Lock,
   Unlock,
+  Calendar,
 } from "lucide-react";
 import {
   useGetAdminLessons,
@@ -90,7 +91,7 @@ export default function AdminLessons() {
                       <Video className="w-4 h-4 text-blue-500 shrink-0" />
                     )}
                   </div>
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-3 text-sm text-muted-foreground flex-wrap">
                     <span className="truncate">{lesson.slug}</span>
                     <span>{lesson.duration}</span>
                     <span className="inline-flex items-center gap-1">
@@ -106,6 +107,15 @@ export default function AdminLessons() {
                         </>
                       )}
                     </span>
+                    {(lesson as any).releaseDate && (
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-blue-500" />
+                        <span className={new Date((lesson as any).releaseDate) > new Date() ? "text-amber-600" : "text-blue-600"}>
+                          {new Date((lesson as any).releaseDate).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })}
+                          {new Date((lesson as any).releaseDate) > new Date() ? " 開放" : " 已開放"}
+                        </span>
+                      </span>
+                    )}
                   </div>
                 </div>
 

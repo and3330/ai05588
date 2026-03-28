@@ -245,6 +245,7 @@ export default function AdminLessonEdit() {
     duration: "",
     unlocked: false,
     requireAssignment: false,
+    releaseDate: "",
     vimeoUrl: "",
     googleSlidesUrl: "",
   });
@@ -262,6 +263,14 @@ export default function AdminLessonEdit() {
 
   React.useEffect(() => {
     if (lesson) {
+      const rd = (lesson as any).releaseDate;
+      let releaseDateLocal = "";
+      if (rd) {
+        const d = new Date(rd);
+        const offset = d.getTimezoneOffset();
+        const local = new Date(d.getTime() - offset * 60000);
+        releaseDateLocal = local.toISOString().slice(0, 16);
+      }
       setForm({
         slug: lesson.slug,
         lessonNumber: lesson.lessonNumber,
@@ -270,6 +279,7 @@ export default function AdminLessonEdit() {
         duration: lesson.duration,
         unlocked: lesson.unlocked,
         requireAssignment: (lesson as any).requireAssignment ?? false,
+        releaseDate: releaseDateLocal,
         vimeoUrl: lesson.vimeoUrl ?? "",
         googleSlidesUrl: lesson.googleSlidesUrl ?? "",
       });
@@ -337,6 +347,7 @@ export default function AdminLessonEdit() {
         duration: form.duration,
         unlocked: form.unlocked,
         requireAssignment: form.requireAssignment,
+        releaseDate: form.releaseDate ? new Date(form.releaseDate).toISOString() : null,
         vimeoUrl: form.vimeoUrl || null,
         googleSlidesUrl: form.googleSlidesUrl || null,
       } as any,
@@ -564,6 +575,34 @@ export default function AdminLessonEdit() {
               </span>
             </label>
           </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+            開放日期（留空表示立即開放）
+          </label>
+          <div className="flex items-center gap-3">
+            <input
+              type="datetime-local"
+              value={form.releaseDate}
+              onChange={(e) => setForm({ ...form, releaseDate: e.target.value })}
+              className="flex-1 px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+            />
+            {form.releaseDate && (
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, releaseDate: "" })}
+                className="px-3 py-2 text-sm text-muted-foreground hover:text-destructive bg-muted rounded-lg transition-colors"
+              >
+                清除
+              </button>
+            )}
+          </div>
+          {form.releaseDate && (
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              此課程將於 {new Date(form.releaseDate).toLocaleString("zh-TW", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })} 開放給學員
+            </p>
+          )}
         </div>
 
         <div>

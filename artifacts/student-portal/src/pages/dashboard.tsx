@@ -24,8 +24,8 @@ export default function Dashboard() {
   const { data: user } = useGetMe();
   const { data: lessons, isLoading } = useGetLessons();
 
-  const completedCount = lessons?.filter((l) => l.completed).length ?? 0;
-  const unlockedCount = lessons?.filter((l) => l.unlocked).length ?? 0;
+  const completedCount = lessons?.filter((l: any) => l.completed).length ?? 0;
+  const unlockedCount = lessons?.filter((l: any) => l.unlocked).length ?? 0;
   const totalCount = lessons?.length ?? 12;
   const credits = user?.credits ?? 0;
   const isLowCredits = credits < 10;
@@ -212,7 +212,9 @@ function LessonCard({
           </span>
         ) : (
           <span className="text-sm font-medium text-muted-foreground">
-            {prevRequiresAssignment ? "完成上一堂課並提交作業" : "完成上一堂課解鎖"}
+            {(lesson as any).releaseDate && new Date((lesson as any).releaseDate) > new Date()
+              ? `${new Date((lesson as any).releaseDate).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })} 開放`
+              : prevRequiresAssignment ? "完成上一堂課並提交作業" : "完成上一堂課解鎖"}
           </span>
         )}
       </div>
