@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import Stripe from "stripe";
 import { db } from "@workspace/db";
-import { usersTable, creditTransactionsTable, ordersTable, purchasesTable } from "@workspace/db/schema";
-import { eq, and, sql } from "drizzle-orm";
+import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable } from "@workspace/db/schema";
+import { eq, and, sql, desc } from "drizzle-orm";
 import { getStripeClient } from "../stripeClient";
 import { getBaseUrl } from "../lib/base-url";
 
@@ -463,6 +463,168 @@ router.get("/stripe/landing-purchase-info", async (req, res) => {
   } catch (err) {
     console.error("Landing purchase info error:", err);
     res.status(500).json({ message: "無法查詢訂單" });
+  }
+});
+
+const CONSULTATION_PLANS: Record<string, { name: string; amount: number; description: string }> = {
+  single_hour: {
+    name: "單次諮詢 1 小時",
+    amount: 3000,
+    description: "線上諮詢：定位釐清、網站問題、商業診斷",
+  },
+  package_3h: {
+    name: "小時包 A（3 小時）",
+    amount: 7200,
+    description: "原價 NT$9,000，8 折優惠｜三個月內使用",
+  },
+  package_5h: {
+    name: "小時包 B（5 小時）",
+    amount: 12000,
+    description: "原價 NT$15,000，8 折優惠｜三個月內使用",
+  },
+  package_10h: {
+    name: "小時包 C（10 小時）",
+    amount: 24000,
+    description: "原價 NT$30,000，8 折優惠｜三個月內使用",
+  },
+  monthly_retainer: {
+    name: "月費陪跑顧問",
+    amount: 50000,
+    description: "NT$50,000/月，3 個月為一期｜AI 營運規劃 + 每週陪跑",
+  },
+};
+
+router.post("/stripe/consultation-checkout", async (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  const { planType } = req.body as { planType?: string };
+  if (!planType || !CONSULTATION_PLANS[planType]) {
+    res.status(400).json({ message: "無效的諮詢方案" });
+    return;
+  }
+
+  const plan = CONSULTATION_PLANS[planType];
+
+  try {
+    const stripe = getStripe();
+    const baseUrl = getBaseUrl();
+    const studentPortalBase = `${baseUrl}/student-portal`;
+
+    const [booking] = await db
+      .insert(consultationBookingsTable)
+      .values({
+        userId: req.session.userId,
+        planType,
+        amount: plan.amount,
+        currency: "TWD",
+        status: "pending",
+      })
+      .returning();
+
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ["card"],
+      line_items: [
+        {
+          price_data: {
+            currency: "twd",
+            product_data: {
+              name: `Nocoding AI 大學 — ${plan.name}`,
+              description: plan.description,
+            },
+            unit_amount: plan.amount * 100,
+          },
+          quantity: 1,
+        },
+      ],
+      mode: "payment",
+      success_url: `${studentPortalBase}/consultation?payment=success`,
+      cancel_url: `${studentPortalBase}/consultation?payment=cancel`,
+      metadata: {
+        type: "consultation",
+        bookingId: String(booking.id),
+        userId: String(req.session.userId),
+        planType,
+      },
+    });
+
+    await db
+      .update(consultationBookingsTable)
+      .set({ stripeCheckoutSessionId: session.id })
+      .where(eq(consultationBookingsTable.id, booking.id));
+
+    res.json({ url: session.url });
+  } catch (err) {
+    console.error("Consultation checkout error:", err);
+    res.status(500).json({ message: "建立付款連結失敗" });
+  }
+});
+
+router.post("/consultation/free", async (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  try {
+    const existing = await db
+      .select()
+      .from(consultationBookingsTable)
+      .where(
+        and(
+          eq(consultationBookingsTable.userId, req.session.userId),
+          eq(consultationBookingsTable.planType, "free_30min"),
+        ),
+      );
+
+    if (existing.length > 0) {
+      res.status(400).json({ message: "您已使用過免費諮詢額度" });
+      return;
+    }
+
+    const [booking] = await db
+      .insert(consultationBookingsTable)
+      .values({
+        userId: req.session.userId,
+        planType: "free_30min",
+        amount: 0,
+        currency: "TWD",
+        status: "confirmed",
+      })
+      .returning();
+
+    res.json({ message: "免費諮詢預約成功！請透過 LINE 與老師聯繫安排時間。", booking });
+  } catch (err: any) {
+    if (err?.code === "23505") {
+      res.status(400).json({ message: "您已使用過免費諮詢額度" });
+      return;
+    }
+    console.error("Free consultation error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/consultation/status", async (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  try {
+    const bookings = await db
+      .select()
+      .from(consultationBookingsTable)
+      .where(eq(consultationBookingsTable.userId, req.session.userId))
+      .orderBy(desc(consultationBookingsTable.createdAt));
+
+    const hasUsedFree = bookings.some((b) => b.planType === "free_30min");
+
+    res.json({ hasUsedFree, bookings });
+  } catch (err) {
+    console.error("Consultation status error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
   }
 });
 

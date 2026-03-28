@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable } from "@workspace/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -1356,6 +1356,67 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
     });
   } catch (err) {
     console.error("Admin finance summary error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/consultations", requireAdmin, async (_req, res) => {
+  try {
+    const bookings = await db
+      .select({
+        id: consultationBookingsTable.id,
+        userId: consultationBookingsTable.userId,
+        planType: consultationBookingsTable.planType,
+        amount: consultationBookingsTable.amount,
+        currency: consultationBookingsTable.currency,
+        status: consultationBookingsTable.status,
+        stripeCheckoutSessionId: consultationBookingsTable.stripeCheckoutSessionId,
+        note: consultationBookingsTable.note,
+        createdAt: consultationBookingsTable.createdAt,
+        updatedAt: consultationBookingsTable.updatedAt,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+      })
+      .from(consultationBookingsTable)
+      .leftJoin(usersTable, eq(consultationBookingsTable.userId, usersTable.id))
+      .orderBy(desc(consultationBookingsTable.createdAt));
+
+    res.json(bookings);
+  } catch (err) {
+    console.error("Admin get consultations error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/consultations/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ message: "無效的 ID" });
+      return;
+    }
+
+    const { status, note } = req.body;
+    const validStatuses = ["pending", "paid", "confirmed", "completed", "cancelled"];
+    if (status && !validStatuses.includes(status)) {
+      res.status(400).json({ message: "無效的狀態值" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(consultationBookingsTable)
+      .set({ ...(status && { status }), ...(note !== undefined && { note }), updatedAt: new Date() })
+      .where(eq(consultationBookingsTable.id, id))
+      .returning();
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到此記錄" });
+      return;
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update consultation error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

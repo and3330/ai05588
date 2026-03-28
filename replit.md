@@ -83,6 +83,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 - `src/schema/credit-transactions.ts` — credit_transactions table (id, userId, amount, type, description, createdAt)
 - `src/schema/generation-history.ts` — generation_history table (id, userId, toolType, prompt, params, status, resultUrls, arkTaskId, creditsUsed, errorMessage, createdAt, updatedAt)
 - `src/schema/ai-tool-results.ts` — ai_tool_results table (userId, toolId, inputs JSONB, result text, createdAt)
+- `src/schema/consultations.ts` — consultation_bookings table (userId, planType[free_30min|single_hour|package_3h|package_5h|package_10h|monthly_retainer], amount, currency, status[pending|paid|confirmed|completed|cancelled], stripeCheckoutSessionId, note, createdAt, updatedAt). Unique partial index on (user_id) WHERE plan_type='free_30min' to prevent duplicate free consultations.
 - `src/seed-lessons.ts` — seed script for 12 lessons + lesson 1 full content (run via `pnpm --filter @workspace/api-server exec tsx ../../lib/db/src/seed-lessons.ts`)
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)

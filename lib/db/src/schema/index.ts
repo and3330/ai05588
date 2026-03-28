@@ -13,3 +13,4 @@ export * from "./shared-ai-tools";
 export * from "./ai-tool-overrides";
 export * from "./lesson-progress";
 export * from "./finance";
+export * from "./consultations";

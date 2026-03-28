@@ -1,0 +1,364 @@
+import React from "react";
+import { useGetMe } from "@workspace/api-client-react";
+import { Loader2, Gift, Clock, Check, Crown, Sparkles, MessageCircle, ArrowRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface Booking {
+  id: number;
+  planType: string;
+  amount: number;
+  status: string;
+  createdAt: string;
+}
+
+const planLabels: Record<string, string> = {
+  free_30min: "免費 30 分鐘諮詢",
+  single_hour: "單次諮詢 1 小時",
+  package_3h: "小時包 A（3 小時）",
+  package_5h: "小時包 B（5 小時）",
+  package_10h: "小時包 C（10 小時）",
+  monthly_retainer: "月費陪跑顧問",
+};
+
+const statusLabels: Record<string, string> = {
+  pending: "待付款",
+  paid: "已付款",
+  confirmed: "已確認",
+  completed: "已完成",
+  cancelled: "已取消",
+};
+
+const statusColors: Record<string, string> = {
+  pending: "bg-amber-100 text-amber-700",
+  paid: "bg-green-100 text-green-700",
+  confirmed: "bg-blue-100 text-blue-700",
+  completed: "bg-purple-100 text-purple-700",
+  cancelled: "bg-gray-100 text-gray-600",
+};
+
+const PLANS = [
+  {
+    key: "single_hour",
+    name: "單次諮詢",
+    hours: "1 小時",
+    price: 3000,
+    originalPrice: null,
+    description: "線上諮詢：定位釐清、網站問題、商業診斷",
+    features: ["一對一視訊諮詢", "定位釐清", "網站問題診斷", "商業模式分析"],
+    popular: false,
+  },
+  {
+    key: "package_3h",
+    name: "小時包 A",
+    hours: "3 小時",
+    price: 7200,
+    originalPrice: 9000,
+    description: "三個月內使用",
+    features: ["3 小時一對一諮詢", "彈性預約", "三個月有效期", "8 折優惠"],
+    popular: false,
+  },
+  {
+    key: "package_5h",
+    name: "小時包 B",
+    hours: "5 小時",
+    price: 12000,
+    originalPrice: 15000,
+    description: "三個月內使用",
+    features: ["5 小時一對一諮詢", "彈性預約", "三個月有效期", "8 折優惠"],
+    popular: true,
+  },
+  {
+    key: "package_10h",
+    name: "小時包 C",
+    hours: "10 小時",
+    price: 24000,
+    originalPrice: 30000,
+    description: "三個月內使用",
+    features: ["10 小時一對一諮詢", "優先預約", "三個月有效期", "8 折優惠"],
+    popular: false,
+  },
+  {
+    key: "monthly_retainer",
+    name: "月費陪跑顧問",
+    hours: "每月不限",
+    price: 50000,
+    originalPrice: null,
+    description: "NT$50,000/月，3 個月為一期",
+    features: [
+      "定位確認 & 官網建立",
+      "金流串接 & 流量規劃",
+      "廣告設定 & 自動化系統",
+      "行銷策略投放",
+      "每週陪跑會議",
+    ],
+    popular: false,
+    isEnterprise: true,
+  },
+];
+
+export default function ConsultationPage() {
+  const { data: user } = useGetMe();
+  const [loading, setLoading] = React.useState(true);
+  const [hasUsedFree, setHasUsedFree] = React.useState(false);
+  const [bookings, setBookings] = React.useState<Booking[]>([]);
+  const [freeLoading, setFreeLoading] = React.useState(false);
+  const [checkoutLoading, setCheckoutLoading] = React.useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = React.useState("");
+
+  const params = new URLSearchParams(window.location.search);
+  const paymentStatus = params.get("payment");
+
+  const fetchStatus = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/consultation/status", { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        setHasUsedFree(data.hasUsedFree);
+        setBookings(data.bookings);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchStatus();
+  }, [fetchStatus]);
+
+  const handleFreeClaim = async () => {
+    setFreeLoading(true);
+    try {
+      const res = await fetch("/api/consultation/free", {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSuccessMessage(data.message);
+        setHasUsedFree(true);
+        fetchStatus();
+      } else {
+        alert(data.message || "操作失敗");
+      }
+    } catch {
+      alert("網路錯誤，請重試");
+    } finally {
+      setFreeLoading(false);
+    }
+  };
+
+  const handleCheckout = async (planType: string) => {
+    setCheckoutLoading(planType);
+    try {
+      const res = await fetch("/api/stripe/consultation-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ planType }),
+      });
+      const data = await res.json();
+      if (res.ok && data.url) {
+        window.location.href = data.url;
+      } else {
+        alert(data.message || "建立付款連結失敗");
+      }
+    } catch {
+      alert("網路錯誤，請重試");
+    } finally {
+      setCheckoutLoading(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-8">
+        <h1 className="text-2xl font-display font-bold text-foreground">小安老師一對一預約</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          預約 ANDY 小安老師的一對一諮詢服務，獲得專屬指導
+        </p>
+      </div>
+
+      {paymentStatus === "success" && (
+        <div className="mb-6 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-700 text-sm">
+          付款成功！感謝您的購買，請透過 LINE 與老師聯繫安排諮詢時間。
+        </div>
+      )}
+      {paymentStatus === "cancel" && (
+        <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 text-sm">
+          付款已取消，您可以隨時重新選購方案。
+        </div>
+      )}
+      {successMessage && (
+        <div className="mb-6 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-700 text-sm">
+          {successMessage}
+        </div>
+      )}
+
+      <div className="mb-8 p-6 rounded-2xl bg-gradient-to-r from-primary/5 to-secondary/5 border border-primary/10">
+        <div className="flex items-start gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <Gift className="w-6 h-6 text-primary" />
+          </div>
+          <div className="flex-1">
+            <h2 className="text-lg font-bold text-foreground mb-1">免費 30 分鐘諮詢</h2>
+            <p className="text-sm text-muted-foreground mb-3">
+              每位學員享有一次免費 30 分鐘諮詢機會，預約後請透過 LINE 與老師安排時間。
+            </p>
+            {hasUsedFree ? (
+              <div className="flex items-center gap-2 text-sm text-green-600 font-medium">
+                <Check className="w-4 h-4" />
+                已使用免費諮詢額度
+              </div>
+            ) : (
+              <button
+                onClick={handleFreeClaim}
+                disabled={freeLoading}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-medium text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                {freeLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                預約免費諮詢
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <h2 className="text-xl font-bold text-foreground mb-4">付費諮詢方案</h2>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+        {PLANS.map((plan) => (
+          <div
+            key={plan.key}
+            className={cn(
+              "relative p-6 rounded-2xl border bg-white transition-shadow hover:shadow-lg",
+              plan.popular ? "border-primary shadow-md ring-2 ring-primary/20" : "border-border",
+              plan.isEnterprise && "md:col-span-2 lg:col-span-3"
+            )}
+          >
+            {plan.popular && (
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-primary text-white text-xs font-bold">
+                最受歡迎
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 mb-2">
+              {plan.isEnterprise ? (
+                <Crown className="w-5 h-5 text-amber-500" />
+              ) : (
+                <Clock className="w-5 h-5 text-primary" />
+              )}
+              <h3 className="font-bold text-foreground">{plan.name}</h3>
+            </div>
+
+            <div className="text-xs text-muted-foreground mb-3">{plan.hours}</div>
+
+            <div className="mb-3">
+              {plan.originalPrice && (
+                <span className="text-sm text-muted-foreground line-through mr-2">
+                  NT$ {plan.originalPrice.toLocaleString()}
+                </span>
+              )}
+              <span className="text-2xl font-bold text-foreground">
+                NT$ {plan.price.toLocaleString()}
+              </span>
+              {plan.isEnterprise && <span className="text-sm text-muted-foreground"> /月</span>}
+            </div>
+
+            <p className="text-xs text-muted-foreground mb-4">{plan.description}</p>
+
+            <ul className={cn("space-y-2 mb-5", plan.isEnterprise && "grid grid-cols-2 gap-2 space-y-0")}>
+              {plan.features.map((f, i) => (
+                <li key={i} className="flex items-center gap-2 text-sm text-foreground">
+                  <Check className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+
+            <button
+              onClick={() => handleCheckout(plan.key)}
+              disabled={checkoutLoading === plan.key}
+              className={cn(
+                "w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors disabled:opacity-50",
+                plan.popular
+                  ? "bg-primary text-white hover:bg-primary/90"
+                  : plan.isEnterprise
+                    ? "bg-amber-500 text-white hover:bg-amber-600"
+                    : "bg-muted text-foreground hover:bg-muted/80"
+              )}
+            >
+              {checkoutLoading === plan.key ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  立即購買
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div className="p-4 rounded-2xl bg-blue-50 border border-blue-100 text-sm text-blue-700 mb-8">
+        <div className="flex items-center gap-2 mb-1">
+          <MessageCircle className="w-4 h-4" />
+          <span className="font-bold">購買後請透過 LINE 聯繫安排時間</span>
+        </div>
+        <p className="text-blue-600 text-xs">
+          付款完成後，系統會自動記錄您的購買。請加入老師的 LINE 預約諮詢時段。
+        </p>
+      </div>
+
+      {bookings.length > 0 && (
+        <div>
+          <h2 className="text-lg font-bold text-foreground mb-4">我的諮詢記錄</h2>
+          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/30">
+                  <th className="text-left px-4 py-3 font-semibold">方案</th>
+                  <th className="text-right px-4 py-3 font-semibold">金額</th>
+                  <th className="text-center px-4 py-3 font-semibold">狀態</th>
+                  <th className="text-left px-4 py-3 font-semibold">日期</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bookings.map((b) => (
+                  <tr key={b.id} className="border-b border-border/50">
+                    <td className="px-4 py-3 font-medium">{planLabels[b.planType] || b.planType}</td>
+                    <td className="px-4 py-3 text-right font-bold">
+                      {b.amount === 0 ? "免費" : `NT$ ${b.amount.toLocaleString()}`}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className={cn("inline-block px-2.5 py-1 rounded-lg text-xs font-medium", statusColors[b.status] || "bg-gray-100 text-gray-600")}>
+                        {statusLabels[b.status] || b.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">
+                      {new Date(b.createdAt).toLocaleString("zh-TW")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

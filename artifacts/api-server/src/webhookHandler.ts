@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { getStripeClient } from "./stripeClient";
 import { db } from "@workspace/db";
-import { purchasesTable, usersTable, ordersTable, creditTransactionsTable } from "@workspace/db/schema";
+import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consultationBookingsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
@@ -52,6 +52,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.type === "landing_purchase") {
           await handleLandingPurchaseCompleted(session);
+        } else if (session.metadata?.type === "consultation") {
+          await handleConsultationCompleted(session);
         } else if (session.metadata?.orderId && session.metadata?.credits) {
           await handleCreditTopupCompleted(session);
         } else {
@@ -321,8 +323,41 @@ async function handleCreditTopupCompleted(session: Stripe.Checkout.Session) {
   }
 }
 
+async function handleConsultationCompleted(session: Stripe.Checkout.Session) {
+  const bookingId = parseInt(session.metadata?.bookingId || "0", 10);
+  if (!bookingId) {
+    console.error("Consultation payment missing bookingId:", session.id);
+    return;
+  }
+
+  console.log(`Consultation payment completed: booking=${bookingId}, session=${session.id}`);
+
+  try {
+    await db
+      .update(consultationBookingsTable)
+      .set({
+        status: "paid",
+        stripeCheckoutSessionId: session.id,
+        updatedAt: new Date(),
+      })
+      .where(eq(consultationBookingsTable.id, bookingId));
+  } catch (err) {
+    console.error("Error updating consultation booking:", err);
+  }
+}
+
 async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
   console.log(`Checkout expired: ${session.id}`);
+
+  if (session.metadata?.type === "consultation" && session.metadata?.bookingId) {
+    const bookingId = parseInt(session.metadata.bookingId, 10);
+    if (bookingId) {
+      await db
+        .update(consultationBookingsTable)
+        .set({ status: "cancelled", updatedAt: new Date() })
+        .where(eq(consultationBookingsTable.id, bookingId));
+    }
+  }
 
   await db
     .update(purchasesTable)
