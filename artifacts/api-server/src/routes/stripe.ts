@@ -596,8 +596,8 @@ router.post("/consultation/free", async (req, res) => {
       .returning();
 
     res.json({ message: "免費諮詢預約成功！請透過 LINE 與老師聯繫安排時間。", booking });
-  } catch (err: any) {
-    if (err?.code === "23505") {
+  } catch (err: unknown) {
+    if (err instanceof Error && "code" in err && (err as Record<string, unknown>).code === "23505") {
       res.status(400).json({ message: "您已使用過免費諮詢額度" });
       return;
     }
