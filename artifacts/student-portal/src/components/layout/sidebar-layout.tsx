@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -83,6 +83,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       title: "社群 & 資源",
       emoji: "🔗",
       items: [
+        { href: "/software", label: "軟體推薦下載", icon: Download },
         { href: "https://lin.ee/xTi1XBz", label: "加入 LINE", icon: MessageCircle, external: true },
         { href: "https://wa.me/85251648207", label: "加入 WhatsApp", icon: Smartphone, external: true },
         { href: "https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default", label: "加入 LINE 社群", icon: Users, external: true },

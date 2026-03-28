@@ -20,6 +20,7 @@ import AdminProgress from "./pages/admin/admin-progress";
 import AdminFinance from "./pages/admin/admin-finance";
 import AdminConsultations from "./pages/admin/admin-consultations";
 import ConsultationPage from "./pages/consultation";
+import SoftwareRecommendations from "./pages/software-recommendations";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
 import MySharedTools from "./pages/shared-tools/my-tools";
@@ -103,6 +104,9 @@ function Router() {
       </Route>
       <Route path="/consultation">
         <ProtectedRoute component={ConsultationPage} />
+      </Route>
+      <Route path="/software">
+        <ProtectedRoute component={SoftwareRecommendations} />
       </Route>
       <Route path="/settings">
         <ProtectedRoute component={Settings} />
