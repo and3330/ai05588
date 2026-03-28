@@ -195,7 +195,12 @@ function LessonCard({
           {lesson.duration}
         </div>
 
-        {lesson.completed ? (
+        {lesson.completed && lesson.requireAssignment && !lesson.submitted ? (
+          <span className="text-amber-600 font-bold text-sm flex items-center">
+            尚未交作業
+            <ArrowRight className="w-4 h-4 ml-1" />
+          </span>
+        ) : lesson.completed ? (
           <span className="text-green-600 font-bold text-sm flex items-center">
             已完成
             <ArrowRight className="w-4 h-4 ml-1" />

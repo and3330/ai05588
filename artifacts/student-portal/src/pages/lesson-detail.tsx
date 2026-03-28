@@ -78,6 +78,7 @@ export default function LessonDetail() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { data: lesson, isLoading, isError } = useGetLessonBySlug(slug);
+  const [showAssignmentReminder, setShowAssignmentReminder] = React.useState(false);
   const completeMutation = useCompleteLesson({
     mutation: {
       onSuccess: () => {
@@ -85,6 +86,9 @@ export default function LessonDetail() {
         queryClient.invalidateQueries({
           queryKey: getGetLessonBySlugQueryKey(slug),
         });
+        if ((lesson as any)?.requireAssignment) {
+          setShowAssignmentReminder(true);
+        }
       },
     },
   });
@@ -369,7 +373,7 @@ export default function LessonDetail() {
         </div>
       )}
 
-      {!lesson.completed && (
+      {!lesson.completed && !showAssignmentReminder && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -380,7 +384,12 @@ export default function LessonDetail() {
             完成這堂課程
           </h2>
           <p className="text-muted-foreground mb-6 max-w-2xl">
-            看完課程影片與內容後，點擊下方按鈕標記完成，即可解鎖下一堂課程。
+            看完課程影片與內容後，點擊下方按鈕標記完成。
+            {(lesson as any).requireAssignment && (
+              <span className="block mt-2 text-amber-600 font-medium">
+                📝 提醒：這堂課需要繳交作業，才能解鎖下一堂課喔！
+              </span>
+            )}
           </p>
           <BeautifulButton
             variant="primary"
@@ -395,24 +404,86 @@ export default function LessonDetail() {
         </motion.div>
       )}
 
-      {lesson.completed && (
+      {showAssignmentReminder && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ type: "spring", stiffness: 300, damping: 24 }}
+          className="bg-gradient-to-br from-amber-500/10 to-orange-500/10 rounded-[2rem] p-8 sm:p-10 border border-amber-500/30"
+        >
+          <div className="flex items-start gap-4">
+            <div className="w-14 h-14 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
+              <PenLine className="w-7 h-7 text-amber-600" />
+            </div>
+            <div className="flex-1">
+              <h2 className="text-2xl font-display font-bold text-foreground mb-2">
+                課程已完成！別忘了交作業 ✏️
+              </h2>
+              <p className="text-muted-foreground mb-6 max-w-2xl text-base leading-relaxed">
+                恭喜你完成這堂課！不過要記得，<span className="text-amber-700 font-bold">交完作業才能開啟下一堂課</span>喔！趕快去完成你的定位作業吧 💪
+              </p>
+              <BeautifulButton
+                variant="primary"
+                size="lg"
+                className="gap-2"
+                onClick={() => setLocation(`/assignments/${lesson.id}`)}
+              >
+                <PenLine className="w-5 h-5" />
+                立即前往交作業
+              </BeautifulButton>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {lesson.completed && !showAssignmentReminder && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.35 }}
-          className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 rounded-[2rem] p-6 sm:p-8 border border-green-500/30 flex items-center gap-4"
         >
-          <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-6 h-6 text-green-600" />
-          </div>
-          <div>
-            <h3 className="text-lg font-display font-bold text-foreground">
-              已完成此堂課程
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              下一堂課已解鎖，繼續前進吧！
-            </p>
-          </div>
+          {(lesson as any).requireAssignment && !(lesson as any).submitted ? (
+            <div className="bg-gradient-to-br from-amber-500/10 to-orange-500/10 rounded-[2rem] p-6 sm:p-8 border border-amber-500/30">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
+                  <PenLine className="w-6 h-6 text-amber-600" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-display font-bold text-foreground">
+                    課程已完成，但還沒交作業
+                  </h3>
+                  <p className="text-sm text-amber-700 font-medium mt-1">
+                    交完作業才能解鎖下一堂課喔！
+                  </p>
+                  <BeautifulButton
+                    variant="primary"
+                    size="sm"
+                    className="gap-2 mt-4"
+                    onClick={() => setLocation(`/assignments/${lesson.id}`)}
+                  >
+                    <PenLine className="w-4 h-4" />
+                    前往交作業
+                  </BeautifulButton>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 rounded-[2rem] p-6 sm:p-8 border border-green-500/30 flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-6 h-6 text-green-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-display font-bold text-foreground">
+                  已完成此堂課程
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  {(lesson as any).submitted
+                    ? "作業已繳交，下一堂課已解鎖，繼續前進吧！"
+                    : "下一堂課已解鎖，繼續前進吧！"}
+                </p>
+              </div>
+            </div>
+          )}
         </motion.div>
       )}
 
