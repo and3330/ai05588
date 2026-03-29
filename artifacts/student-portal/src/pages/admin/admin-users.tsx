@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare } from "lucide-react";
 
 interface User {
   id: number;
@@ -378,6 +378,8 @@ export default function AdminUsers() {
   const [showAddModal, setShowAddModal] = React.useState(false);
   const [creditUser, setCreditUser] = React.useState<User | null>(null);
   const [togglingId, setTogglingId] = React.useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
+  const [batchLoading, setBatchLoading] = React.useState(false);
 
   const isAdmin = currentUser?.role === "admin";
 
@@ -428,6 +430,70 @@ export default function AdminUsers() {
     fetchUsers();
   }, [authLoading, isAdmin, fetchUsers]);
 
+  const filteredUsers = React.useMemo(() => {
+    return users.filter((u) => {
+      const matchSearch =
+        !search ||
+        u.name.toLowerCase().includes(search.toLowerCase()) ||
+        u.email.toLowerCase().includes(search.toLowerCase());
+      const matchRole = roleFilter === "all" || u.role === roleFilter;
+      return matchSearch && matchRole;
+    });
+  }, [users, search, roleFilter]);
+
+  const selectableUsers = React.useMemo(
+    () => filteredUsers.filter((u) => u.role !== "admin"),
+    [filteredUsers]
+  );
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === selectableUsers.length && selectableUsers.length > 0) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(selectableUsers.map((u) => u.id)));
+    }
+  };
+
+  const allSelected = selectableUsers.length > 0 && selectedIds.size === selectableUsers.length;
+  const someSelected = selectedIds.size > 0 && selectedIds.size < selectableUsers.length;
+
+  const batchSetActive = async (isActive: boolean) => {
+    const action = isActive ? "啟用" : "停用";
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    if (!confirm(`確定要批量${action} ${ids.length} 位學員嗎？${!isActive ? "\n停用後這些學員將無法登入系統。" : ""}`)) return;
+
+    setBatchLoading(true);
+    try {
+      const res = await fetch(`/api/admin/users/batch-active`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ userIds: ids, isActive }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "批量操作失敗");
+        return;
+      }
+      setSelectedIds(new Set());
+      fetchUsers();
+    } catch {
+      alert("網路錯誤");
+    } finally {
+      setBatchLoading(false);
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -439,15 +505,6 @@ export default function AdminUsers() {
   if (!isAdmin) {
     return <div className="text-center py-20 text-muted-foreground">沒有權限</div>;
   }
-
-  const filteredUsers = users.filter((u) => {
-    const matchSearch =
-      !search ||
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase());
-    const matchRole = roleFilter === "all" || u.role === roleFilter;
-    return matchSearch && matchRole;
-  });
 
   return (
     <div className="space-y-6">
@@ -490,8 +547,43 @@ export default function AdminUsers() {
         </div>
       </div>
 
-      <div className="text-sm text-muted-foreground">
-        共 {filteredUsers.length} 位用戶
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="text-sm text-muted-foreground">
+          共 {filteredUsers.length} 位用戶
+          {selectedIds.size > 0 && (
+            <span className="ml-2 text-primary font-medium">（已選 {selectedIds.size} 位）</span>
+          )}
+        </div>
+
+        {selectedIds.size > 0 && (
+          <div className="flex items-center gap-2">
+            {batchLoading && <Loader2 className="w-4 h-4 animate-spin text-primary" />}
+            <button
+              onClick={() => batchSetActive(true)}
+              disabled={batchLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 border border-green-200 transition-colors disabled:opacity-50"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              批量啟用
+            </button>
+            <button
+              onClick={() => batchSetActive(false)}
+              disabled={batchLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors disabled:opacity-50"
+            >
+              <ShieldOff className="w-3.5 h-3.5" />
+              批量停用
+            </button>
+            <button
+              onClick={() => setSelectedIds(new Set())}
+              disabled={batchLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-muted-foreground bg-muted/50 hover:bg-muted border border-border transition-colors disabled:opacity-50"
+            >
+              <X className="w-3.5 h-3.5" />
+              取消選取
+            </button>
+          </div>
+        )}
       </div>
 
       {loading ? (
@@ -515,6 +607,17 @@ export default function AdminUsers() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-muted/50 border-b border-border">
+                  <th className="w-10 px-3 py-3">
+                    <button onClick={toggleSelectAll} className="text-muted-foreground hover:text-foreground transition-colors">
+                      {allSelected ? (
+                        <CheckSquare className="w-4.5 h-4.5 text-primary" />
+                      ) : someSelected ? (
+                        <MinusSquare className="w-4.5 h-4.5 text-primary" />
+                      ) : (
+                        <Square className="w-4.5 h-4.5" />
+                      )}
+                    </button>
+                  </th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">姓名</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Email</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">角色</th>
@@ -526,7 +629,25 @@ export default function AdminUsers() {
               </thead>
               <tbody>
                 {filteredUsers.map((u) => (
-                  <tr key={u.id} className={`border-b border-border last:border-0 hover:bg-muted/30 transition-colors ${!u.isActive && u.role !== "admin" ? "opacity-60" : ""}`}>
+                  <tr
+                    key={u.id}
+                    className={`border-b border-border last:border-0 hover:bg-muted/30 transition-colors ${
+                      !u.isActive && u.role !== "admin" ? "opacity-60" : ""
+                    } ${selectedIds.has(u.id) ? "bg-primary/5" : ""}`}
+                  >
+                    <td className="px-3 py-3">
+                      {u.role !== "admin" ? (
+                        <button onClick={() => toggleSelect(u.id)} className="text-muted-foreground hover:text-foreground transition-colors">
+                          {selectedIds.has(u.id) ? (
+                            <CheckSquare className="w-4.5 h-4.5 text-primary" />
+                          ) : (
+                            <Square className="w-4.5 h-4.5" />
+                          )}
+                        </button>
+                      ) : (
+                        <span className="w-4.5 h-4.5 block" />
+                      )}
+                    </td>
                     <td className="px-4 py-3 font-medium text-foreground">{u.name}</td>
                     <td className="px-4 py-3 text-muted-foreground">{u.email}</td>
                     <td className="px-4 py-3">
@@ -586,20 +707,36 @@ export default function AdminUsers() {
 
           <div className="sm:hidden space-y-3">
             {filteredUsers.map((u) => (
-              <div key={u.id} className={`p-4 rounded-xl border border-border bg-white space-y-2 ${!u.isActive && u.role !== "admin" ? "opacity-60" : ""}`}>
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-foreground">{u.name}</span>
-                  <div className="flex items-center gap-2">
-                    {u.role === "admin" ? (
-                      <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">永久啟用</span>
-                    ) : u.isActive ? (
-                      <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">已啟用</span>
-                    ) : (
-                      <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-600">未啟用</span>
-                    )}
-                    <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${roleColors[u.role] ?? "bg-gray-100 text-gray-600"}`}>
-                      {roleLabels[u.role] ?? u.role}
-                    </span>
+              <div
+                key={u.id}
+                className={`p-4 rounded-xl border bg-white space-y-2 ${
+                  !u.isActive && u.role !== "admin" ? "opacity-60" : ""
+                } ${selectedIds.has(u.id) ? "border-primary/40 bg-primary/5" : "border-border"}`}
+              >
+                <div className="flex items-center gap-3">
+                  {u.role !== "admin" && (
+                    <button onClick={() => toggleSelect(u.id)} className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0">
+                      {selectedIds.has(u.id) ? (
+                        <CheckSquare className="w-5 h-5 text-primary" />
+                      ) : (
+                        <Square className="w-5 h-5" />
+                      )}
+                    </button>
+                  )}
+                  <div className="flex-1 flex items-center justify-between min-w-0">
+                    <span className="font-medium text-foreground truncate">{u.name}</span>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {u.role === "admin" ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">永久啟用</span>
+                      ) : u.isActive ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">已啟用</span>
+                      ) : (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-600">未啟用</span>
+                      )}
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${roleColors[u.role] ?? "bg-gray-100 text-gray-600"}`}>
+                        {roleLabels[u.role] ?? u.role}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 <p className="text-sm text-muted-foreground">{u.email}</p>

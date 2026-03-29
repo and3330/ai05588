@@ -1069,6 +1069,43 @@ router.put("/admin/users/:id/active", requireAdmin, async (req: Request, res: Re
   }
 });
 
+router.put("/admin/users/batch-active", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { userIds, isActive } = req.body as { userIds: number[]; isActive: boolean };
+
+    if (!Array.isArray(userIds) || userIds.length === 0 || typeof isActive !== "boolean") {
+      res.status(400).json({ message: "請提供 userIds 陣列和 isActive 參數" });
+      return;
+    }
+
+    const adminUsers = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(and(
+        sql`${usersTable.id} IN ${userIds}`,
+        eq(usersTable.role, "admin")
+      ));
+
+    const adminIds = new Set(adminUsers.map((u) => u.id));
+    const validIds = userIds.filter((id) => !adminIds.has(id));
+
+    if (validIds.length === 0) {
+      res.status(400).json({ message: "沒有可操作的用戶（管理員帳號無法批量操作）" });
+      return;
+    }
+
+    await db
+      .update(usersTable)
+      .set({ isActive })
+      .where(sql`${usersTable.id} IN ${validIds}`);
+
+    res.json({ updated: validIds.length, skippedAdmins: adminIds.size > 0 ? adminIds.size : 0 });
+  } catch (err) {
+    console.error("Admin batch toggle active error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.post("/admin/users/:id/credits", requireAdmin, async (req: Request, res: Response) => {
   const userId = parseInt(req.params.id, 10);
   if (isNaN(userId)) {
