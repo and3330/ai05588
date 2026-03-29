@@ -111,11 +111,12 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
       pendingReferralCodes.set(preOrderId, finalReferralCode);
     }
 
-    const checkoutBaseUrl = getAirwallexBaseUrl();
-    const successUrl = `${baseUrl}/checkout/success?airwallex=1`;
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&country_code=HK&successUrl=${encodeURIComponent(successUrl)}`;
-
-    res.json({ url: hppUrl });
+    res.json({
+      intent_id: paymentIntent.id,
+      client_secret: paymentIntent.client_secret,
+      currency: "TWD",
+      successUrl: `${baseUrl}/checkout/success?airwallex=1`,
+    });
   } catch (err) {
     console.error("Airwallex landing checkout error:", err);
     res.status(500).json({ message: "建立付款連結失敗" });
@@ -180,11 +181,15 @@ router.post("/airwallex/create-checkout", async (req, res) => {
       .set({ airwallexPaymentIntentId: paymentIntent.id })
       .where(eq(ordersTable.id, order.id));
 
-    const checkoutBaseUrl = getAirwallexBaseUrl();
     const successUrl = `${studentPortalBase}/topup?payment=success&order=${orderNumber}`;
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&country_code=HK&successUrl=${encodeURIComponent(successUrl)}`;
 
-    res.json({ url: hppUrl, orderNumber });
+    res.json({
+      intent_id: paymentIntent.id,
+      client_secret: paymentIntent.client_secret,
+      currency: "TWD",
+      successUrl,
+      orderNumber,
+    });
   } catch (err) {
     console.error("Airwallex credit topup error:", err);
     res.status(500).json({ message: "建立付款連結失敗" });
@@ -273,11 +278,14 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
       .set({ airwallexPaymentIntentId: paymentIntent.id })
       .where(eq(consultationBookingsTable.id, booking.id));
 
-    const checkoutBaseUrl = getAirwallexBaseUrl();
     const successUrl = `${studentPortalBase}/consultation?payment=success`;
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&country_code=HK&successUrl=${encodeURIComponent(successUrl)}`;
 
-    res.json({ url: hppUrl });
+    res.json({
+      intent_id: paymentIntent.id,
+      client_secret: paymentIntent.client_secret,
+      currency: "TWD",
+      successUrl,
+    });
   } catch (err) {
     console.error("Airwallex consultation checkout error:", err);
     res.status(500).json({ message: "建立付款連結失敗" });

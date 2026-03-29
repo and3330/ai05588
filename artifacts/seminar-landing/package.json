@@ -75,6 +75,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
+    "@airwallex/components-sdk": "^1.28.3",
     "html2canvas": "^1.4.1",
     "modern-screenshot": "^4.6.8"
   }
