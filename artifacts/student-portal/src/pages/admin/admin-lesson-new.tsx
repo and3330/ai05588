@@ -1,9 +1,16 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, Save, Loader2, Video, Presentation } from "lucide-react";
+import { ArrowLeft, Save, Loader2, Video, Presentation, Wand2 } from "lucide-react";
 import { useCreateAdminLesson, getGetAdminLessonsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { VimeoPlayer } from "@/components/vimeo-player";
+import { AI_TOOLS } from "@/lib/ai-tools-config";
+
+interface CustomTool {
+  id: number;
+  name: string;
+  description: string;
+}
 
 export default function AdminLessonNew() {
   const [, setLocation] = useLocation();
@@ -16,12 +23,22 @@ export default function AdminLessonNew() {
     summary: "",
     duration: "",
     unlocked: false,
+    requireAssignment: false,
+    aiToolId: "",
     releaseDate: "",
     vimeoUrl: "",
     googleSlidesUrl: "",
   });
 
   const [error, setError] = React.useState("");
+  const [customTools, setCustomTools] = React.useState<CustomTool[]>([]);
+
+  React.useEffect(() => {
+    fetch("/api/admin/custom-tools", { credentials: "include" })
+      .then((r) => r.json())
+      .then((data) => setCustomTools(data))
+      .catch(console.error);
+  }, []);
 
   const createMutation = useCreateAdminLesson({
     mutation: {
@@ -52,6 +69,8 @@ export default function AdminLessonNew() {
         summary: form.summary,
         duration: form.duration,
         unlocked: form.unlocked,
+        requireAssignment: form.requireAssignment,
+        aiToolId: form.aiToolId || null,
         releaseDate: form.releaseDate ? new Date(form.releaseDate).toISOString() : null,
         vimeoUrl: form.vimeoUrl || null,
         googleSlidesUrl: form.googleSlidesUrl || null,
@@ -157,7 +176,61 @@ export default function AdminLessonNew() {
               </span>
             </label>
           </div>
+          <div className="flex items-end">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <div className="relative">
+                <input
+                  type="checkbox"
+                  checked={form.requireAssignment}
+                  onChange={(e) => setForm({ ...form, requireAssignment: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-muted rounded-full peer-checked:bg-amber-500 transition-colors" />
+                <div className="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-5" />
+              </div>
+              <span className="text-sm font-medium text-foreground">
+                {form.requireAssignment ? "需繳交作業" : "無需作業"}
+              </span>
+            </label>
+          </div>
         </div>
+
+        {form.requireAssignment && (
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1.5 flex items-center gap-2">
+              <Wand2 className="w-4 h-4" />
+              連結 AI 工具（作業）
+            </label>
+            <select
+              value={form.aiToolId}
+              onChange={(e) => setForm({ ...form, aiToolId: e.target.value })}
+              className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+            >
+              <option value="">不指定 AI 工具</option>
+              <optgroup label="內建工具">
+                {AI_TOOLS.map((tool) => (
+                  <option key={tool.id} value={tool.id}>
+                    {tool.icon} {tool.name}（第 {tool.lessonNumber} 堂）
+                  </option>
+                ))}
+              </optgroup>
+              {customTools.length > 0 && (
+                <optgroup label="自訂工具">
+                  {customTools.map((tool) => (
+                    <option key={`custom-${tool.id}`} value={`custom-${tool.id}`}>
+                      🛠️ {tool.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {form.aiToolId
+                ? `學員完成此課程後，會被引導前往所選的 AI 工具做作業`
+                : "未指定工具時，學員仍需繳交文字作業"}
+            </p>
+          </div>
+        )}
 
         <div>
           <label className="block text-sm font-medium text-muted-foreground mb-1.5">

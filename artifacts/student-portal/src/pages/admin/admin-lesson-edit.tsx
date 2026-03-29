@@ -263,6 +263,14 @@ export default function AdminLessonEdit() {
   const contentImageRef = React.useRef<HTMLInputElement>(null);
   const [editingContentId, setEditingContentId] = React.useState<number | null>(null);
   const [showContentForm, setShowContentForm] = React.useState(false);
+  const [customTools, setCustomTools] = React.useState<{ id: number; name: string; description: string }[]>([]);
+
+  React.useEffect(() => {
+    fetch("/api/admin/custom-tools", { credentials: "include" })
+      .then((r) => r.json())
+      .then((data) => setCustomTools(data))
+      .catch(console.error);
+  }, []);
 
   React.useEffect(() => {
     if (lesson) {
@@ -594,15 +602,26 @@ export default function AdminLessonEdit() {
               className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
             >
               <option value="">不指定 AI 工具</option>
-              {AI_TOOLS.map((tool) => (
-                <option key={tool.id} value={tool.id}>
-                  {tool.icon} {tool.name}（原第 {tool.lessonNumber} 堂）
-                </option>
-              ))}
+              <optgroup label="內建工具">
+                {AI_TOOLS.map((tool) => (
+                  <option key={tool.id} value={tool.id}>
+                    {tool.icon} {tool.name}（第 {tool.lessonNumber} 堂）
+                  </option>
+                ))}
+              </optgroup>
+              {customTools.length > 0 && (
+                <optgroup label="自訂工具">
+                  {customTools.map((tool) => (
+                    <option key={`custom-${tool.id}`} value={`custom-${tool.id}`}>
+                      🛠️ {tool.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
             <p className="mt-1.5 text-xs text-muted-foreground">
               {form.aiToolId
-                ? `學員完成此課程後，會被引導前往「${AI_TOOLS.find(t => t.id === form.aiToolId)?.name}」做作業`
+                ? `學員完成此課程後，會被引導前往所選的 AI 工具做作業`
                 : "未指定工具時，學員仍需繳交文字作業"}
             </p>
           </div>
