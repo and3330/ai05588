@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable } from "@workspace/db/schema";
-import { eq, asc, desc } from "drizzle-orm";
+import { eq, and, asc, desc, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
@@ -436,6 +436,72 @@ router.put("/admin/orders/:id", requireAdmin, async (req, res) => {
     res.json(updated);
   } catch (err) {
     console.error("Admin update order error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    const { status } = req.body;
+
+    const validStatuses = ["pending", "completed", "failed", "refunded"];
+    if (!validStatuses.includes(status)) {
+      res.status(400).json({ message: "無效的狀態" });
+      return;
+    }
+
+    const [purchase] = await db
+      .select()
+      .from(purchasesTable)
+      .where(eq(purchasesTable.id, id))
+      .limit(1);
+
+    if (!purchase) {
+      res.status(404).json({ message: "找不到此購買記錄" });
+      return;
+    }
+
+    const [updated] = await db.transaction(async (tx) => {
+      const [upd] = await tx
+        .update(purchasesTable)
+        .set({ status, updatedAt: new Date() })
+        .where(and(eq(purchasesTable.id, id), eq(purchasesTable.status, purchase.status)))
+        .returning();
+
+      if (!upd) return [null];
+
+      if (status === "completed" && purchase.status === "pending") {
+        const PURCHASE_BONUS_CREDITS = 500;
+        const [existingTx] = await tx
+          .select({ id: creditTransactionsTable.id })
+          .from(creditTransactionsTable)
+          .where(and(
+            eq(creditTransactionsTable.userId, purchase.userId),
+            eq(creditTransactionsTable.description, "購買課程贈送 500 點積分（分期付款確認）")
+          ))
+          .limit(1);
+
+        if (!existingTx) {
+          await tx
+            .update(usersTable)
+            .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}` })
+            .where(eq(usersTable.id, purchase.userId));
+          await tx.insert(creditTransactionsTable).values({
+            userId: purchase.userId,
+            amount: PURCHASE_BONUS_CREDITS,
+            type: "topup",
+            description: "購買課程贈送 500 點積分（分期付款確認）",
+          });
+        }
+      }
+
+      return [upd];
+    });
+
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update purchase error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

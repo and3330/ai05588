@@ -102,10 +102,12 @@ function DirectPurchaseCard() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
   const [agreedToContract, setAgreedToContract] = useState(false);
+  const [preOrderId, setPreOrderId] = useState<number | null>(null);
+  const [preOrderCreated, setPreOrderCreated] = useState(false);
 
   const apiBase = "/api";
 
-  function handleFormSubmit(e: React.FormEvent) {
+  async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
 
@@ -124,13 +126,34 @@ function DirectPurchaseCard() {
       return;
     }
 
-    setShowPaymentModal(true);
-  }
+    if (preOrderCreated) {
+      setShowPaymentModal(true);
+      return;
+    }
 
-  async function handleCreditCardPayment() {
-    setShowPaymentModal(false);
     setLoading(true);
     try {
+      const res = await fetch(`${apiBase}/stripe/pre-order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          plan: "direct",
+          contractVersion: CONTRACT_VERSION,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立訂單失敗");
+        return;
+      }
+
+      setPreOrderId(data.preOrderId);
+      setPreOrderCreated(true);
+
       if (typeof window.fbq === "function") {
         window.fbq("track", "InitiateCheckout", {
           content_name: "AI一人公司｜打造你的自動賺錢系統",
@@ -146,10 +169,29 @@ function DirectPurchaseCard() {
         });
       }
 
+      setShowPaymentModal(true);
+    } catch {
+      setError("網路錯誤，請稍後再試");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCreditCardPayment() {
+    setShowPaymentModal(false);
+    setLoading(true);
+    try {
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "direct", contractVersion: CONTRACT_VERSION }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          plan: "direct",
+          contractVersion: CONTRACT_VERSION,
+          preOrderId,
+        }),
       });
 
       const data = await res.json();

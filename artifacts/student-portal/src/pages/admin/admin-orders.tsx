@@ -85,13 +85,18 @@ export default function AdminOrders() {
   });
 
   const handleSaveOrder = async (id: number) => {
-    if (editSource === "purchase") return;
     try {
-      const res = await fetch(`/api/admin/orders/${id}`, {
+      const endpoint = editSource === "purchase"
+        ? `/api/admin/purchases/${id}`
+        : `/api/admin/orders/${id}`;
+      const body = editSource === "purchase"
+        ? { status: editStatus }
+        : { status: editStatus, note: editNote };
+      const res = await fetch(endpoint, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ status: editStatus, note: editNote }),
+        body: JSON.stringify(body),
       });
       if (res.ok) {
         setEditingId(null);
@@ -214,9 +219,7 @@ export default function AdminOrders() {
                       {new Date(order.createdAt).toLocaleString("zh-TW")}
                     </td>
                     <td className="px-4 py-3 text-center">
-                      {isPurchase ? (
-                        <span className="text-xs text-muted-foreground">Stripe 自動</span>
-                      ) : editingId === order.id ? (
+                      {editingId === order.id ? (
                         <div className="flex flex-col gap-2 min-w-[160px]">
                           <select
                             value={editStatus}
@@ -224,16 +227,22 @@ export default function AdminOrders() {
                             className="px-2 py-1 rounded-lg border border-border text-xs"
                           >
                             <option value="pending">待處理</option>
-                            <option value="paid">已付款</option>
+                            {isPurchase ? (
+                              <option value="completed">已完成</option>
+                            ) : (
+                              <option value="paid">已付款</option>
+                            )}
                             <option value="failed">失敗</option>
                             <option value="refunded">已退款</option>
                           </select>
-                          <input
-                            value={editNote}
-                            onChange={(e) => setEditNote(e.target.value)}
-                            placeholder="備註..."
-                            className="px-2 py-1 rounded-lg border border-border text-xs"
-                          />
+                          {!isPurchase && (
+                            <input
+                              value={editNote}
+                              onChange={(e) => setEditNote(e.target.value)}
+                              placeholder="備註..."
+                              className="px-2 py-1 rounded-lg border border-border text-xs"
+                            />
+                          )}
                           <div className="flex gap-1">
                             <button
                               onClick={() => handleSaveOrder(order.id)}

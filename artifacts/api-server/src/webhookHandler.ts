@@ -110,9 +110,46 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   let isNewUser = false;
   let tempPassword: string | null = null;
 
+  const preOrderId = session.metadata?.preOrderId;
+
   if (existing.length > 0) {
     userId = existing[0].id;
-    console.log(`Existing user found for landing purchase: ${userId}`);
+    const isPreOrderUser = existing[0].credits === 0 && !!preOrderId;
+    if (isPreOrderUser) {
+      const PURCHASE_BONUS_CREDITS = 500;
+      await db
+        .update(usersTable)
+        .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}` })
+        .where(eq(usersTable.id, userId));
+      await db.insert(creditTransactionsTable).values({
+        userId,
+        amount: PURCHASE_BONUS_CREDITS,
+        type: "topup",
+        description: "購買課程贈送 500 點積分",
+      });
+      isNewUser = true;
+      console.log(`Pre-order user activated: ${userId}, awarded ${PURCHASE_BONUS_CREDITS} credits`);
+
+      const metaRefCode = session.metadata?.referralCode;
+      if (metaRefCode) {
+        const [referrer] = await db
+          .select({ id: usersTable.id })
+          .from(usersTable)
+          .where(eq(usersTable.referralCode, metaRefCode))
+          .limit(1);
+        if (referrer) {
+          processReferralReward(referrer.id, userId).catch((err) =>
+            console.error("推薦獎勵處理失敗:", err),
+          );
+        }
+      }
+
+      addContactToAudience({ email: customerEmail, firstName: customerName }).catch((err) =>
+        console.error("Resend contact sync error (pre-order activation):", err)
+      );
+    } else {
+      console.log(`Existing user found for landing purchase: ${userId}`);
+    }
   } else {
     const storedHash = pendingPasswordHashes.get(session.id);
     let passwordHash: string;
@@ -205,7 +242,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   }
 
   const contractVersion = session.metadata?.contractVersion;
-  if (contractVersion) {
+  if (contractVersion && !preOrderId) {
     try {
       const existingAgreement = await db
         .select({ id: purchaseAgreementsTable.id })
@@ -229,6 +266,8 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     } catch (err) {
       console.error("Error recording purchase agreement:", err);
     }
+  } else if (preOrderId) {
+    console.log(`Agreement already recorded via pre-order for user=${userId}`);
   }
 
   const baseUrl = getBaseUrl();

@@ -1,11 +1,11 @@
 import { Router, type IRouter } from "express";
 import Stripe from "stripe";
 import { db } from "@workspace/db";
-import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable } from "@workspace/db/schema";
+import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable } from "@workspace/db/schema";
 import { eq, and, sql, desc } from "drizzle-orm";
 import { getStripeClient } from "../stripeClient";
 import { getBaseUrl } from "../lib/base-url";
-import { lookupReferralByEmail } from "./referral";
+import { lookupReferralByEmail, generateUniqueReferralCode } from "./referral";
 
 const router: IRouter = Router();
 
@@ -182,8 +182,12 @@ router.get("/stripe/verify-payment", async (req, res) => {
   }
 });
 
-router.post("/stripe/landing-checkout", async (req, res) => {
-  const { email, name, plan, password, referralCode, contractVersion } = req.body as { email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string };
+const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
+
+router.post("/stripe/pre-order", async (req, res) => {
+  const { email, name, plan, password, referralCode, contractVersion } = req.body as {
+    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string;
+  };
 
   if (!email || !name) {
     res.status(400).json({ message: "請填寫姓名和 Email" });
@@ -196,7 +200,131 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     return;
   }
 
-  const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
+  if (!contractVersion || !VALID_CONTRACT_VERSIONS.includes(contractVersion)) {
+    res.status(400).json({ message: "請先閱讀並同意購課合約書" });
+    return;
+  }
+
+  if (!password || password.length < 6) {
+    res.status(400).json({ message: "密碼至少需要 6 個字元" });
+    return;
+  }
+
+  const isSeminarPlan = plan === "seminar";
+  const amount = isSeminarPlan ? 5980 : 6980;
+
+  const bcrypt = await import("bcryptjs");
+  const passwordHash = await bcrypt.hash(password, 10);
+  const clientIp = req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim() || req.ip || "";
+
+  try {
+    let finalReferralCode = referralCode?.toUpperCase().trim() || "";
+    if (!finalReferralCode && email) {
+      const tracked = await lookupReferralByEmail(email);
+      if (tracked) finalReferralCode = tracked;
+    }
+
+    const existing = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email))
+      .limit(1);
+
+    let userId: number;
+
+    if (existing.length > 0) {
+      userId = existing[0].id;
+    } else {
+      let referrerId: number | null = null;
+      if (finalReferralCode) {
+        const [referrer] = await db
+          .select({ id: usersTable.id })
+          .from(usersTable)
+          .where(eq(usersTable.referralCode, finalReferralCode))
+          .limit(1);
+        if (referrer) referrerId = referrer.id;
+      }
+
+      const newReferralCode = await generateUniqueReferralCode();
+
+      const [newUser] = await db
+        .insert(usersTable)
+        .values({
+          name,
+          email,
+          passwordHash,
+          role: "student",
+          credits: 0,
+          referralCode: newReferralCode,
+          referredBy: referrerId,
+        })
+        .returning();
+
+      userId = newUser.id;
+    }
+
+    const [purchase] = await db
+      .insert(purchasesTable)
+      .values({
+        userId,
+        productName: COURSE_PRODUCT_NAME,
+        amount: amount * 100,
+        currency: "twd",
+        status: "pending",
+      })
+      .returning();
+
+    await db.insert(purchaseAgreementsTable).values({
+      userId,
+      contractVersion,
+      agreedAt: new Date(),
+      ipAddress: clientIp,
+    });
+
+    if (finalReferralCode) {
+      pendingReferralCodes.set(purchase.id, finalReferralCode);
+    }
+
+    pendingPasswordHashes.set(`preorder_${purchase.id}`, passwordHash);
+    setTimeout(() => {
+      pendingPasswordHashes.delete(`preorder_${purchase.id}`);
+      pendingReferralCodes.delete(purchase.id);
+    }, 24 * 60 * 60 * 1000);
+
+    res.json({
+      preOrderId: purchase.id,
+      userId,
+      amount,
+      plan: isSeminarPlan ? "seminar" : "direct",
+    });
+  } catch (err: any) {
+    if (err?.code === "23505" && err?.constraint?.includes("email")) {
+      res.status(409).json({ message: "此 Email 已被註冊，請直接登入學員後台或使用其他 Email" });
+      return;
+    }
+    console.error("Pre-order error:", err);
+    res.status(500).json({ message: "建立預訂單失敗" });
+  }
+});
+
+export const pendingReferralCodes = new Map<number, string>();
+
+router.post("/stripe/landing-checkout", async (req, res) => {
+  const { email, name, plan, password, referralCode, contractVersion, preOrderId } = req.body as {
+    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string; preOrderId?: number;
+  };
+
+  if (!email || !name) {
+    res.status(400).json({ message: "請填寫姓名和 Email" });
+    return;
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    res.status(400).json({ message: "請填寫有效的 Email" });
+    return;
+  }
+
   if (!contractVersion || !VALID_CONTRACT_VERSIONS.includes(contractVersion)) {
     res.status(400).json({ message: "請先閱讀並同意購課合約書" });
     return;
@@ -253,8 +381,29 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
         ...(contractVersion ? { contractVersion } : {}),
         clientIp: (req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim()) || req.ip || "",
+        ...(preOrderId ? { preOrderId: String(preOrderId) } : {}),
       },
     });
+
+    if (preOrderId) {
+      const [existingUser] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.email, email))
+        .limit(1);
+
+      if (existingUser) {
+        const updated = await db
+          .update(purchasesTable)
+          .set({ stripeCheckoutSessionId: session.id, updatedAt: new Date() })
+          .where(and(eq(purchasesTable.id, preOrderId), eq(purchasesTable.userId, existingUser.id), eq(purchasesTable.status, "pending")))
+          .returning({ id: purchasesTable.id });
+
+        if (updated.length === 0) {
+          console.warn(`Pre-order ${preOrderId} not found or not owned by user ${existingUser.id}`);
+        }
+      }
+    }
 
     pendingPasswordHashes.set(session.id, passwordHash);
     setTimeout(() => pendingPasswordHashes.delete(session.id), 2 * 60 * 60 * 1000);

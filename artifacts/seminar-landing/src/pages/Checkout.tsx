@@ -35,6 +35,8 @@ export default function Checkout() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
   const [agreedToContract, setAgreedToContract] = useState(false);
+  const [preOrderId, setPreOrderId] = useState<number | null>(null);
+  const [preOrderCreated, setPreOrderCreated] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem("referral_code");
@@ -43,7 +45,7 @@ export default function Checkout() {
 
   const apiBase = "/api";
 
-  function handleFormSubmit(e: React.FormEvent) {
+  async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
 
@@ -62,13 +64,45 @@ export default function Checkout() {
       return;
     }
 
-    setShowPaymentModal(true);
-  }
+    if (preOrderCreated) {
+      setShowPaymentModal(true);
+      return;
+    }
 
-  async function handleCreditCardPayment() {
-    setShowPaymentModal(false);
     setLoading(true);
     try {
+      const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
+      if (effectiveRefCode) {
+        localStorage.setItem("referral_code", effectiveRefCode);
+        fetch(`${apiBase}/referral/track`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim(), referralCode: effectiveRefCode, source: "checkout_input" }),
+        }).catch(() => {});
+      }
+
+      const res = await fetch(`${apiBase}/stripe/pre-order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          plan: "seminar",
+          referralCode: effectiveRefCode,
+          contractVersion: CONTRACT_VERSION,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立訂單失敗");
+        return;
+      }
+
+      setPreOrderId(data.preOrderId);
+      setPreOrderCreated(true);
+
       if (typeof window.fbq === "function") {
         window.fbq("track", "InitiateCheckout", {
           content_name: "AI一人公司｜打造你的自動賺錢系統",
@@ -84,20 +118,32 @@ export default function Checkout() {
         });
       }
 
+      setShowPaymentModal(true);
+    } catch {
+      setError("網路錯誤，請稍後再試");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCreditCardPayment() {
+    setShowPaymentModal(false);
+    setLoading(true);
+    try {
       const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
-      if (effectiveRefCode) {
-        localStorage.setItem("referral_code", effectiveRefCode);
-        fetch(`${apiBase}/referral/track`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: email.trim(), referralCode: effectiveRefCode, source: "checkout_input" }),
-        }).catch(() => {});
-      }
 
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "seminar", referralCode: effectiveRefCode, contractVersion: CONTRACT_VERSION }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          plan: "seminar",
+          referralCode: effectiveRefCode,
+          contractVersion: CONTRACT_VERSION,
+          preOrderId,
+        }),
       });
 
       const data = await res.json();
