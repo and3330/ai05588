@@ -5,7 +5,7 @@ import { eq, and, asc, desc, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
-import { sendWelcomeEmail } from "../lib/email";
+import { sendWelcomeEmail, sendAgreementConfirmationEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 
@@ -498,6 +498,47 @@ router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
 
       return [upd];
     });
+
+    if (updated && status === "completed" && purchase.status === "pending") {
+      try {
+        const [user] = await db
+          .select({ name: usersTable.name, email: usersTable.email })
+          .from(usersTable)
+          .where(eq(usersTable.id, purchase.userId))
+          .limit(1);
+
+        const [agreement] = await db
+          .select({
+            contractVersion: purchaseAgreementsTable.contractVersion,
+            agreedAt: purchaseAgreementsTable.agreedAt,
+          })
+          .from(purchaseAgreementsTable)
+          .where(eq(purchaseAgreementsTable.userId, purchase.userId))
+          .orderBy(desc(purchaseAgreementsTable.agreedAt))
+          .limit(1);
+
+        if (user && agreement) {
+          const amountVal = purchase.amount ?? 0;
+          const cur = (purchase.currency ?? "twd").toUpperCase();
+          const formattedAmount = cur === "TWD"
+            ? `NT$ ${(amountVal / 100).toLocaleString()}`
+            : `${cur} ${(amountVal / 100).toFixed(2)}`;
+          const baseUrl = getBaseUrl();
+
+          sendAgreementConfirmationEmail({
+            to: user.email,
+            name: user.name,
+            contractVersion: agreement.contractVersion,
+            agreedAt: new Date(agreement.agreedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }),
+            productName: "AI一人公司｜打造你的自動賺錢系統",
+            amount: formattedAmount,
+            loginUrl: `${baseUrl}/student-portal/login`,
+          }).catch((err) => console.error("Agreement confirmation email error (admin):", err));
+        }
+      } catch (err) {
+        console.error("Error sending agreement email after admin confirmation:", err);
+      }
+    }
 
     res.json(updated);
   } catch (err) {

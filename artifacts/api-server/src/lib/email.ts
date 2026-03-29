@@ -403,6 +403,92 @@ export async function sendAdminRegistrationNotification(options: {
   return result;
 }
 
+export async function sendAgreementConfirmationEmail(options: {
+  to: string;
+  name: string;
+  contractVersion: string;
+  agreedAt: string;
+  productName: string;
+  amount: string;
+  loginUrl: string;
+}): Promise<boolean> {
+  const htmlBody = `
+        <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 1.8;">
+
+          <div style="text-align: center; margin-bottom: 32px;">
+            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
+            <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">購課合約確認通知 / Course Agreement Confirmation</p>
+          </div>
+
+          <p style="font-size: 16px;">嗨 ${options.name}，</p>
+
+          <p>您的帳號已正式開通！以下是您的購課合約記錄，請妥善保存。</p>
+          <p style="color: #6b7280; font-size: 13px;">Your account has been activated. Below is your course agreement record for your reference.</p>
+
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0;">
+            <h3 style="color: #111827; font-size: 16px; margin: 0 0 16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px;">合約摘要 / Agreement Summary</h3>
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px; width: 120px;">合約版本</td>
+                <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.contractVersion}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">課程名稱</td>
+                <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.productName}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">購買金額</td>
+                <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.amount}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">同意時間</td>
+                <td style="padding: 8px 0; color: #111827;">${options.agreedAt}</td>
+              </tr>
+            </table>
+          </div>
+
+          <div style="background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 12px; padding: 24px; margin: 24px 0;">
+            <h3 style="color: #7c3aed; font-size: 16px; margin: 0 0 12px;">合約重點條款 / Key Terms</h3>
+            <ul style="padding-left: 20px; margin: 0; font-size: 14px; color: #374151;">
+              <li style="margin-bottom: 8px;"><strong>甲方 Party A：</strong>KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司（香港）</li>
+              <li style="margin-bottom: 8px;"><strong>台灣代理 TW Agent：</strong>育邦文化教育科技股份有限公司</li>
+              <li style="margin-bottom: 8px;"><strong>退費 Refund：</strong>契約訂立後 7 天內，僅完成第一堂課且未開啟諮詢服務者可申請全額退費 / Full refund within 7 days if only Lesson 1 accessed and no consultation used</li>
+              <li style="margin-bottom: 8px;"><strong>著作權 Copyright：</strong>教材受香港《版權條例》及國際著作權法保護，不得重製或分享 / Materials protected under HK Copyright Ordinance; no reproduction or sharing</li>
+              <li style="margin-bottom: 8px;"><strong>管轄法院 Jurisdiction：</strong>香港特別行政區法院（主要）；臺灣臺北地方法院（台灣代理事務）/ HKSAR courts (primary); Taipei District Court (TW agent matters)</li>
+            </ul>
+          </div>
+
+          <p>完整合約內容可於購課頁面查閱，或登入學員後台查看。</p>
+          <p style="color: #6b7280; font-size: 13px;">The full agreement is available on the checkout page or in your student portal.</p>
+
+          <div style="text-align: center; margin: 32px 0;">
+            <a href="${options.loginUrl}" style="display: inline-block; background: #7c3aed; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px;">登入學員後台 Login</a>
+          </div>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <p style="color: #9ca3af; font-size: 13px;">
+            此信件由 Nocoding AI 大學系統自動發送，作為您的合約確認記錄。<br/>
+            This email is sent automatically as your agreement confirmation record.<br/><br/>
+            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
+            如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。
+          </p>
+
+        </div>
+  `;
+
+  const result = await sendEmail({
+    to: options.to,
+    subject: "購課合約確認 — 您的帳號已開通 | Agreement Confirmation — Account Activated",
+    html: htmlBody,
+  });
+
+  if (result) {
+    console.log("Agreement confirmation email sent to:", options.to);
+  }
+  return result;
+}
+
 export async function sendRegistrationThankYouEmail(options: {
   to: string;
   name: string;

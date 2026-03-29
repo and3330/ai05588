@@ -5,7 +5,7 @@ import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consu
 import { eq, and, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
-import { sendWelcomeEmail, sendAdminPurchaseNotification, addContactToAudience } from "./lib/email";
+import { sendWelcomeEmail, sendAdminPurchaseNotification, addContactToAudience, sendAgreementConfirmationEmail } from "./lib/email";
 import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
 import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
@@ -293,6 +293,38 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     }
   } else {
     console.log(`User already exists (${customerEmail}), purchase recorded. No password email needed.`);
+  }
+
+  try {
+    const [agreement] = await db
+      .select({
+        contractVersion: purchaseAgreementsTable.contractVersion,
+        agreedAt: purchaseAgreementsTable.agreedAt,
+      })
+      .from(purchaseAgreementsTable)
+      .where(eq(purchaseAgreementsTable.userId, userId))
+      .orderBy(sql`${purchaseAgreementsTable.agreedAt} DESC`)
+      .limit(1);
+
+    if (agreement) {
+      const amountVal = session.amount_total ?? 0;
+      const cur = (session.currency ?? "twd").toUpperCase();
+      const formattedAmount = cur === "TWD"
+        ? `NT$ ${(amountVal / 100).toLocaleString()}`
+        : `${cur} ${(amountVal / 100).toFixed(2)}`;
+
+      sendAgreementConfirmationEmail({
+        to: customerEmail,
+        name: customerName,
+        contractVersion: agreement.contractVersion,
+        agreedAt: new Date(agreement.agreedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }),
+        productName: "AI一人公司｜打造你的自動賺錢系統",
+        amount: formattedAmount,
+        loginUrl,
+      }).catch((err) => console.error("Agreement confirmation email error:", err));
+    }
+  } catch (err) {
+    console.error("Error sending agreement confirmation email:", err);
   }
 
   if (existingPurchase.length === 0 || existingPurchase[0].status !== "completed") {
