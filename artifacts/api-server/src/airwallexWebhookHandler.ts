@@ -20,7 +20,7 @@ function verifyWebhookSignature(payload: string, signature: string, timestamp: s
     return true;
   }
 
-  const signedContent = `${timestamp}.${payload}`;
+  const signedContent = `${timestamp}${payload}`;
   const expectedSignature = crypto
     .createHmac("sha256", secret)
     .update(signedContent)
