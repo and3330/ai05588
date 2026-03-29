@@ -113,7 +113,7 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
     const successUrl = `${baseUrl}/checkout/success?airwallex=1`;
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successUrl=${encodeURIComponent(successUrl)}`;
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&country_code=HK&successUrl=${encodeURIComponent(successUrl)}`;
 
     res.json({ url: hppUrl });
   } catch (err) {
@@ -182,7 +182,7 @@ router.post("/airwallex/create-checkout", async (req, res) => {
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
     const successUrl = `${studentPortalBase}/topup?payment=success&order=${orderNumber}`;
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successUrl=${encodeURIComponent(successUrl)}`;
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&country_code=HK&successUrl=${encodeURIComponent(successUrl)}`;
 
     res.json({ url: hppUrl, orderNumber });
   } catch (err) {
@@ -275,7 +275,7 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
     const successUrl = `${studentPortalBase}/consultation?payment=success`;
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successUrl=${encodeURIComponent(successUrl)}`;
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&country_code=HK&successUrl=${encodeURIComponent(successUrl)}`;
 
     res.json({ url: hppUrl });
   } catch (err) {
