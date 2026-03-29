@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable } from "@workspace/db/schema";
 import { eq, and, asc, desc, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -1707,6 +1707,31 @@ router.delete("/admin/resources/:id", requireAdmin, async (req: Request, res: Re
     res.json({ success: true });
   } catch (err) {
     console.error("Admin delete resource error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/agreements", requireAdmin, async (_req, res) => {
+  try {
+    const agreements = await db
+      .select({
+        id: purchaseAgreementsTable.id,
+        userId: purchaseAgreementsTable.userId,
+        contractVersion: purchaseAgreementsTable.contractVersion,
+        agreedAt: purchaseAgreementsTable.agreedAt,
+        ipAddress: purchaseAgreementsTable.ipAddress,
+        stripeCheckoutSessionId: purchaseAgreementsTable.stripeCheckoutSessionId,
+        createdAt: purchaseAgreementsTable.createdAt,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+      })
+      .from(purchaseAgreementsTable)
+      .leftJoin(usersTable, eq(purchaseAgreementsTable.userId, usersTable.id))
+      .orderBy(desc(purchaseAgreementsTable.agreedAt));
+
+    res.json(agreements);
+  } catch (err) {
+    console.error("Admin get agreements error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

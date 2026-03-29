@@ -124,6 +124,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           emoji: "🛒",
           items: [
             { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
+            { href: "/admin/agreements", label: "合約記錄", icon: FileCheck },
             { href: "/admin/consultations", label: "諮詢管理", icon: CalendarCheck },
             { href: "/admin/finance", label: "損益管理", icon: PieChart },
             { href: "/admin/users", label: "學員用戶管理", icon: Users },
