@@ -853,6 +853,7 @@ router.get("/admin/users", requireAdmin, async (_req, res) => {
         email: usersTable.email,
         role: usersTable.role,
         credits: usersTable.credits,
+        isActive: usersTable.isActive,
         createdAt: usersTable.createdAt,
       })
       .from(usersTable)
@@ -985,6 +986,45 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
   } catch (err) {
     console.error("Admin create user error:", err);
     res.status(500).json({ message: "建立用戶失敗" });
+  }
+});
+
+router.put("/admin/users/:id/active", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const { isActive } = req.body as { isActive: boolean };
+
+    if (typeof isActive !== "boolean") {
+      res.status(400).json({ message: "請提供 isActive 參數" });
+      return;
+    }
+
+    const [user] = await db
+      .select({ id: usersTable.id, role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, id))
+      .limit(1);
+
+    if (!user) {
+      res.status(404).json({ message: "找不到此用戶" });
+      return;
+    }
+
+    if (user.role === "admin") {
+      res.status(400).json({ message: "無法停用管理員帳號" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(usersTable)
+      .set({ isActive })
+      .where(eq(usersTable.id, id))
+      .returning({ id: usersTable.id, isActive: usersTable.isActive });
+
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin toggle user active error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
   }
 });
 

@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff } from "lucide-react";
 
 interface User {
   id: number;
@@ -8,6 +8,7 @@ interface User {
   email: string;
   role: string;
   credits: number;
+  isActive: boolean;
   createdAt: string;
 }
 
@@ -376,8 +377,34 @@ export default function AdminUsers() {
   const [roleFilter, setRoleFilter] = React.useState("all");
   const [showAddModal, setShowAddModal] = React.useState(false);
   const [creditUser, setCreditUser] = React.useState<User | null>(null);
+  const [togglingId, setTogglingId] = React.useState<number | null>(null);
 
   const isAdmin = currentUser?.role === "admin";
+
+  const toggleActive = async (user: User) => {
+    if (user.role === "admin") return;
+    const action = user.isActive ? "停用" : "啟用";
+    if (!confirm(`確定要${action}「${user.name}」的帳號嗎？${user.isActive ? "\n停用後該學員將無法登入系統。" : ""}`)) return;
+    setTogglingId(user.id);
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}/active`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ isActive: !user.isActive }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.message || "操作失敗");
+        return;
+      }
+      fetchUsers();
+    } catch {
+      alert("網路錯誤");
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const fetchUsers = React.useCallback(async () => {
     try {
@@ -491,6 +518,7 @@ export default function AdminUsers() {
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">姓名</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Email</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">角色</th>
+                  <th className="text-center px-4 py-3 font-medium text-muted-foreground">狀態</th>
                   <th className="text-right px-4 py-3 font-medium text-muted-foreground">積分</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">註冊時間</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">操作</th>
@@ -498,7 +526,7 @@ export default function AdminUsers() {
               </thead>
               <tbody>
                 {filteredUsers.map((u) => (
-                  <tr key={u.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
+                  <tr key={u.id} className={`border-b border-border last:border-0 hover:bg-muted/30 transition-colors ${!u.isActive && u.role !== "admin" ? "opacity-60" : ""}`}>
                     <td className="px-4 py-3 font-medium text-foreground">{u.name}</td>
                     <td className="px-4 py-3 text-muted-foreground">{u.email}</td>
                     <td className="px-4 py-3">
@@ -506,18 +534,49 @@ export default function AdminUsers() {
                         {roleLabels[u.role] ?? u.role}
                       </span>
                     </td>
+                    <td className="px-4 py-3 text-center">
+                      {u.role === "admin" ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">永久啟用</span>
+                      ) : u.isActive ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">已啟用</span>
+                      ) : (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-600">未啟用</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right font-medium">{u.credits}</td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {new Date(u.createdAt).toLocaleDateString("zh-TW")}
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <button
-                        onClick={() => setCreditUser(u)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors"
-                      >
-                        <Coins className="w-3.5 h-3.5" />
-                        調整積分
-                      </button>
+                      <div className="flex items-center justify-center gap-1.5">
+                        {u.role !== "admin" && (
+                          <button
+                            onClick={() => toggleActive(u)}
+                            disabled={togglingId === u.id}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors disabled:opacity-50 ${
+                              u.isActive
+                                ? "text-red-600 bg-red-50 hover:bg-red-100 border-red-200"
+                                : "text-green-700 bg-green-50 hover:bg-green-100 border-green-200"
+                            }`}
+                          >
+                            {togglingId === u.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : u.isActive ? (
+                              <ShieldOff className="w-3.5 h-3.5" />
+                            ) : (
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                            )}
+                            {u.isActive ? "停用" : "啟用"}
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setCreditUser(u)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors"
+                        >
+                          <Coins className="w-3.5 h-3.5" />
+                          積分
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -527,25 +586,50 @@ export default function AdminUsers() {
 
           <div className="sm:hidden space-y-3">
             {filteredUsers.map((u) => (
-              <div key={u.id} className="p-4 rounded-xl border border-border bg-white space-y-2">
+              <div key={u.id} className={`p-4 rounded-xl border border-border bg-white space-y-2 ${!u.isActive && u.role !== "admin" ? "opacity-60" : ""}`}>
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-foreground">{u.name}</span>
-                  <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${roleColors[u.role] ?? "bg-gray-100 text-gray-600"}`}>
-                    {roleLabels[u.role] ?? u.role}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {u.role === "admin" ? (
+                      <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">永久啟用</span>
+                    ) : u.isActive ? (
+                      <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">已啟用</span>
+                    ) : (
+                      <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-600">未啟用</span>
+                    )}
+                    <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${roleColors[u.role] ?? "bg-gray-100 text-gray-600"}`}>
+                      {roleLabels[u.role] ?? u.role}
+                    </span>
+                  </div>
                 </div>
                 <p className="text-sm text-muted-foreground">{u.email}</p>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">積分: <span className="font-medium text-foreground">{u.credits}</span></span>
                   <span className="text-muted-foreground">{new Date(u.createdAt).toLocaleDateString("zh-TW")}</span>
                 </div>
-                <button
-                  onClick={() => setCreditUser(u)}
-                  className="w-full mt-2 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors"
-                >
-                  <Coins className="w-3.5 h-3.5" />
-                  調整積分
-                </button>
+                <div className="flex gap-2 mt-2">
+                  {u.role !== "admin" && (
+                    <button
+                      onClick={() => toggleActive(u)}
+                      disabled={togglingId === u.id}
+                      className={`flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium border transition-colors disabled:opacity-50 ${
+                        u.isActive
+                          ? "text-red-600 bg-red-50 hover:bg-red-100 border-red-200"
+                          : "text-green-700 bg-green-50 hover:bg-green-100 border-green-200"
+                      }`}
+                    >
+                      {togglingId === u.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : u.isActive ? <ShieldOff className="w-3.5 h-3.5" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                      {u.isActive ? "停用" : "啟用"}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setCreditUser(u)}
+                    className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors"
+                  >
+                    <Coins className="w-3.5 h-3.5" />
+                    積分
+                  </button>
+                </div>
               </div>
             ))}
           </div>
