@@ -38,6 +38,7 @@ export default function Checkout() {
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
   const [preOrderCreated, setPreOrderCreated] = useState(false);
   const [airwallexAvailable, setAirwallexAvailable] = useState(false);
+  const apiBase = "/api";
 
   useEffect(() => {
     const stored = localStorage.getItem("referral_code");
@@ -47,8 +48,6 @@ export default function Checkout() {
       .then((d) => setAirwallexAvailable(d.available))
       .catch(() => {});
   }, []);
-
-  const apiBase = "/api";
 
   async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
