@@ -183,7 +183,7 @@ router.get("/stripe/verify-payment", async (req, res) => {
 });
 
 router.post("/stripe/landing-checkout", async (req, res) => {
-  const { email, name, plan, password, referralCode } = req.body as { email?: string; name?: string; plan?: string; password?: string; referralCode?: string };
+  const { email, name, plan, password, referralCode, contractVersion } = req.body as { email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string };
 
   if (!email || !name) {
     res.status(400).json({ message: "請填寫姓名和 Email" });
@@ -193,6 +193,12 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
     res.status(400).json({ message: "請填寫有效的 Email" });
+    return;
+  }
+
+  const VALID_CONTRACT_VERSIONS = ["v1.0"];
+  if (!contractVersion || !VALID_CONTRACT_VERSIONS.includes(contractVersion)) {
+    res.status(400).json({ message: "請先閱讀並同意購課合約書" });
     return;
   }
 
@@ -245,6 +251,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         plan: isSeminarPlan ? "seminar" : "direct",
         amount: String(amount),
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
+        ...(contractVersion ? { contractVersion } : {}),
       },
     });
 

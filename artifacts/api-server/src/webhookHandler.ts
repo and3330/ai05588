@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { getStripeClient } from "./stripeClient";
 import { db } from "@workspace/db";
-import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consultationBookingsTable } from "@workspace/db/schema";
+import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consultationBookingsTable, purchaseAgreementsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
@@ -202,6 +202,32 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       currency: session.currency ?? "twd",
       status: "completed",
     });
+  }
+
+  const contractVersion = session.metadata?.contractVersion;
+  if (contractVersion) {
+    try {
+      const existingAgreement = await db
+        .select({ id: purchaseAgreementsTable.id })
+        .from(purchaseAgreementsTable)
+        .where(eq(purchaseAgreementsTable.stripeCheckoutSessionId, session.id))
+        .limit(1);
+
+      if (existingAgreement.length === 0) {
+        await db.insert(purchaseAgreementsTable).values({
+          userId,
+          contractVersion,
+          agreedAt: new Date(),
+          ipAddress: null,
+          stripeCheckoutSessionId: session.id,
+        });
+        console.log(`Purchase agreement recorded: user=${userId}, version=${contractVersion}`);
+      } else {
+        console.log(`Purchase agreement already exists for session: ${session.id}`);
+      }
+    } catch (err) {
+      console.error("Error recording purchase agreement:", err);
+    }
   }
 
   const baseUrl = getBaseUrl();
