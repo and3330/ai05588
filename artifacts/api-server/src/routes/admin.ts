@@ -1623,6 +1623,96 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
   }
 });
 
+router.get("/admin/finance/daily-orders", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const days = parseInt((req.query.days as string) || "30", 10);
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days + 1);
+    startDate.setHours(0, 0, 0, 0);
+
+    const [purchases, orders, manualIncome] = await Promise.all([
+      db.select({
+        amount: purchasesTable.amount,
+        status: purchasesTable.status,
+        currency: purchasesTable.currency,
+        createdAt: purchasesTable.createdAt,
+      }).from(purchasesTable),
+      db.select({
+        amount: ordersTable.amount,
+        status: ordersTable.status,
+        createdAt: ordersTable.createdAt,
+      }).from(ordersTable),
+      db.select({
+        amount: incomeRecordsTable.amount,
+        date: incomeRecordsTable.date,
+        feeRate: incomeRecordsTable.feeRate,
+      }).from(incomeRecordsTable),
+    ]);
+
+    const completedPurchases = purchases.filter((p) => p.status === "completed");
+    const paidOrders = orders.filter((o) => o.status === "paid");
+
+    const dailyMap = new Map<string, {
+      date: string;
+      purchaseCount: number;
+      purchaseAmount: number;
+      orderCount: number;
+      orderAmount: number;
+      manualCount: number;
+      manualAmount: number;
+    }>();
+
+    for (let i = 0; i < days; i++) {
+      const d = new Date(startDate);
+      d.setDate(d.getDate() + i);
+      const key = d.toISOString().split("T")[0];
+      dailyMap.set(key, {
+        date: key,
+        purchaseCount: 0,
+        purchaseAmount: 0,
+        orderCount: 0,
+        orderAmount: 0,
+        manualCount: 0,
+        manualAmount: 0,
+      });
+    }
+
+    for (const p of completedPurchases) {
+      const key = new Date(p.createdAt).toISOString().split("T")[0];
+      const entry = dailyMap.get(key);
+      if (entry) {
+        entry.purchaseCount++;
+        entry.purchaseAmount += p.amount / 100;
+      }
+    }
+
+    for (const o of paidOrders) {
+      const key = new Date(o.createdAt).toISOString().split("T")[0];
+      const entry = dailyMap.get(key);
+      if (entry) {
+        entry.orderCount++;
+        entry.orderAmount += o.amount;
+      }
+    }
+
+    for (const m of manualIncome) {
+      const key = new Date(m.date).toISOString().split("T")[0];
+      const entry = dailyMap.get(key);
+      if (entry) {
+        entry.manualCount++;
+        entry.manualAmount += m.amount;
+      }
+    }
+
+    const daily = Array.from(dailyMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+
+    res.json(daily);
+  } catch (err) {
+    console.error("Admin daily orders error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.get("/admin/consultations", requireAdmin, async (_req, res) => {
   try {
     const bookings = await db

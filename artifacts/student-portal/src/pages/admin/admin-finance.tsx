@@ -94,13 +94,25 @@ function toInputDate(dateStr: string) {
   return d.toISOString().split("T")[0];
 }
 
-type Tab = "overview" | "expenses" | "income";
+interface DailyOrder {
+  date: string;
+  purchaseCount: number;
+  purchaseAmount: number;
+  orderCount: number;
+  orderAmount: number;
+  manualCount: number;
+  manualAmount: number;
+}
+
+type Tab = "overview" | "daily" | "expenses" | "income";
 
 export default function AdminFinance() {
   const [tab, setTab] = React.useState<Tab>("overview");
   const [summary, setSummary] = React.useState<Summary | null>(null);
   const [expenses, setExpenses] = React.useState<Expense[]>([]);
   const [income, setIncome] = React.useState<IncomeRecord[]>([]);
+  const [dailyOrders, setDailyOrders] = React.useState<DailyOrder[]>([]);
+  const [dailyDays, setDailyDays] = React.useState(30);
   const [loading, setLoading] = React.useState(true);
 
   const [showExpenseForm, setShowExpenseForm] = React.useState(false);
@@ -108,6 +120,15 @@ export default function AdminFinance() {
   const [showIncomeForm, setShowIncomeForm] = React.useState(false);
   const [editingIncome, setEditingIncome] = React.useState<IncomeRecord | null>(null);
   const [saving, setSaving] = React.useState(false);
+
+  const fetchDailyOrders = React.useCallback(async (d: number) => {
+    try {
+      const res = await fetch(`${API}/api/admin/finance/daily-orders?days=${d}`, { credentials: "include" });
+      if (res.ok) setDailyOrders(await res.json());
+    } catch (err) {
+      console.error("Failed to fetch daily orders:", err);
+    }
+  }, []);
 
   const fetchAll = React.useCallback(async () => {
     setLoading(true);
@@ -120,12 +141,13 @@ export default function AdminFinance() {
       if (sRes.ok) setSummary(await sRes.json());
       if (eRes.ok) setExpenses(await eRes.json());
       if (iRes.ok) setIncome(await iRes.json());
+      await fetchDailyOrders(dailyDays);
     } catch (err) {
       console.error("Failed to fetch finance data:", err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchDailyOrders, dailyDays]);
 
   React.useEffect(() => {
     fetchAll();
@@ -211,23 +233,33 @@ export default function AdminFinance() {
         <p className="text-muted-foreground mt-1">記錄專案的收入與支出，掌握營運損益狀況</p>
       </motion.div>
 
-      <div className="flex gap-2 border-b border-border pb-0">
-        {(["overview", "expenses", "income"] as Tab[]).map((t) => (
+      <div className="flex gap-2 border-b border-border pb-0 overflow-x-auto">
+        {(["overview", "daily", "expenses", "income"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-5 py-2.5 text-sm font-medium rounded-t-xl border-b-2 transition-all ${
+            className={`px-5 py-2.5 text-sm font-medium rounded-t-xl border-b-2 transition-all whitespace-nowrap ${
               tab === t
                 ? "border-primary text-primary bg-primary/5"
                 : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
             }`}
           >
-            {t === "overview" ? "總覽" : t === "expenses" ? "支出記錄" : "收入記錄"}
+            {t === "overview" ? "總覽" : t === "daily" ? "每日訂單" : t === "expenses" ? "支出記錄" : "收入記錄"}
           </button>
         ))}
       </div>
 
       {tab === "overview" && summary && <OverviewTab summary={summary} />}
+      {tab === "daily" && (
+        <DailyOrdersTab
+          data={dailyOrders}
+          days={dailyDays}
+          onChangeDays={(d) => {
+            setDailyDays(d);
+            fetchDailyOrders(d);
+          }}
+        />
+      )}
       {tab === "expenses" && (
         <ExpensesTab
           expenses={expenses}
@@ -309,6 +341,284 @@ export default function AdminFinance() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function DailyOrdersTab({
+  data,
+  days,
+  onChangeDays,
+}: {
+  data: DailyOrder[];
+  days: number;
+  onChangeDays: (d: number) => void;
+}) {
+  const totals = React.useMemo(() => {
+    return data.reduce(
+      (acc, d) => ({
+        purchaseCount: acc.purchaseCount + d.purchaseCount,
+        purchaseAmount: acc.purchaseAmount + d.purchaseAmount,
+        orderCount: acc.orderCount + d.orderCount,
+        orderAmount: acc.orderAmount + d.orderAmount,
+        manualCount: acc.manualCount + d.manualCount,
+        manualAmount: acc.manualAmount + d.manualAmount,
+      }),
+      { purchaseCount: 0, purchaseAmount: 0, orderCount: 0, orderAmount: 0, manualCount: 0, manualAmount: 0 }
+    );
+  }, [data]);
+
+  const totalCount = totals.purchaseCount + totals.orderCount + totals.manualCount;
+  const totalAmount = totals.purchaseAmount + totals.orderAmount + totals.manualAmount;
+  const maxDayAmount = Math.max(...data.map((d) => d.purchaseAmount + d.orderAmount + d.manualAmount), 1);
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            近 {days} 天共 <span className="font-bold text-foreground">{totalCount}</span> 筆訂單，
+            總金額 <span className="font-bold text-green-600">{formatCurrency(Math.round(totalAmount))}</span>
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {[7, 14, 30, 60, 90].map((d) => (
+            <button
+              key={d}
+              onClick={() => onChangeDays(d)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                days === d
+                  ? "bg-primary text-white"
+                  : "bg-muted/50 text-muted-foreground hover:bg-muted border border-border"
+              }`}
+            >
+              {d} 天
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="p-4 rounded-xl bg-violet-50 border border-violet-200">
+          <p className="text-sm text-violet-700 mb-1">課程購買</p>
+          <p className="text-xl font-bold text-violet-700">{totals.purchaseCount} 筆</p>
+          <p className="text-sm text-violet-600 mt-1">{formatCurrency(Math.round(totals.purchaseAmount))}</p>
+        </div>
+        <div className="p-4 rounded-xl bg-blue-50 border border-blue-200">
+          <p className="text-sm text-blue-700 mb-1">積分充值</p>
+          <p className="text-xl font-bold text-blue-700">{totals.orderCount} 筆</p>
+          <p className="text-sm text-blue-600 mt-1">{formatCurrency(Math.round(totals.orderAmount))}</p>
+        </div>
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+          <p className="text-sm text-emerald-700 mb-1">手動記錄</p>
+          <p className="text-xl font-bold text-emerald-700">{totals.manualCount} 筆</p>
+          <p className="text-sm text-emerald-600 mt-1">{formatCurrency(Math.round(totals.manualAmount))}</p>
+        </div>
+      </div>
+
+      <div className="bg-card rounded-2xl border border-border/50 p-6 shadow-sm">
+        <h3 className="text-lg font-bold font-display text-foreground mb-4 flex items-center gap-2">
+          <Calendar className="w-5 h-5 text-primary" />
+          每日訂單趨勢
+        </h3>
+        <div className="space-y-1.5">
+          {data.map((d) => {
+            const dayTotal = d.purchaseCount + d.orderCount + d.manualCount;
+            const dayAmount = d.purchaseAmount + d.orderAmount + d.manualAmount;
+            const barWidth = maxDayAmount > 0 ? (dayAmount / maxDayAmount) * 100 : 0;
+            const dateObj = new Date(d.date + "T00:00:00");
+            const weekday = dateObj.toLocaleDateString("zh-TW", { weekday: "short" });
+            const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
+
+            return (
+              <div
+                key={d.date}
+                className={`flex items-center gap-3 py-2 px-3 rounded-lg transition-colors ${
+                  dayTotal > 0 ? "hover:bg-muted/30" : ""
+                } ${isWeekend ? "bg-muted/20" : ""}`}
+              >
+                <div className="w-24 sm:w-28 flex-shrink-0 text-xs">
+                  <span className={`font-medium ${isWeekend ? "text-orange-600" : "text-foreground"}`}>
+                    {d.date.slice(5)}
+                  </span>
+                  <span className={`ml-1 ${isWeekend ? "text-orange-400" : "text-muted-foreground"}`}>
+                    {weekday}
+                  </span>
+                </div>
+
+                <div className="flex-1 h-6 bg-muted/30 rounded-full overflow-hidden relative">
+                  {d.purchaseAmount > 0 && (
+                    <div
+                      className="absolute inset-y-0 left-0 bg-violet-400 rounded-l-full"
+                      style={{ width: `${(d.purchaseAmount / maxDayAmount) * 100}%` }}
+                    />
+                  )}
+                  {d.orderAmount > 0 && (
+                    <div
+                      className="absolute inset-y-0 bg-blue-400"
+                      style={{
+                        left: `${(d.purchaseAmount / maxDayAmount) * 100}%`,
+                        width: `${(d.orderAmount / maxDayAmount) * 100}%`,
+                      }}
+                    />
+                  )}
+                  {d.manualAmount > 0 && (
+                    <div
+                      className="absolute inset-y-0 bg-emerald-400 rounded-r-full"
+                      style={{
+                        left: `${((d.purchaseAmount + d.orderAmount) / maxDayAmount) * 100}%`,
+                        width: `${(d.manualAmount / maxDayAmount) * 100}%`,
+                      }}
+                    />
+                  )}
+                </div>
+
+                <div className="w-16 sm:w-20 text-right flex-shrink-0">
+                  {dayTotal > 0 ? (
+                    <span className="text-xs font-bold text-foreground">{dayTotal} 筆</span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground/40">—</span>
+                  )}
+                </div>
+                <div className="w-20 sm:w-24 text-right flex-shrink-0">
+                  {dayAmount > 0 ? (
+                    <span className="text-xs font-medium text-green-600">{formatCurrency(Math.round(dayAmount))}</span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground/40">—</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-6 mt-4 pt-4 border-t border-border/30">
+          <div className="flex items-center gap-2">
+            <div className="w-3 h-3 rounded-full bg-violet-400" />
+            <span className="text-xs text-muted-foreground">課程購買</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-3 h-3 rounded-full bg-blue-400" />
+            <span className="text-xs text-muted-foreground">積分充值</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-3 h-3 rounded-full bg-emerald-400" />
+            <span className="text-xs text-muted-foreground">手動記錄</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-card rounded-2xl border border-border/50 overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border/50 bg-muted/30">
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">日期</th>
+                <th className="text-center px-4 py-3 font-medium text-muted-foreground">課程購買</th>
+                <th className="text-center px-4 py-3 font-medium text-muted-foreground">積分充值</th>
+                <th className="text-center px-4 py-3 font-medium text-muted-foreground">手動記錄</th>
+                <th className="text-center px-4 py-3 font-medium text-muted-foreground">當日總計</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">當日金額</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((d) => {
+                const dayTotal = d.purchaseCount + d.orderCount + d.manualCount;
+                const dayAmount = d.purchaseAmount + d.orderAmount + d.manualAmount;
+                const dateObj = new Date(d.date + "T00:00:00");
+                const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
+
+                return (
+                  <tr
+                    key={d.date}
+                    className={`border-b border-border/30 transition-colors ${
+                      dayTotal > 0 ? "hover:bg-muted/20" : "opacity-40"
+                    } ${isWeekend ? "bg-orange-50/30" : ""}`}
+                  >
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className={`font-medium ${isWeekend ? "text-orange-600" : ""}`}>
+                        {d.date}
+                      </span>
+                      <span className={`ml-2 text-xs ${isWeekend ? "text-orange-400" : "text-muted-foreground"}`}>
+                        {dateObj.toLocaleDateString("zh-TW", { weekday: "short" })}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {d.purchaseCount > 0 ? (
+                        <div>
+                          <span className="font-bold text-violet-700">{d.purchaseCount} 筆</span>
+                          <br />
+                          <span className="text-xs text-violet-500">{formatCurrency(Math.round(d.purchaseAmount))}</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground/30">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {d.orderCount > 0 ? (
+                        <div>
+                          <span className="font-bold text-blue-700">{d.orderCount} 筆</span>
+                          <br />
+                          <span className="text-xs text-blue-500">{formatCurrency(Math.round(d.orderAmount))}</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground/30">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {d.manualCount > 0 ? (
+                        <div>
+                          <span className="font-bold text-emerald-700">{d.manualCount} 筆</span>
+                          <br />
+                          <span className="text-xs text-emerald-500">{formatCurrency(Math.round(d.manualAmount))}</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground/30">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {dayTotal > 0 ? (
+                        <span className="font-bold text-foreground">{dayTotal} 筆</span>
+                      ) : (
+                        <span className="text-muted-foreground/30">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {dayAmount > 0 ? (
+                        <span className="font-bold text-green-600">{formatCurrency(Math.round(dayAmount))}</span>
+                      ) : (
+                        <span className="text-muted-foreground/30">—</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="bg-muted/50 border-t-2 border-border">
+                <td className="px-4 py-3 font-bold text-foreground">合計</td>
+                <td className="px-4 py-3 text-center font-bold text-violet-700">
+                  {totals.purchaseCount} 筆
+                  <br />
+                  <span className="text-xs">{formatCurrency(Math.round(totals.purchaseAmount))}</span>
+                </td>
+                <td className="px-4 py-3 text-center font-bold text-blue-700">
+                  {totals.orderCount} 筆
+                  <br />
+                  <span className="text-xs">{formatCurrency(Math.round(totals.orderAmount))}</span>
+                </td>
+                <td className="px-4 py-3 text-center font-bold text-emerald-700">
+                  {totals.manualCount} 筆
+                  <br />
+                  <span className="text-xs">{formatCurrency(Math.round(totals.manualAmount))}</span>
+                </td>
+                <td className="px-4 py-3 text-center font-bold text-foreground">{totalCount} 筆</td>
+                <td className="px-4 py-3 text-right font-bold text-green-600">{formatCurrency(Math.round(totalAmount))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </motion.div>
   );
 }
 
