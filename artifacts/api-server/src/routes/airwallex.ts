@@ -69,6 +69,10 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
       currency: "TWD",
       merchant_order_id: `LANDING-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
       return_url: successReturnUrl,
+      payment_method_types: ["card"],
+      order: {
+        type: "digital",
+      },
       metadata: {
         type: "landing_purchase",
         customerName: name,
@@ -168,6 +172,10 @@ router.post("/airwallex/create-checkout", async (req, res) => {
       amount,
       currency: "TWD",
       merchant_order_id: orderNumber,
+      payment_method_types: ["card"],
+      order: {
+        type: "digital",
+      },
       metadata: {
         type: "credit_topup",
         userId: String(req.session.userId),
@@ -262,6 +270,10 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
       amount: plan.amount,
       currency: "TWD",
       merchant_order_id: `CONSULT-${booking.id}-${Date.now()}`,
+      payment_method_types: ["card"],
+      order: {
+        type: "digital",
+      },
       metadata: {
         type: "consultation",
         bookingId: String(booking.id),
