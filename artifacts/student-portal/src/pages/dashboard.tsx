@@ -69,7 +69,7 @@ export default function Dashboard() {
           </div>
         </div>
         {isLowCredits && (
-          <Link href="/credit-topup">
+          <Link href="/topup">
             <button className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5 text-sm whitespace-nowrap">
               <Sparkles className="w-4 h-4" />
               立即充值
