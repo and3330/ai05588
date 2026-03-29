@@ -214,11 +214,12 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         .limit(1);
 
       if (existingAgreement.length === 0) {
+        const clientIp = session.metadata?.clientIp || null;
         await db.insert(purchaseAgreementsTable).values({
           userId,
           contractVersion,
           agreedAt: new Date(),
-          ipAddress: null,
+          ipAddress: clientIp,
           stripeCheckoutSessionId: session.id,
         });
         console.log(`Purchase agreement recorded: user=${userId}, version=${contractVersion}`);
