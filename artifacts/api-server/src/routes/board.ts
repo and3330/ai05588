@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { announcementsTable, resourcesTable, usersTable, creditTransactionsTable } from "@workspace/db/schema";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, sql, and } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -19,6 +19,39 @@ router.get("/announcements", async (req: Request, res: Response) => {
     res.json(rows);
   } catch (err) {
     console.error("Get announcements error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/public/articles/:slug", async (req: Request, res: Response) => {
+  try {
+    const { slug } = req.params;
+    const [article] = await db
+      .select({
+        id: announcementsTable.id,
+        title: announcementsTable.title,
+        content: announcementsTable.content,
+        category: announcementsTable.category,
+        createdAt: announcementsTable.createdAt,
+      })
+      .from(announcementsTable)
+      .where(
+        and(
+          eq(announcementsTable.slug, slug),
+          eq(announcementsTable.published, true),
+          eq(announcementsTable.shareable, true),
+        )
+      )
+      .limit(1);
+
+    if (!article) {
+      res.status(404).json({ message: "找不到此文章" });
+      return;
+    }
+
+    res.json(article);
+  } catch (err) {
+    console.error("Get public article error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

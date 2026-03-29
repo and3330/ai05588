@@ -1,12 +1,14 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { Megaphone, BookOpen, Pin, Loader2, Calendar, ArrowLeft, ChevronRight } from "lucide-react";
+import { Megaphone, BookOpen, Pin, Loader2, Calendar, ArrowLeft, ChevronRight, Share2, Check, Copy } from "lucide-react";
 
 interface Announcement {
   id: number;
   title: string;
   content: string;
   category: string;
+  slug?: string | null;
+  shareable?: boolean;
   pinned: boolean;
   createdAt: string;
 }
@@ -55,11 +57,14 @@ function CategoryTag({ category }: { category: string }) {
   );
 }
 
+const PUBLIC_DOMAIN = "https://noncodingai.com";
+
 export default function Announcements() {
   const [announcements, setAnnouncements] = React.useState<Announcement[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [selectedId, setSelectedId] = React.useState<number | null>(null);
   const [activeTab, setActiveTab] = React.useState<TabValue>("all");
+  const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
     fetch("/api/announcements", { credentials: "include" })
@@ -86,13 +91,34 @@ export default function Announcements() {
   if (selected) {
     return (
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-        <button
-          onClick={() => setSelectedId(null)}
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors font-medium"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          返回列表
-        </button>
+        <div className="flex items-center justify-between">
+          <button
+            onClick={() => { setSelectedId(null); setCopied(false); }}
+            className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors font-medium"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            返回列表
+          </button>
+          {selected.shareable && selected.slug && (
+            <button
+              onClick={() => {
+                const url = `${PUBLIC_DOMAIN}/articles/${selected.slug}`;
+                navigator.clipboard.writeText(url).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                });
+              }}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+                copied
+                  ? "bg-green-100 text-green-700 border border-green-200"
+                  : "bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20"
+              }`}
+            >
+              {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+              {copied ? "已複製連結" : "分享文章"}
+            </button>
+          )}
+        </div>
 
         <div className={`rounded-2xl p-6 sm:p-8 border ${
           selected.pinned

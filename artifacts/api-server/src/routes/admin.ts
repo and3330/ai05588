@@ -2054,20 +2054,27 @@ router.get("/admin/announcements", requireAdmin, async (_req: Request, res: Resp
 
 router.post("/admin/announcements", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const { title, content, category, pinned, published } = req.body;
+    const { title, content, category, pinned, published, slug, shareable } = req.body;
     if (!title || !content) {
       res.status(400).json({ message: "標題與內容為必填" });
       return;
     }
-    const [row] = await db.insert(announcementsTable).values({
+    const values: Record<string, unknown> = {
       title,
       content,
       category: category || "announcement",
       pinned: pinned ?? false,
       published: published ?? true,
-    }).returning();
+      shareable: shareable ?? false,
+    };
+    if (slug) values.slug = slug.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff-]/g, "-").replace(/-+/g, "-");
+    const [row] = await db.insert(announcementsTable).values(values as any).returning();
     res.json(row);
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.constraint?.includes("slug")) {
+      res.status(409).json({ message: "此網址代碼已被使用" });
+      return;
+    }
     console.error("Admin create announcement error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
@@ -2076,13 +2083,17 @@ router.post("/admin/announcements", requireAdmin, async (req: Request, res: Resp
 router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id);
-    const { title, content, category, pinned, published } = req.body;
+    const { title, content, category, pinned, published, slug, shareable } = req.body;
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
     if (content !== undefined) updateData.content = content;
     if (category !== undefined) updateData.category = category;
     if (pinned !== undefined) updateData.pinned = pinned;
     if (published !== undefined) updateData.published = published;
+    if (shareable !== undefined) updateData.shareable = shareable;
+    if (slug !== undefined) {
+      updateData.slug = slug ? slug.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff-]/g, "-").replace(/-+/g, "-") : null;
+    }
 
     const [updated] = await db.update(announcementsTable).set(updateData).where(eq(announcementsTable.id, id)).returning();
     if (!updated) {
@@ -2090,7 +2101,11 @@ router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: R
       return;
     }
     res.json(updated);
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.constraint?.includes("slug")) {
+      res.status(409).json({ message: "此網址代碼已被使用" });
+      return;
+    }
     console.error("Admin update announcement error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }

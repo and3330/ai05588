@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Megaphone, Plus, Pencil, Trash2, Pin, PinOff, Eye, EyeOff, BookOpen } from "lucide-react";
+import { ArrowLeft, Loader2, Megaphone, Plus, Pencil, Trash2, Pin, PinOff, Eye, EyeOff, BookOpen, Share2, Link2, Copy, Check } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 
 const CATEGORIES = [
@@ -11,11 +11,15 @@ const CATEGORIES = [
 
 type CategoryValue = typeof CATEGORIES[number]["value"];
 
+const PUBLIC_DOMAIN = "https://noncodingai.com";
+
 interface Announcement {
   id: number;
   title: string;
   content: string;
   category: CategoryValue;
+  slug?: string | null;
+  shareable?: boolean;
   pinned: boolean;
   published: boolean;
   createdAt: string;
@@ -42,7 +46,10 @@ export default function AdminAnnouncements() {
   const [formCategory, setFormCategory] = React.useState<CategoryValue>("announcement");
   const [formPinned, setFormPinned] = React.useState(false);
   const [formPublished, setFormPublished] = React.useState(true);
+  const [formSlug, setFormSlug] = React.useState("");
+  const [formShareable, setFormShareable] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [copiedSlug, setCopiedSlug] = React.useState<string | null>(null);
 
   const fetchData = async () => {
     try {
@@ -66,6 +73,8 @@ export default function AdminAnnouncements() {
     setFormCategory("announcement");
     setFormPinned(false);
     setFormPublished(true);
+    setFormSlug("");
+    setFormShareable(false);
   };
 
   const startEdit = (a: Announcement) => {
@@ -75,6 +84,8 @@ export default function AdminAnnouncements() {
     setFormCategory(a.category || "announcement");
     setFormPinned(a.pinned);
     setFormPublished(a.published);
+    setFormSlug(a.slug || "");
+    setFormShareable(a.shareable ?? false);
     setShowForm(true);
   };
 
@@ -84,12 +95,17 @@ export default function AdminAnnouncements() {
     try {
       const url = editingId ? `/api/admin/announcements/${editingId}` : "/api/admin/announcements";
       const method = editingId ? "PUT" : "POST";
-      await fetch(url, {
+      const res = await fetch(url, {
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: formTitle, content: formContent, category: formCategory, pinned: formPinned, published: formPublished }),
+        body: JSON.stringify({ title: formTitle, content: formContent, category: formCategory, pinned: formPinned, published: formPublished, slug: formSlug || null, shareable: formShareable }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.message || "儲存失敗，請稍後再試");
+        return;
+      }
       resetForm();
       fetchData();
     } catch (e) {
@@ -207,6 +223,29 @@ export default function AdminAnnouncements() {
               placeholder="公告內容..."
             />
           </div>
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1">
+              <span className="flex items-center gap-1.5">
+                <Link2 className="w-3.5 h-3.5" />
+                分享網址代碼（slug）
+              </span>
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={formSlug}
+                onChange={(e) => setFormSlug(e.target.value.toLowerCase().replace(/\s+/g, "-"))}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-border bg-background text-foreground font-mono text-sm"
+                placeholder="例如：ai-automation-guide"
+              />
+              {formSlug && (
+                <span className="text-xs text-muted-foreground self-center whitespace-nowrap">
+                  {PUBLIC_DOMAIN}/articles/{formSlug}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">設定後可產生公開分享連結（僅限英文、數字、連字號）</p>
+          </div>
           <div className="flex items-center gap-6">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={formPinned} onChange={(e) => setFormPinned(e.target.checked)} className="rounded" />
@@ -215,6 +254,11 @@ export default function AdminAnnouncements() {
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={formPublished} onChange={(e) => setFormPublished(e.target.checked)} className="rounded" />
               發布
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={formShareable} onChange={(e) => setFormShareable(e.target.checked)} className="rounded" disabled={!formSlug} />
+              <Share2 className="w-3.5 h-3.5" />
+              允許公開分享
             </label>
           </div>
           <div className="flex gap-3">
@@ -249,6 +293,12 @@ export default function AdminAnnouncements() {
                       未發布
                     </span>
                   )}
+                  {a.shareable && a.slug && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-medium">
+                      <Share2 className="w-3 h-3" />
+                      可分享
+                    </span>
+                  )}
                   <h3 className="text-base font-bold text-foreground">{a.title}</h3>
                 </div>
                 <p className="text-sm text-muted-foreground mt-1 line-clamp-2 whitespace-pre-wrap">{a.content}</p>
@@ -257,6 +307,19 @@ export default function AdminAnnouncements() {
                 </p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                {a.shareable && a.slug && (
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(`${PUBLIC_DOMAIN}/articles/${a.slug}`);
+                      setCopiedSlug(a.slug!);
+                      setTimeout(() => setCopiedSlug(null), 2000);
+                    }}
+                    className="p-2 rounded-lg hover:bg-muted transition-colors"
+                    title="複製分享連結"
+                  >
+                    {copiedSlug === a.slug ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4 text-primary" />}
+                  </button>
+                )}
                 <button onClick={() => togglePin(a)} className="p-2 rounded-lg hover:bg-muted transition-colors" title={a.pinned ? "取消置頂" : "置頂"}>
                   {a.pinned ? <PinOff className="w-4 h-4 text-amber-600" /> : <Pin className="w-4 h-4 text-muted-foreground" />}
                 </button>
