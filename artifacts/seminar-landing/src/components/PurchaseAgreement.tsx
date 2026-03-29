@@ -9,7 +9,7 @@ export function PurchaseAgreementContent() {
       </div>
 
       <div className="space-y-1.5">
-        <p>甲方：<span className="font-semibold text-foreground">KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司</span>（以下稱甲方）</p>
+        <p>甲方：<span className="font-semibold text-foreground">KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司（香港）</span>（以下稱甲方）</p>
         <p className="text-xs ml-10">台灣地區由<span className="font-semibold text-foreground">育邦文化教育科技股份有限公司</span>代理營運</p>
         <p>乙方：<span className="font-semibold text-foreground">學員</span>（以下稱乙方）</p>
       </div>
@@ -115,7 +115,7 @@ export function PurchaseAgreementContent() {
       </section>
 
       <div className="pt-4 border-t border-border text-xs text-muted-foreground/70 text-center">
-        <p>KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司 © {new Date().getFullYear()}</p>
+        <p>KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司（香港）© {new Date().getFullYear()}</p>
         <p>台灣地區代理：育邦文化教育科技股份有限公司</p>
       </div>
     </div>
