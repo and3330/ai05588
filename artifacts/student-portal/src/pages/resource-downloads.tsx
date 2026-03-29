@@ -17,6 +17,7 @@ import {
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
+import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
 type FilterType = "all" | "free" | "paid";
 
@@ -164,6 +165,7 @@ export default function ResourceDownloads() {
       <motion.div variants={itemVariants}>
         <h1 className="text-3xl font-display font-bold text-foreground">資源下載區</h1>
         <p className="text-muted-foreground mt-2 text-lg">模板、檔案和工具，幫你快速上手</p>
+        <OptionalServiceNotice />
         {user && (
           <div className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 bg-primary/5 rounded-full text-sm text-primary font-medium">
             <Coins className="w-4 h-4" />

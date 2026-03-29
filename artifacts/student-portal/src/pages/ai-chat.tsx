@@ -2,6 +2,7 @@ import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Send, Bot, User, Loader2, ArrowLeft, Plus, MessageSquare, Trash2, Sparkles } from "lucide-react";
 import { Link } from "wouter";
+import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 import {
   useListOpenaiConversations,
   useCreateOpenaiConversation,
@@ -279,6 +280,7 @@ export default function AiChat() {
           </button>
         </div>
       </div>
+      <OptionalServiceNotice />
 
       <AnimatePresence>
         {showSidebar && (

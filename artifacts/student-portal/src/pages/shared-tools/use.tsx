@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Users,
 } from "lucide-react";
+import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
 interface SharedToolDetail {
   id: number;
@@ -171,6 +172,7 @@ export default function SharedToolUse() {
         <span className="flex items-center gap-1"><Users className="w-4 h-4" />{tool.usageCount} 次使用</span>
         <span className="flex items-center gap-1"><Coins className="w-4 h-4 text-amber-500" />{tool.pricePerUse} 點/次</span>
       </div>
+      <OptionalServiceNotice />
 
       <motion.div
         initial={{ opacity: 0, y: 10 }}

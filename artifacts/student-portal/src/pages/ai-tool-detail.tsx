@@ -6,6 +6,7 @@ import { useGetAiToolHistoryByTool, getGetAiToolHistoryByToolQueryKey, getGetMeQ
 import { useQueryClient } from "@tanstack/react-query";
 import { getToolById, type AiToolDef } from "@/lib/ai-tools-config";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
+import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
 export default function AiToolDetail() {
   const params = useParams<{ toolId: string }>();
@@ -185,6 +186,7 @@ export default function AiToolDetail() {
             {tool.name}
           </h1>
           <p className="text-lg text-muted-foreground max-w-3xl">{tool.description}</p>
+          <div className="mt-3"><OptionalServiceNotice /></div>
         </div>
       </motion.div>
 

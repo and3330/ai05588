@@ -5,6 +5,7 @@ import { useSearch } from "wouter";
 import { motion } from "framer-motion";
 import { Coins, Sparkles, Check, Loader2, AlertCircle, CreditCard } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
+import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
 const PRESET_AMOUNTS = [50, 100, 300, 500];
 
@@ -151,6 +152,7 @@ export default function CreditTopup() {
       <div>
         <h1 className="text-3xl font-display font-bold text-foreground">積分充值</h1>
         <p className="mt-2 text-muted-foreground">充值積分以使用 AI 工具與進階功能。</p>
+        <OptionalServiceNotice />
       </div>
 
       <div className="bg-card rounded-[2rem] p-8 shadow-lg shadow-black/[0.03] border border-border/50">
