@@ -510,6 +510,18 @@ router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
           .where(eq(usersTable.id, purchase.userId))
           .limit(1);
 
+        const baseUrl = getBaseUrl();
+        const loginUrl = `${baseUrl}/student-portal/login`;
+
+        if (user) {
+          sendWelcomeEmail({
+            to: user.email,
+            name: user.name,
+            loginUrl,
+            userSetPassword: true,
+          }).catch((err) => console.error("Welcome email error (admin confirmation):", err));
+        }
+
         const [agreement] = await db
           .select({
             contractVersion: purchaseAgreementsTable.contractVersion,
@@ -526,7 +538,6 @@ router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
           const formattedAmount = cur === "TWD"
             ? `NT$ ${(amountVal / 100).toLocaleString()}`
             : `${cur} ${(amountVal / 100).toFixed(2)}`;
-          const baseUrl = getBaseUrl();
 
           sendAgreementConfirmationEmail({
             to: user.email,
@@ -535,11 +546,11 @@ router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
             agreedAt: new Date(agreement.agreedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }),
             productName: "AI一人公司｜打造你的自動賺錢系統",
             amount: formattedAmount,
-            loginUrl: `${baseUrl}/student-portal/login`,
+            loginUrl,
           }).catch((err) => console.error("Agreement confirmation email error (admin):", err));
         }
       } catch (err) {
-        console.error("Error sending agreement email after admin confirmation:", err);
+        console.error("Error sending emails after admin confirmation:", err);
       }
     }
 
