@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ArrowRight, Crown, Zap, Gift, Loader2, Eye, EyeOff, CreditCard, Banknote, X, ShieldCheck } from "lucide-react";
+import { Check, ArrowRight, Crown, Zap, Gift, Loader2, Eye, EyeOff, CreditCard, Banknote, X, ShieldCheck, ScrollText, FileText } from "lucide-react";
+import { PurchaseAgreementContent, CONTRACT_VERSION } from "./PurchaseAgreement";
 
 import { useState } from "react";
 
@@ -99,6 +100,8 @@ function DirectPurchaseCard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showContractModal, setShowContractModal] = useState(false);
+  const [agreedToContract, setAgreedToContract] = useState(false);
 
   const apiBase = "/api";
 
@@ -113,6 +116,11 @@ function DirectPurchaseCard() {
 
     if (password.length < 6) {
       setError("密碼至少需要 6 個字元");
+      return;
+    }
+
+    if (!agreedToContract) {
+      setError("請先閱讀並同意購課合約書");
       return;
     }
 
@@ -141,7 +149,7 @@ function DirectPurchaseCard() {
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "direct" }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), password, plan: "direct", contractVersion: CONTRACT_VERSION }),
       });
 
       const data = await res.json();
@@ -249,12 +257,40 @@ function DirectPurchaseCard() {
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowContractModal(true)}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-primary/30 text-primary hover:bg-primary/5 transition-colors text-sm font-medium"
+          >
+            <ScrollText className="w-4 h-4" />
+            查看購課合約書
+          </button>
+          <label className="flex items-start gap-2.5 cursor-pointer select-none group/check">
+            <input
+              type="checkbox"
+              checked={agreedToContract}
+              onChange={(e) => setAgreedToContract(e.target.checked)}
+              className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer accent-primary"
+            />
+            <span className="text-xs text-muted-foreground group-hover/check:text-foreground transition-colors leading-relaxed">
+              我已閱讀並同意{" "}
+              <button
+                type="button"
+                onClick={(e) => { e.preventDefault(); setShowContractModal(true); }}
+                className="text-primary underline underline-offset-2 hover:text-primary/80"
+              >
+                購課合約書
+              </button>
+            </span>
+          </label>
+        </div>
         {error && (
           <p className="text-red-500 text-sm text-center">{error}</p>
         )}
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !agreedToContract}
           className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
         >
           {loading ? (
@@ -336,6 +372,64 @@ function DirectPurchaseCard() {
                 <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
                 所有付款資訊皆受安全加密保護
               </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showContractModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            onClick={() => setShowContractModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
+              className="bg-card rounded-2xl border border-border shadow-2xl max-w-lg w-full relative max-h-[85vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-6 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-primary" />
+                  <h3 className="text-lg font-bold text-foreground">購課合約書</h3>
+                </div>
+                <button
+                  onClick={() => setShowContractModal(false)}
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto p-6 flex-1">
+                <PurchaseAgreementContent />
+              </div>
+
+              <div className="p-6 border-t border-border space-y-3">
+                <label className="flex items-start gap-2.5 cursor-pointer select-none group/check">
+                  <input
+                    type="checkbox"
+                    checked={agreedToContract}
+                    onChange={(e) => setAgreedToContract(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer accent-primary"
+                  />
+                  <span className="text-sm text-muted-foreground group-hover/check:text-foreground transition-colors">
+                    我已閱讀並同意上述購課合約書
+                  </span>
+                </label>
+                <button
+                  onClick={() => setShowContractModal(false)}
+                  className="w-full px-4 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-primary to-accent text-white hover:opacity-90 transition-opacity"
+                >
+                  確認
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}
