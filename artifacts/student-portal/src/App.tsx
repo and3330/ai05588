@@ -39,6 +39,8 @@ import CreditHistory from "./pages/credit-history";
 import ReferralPage from "./pages/referral";
 import CheckoutSuccess from "./pages/checkout-success";
 import CheckoutCancel from "./pages/checkout-cancel";
+import ForgotPassword from "./pages/forgot-password";
+import ResetPassword from "./pages/reset-password";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
 import { AlertCircle } from "lucide-react";
 
@@ -83,6 +85,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/login" component={Login} />
+      <Route path="/forgot-password" component={ForgotPassword} />
+      <Route path="/reset-password" component={ResetPassword} />
       <Route path="/register">
         <Redirect to="/login" />
       </Route>

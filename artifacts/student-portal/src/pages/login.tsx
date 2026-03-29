@@ -112,6 +112,15 @@ export default function Login() {
               >
                 登入系統
               </BeautifulButton>
+
+              <div className="text-right">
+                <a
+                  href="/student-portal/forgot-password"
+                  className="text-sm text-primary hover:text-secondary transition-colors underline underline-offset-4 decoration-1"
+                >
+                  忘記密碼？
+                </a>
+              </div>
             </form>
 
             <div className="mt-8 p-4 rounded-xl bg-primary/5 border border-primary/10 text-center">

@@ -57,7 +57,7 @@ Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` 
 - Entry: `src/index.ts` — reads `PORT`, starts Express
 - App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, session middleware (connect-pg-simple), routes at `/api`
 - Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /healthz`; `src/routes/auth.ts` exposes auth endpoints
-- Auth: bcryptjs for password hashing, express-session for session management
+- Auth: bcryptjs for password hashing, express-session for session management, password reset via email (SHA-256 hashed tokens, 1hr expiry)
 - Assignment routes: `src/routes/assignments.ts` — CRUD for student assignments per lesson
 - AI routes: `src/routes/ark-images.ts` (ARK image generation), `src/routes/ark-videos.ts` (ARK video generation), `src/routes/credits.ts` (credits balance/transactions), `src/routes/generations.ts` (generation history)
 - AI tool generators: `src/routes/ai-tools.ts` — SSE streaming generate + history endpoints for 12 course-specific tools
@@ -77,7 +77,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
 - `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/users.ts` — users table (id, name, email, passwordHash, role, credits, createdAt)
+- `src/schema/users.ts` — users table (id, name, email, passwordHash, role, credits, isActive, resetToken, resetTokenExpiresAt, createdAt)
 - `src/schema/lessons.ts` — lessons table (slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl, googleSlidesUrl) + lesson_contents table (lessonId, type[subtitle|keypoint|image], orderIndex, title, body, icon) + lesson_slides table (lessonId, orderIndex, imageUrl, caption)
 - `src/schema/assignments.ts` — assignments table (userId, lessonId, currentWork, targetAudience, painPoint, monetization, aiSkillScore, systemScore, passiveIncomeScore, status[draft|submitted], submittedAt, updatedAt)
 - `src/schema/credit-transactions.ts` — credit_transactions table (id, userId, amount, type, description, createdAt)

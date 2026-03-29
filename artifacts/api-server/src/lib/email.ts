@@ -574,3 +574,57 @@ export async function sendRegistrationThankYouEmail(options: {
   }
   return result;
 }
+
+export async function sendPasswordResetEmail(options: {
+  to: string;
+  name: string;
+  resetUrl: string;
+}): Promise<boolean> {
+  const htmlBody = `
+        <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 1.8;">
+
+          <div style="text-align: center; margin-bottom: 32px;">
+            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
+            <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">密碼重設通知</p>
+          </div>
+
+          <p style="font-size: 16px;">嗨 ${options.name}，</p>
+
+          <p>我們收到了您的密碼重設請求。請點擊下方按鈕設定新密碼：</p>
+
+          <div style="text-align: center; margin: 32px 0;">
+            <a href="${options.resetUrl}" style="display: inline-block; background: #7c3aed; color: white; padding: 14px 40px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px;">重設密碼</a>
+          </div>
+
+          <p style="color: #6b7280; font-size: 13px;">如果按鈕無法點擊，請複製以下連結到瀏覽器：</p>
+          <p style="word-break: break-all; font-size: 13px;">
+            <a href="${options.resetUrl}" style="color: #7c3aed;">${options.resetUrl}</a>
+          </p>
+
+          <div style="background: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 16px; margin: 24px 0;">
+            <p style="margin: 0; font-size: 14px; color: #92400e;">
+              此連結將於 <strong>1 小時</strong>後失效。如果您沒有請求重設密碼，請忽略此信件。
+            </p>
+          </div>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <p style="color: #9ca3af; font-size: 13px;">
+            此信件由 Nocoding AI 大學系統自動發送。<br/>
+            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a>
+          </p>
+
+        </div>
+  `;
+
+  const result = await sendEmail({
+    to: options.to,
+    subject: "Nocoding AI 大學 — 密碼重設",
+    html: htmlBody,
+  });
+
+  if (result) {
+    console.log("Password reset email sent to:", options.to);
+  }
+  return result;
+}

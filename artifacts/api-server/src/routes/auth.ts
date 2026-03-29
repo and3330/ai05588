@@ -1,9 +1,12 @@
 import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import { generateUniqueReferralCode, processReferralReward } from "./referral";
+import { sendPasswordResetEmail } from "../lib/email";
+import { getBaseUrl } from "../lib/base-url";
 import {
   RegisterBody,
   LoginBody,
@@ -221,6 +224,92 @@ router.post("/auth/change-password", async (req, res) => {
     res.json({ message: "密碼已更新成功" });
   } catch (err) {
     console.error("Change password error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/auth/forgot-password", async (req, res) => {
+  try {
+    const { email } = req.body as { email?: string };
+    if (!email) {
+      res.status(400).json({ message: "請填寫 Email" });
+      return;
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const [user] = await db
+      .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.email, normalizedEmail))
+      .limit(1);
+
+    if (user) {
+      const token = crypto.randomBytes(32).toString("hex");
+      const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+      await db
+        .update(usersTable)
+        .set({ resetToken: tokenHash, resetTokenExpiresAt: expiresAt })
+        .where(eq(usersTable.id, user.id));
+
+      const baseUrl = getBaseUrl();
+      const resetUrl = `${baseUrl}/student-portal/reset-password?token=${token}`;
+
+      sendPasswordResetEmail({
+        to: user.email,
+        name: user.name,
+        resetUrl,
+      }).catch((err) => console.error("Password reset email error:", err));
+    }
+
+    res.json({ message: "如果此 Email 已註冊，重設密碼連結已發送至您的信箱。" });
+  } catch (err) {
+    console.error("Forgot password error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/auth/reset-password", async (req, res) => {
+  try {
+    const { token, newPassword } = req.body as { token?: string; newPassword?: string };
+
+    if (!token || !newPassword) {
+      res.status(400).json({ message: "缺少必要參數" });
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      res.status(400).json({ message: "新密碼至少需要 6 個字元" });
+      return;
+    }
+
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const [user] = await db
+      .select({ id: usersTable.id, resetTokenExpiresAt: usersTable.resetTokenExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.resetToken, tokenHash))
+      .limit(1);
+
+    if (!user) {
+      res.status(400).json({ message: "重設連結無效或已過期，請重新申請。" });
+      return;
+    }
+
+    if (!user.resetTokenExpiresAt || new Date() > user.resetTokenExpiresAt) {
+      res.status(400).json({ message: "重設連結已過期，請重新申請。" });
+      return;
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    await db
+      .update(usersTable)
+      .set({ passwordHash: newHash, resetToken: null, resetTokenExpiresAt: null })
+      .where(eq(usersTable.id, user.id));
+
+    res.json({ message: "密碼已成功重設，請使用新密碼登入。" });
+  } catch (err) {
+    console.error("Reset password error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

@@ -5,7 +5,7 @@ import { eq, and, asc, desc, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
-import { sendWelcomeEmail, sendAgreementConfirmationEmail } from "../lib/email";
+import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 
@@ -1065,6 +1065,50 @@ router.put("/admin/users/:id/active", requireAdmin, async (req: Request, res: Re
     res.json(updated);
   } catch (err) {
     console.error("Admin toggle user active error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/users/:id/send-reset-link", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const [user] = await db
+      .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (!user) {
+      res.status(404).json({ message: "使用者不存在" });
+      return;
+    }
+
+    const token = crypto.randomBytes(32).toString("hex");
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+    await db
+      .update(usersTable)
+      .set({ resetToken: tokenHash, resetTokenExpiresAt: expiresAt })
+      .where(eq(usersTable.id, user.id));
+
+    const baseUrl = getBaseUrl();
+    const resetUrl = `${baseUrl}/student-portal/reset-password?token=${token}`;
+
+    const sent = await sendPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      resetUrl,
+    });
+
+    if (!sent) {
+      res.status(500).json({ message: "郵件發送失敗，請稍後再試。" });
+      return;
+    }
+
+    res.json({ message: `已發送密碼重設連結至 ${user.email}` });
+  } catch (err) {
+    console.error("Admin send reset link error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

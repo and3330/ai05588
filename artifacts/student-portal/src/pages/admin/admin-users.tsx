@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound } from "lucide-react";
 
 interface User {
   id: number;
@@ -380,6 +380,7 @@ export default function AdminUsers() {
   const [togglingId, setTogglingId] = React.useState<number | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [batchLoading, setBatchLoading] = React.useState(false);
+  const [resetLinkSendingId, setResetLinkSendingId] = React.useState<number | null>(null);
 
   const isAdmin = currentUser?.role === "admin";
 
@@ -491,6 +492,27 @@ export default function AdminUsers() {
       alert("網路錯誤");
     } finally {
       setBatchLoading(false);
+    }
+  };
+
+  const sendResetLink = async (user: User) => {
+    if (!confirm(`確定要發送密碼重設連結給「${user.name}」(${user.email}) 嗎？`)) return;
+    setResetLinkSendingId(user.id);
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}/send-reset-link`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "發送失敗");
+      } else {
+        alert(data.message || "已發送重設連結");
+      }
+    } catch {
+      alert("網路錯誤");
+    } finally {
+      setResetLinkSendingId(null);
     }
   };
 
@@ -697,6 +719,18 @@ export default function AdminUsers() {
                           <Coins className="w-3.5 h-3.5" />
                           積分
                         </button>
+                        <button
+                          onClick={() => sendResetLink(u)}
+                          disabled={resetLinkSendingId === u.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors disabled:opacity-50"
+                        >
+                          {resetLinkSendingId === u.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <KeyRound className="w-3.5 h-3.5" />
+                          )}
+                          重設密碼
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -765,6 +799,14 @@ export default function AdminUsers() {
                   >
                     <Coins className="w-3.5 h-3.5" />
                     積分
+                  </button>
+                  <button
+                    onClick={() => sendResetLink(u)}
+                    disabled={resetLinkSendingId === u.id}
+                    className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition-colors disabled:opacity-50"
+                  >
+                    {resetLinkSendingId === u.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
+                    重設密碼
                   </button>
                 </div>
               </div>
