@@ -125,6 +125,11 @@ router.post("/auth/login", async (req, res) => {
       return;
     }
 
+    if (!user.isActive && user.role !== "admin") {
+      res.status(403).json({ message: "您的帳號尚未啟用，請等待付款完成或聯繫客服。" });
+      return;
+    }
+
     req.session.regenerate((regenErr) => {
       if (regenErr) {
         console.error("Session regenerate error:", regenErr);

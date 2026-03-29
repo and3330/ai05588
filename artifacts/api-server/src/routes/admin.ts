@@ -485,7 +485,7 @@ router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
         if (!existingTx) {
           await tx
             .update(usersTable)
-            .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}` })
+            .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`, isActive: true })
             .where(eq(usersTable.id, purchase.userId));
           await tx.insert(creditTransactionsTable).values({
             userId: purchase.userId,
@@ -931,6 +931,7 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
         credits: PURCHASE_BONUS_CREDITS,
         referralCode: newRefCode,
         referredBy: referrerId,
+        isActive: true,
       })
       .returning({ id: usersTable.id });
 

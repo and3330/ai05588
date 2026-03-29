@@ -119,7 +119,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       const PURCHASE_BONUS_CREDITS = 500;
       await db
         .update(usersTable)
-        .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}` })
+        .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`, isActive: true })
         .where(eq(usersTable.id, userId));
       await db.insert(creditTransactionsTable).values({
         userId,
@@ -128,7 +128,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         description: "購買課程贈送 500 點積分",
       });
       isNewUser = true;
-      console.log(`Pre-order user activated: ${userId}, awarded ${PURCHASE_BONUS_CREDITS} credits`);
+      console.log(`Pre-order user activated: ${userId}, awarded ${PURCHASE_BONUS_CREDITS} credits, isActive=true`);
 
       const metaRefCode = session.metadata?.referralCode;
       if (metaRefCode) {
@@ -187,6 +187,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         credits: PURCHASE_BONUS_CREDITS,
         referralCode: newReferralCode,
         referredBy: referrerId,
+        isActive: true,
       })
       .returning();
 
