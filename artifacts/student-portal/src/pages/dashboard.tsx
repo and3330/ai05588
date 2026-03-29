@@ -77,7 +77,7 @@ export default function Dashboard() {
           </Link>
         )}
         {!isLowCredits && (
-          <Link href="/credit-topup">
+          <Link href="/topup">
             <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border hover:border-primary/30 text-foreground font-medium transition-all hover:-translate-y-0.5 text-sm whitespace-nowrap">
               <Coins className="w-4 h-4" />
               充值積分
