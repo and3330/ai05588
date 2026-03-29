@@ -378,6 +378,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         customerEmail: email,
         plan: isSeminarPlan ? "seminar" : "direct",
         amount: String(amount),
+        passwordHash,
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
         ...(contractVersion ? { contractVersion } : {}),
         clientIp: (req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim()) || req.ip || "",

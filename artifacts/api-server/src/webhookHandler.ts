@@ -151,13 +151,14 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       console.log(`Existing user found for landing purchase: ${userId}`);
     }
   } else {
-    const storedHash = pendingPasswordHashes.get(session.id);
+    const storedHash = pendingPasswordHashes.get(session.id) || session.metadata?.passwordHash;
     let passwordHash: string;
 
     if (storedHash) {
       passwordHash = storedHash;
       pendingPasswordHashes.delete(session.id);
     } else {
+      console.warn(`No password hash found for session ${session.id} — generating temp password`);
       tempPassword = generateRandomPassword();
       passwordHash = await bcrypt.hash(tempPassword, 10);
     }
