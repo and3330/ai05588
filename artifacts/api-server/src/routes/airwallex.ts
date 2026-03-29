@@ -61,18 +61,11 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     const baseUrl = getBaseUrl();
     const requestId = crypto.randomUUID();
 
-    const successReturnUrl = `${baseUrl}/checkout/success?airwallex=1`;
-
     const paymentIntent = (await airwallexRequest("POST", "/api/v1/pa/payment_intents/create", {
       request_id: requestId,
       amount,
       currency: "TWD",
       merchant_order_id: `LANDING-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
-      return_url: successReturnUrl,
-      payment_method_types: ["card"],
-      order: {
-        type: "digital",
-      },
       metadata: {
         type: "landing_purchase",
         customerName: name,
@@ -119,7 +112,8 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     }
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successReturnUrl=${encodeURIComponent(`${baseUrl}/checkout/success?airwallex=1&intent_id=${paymentIntent.id}`)}`;
+    const successUrl = `${baseUrl}/checkout/success?airwallex=1`;
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successUrl=${encodeURIComponent(successUrl)}`;
 
     res.json({ url: hppUrl });
   } catch (err) {
@@ -172,10 +166,6 @@ router.post("/airwallex/create-checkout", async (req, res) => {
       amount,
       currency: "TWD",
       merchant_order_id: orderNumber,
-      payment_method_types: ["card"],
-      order: {
-        type: "digital",
-      },
       metadata: {
         type: "credit_topup",
         userId: String(req.session.userId),
@@ -183,7 +173,6 @@ router.post("/airwallex/create-checkout", async (req, res) => {
         orderId: String(order.id),
         orderNumber,
       },
-      return_url: `${studentPortalBase}/topup?payment=success&order=${orderNumber}`,
     })) as { id: string; client_secret: string };
 
     await db
@@ -192,7 +181,8 @@ router.post("/airwallex/create-checkout", async (req, res) => {
       .where(eq(ordersTable.id, order.id));
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successReturnUrl=${encodeURIComponent(`${studentPortalBase}/topup?payment=success&order=${orderNumber}`)}`;
+    const successUrl = `${studentPortalBase}/topup?payment=success&order=${orderNumber}`;
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successUrl=${encodeURIComponent(successUrl)}`;
 
     res.json({ url: hppUrl, orderNumber });
   } catch (err) {
@@ -270,17 +260,12 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
       amount: plan.amount,
       currency: "TWD",
       merchant_order_id: `CONSULT-${booking.id}-${Date.now()}`,
-      payment_method_types: ["card"],
-      order: {
-        type: "digital",
-      },
       metadata: {
         type: "consultation",
         bookingId: String(booking.id),
         userId: String(req.session.userId),
         planType,
       },
-      return_url: `${studentPortalBase}/consultation?payment=success`,
     })) as { id: string; client_secret: string };
 
     await db
@@ -289,7 +274,8 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
       .where(eq(consultationBookingsTable.id, booking.id));
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successReturnUrl=${encodeURIComponent(`${studentPortalBase}/consultation?payment=success`)}`;
+    const successUrl = `${studentPortalBase}/consultation?payment=success`;
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successUrl=${encodeURIComponent(successUrl)}`;
 
     res.json({ url: hppUrl });
   } catch (err) {

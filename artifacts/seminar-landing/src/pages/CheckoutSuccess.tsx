@@ -24,7 +24,7 @@ export default function CheckoutSuccess() {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("session_id");
     const isAirwallex = params.get("airwallex") === "1";
-    const intentId = params.get("intent_id");
+    const intentId = params.get("intent_id") || params.get("id");
 
     if (isAirwallex && intentId) {
       let retries = 0;
