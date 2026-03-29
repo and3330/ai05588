@@ -88,6 +88,7 @@ router.post("/stripe/create-checkout", async (req, res) => {
         amount,
         status: "pending",
         paymentMethod: "stripe",
+        paymentGateway: "stripe",
       })
       .returning();
 
@@ -173,6 +174,13 @@ router.get("/stripe/verify-payment", async (req, res) => {
       } catch (err) {
         console.error("Stripe session lookup error:", err);
       }
+    }
+
+    if (order.status === "paid") {
+      const creditsMatch = order.productName.match(/(\d+)\s*點/);
+      const credits = creditsMatch ? parseInt(creditsMatch[1], 10) : undefined;
+      res.json({ status: "paid", credits });
+      return;
     }
 
     res.json({ status: order.status });
@@ -271,6 +279,7 @@ router.post("/stripe/pre-order", async (req, res) => {
         amount: amount * 100,
         currency: "twd",
         status: "pending",
+        paymentGateway: "stripe",
       })
       .returning();
 
@@ -687,6 +696,7 @@ router.post("/stripe/consultation-checkout", async (req, res) => {
         amount: plan.amount,
         currency: "TWD",
         status: "pending",
+        paymentGateway: "stripe",
       })
       .returning();
 

@@ -1,0 +1,287 @@
+import { Router, type IRouter } from "express";
+import { db } from "@workspace/db";
+import { usersTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable, creditTransactionsTable } from "@workspace/db/schema";
+import { eq, and, sql } from "drizzle-orm";
+import { airwallexRequest, getAirwallexBaseUrl, isAirwallexConfigured } from "../airwallexClient";
+import { getBaseUrl } from "../lib/base-url";
+import { lookupReferralByEmail } from "./referral";
+import { pendingPasswordHashes, pendingReferralCodes } from "./stripe";
+import crypto from "crypto";
+
+const router: IRouter = Router();
+
+const COURSE_PRODUCT_NAME = "AI一人公司｜打造你的自動賺錢系統";
+const CREDITS_PER_NTD = 1;
+const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
+
+router.get("/airwallex/status", (_req, res) => {
+  res.json({ available: isAirwallexConfigured() });
+});
+
+router.post("/airwallex/landing-checkout", async (req, res) => {
+  if (!isAirwallexConfigured()) {
+    res.status(503).json({ message: "Airwallex 目前未啟用" });
+    return;
+  }
+
+  const { email, name, plan, password, referralCode, contractVersion, preOrderId } = req.body as {
+    email?: string; name?: string; plan?: string; password?: string;
+    referralCode?: string; contractVersion?: string; preOrderId?: number;
+  };
+
+  if (!email || !name) {
+    res.status(400).json({ message: "請填寫姓名和 Email" });
+    return;
+  }
+
+  if (!contractVersion || !VALID_CONTRACT_VERSIONS.includes(contractVersion)) {
+    res.status(400).json({ message: "請先閱讀並同意購課合約書" });
+    return;
+  }
+
+  if (!password || password.length < 6) {
+    res.status(400).json({ message: "密碼至少需要 6 個字元" });
+    return;
+  }
+
+  const isSeminarPlan = plan === "seminar";
+  const amount = isSeminarPlan ? 5980 : 6980;
+
+  const bcrypt = await import("bcryptjs");
+  const passwordHash = await bcrypt.hash(password, 10);
+  const clientIp = req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim() || req.ip || "";
+
+  try {
+    let finalReferralCode = referralCode?.toUpperCase().trim() || "";
+    if (!finalReferralCode && email) {
+      const tracked = await lookupReferralByEmail(email);
+      if (tracked) finalReferralCode = tracked;
+    }
+
+    const baseUrl = getBaseUrl();
+    const requestId = crypto.randomUUID();
+
+    const paymentIntent = (await airwallexRequest("POST", "/api/v1/pa/payment_intents/create", {
+      request_id: requestId,
+      amount,
+      currency: "TWD",
+      merchant_order_id: `LANDING-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
+      metadata: {
+        type: "landing_purchase",
+        customerName: name,
+        customerEmail: email,
+        plan: isSeminarPlan ? "seminar" : "direct",
+        passwordHash,
+        ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
+        ...(contractVersion ? { contractVersion } : {}),
+        clientIp,
+        ...(preOrderId ? { preOrderId: String(preOrderId) } : {}),
+      },
+      return_url: `${baseUrl}/checkout/success?airwallex=1&intent_id={id}`,
+    })) as { id: string; client_secret: string };
+
+    if (preOrderId) {
+      const [existingUser] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.email, email))
+        .limit(1);
+
+      if (existingUser) {
+        await db
+          .update(purchasesTable)
+          .set({
+            airwallexPaymentIntentId: paymentIntent.id,
+            paymentGateway: "airwallex",
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(purchasesTable.id, preOrderId),
+              eq(purchasesTable.userId, existingUser.id),
+              eq(purchasesTable.status, "pending"),
+            ),
+          );
+      }
+    }
+
+    pendingPasswordHashes.set(`airwallex_${paymentIntent.id}`, passwordHash);
+    setTimeout(() => pendingPasswordHashes.delete(`airwallex_${paymentIntent.id}`), 2 * 60 * 60 * 1000);
+
+    if (finalReferralCode && preOrderId) {
+      pendingReferralCodes.set(preOrderId, finalReferralCode);
+    }
+
+    const checkoutBaseUrl = getAirwallexBaseUrl();
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD`;
+
+    res.json({ url: hppUrl });
+  } catch (err) {
+    console.error("Airwallex landing checkout error:", err);
+    res.status(500).json({ message: "建立付款連結失敗" });
+  }
+});
+
+router.post("/airwallex/create-checkout", async (req, res) => {
+  if (!isAirwallexConfigured()) {
+    res.status(503).json({ message: "Airwallex 目前未啟用" });
+    return;
+  }
+
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  const { amount } = req.body as { amount?: number };
+  if (!amount || !Number.isInteger(amount) || amount < 10 || amount > 100000) {
+    res.status(400).json({ message: "充值金額需在 10 ~ 100,000 之間（整數）" });
+    return;
+  }
+
+  const credits = Math.floor(amount * CREDITS_PER_NTD);
+
+  try {
+    const orderNumber = `ORD-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    const requestId = crypto.randomUUID();
+
+    const [order] = await db
+      .insert(ordersTable)
+      .values({
+        userId: req.session.userId,
+        orderNumber,
+        productName: `積分充值 ${credits} 點`,
+        amount,
+        status: "pending",
+        paymentMethod: "airwallex",
+        paymentGateway: "airwallex",
+      })
+      .returning();
+
+    const baseUrl = getBaseUrl();
+    const studentPortalBase = `${baseUrl}/student-portal`;
+
+    const paymentIntent = (await airwallexRequest("POST", "/api/v1/pa/payment_intents/create", {
+      request_id: requestId,
+      amount,
+      currency: "TWD",
+      merchant_order_id: orderNumber,
+      metadata: {
+        type: "credit_topup",
+        userId: String(req.session.userId),
+        credits: String(credits),
+        orderId: String(order.id),
+        orderNumber,
+      },
+      return_url: `${studentPortalBase}/topup?payment=success&order=${orderNumber}`,
+    })) as { id: string; client_secret: string };
+
+    await db
+      .update(ordersTable)
+      .set({ airwallexPaymentIntentId: paymentIntent.id })
+      .where(eq(ordersTable.id, order.id));
+
+    const checkoutBaseUrl = getAirwallexBaseUrl();
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD`;
+
+    res.json({ url: hppUrl, orderNumber });
+  } catch (err) {
+    console.error("Airwallex credit topup error:", err);
+    res.status(500).json({ message: "建立付款連結失敗" });
+  }
+});
+
+const CONSULTATION_PLANS: Record<string, { name: string; amount: number; description: string }> = {
+  single_hour: {
+    name: "單次諮詢 1 小時",
+    amount: 3000,
+    description: "線上諮詢：定位釐清、網站問題、商業診斷",
+  },
+  package_3h: {
+    name: "小時包 A（3 小時）",
+    amount: 7200,
+    description: "原價 NT$9,000，8 折優惠｜三個月內使用",
+  },
+  package_5h: {
+    name: "小時包 B（5 小時）",
+    amount: 12000,
+    description: "原價 NT$15,000，8 折優惠｜三個月內使用",
+  },
+  package_10h: {
+    name: "小時包 C（10 小時）",
+    amount: 24000,
+    description: "原價 NT$30,000，8 折優惠｜三個月內使用",
+  },
+  monthly_retainer: {
+    name: "月費陪跑顧問",
+    amount: 50000,
+    description: "NT$50,000/月，3 個月為一期｜AI 營運規劃 + 每週陪跑",
+  },
+};
+
+router.post("/airwallex/consultation-checkout", async (req, res) => {
+  if (!isAirwallexConfigured()) {
+    res.status(503).json({ message: "Airwallex 目前未啟用" });
+    return;
+  }
+
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  const { planType } = req.body as { planType?: string };
+  if (!planType || !CONSULTATION_PLANS[planType]) {
+    res.status(400).json({ message: "無效的諮詢方案" });
+    return;
+  }
+
+  const plan = CONSULTATION_PLANS[planType];
+
+  try {
+    const requestId = crypto.randomUUID();
+    const baseUrl = getBaseUrl();
+    const studentPortalBase = `${baseUrl}/student-portal`;
+
+    const [booking] = await db
+      .insert(consultationBookingsTable)
+      .values({
+        userId: req.session.userId,
+        planType,
+        amount: plan.amount,
+        currency: "TWD",
+        status: "pending",
+        paymentGateway: "airwallex",
+      })
+      .returning();
+
+    const paymentIntent = (await airwallexRequest("POST", "/api/v1/pa/payment_intents/create", {
+      request_id: requestId,
+      amount: plan.amount,
+      currency: "TWD",
+      merchant_order_id: `CONSULT-${booking.id}-${Date.now()}`,
+      metadata: {
+        type: "consultation",
+        bookingId: String(booking.id),
+        userId: String(req.session.userId),
+        planType,
+      },
+      return_url: `${studentPortalBase}/consultation?payment=success`,
+    })) as { id: string; client_secret: string };
+
+    await db
+      .update(consultationBookingsTable)
+      .set({ airwallexPaymentIntentId: paymentIntent.id })
+      .where(eq(consultationBookingsTable.id, booking.id));
+
+    const checkoutBaseUrl = getAirwallexBaseUrl();
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD`;
+
+    res.json({ url: hppUrl });
+  } catch (err) {
+    console.error("Airwallex consultation checkout error:", err);
+    res.status(500).json({ message: "建立付款連結失敗" });
+  }
+});
+
+export default router;

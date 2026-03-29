@@ -1,0 +1,433 @@
+import type { Request, Response } from "express";
+import { db } from "@workspace/db";
+import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consultationBookingsTable, purchaseAgreementsTable } from "@workspace/db/schema";
+import { eq, and, sql } from "drizzle-orm";
+import bcrypt from "bcryptjs";
+import { sendWelcomeEmail, sendAdminPurchaseNotification, addContactToAudience, sendAgreementConfirmationEmail } from "./lib/email";
+import { getBaseUrl } from "./lib/base-url";
+import { pendingPasswordHashes } from "./routes/stripe";
+import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
+import crypto from "crypto";
+
+function verifyWebhookSignature(payload: string, signature: string, timestamp: string): boolean {
+  const secret = process.env.AIRWALLEX_WEBHOOK_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      console.error("AIRWALLEX_WEBHOOK_SECRET is required in production");
+      return false;
+    }
+    console.warn("AIRWALLEX_WEBHOOK_SECRET not set — skipping verification (dev only)");
+    return true;
+  }
+
+  const signedContent = `${timestamp}.${payload}`;
+  const expectedSignature = crypto
+    .createHmac("sha256", secret)
+    .update(signedContent)
+    .digest("hex");
+
+  const sigBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expectedSignature);
+
+  if (sigBuf.length !== expectedBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(sigBuf, expectedBuf);
+}
+
+export async function handleAirwallexWebhook(req: Request, res: Response) {
+  const rawBody = (req.body as Buffer).toString();
+  const signature = req.headers["x-signature"] as string || "";
+  const timestamp = req.headers["x-timestamp"] as string || "";
+
+  if (!verifyWebhookSignature(rawBody, signature, timestamp)) {
+    console.error("Airwallex webhook signature verification failed");
+    res.status(400).json({ error: "Invalid signature" });
+    return;
+  }
+
+  let event: {
+    name: string;
+    data: {
+      object: {
+        id: string;
+        status: string;
+        amount: number;
+        currency: string;
+        merchant_order_id?: string;
+        metadata?: Record<string, string>;
+      };
+    };
+  };
+
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    res.status(400).json({ error: "Invalid JSON" });
+    return;
+  }
+
+  console.log(`Airwallex webhook: ${event.name}, intent: ${event.data?.object?.id}`);
+
+  try {
+    if (event.name === "payment_intent.succeeded") {
+      const intent = event.data.object;
+      const metadata = intent.metadata || {};
+
+      if (metadata.type === "landing_purchase") {
+        await handleAirwallexLandingPurchase(intent);
+      } else if (metadata.type === "credit_topup") {
+        await handleAirwallexCreditTopup(intent);
+      } else if (metadata.type === "consultation") {
+        await handleAirwallexConsultation(intent);
+      } else {
+        console.log(`Unknown Airwallex payment type: ${metadata.type}`);
+      }
+    }
+
+    res.status(200).json({ received: true });
+  } catch (err) {
+    console.error("Airwallex webhook handler error:", err);
+    res.status(500).json({ error: "Webhook processing failed" });
+  }
+}
+
+function generateRandomPassword(length = 12): string {
+  return crypto.randomBytes(length).toString("base64url").slice(0, length);
+}
+
+interface AirwallexPaymentObject {
+  id: string;
+  status: string;
+  amount: number;
+  currency: string;
+  merchant_order_id?: string;
+  metadata?: Record<string, string>;
+}
+
+async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
+  const metadata = intent.metadata || {};
+  const customerEmail = metadata.customerEmail || "";
+  const customerName = metadata.customerName || "學員";
+
+  if (!customerEmail) {
+    console.error("Airwallex landing purchase missing email, intent:", intent.id);
+    return;
+  }
+
+  console.log(`Airwallex landing purchase: ${intent.id}, email: ${customerEmail}`);
+
+  const existing = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, customerEmail))
+    .limit(1);
+
+  let userId: number;
+  let isNewUser = false;
+  let tempPassword: string | null = null;
+  const preOrderId = metadata.preOrderId;
+
+  if (existing.length > 0) {
+    userId = existing[0].id;
+    const isPreOrderUser = existing[0].credits === 0 && !!preOrderId;
+
+    if (isPreOrderUser) {
+      const PURCHASE_BONUS_CREDITS = 500;
+      await db
+        .update(usersTable)
+        .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`, isActive: true })
+        .where(eq(usersTable.id, userId));
+      await db.insert(creditTransactionsTable).values({
+        userId,
+        amount: PURCHASE_BONUS_CREDITS,
+        type: "topup",
+        description: "購買課程贈送 500 點積分",
+      });
+      isNewUser = true;
+
+      const metaRefCode = metadata.referralCode;
+      if (metaRefCode) {
+        const [referrer] = await db
+          .select({ id: usersTable.id })
+          .from(usersTable)
+          .where(eq(usersTable.referralCode, metaRefCode))
+          .limit(1);
+        if (referrer) {
+          processReferralReward(referrer.id, userId).catch((err) =>
+            console.error("推薦獎勵處理失敗:", err),
+          );
+        }
+      }
+
+      addContactToAudience({ email: customerEmail, firstName: customerName }).catch((err) =>
+        console.error("Resend contact sync error (airwallex pre-order):", err),
+      );
+    }
+  } else {
+    const storedHash = pendingPasswordHashes.get(`airwallex_${intent.id}`) || metadata.passwordHash;
+    let passwordHash: string;
+
+    if (storedHash) {
+      passwordHash = storedHash;
+      pendingPasswordHashes.delete(`airwallex_${intent.id}`);
+    } else {
+      tempPassword = generateRandomPassword();
+      passwordHash = await bcrypt.hash(tempPassword, 10);
+    }
+
+    const PURCHASE_BONUS_CREDITS = 500;
+
+    let referrerId: number | null = null;
+    const metaRefCode = metadata.referralCode;
+    if (metaRefCode) {
+      const [referrer] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.referralCode, metaRefCode))
+        .limit(1);
+      if (referrer) referrerId = referrer.id;
+    }
+
+    const newReferralCode = await generateUniqueReferralCode();
+
+    const [newUser] = await db
+      .insert(usersTable)
+      .values({
+        name: customerName,
+        email: customerEmail,
+        passwordHash,
+        role: "student",
+        credits: PURCHASE_BONUS_CREDITS,
+        referralCode: newReferralCode,
+        referredBy: referrerId,
+        isActive: true,
+      })
+      .returning();
+
+    if (referrerId) {
+      processReferralReward(referrerId, newUser.id).catch((err) =>
+        console.error("推薦獎勵處理失敗:", err),
+      );
+    }
+
+    await db.insert(creditTransactionsTable).values({
+      userId: newUser.id,
+      amount: PURCHASE_BONUS_CREDITS,
+      type: "topup",
+      description: "購買課程贈送 500 點積分",
+    });
+
+    userId = newUser.id;
+    isNewUser = true;
+
+    addContactToAudience({ email: customerEmail, firstName: customerName }).catch((err) =>
+      console.error("Resend contact sync error (airwallex landing):", err),
+    );
+  }
+
+  const alreadyCompleted = await db
+    .select({ id: purchasesTable.id })
+    .from(purchasesTable)
+    .where(and(eq(purchasesTable.airwallexPaymentIntentId, intent.id), eq(purchasesTable.status, "completed")))
+    .limit(1);
+
+  if (alreadyCompleted.length > 0) {
+    console.log(`Airwallex landing purchase already completed for intent: ${intent.id}, skipping`);
+    return;
+  }
+
+  const existingPurchase = preOrderId
+    ? await db
+        .select()
+        .from(purchasesTable)
+        .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id))
+        .limit(1)
+    : [];
+
+  if (existingPurchase.length > 0) {
+    await db
+      .update(purchasesTable)
+      .set({
+        status: "completed",
+        amount: Math.round(intent.amount * 100),
+        currency: intent.currency || "twd",
+        paymentGateway: "airwallex",
+        updatedAt: new Date(),
+      })
+      .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id));
+  } else {
+    await db.insert(purchasesTable).values({
+      userId,
+      airwallexPaymentIntentId: intent.id,
+      paymentGateway: "airwallex",
+      productName: "AI一人公司｜打造你的自動賺錢系統",
+      amount: Math.round(intent.amount * 100),
+      currency: intent.currency || "twd",
+      status: "completed",
+    });
+  }
+
+  const contractVersion = metadata.contractVersion;
+  if (contractVersion && !preOrderId) {
+    try {
+      const clientIp = metadata.clientIp || null;
+      await db.insert(purchaseAgreementsTable).values({
+        userId,
+        contractVersion,
+        agreedAt: new Date(),
+        ipAddress: clientIp,
+      });
+    } catch (err) {
+      console.error("Error recording purchase agreement:", err);
+    }
+  }
+
+  const baseUrl = getBaseUrl();
+  const loginUrl = `${baseUrl}/student-portal/login`;
+
+  if (isNewUser) {
+    if (tempPassword) {
+      await sendWelcomeEmail({
+        to: customerEmail,
+        name: customerName,
+        loginUrl,
+        password: tempPassword,
+      });
+    } else {
+      await sendWelcomeEmail({
+        to: customerEmail,
+        name: customerName,
+        loginUrl,
+        userSetPassword: true,
+      });
+    }
+  }
+
+  try {
+    const [agreement] = await db
+      .select({
+        contractVersion: purchaseAgreementsTable.contractVersion,
+        agreedAt: purchaseAgreementsTable.agreedAt,
+      })
+      .from(purchaseAgreementsTable)
+      .where(eq(purchaseAgreementsTable.userId, userId))
+      .orderBy(sql`${purchaseAgreementsTable.agreedAt} DESC`)
+      .limit(1);
+
+    if (agreement) {
+      const amountVal = Math.round(intent.amount * 100);
+      const cur = (intent.currency || "twd").toUpperCase();
+      const formattedAmount = cur === "TWD"
+        ? `NT$ ${(amountVal / 100).toLocaleString()}`
+        : `${cur} ${(amountVal / 100).toFixed(2)}`;
+
+      sendAgreementConfirmationEmail({
+        to: customerEmail,
+        name: customerName,
+        contractVersion: agreement.contractVersion,
+        agreedAt: new Date(agreement.agreedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }),
+        productName: "AI一人公司｜打造你的自動賺錢系統",
+        amount: formattedAmount,
+        loginUrl,
+      }).catch((err) => console.error("Agreement confirmation email error:", err));
+    }
+  } catch (err) {
+    console.error("Error sending agreement confirmation email:", err);
+  }
+
+  sendAdminPurchaseNotification({
+    customerName,
+    customerEmail,
+    amount: Math.round(intent.amount * 100),
+    currency: intent.currency || "twd",
+    plan: metadata.plan || "direct",
+    sessionId: `airwallex:${intent.id}`,
+  }).catch((err) => console.error("Admin purchase notification error:", err));
+
+  const amountTWD = Math.round(intent.amount);
+  if (amountTWD > 0) {
+    processReferralCommission(userId, amountTWD, "course_purchase", undefined, `購買課程 NT$${amountTWD} (Airwallex ${intent.id})`).catch((err) =>
+      console.error("Referral commission error (airwallex landing):", err),
+    );
+  }
+}
+
+async function handleAirwallexCreditTopup(intent: AirwallexPaymentObject) {
+  const metadata = intent.metadata || {};
+  const userId = parseInt(metadata.userId || "0", 10);
+  const credits = parseInt(metadata.credits || "0", 10);
+  const orderId = parseInt(metadata.orderId || "0", 10);
+  const orderNumber = metadata.orderNumber || "";
+
+  if (!userId || !credits || !orderId) {
+    console.error("Airwallex credit topup missing metadata:", intent.id);
+    return;
+  }
+
+  console.log(`Airwallex credit topup: user=${userId}, credits=${credits}, order=${orderNumber}`);
+
+  try {
+    await db.transaction(async (tx) => {
+      const updated = await tx
+        .update(ordersTable)
+        .set({ status: "paid", updatedAt: new Date() })
+        .where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, "pending")))
+        .returning({ id: ordersTable.id });
+
+      if (updated.length === 0) {
+        console.log(`Airwallex topup order ${orderNumber} already fulfilled or not found`);
+        return;
+      }
+
+      await tx
+        .update(usersTable)
+        .set({ credits: sql`${usersTable.credits} + ${credits}` })
+        .where(eq(usersTable.id, userId));
+
+      await tx.insert(creditTransactionsTable).values({
+        userId,
+        amount: credits,
+        type: "topup",
+        description: `Airwallex 充值 ${credits} 點（訂單 ${orderNumber}）`,
+      });
+
+      console.log(`Credits added via Airwallex: user=${userId}, credits=${credits}, order=${orderNumber}`);
+    });
+
+    const topupAmount = Math.round(intent.amount);
+    if (topupAmount > 0) {
+      processReferralCommission(userId, topupAmount, "credit_topup", orderId, `儲值積分 NT$${topupAmount} (Airwallex)`).catch((err) =>
+        console.error("Referral commission error (airwallex topup):", err),
+      );
+    }
+  } catch (err) {
+    console.error("Error fulfilling airwallex credit topup:", err);
+  }
+}
+
+async function handleAirwallexConsultation(intent: AirwallexPaymentObject) {
+  const metadata = intent.metadata || {};
+  const bookingId = parseInt(metadata.bookingId || "0", 10);
+
+  if (!bookingId) {
+    console.error("Airwallex consultation missing bookingId:", intent.id);
+    return;
+  }
+
+  console.log(`Airwallex consultation payment: booking=${bookingId}, intent=${intent.id}`);
+
+  try {
+    await db
+      .update(consultationBookingsTable)
+      .set({
+        status: "paid",
+        airwallexPaymentIntentId: intent.id,
+        updatedAt: new Date(),
+      })
+      .where(eq(consultationBookingsTable.id, bookingId));
+  } catch (err) {
+    console.error("Error updating consultation booking:", err);
+  }
+}

@@ -15,6 +15,8 @@ export const consultationBookingsTable = pgTable("consultation_bookings", {
     enum: ["pending", "paid", "confirmed", "completed", "cancelled"],
   }).notNull().default("pending"),
   stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+  airwallexPaymentIntentId: text("airwallex_payment_intent_id"),
+  paymentGateway: text("payment_gateway").default("stripe"),
   note: text("note"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

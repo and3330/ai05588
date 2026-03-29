@@ -240,6 +240,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       amount: session.amount_total ?? 0,
       currency: session.currency ?? "twd",
       status: "completed",
+      paymentGateway: "stripe",
     });
   }
 
@@ -378,6 +379,7 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
         amount: session.amount_total ?? 0,
         currency: session.currency ?? "usd",
         status: "completed",
+        paymentGateway: "stripe",
       });
     }
   }

@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Gift, Clock, Check, Crown, Sparkles, MessageCircle, ArrowRight } from "lucide-react";
+import { Loader2, Gift, Clock, Check, Crown, Sparkles, MessageCircle, ArrowRight, CreditCard, Globe, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
@@ -105,6 +105,8 @@ export default function ConsultationPage() {
   const [freeLoading, setFreeLoading] = React.useState(false);
   const [checkoutLoading, setCheckoutLoading] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState("");
+  const [airwallexAvailable, setAirwallexAvailable] = React.useState(false);
+  const [gatewayPlan, setGatewayPlan] = React.useState<string | null>(null);
 
   const params = new URLSearchParams(window.location.search);
   const paymentStatus = params.get("payment");
@@ -126,6 +128,10 @@ export default function ConsultationPage() {
 
   React.useEffect(() => {
     fetchStatus();
+    fetch("/api/airwallex/status")
+      .then((r) => r.json())
+      .then((d) => setAirwallexAvailable(d.available))
+      .catch(() => {});
   }, [fetchStatus]);
 
   const handleFreeClaim = async () => {
@@ -151,9 +157,21 @@ export default function ConsultationPage() {
   };
 
   const handleCheckout = async (planType: string) => {
+    if (airwallexAvailable) {
+      setGatewayPlan(planType);
+      return;
+    }
+    await doCheckout(planType, "stripe");
+  };
+
+  const doCheckout = async (planType: string, gateway: "stripe" | "airwallex") => {
+    setGatewayPlan(null);
     setCheckoutLoading(planType);
+    const endpoint = gateway === "airwallex"
+      ? "/api/airwallex/consultation-checkout"
+      : "/api/stripe/consultation-checkout";
     try {
-      const res = await fetch("/api/stripe/consultation-checkout", {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -371,6 +389,57 @@ export default function ConsultationPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {gatewayPlan && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setGatewayPlan(null)}
+        >
+          <div
+            className="bg-card rounded-2xl border border-border shadow-2xl p-6 max-w-md w-full relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setGatewayPlan(null)}
+              className="absolute top-4 right-4 text-muted-foreground hover:text-foreground"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <h3 className="text-lg font-bold text-foreground mb-1 text-center">選擇付款方式</h3>
+            <p className="text-sm text-muted-foreground text-center mb-5">
+              {PLANS.find((p) => p.key === gatewayPlan)?.name || gatewayPlan}
+            </p>
+
+            <div className="space-y-3">
+              <button
+                onClick={() => doCheckout(gatewayPlan, "stripe")}
+                className="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-primary/30 hover:border-primary bg-primary/5 hover:bg-primary/10 transition-all"
+              >
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shrink-0">
+                  <CreditCard className="w-5 h-5 text-white" />
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-foreground text-sm">信用卡（Stripe）</p>
+                  <p className="text-xs text-muted-foreground">安全加密線上刷卡</p>
+                </div>
+              </button>
+
+              <button
+                onClick={() => doCheckout(gatewayPlan, "airwallex")}
+                className="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-blue-500/30 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 transition-all"
+              >
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shrink-0">
+                  <Globe className="w-5 h-5 text-white" />
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-foreground text-sm">國際付款（Airwallex）</p>
+                  <p className="text-xs text-muted-foreground">多幣種、國際信用卡 / 銀聯卡</p>
+                </div>
+              </button>
+            </div>
           </div>
         </div>
       )}

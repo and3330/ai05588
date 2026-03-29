@@ -8,6 +8,8 @@ export const purchasesTable = pgTable("purchases", {
     .references(() => usersTable.id, { onDelete: "cascade" }),
   stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
+  airwallexPaymentIntentId: text("airwallex_payment_intent_id"),
+  paymentGateway: text("payment_gateway").default("stripe"),
   productName: text("product_name").notNull(),
   amount: integer("amount").notNull(),
   currency: text("currency").notNull().default("usd"),

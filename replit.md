@@ -195,6 +195,31 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - PricingSection component has inline name/email form for direct purchase
 - Email utility: `artifacts/api-server/src/lib/email.ts` — uses Resend SDK; requires `RESEND_API_KEY` and optional `FROM_EMAIL` env vars
 
+## Airwallex Payment Integration (Parallel Gateway)
+
+- **Client**: REST API (no SDK) — `artifacts/api-server/src/airwallexClient.ts` manages auth tokens
+- **Environment Variables**: `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY` (required); `AIRWALLEX_WEBHOOK_SECRET` (required in production); `AIRWALLEX_ENV` (set to "prod" for live, defaults to demo)
+- **Approach**: Hosted Payment Page (HPP) — creates PaymentIntent on server, redirects user to Airwallex checkout
+- **DB columns**: `payment_gateway` (text, default "stripe") + `airwallex_payment_intent_id` (text) on `purchases`, `orders`, `consultation_bookings` tables
+- **Availability**: Conditionally shown in frontend when `AIRWALLEX_CLIENT_ID` + `AIRWALLEX_API_KEY` env vars are both set; checked via `GET /api/airwallex/status`
+
+### API Routes
+- `GET /api/airwallex/status` — check if Airwallex is configured
+- `POST /api/airwallex/landing-checkout` — unauthenticated course purchase (mirrors `/stripe/landing-checkout`)
+- `POST /api/airwallex/create-checkout` — authenticated credit top-up (mirrors `/stripe/create-checkout`)
+- `POST /api/airwallex/consultation-checkout` — authenticated consultation purchase (mirrors `/stripe/consultation-checkout`)
+- `POST /api/airwallex/webhook` — Airwallex webhook (HMAC-SHA256 signature verification, registered before JSON parser in app.ts)
+
+### Files
+- `artifacts/api-server/src/airwallexClient.ts` — token management + API helper
+- `artifacts/api-server/src/routes/airwallex.ts` — Airwallex checkout routes
+- `artifacts/api-server/src/airwallexWebhookHandler.ts` — Webhook handler (mirrors Stripe webhook logic)
+
+### Frontend
+- All 3 payment pages (Checkout, credit-topup, consultation) show a gateway selection modal when Airwallex is available
+- Modal presents "信用卡（Stripe）" and "國際付款（Airwallex）" options
+- When Airwallex is not configured, flows default to Stripe with no modal
+
 ## AI Integration
 
 - **Provider**: Replit AI Integrations (OpenAI proxy) — no API key required, billed to Replit credits

@@ -16,6 +16,7 @@ import sharedToolsRouter from "./shared-tools";
 import notifyRouter from "./notify";
 import boardRouter from "./board";
 import referralRouter from "./referral";
+import airwallexRouter from "./airwallex";
 
 const router: IRouter = Router();
 
@@ -31,6 +32,7 @@ router.use(arkVideosRouter);
 router.use(generationsRouter);
 router.use(aiToolsRouter);
 router.use(stripeRouter);
+router.use(airwallexRouter);
 router.use(storageRouter);
 router.use(sharedToolsRouter);
 router.use(notifyRouter);

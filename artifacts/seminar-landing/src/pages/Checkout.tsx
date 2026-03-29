@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText } from "lucide-react";
+import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText, Globe } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 
 const features = [
@@ -37,10 +37,15 @@ export default function Checkout() {
   const [agreedToContract, setAgreedToContract] = useState(false);
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
   const [preOrderCreated, setPreOrderCreated] = useState(false);
+  const [airwallexAvailable, setAirwallexAvailable] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem("referral_code");
     if (stored) setReferralCodeInput(stored);
+    fetch(`${apiBase}/airwallex/status`)
+      .then((r) => r.json())
+      .then((d) => setAirwallexAvailable(d.available))
+      .catch(() => {});
   }, []);
 
   const apiBase = "/api";
@@ -133,6 +138,42 @@ export default function Checkout() {
       const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
 
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          plan: "seminar",
+          referralCode: effectiveRefCode,
+          contractVersion: CONTRACT_VERSION,
+          preOrderId,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立付款連結失敗");
+        return;
+      }
+
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch {
+      setError("網路錯誤，請稍後再試");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAirwallexPayment() {
+    setShowPaymentModal(false);
+    setLoading(true);
+    try {
+      const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
+
+      const res = await fetch(`${apiBase}/airwallex/landing-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -493,6 +534,22 @@ export default function Checkout() {
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
+
+                {airwallexAvailable && (
+                  <button
+                    onClick={handleAirwallexPayment}
+                    className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-blue-500/30 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 transition-all duration-200 group"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shrink-0">
+                      <Globe className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">國際付款（Airwallex）</p>
+                      <p className="text-xs text-muted-foreground">支援多幣種、國際信用卡 / 銀聯卡</p>
+                    </div>
+                    <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-blue-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                  </button>
+                )}
 
                 <button
                   onClick={handleInstallmentPayment}

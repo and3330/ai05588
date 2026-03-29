@@ -3,7 +3,7 @@ import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "wouter";
 import { motion } from "framer-motion";
-import { Coins, Sparkles, Check, Loader2, AlertCircle, CreditCard } from "lucide-react";
+import { Coins, Sparkles, Check, Loader2, AlertCircle, CreditCard, Globe } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
@@ -24,6 +24,15 @@ export default function CreditTopup() {
   const [error, setError] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [paymentResult, setPaymentResult] = useState<{ status: string; credits?: number } | null>(null);
+  const [airwallexAvailable, setAirwallexAvailable] = useState(false);
+  const [showGatewayModal, setShowGatewayModal] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/airwallex/status")
+      .then((r) => r.json())
+      .then((d) => setAirwallexAvailable(d.available))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (paymentStatus === "success" && orderNumber) {
@@ -61,11 +70,25 @@ export default function CreditTopup() {
       return;
     }
 
+    if (airwallexAvailable) {
+      setShowGatewayModal(true);
+      return;
+    }
+
+    await doCheckout("stripe");
+  };
+
+  const doCheckout = async (gateway: "stripe" | "airwallex") => {
+    setShowGatewayModal(false);
     setLoading(true);
     setError("");
 
+    const endpoint = gateway === "airwallex"
+      ? "/api/airwallex/create-checkout"
+      : "/api/stripe/create-checkout";
+
     try {
-      const res = await fetch(`/api/stripe/create-checkout`, {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -311,6 +334,58 @@ export default function CreditTopup() {
           </p>
         </div>
       </div>
+
+      {showGatewayModal && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setShowGatewayModal(false)}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-card rounded-2xl border border-border shadow-2xl p-6 max-w-md w-full"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-bold text-foreground mb-1 text-center">選擇付款方式</h3>
+            <p className="text-sm text-muted-foreground text-center mb-5">充值 NT${effectiveAmount.toLocaleString()}</p>
+
+            <div className="space-y-3">
+              <button
+                onClick={() => doCheckout("stripe")}
+                className="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-primary/30 hover:border-primary bg-primary/5 hover:bg-primary/10 transition-all group"
+              >
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0">
+                  <CreditCard className="w-5 h-5 text-white" />
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-foreground text-sm">信用卡（Stripe）</p>
+                  <p className="text-xs text-muted-foreground">安全加密線上刷卡</p>
+                </div>
+              </button>
+
+              <button
+                onClick={() => doCheckout("airwallex")}
+                className="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-blue-500/30 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 transition-all group"
+              >
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shrink-0">
+                  <Globe className="w-5 h-5 text-white" />
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-foreground text-sm">國際付款（Airwallex）</p>
+                  <p className="text-xs text-muted-foreground">多幣種、國際信用卡 / 銀聯卡</p>
+                </div>
+              </button>
+            </div>
+
+            <button
+              onClick={() => setShowGatewayModal(false)}
+              className="w-full mt-4 text-sm text-muted-foreground hover:text-foreground text-center py-2"
+            >
+              取消
+            </button>
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }

@@ -11,6 +11,8 @@ export const ordersTable = pgTable("orders", {
   amount: real("amount").notNull(),
   status: text("status", { enum: ["pending", "paid", "failed", "refunded"] }).notNull().default("pending"),
   paymentMethod: text("payment_method"),
+  paymentGateway: text("payment_gateway").default("stripe"),
+  airwallexPaymentIntentId: text("airwallex_payment_intent_id"),
   note: text("note"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

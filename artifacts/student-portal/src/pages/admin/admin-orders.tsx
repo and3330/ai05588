@@ -10,6 +10,7 @@ interface Order {
   amount: number;
   status: string;
   paymentMethod: string | null;
+  paymentGateway?: string | null;
   note: string | null;
   createdAt: string;
   updatedAt: string;
@@ -196,10 +197,17 @@ export default function AdminOrders() {
                 return (
                   <tr key={`${order.source}-${order.id}`} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
                     <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium ${isPurchase ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
-                        {isPurchase ? <ShoppingCart className="w-3 h-3" /> : <Coins className="w-3 h-3" />}
-                        {isPurchase ? "課程" : "充值"}
-                      </span>
+                      <div className="flex flex-col gap-1">
+                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium ${isPurchase ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
+                          {isPurchase ? <ShoppingCart className="w-3 h-3" /> : <Coins className="w-3 h-3" />}
+                          {isPurchase ? "課程" : "充值"}
+                        </span>
+                        {order.paymentGateway === "airwallex" && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-cyan-100 text-cyan-700">
+                            Airwallex
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{order.orderNumber}</td>
                     <td className="px-4 py-3">
