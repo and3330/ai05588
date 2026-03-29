@@ -77,7 +77,6 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
         clientIp,
         ...(preOrderId ? { preOrderId: String(preOrderId) } : {}),
       },
-      return_url: `${baseUrl}/checkout/success?airwallex=1&intent_id={id}`,
     })) as { id: string; client_secret: string };
 
     if (preOrderId) {
@@ -113,7 +112,8 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     }
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD`;
+    const successReturn = encodeURIComponent(`${baseUrl}/checkout/success?airwallex=1&intent_id=${paymentIntent.id}`);
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successUrl=${successReturn}`;
 
     res.json({ url: hppUrl });
   } catch (err) {
@@ -281,6 +281,56 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
   } catch (err) {
     console.error("Airwallex consultation checkout error:", err);
     res.status(500).json({ message: "建立付款連結失敗" });
+  }
+});
+
+router.get("/airwallex/landing-purchase-info", async (req, res) => {
+  const intentId = req.query.intent_id as string;
+  if (!intentId) {
+    res.status(400).json({ message: "缺少 intent_id" });
+    return;
+  }
+
+  try {
+    const [purchase] = await db
+      .select({
+        id: purchasesTable.id,
+        userId: purchasesTable.userId,
+        amount: purchasesTable.amount,
+        currency: purchasesTable.currency,
+        status: purchasesTable.status,
+        productName: purchasesTable.productName,
+      })
+      .from(purchasesTable)
+      .where(eq(purchasesTable.airwallexPaymentIntentId, intentId))
+      .limit(1);
+
+    if (!purchase) {
+      res.status(404).json({ message: "找不到此訂單" });
+      return;
+    }
+
+    const [user] = await db
+      .select({ name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.id, purchase.userId))
+      .limit(1);
+
+    const amountTWD = (purchase.amount ?? 0) / 100;
+
+    res.json({
+      status: purchase.status === "completed" ? "paid" : purchase.status,
+      email: user?.email || "",
+      name: user?.name || "",
+      amount: String(amountTWD),
+      currency: (purchase.currency || "TWD").toUpperCase(),
+      sessionId: `airwallex:${intentId}`,
+      plan: "",
+      productName: purchase.productName || COURSE_PRODUCT_NAME,
+    });
+  } catch (err) {
+    console.error("Airwallex landing purchase info error:", err);
+    res.status(500).json({ message: "無法查詢訂單" });
   }
 });
 

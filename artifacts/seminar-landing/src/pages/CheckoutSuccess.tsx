@@ -23,17 +23,45 @@ export default function CheckoutSuccess() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("session_id");
+    const isAirwallex = params.get("airwallex") === "1";
+    const intentId = params.get("intent_id");
 
-    if (!sessionId) {
+    if (isAirwallex && intentId) {
+      let retries = 0;
+      const pollAirwallex = () => {
+        fetch(`/api/airwallex/landing-purchase-info?intent_id=${intentId}`)
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data && data.status === "paid") {
+              setInfo(data);
+              setLoading(false);
+            } else if (retries < 10) {
+              retries++;
+              setTimeout(pollAirwallex, 3000);
+            } else {
+              setInfo(data);
+              setLoading(false);
+            }
+          })
+          .catch(() => {
+            if (retries < 10) {
+              retries++;
+              setTimeout(pollAirwallex, 3000);
+            } else {
+              setLoading(false);
+            }
+          });
+      };
+      pollAirwallex();
+    } else if (sessionId) {
+      fetch(`/api/stripe/landing-purchase-info?session_id=${sessionId}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => setInfo(data))
+        .catch(() => {})
+        .finally(() => setLoading(false));
+    } else {
       setLoading(false);
-      return;
     }
-
-    fetch(`/api/stripe/landing-purchase-info?session_id=${sessionId}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setInfo(data))
-      .catch(() => {})
-      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
