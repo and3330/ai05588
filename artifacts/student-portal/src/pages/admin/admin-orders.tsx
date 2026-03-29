@@ -297,7 +297,7 @@ export default function AdminOrders() {
                           >
                             編輯
                           </button>
-                          {isPurchase && order.status === "completed" && (
+                          {isPurchase && (order.status === "completed" || order.status === "paid") && (
                             <>
                               <button
                                 onClick={() => handleResendWelcome(order.id)}
