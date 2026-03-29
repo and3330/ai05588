@@ -520,20 +520,6 @@ export default function Checkout() {
               <p className="text-sm text-muted-foreground text-center mb-6">請選擇你偏好的付款方式</p>
 
               <div className="space-y-3">
-                <button
-                  onClick={handleCreditCardPayment}
-                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-primary/30 hover:border-primary bg-primary/5 hover:bg-primary/10 transition-all duration-200 group"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0">
-                    <CreditCard className="w-6 h-6 text-white" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-primary transition-colors">信用卡一次付清</p>
-                    <p className="text-xs text-muted-foreground">安全加密線上刷卡，即時開通</p>
-                  </div>
-                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
-                </button>
-
                 {airwallexAvailable && (
                   <button
                     onClick={handleAirwallexPayment}
@@ -543,12 +529,26 @@ export default function Checkout() {
                       <Globe className="w-6 h-6 text-white" />
                     </div>
                     <div className="text-left">
-                      <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">國際付款（Airwallex）</p>
+                      <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">國際信用卡一次付清</p>
                       <p className="text-xs text-muted-foreground">支援多幣種、國際信用卡 / 銀聯卡</p>
                     </div>
                     <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-blue-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                   </button>
                 )}
+
+                <button
+                  onClick={handleCreditCardPayment}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-primary/30 hover:border-primary bg-primary/5 hover:bg-primary/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0">
+                    <CreditCard className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-primary transition-colors">Stripe 信用卡付款</p>
+                    <p className="text-xs text-muted-foreground">安全加密線上刷卡，即時開通</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </button>
 
                 <button
                   onClick={handleInstallmentPayment}
@@ -558,8 +558,8 @@ export default function Checkout() {
                     <Banknote className="w-6 h-6 text-white" />
                   </div>
                   <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">現金分期付款</p>
-                    <p className="text-xs text-muted-foreground">台灣地區適用，透過 LINE 安排分期</p>
+                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">現金分期（限定台灣地區）</p>
+                    <p className="text-xs text-muted-foreground">透過 LINE 安排分期付款方案</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
