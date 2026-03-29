@@ -252,7 +252,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         amount: String(amount),
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
         ...(contractVersion ? { contractVersion } : {}),
-        clientIp: req.ip || req.headers["x-forwarded-for"]?.toString() || "",
+        clientIp: (req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim()) || req.ip || "",
       },
     });
 
