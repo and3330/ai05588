@@ -126,7 +126,7 @@ export default function Announcements() {
   return (
     <motion.div variants={containerVariants} initial="hidden" animate="show" className="space-y-8">
       <motion.div variants={itemVariants}>
-        <h1 className="text-3xl font-display font-bold text-foreground">最新公告</h1>
+        <h1 className="text-3xl font-display font-bold text-foreground">最新公告 & 知識文章</h1>
         <p className="text-muted-foreground mt-2 text-lg">老師的最新消息與課程動態</p>
       </motion.div>
 

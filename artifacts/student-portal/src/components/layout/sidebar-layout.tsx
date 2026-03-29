@@ -83,7 +83,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       title: "公告 & 資源",
       emoji: "📢",
       items: [
-        { href: "/announcements", label: "最新公告", icon: Megaphone },
+        { href: "/announcements", label: "最新公告 & 知識文章", icon: Megaphone },
         { href: "/downloads", label: "資源下載區", icon: FileDown },
         { href: "/software", label: "軟體推薦下載", icon: Download },
       ],
@@ -129,7 +129,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             { href: "/admin/finance", label: "損益管理", icon: PieChart },
             { href: "/admin/users", label: "學員用戶管理", icon: Users },
             { href: "/admin/progress", label: "學習進度", icon: BarChart3 },
-            { href: "/admin/announcements", label: "課程公告管理", icon: Megaphone },
+            { href: "/admin/announcements", label: "公告 & 知識文章", icon: Megaphone },
             { href: "/admin/resources", label: "資源下載管理", icon: FileDown },
           ],
         },

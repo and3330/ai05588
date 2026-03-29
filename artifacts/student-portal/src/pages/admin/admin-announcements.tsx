@@ -151,7 +151,7 @@ export default function AdminAnnouncements() {
           <div>
             <h1 className="text-2xl font-display font-bold text-foreground flex items-center gap-2">
               <Megaphone className="w-6 h-6 text-primary" />
-              課程公告管理
+              最新公告 & 知識文章管理
             </h1>
             <p className="text-sm text-muted-foreground">共 {announcements.length} 則公告</p>
           </div>
