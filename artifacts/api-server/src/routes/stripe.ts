@@ -242,6 +242,20 @@ router.post("/stripe/pre-order", async (req, res) => {
 
     if (existing.length > 0) {
       userId = existing[0].id;
+      if (finalReferralCode && !existing[0].referredBy) {
+        const [referrer] = await db
+          .select({ id: usersTable.id })
+          .from(usersTable)
+          .where(eq(usersTable.referralCode, finalReferralCode))
+          .limit(1);
+        if (referrer && referrer.id !== userId) {
+          await db
+            .update(usersTable)
+            .set({ referredBy: referrer.id })
+            .where(and(eq(usersTable.id, userId), sql`${usersTable.referredBy} IS NULL`));
+          console.log(`Pre-order: bound referral code ${finalReferralCode} to existing user ${userId}`);
+        }
+      }
     } else {
       let referrerId: number | null = null;
       if (finalReferralCode) {

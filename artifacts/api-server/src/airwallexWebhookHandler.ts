@@ -147,23 +147,28 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       });
       isNewUser = true;
 
-      const metaRefCode = metadata.referralCode;
-      if (metaRefCode) {
-        const [referrer] = await db
-          .select({ id: usersTable.id })
-          .from(usersTable)
-          .where(eq(usersTable.referralCode, metaRefCode))
-          .limit(1);
-        if (referrer) {
-          processReferralReward(referrer.id, userId).catch((err) =>
-            console.error("推薦獎勵處理失敗:", err),
-          );
-        }
-      }
-
       addContactToAudience({ email: customerEmail, firstName: customerName }).catch((err) =>
         console.error("Resend contact sync error (airwallex pre-order):", err),
       );
+    }
+
+    const metaRefCode = metadata.referralCode;
+    if (metaRefCode && !existing[0].referredBy) {
+      const [referrer] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.referralCode, metaRefCode))
+        .limit(1);
+      if (referrer && referrer.id !== userId) {
+        await db
+          .update(usersTable)
+          .set({ referredBy: referrer.id })
+          .where(and(eq(usersTable.id, userId), sql`${usersTable.referredBy} IS NULL`));
+        processReferralReward(referrer.id, userId).catch((err) =>
+          console.error("推薦獎勵處理失敗:", err),
+        );
+        console.log(`Airwallex referral bound: user ${userId} referred by ${referrer.id} (code: ${metaRefCode})`);
+      }
     }
   } else {
     const storedHash = pendingPasswordHashes.get(`airwallex_${intent.id}`) || metadata.passwordHash;

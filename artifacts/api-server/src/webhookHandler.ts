@@ -130,25 +130,30 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       isNewUser = true;
       console.log(`Pre-order user activated: ${userId}, awarded ${PURCHASE_BONUS_CREDITS} credits, isActive=true`);
 
-      const metaRefCode = session.metadata?.referralCode;
-      if (metaRefCode) {
-        const [referrer] = await db
-          .select({ id: usersTable.id })
-          .from(usersTable)
-          .where(eq(usersTable.referralCode, metaRefCode))
-          .limit(1);
-        if (referrer) {
-          processReferralReward(referrer.id, userId).catch((err) =>
-            console.error("推薦獎勵處理失敗:", err),
-          );
-        }
-      }
-
       addContactToAudience({ email: customerEmail, firstName: customerName }).catch((err) =>
         console.error("Resend contact sync error (pre-order activation):", err)
       );
     } else {
       console.log(`Existing user found for landing purchase: ${userId}`);
+    }
+
+    const metaRefCode = session.metadata?.referralCode;
+    if (metaRefCode && !existing[0].referredBy) {
+      const [referrer] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.referralCode, metaRefCode))
+        .limit(1);
+      if (referrer && referrer.id !== userId) {
+        await db
+          .update(usersTable)
+          .set({ referredBy: referrer.id })
+          .where(and(eq(usersTable.id, userId), sql`${usersTable.referredBy} IS NULL`));
+        processReferralReward(referrer.id, userId).catch((err) =>
+          console.error("推薦獎勵處理失敗:", err),
+        );
+        console.log(`Referral bound: user ${userId} referred by ${referrer.id} (code: ${metaRefCode})`);
+      }
     }
   } else {
     const storedHash = pendingPasswordHashes.get(session.id) || session.metadata?.passwordHash;
