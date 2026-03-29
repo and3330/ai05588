@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail } from "lucide-react";
 
 interface Order {
   id: number;
@@ -47,6 +47,8 @@ export default function AdminOrders() {
   const [editSource, setEditSource] = React.useState<string>("");
   const [editStatus, setEditStatus] = React.useState("");
   const [editNote, setEditNote] = React.useState("");
+  const [resendingId, setResendingId] = React.useState<number | null>(null);
+  const [resendMsg, setResendMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
 
   const fetchOrders = React.useCallback(async () => {
     try {
@@ -84,6 +86,22 @@ export default function AdminOrders() {
     const matchSource = sourceFilter === "all" || o.source === sourceFilter;
     return matchSearch && matchStatus && matchSource;
   });
+
+  const handleResendWelcome = async (id: number) => {
+    setResendingId(id);
+    setResendMsg(null);
+    try {
+      const res = await fetch(`/api/admin/purchases/${id}/resend-welcome`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      setResendMsg({ id, ok: res.ok, text: data.message });
+    } catch {
+      setResendMsg({ id, ok: false, text: "發送失敗" });
+    }
+    setResendingId(null);
+  };
 
   const handleSaveOrder = async (id: number) => {
     try {
@@ -267,17 +285,40 @@ export default function AdminOrders() {
                           </div>
                         </div>
                       ) : (
-                        <button
-                          onClick={() => {
-                            setEditingId(order.id);
-                            setEditSource(order.source || "order");
-                            setEditStatus(order.status);
-                            setEditNote(order.note || "");
-                          }}
-                          className="px-3 py-1.5 bg-muted hover:bg-muted/80 text-foreground rounded-lg text-xs font-medium transition-colors"
-                        >
-                          編輯
-                        </button>
+                        <div className="flex flex-col items-center gap-1.5">
+                          <button
+                            onClick={() => {
+                              setEditingId(order.id);
+                              setEditSource(order.source || "order");
+                              setEditStatus(order.status);
+                              setEditNote(order.note || "");
+                            }}
+                            className="px-3 py-1.5 bg-muted hover:bg-muted/80 text-foreground rounded-lg text-xs font-medium transition-colors"
+                          >
+                            編輯
+                          </button>
+                          {isPurchase && order.status === "completed" && (
+                            <>
+                              <button
+                                onClick={() => handleResendWelcome(order.id)}
+                                disabled={resendingId === order.id}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
+                              >
+                                {resendingId === order.id ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Mail className="w-3 h-3" />
+                                )}
+                                補發歡迎信
+                              </button>
+                              {resendMsg && resendMsg.id === order.id && (
+                                <span className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
+                                  {resendMsg.text}
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </div>
                       )}
                     </td>
                   </tr>

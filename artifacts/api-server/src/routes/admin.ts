@@ -561,6 +561,55 @@ router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
   }
 });
 
+router.post("/admin/purchases/:id/resend-welcome", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+
+    const [purchase] = await db
+      .select()
+      .from(purchasesTable)
+      .where(eq(purchasesTable.id, id))
+      .limit(1);
+
+    if (!purchase) {
+      res.status(404).json({ message: "找不到此購買記錄" });
+      return;
+    }
+
+    if (purchase.status !== "completed") {
+      res.status(400).json({ message: "只能對已完成的訂單補發歡迎信" });
+      return;
+    }
+
+    const [user] = await db
+      .select({ name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.id, purchase.userId))
+      .limit(1);
+
+    if (!user) {
+      res.status(404).json({ message: "找不到此學員" });
+      return;
+    }
+
+    const baseUrl = getBaseUrl();
+    const loginUrl = `${baseUrl}/student-portal/login`;
+
+    await sendWelcomeEmail({
+      to: user.email,
+      name: user.name,
+      loginUrl,
+      userSetPassword: true,
+    });
+
+    console.log(`Admin resent welcome email to ${user.email} for purchase ${id}`);
+    res.json({ message: "歡迎信已補發成功" });
+  } catch (err) {
+    console.error("Admin resend welcome email error:", err);
+    res.status(500).json({ message: "補發歡迎信失敗" });
+  }
+});
+
 router.get("/admin/assignments", requireAdmin, async (_req, res) => {
   try {
     const assignments = await db
