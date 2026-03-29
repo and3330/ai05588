@@ -61,11 +61,14 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     const baseUrl = getBaseUrl();
     const requestId = crypto.randomUUID();
 
+    const successReturnUrl = `${baseUrl}/checkout/success?airwallex=1`;
+
     const paymentIntent = (await airwallexRequest("POST", "/api/v1/pa/payment_intents/create", {
       request_id: requestId,
       amount,
       currency: "TWD",
       merchant_order_id: `LANDING-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
+      return_url: successReturnUrl,
       metadata: {
         type: "landing_purchase",
         customerName: name,
@@ -112,8 +115,7 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     }
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
-    const successReturn = encodeURIComponent(`${baseUrl}/checkout/success?airwallex=1&intent_id=${paymentIntent.id}`);
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successUrl=${successReturn}`;
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successReturnUrl=${encodeURIComponent(`${baseUrl}/checkout/success?airwallex=1&intent_id=${paymentIntent.id}`)}`;
 
     res.json({ url: hppUrl });
   } catch (err) {
@@ -182,7 +184,7 @@ router.post("/airwallex/create-checkout", async (req, res) => {
       .where(eq(ordersTable.id, order.id));
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD`;
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successReturnUrl=${encodeURIComponent(`${studentPortalBase}/topup?payment=success&order=${orderNumber}`)}`;
 
     res.json({ url: hppUrl, orderNumber });
   } catch (err) {
@@ -275,7 +277,7 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
       .where(eq(consultationBookingsTable.id, booking.id));
 
     const checkoutBaseUrl = getAirwallexBaseUrl();
-    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD`;
+    const hppUrl = `${checkoutBaseUrl}/hpp/checkout?intent_id=${paymentIntent.id}&client_secret=${paymentIntent.client_secret}&currency=TWD&successReturnUrl=${encodeURIComponent(`${studentPortalBase}/consultation?payment=success`)}`;
 
     res.json({ url: hppUrl });
   } catch (err) {
