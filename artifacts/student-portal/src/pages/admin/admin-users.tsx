@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2 } from "lucide-react";
 
 interface User {
   id: number;
@@ -368,6 +368,133 @@ function CreditAdjustModal({
   );
 }
 
+function BindReferralModal({
+  open,
+  onClose,
+  onUpdated,
+  user,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onUpdated: () => void;
+  user: User | null;
+}) {
+  const [code, setCode] = React.useState("");
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [success, setSuccess] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setCode("");
+      setError("");
+      setSuccess(null);
+    }
+  }, [open]);
+
+  if (!open || !user) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) {
+      setError("請輸入推薦碼");
+      return;
+    }
+    setSubmitting(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}/bind-referral`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ referralCode: code.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "綁定失敗");
+      setSuccess(data.message);
+      onUpdated();
+      setTimeout(() => onClose(), 1500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "綁定推薦碼失敗");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-bold text-foreground">綁定推薦碼</h3>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-3 rounded-xl bg-muted/50 border border-border">
+          <p className="text-sm text-muted-foreground">
+            學員：<span className="font-medium text-foreground">{user.name}</span>
+          </p>
+          <p className="text-sm text-muted-foreground mt-1">{user.email}</p>
+        </div>
+
+        {success ? (
+          <div className="flex flex-col items-center py-6 gap-3">
+            <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
+              <Check className="w-6 h-6 text-green-600" />
+            </div>
+            <p className="text-green-700 font-medium text-center">{success}</p>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">推薦碼</label>
+              <input
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="輸入推薦人的推薦碼"
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all uppercase"
+              />
+              <p className="text-xs text-muted-foreground mt-1.5">
+                綁定後推薦人將獲得積分獎勵，若此用戶有購買記錄則另計 10% 佣金
+              </p>
+            </div>
+
+            {error && (
+              <div className="text-sm text-red-600 bg-red-50 px-4 py-2.5 rounded-xl">{error}</div>
+            )}
+
+            <div className="flex gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || !code.trim()}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    處理中...
+                  </>
+                ) : (
+                  "確認綁定"
+                )}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminUsers() {
   const { data: currentUser, isLoading: authLoading } = useGetMe();
   const [users, setUsers] = React.useState<User[]>([]);
@@ -377,6 +504,7 @@ export default function AdminUsers() {
   const [roleFilter, setRoleFilter] = React.useState("all");
   const [showAddModal, setShowAddModal] = React.useState(false);
   const [creditUser, setCreditUser] = React.useState<User | null>(null);
+  const [referralUser, setReferralUser] = React.useState<User | null>(null);
   const [togglingId, setTogglingId] = React.useState<number | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [batchLoading, setBatchLoading] = React.useState(false);
@@ -719,6 +847,15 @@ export default function AdminUsers() {
                           <Coins className="w-3.5 h-3.5" />
                           積分
                         </button>
+                        {u.role !== "admin" && (
+                          <button
+                            onClick={() => setReferralUser(u)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 transition-colors"
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                            推薦碼
+                          </button>
+                        )}
                         <button
                           onClick={() => sendResetLink(u)}
                           disabled={resetLinkSendingId === u.id}
@@ -800,6 +937,15 @@ export default function AdminUsers() {
                     <Coins className="w-3.5 h-3.5" />
                     積分
                   </button>
+                  {u.role !== "admin" && (
+                    <button
+                      onClick={() => setReferralUser(u)}
+                      className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 transition-colors"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      推薦碼
+                    </button>
+                  )}
                   <button
                     onClick={() => sendResetLink(u)}
                     disabled={resetLinkSendingId === u.id}
@@ -825,6 +971,12 @@ export default function AdminUsers() {
         onClose={() => setCreditUser(null)}
         onUpdated={fetchUsers}
         user={creditUser}
+      />
+      <BindReferralModal
+        open={!!referralUser}
+        onClose={() => setReferralUser(null)}
+        onUpdated={fetchUsers}
+        user={referralUser}
       />
     </div>
   );

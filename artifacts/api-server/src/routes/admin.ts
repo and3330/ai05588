@@ -2052,4 +2052,82 @@ router.get("/admin/agreements", requireAdmin, async (_req, res) => {
   }
 });
 
+router.post("/admin/users/:id/bind-referral", requireAdmin, async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
+    if (isNaN(userId)) {
+      res.status(400).json({ message: "無效的用戶 ID" });
+      return;
+    }
+
+    const { referralCode } = req.body as { referralCode?: string };
+
+    if (!referralCode?.trim()) {
+      res.status(400).json({ message: "請輸入推薦碼" });
+      return;
+    }
+
+    const code = referralCode.toUpperCase().trim();
+
+    const [referrer] = await db
+      .select({ id: usersTable.id, name: usersTable.name })
+      .from(usersTable)
+      .where(eq(usersTable.referralCode, code))
+      .limit(1);
+
+    if (!referrer) {
+      res.status(400).json({ message: "推薦碼無效，找不到對應的推薦人" });
+      return;
+    }
+
+    if (referrer.id === userId) {
+      res.status(400).json({ message: "不能使用自己的推薦碼" });
+      return;
+    }
+
+    const updated = await db
+      .update(usersTable)
+      .set({ referredBy: referrer.id })
+      .where(and(eq(usersTable.id, userId), sql`${usersTable.referredBy} IS NULL`))
+      .returning({ id: usersTable.id });
+
+    if (updated.length === 0) {
+      const [targetUser] = await db
+        .select({ id: usersTable.id, referredBy: usersTable.referredBy })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      if (!targetUser) {
+        res.status(404).json({ message: "找不到該用戶" });
+      } else {
+        res.status(400).json({ message: "此用戶已有推薦人，無法重複綁定" });
+      }
+      return;
+    }
+
+    processReferralReward(referrer.id, userId).catch((err) =>
+      console.error("推薦獎勵錯誤:", err),
+    );
+
+    const [purchaseSum] = await db
+      .select({ total: sql<number>`COALESCE(SUM(${purchasesTable.amount}), 0)` })
+      .from(purchasesTable)
+      .where(and(eq(purchasesTable.userId, userId), eq(purchasesTable.status, "completed")));
+    const totalAmount = Number(purchaseSum?.total || 0);
+    if (totalAmount > 0) {
+      processReferralCommission(userId, totalAmount / 100, "course_purchase").catch((err) =>
+        console.error("推薦佣金錯誤:", err),
+      );
+    }
+
+    res.json({
+      message: `已成功綁定推薦碼，推薦人：${referrer.name}`,
+      referrerName: referrer.name,
+    });
+  } catch (err) {
+    console.error("Admin bind referral error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 export default router;
