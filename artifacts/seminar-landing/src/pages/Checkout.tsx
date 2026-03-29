@@ -307,6 +307,27 @@ export default function Checkout() {
                   <RefreshCw className="w-3.5 h-3.5" /> 課程終身更新
                 </span>
               </div>
+
+              <div className="mt-6 bg-muted/40 rounded-xl p-4 border border-border/60">
+                <p className="text-xs font-semibold text-foreground mb-2">購買課程後，即享以下免費服務：</p>
+                <ul className="text-xs text-muted-foreground space-y-1">
+                  <li className="flex items-center gap-1.5">
+                    <Check className="w-3 h-3 text-green-500 shrink-0" /> 全部線上課程內容
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <Check className="w-3 h-3 text-green-500 shrink-0" /> 贈送積分點數
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <Check className="w-3 h-3 text-green-500 shrink-0" /> 免費資源下載
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <Check className="w-3 h-3 text-green-500 shrink-0" /> 老師文字輔導
+                  </li>
+                </ul>
+                <p className="text-[11px] text-muted-foreground/70 mt-2.5 leading-relaxed">
+                  學員後台中的其他加值功能（如 AI 工具、積分儲值等）皆為自行選擇是否使用，非強制消費，有需要再使用即可。
+                </p>
+              </div>
             </div>
           </motion.div>
         </div>
