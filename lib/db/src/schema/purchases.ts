@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, boolean } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
 export const purchasesTable = pgTable("purchases", {
@@ -10,6 +10,12 @@ export const purchasesTable = pgTable("purchases", {
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   airwallexPaymentIntentId: text("airwallex_payment_intent_id"),
   paymentGateway: text("payment_gateway").default("stripe"),
+  paymentChannel: text("payment_channel"),
+  channelFeeRate: text("channel_fee_rate"),
+  channelFeeAmount: integer("channel_fee_amount").default(0),
+  invoiceRequired: boolean("invoice_required").default(false),
+  taxAmount: integer("tax_amount").default(0),
+  netAmount: integer("net_amount").default(0),
   productName: text("product_name").notNull(),
   amount: integer("amount").notNull(),
   currency: text("currency").notNull().default("usd"),

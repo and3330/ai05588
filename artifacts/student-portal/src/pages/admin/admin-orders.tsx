@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText } from "lucide-react";
 
 interface Order {
   id: number;
@@ -11,6 +11,13 @@ interface Order {
   status: string;
   paymentMethod: string | null;
   paymentGateway?: string | null;
+  paymentChannel?: string | null;
+  paymentChannelLabel?: string | null;
+  channelFeeRate?: string | null;
+  channelFeeAmount?: number;
+  invoiceRequired?: boolean;
+  taxAmount?: number;
+  netAmount?: number;
   note: string | null;
   createdAt: string;
   updatedAt: string;
@@ -36,6 +43,317 @@ const statusColors: Record<string, string> = {
   completed: "bg-green-100 text-green-700",
 };
 
+const channelOptions = [
+  { value: "", label: "未指定" },
+  { value: "stripe", label: "Stripe（6%）" },
+  { value: "lwallet", label: "L Wallet（10NTD+3.6%）" },
+  { value: "zhongzu", label: "中租分期（2.6%）" },
+  { value: "credit_installment", label: "信用卡分期（2.5%+1NTD）" },
+];
+
+const channelLabels: Record<string, string> = {
+  stripe: "Stripe",
+  lwallet: "L Wallet",
+  zhongzu: "中租分期",
+  credit_installment: "信用卡分期",
+};
+
+function EditOrderModal({
+  order,
+  onClose,
+  onSaved,
+}: {
+  order: Order;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const isPurchase = order.source === "purchase";
+  const [status, setStatus] = React.useState(order.status);
+  const [note, setNote] = React.useState(order.note || "");
+  const [paymentChannel, setPaymentChannel] = React.useState(order.paymentChannel || "");
+  const [invoiceRequired, setInvoiceRequired] = React.useState(order.invoiceRequired || false);
+  const [saving, setSaving] = React.useState(false);
+
+  const settlement = React.useMemo(() => {
+    const amt = order.amount;
+    if (amt <= 0) return null;
+    let fee = 0;
+    switch (paymentChannel) {
+      case "stripe": fee = Math.round(amt * 0.06 * 100) / 100; break;
+      case "lwallet": fee = Math.round((10 + amt * 0.036) * 100) / 100; break;
+      case "zhongzu": fee = Math.round(amt * 0.026 * 100) / 100; break;
+      case "credit_installment": fee = Math.round((amt * 0.025 + 1) * 100) / 100; break;
+    }
+    const tax = invoiceRequired ? Math.round(amt * 0.05 * 100) / 100 : 0;
+    const net = Math.round((amt - fee - tax) * 100) / 100;
+    return { fee, tax, net };
+  }, [order.amount, paymentChannel, invoiceRequired]);
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      const endpoint = isPurchase
+        ? `/api/admin/purchases/${order.id}`
+        : `/api/admin/orders/${order.id}`;
+      const body: Record<string, any> = {};
+      if (isPurchase) {
+        const statusMap: Record<string, string> = { paid: "completed" };
+        body.status = statusMap[status] || status;
+        body.paymentChannel = paymentChannel || null;
+        body.invoiceRequired = invoiceRequired;
+      } else {
+        body.status = status;
+        body.note = note;
+      }
+      const res = await fetch(endpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        onSaved();
+        onClose();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    setSaving(false);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+        <h3 className="text-lg font-bold text-foreground">編輯訂單 {order.orderNumber}</h3>
+        <div className="text-sm text-muted-foreground">
+          {order.userName} · {order.userEmail} · NT$ {order.amount.toLocaleString()}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">狀態</label>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          >
+            <option value="pending">待處理</option>
+            {isPurchase ? (
+              <>
+                <option value="paid">已付款</option>
+                <option value="completed">已完成</option>
+              </>
+            ) : (
+              <option value="paid">已付款</option>
+            )}
+            <option value="failed">失敗</option>
+            <option value="refunded">已退款</option>
+          </select>
+        </div>
+
+        {isPurchase && (
+          <>
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">付款通路</label>
+              <select
+                value={paymentChannel}
+                onChange={(e) => setPaymentChannel(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+              >
+                {channelOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <label className="flex items-center gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={invoiceRequired}
+                onChange={(e) => setInvoiceRequired(e.target.checked)}
+                className="w-4 h-4 rounded border-border text-primary focus:ring-primary/20"
+              />
+              <span className="text-sm text-foreground">需要開發票（扣 5% 營業稅）</span>
+            </label>
+
+            {settlement && (
+              <div className="bg-gray-50 rounded-xl p-3 space-y-1.5 text-sm border border-border">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">通路手續費</span>
+                  <span className="text-red-600">-NT$ {settlement.fee.toLocaleString()}</span>
+                </div>
+                {invoiceRequired && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">營業稅 5%</span>
+                    <span className="text-red-600">-NT$ {settlement.tax.toLocaleString()}</span>
+                  </div>
+                )}
+                <div className="border-t border-border pt-1.5 flex justify-between font-bold">
+                  <span>淨收入</span>
+                  <span className="text-green-700">NT$ {settlement.net.toLocaleString()}</span>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {!isPurchase && (
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1.5">備註</label>
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="備註..."
+              className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+            />
+          </div>
+        )}
+
+        <div className="flex gap-3 pt-2">
+          <button
+            onClick={onClose}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+          >
+            取消
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+            儲存
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BatchModal({
+  selectedIds,
+  onClose,
+  onDone,
+}: {
+  selectedIds: number[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [paymentChannel, setPaymentChannel] = React.useState<string | undefined>(undefined);
+  const [invoiceRequired, setInvoiceRequired] = React.useState<boolean | undefined>(undefined);
+  const [status, setStatus] = React.useState<string>("");
+  const [saving, setSaving] = React.useState(false);
+  const [result, setResult] = React.useState<string | null>(null);
+
+  async function handleApply() {
+    setSaving(true);
+    setResult(null);
+    try {
+      const body: Record<string, any> = { ids: selectedIds };
+      if (paymentChannel !== undefined) body.paymentChannel = paymentChannel;
+      if (invoiceRequired !== undefined) body.invoiceRequired = invoiceRequired;
+      if (status) body.status = status;
+
+      const res = await fetch(`/api/admin/purchases/batch`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setResult(`成功更新 ${data.updated} 筆訂單`);
+        setTimeout(() => {
+          onDone();
+          onClose();
+        }, 1200);
+      } else {
+        setResult(data.message || "更新失敗");
+      }
+    } catch {
+      setResult("網路錯誤");
+    }
+    setSaving(false);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+        <h3 className="text-lg font-bold text-foreground">批量編輯（{selectedIds.length} 筆）</h3>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">付款通路（留空不變更）</label>
+          <select
+            value={paymentChannel ?? "___keep___"}
+            onChange={(e) => setPaymentChannel(e.target.value === "___keep___" ? undefined : e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          >
+            <option value="___keep___">— 不變更 —</option>
+            {channelOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">開發票（留空不變更）</label>
+          <select
+            value={invoiceRequired === undefined ? "___keep___" : invoiceRequired ? "yes" : "no"}
+            onChange={(e) => {
+              if (e.target.value === "___keep___") setInvoiceRequired(undefined);
+              else setInvoiceRequired(e.target.value === "yes");
+            }}
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          >
+            <option value="___keep___">— 不變更 —</option>
+            <option value="yes">需要開發票</option>
+            <option value="no">不需開發票</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">狀態（留空不變更）</label>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          >
+            <option value="">— 不變更 —</option>
+            <option value="pending">待處理</option>
+            <option value="completed">已完成</option>
+            <option value="failed">失敗</option>
+            <option value="refunded">已退款</option>
+          </select>
+        </div>
+
+        {result && (
+          <div className={`text-sm px-4 py-2.5 rounded-xl ${result.startsWith("成功") ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
+            {result}
+          </div>
+        )}
+
+        <div className="flex gap-3 pt-2">
+          <button
+            onClick={onClose}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+          >
+            取消
+          </button>
+          <button
+            onClick={handleApply}
+            disabled={saving || (paymentChannel === undefined && invoiceRequired === undefined && !status)}
+            className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+            套用
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminOrders() {
   const { data: user } = useGetMe();
   const [orders, setOrders] = React.useState<Order[]>([]);
@@ -43,12 +361,11 @@ export default function AdminOrders() {
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [sourceFilter, setSourceFilter] = React.useState("all");
-  const [editingId, setEditingId] = React.useState<number | null>(null);
-  const [editSource, setEditSource] = React.useState<string>("");
-  const [editStatus, setEditStatus] = React.useState("");
-  const [editNote, setEditNote] = React.useState("");
+  const [editOrder, setEditOrder] = React.useState<Order | null>(null);
   const [resendingId, setResendingId] = React.useState<number | null>(null);
   const [resendMsg, setResendMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
+  const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
+  const [batchOpen, setBatchOpen] = React.useState(false);
 
   const fetchOrders = React.useCallback(async () => {
     try {
@@ -87,6 +404,13 @@ export default function AdminOrders() {
     return matchSearch && matchStatus && matchSource;
   });
 
+  const purchaseOrders = filteredOrders.filter((o) => o.source === "purchase");
+
+  const totalAmount = purchaseOrders.reduce((s, o) => s + o.amount, 0);
+  const totalFee = purchaseOrders.reduce((s, o) => s + (o.channelFeeAmount || 0), 0);
+  const totalTax = purchaseOrders.reduce((s, o) => s + (o.taxAmount || 0), 0);
+  const totalNet = purchaseOrders.reduce((s, o) => s + (o.netAmount || 0), 0);
+
   const handleResendWelcome = async (id: number) => {
     setResendingId(id);
     setResendMsg(null);
@@ -103,26 +427,22 @@ export default function AdminOrders() {
     setResendingId(null);
   };
 
-  const handleSaveOrder = async (id: number) => {
-    try {
-      const endpoint = editSource === "purchase"
-        ? `/api/admin/purchases/${id}`
-        : `/api/admin/orders/${id}`;
-      const body = editSource === "purchase"
-        ? { status: editStatus }
-        : { status: editStatus, note: editNote };
-      const res = await fetch(endpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
-      if (res.ok) {
-        setEditingId(null);
-        fetchOrders();
-      }
-    } catch (err) {
-      console.error(err);
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    const purchaseIds = filteredOrders.filter((o) => o.source === "purchase").map((o) => o.id);
+    const allSelected = purchaseIds.every((id) => selectedIds.has(id));
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(purchaseIds));
     }
   };
 
@@ -150,7 +470,28 @@ export default function AdminOrders() {
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
+      {purchaseOrders.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          <div className="bg-white rounded-xl border border-border p-3">
+            <div className="text-xs text-muted-foreground mb-1">課程總收款</div>
+            <div className="text-lg font-bold text-foreground">NT$ {totalAmount.toLocaleString()}</div>
+          </div>
+          <div className="bg-white rounded-xl border border-border p-3">
+            <div className="text-xs text-muted-foreground mb-1">通路手續費</div>
+            <div className="text-lg font-bold text-red-600">-NT$ {totalFee.toLocaleString()}</div>
+          </div>
+          <div className="bg-white rounded-xl border border-border p-3">
+            <div className="text-xs text-muted-foreground mb-1">營業稅</div>
+            <div className="text-lg font-bold text-red-600">-NT$ {totalTax.toLocaleString()}</div>
+          </div>
+          <div className="bg-white rounded-xl border border-border p-3">
+            <div className="text-xs text-muted-foreground mb-1">淨收入</div>
+            <div className="text-lg font-bold text-green-700">NT$ {totalNet.toLocaleString()}</div>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
@@ -185,6 +526,24 @@ export default function AdminOrders() {
         </div>
       </div>
 
+      {selectedIds.size > 0 && (
+        <div className="flex items-center gap-3 mb-4 px-4 py-3 bg-purple-50 border border-purple-200 rounded-xl">
+          <span className="text-sm font-medium text-purple-700">已選 {selectedIds.size} 筆課程訂單</span>
+          <button
+            onClick={() => setBatchOpen(true)}
+            className="px-3 py-1.5 bg-primary text-white rounded-lg text-xs font-medium hover:bg-primary/90 transition-colors"
+          >
+            批量編輯
+          </button>
+          <button
+            onClick={() => setSelectedIds(new Set())}
+            className="px-3 py-1.5 bg-white border border-border text-muted-foreground rounded-lg text-xs font-medium hover:bg-muted/50 transition-colors"
+          >
+            取消選取
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -199,14 +558,25 @@ export default function AdminOrders() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/30">
-                <th className="text-left px-4 py-3 font-semibold text-foreground">類型</th>
-                <th className="text-left px-4 py-3 font-semibold text-foreground">訂單編號</th>
-                <th className="text-left px-4 py-3 font-semibold text-foreground">學員</th>
-                <th className="text-left px-4 py-3 font-semibold text-foreground">商品</th>
-                <th className="text-right px-4 py-3 font-semibold text-foreground">金額</th>
-                <th className="text-center px-4 py-3 font-semibold text-foreground">狀態</th>
-                <th className="text-left px-4 py-3 font-semibold text-foreground">時間</th>
-                <th className="text-center px-4 py-3 font-semibold text-foreground">操作</th>
+                <th className="text-center px-3 py-3 w-10">
+                  <button onClick={toggleSelectAll} className="text-muted-foreground hover:text-foreground">
+                    {filteredOrders.filter((o) => o.source === "purchase").every((o) => selectedIds.has(o.id)) && filteredOrders.some((o) => o.source === "purchase")
+                      ? <CheckSquare className="w-4 h-4" />
+                      : <Square className="w-4 h-4" />}
+                  </button>
+                </th>
+                <th className="text-left px-3 py-3 font-semibold text-foreground">類型</th>
+                <th className="text-left px-3 py-3 font-semibold text-foreground">訂單編號</th>
+                <th className="text-left px-3 py-3 font-semibold text-foreground">學員</th>
+                <th className="text-left px-3 py-3 font-semibold text-foreground">商品</th>
+                <th className="text-right px-3 py-3 font-semibold text-foreground">金額</th>
+                <th className="text-left px-3 py-3 font-semibold text-foreground">通路</th>
+                <th className="text-right px-3 py-3 font-semibold text-foreground">手續費</th>
+                <th className="text-center px-3 py-3 font-semibold text-foreground">發票</th>
+                <th className="text-right px-3 py-3 font-semibold text-foreground">淨收入</th>
+                <th className="text-center px-3 py-3 font-semibold text-foreground">狀態</th>
+                <th className="text-left px-3 py-3 font-semibold text-foreground">時間</th>
+                <th className="text-center px-3 py-3 font-semibold text-foreground">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -214,7 +584,16 @@ export default function AdminOrders() {
                 const isPurchase = order.source === "purchase";
                 return (
                   <tr key={`${order.source}-${order.id}`} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3 text-center">
+                      {isPurchase ? (
+                        <button onClick={() => toggleSelect(order.id)} className="text-muted-foreground hover:text-foreground">
+                          {selectedIds.has(order.id) ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4" />}
+                        </button>
+                      ) : (
+                        <span className="w-4 h-4 inline-block" />
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
                       <div className="flex flex-col gap-1">
                         <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium ${isPurchase ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
                           {isPurchase ? <ShoppingCart className="w-3 h-3" /> : <Coins className="w-3 h-3" />}
@@ -227,99 +606,93 @@ export default function AdminOrders() {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs">{order.orderNumber}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3 font-mono text-xs">{order.orderNumber}</td>
+                    <td className="px-3 py-3">
                       <div className="font-medium text-foreground">{order.userName || "—"}</div>
                       <div className="text-xs text-muted-foreground">{order.userEmail}</div>
                     </td>
-                    <td className="px-4 py-3 text-foreground">{order.productName}</td>
-                    <td className="px-4 py-3 text-right font-bold text-foreground">
+                    <td className="px-3 py-3 text-foreground">{order.productName}</td>
+                    <td className="px-3 py-3 text-right font-bold text-foreground">
                       NT$ {order.amount.toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-3 py-3">
+                      {isPurchase && order.paymentChannelLabel ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs bg-gray-100 text-gray-700 font-medium">
+                          {order.paymentChannelLabel}
+                        </span>
+                      ) : isPurchase ? (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-3 text-right text-xs">
+                      {isPurchase && (order.channelFeeAmount || 0) > 0 ? (
+                        <div>
+                          <span className="text-red-600 font-medium">-{order.channelFeeAmount?.toLocaleString()}</span>
+                          {order.channelFeeRate && (
+                            <div className="text-muted-foreground text-[10px]">{order.channelFeeRate}</div>
+                          )}
+                        </div>
+                      ) : isPurchase ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-3 text-center">
+                      {isPurchase ? (
+                        order.invoiceRequired ? (
+                          <div className="flex flex-col items-center">
+                            <Receipt className="w-3.5 h-3.5 text-amber-600" />
+                            <span className="text-[10px] text-red-600 font-medium">-{order.taxAmount?.toLocaleString()}</span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">否</span>
+                        )
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      {isPurchase && (order.netAmount || 0) > 0 ? (
+                        <span className="font-bold text-green-700 text-xs">NT$ {order.netAmount?.toLocaleString()}</span>
+                      ) : isPurchase ? (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-3 text-center">
                       <span className={`inline-block px-2.5 py-1 rounded-lg text-xs font-medium ${statusColors[order.status] || "bg-gray-100 text-gray-600"}`}>
                         {statusLabels[order.status] || order.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground text-xs">
+                    <td className="px-3 py-3 text-muted-foreground text-xs">
                       {new Date(order.createdAt).toLocaleString("zh-TW")}
                     </td>
-                    <td className="px-4 py-3 text-center">
-                      {editingId === order.id ? (
-                        <div className="flex flex-col gap-2 min-w-[160px]">
-                          <select
-                            value={editStatus}
-                            onChange={(e) => setEditStatus(e.target.value)}
-                            className="px-2 py-1 rounded-lg border border-border text-xs"
-                          >
-                            <option value="pending">待處理</option>
-                            {isPurchase ? (
-                              <option value="completed">已完成</option>
-                            ) : (
-                              <option value="paid">已付款</option>
-                            )}
-                            <option value="failed">失敗</option>
-                            <option value="refunded">已退款</option>
-                          </select>
-                          {!isPurchase && (
-                            <input
-                              value={editNote}
-                              onChange={(e) => setEditNote(e.target.value)}
-                              placeholder="備註..."
-                              className="px-2 py-1 rounded-lg border border-border text-xs"
-                            />
-                          )}
-                          <div className="flex gap-1">
+                    <td className="px-3 py-3 text-center">
+                      <div className="flex flex-col items-center gap-1.5">
+                        <button
+                          onClick={() => setEditOrder(order)}
+                          className="px-3 py-1.5 bg-muted hover:bg-muted/80 text-foreground rounded-lg text-xs font-medium transition-colors"
+                        >
+                          編輯
+                        </button>
+                        {isPurchase && (order.status === "completed" || order.status === "paid") && (
+                          <>
                             <button
-                              onClick={() => handleSaveOrder(order.id)}
-                              className="flex-1 px-2 py-1 bg-primary text-white rounded-lg text-xs font-medium"
+                              onClick={() => handleResendWelcome(order.id)}
+                              disabled={resendingId === order.id}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
                             >
-                              儲存
-                            </button>
-                            <button
-                              onClick={() => setEditingId(null)}
-                              className="flex-1 px-2 py-1 bg-muted text-muted-foreground rounded-lg text-xs"
-                            >
-                              取消
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center gap-1.5">
-                          <button
-                            onClick={() => {
-                              setEditingId(order.id);
-                              setEditSource(order.source || "order");
-                              setEditStatus(order.status);
-                              setEditNote(order.note || "");
-                            }}
-                            className="px-3 py-1.5 bg-muted hover:bg-muted/80 text-foreground rounded-lg text-xs font-medium transition-colors"
-                          >
-                            編輯
-                          </button>
-                          {isPurchase && (order.status === "completed" || order.status === "paid") && (
-                            <>
-                              <button
-                                onClick={() => handleResendWelcome(order.id)}
-                                disabled={resendingId === order.id}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
-                              >
-                                {resendingId === order.id ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                  <Mail className="w-3 h-3" />
-                                )}
-                                補發歡迎信
-                              </button>
-                              {resendMsg && resendMsg.id === order.id && (
-                                <span className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
-                                  {resendMsg.text}
-                                </span>
+                              {resendingId === order.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Mail className="w-3 h-3" />
                               )}
-                            </>
-                          )}
-                        </div>
-                      )}
+                              補發歡迎信
+                            </button>
+                            {resendMsg && resendMsg.id === order.id && (
+                              <span className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
+                                {resendMsg.text}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -327,6 +700,28 @@ export default function AdminOrders() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {editOrder && (
+        <EditOrderModal
+          order={editOrder}
+          onClose={() => setEditOrder(null)}
+          onSaved={() => {
+            fetchOrders();
+            setSelectedIds(new Set());
+          }}
+        />
+      )}
+
+      {batchOpen && (
+        <BatchModal
+          selectedIds={Array.from(selectedIds)}
+          onClose={() => setBatchOpen(false)}
+          onDone={() => {
+            fetchOrders();
+            setSelectedIds(new Set());
+          }}
+        />
       )}
     </div>
   );

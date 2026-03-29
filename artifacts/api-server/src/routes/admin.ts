@@ -376,6 +376,12 @@ router.get("/admin/orders", requireAdmin, async (_req, res) => {
           currency: purchasesTable.currency,
           status: purchasesTable.status,
           paymentGateway: purchasesTable.paymentGateway,
+          paymentChannel: purchasesTable.paymentChannel,
+          channelFeeRate: purchasesTable.channelFeeRate,
+          channelFeeAmount: purchasesTable.channelFeeAmount,
+          invoiceRequired: purchasesTable.invoiceRequired,
+          taxAmount: purchasesTable.taxAmount,
+          netAmount: purchasesTable.netAmount,
           createdAt: purchasesTable.createdAt,
           updatedAt: purchasesTable.updatedAt,
           userId: purchasesTable.userId,
@@ -387,6 +393,13 @@ router.get("/admin/orders", requireAdmin, async (_req, res) => {
         .orderBy(desc(purchasesTable.createdAt)),
     ]);
 
+    const channelLabels: Record<string, string> = {
+      stripe: "Stripe",
+      lwallet: "L Wallet",
+      zhongzu: "中租分期",
+      credit_installment: "信用卡分期",
+    };
+
     const purchaseRows = purchases.map((p) => ({
       id: p.id,
       orderNumber: `PUR-${String(p.id).padStart(6, "0")}`,
@@ -395,6 +408,13 @@ router.get("/admin/orders", requireAdmin, async (_req, res) => {
       status: p.status === "completed" ? "paid" : p.status,
       paymentMethod: p.paymentGateway === "airwallex" ? "Airwallex" : "Stripe",
       paymentGateway: p.paymentGateway || "stripe",
+      paymentChannel: p.paymentChannel || null,
+      paymentChannelLabel: p.paymentChannel ? (channelLabels[p.paymentChannel] || p.paymentChannel) : null,
+      channelFeeRate: p.channelFeeRate || null,
+      channelFeeAmount: p.channelFeeAmount ? p.channelFeeAmount / 100 : 0,
+      invoiceRequired: p.invoiceRequired || false,
+      taxAmount: p.taxAmount ? p.taxAmount / 100 : 0,
+      netAmount: p.netAmount ? p.netAmount / 100 : 0,
       note: null as string | null,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
@@ -443,14 +463,85 @@ router.put("/admin/orders/:id", requireAdmin, async (req, res) => {
   }
 });
 
+router.put("/admin/purchases/batch", requireAdmin, async (req, res) => {
+  try {
+    const { ids, paymentChannel, invoiceRequired, status } = req.body as {
+      ids: number[];
+      paymentChannel?: string;
+      invoiceRequired?: boolean;
+      status?: string;
+    };
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ message: "請選擇至少一筆訂單" });
+      return;
+    }
+
+    if (paymentChannel !== undefined && paymentChannel !== "" && !VALID_PAYMENT_CHANNELS.includes(paymentChannel)) {
+      res.status(400).json({ message: "無效的付款通路" });
+      return;
+    }
+
+    if (status) {
+      const validStatuses = ["pending", "completed", "failed", "refunded"];
+      if (!validStatuses.includes(status)) {
+        res.status(400).json({ message: "無效的狀態" });
+        return;
+      }
+    }
+
+    const results = [];
+    for (const id of ids) {
+      const [purchase] = await db
+        .select()
+        .from(purchasesTable)
+        .where(eq(purchasesTable.id, id))
+        .limit(1);
+
+      if (!purchase) continue;
+
+      const updateFields: Record<string, any> = { updatedAt: new Date() };
+      if (status) updateFields.status = status === "paid" ? "completed" : status;
+
+      const ch = paymentChannel !== undefined ? paymentChannel : purchase.paymentChannel;
+      const inv = invoiceRequired !== undefined ? invoiceRequired : purchase.invoiceRequired;
+      const settlement = calculateSettlement(purchase.amount, ch || undefined, !!inv);
+      if (paymentChannel !== undefined) updateFields.paymentChannel = ch || null;
+      if (paymentChannel !== undefined) updateFields.channelFeeRate = settlement.feeRate || null;
+      if (paymentChannel !== undefined) updateFields.channelFeeAmount = settlement.feeAmount;
+      if (invoiceRequired !== undefined) updateFields.invoiceRequired = !!inv;
+      updateFields.taxAmount = settlement.taxAmount;
+      updateFields.netAmount = settlement.netAmount;
+
+      const [updated] = await db
+        .update(purchasesTable)
+        .set(updateFields)
+        .where(eq(purchasesTable.id, id))
+        .returning();
+
+      if (updated) results.push(updated);
+    }
+
+    res.json({ success: true, updated: results.length });
+  } catch (err) {
+    console.error("Admin batch update purchases error:", err);
+    res.status(500).json({ message: "批量更新失敗" });
+  }
+});
+
 router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { status } = req.body;
+    const { status, paymentChannel, invoiceRequired } = req.body;
 
     const validStatuses = ["pending", "completed", "failed", "refunded"];
-    if (!validStatuses.includes(status)) {
+    if (status && !validStatuses.includes(status)) {
       res.status(400).json({ message: "無效的狀態" });
+      return;
+    }
+
+    if (paymentChannel !== undefined && paymentChannel !== null && paymentChannel !== "" && !VALID_PAYMENT_CHANNELS.includes(paymentChannel)) {
+      res.status(400).json({ message: "無效的付款通路" });
       return;
     }
 
@@ -465,10 +556,25 @@ router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
       return;
     }
 
+    const updateFields: Record<string, any> = { updatedAt: new Date() };
+    if (status) updateFields.status = status;
+
+    if (paymentChannel !== undefined || invoiceRequired !== undefined) {
+      const ch = paymentChannel !== undefined ? paymentChannel : purchase.paymentChannel;
+      const inv = invoiceRequired !== undefined ? invoiceRequired : purchase.invoiceRequired;
+      const settlement = calculateSettlement(purchase.amount, ch || undefined, !!inv);
+      updateFields.paymentChannel = ch || null;
+      updateFields.channelFeeRate = settlement.feeRate || null;
+      updateFields.channelFeeAmount = settlement.feeAmount;
+      updateFields.invoiceRequired = !!inv;
+      updateFields.taxAmount = settlement.taxAmount;
+      updateFields.netAmount = settlement.netAmount;
+    }
+
     const [updated] = await db.transaction(async (tx) => {
       const [upd] = await tx
         .update(purchasesTable)
-        .set({ status, updatedAt: new Date() })
+        .set(updateFields)
         .where(and(eq(purchasesTable.id, id), eq(purchasesTable.status, purchase.status)))
         .returning();
 
@@ -972,13 +1078,55 @@ router.get("/admin/users", requireAdmin, async (_req, res) => {
 
 const PURCHASE_BONUS_CREDITS = 500;
 
+const VALID_PAYMENT_CHANNELS = ["stripe", "lwallet", "zhongzu", "credit_installment"];
+
+function calculateSettlement(amount: number, channel: string | undefined, invoiceRequired: boolean) {
+  let feeRate = "";
+  let feeAmount = 0;
+  let taxAmount = 0;
+
+  const amt = amount;
+
+  switch (channel) {
+    case "stripe":
+      feeRate = "6%";
+      feeAmount = Math.round(amt * 0.06);
+      break;
+    case "lwallet":
+      feeRate = "10NTD+3.6%";
+      feeAmount = Math.round(10 * 100 + amt * 0.036);
+      break;
+    case "zhongzu":
+      feeRate = "2.6%";
+      feeAmount = Math.round(amt * 0.026);
+      break;
+    case "credit_installment":
+      feeRate = "2.5%+1NTD";
+      feeAmount = Math.round(amt * 0.025 + 1 * 100);
+      break;
+    default:
+      feeRate = "";
+      feeAmount = 0;
+  }
+
+  if (invoiceRequired) {
+    taxAmount = Math.round(amt * 0.05);
+  }
+
+  const netAmount = amt - feeAmount - taxAmount;
+
+  return { feeRate, feeAmount, taxAmount, netAmount };
+}
+
 router.post("/admin/users", requireAdmin, async (req: Request, res: Response) => {
-  const { name, email, sendEmail, purchaseAmount, referralCode } = req.body as {
+  const { name, email, sendEmail, purchaseAmount, referralCode, paymentChannel, invoiceRequired } = req.body as {
     name?: string;
     email?: string;
     sendEmail?: boolean;
     purchaseAmount?: number;
     referralCode?: string;
+    paymentChannel?: string;
+    invoiceRequired?: boolean;
   };
 
   if (!name || !email) {
@@ -989,6 +1137,11 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
     res.status(400).json({ message: "無效的 Email 格式" });
+    return;
+  }
+
+  if (paymentChannel && !VALID_PAYMENT_CHANNELS.includes(paymentChannel)) {
+    res.status(400).json({ message: "無效的付款通路" });
     return;
   }
 
@@ -1040,12 +1193,20 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
       })
       .returning({ id: usersTable.id });
 
+    const settlement = calculateSettlement(realAmount, paymentChannel, !!invoiceRequired);
+
     await db.insert(purchasesTable).values({
       userId: newUser.id,
       productName: "AI一人公司｜打造你的自動賺錢系統",
       amount: realAmount,
       currency: "twd",
       status: "completed",
+      paymentChannel: paymentChannel || null,
+      channelFeeRate: settlement.feeRate || null,
+      channelFeeAmount: settlement.feeAmount,
+      invoiceRequired: !!invoiceRequired,
+      taxAmount: settlement.taxAmount,
+      netAmount: settlement.netAmount,
     });
 
     await db.insert(creditTransactionsTable).values({

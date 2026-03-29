@@ -36,9 +36,36 @@ function AddUserModal({
   const [sendEmail, setSendEmail] = React.useState(true);
   const [purchaseAmount, setPurchaseAmount] = React.useState("");
   const [referralCode, setReferralCode] = React.useState("");
+  const [paymentChannel, setPaymentChannel] = React.useState("");
+  const [invoiceRequired, setInvoiceRequired] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState(false);
+
+  const channelOptions = [
+    { value: "", label: "未指定" },
+    { value: "stripe", label: "Stripe（6%）" },
+    { value: "lwallet", label: "L Wallet（10NTD＋3.6%）" },
+    { value: "zhongzu", label: "中租分期（2.6%）" },
+    { value: "credit_installment", label: "信用卡分期（2.5%＋1NTD）" },
+  ];
+
+  const calcSettlement = React.useMemo(() => {
+    const amt = purchaseAmount ? parseFloat(purchaseAmount) : 0;
+    if (amt <= 0) return null;
+    let fee = 0;
+    let feeLabel = "";
+    switch (paymentChannel) {
+      case "stripe": fee = Math.round(amt * 0.06 * 100) / 100; feeLabel = `${fee} (6%)`; break;
+      case "lwallet": fee = Math.round((10 + amt * 0.036) * 100) / 100; feeLabel = `${fee} (10+3.6%)`; break;
+      case "zhongzu": fee = Math.round(amt * 0.026 * 100) / 100; feeLabel = `${fee} (2.6%)`; break;
+      case "credit_installment": fee = Math.round((amt * 0.025 + 1) * 100) / 100; feeLabel = `${fee} (2.5%+1)`; break;
+      default: fee = 0; feeLabel = "0";
+    }
+    const tax = invoiceRequired ? Math.round(amt * 0.05 * 100) / 100 : 0;
+    const net = Math.round((amt - fee - tax) * 100) / 100;
+    return { fee, feeLabel, tax, net };
+  }, [purchaseAmount, paymentChannel, invoiceRequired]);
 
   React.useEffect(() => {
     if (open) {
@@ -47,6 +74,8 @@ function AddUserModal({
       setSendEmail(true);
       setPurchaseAmount("");
       setReferralCode("");
+      setPaymentChannel("");
+      setInvoiceRequired(false);
       setError(null);
       setSuccess(false);
     }
@@ -70,6 +99,8 @@ function AddUserModal({
           sendEmail,
           purchaseAmount: purchaseAmount ? parseFloat(purchaseAmount) : undefined,
           referralCode: referralCode.trim() || undefined,
+          paymentChannel: paymentChannel || undefined,
+          invoiceRequired,
         }),
       });
 
@@ -161,6 +192,59 @@ function AddUserModal({
               />
               <p className="text-xs text-muted-foreground mt-1">實際收到的金額，用於訂單記錄和推薦佣金計算</p>
             </div>
+
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">
+                付款通路
+              </label>
+              <select
+                value={paymentChannel}
+                onChange={(e) => setPaymentChannel(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              >
+                {channelOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <label className="flex items-center gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={invoiceRequired}
+                onChange={(e) => setInvoiceRequired(e.target.checked)}
+                className="w-4 h-4 rounded border-border text-primary focus:ring-primary/20"
+              />
+              <span className="text-sm text-foreground">
+                需要開發票（扣除 5% 營業稅）
+              </span>
+            </label>
+
+            {calcSettlement && (
+              <div className="bg-gray-50 rounded-xl p-3 space-y-1.5 text-sm border border-border">
+                <div className="font-medium text-foreground mb-2">結算預覽</div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">收款金額</span>
+                  <span className="text-foreground font-medium">NT$ {parseFloat(purchaseAmount).toLocaleString()}</span>
+                </div>
+                {paymentChannel && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">通路手續費</span>
+                    <span className="text-red-600">-NT$ {calcSettlement.feeLabel}</span>
+                  </div>
+                )}
+                {invoiceRequired && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">營業稅 5%</span>
+                    <span className="text-red-600">-NT$ {calcSettlement.tax.toLocaleString()}</span>
+                  </div>
+                )}
+                <div className="border-t border-border pt-1.5 flex justify-between font-bold">
+                  <span className="text-foreground">實際淨收入</span>
+                  <span className="text-green-700">NT$ {calcSettlement.net.toLocaleString()}</span>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-medium text-foreground mb-1.5">
