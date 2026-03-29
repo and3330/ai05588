@@ -401,7 +401,7 @@ export default function Checkout() {
             </div>
           </div>
           <p className="text-sm text-muted-foreground">
-            Nocoding AI 大學 · ANDY 小安老師 · ICTA 國際兒童才藝協會
+            Nocoding AI 大學 · ANDY 小安老師 · KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司
           </p>
         </motion.div>
       </div>

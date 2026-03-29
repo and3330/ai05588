@@ -196,7 +196,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     return;
   }
 
-  const VALID_CONTRACT_VERSIONS = ["v1.0"];
+  const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
   if (!contractVersion || !VALID_CONTRACT_VERSIONS.includes(contractVersion)) {
     res.status(400).json({ message: "請先閱讀並同意購課合約書" });
     return;

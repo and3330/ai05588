@@ -1,4 +1,4 @@
-export const CONTRACT_VERSION = "v1.0";
+export const CONTRACT_VERSION = "v1.1";
 
 export function PurchaseAgreementContent() {
   return (
@@ -8,8 +8,9 @@ export function PurchaseAgreementContent() {
         <p className="text-xs">合約版本：{CONTRACT_VERSION}</p>
       </div>
 
-      <div className="space-y-1">
-        <p>甲方：<span className="font-semibold text-foreground">Nocoding AI 大學</span>（以下稱甲方）</p>
+      <div className="space-y-1.5">
+        <p>甲方：<span className="font-semibold text-foreground">KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司</span>（以下稱甲方）</p>
+        <p className="text-xs ml-10">台灣地區由<span className="font-semibold text-foreground">育邦文化教育科技股份有限公司</span>代理營運</p>
         <p>乙方：<span className="font-semibold text-foreground">學員</span>（以下稱乙方）</p>
       </div>
 
@@ -42,7 +43,7 @@ export function PurchaseAgreementContent() {
       <section className="space-y-2">
         <h3 className="font-bold text-foreground">第四條：著作權</h3>
         <p>
-          乙方不得將本教材及相關教材進行翻拍、錄音、錄影或任何重製、改作。本教材影片受中華民國著作權法、國際著作權條約以及其他智慧財產權之法律及國際間著作權相互保障條約之保護，乙方不得將本教材影片提供給多人共享或透露、洩漏予任何第三人。若乙方違反上開規定，同意給付甲方壹佰萬元（NT$1,000,000）為懲罰性違約金。
+          乙方不得將本教材及相關教材進行翻拍、錄音、錄影或任何重製、改作。本教材影片受香港《版權條例》、中華民國著作權法、國際著作權條約以及其他智慧財產權之法律及國際間著作權相互保障條約之保護，乙方不得將本教材影片提供給多人共享或透露、洩漏予任何第三人。若乙方違反上開規定，同意給付甲方壹佰萬元（NT$1,000,000）為懲罰性違約金。
         </p>
       </section>
 
@@ -80,7 +81,7 @@ export function PurchaseAgreementContent() {
         <ol className="list-decimal list-inside space-y-1.5 ml-2">
           <li>若本契約茲生爭議，乙方同意先循求民事仲裁途徑解決爭議，若仲裁無結果，再向消保官聲請調解，若調解未果，方可向民事法院訴請救濟。僅在上開途徑均無法解決爭議時，才得提起刑事告訴或自訴。</li>
           <li>乙方若違反前項規定，視為違反本契約書之約定，並有第四條第 3 項之適用。</li>
-          <li>因本切結書所生之法律糾紛，雙方同意以臺灣臺北地方法院為第一審管轄法院。</li>
+          <li>因本契約書所生之法律糾紛，雙方同意以香港特別行政區法院為主要管轄法院；涉及台灣地區代理營運事務之爭議，雙方同意以臺灣臺北地方法院為第一審管轄法院。</li>
         </ol>
       </section>
 
@@ -114,7 +115,8 @@ export function PurchaseAgreementContent() {
       </section>
 
       <div className="pt-4 border-t border-border text-xs text-muted-foreground/70 text-center">
-        <p>Nocoding AI 大學 © {new Date().getFullYear()}</p>
+        <p>KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司 © {new Date().getFullYear()}</p>
+        <p>台灣地區代理：育邦文化教育科技股份有限公司</p>
       </div>
     </div>
   );
