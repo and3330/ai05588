@@ -100,9 +100,23 @@ export default function CreditTopup() {
         throw new Error(data.message || "建立付款失敗");
       }
 
-      const { url } = await res.json();
-      if (url) {
-        window.location.href = url;
+      const data = await res.json();
+
+      if (gateway === "airwallex" && data.intent_id) {
+        const { init } = await import("@airwallex/components-sdk");
+        const { payments } = await init({
+          env: "prod",
+          enabledElements: ["payments"],
+        });
+        payments.redirectToCheckout({
+          intent_id: data.intent_id,
+          client_secret: data.client_secret,
+          currency: data.currency,
+          country_code: "TW",
+          successUrl: data.successUrl,
+        });
+      } else if (data.url) {
+        window.location.href = data.url;
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "付款失敗，請稍後再試");

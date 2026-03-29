@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { usersTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable, creditTransactionsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
-import { airwallexRequest, getAirwallexBaseUrl, isAirwallexConfigured } from "../airwallexClient";
+import { airwallexRequest, isAirwallexConfigured } from "../airwallexClient";
 import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail } from "./referral";
 import { pendingPasswordHashes, pendingReferralCodes } from "./stripe";

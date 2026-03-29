@@ -192,9 +192,18 @@ export default function Checkout() {
         return;
       }
 
-      if (data.url) {
-        window.location.href = data.url;
-      }
+      const { init } = await import("@airwallex/components-sdk");
+      const { payments } = await init({
+        env: "prod",
+        enabledElements: ["payments"],
+      });
+      payments.redirectToCheckout({
+        intent_id: data.intent_id,
+        client_secret: data.client_secret,
+        currency: data.currency,
+        country_code: "TW",
+        successUrl: data.successUrl,
+      });
     } catch {
       setError("網路錯誤，請稍後再試");
     } finally {

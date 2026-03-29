@@ -178,10 +178,26 @@ export default function ConsultationPage() {
         body: JSON.stringify({ planType }),
       });
       const data = await res.json();
-      if (res.ok && data.url) {
-        window.location.href = data.url;
-      } else {
+      if (!res.ok) {
         alert(data.message || "建立付款連結失敗");
+        return;
+      }
+
+      if (gateway === "airwallex" && data.intent_id) {
+        const { init } = await import("@airwallex/components-sdk");
+        const { payments } = await init({
+          env: "prod",
+          enabledElements: ["payments"],
+        });
+        payments.redirectToCheckout({
+          intent_id: data.intent_id,
+          client_secret: data.client_secret,
+          currency: data.currency,
+          country_code: "TW",
+          successUrl: data.successUrl,
+        });
+      } else if (data.url) {
+        window.location.href = data.url;
       }
     } catch {
       alert("網路錯誤，請重試");
