@@ -840,8 +840,25 @@ router.post("/admin/purchases/:id/send-payment-reminder", requireAdminOrSubAdmin
       return;
     }
 
-    const email = purchase.customerEmail;
-    const name = purchase.customerName || "朋友";
+    let email = purchase.customerEmail;
+    let name = purchase.customerName || "朋友";
+
+    if (!email && purchase.userId) {
+      const [user] = await db
+        .select({ email: usersTable.email, name: usersTable.name })
+        .from(usersTable)
+        .where(eq(usersTable.id, purchase.userId))
+        .limit(1);
+      if (user) {
+        email = user.email;
+        if (!purchase.customerName && user.name) name = user.name;
+      }
+    }
+
+    if (!email) {
+      res.status(400).json({ message: "此訂單沒有關聯的 Email，無法發送提醒" });
+      return;
+    }
     const amount = purchase.currency?.toUpperCase() === "TWD"
       ? `NT$ ${(purchase.amount / 100).toLocaleString()}`
       : `${(purchase.currency || "TWD").toUpperCase()} ${(purchase.amount / 100).toFixed(2)}`;
