@@ -26,10 +26,11 @@ function isRateLimited(email: string): boolean {
 }
 
 router.post("/notify/seminar-registration", async (req: Request, res: Response) => {
-  const { name, email, source } = req.body as {
+  const { name, email, source, sessionLink } = req.body as {
     name?: string;
     email?: string;
     source?: string;
+    sessionLink?: string;
   };
 
   if (!email) {
@@ -50,8 +51,13 @@ router.post("/notify/seminar-registration", async (req: Request, res: Response) 
 
   const userName = name || "朋友";
 
+  const validSessionLink =
+    sessionLink && /^https:\/\/[\w.-]+\.ewebinar\.com\//i.test(sessionLink)
+      ? sessionLink
+      : undefined;
+
   try {
-    const thankYouSent = await sendRegistrationThankYouEmail({ to: email, name: userName });
+    const thankYouSent = await sendRegistrationThankYouEmail({ to: email, name: userName, sessionLink: validSessionLink });
 
     addContactToAudience({ email, firstName: userName }).catch((err) =>
       console.error("Resend contact sync error:", err)

@@ -58,10 +58,11 @@ export default function ThankYou() {
         let notifyOk = false;
         if (email) {
           try {
+            const sessionLink = (data as any)?.sessionLink || (data as any)?.joinUrl || (data as any)?.attendUrl || undefined;
             const res = await fetch("/api/notify/seminar-registration", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name, email, source: "eWebinar 說明會" }),
+              body: JSON.stringify({ name, email, source: "eWebinar 說明會", sessionLink }),
             });
             notifyOk = res.ok;
           } catch {}

@@ -492,13 +492,34 @@ export async function sendAgreementConfirmationEmail(options: {
 export async function sendRegistrationThankYouEmail(options: {
   to: string;
   name: string;
+  sessionLink?: string;
 }): Promise<boolean> {
+  const seminarLink = options.sessionLink || "https://ictaorg.ewebinar.com/webinar/23759";
+
   const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
 
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
 
-          <p>非常感謝你參加我們的 AI 一人公司課程說明會，希望你在說明會中能有很好的收穫。</p>
+          <p>非常感謝你報名「AI 一人公司」線上說明會！🎉</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">你的說明會連結 👇</h3>
+
+          <p>請點擊下方按鈕，在你報名的時間準時進入說明會：</p>
+
+          <div style="text-align: center; margin: 24px 0;">
+            <a href="${seminarLink}" style="display: inline-block; background: linear-gradient(135deg, #7c3aed, #2563eb); color: white; padding: 16px 40px; border-radius: 12px; text-decoration: none; font-weight: bold; font-size: 16px;">立即進入說明會</a>
+          </div>
+
+          <p style="color: #6b7280; font-size: 13px; text-align: center;">如果按鈕無法點擊，請複製以下連結到瀏覽器：<br/><a href="${seminarLink}" style="color: #7c3aed; word-break: break-all;">${seminarLink}</a></p>
+
+          <div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 16px; margin: 24px 0;">
+            <p style="margin: 0; font-size: 14px; color: #92400e;">
+              <strong>重要提醒：</strong>如果你錯過了這場說明會，可以用同一個連結重新選擇其他場次。
+            </p>
+          </div>
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
@@ -516,18 +537,6 @@ export async function sendRegistrationThankYouEmail(options: {
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">在說明會之前，你可以先想想這些問題：</h3>
-
-          <p>1. 你有沒有一個想法，一直想做但還沒開始？</p>
-
-          <p>2. 你是不是覺得創業太難、門檻太高？</p>
-
-          <p>3. 你有沒有想過，如果有人手把手教你，你願意試試看？</p>
-
-          <p>如果以上任何一個答案是「有」，那你來對地方了。</p>
-
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-
           <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">說明會你會學到什麼？</h3>
 
           <p>- AI 一人公司的完整架構是什麼</p>
@@ -537,6 +546,16 @@ export async function sendRegistrationThankYouEmail(options: {
           <p>- 17 堂課的學習路徑，每一堂結束都有具體成果</p>
 
           <p>- 真實學員案例分享</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">等待說明會的期間，先裝好這個工具！</h3>
+
+          <p><strong>Typeless Pro</strong> — 不用打字，用語音直接輸入。不管你要用 AI 還是日常打字，都不用再手打了。</p>
+
+          <p>
+            <a href="https://www.typeless.com/?via=anting" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">免費下載 Typeless Pro →</a>
+          </p>
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
