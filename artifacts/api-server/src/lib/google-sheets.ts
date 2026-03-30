@@ -1,18 +1,41 @@
 import { google, type sheets_v4 } from "googleapis";
+import * as fs from "fs";
+import * as path from "path";
+import { fileURLToPath } from "url";
 
 function getAuth() {
+  let credentials: Record<string, unknown>;
+
   const keyJson = process.env.GOOGLE_SERVICE_ACCOUNT_KEY;
-  if (!keyJson) {
-    throw new Error("GOOGLE_SERVICE_ACCOUNT_KEY 環境變數未設定");
+  if (keyJson) {
+    try {
+      credentials = JSON.parse(keyJson);
+    } catch {
+      credentials = loadFromFile();
+    }
+  } else {
+    credentials = loadFromFile();
   }
 
-  const credentials = JSON.parse(keyJson);
   const auth = new google.auth.GoogleAuth({
     credentials,
     scopes: ["https://www.googleapis.com/auth/spreadsheets"],
   });
 
   return auth;
+}
+
+function loadFromFile(): Record<string, unknown> {
+  const possiblePaths = [
+    path.resolve(process.cwd(), "artifacts/api-server/.credentials/google-service-account.json"),
+    path.resolve(process.cwd(), ".credentials/google-service-account.json"),
+  ];
+  for (const fp of possiblePaths) {
+    if (fs.existsSync(fp)) {
+      return JSON.parse(fs.readFileSync(fp, "utf8"));
+    }
+  }
+  throw new Error("GOOGLE_SERVICE_ACCOUNT_KEY 環境變數未設定，且找不到金鑰檔案");
 }
 
 export function getSpreadsheetId(): string {
