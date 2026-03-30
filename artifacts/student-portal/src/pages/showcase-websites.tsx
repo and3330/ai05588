@@ -227,7 +227,7 @@ function MySubmissions() {
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
-    fetch(`${BASE}/api/showcase-websites/my`, { credentials: "include" })
+    fetch(`/api/showcase-websites/my`, { credentials: "include" })
       .then((r) => {
         if (!r.ok) throw new Error("載入失敗");
         return r.json();
@@ -277,7 +277,7 @@ export default function ShowcaseWebsites() {
 
   React.useEffect(() => {
     setLoading(true);
-    fetch(`${BASE}/api/showcase-websites?type=${activeTab}`, { credentials: "include" })
+    fetch(`/api/showcase-websites?type=${activeTab}`, { credentials: "include" })
       .then((r) => {
         if (!r.ok) throw new Error("載入失敗");
         return r.json();
