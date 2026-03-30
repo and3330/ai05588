@@ -66,6 +66,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       items: [
         { href: "/dashboard", label: "我的課程", icon: BookOpen },
         { href: "/results", label: "我的成果", icon: Award },
+        { href: "/tools", label: "AI 課程工具", icon: Wand2 },
         { href: "/consultation", label: "一對一預約", icon: CalendarCheck },
       ],
     },
@@ -73,30 +74,27 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       title: "AI 工具",
       emoji: "🤖",
       items: [
-        { href: "/tools", label: "AI 工具", icon: Wand2 },
         { href: "/ai-tools", label: "AI 創作工具", icon: Wand2 },
         { href: "/ai-chat", label: "AI 助教", icon: Bot },
         { href: "/shared-tools", label: "AI 助手共享池", icon: Users },
       ],
     },
     {
-      title: "公告 & 資源",
+      title: "資源中心",
       emoji: "📢",
       items: [
-        { href: "/announcements", label: "最新公告 & 知識文章", icon: Megaphone },
+        { href: "/announcements", label: "公告 & 知識文章", icon: Megaphone },
         { href: "/downloads", label: "資源下載區", icon: FileDown },
         { href: "/showcase", label: "夥伴網頁", icon: Globe },
-        { href: "/software", label: "軟體推薦下載", icon: Download },
+        { href: "/software", label: "軟體推薦", icon: Download },
       ],
     },
     {
-      title: "社群",
+      title: "社群 & 聯繫",
       emoji: "🔗",
       items: [
-        { href: "https://lin.ee/xTi1XBz", label: "加入 LINE", icon: MessageCircle, external: true },
-        { href: "https://wa.me/85251648207", label: "加入 WhatsApp", icon: Smartphone, external: true },
-        { href: "https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default", label: "加入 LINE 社群", icon: Users, external: true },
-        { href: "https://chat.whatsapp.com/Ba3ScKmzPUl6rFbOybbkoR", label: "加入 WhatsApp 社群", icon: Users, external: true },
+        { href: "https://lin.ee/xTi1XBz", label: "LINE 好友 / 社群", icon: MessageCircle, external: true },
+        { href: "https://wa.me/85251648207", label: "WhatsApp 聯繫", icon: Smartphone, external: true },
       ],
     },
     {
@@ -121,19 +119,25 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           items: [
             { href: "/admin/lessons", label: "課程管理", icon: ShieldCheck },
             { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
+            { href: "/admin/progress", label: "學習進度", icon: BarChart3 },
           ],
         },
         {
-          title: "營運管理",
-          emoji: "🛒",
+          title: "訂單 & 財務",
+          emoji: "💰",
           items: [
             { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
             { href: "/admin/agreements", label: "合約記錄", icon: FileCheck },
             { href: "/admin/consultations", label: "諮詢管理", icon: CalendarCheck },
             { href: "/admin/finance", label: "損益管理", icon: PieChart },
-            { href: "/admin/users", label: "學員用戶管理", icon: Users },
-            { href: "/admin/progress", label: "學習進度", icon: BarChart3 },
-            { href: "/admin/announcements", label: "公告 & 知識文章", icon: Megaphone },
+          ],
+        },
+        {
+          title: "用戶 & 內容",
+          emoji: "👥",
+          items: [
+            { href: "/admin/users", label: "學員管理", icon: Users },
+            { href: "/admin/announcements", label: "公告管理", icon: Megaphone },
             { href: "/admin/resources", label: "資源下載管理", icon: FileDown },
             { href: "/admin/showcase", label: "夥伴網頁管理", icon: Globe },
           ],
@@ -284,7 +288,10 @@ function NavGroupSection({
   location: string;
   onNavigate: () => void;
 }) {
-  const [isOpen, setIsOpen] = React.useState(true);
+  const hasActive = group.items.some(
+    (item) => location === item.href || (item.href !== "/" && !item.external && location.startsWith(item.href + "/"))
+  );
+  const [isOpen, setIsOpen] = React.useState(hasActive);
 
   return (
     <div className="mb-1">
