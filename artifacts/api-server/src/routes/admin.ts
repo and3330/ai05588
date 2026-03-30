@@ -1325,10 +1325,12 @@ router.put("/admin/users/:id/active", requireAdminOrSubAdmin, async (req: Reques
     }
 
     const callerRole = await getCallerRole(req);
-    const guardMsg = subAdminTargetGuard(user.role, callerRole!);
-    if (guardMsg) {
-      res.status(403).json({ message: guardMsg });
-      return;
+    if (callerRole) {
+      const guardMsg = subAdminTargetGuard(user.role, callerRole);
+      if (guardMsg) {
+        res.status(403).json({ message: guardMsg });
+        return;
+      }
     }
 
     const [updated] = await db
@@ -1359,10 +1361,12 @@ router.post("/admin/users/:id/send-reset-link", requireAdminOrSubAdmin, async (r
     }
 
     const callerRole = await getCallerRole(req);
-    const guardMsg = subAdminTargetGuard(user.role, callerRole!);
-    if (guardMsg) {
-      res.status(403).json({ message: guardMsg });
-      return;
+    if (callerRole) {
+      const guardMsg = subAdminTargetGuard(user.role, callerRole);
+      if (guardMsg) {
+        res.status(403).json({ message: guardMsg });
+        return;
+      }
     }
 
     const token = crypto.randomBytes(32).toString("hex");
@@ -1461,16 +1465,18 @@ router.post("/admin/users/:id/credits", requireAdminOrSubAdmin, async (req: Requ
 
   try {
     const callerRole = await getCallerRole(req);
-    const [targetUser] = await db
-      .select({ role: usersTable.role })
-      .from(usersTable)
-      .where(eq(usersTable.id, userId))
-      .limit(1);
-    if (targetUser) {
-      const guardMsg = subAdminTargetGuard(targetUser.role, callerRole!);
-      if (guardMsg) {
-        res.status(403).json({ message: guardMsg });
-        return;
+    if (callerRole) {
+      const [targetUser] = await db
+        .select({ role: usersTable.role })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      if (targetUser) {
+        const guardMsg = subAdminTargetGuard(targetUser.role, callerRole);
+        if (guardMsg) {
+          res.status(403).json({ message: guardMsg });
+          return;
+        }
       }
     }
 
@@ -2314,16 +2320,18 @@ router.post("/admin/users/:id/bind-referral", requireAdminOrSubAdmin, async (req
     }
 
     const callerRole = await getCallerRole(req);
-    const [targetCheck] = await db
-      .select({ role: usersTable.role })
-      .from(usersTable)
-      .where(eq(usersTable.id, userId))
-      .limit(1);
-    if (targetCheck) {
-      const guardMsg = subAdminTargetGuard(targetCheck.role, callerRole!);
-      if (guardMsg) {
-        res.status(403).json({ message: guardMsg });
-        return;
+    if (callerRole) {
+      const [targetCheck] = await db
+        .select({ role: usersTable.role })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      if (targetCheck) {
+        const guardMsg = subAdminTargetGuard(targetCheck.role, callerRole);
+        if (guardMsg) {
+          res.status(403).json({ message: guardMsg });
+          return;
+        }
       }
     }
 
