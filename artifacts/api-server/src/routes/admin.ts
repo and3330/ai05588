@@ -5,7 +5,7 @@ import { eq, and, asc, desc, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
-import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail } from "../lib/email";
+import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
@@ -817,6 +817,56 @@ router.post("/admin/purchases/:id/resend-welcome", requireAdminOrSubAdmin, async
   } catch (err) {
     console.error("Admin resend welcome email error:", err);
     res.status(500).json({ message: "補發歡迎信失敗" });
+  }
+});
+
+router.post("/admin/purchases/:id/send-payment-reminder", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+
+    const [purchase] = await db
+      .select()
+      .from(purchasesTable)
+      .where(eq(purchasesTable.id, id))
+      .limit(1);
+
+    if (!purchase) {
+      res.status(404).json({ message: "找不到此購買記錄" });
+      return;
+    }
+
+    if (purchase.status === "completed") {
+      res.status(400).json({ message: "此訂單已完成付款，無需提醒" });
+      return;
+    }
+
+    const email = purchase.customerEmail;
+    const name = purchase.customerName || "朋友";
+    const amount = purchase.currency?.toUpperCase() === "TWD"
+      ? `NT$ ${(purchase.amount / 100).toLocaleString()}`
+      : `${(purchase.currency || "TWD").toUpperCase()} ${(purchase.amount / 100).toFixed(2)}`;
+
+    const baseUrl = getBaseUrl();
+    const checkoutUrl = `${baseUrl}/seminar-landing/checkout`;
+
+    const sent = await sendPendingPaymentReminderEmail({
+      to: email,
+      name,
+      orderNumber: purchase.orderNumber || `PUR-${String(purchase.id).padStart(6, "0")}`,
+      amount,
+      checkoutUrl,
+    });
+
+    if (!sent) {
+      res.status(502).json({ message: "信件發送失敗" });
+      return;
+    }
+
+    console.log(`Admin sent payment reminder to ${email} for purchase ${id}`);
+    res.json({ message: "付款提醒信已發送" });
+  } catch (err) {
+    console.error("Admin send payment reminder error:", err);
+    res.status(500).json({ message: "發送付款提醒信失敗" });
   }
 });
 

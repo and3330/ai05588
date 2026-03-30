@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell } from "lucide-react";
 
 interface Order {
   id: number;
@@ -546,6 +546,25 @@ export default function AdminOrders() {
     setDeletingId(null);
   };
 
+  const [remindingId, setRemindingId] = React.useState<number | null>(null);
+  const [remindMsg, setRemindMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
+
+  const handleSendReminder = async (order: Order) => {
+    setRemindingId(order.id);
+    setRemindMsg(null);
+    try {
+      const res = await fetch(`/api/admin/purchases/${order.id}/send-payment-reminder`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      setRemindMsg({ id: order.id, ok: res.ok, text: data.message });
+    } catch {
+      setRemindMsg({ id: order.id, ok: false, text: "發送失敗" });
+    }
+    setRemindingId(null);
+  };
+
   const handleResendWelcome = async (id: number) => {
     setResendingId(id);
     setResendMsg(null);
@@ -846,6 +865,27 @@ export default function AdminOrders() {
                             {resendMsg && resendMsg.id === order.id && (
                               <span className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
                                 {resendMsg.text}
+                              </span>
+                            )}
+                          </>
+                        )}
+                        {isPurchase && order.status !== "completed" && order.status !== "paid" && (
+                          <>
+                            <button
+                              onClick={() => handleSendReminder(order)}
+                              disabled={remindingId === order.id}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
+                            >
+                              {remindingId === order.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Bell className="w-3 h-3" />
+                              )}
+                              催付款提醒
+                            </button>
+                            {remindMsg && remindMsg.id === order.id && (
+                              <span className={`text-[11px] ${remindMsg.ok ? "text-green-600" : "text-red-600"}`}>
+                                {remindMsg.text}
                               </span>
                             )}
                           </>

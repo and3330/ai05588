@@ -647,3 +647,97 @@ export async function sendPasswordResetEmail(options: {
   }
   return result;
 }
+
+export async function sendPendingPaymentReminderEmail(options: {
+  to: string;
+  name: string;
+  orderNumber: string;
+  amount: string;
+  checkoutUrl?: string;
+}): Promise<boolean> {
+  const ctaBlock = options.checkoutUrl
+    ? `
+          <div style="text-align: center; margin: 28px 0;">
+            <a href="${options.checkoutUrl}" style="display: inline-block; background: linear-gradient(135deg, #7c3aed, #2563eb); color: white; padding: 16px 40px; border-radius: 12px; text-decoration: none; font-weight: bold; font-size: 16px;">立即完成付款</a>
+          </div>
+    `
+    : "";
+
+  const htmlBody = `
+        <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
+
+          <p style="font-size: 16px;">嗨 ${options.name}，</p>
+
+          <p>我是小安。</p>
+
+          <p>前幾天注意到你開始了「AI一人公司」的報名流程，</p>
+
+          <p>但好像還沒完成最後一步。</p>
+
+          <p>不知道是不是遇到了什麼問題？</p>
+
+          <p>如果在付款過程中有任何疑問，或是對課程內容還有不確定的地方，</p>
+
+          <p>都歡迎直接跟我說，我很樂意幫你解答。</p>
+
+          ${ctaBlock}
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">為什麼這麼多人選擇現在開始？</h3>
+
+          <p>AI 的發展速度比所有人預期的都快。</p>
+
+          <p>六個月前還需要工程師才能做的事，現在一個人就能完成。</p>
+
+          <p>建網站、寫文案、做客服、管理訂單——</p>
+
+          <p>這些過去需要一整個團隊的工作，<strong>AI 已經可以幫你自動化</strong>。</p>
+
+          <p>但工具再強，如果沒有人帶你用正確的方式組合起來，</p>
+
+          <p>你可能花了很多時間，卻還是在原地打轉。</p>
+
+          <p>這就是這門課存在的原因——</p>
+
+          <p>幫你用<strong>最短的時間，建立一套真正能運作的系統</strong>。</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <p>如果你有任何問題，隨時可以聯繫我：</p>
+
+          <div style="margin: 16px 0;">
+            <a href="https://lin.ee/xTi1XBz" style="display: inline-block; background: #06C755; color: white; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px; margin-right: 8px;">LINE 聯繫</a>
+            <a href="https://wa.me/85251648207" style="display: inline-block; background: #25D366; color: white; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px;">WhatsApp 聯繫</a>
+          </div>
+
+          <p>期待你的加入，我們課堂上見！</p>
+
+          <p style="margin-top: 28px;">
+            小安 鄭安廷<br/>
+            ICTA 國際兒童才藝協會<br/>
+            AI一人公司課程 創辦人
+          </p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <p style="color: #9ca3af; font-size: 13px;">
+            此信件由 Nocoding AI 大學系統自動發送。<br/>
+            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
+            如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。
+          </p>
+
+        </div>
+  `;
+
+  const result = await sendEmail({
+    to: options.to,
+    subject: `${options.name}，你的課程報名還差最後一步`,
+    html: htmlBody,
+  });
+
+  if (result) {
+    console.log("Pending payment reminder email sent to:", options.to);
+  }
+  return result;
+}
