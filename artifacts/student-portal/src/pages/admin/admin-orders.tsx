@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff } from "lucide-react";
 
 interface Order {
   id: number;
@@ -354,6 +354,95 @@ function BatchModal({
   );
 }
 
+type ColumnKey = "type" | "orderNumber" | "student" | "product" | "amount" | "channel" | "fee" | "invoice" | "net" | "status" | "time";
+
+const ALL_COLUMNS: { key: ColumnKey; label: string }[] = [
+  { key: "type", label: "類型" },
+  { key: "orderNumber", label: "訂單編號" },
+  { key: "student", label: "學員" },
+  { key: "product", label: "商品" },
+  { key: "amount", label: "金額" },
+  { key: "channel", label: "通路" },
+  { key: "fee", label: "手續費" },
+  { key: "invoice", label: "發票" },
+  { key: "net", label: "淨收入" },
+  { key: "status", label: "狀態" },
+  { key: "time", label: "時間" },
+];
+
+const DEFAULT_VISIBLE: ColumnKey[] = ["type", "orderNumber", "student", "amount", "status", "time"];
+
+const STORAGE_KEY = "admin-orders-visible-columns";
+
+function loadVisibleColumns(): Set<ColumnKey> {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const arr = JSON.parse(saved) as ColumnKey[];
+      if (Array.isArray(arr) && arr.length > 0) return new Set(arr);
+    }
+  } catch {}
+  return new Set(DEFAULT_VISIBLE);
+}
+
+function ColumnToggleDropdown({
+  visibleColumns,
+  onToggle,
+  onReset,
+}: {
+  visibleColumns: Set<ColumnKey>;
+  onToggle: (key: ColumnKey) => void;
+  onReset: () => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    if (open) document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen(!open)}
+        className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-border bg-white text-sm font-medium text-foreground hover:bg-muted/50 transition-colors"
+      >
+        <Columns3 className="w-4 h-4 text-muted-foreground" />
+        欄位
+        <span className="ml-0.5 px-1.5 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-bold">{visibleColumns.size}</span>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-52 bg-white rounded-xl border border-border shadow-lg z-50 py-2 animate-in fade-in slide-in-from-top-2 duration-150">
+          <div className="px-3 py-1.5 flex items-center justify-between border-b border-border mb-1">
+            <span className="text-xs font-semibold text-muted-foreground">顯示欄位</span>
+            <button onClick={onReset} className="text-xs text-primary hover:underline">重設</button>
+          </div>
+          {ALL_COLUMNS.map((col) => (
+            <button
+              key={col.key}
+              onClick={() => onToggle(col.key)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-muted/50 transition-colors"
+            >
+              {visibleColumns.has(col.key) ? (
+                <Eye className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+              ) : (
+                <EyeOff className="w-3.5 h-3.5 text-muted-foreground/40 flex-shrink-0" />
+              )}
+              <span className={visibleColumns.has(col.key) ? "text-foreground font-medium" : "text-muted-foreground"}>
+                {col.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminOrders() {
   const { data: user } = useGetMe();
   const [orders, setOrders] = React.useState<Order[]>([]);
@@ -366,6 +455,28 @@ export default function AdminOrders() {
   const [resendMsg, setResendMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [batchOpen, setBatchOpen] = React.useState(false);
+  const [visibleColumns, setVisibleColumns] = React.useState<Set<ColumnKey>>(loadVisibleColumns);
+
+  const toggleColumn = React.useCallback((key: ColumnKey) => {
+    setVisibleColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        if (next.size > 1) next.delete(key);
+      } else {
+        next.add(key);
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));
+      return next;
+    });
+  }, []);
+
+  const resetColumns = React.useCallback(() => {
+    const def = new Set(DEFAULT_VISIBLE);
+    setVisibleColumns(def);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...def]));
+  }, []);
+
+  const col = React.useCallback((key: ColumnKey) => visibleColumns.has(key), [visibleColumns]);
 
   const fetchOrders = React.useCallback(async () => {
     try {
@@ -523,6 +634,11 @@ export default function AdminOrders() {
             <option value="failed">失敗</option>
             <option value="refunded">已退款</option>
           </select>
+          <ColumnToggleDropdown
+            visibleColumns={visibleColumns}
+            onToggle={toggleColumn}
+            onReset={resetColumns}
+          />
         </div>
       </div>
 
@@ -565,17 +681,17 @@ export default function AdminOrders() {
                       : <Square className="w-4 h-4" />}
                   </button>
                 </th>
-                <th className="text-left px-3 py-3 font-semibold text-foreground">類型</th>
-                <th className="text-left px-3 py-3 font-semibold text-foreground">訂單編號</th>
-                <th className="text-left px-3 py-3 font-semibold text-foreground">學員</th>
-                <th className="text-left px-3 py-3 font-semibold text-foreground">商品</th>
-                <th className="text-right px-3 py-3 font-semibold text-foreground">金額</th>
-                <th className="text-left px-3 py-3 font-semibold text-foreground">通路</th>
-                <th className="text-right px-3 py-3 font-semibold text-foreground">手續費</th>
-                <th className="text-center px-3 py-3 font-semibold text-foreground">發票</th>
-                <th className="text-right px-3 py-3 font-semibold text-foreground">淨收入</th>
-                <th className="text-center px-3 py-3 font-semibold text-foreground">狀態</th>
-                <th className="text-left px-3 py-3 font-semibold text-foreground">時間</th>
+                {col("type") && <th className="text-left px-3 py-3 font-semibold text-foreground">類型</th>}
+                {col("orderNumber") && <th className="text-left px-3 py-3 font-semibold text-foreground">訂單編號</th>}
+                {col("student") && <th className="text-left px-3 py-3 font-semibold text-foreground">學員</th>}
+                {col("product") && <th className="text-left px-3 py-3 font-semibold text-foreground">商品</th>}
+                {col("amount") && <th className="text-right px-3 py-3 font-semibold text-foreground">金額</th>}
+                {col("channel") && <th className="text-left px-3 py-3 font-semibold text-foreground">通路</th>}
+                {col("fee") && <th className="text-right px-3 py-3 font-semibold text-foreground">手續費</th>}
+                {col("invoice") && <th className="text-center px-3 py-3 font-semibold text-foreground">發票</th>}
+                {col("net") && <th className="text-right px-3 py-3 font-semibold text-foreground">淨收入</th>}
+                {col("status") && <th className="text-center px-3 py-3 font-semibold text-foreground">狀態</th>}
+                {col("time") && <th className="text-left px-3 py-3 font-semibold text-foreground">時間</th>}
                 <th className="text-center px-3 py-3 font-semibold text-foreground">操作</th>
               </tr>
             </thead>
@@ -593,6 +709,7 @@ export default function AdminOrders() {
                         <span className="w-4 h-4 inline-block" />
                       )}
                     </td>
+                    {col("type") && (
                     <td className="px-3 py-3">
                       <div className="flex flex-col gap-1">
                         <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium ${isPurchase ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
@@ -606,15 +723,21 @@ export default function AdminOrders() {
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-3 font-mono text-xs">{order.orderNumber}</td>
+                    )}
+                    {col("orderNumber") && <td className="px-3 py-3 font-mono text-xs">{order.orderNumber}</td>}
+                    {col("student") && (
                     <td className="px-3 py-3">
                       <div className="font-medium text-foreground">{order.userName || "—"}</div>
                       <div className="text-xs text-muted-foreground">{order.userEmail}</div>
                     </td>
-                    <td className="px-3 py-3 text-foreground">{order.productName}</td>
+                    )}
+                    {col("product") && <td className="px-3 py-3 text-foreground">{order.productName}</td>}
+                    {col("amount") && (
                     <td className="px-3 py-3 text-right font-bold text-foreground">
                       NT$ {order.amount.toLocaleString()}
                     </td>
+                    )}
+                    {col("channel") && (
                     <td className="px-3 py-3">
                       {isPurchase && order.paymentChannelLabel ? (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs bg-gray-100 text-gray-700 font-medium">
@@ -624,6 +747,8 @@ export default function AdminOrders() {
                         <span className="text-xs text-muted-foreground">—</span>
                       ) : null}
                     </td>
+                    )}
+                    {col("fee") && (
                     <td className="px-3 py-3 text-right text-xs">
                       {isPurchase && (order.channelFeeAmount || 0) > 0 ? (
                         <div>
@@ -636,6 +761,8 @@ export default function AdminOrders() {
                         <span className="text-muted-foreground">—</span>
                       ) : null}
                     </td>
+                    )}
+                    {col("invoice") && (
                     <td className="px-3 py-3 text-center">
                       {isPurchase ? (
                         order.invoiceRequired ? (
@@ -648,6 +775,8 @@ export default function AdminOrders() {
                         )
                       ) : null}
                     </td>
+                    )}
+                    {col("net") && (
                     <td className="px-3 py-3 text-right">
                       {isPurchase && (order.netAmount || 0) > 0 ? (
                         <span className="font-bold text-green-700 text-xs">NT$ {order.netAmount?.toLocaleString()}</span>
@@ -655,14 +784,19 @@ export default function AdminOrders() {
                         <span className="text-xs text-muted-foreground">—</span>
                       ) : null}
                     </td>
+                    )}
+                    {col("status") && (
                     <td className="px-3 py-3 text-center">
                       <span className={`inline-block px-2.5 py-1 rounded-lg text-xs font-medium ${statusColors[order.status] || "bg-gray-100 text-gray-600"}`}>
                         {statusLabels[order.status] || order.status}
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-muted-foreground text-xs">
+                    )}
+                    {col("time") && (
+                    <td className="px-3 py-3 text-muted-foreground text-xs whitespace-nowrap">
                       {new Date(order.createdAt).toLocaleString("zh-TW")}
                     </td>
+                    )}
                     <td className="px-3 py-3 text-center">
                       <div className="flex flex-col items-center gap-1.5">
                         <button
