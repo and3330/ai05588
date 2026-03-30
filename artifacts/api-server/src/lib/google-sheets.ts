@@ -84,6 +84,8 @@ export async function syncToGoogleSheets(
     "是否啟用",
     "訂單數",
     "回購次數",
+    "合約版本",
+    "合約簽訂時間",
   ];
 
   const orderHeaders = [

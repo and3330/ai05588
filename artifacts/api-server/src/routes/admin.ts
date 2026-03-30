@@ -2586,6 +2586,22 @@ router.post("/admin/sync-google-sheets", requireAdmin, async (_req, res) => {
       }
     }
 
+    const agreements = await db
+      .select({
+        userId: purchaseAgreementsTable.userId,
+        contractVersion: purchaseAgreementsTable.contractVersion,
+        agreedAt: purchaseAgreementsTable.agreedAt,
+      })
+      .from(purchaseAgreementsTable)
+      .orderBy(desc(purchaseAgreementsTable.agreedAt));
+
+    const agreementByUser = new Map<number, { contractVersion: string; agreedAt: Date }>();
+    for (const a of agreements) {
+      if (!agreementByUser.has(a.userId)) {
+        agreementByUser.set(a.userId, { contractVersion: a.contractVersion, agreedAt: a.agreedAt });
+      }
+    }
+
     const roleLabels: Record<string, string> = {
       admin: "管理員",
       sub_admin: "子管理員",
@@ -2603,6 +2619,7 @@ router.post("/admin/sync-google-sheets", requireAdmin, async (_req, res) => {
       const totalOrders = orderCountByUser.get(u.id) || 0;
       const paidOrders = paidOrderCountByUser.get(u.id) || 0;
       const repurchaseCount = Math.max(0, paidOrders - 1);
+      const agreement = agreementByUser.get(u.id);
 
       return [
         String(u.id),
@@ -2615,6 +2632,8 @@ router.post("/admin/sync-google-sheets", requireAdmin, async (_req, res) => {
         u.isActive ? "是" : "否",
         String(totalOrders),
         String(repurchaseCount),
+        agreement ? agreement.contractVersion : "",
+        agreement ? new Date(agreement.agreedAt).toISOString().replace("T", " ").split(".")[0] : "",
       ];
     });
 
