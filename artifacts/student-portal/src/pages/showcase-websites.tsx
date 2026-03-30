@@ -39,7 +39,6 @@ const itemVariants = {
   show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 24 } },
 };
 
-const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 function WebsiteCard({ site }: { site: ShowcaseWebsite }) {
   const isOfficial = site.type === "official";
@@ -126,7 +125,7 @@ function SubmitForm({ onSuccess }: { onSuccess: () => void }) {
     setSubmitting(true);
     setError("");
     try {
-      const res = await fetch(`${BASE}/api/showcase-websites`, {
+      const res = await fetch(`/api/showcase-websites`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

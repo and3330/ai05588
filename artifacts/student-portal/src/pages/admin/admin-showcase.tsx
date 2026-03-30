@@ -27,7 +27,6 @@ interface ShowcaseWebsite {
   createdAt: string;
 }
 
-const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export default function AdminShowcase() {
   const [websites, setWebsites] = React.useState<ShowcaseWebsite[]>([]);
@@ -38,7 +37,7 @@ export default function AdminShowcase() {
 
   const fetchWebsites = () => {
     setLoading(true);
-    fetch(`${BASE}/api/admin/showcase-websites`, { credentials: "include" })
+    fetch(`/api/admin/showcase-websites`, { credentials: "include" })
       .then((r) => {
         if (!r.ok) throw new Error("載入失敗");
         return r.json();
@@ -52,7 +51,7 @@ export default function AdminShowcase() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch(`${BASE}/api/admin/showcase-websites`, {
+    const res = await fetch(`/api/admin/showcase-websites`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -66,7 +65,7 @@ export default function AdminShowcase() {
   };
 
   const handleApprove = async (id: number, approved: boolean) => {
-    await fetch(`${BASE}/api/admin/showcase-websites/${id}`, {
+    await fetch(`/api/admin/showcase-websites/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -76,7 +75,7 @@ export default function AdminShowcase() {
   };
 
   const handleFeatured = async (id: number, featured: boolean) => {
-    await fetch(`${BASE}/api/admin/showcase-websites/${id}`, {
+    await fetch(`/api/admin/showcase-websites/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -87,7 +86,7 @@ export default function AdminShowcase() {
 
   const handleDelete = async (id: number) => {
     if (!confirm("確定要刪除此網頁？")) return;
-    await fetch(`${BASE}/api/admin/showcase-websites/${id}`, {
+    await fetch(`/api/admin/showcase-websites/${id}`, {
       method: "DELETE",
       credentials: "include",
     });
@@ -95,7 +94,7 @@ export default function AdminShowcase() {
   };
 
   const handleSaveEdit = async (id: number) => {
-    await fetch(`${BASE}/api/admin/showcase-websites/${id}`, {
+    await fetch(`/api/admin/showcase-websites/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
