@@ -25,7 +25,7 @@ router.post("/auth/register", async (req, res) => {
       return;
     }
 
-    const { name, email, password } = parsed.data;
+    const { name, email, password, phone } = parsed.data;
     const referralCode = (req.body as any).referralCode;
 
     const existing = await db
@@ -61,6 +61,7 @@ router.post("/auth/register", async (req, res) => {
         email,
         passwordHash,
         role,
+        phone: phone?.trim() || null,
         referralCode: newReferralCode,
         referredBy: referrerId,
       })

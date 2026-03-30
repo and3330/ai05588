@@ -195,12 +195,17 @@ router.get("/stripe/verify-payment", async (req, res) => {
 const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
 
 router.post("/stripe/pre-order", async (req, res) => {
-  const { email, name, plan, password, referralCode, contractVersion } = req.body as {
-    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string;
+  const { email, name, plan, password, referralCode, contractVersion, phone, signatureData } = req.body as {
+    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string; phone?: string; signatureData?: string;
   };
 
   if (!email || !name) {
     res.status(400).json({ message: "請填寫姓名和 Email" });
+    return;
+  }
+
+  if (!phone?.trim()) {
+    res.status(400).json({ message: "請填寫手機號碼" });
     return;
   }
 
@@ -212,6 +217,16 @@ router.post("/stripe/pre-order", async (req, res) => {
 
   if (!contractVersion || !VALID_CONTRACT_VERSIONS.includes(contractVersion)) {
     res.status(400).json({ message: "請先閱讀並同意購課合約書" });
+    return;
+  }
+
+  if (!signatureData) {
+    res.status(400).json({ message: "請在合約上簽名" });
+    return;
+  }
+
+  if (!/^data:image\/(png|jpeg|webp);base64,/.test(signatureData)) {
+    res.status(400).json({ message: "簽名格式無效" });
     return;
   }
 
@@ -279,12 +294,17 @@ router.post("/stripe/pre-order", async (req, res) => {
           passwordHash,
           role: "student",
           credits: 0,
+          phone: phone?.trim() || null,
           referralCode: newReferralCode,
           referredBy: referrerId,
         })
         .returning();
 
       userId = newUser.id;
+    }
+
+    if (phone?.trim()) {
+      await db.update(usersTable).set({ phone: phone.trim() }).where(eq(usersTable.id, userId));
     }
 
     const [purchase] = await db
@@ -304,6 +324,7 @@ router.post("/stripe/pre-order", async (req, res) => {
       contractVersion,
       agreedAt: new Date(),
       ipAddress: clientIp,
+      signatureData: signatureData || null,
     });
 
     if (finalReferralCode) {
@@ -335,12 +356,17 @@ router.post("/stripe/pre-order", async (req, res) => {
 export const pendingReferralCodes = new Map<number, string>();
 
 router.post("/stripe/landing-checkout", async (req, res) => {
-  const { email, name, plan, password, referralCode, contractVersion, preOrderId } = req.body as {
-    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string; preOrderId?: number;
+  const { email, name, plan, password, referralCode, contractVersion, preOrderId, phone } = req.body as {
+    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string; preOrderId?: number; phone?: string;
   };
 
   if (!email || !name) {
     res.status(400).json({ message: "請填寫姓名和 Email" });
+    return;
+  }
+
+  if (!phone || !phone.trim()) {
+    res.status(400).json({ message: "請填寫手機號碼" });
     return;
   }
 
@@ -401,6 +427,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         type: "landing_purchase",
         customerName: name,
         customerEmail: email,
+        customerPhone: phone.trim(),
         plan: isSeminarPlan ? "seminar" : "direct",
         amount: String(amount),
         passwordHash,

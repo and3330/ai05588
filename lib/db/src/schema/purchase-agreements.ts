@@ -9,6 +9,7 @@ export const purchaseAgreementsTable = pgTable("purchase_agreements", {
   contractVersion: text("contract_version").notNull(),
   agreedAt: timestamp("agreed_at").defaultNow().notNull(),
   ipAddress: text("ip_address"),
+  signatureData: text("signature_data"),
   stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

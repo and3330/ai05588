@@ -2337,10 +2337,12 @@ router.get("/admin/agreements", requireAdmin, async (_req, res) => {
         contractVersion: purchaseAgreementsTable.contractVersion,
         agreedAt: purchaseAgreementsTable.agreedAt,
         ipAddress: purchaseAgreementsTable.ipAddress,
+        signatureData: purchaseAgreementsTable.signatureData,
         stripeCheckoutSessionId: purchaseAgreementsTable.stripeCheckoutSessionId,
         createdAt: purchaseAgreementsTable.createdAt,
         userName: usersTable.name,
         userEmail: usersTable.email,
+        userPhone: usersTable.phone,
       })
       .from(purchaseAgreementsTable)
       .leftJoin(usersTable, eq(purchaseAgreementsTable.userId, usersTable.id))

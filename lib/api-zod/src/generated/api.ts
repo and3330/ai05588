@@ -25,6 +25,7 @@ export const RegisterBody = zod.object({
   name: zod.string().min(1),
   email: zod.string().email(),
   password: zod.string().min(registerBodyPasswordMin),
+  phone: zod.string().optional(),
 });
 
 /**

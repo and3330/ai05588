@@ -7,10 +7,12 @@ interface Agreement {
   contractVersion: string;
   agreedAt: string;
   ipAddress: string | null;
+  signatureData: string | null;
   stripeCheckoutSessionId: string | null;
   createdAt: string;
   userName: string | null;
   userEmail: string | null;
+  userPhone: string | null;
 }
 
 function ContractContent({ version, lang }: { version: string; lang: "zh" | "en" }) {
@@ -267,10 +269,12 @@ function ContractModal({
           <div style="font-weight:bold; font-size:15px; margin-bottom:12px;">乙方簽署確認資訊</div>
           <div class="sign-row"><span class="sign-label">學員姓名：</span><span class="sign-value">${agreement.userName || "—"}</span></div>
           <div class="sign-row"><span class="sign-label">學員 Email：</span><span class="sign-value">${agreement.userEmail || "—"}</span></div>
+          <div class="sign-row"><span class="sign-label">手機號碼：</span><span class="sign-value">${agreement.userPhone || "—"}</span></div>
           <div class="sign-row"><span class="sign-label">合約版本：</span><span class="sign-value">${agreement.contractVersion}</span></div>
           <div class="sign-row"><span class="sign-label">同意時間：</span><span class="sign-value">${new Date(agreement.agreedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" })}</span></div>
           <div class="sign-row"><span class="sign-label">IP 位址：</span><span class="sign-value">${agreement.ipAddress || "—"}</span></div>
           <div class="sign-row"><span class="sign-label">付款方式：</span><span class="sign-value">${agreement.stripeCheckoutSessionId ? "信用卡線上付款" : "預購單 / 分期"}</span></div>
+          ${agreement.signatureData && /^data:image\/(png|jpeg|webp);base64,/.test(agreement.signatureData) ? `<div style="margin-top:12px"><span class="sign-label">乙方簽名：</span><div style="margin-top:6px; border:1px solid #e5e5e5; border-radius:8px; padding:8px; display:inline-block; background:#fafafa"><img src="${agreement.signatureData}" style="max-width:300px; height:auto" /></div></div>` : ""}
         </div>
         <div class="footer">
           <p>本合約以電子方式簽署，具有與紙本合約相同之法律效力。</p>
@@ -349,6 +353,10 @@ function ContractModal({
                   <div className="font-semibold text-foreground">{agreement.userEmail || "—"}</div>
                 </div>
                 <div>
+                  <span className="text-muted-foreground">手機號碼</span>
+                  <div className="font-semibold text-foreground">{agreement.userPhone || "—"}</div>
+                </div>
+                <div>
                   <span className="text-muted-foreground">合約版本</span>
                   <div className="font-semibold text-foreground">
                     <span className="inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs font-medium">
@@ -379,6 +387,14 @@ function ContractModal({
                   </div>
                 </div>
               </div>
+              {agreement.signatureData && /^data:image\/(png|jpeg|webp);base64,/.test(agreement.signatureData) && (
+                <div className="pt-2 border-t border-green-200">
+                  <span className="text-muted-foreground text-sm">乙方簽名</span>
+                  <div className="mt-1 inline-block border border-border rounded-lg p-2 bg-white">
+                    <img src={agreement.signatureData} alt="學員簽名" className="max-w-[250px] h-auto" />
+                  </div>
+                </div>
+              )}
               <div className="text-xs text-green-700/70 pt-1 border-t border-green-200">
                 本合約以電子方式簽署，學員於付款前已詳閱並勾選同意合約條款，具有與紙本合約相同之法律效力。
               </div>

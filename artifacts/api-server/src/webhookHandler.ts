@@ -96,6 +96,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
 
   const customerEmail = session.metadata?.customerEmail || session.customer_email || "";
   const customerName = session.metadata?.customerName || "學員";
+  const customerPhone = session.metadata?.customerPhone || "";
 
   if (!customerEmail) {
     console.error("Landing purchase missing email, session:", session.id);
@@ -190,6 +191,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       .values({
         name: customerName,
         email: customerEmail,
+        phone: customerPhone || null,
         passwordHash,
         role: "student",
         credits: PURCHASE_BONUS_CREDITS,

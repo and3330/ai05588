@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, ArrowRight, Crown, Zap, Gift, Loader2, Eye, EyeOff, CreditCard, Banknote, X, ShieldCheck, ScrollText, FileText } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "./PurchaseAgreement";
+import { SignaturePad } from "./SignaturePad";
 
 import { useState } from "react";
 
@@ -95,6 +96,7 @@ function SeminarCard() {
 function DirectPurchaseCard() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -102,6 +104,7 @@ function DirectPurchaseCard() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
   const [agreedToContract, setAgreedToContract] = useState(false);
+  const [signatureData, setSignatureData] = useState<string | null>(null);
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
   const [preOrderCreated, setPreOrderCreated] = useState(false);
 
@@ -111,7 +114,7 @@ function DirectPurchaseCard() {
     e.preventDefault();
     setError("");
 
-    if (!name.trim() || !email.trim() || !password) {
+    if (!name.trim() || !email.trim() || !phone.trim() || !password) {
       setError("請填寫所有欄位");
       return;
     }
@@ -123,6 +126,11 @@ function DirectPurchaseCard() {
 
     if (!agreedToContract) {
       setError("請先閱讀並同意購課合約書");
+      return;
+    }
+
+    if (!signatureData) {
+      setError("請在合約上簽名");
       return;
     }
 
@@ -139,9 +147,11 @@ function DirectPurchaseCard() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
+          phone: phone.trim(),
           password,
           plan: "direct",
           contractVersion: CONTRACT_VERSION,
+          signatureData,
         }),
       });
 
@@ -187,6 +197,7 @@ function DirectPurchaseCard() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
+          phone: phone.trim(),
           password,
           plan: "direct",
           contractVersion: CONTRACT_VERSION,
@@ -281,6 +292,14 @@ function DirectPurchaseCard() {
           className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
           required
         />
+        <input
+          type="tel"
+          placeholder="手機號碼"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+          required
+        />
         <div className="relative">
           <input
             type={showPassword ? "text" : "password"}
@@ -327,12 +346,13 @@ function DirectPurchaseCard() {
             </span>
           </label>
         </div>
+        <SignaturePad onSignatureChange={setSignatureData} />
         {error && (
           <p className="text-red-500 text-sm text-center">{error}</p>
         )}
         <button
           type="submit"
-          disabled={loading || !agreedToContract}
+          disabled={loading || !agreedToContract || !signatureData}
           className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
         >
           {loading ? (

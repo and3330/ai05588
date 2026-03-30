@@ -24,13 +24,18 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     return;
   }
 
-  const { email, name, plan, password, referralCode, contractVersion, preOrderId } = req.body as {
+  const { email, name, plan, password, referralCode, contractVersion, preOrderId, phone } = req.body as {
     email?: string; name?: string; plan?: string; password?: string;
-    referralCode?: string; contractVersion?: string; preOrderId?: number;
+    referralCode?: string; contractVersion?: string; preOrderId?: number; phone?: string;
   };
 
   if (!email || !name) {
     res.status(400).json({ message: "請填寫姓名和 Email" });
+    return;
+  }
+
+  if (!phone?.trim()) {
+    res.status(400).json({ message: "請填寫手機號碼" });
     return;
   }
 
@@ -70,6 +75,7 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
         type: "landing_purchase",
         customerName: name,
         customerEmail: email,
+        customerPhone: phone.trim(),
         plan: isSeminarPlan ? "seminar" : "direct",
         passwordHash,
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),

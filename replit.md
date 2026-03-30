@@ -78,7 +78,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
 - `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/users.ts` — users table (id, name, email, passwordHash, role [student/admin/sub_admin], credits, isActive, resetToken, resetTokenExpiresAt, createdAt)
+- `src/schema/users.ts` — users table (id, name, email, phone, passwordHash, role [student/admin/sub_admin], credits, isActive, resetToken, resetTokenExpiresAt, createdAt)
 - `src/schema/lessons.ts` — lessons table (slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl, googleSlidesUrl) + lesson_contents table (lessonId, type[subtitle|keypoint|image], orderIndex, title, body, icon) + lesson_slides table (lessonId, orderIndex, imageUrl, caption)
 - `src/schema/assignments.ts` — assignments table (userId, lessonId, currentWork, targetAudience, painPoint, monetization, aiSkillScore, systemScore, passiveIncomeScore, status[draft|submitted], submittedAt, updatedAt)
 - `src/schema/credit-transactions.ts` — credit_transactions table (id, userId, amount, type, description, createdAt)

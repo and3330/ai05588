@@ -112,6 +112,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
   const metadata = intent.metadata || {};
   const customerEmail = metadata.customerEmail || "";
   const customerName = metadata.customerName || "學員";
+  const customerPhone = metadata.customerPhone || "";
 
   if (!customerEmail) {
     console.error("Airwallex landing purchase missing email, intent:", intent.id);
@@ -204,6 +205,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       .values({
         name: customerName,
         email: customerEmail,
+        phone: customerPhone || null,
         passwordHash,
         role: "student",
         credits: PURCHASE_BONUS_CREDITS,

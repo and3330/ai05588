@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText, Globe } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
+import { SignaturePad } from "../components/SignaturePad";
 
 const features = [
   "17 堂完整影音課程",
@@ -27,6 +28,7 @@ const highlights = [
 export default function Checkout() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [referralCodeInput, setReferralCodeInput] = useState("");
@@ -35,6 +37,7 @@ export default function Checkout() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
   const [agreedToContract, setAgreedToContract] = useState(false);
+  const [signatureData, setSignatureData] = useState<string | null>(null);
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
   const [preOrderCreated, setPreOrderCreated] = useState(false);
   const [airwallexAvailable, setAirwallexAvailable] = useState(false);
@@ -53,7 +56,7 @@ export default function Checkout() {
     e.preventDefault();
     setError("");
 
-    if (!name.trim() || !email.trim() || !password) {
+    if (!name.trim() || !email.trim() || !phone.trim() || !password) {
       setError("請填寫所有欄位");
       return;
     }
@@ -65,6 +68,11 @@ export default function Checkout() {
 
     if (!agreedToContract) {
       setError("請先閱讀並同意購課合約書");
+      return;
+    }
+
+    if (!signatureData) {
+      setError("請在合約上簽名");
       return;
     }
 
@@ -91,10 +99,12 @@ export default function Checkout() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
+          phone: phone.trim(),
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
           contractVersion: CONTRACT_VERSION,
+          signatureData,
         }),
       });
 
@@ -142,6 +152,7 @@ export default function Checkout() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
+          phone: phone.trim(),
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
@@ -178,6 +189,7 @@ export default function Checkout() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
+          phone: phone.trim(),
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
@@ -334,6 +346,17 @@ export default function Checkout() {
                   />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">手機號碼</label>
+                  <input
+                    type="tel"
+                    placeholder="例：0912345678"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                    required
+                  />
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-foreground mb-1.5">設定登入密碼</label>
                   <div className="relative">
                     <input
@@ -404,13 +427,15 @@ export default function Checkout() {
                   </label>
                 </div>
 
+                <SignaturePad onSignatureChange={setSignatureData} />
+
                 {error && (
                   <p className="text-red-500 text-sm text-center">{error}</p>
                 )}
 
                 <button
                   type="submit"
-                  disabled={loading || !agreedToContract}
+                  disabled={loading || !agreedToContract || !signatureData}
                   className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 text-lg"
                 >
                   {loading ? (

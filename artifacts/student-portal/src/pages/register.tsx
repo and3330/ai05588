@@ -14,6 +14,7 @@ import { Sparkles, AlertCircle } from "lucide-react";
 const registerSchema = z.object({
   name: z.string().min(1, "請輸入姓名"),
   email: z.string().min(1, "請輸入電子郵件").email("請輸入有效的電子郵件格式"),
+  phone: z.string().min(1, "請輸入手機號碼"),
   password: z.string().min(6, "密碼長度至少需要 6 個字元"),
 });
 
@@ -26,7 +27,7 @@ export default function Register() {
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { name: "", email: "", password: "" },
+    defaultValues: { name: "", email: "", phone: "", password: "" },
   });
 
   const registerMutation = useRegister({
@@ -99,6 +100,14 @@ export default function Register() {
                 placeholder="name@example.com"
                 error={form.formState.errors.email?.message}
                 {...form.register("email")}
+              />
+
+              <BeautifulInput
+                label="手機號碼"
+                type="tel"
+                placeholder="0912345678"
+                error={form.formState.errors.phone?.message}
+                {...form.register("phone")}
               />
 
               <BeautifulInput
