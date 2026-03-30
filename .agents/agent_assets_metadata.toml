@@ -126,3 +126,15 @@ id = "C8lkHZItCp6Vbj4An86SJ"
 uri = "file://artifacts/mockup-sandbox/src/components/mockups/ad-creatives/海外廣告文案.md"
 type = "text"
 title = "完整廣告文案（香港+馬來西亞+通用版）— 根據說明會內容撰寫"
+
+[[outputs]]
+id = "iHbpGChm4A5jMs1UuAYps"
+uri = "file://google-sheets-integration-kit.tar.gz"
+type = "unspecified"
+title = "Google Sheets CRM 同步整合教學包"
+
+[[outputs]]
+id = "bH6vCUulZoPUihfPSJTzR"
+uri = "file://google-sheets-integration-kit/README-設定教學.md"
+type = "text"
+title = "設定教學文件（可直接預覽）"

@@ -1,0 +1,16 @@
+# ============================================================
+# Google Sheets 同步 — 環境變數設定
+# ============================================================
+#
+# 請將以下兩個環境變數加入你的專案中
+# （Replit 使用者請到 Secrets 頁籤設定）
+#
+
+# 1. Google Service Account 金鑰（完整 JSON 字串）
+#    將你下載的 JSON 金鑰檔案的完整內容貼上
+GOOGLE_SERVICE_ACCOUNT_KEY=YOUR_FULL_JSON_KEY_CONTENT
+
+# 2. Google Sheets 試算表 ID
+#    從試算表網址中取得，例如：
+#    https://docs.google.com/spreadsheets/d/【這段就是ID】/edit
+GOOGLE_SPREADSHEET_ID=YOUR_SPREADSHEET_ID
