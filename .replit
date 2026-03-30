@@ -40,15 +40,3 @@ AIRWALLEX_ENV = "prod"
 
 [objectStorage]
 defaultBucketID = "replit-objstore-b7dd88d5-cc3b-498d-9c07-879e7777c413"
-
-[[ports]]
-localPort = 8081
-externalPort = 8081
-
-[[ports]]
-localPort = 21993
-externalPort = 80
-
-[[ports]]
-localPort = 24946
-externalPort = 3000
