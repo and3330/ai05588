@@ -240,6 +240,18 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - Member push messages only sent if `users.line_user_id` is populated
 - LINE Login integration for member binding (future feature — `line_user_id` column ready)
 
+### LINE AI 客服機器人（小N）
+- **Webhook endpoint**: `POST /api/line/webhook` (registered before JSON parser in app.ts, uses express.raw)
+- **Signature verification**: HMAC-SHA256 with `LINE_CHANNEL_SECRET`
+- **AI engine**: OpenAI (gpt-4o-mini) via Replit AI Integrations
+- **Files**: `artifacts/api-server/src/lib/line-ai.ts` (AI logic + event handler), `artifacts/api-server/src/lineWebhookHandler.ts` (Express handler)
+- **Bot name**: 小N
+- **Knowledge base**: Course content (17 lessons, pricing, FAQ, guarantee), embedded in system prompt
+- **Group behavior**: Only responds when @mentioned or when trigger keywords used (小N, 客服, AI助理)
+- **1-on-1 behavior**: Responds to all text messages
+- **Conversation memory**: In-memory, last 10 messages per user, 30-minute TTL
+- **LINE Developer Console**: Set webhook URL to `https://noncodingai.com/api/line/webhook`
+
 ## Airwallex Payment Integration (Parallel Gateway)
 
 - **Client**: REST API (no SDK) — `artifacts/api-server/src/airwallexClient.ts` manages auth tokens

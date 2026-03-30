@@ -7,6 +7,7 @@ import type { Pool as PgPool } from "pg";
 import router from "./routes";
 import { handleStripeWebhook } from "./webhookHandler";
 import { handleAirwallexWebhook } from "./airwallexWebhookHandler";
+import { handleLineWebhook } from "./lineWebhookHandler";
 
 declare module "express-session" {
   interface SessionData {
@@ -48,6 +49,12 @@ app.post(
   "/api/airwallex/webhook",
   express.raw({ type: "application/json" }),
   handleAirwallexWebhook,
+);
+
+app.post(
+  "/api/line/webhook",
+  express.raw({ type: "application/json" }),
+  handleLineWebhook,
 );
 
 
