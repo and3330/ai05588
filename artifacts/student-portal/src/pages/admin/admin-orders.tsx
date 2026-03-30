@@ -517,10 +517,11 @@ export default function AdminOrders() {
 
   const purchaseOrders = filteredOrders.filter((o) => o.source === "purchase");
 
-  const totalAmount = purchaseOrders.reduce((s, o) => s + o.amount, 0);
-  const totalFee = purchaseOrders.reduce((s, o) => s + (o.channelFeeAmount || 0), 0);
-  const totalTax = purchaseOrders.reduce((s, o) => s + (o.taxAmount || 0), 0);
-  const totalNet = purchaseOrders.reduce((s, o) => s + (o.netAmount || 0), 0);
+  const paidOrders = purchaseOrders.filter((o) => o.status === "completed" || o.status === "paid");
+  const totalAmount = paidOrders.reduce((s, o) => s + o.amount, 0);
+  const totalFee = paidOrders.reduce((s, o) => s + (o.channelFeeAmount || 0), 0);
+  const totalTax = paidOrders.reduce((s, o) => s + (o.taxAmount || 0), 0);
+  const totalNet = paidOrders.reduce((s, o) => s + (o.netAmount || 0), 0);
 
   const handleResendWelcome = async (id: number) => {
     setResendingId(id);
