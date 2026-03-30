@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2 } from "lucide-react";
 
 interface Order {
   id: number;
@@ -523,6 +523,29 @@ export default function AdminOrders() {
   const totalTax = paidOrders.reduce((s, o) => s + (o.taxAmount || 0), 0);
   const totalNet = paidOrders.reduce((s, o) => s + (o.netAmount || 0), 0);
 
+  const [deletingId, setDeletingId] = React.useState<number | null>(null);
+
+  const handleDelete = async (order: Order) => {
+    if (!window.confirm(`確定要刪除訂單 ${order.orderNumber}？\n此操作不可復原，但不會影響學員資格。`)) return;
+    setDeletingId(order.id);
+    try {
+      const source = order.source === "purchase" ? "purchase" : "order";
+      const res = await fetch(`/api/admin/orders/${order.id}?source=${source}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (res.ok) {
+        setOrders((prev) => prev.filter((o) => !(o.id === order.id && o.source === order.source)));
+      } else {
+        const data = await res.json();
+        alert(data.message || "刪除失敗");
+      }
+    } catch {
+      alert("刪除失敗");
+    }
+    setDeletingId(null);
+  };
+
   const handleResendWelcome = async (id: number) => {
     setResendingId(id);
     setResendMsg(null);
@@ -827,6 +850,18 @@ export default function AdminOrders() {
                             )}
                           </>
                         )}
+                        <button
+                          onClick={() => handleDelete(order)}
+                          disabled={deletingId === order.id}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
+                        >
+                          {deletingId === order.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3 h-3" />
+                          )}
+                          刪除
+                        </button>
                       </div>
                     </td>
                   </tr>

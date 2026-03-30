@@ -510,6 +510,38 @@ router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
   }
 });
 
+router.delete("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    const { source } = req.query as { source?: string };
+
+    if (source === "purchase") {
+      const [deleted] = await db
+        .delete(purchasesTable)
+        .where(eq(purchasesTable.id, id))
+        .returning();
+      if (!deleted) {
+        res.status(404).json({ message: "找不到此訂單" });
+        return;
+      }
+    } else {
+      const [deleted] = await db
+        .delete(ordersTable)
+        .where(eq(ordersTable.id, id))
+        .returning();
+      if (!deleted) {
+        res.status(404).json({ message: "找不到此訂單" });
+        return;
+      }
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Admin delete order error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.put("/admin/purchases/batch", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { ids, paymentChannel, invoiceRequired, status } = req.body as {
