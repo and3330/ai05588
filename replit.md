@@ -221,6 +221,25 @@ React + Vite student learning portal for "Nocoding AI 大學".
 4. **Admin manual purchase** (`notifyAdminManualPurchase`) — triggered in:
    - `admin.ts` (admin creates user with purchase)
 
+## LINE Messaging API Integration
+
+- **Channel ID**: 2009641565
+- **Secrets**: `LINE_CHANNEL_ACCESS_TOKEN`, `LINE_CHANNEL_SECRET`, `LINE_ADMIN_USER_ID`
+- **API**: LINE Messaging API v2 (direct REST, no SDK)
+- **File**: `artifacts/api-server/src/lib/line.ts`
+- **DB column**: `users.line_user_id` (text, nullable) — stores LINE User ID for member push notifications
+- **Flex Messages**: Uses LINE Flex Message bubbles with purple-themed design
+
+### Notification Events (mirrors Slack)
+1. **Course purchase** (`lineNotifyCoursePurchase`) — admin push + member push (if LINE linked)
+2. **Consultation booking** (`lineNotifyConsultationBooking`) — admin push + member push
+3. **Credit top-up** (`lineNotifyCreditTopup`) — admin push + member push
+4. **Admin manual purchase** (`lineNotifyAdminManualPurchase`) — admin push only
+
+### Member Notifications
+- Member push messages only sent if `users.line_user_id` is populated
+- LINE Login integration for member binding (future feature — `line_user_id` column ready)
+
 ## Airwallex Payment Integration (Parallel Gateway)
 
 - **Client**: REST API (no SDK) — `artifacts/api-server/src/airwallexClient.ts` manages auth tokens

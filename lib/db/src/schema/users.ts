@@ -14,6 +14,7 @@ export const usersTable = pgTable("users", {
   referredBy: integer("referred_by"),
   referralBalance: integer("referral_balance").default(0),
   isActive: boolean("is_active").notNull().default(false),
+  lineUserId: text("line_user_id"),
   resetToken: text("reset_token"),
   resetTokenExpiresAt: timestamp("reset_token_expires_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

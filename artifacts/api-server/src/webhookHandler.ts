@@ -10,6 +10,7 @@ import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
 import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
 import { notifyCoursePurchase, notifyConsultationBooking, notifyCreditTopup } from "./lib/slack";
+import { lineNotifyCoursePurchase, lineNotifyConsultationBooking, lineNotifyCreditTopup } from "./lib/line";
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const stripe = getStripeClient();
@@ -354,6 +355,22 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       gateway: "stripe",
     }).catch((err) => console.error("Slack course purchase notification error:", err));
 
+    const [landingUser] = await db
+      .select({ lineUserId: usersTable.lineUserId })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    lineNotifyCoursePurchase({
+      customerName,
+      customerEmail,
+      amount: session.amount_total ?? 0,
+      currency: session.currency ?? "twd",
+      plan: session.metadata?.plan || "direct",
+      gateway: "Stripe",
+      memberLineUserId: landingUser?.lineUserId,
+    }).catch((err) => console.error("LINE course purchase notification error:", err));
+
     const amountTWD = Math.round((session.amount_total ?? 0) / 100);
     if (amountTWD > 0) {
       processReferralCommission(userId, amountTWD, "course_purchase", undefined, `購買課程 NT$${amountTWD} (${session.id})`).catch((err) =>
@@ -433,6 +450,22 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
         plan: "direct",
         gateway: "stripe",
       }).catch((err) => console.error("Slack course purchase notification error:", err));
+
+      const [checkoutUser] = await db
+        .select({ lineUserId: usersTable.lineUserId })
+        .from(usersTable)
+        .where(eq(usersTable.id, Number(userId)))
+        .limit(1);
+
+      lineNotifyCoursePurchase({
+        customerName: user.name,
+        customerEmail: user.email,
+        amount: session.amount_total ?? 0,
+        currency: session.currency ?? "twd",
+        plan: "direct",
+        gateway: "Stripe",
+        memberLineUserId: checkoutUser?.lineUserId,
+      }).catch((err) => console.error("LINE course purchase notification error:", err));
     }
   }
 }
@@ -478,7 +511,7 @@ async function handleCreditTopupCompleted(session: Stripe.Checkout.Session) {
       console.log(`Credits added via webhook: user=${userId}, credits=${credits}, order=${orderNumber}`);
 
       const [topupUser] = await tx
-        .select({ name: usersTable.name, email: usersTable.email })
+        .select({ name: usersTable.name, email: usersTable.email, lineUserId: usersTable.lineUserId })
         .from(usersTable)
         .where(eq(usersTable.id, userId))
         .limit(1);
@@ -496,6 +529,16 @@ async function handleCreditTopupCompleted(session: Stripe.Checkout.Session) {
         orderNumber,
         gateway: "Stripe",
       }).catch((err) => console.error("Slack credit topup notification error:", err));
+
+      lineNotifyCreditTopup({
+        customerName: topupResult.name,
+        customerEmail: topupResult.email,
+        credits,
+        amount: topupAmountDisplay,
+        orderNumber,
+        gateway: "Stripe",
+        memberLineUserId: topupResult.lineUserId,
+      }).catch((err) => console.error("LINE credit topup notification error:", err));
 
       if (topupAmountDisplay > 0) {
         processReferralCommission(userId, topupAmountDisplay, "credit_topup", orderId, `儲值積分 NT$${topupAmountDisplay}`).catch((err) =>
@@ -535,7 +578,7 @@ async function handleConsultationCompleted(session: Stripe.Checkout.Session) {
     const userId = session.metadata?.userId;
     if (userId) {
       const [consultUser] = await db
-        .select({ name: usersTable.name, email: usersTable.email })
+        .select({ name: usersTable.name, email: usersTable.email, lineUserId: usersTable.lineUserId })
         .from(usersTable)
         .where(eq(usersTable.id, Number(userId)))
         .limit(1);
@@ -547,6 +590,15 @@ async function handleConsultationCompleted(session: Stripe.Checkout.Session) {
           amount: Math.round((session.amount_total ?? 0) / 100),
           gateway: "Stripe",
         }).catch((err) => console.error("Slack consultation notification error:", err));
+
+        lineNotifyConsultationBooking({
+          customerName: consultUser.name,
+          customerEmail: consultUser.email,
+          planType: session.metadata?.planType || "unknown",
+          amount: Math.round((session.amount_total ?? 0) / 100),
+          gateway: "Stripe",
+          memberLineUserId: consultUser.lineUserId,
+        }).catch((err) => console.error("LINE consultation notification error:", err));
       }
     }
   } catch (err) {

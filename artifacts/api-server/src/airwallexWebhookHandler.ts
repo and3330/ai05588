@@ -8,6 +8,7 @@ import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
 import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
 import { notifyCoursePurchase, notifyConsultationBooking, notifyCreditTopup } from "./lib/slack";
+import { lineNotifyCoursePurchase, lineNotifyConsultationBooking, lineNotifyCreditTopup } from "./lib/line";
 import crypto from "crypto";
 
 function verifyWebhookSignature(payload: string, signature: string, timestamp: string): boolean {
@@ -361,6 +362,22 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
     gateway: "airwallex",
   }).catch((err) => console.error("Slack course purchase notification error:", err));
 
+  const [awLandingUser] = await db
+    .select({ lineUserId: usersTable.lineUserId })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  lineNotifyCoursePurchase({
+    customerName,
+    customerEmail,
+    amount: Math.round(intent.amount * 100),
+    currency: intent.currency || "twd",
+    plan: metadata.plan || "direct",
+    gateway: "Airwallex",
+    memberLineUserId: awLandingUser?.lineUserId,
+  }).catch((err) => console.error("LINE course purchase notification error:", err));
+
   const amountTWD = Math.round(intent.amount);
   if (amountTWD > 0) {
     processReferralCommission(userId, amountTWD, "course_purchase", undefined, `購買課程 NT$${amountTWD} (Airwallex ${intent.id})`).catch((err) =>
@@ -411,7 +428,7 @@ async function handleAirwallexCreditTopup(intent: AirwallexPaymentObject) {
       console.log(`Credits added via Airwallex: user=${userId}, credits=${credits}, order=${orderNumber}`);
 
       const [awTopupUser] = await tx
-        .select({ name: usersTable.name, email: usersTable.email })
+        .select({ name: usersTable.name, email: usersTable.email, lineUserId: usersTable.lineUserId })
         .from(usersTable)
         .where(eq(usersTable.id, userId))
         .limit(1);
@@ -428,6 +445,16 @@ async function handleAirwallexCreditTopup(intent: AirwallexPaymentObject) {
         orderNumber,
         gateway: "Airwallex",
       }).catch((err) => console.error("Slack credit topup notification error:", err));
+
+      lineNotifyCreditTopup({
+        customerName: awTopupResult.name,
+        customerEmail: awTopupResult.email,
+        credits,
+        amount: Math.round(intent.amount),
+        orderNumber,
+        gateway: "Airwallex",
+        memberLineUserId: awTopupResult.lineUserId,
+      }).catch((err) => console.error("LINE credit topup notification error:", err));
 
       const topupAmount = Math.round(intent.amount);
       if (topupAmount > 0) {
@@ -465,7 +492,7 @@ async function handleAirwallexConsultation(intent: AirwallexPaymentObject) {
     const awConsultUserId = parseInt(metadata.userId || "0", 10);
     if (awConsultUserId) {
       const [awConsultUser] = await db
-        .select({ name: usersTable.name, email: usersTable.email })
+        .select({ name: usersTable.name, email: usersTable.email, lineUserId: usersTable.lineUserId })
         .from(usersTable)
         .where(eq(usersTable.id, awConsultUserId))
         .limit(1);
@@ -477,6 +504,15 @@ async function handleAirwallexConsultation(intent: AirwallexPaymentObject) {
           amount: Math.round(intent.amount),
           gateway: "Airwallex",
         }).catch((err) => console.error("Slack consultation notification error:", err));
+
+        lineNotifyConsultationBooking({
+          customerName: awConsultUser.name,
+          customerEmail: awConsultUser.email,
+          planType: metadata.planType || "unknown",
+          amount: Math.round(intent.amount),
+          gateway: "Airwallex",
+          memberLineUserId: awConsultUser.lineUserId,
+        }).catch((err) => console.error("LINE consultation notification error:", err));
       }
     }
   } catch (err) {

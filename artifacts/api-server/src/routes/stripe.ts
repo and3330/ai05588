@@ -7,6 +7,7 @@ import { getStripeClient } from "../stripeClient";
 import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail, generateUniqueReferralCode } from "./referral";
 import { notifyConsultationBooking } from "../lib/slack";
+import { lineNotifyConsultationBooking } from "../lib/line";
 
 const router: IRouter = Router();
 
@@ -788,7 +789,7 @@ router.post("/consultation/free", async (req, res) => {
       .returning();
 
     const [freeConsultUser] = await db
-      .select({ name: usersTable.name, email: usersTable.email })
+      .select({ name: usersTable.name, email: usersTable.email, lineUserId: usersTable.lineUserId })
       .from(usersTable)
       .where(eq(usersTable.id, req.session.userId))
       .limit(1);
@@ -801,6 +802,15 @@ router.post("/consultation/free", async (req, res) => {
         amount: 0,
         gateway: "免費",
       }).catch((err) => console.error("Slack free consultation notification error:", err));
+
+      lineNotifyConsultationBooking({
+        customerName: freeConsultUser.name,
+        customerEmail: freeConsultUser.email,
+        planType: "free_30min",
+        amount: 0,
+        gateway: "免費",
+        memberLineUserId: freeConsultUser.lineUserId,
+      }).catch((err) => console.error("LINE free consultation notification error:", err));
     }
 
     res.json({ message: "免費諮詢已送出申請！請等待老師確認後安排時間。", booking });

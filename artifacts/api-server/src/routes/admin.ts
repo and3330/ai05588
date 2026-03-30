@@ -9,6 +9,7 @@ import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmai
 import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
+import { lineNotifyAdminManualPurchase, lineNotifyCoursePurchase } from "../lib/line";
 
 const router: IRouter = Router();
 
@@ -680,6 +681,22 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
             plan: "admin_confirm",
             gateway: purchase.paymentChannel || "admin",
           }).catch((err) => console.error("Slack course purchase notification error:", err));
+
+          const [confirmUser] = await db
+            .select({ lineUserId: usersTable.lineUserId })
+            .from(usersTable)
+            .where(eq(usersTable.id, purchase.userId))
+            .limit(1);
+
+          lineNotifyCoursePurchase({
+            customerName: user.name,
+            customerEmail: user.email,
+            amount: purchase.amount ?? 0,
+            currency: purchase.currency ?? "twd",
+            plan: "admin_confirm",
+            gateway: purchase.paymentChannel || "admin",
+            memberLineUserId: confirmUser?.lineUserId,
+          }).catch((err) => console.error("LINE course purchase notification error:", err));
         }
 
         const [agreement] = await db
@@ -1304,6 +1321,13 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
       amount: purchaseAmount && purchaseAmount > 0 ? purchaseAmount : 0,
       paymentChannel: paymentChannel || "手動開通",
     }).catch((err) => console.error("Slack admin manual purchase notification error:", err));
+
+    lineNotifyAdminManualPurchase({
+      customerName: name,
+      customerEmail: email.toLowerCase(),
+      amount: purchaseAmount && purchaseAmount > 0 ? purchaseAmount : 0,
+      paymentChannel: paymentChannel || "手動開通",
+    }).catch((err) => console.error("LINE admin manual purchase notification error:", err));
 
     res.json({
       success: true,
