@@ -93,8 +93,10 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       title: "社群 & 聯繫",
       emoji: "🔗",
       items: [
-        { href: "https://lin.ee/xTi1XBz", label: "LINE 好友 / 社群", icon: MessageCircle, external: true },
-        { href: "https://wa.me/85251648207", label: "WhatsApp 聯繫", icon: Smartphone, external: true },
+        { href: "https://lin.ee/xTi1XBz", label: "加入 LINE", icon: MessageCircle, external: true },
+        { href: "https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default", label: "加入 LINE 社群", icon: Users, external: true },
+        { href: "https://wa.me/85251648207", label: "加入 WhatsApp", icon: Smartphone, external: true },
+        { href: "https://chat.whatsapp.com/Ba3ScKmzPUl6rFbOybbkoR", label: "加入 WhatsApp 社群", icon: Users, external: true },
       ],
     },
     {
