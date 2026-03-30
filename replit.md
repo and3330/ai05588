@@ -65,7 +65,8 @@ Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` 
 - Credits system: Token-based billing with reserve/settle pattern — reserves 5 credits upfront atomically, settles actual amount based on token usage after generation, refunds on API failure. Credit billing helper at `src/lib/credit-billing.ts`
 - Stripe top-up: Raw body parsing for webhook (configured in app.ts before JSON parser), idempotent fulfillment via atomic pending→paid transition, shared fulfillOrder() helper used by both webhook and verify endpoints
 - ARK API: Uses Volcengine ARK for image generation (ep-20260309013817-zbhwl) and video generation (ep-20260309165212-rs2rd)
-- Environment variables: ARK_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
+- Google Sheets CRM sync: POST /api/admin/sync-google-sheets — exports member overview (會員總覽表) and order details (訂單明細表) to Google Sheets, including order count and repurchase count per member. Auth strategy: Google Service Account (not Replit OAuth connector) via `googleapis` package. Requires `GOOGLE_SERVICE_ACCOUNT_KEY` (JSON key) and `GOOGLE_SPREADSHEET_ID` as Replit Secrets. The target spreadsheet must be shared with the service account email as Editor. Client module at `src/lib/google-sheets.ts`.
+- Environment variables: ARK_API_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, GOOGLE_SERVICE_ACCOUNT_KEY (JSON), GOOGLE_SPREADSHEET_ID
 - Depends on: `@workspace/db`, `@workspace/api-zod`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)

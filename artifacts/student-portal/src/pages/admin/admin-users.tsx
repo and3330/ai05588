@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet } from "lucide-react";
 
 interface User {
   id: number;
@@ -595,6 +595,8 @@ export default function AdminUsers() {
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [batchLoading, setBatchLoading] = React.useState(false);
   const [resetLinkSendingId, setResetLinkSendingId] = React.useState<number | null>(null);
+  const [syncing, setSyncing] = React.useState(false);
+  const [syncResult, setSyncResult] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const isAdmin = currentUser?.role === "admin";
   const isSubAdmin = currentUser?.role === "sub_admin";
@@ -734,6 +736,27 @@ export default function AdminUsers() {
     }
   };
 
+  const syncToGoogleSheets = async () => {
+    setSyncing(true);
+    setSyncResult(null);
+    try {
+      const res = await fetch(`/api/admin/sync-google-sheets`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSyncResult({ type: "error", message: data.message || "同步失敗" });
+        return;
+      }
+      setSyncResult({ type: "success", message: data.message });
+    } catch {
+      setSyncResult({ type: "error", message: "網路錯誤，無法同步" });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const sendResetLink = async (user: User) => {
     if (!confirm(`確定要發送密碼重設連結給「${user.name}」(${user.email}) 嗎？`)) return;
     setResetLinkSendingId(user.id);
@@ -774,14 +797,53 @@ export default function AdminUsers() {
           <h1 className="text-2xl font-display font-bold text-foreground">學員用戶管理</h1>
           <p className="text-muted-foreground mt-1">查看和管理所有註冊學員</p>
         </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span className="hidden sm:inline">新增學員</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button
+              onClick={syncToGoogleSheets}
+              disabled={syncing}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {syncing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="hidden sm:inline">同步中...</span>
+                </>
+              ) : (
+                <>
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span className="hidden sm:inline">同步到 Google Sheets</span>
+                </>
+              )}
+            </button>
+          )}
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span className="hidden sm:inline">新增學員</span>
+          </button>
+        </div>
       </div>
+
+      {syncResult && (
+        <div
+          className={`flex items-center justify-between p-4 rounded-xl border ${
+            syncResult.type === "success"
+              ? "bg-green-50 border-green-200 text-green-800"
+              : "bg-red-50 border-red-200 text-red-800"
+          }`}
+        >
+          <span className="text-sm font-medium">{syncResult.message}</span>
+          <button
+            onClick={() => setSyncResult(null)}
+            className="ml-4 text-current opacity-60 hover:opacity-100 transition-opacity"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">

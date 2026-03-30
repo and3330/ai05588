@@ -10,6 +10,7 @@ import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyAdminManualPurchase, lineNotifyCoursePurchase } from "../lib/line";
+import { syncToGoogleSheets } from "../lib/google-sheets";
 
 const router: IRouter = Router();
 
@@ -2481,6 +2482,167 @@ router.put("/admin/users/:id/role", requireAdmin, async (req: Request, res: Resp
   } catch (err) {
     console.error("Role change error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/sync-google-sheets", requireAdmin, async (_req, res) => {
+  try {
+    const users = await db
+      .select({
+        id: usersTable.id,
+        name: usersTable.name,
+        email: usersTable.email,
+        createdAt: usersTable.createdAt,
+        role: usersTable.role,
+        credits: usersTable.credits,
+        referralCode: usersTable.referralCode,
+        isActive: usersTable.isActive,
+      })
+      .from(usersTable)
+      .orderBy(asc(usersTable.id));
+
+    const [rawOrders, rawPurchases] = await Promise.all([
+      db
+        .select({
+          orderNumber: ordersTable.orderNumber,
+          productName: ordersTable.productName,
+          amount: ordersTable.amount,
+          status: ordersTable.status,
+          paymentMethod: ordersTable.paymentMethod,
+          createdAt: ordersTable.createdAt,
+          userId: ordersTable.userId,
+          userName: usersTable.name,
+          userEmail: usersTable.email,
+        })
+        .from(ordersTable)
+        .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
+        .orderBy(desc(ordersTable.createdAt)),
+      db
+        .select({
+          id: purchasesTable.id,
+          productName: purchasesTable.productName,
+          amount: purchasesTable.amount,
+          status: purchasesTable.status,
+          paymentGateway: purchasesTable.paymentGateway,
+          createdAt: purchasesTable.createdAt,
+          userId: purchasesTable.userId,
+          userName: usersTable.name,
+          userEmail: usersTable.email,
+        })
+        .from(purchasesTable)
+        .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
+        .orderBy(desc(purchasesTable.createdAt)),
+    ]);
+
+    interface CombinedOrder {
+      orderNumber: string;
+      productName: string;
+      amount: number;
+      status: string;
+      paymentMethod: string;
+      createdAt: Date;
+      userId: number;
+      userName: string | null;
+      userEmail: string | null;
+    }
+
+    const allOrders: CombinedOrder[] = [
+      ...rawOrders.map((o) => ({
+        orderNumber: o.orderNumber,
+        productName: o.productName,
+        amount: o.amount,
+        status: o.status,
+        paymentMethod: o.paymentMethod || "",
+        createdAt: o.createdAt,
+        userId: o.userId,
+        userName: o.userName,
+        userEmail: o.userEmail,
+      })),
+      ...rawPurchases.map((p) => ({
+        orderNumber: `PUR-${String(p.id).padStart(6, "0")}`,
+        productName: p.productName,
+        amount: p.amount / 100,
+        status: p.status === "completed" ? "paid" : p.status,
+        paymentMethod: p.paymentGateway === "airwallex" ? "Airwallex" : "Stripe",
+        createdAt: p.createdAt,
+        userId: p.userId,
+        userName: p.userName,
+        userEmail: p.userEmail,
+      })),
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    const paidOrderCountByUser = new Map<number, number>();
+    const orderCountByUser = new Map<number, number>();
+    for (const order of allOrders) {
+      orderCountByUser.set(
+        order.userId,
+        (orderCountByUser.get(order.userId) || 0) + 1,
+      );
+      if (order.status === "paid") {
+        paidOrderCountByUser.set(
+          order.userId,
+          (paidOrderCountByUser.get(order.userId) || 0) + 1,
+        );
+      }
+    }
+
+    const roleLabels: Record<string, string> = {
+      admin: "管理員",
+      sub_admin: "子管理員",
+      student: "學員",
+    };
+
+    const statusLabels: Record<string, string> = {
+      pending: "待處理",
+      paid: "已付款",
+      failed: "失敗",
+      refunded: "已退款",
+    };
+
+    const membersData = users.map((u) => {
+      const totalOrders = orderCountByUser.get(u.id) || 0;
+      const paidOrders = paidOrderCountByUser.get(u.id) || 0;
+      const repurchaseCount = Math.max(0, paidOrders - 1);
+
+      return [
+        String(u.id),
+        u.name,
+        u.email,
+        u.createdAt ? new Date(u.createdAt).toISOString().split("T")[0] : "",
+        roleLabels[u.role] || u.role,
+        String(u.credits),
+        u.referralCode || "",
+        u.isActive ? "是" : "否",
+        String(totalOrders),
+        String(repurchaseCount),
+      ];
+    });
+
+    const ordersData = allOrders.map((o) => [
+      o.orderNumber,
+      o.userName || "",
+      o.userEmail || "",
+      o.productName,
+      String(o.amount),
+      statusLabels[o.status] || o.status,
+      o.paymentMethod,
+      o.createdAt ? new Date(o.createdAt).toISOString().replace("T", " ").split(".")[0] : "",
+    ]);
+
+    const result = await syncToGoogleSheets(membersData, ordersData);
+
+    res.json({
+      message: `同步完成！已匯出 ${result.membersCount} 筆會員資料、${result.ordersCount} 筆訂單資料`,
+      membersCount: result.membersCount,
+      ordersCount: result.ordersCount,
+    });
+  } catch (err: any) {
+    console.error("Google Sheets sync error:", err);
+    const message =
+      err?.message?.includes("環境變數未設定")
+        ? err.message
+        : "同步到 Google Sheets 失敗，請確認設定是否正確";
+    res.status(500).json({ message });
   }
 });
 
