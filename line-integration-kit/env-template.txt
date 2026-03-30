@@ -1,0 +1,25 @@
+# ============================================================
+# LINE 整合 — 環境變數設定
+# ============================================================
+#
+# 請將以下環境變數加入你的專案中
+# （Replit 使用者請到 Secrets 頁籤設定）
+#
+
+# ── LINE Messaging API（必要）──────────────────────────────
+# 從 LINE Developers Console 取得
+# https://developers.line.biz/console/
+
+# Channel Access Token（長效權杖）
+LINE_CHANNEL_ACCESS_TOKEN=YOUR_CHANNEL_ACCESS_TOKEN
+
+# Channel Secret
+LINE_CHANNEL_SECRET=YOUR_CHANNEL_SECRET
+
+# 管理員的 LINE User ID（用來接收管理通知）
+# 取得方式見教學文件
+LINE_ADMIN_USER_ID=YOUR_ADMIN_USER_ID
+
+# ── OpenAI API（AI 客服需要）─────────────────────────────
+# 從 https://platform.openai.com/api-keys 取得
+OPENAI_API_KEY=YOUR_OPENAI_API_KEY

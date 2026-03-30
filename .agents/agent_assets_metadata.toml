@@ -138,3 +138,15 @@ id = "bH6vCUulZoPUihfPSJTzR"
 uri = "file://google-sheets-integration-kit/README-設定教學.md"
 type = "text"
 title = "設定教學文件（可直接預覽）"
+
+[[outputs]]
+id = "D2JXtWYUZGxRgp58nCy1X"
+uri = "file://line-integration-kit.tar.gz"
+type = "unspecified"
+title = "LINE 整合教學包（AI 客服 + 推播通知）"
+
+[[outputs]]
+id = "Je-7kyG9r8Wgd0KCrhXNx"
+uri = "file://line-integration-kit/README-設定教學.md"
+type = "text"
+title = "設定教學文件（可直接預覽）"
