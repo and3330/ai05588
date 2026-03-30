@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { announcementsTable, resourcesTable, usersTable, creditTransactionsTable } from "@workspace/db/schema";
-import { eq, desc, sql, and } from "drizzle-orm";
+import { announcementsTable, resourcesTable, usersTable, creditTransactionsTable, showcaseWebsitesTable } from "@workspace/db/schema";
+import { eq, desc, sql, and, or } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -133,6 +133,106 @@ router.post("/resources/:id/download", async (req: Request, res: Response) => {
     res.json({ success: true, downloadUrl, creditDeducted: resource.creditCost });
   } catch (err) {
     console.error("Resource download error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/showcase-websites", async (req: Request, res: Response) => {
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  try {
+    const typeFilter = req.query.type as string | undefined;
+
+    let condition;
+    if (typeFilter === "official") {
+      condition = and(
+        eq(showcaseWebsitesTable.type, "official"),
+        eq(showcaseWebsitesTable.approved, true),
+      );
+    } else if (typeFilter === "student") {
+      condition = and(
+        eq(showcaseWebsitesTable.type, "student"),
+        eq(showcaseWebsitesTable.approved, true),
+      );
+    } else {
+      condition = eq(showcaseWebsitesTable.approved, true);
+    }
+
+    const rows = await db
+      .select()
+      .from(showcaseWebsitesTable)
+      .where(condition)
+      .orderBy(desc(showcaseWebsitesTable.featured), desc(showcaseWebsitesTable.createdAt));
+    res.json(rows);
+  } catch (err) {
+    console.error("Get showcase websites error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/showcase-websites", async (req: Request, res: Response) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  try {
+    const { url, title, description } = req.body;
+    if (!url || typeof url !== "string" || !title || typeof title !== "string") {
+      res.status(400).json({ message: "請填寫網址和標題" });
+      return;
+    }
+    const trimmedUrl = url.trim();
+    const trimmedTitle = title.trim().slice(0, 200);
+    const trimmedDesc = typeof description === "string" ? description.trim().slice(0, 1000) : null;
+    if (!/^https?:\/\/.+/i.test(trimmedUrl)) {
+      res.status(400).json({ message: "請輸入有效的網址（需以 http:// 或 https:// 開頭）" });
+      return;
+    }
+
+    const [user] = await db
+      .select({ name: usersTable.name })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    const [row] = await db
+      .insert(showcaseWebsitesTable)
+      .values({
+        url: trimmedUrl,
+        title: trimmedTitle,
+        description: trimmedDesc,
+        type: "student",
+        userId,
+        userName: user?.name || "學員",
+        approved: false,
+      })
+      .returning();
+
+    res.json({ message: "提交成功！等待管理員審核", website: row });
+  } catch (err) {
+    console.error("Submit showcase website error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/showcase-websites/my", async (req: Request, res: Response) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  try {
+    const rows = await db
+      .select()
+      .from(showcaseWebsitesTable)
+      .where(eq(showcaseWebsitesTable.userId, userId))
+      .orderBy(desc(showcaseWebsitesTable.createdAt));
+    res.json(rows);
+  } catch (err) {
+    console.error("Get my showcase websites error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

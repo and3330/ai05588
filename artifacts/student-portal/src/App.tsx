@@ -26,6 +26,8 @@ import ResourceDownloads from "./pages/resource-downloads";
 import AdminAnnouncements from "./pages/admin/admin-announcements";
 import AdminResources from "./pages/admin/admin-resources";
 import AdminAgreements from "./pages/admin/admin-agreements";
+import AdminShowcase from "./pages/admin/admin-showcase";
+import ShowcaseWebsites from "./pages/showcase-websites";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
 import MySharedTools from "./pages/shared-tools/my-tools";
@@ -124,6 +126,9 @@ function Router() {
       <Route path="/downloads">
         <ProtectedRoute component={ResourceDownloads} />
       </Route>
+      <Route path="/showcase">
+        <ProtectedRoute component={ShowcaseWebsites} />
+      </Route>
       <Route path="/settings">
         <ProtectedRoute component={Settings} />
       </Route>
@@ -180,6 +185,9 @@ function Router() {
       </Route>
       <Route path="/admin/agreements">
         <ProtectedRoute component={AdminAgreements} />
+      </Route>
+      <Route path="/admin/showcase">
+        <ProtectedRoute component={AdminShowcase} />
       </Route>
 
       <Route path="/shared-tools/my">

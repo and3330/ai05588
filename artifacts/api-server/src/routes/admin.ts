@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable } from "@workspace/db/schema";
 import { eq, and, asc, desc, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -2481,6 +2481,103 @@ router.put("/admin/users/:id/role", requireAdmin, async (req: Request, res: Resp
     res.json({ message: `已將用戶角色變更為 ${role === "sub_admin" ? "子管理員" : "學員"}` });
   } catch (err) {
     console.error("Role change error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/showcase-websites", requireAdminOrSubAdmin, async (_req: Request, res: Response) => {
+  try {
+    const rows = await db
+      .select()
+      .from(showcaseWebsitesTable)
+      .orderBy(desc(showcaseWebsitesTable.createdAt));
+    res.json(rows);
+  } catch (err) {
+    console.error("Admin get showcase websites error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/showcase-websites", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { url, title, description, type, featured } = req.body;
+    if (!url || typeof url !== "string" || !title || typeof title !== "string") {
+      res.status(400).json({ message: "請填寫網址和標題" });
+      return;
+    }
+    const trimmedUrl = url.trim();
+    if (!/^https?:\/\/.+/i.test(trimmedUrl)) {
+      res.status(400).json({ message: "請輸入有效的網址" });
+      return;
+    }
+    const [row] = await db
+      .insert(showcaseWebsitesTable)
+      .values({
+        url: trimmedUrl,
+        title: title.trim().slice(0, 200),
+        description: typeof description === "string" ? description.trim().slice(0, 1000) : null,
+        type: type === "student" ? "student" : "official",
+        approved: true,
+        featured: featured || false,
+        userName: "官方",
+      })
+      .returning();
+    res.json(row);
+  } catch (err) {
+    console.error("Admin create showcase website error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/showcase-websites/:id", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) {
+      res.status(400).json({ message: "無效的 ID" });
+      return;
+    }
+    const { url, title, description, approved, featured } = req.body;
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    if (url !== undefined) updates.url = url;
+    if (title !== undefined) updates.title = title;
+    if (description !== undefined) updates.description = description;
+    if (approved !== undefined) updates.approved = approved;
+    if (featured !== undefined) updates.featured = featured;
+
+    const [row] = await db
+      .update(showcaseWebsitesTable)
+      .set(updates)
+      .where(eq(showcaseWebsitesTable.id, id))
+      .returning();
+    if (!row) {
+      res.status(404).json({ message: "找不到此網頁" });
+      return;
+    }
+    res.json(row);
+  } catch (err) {
+    console.error("Admin update showcase website error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/admin/showcase-websites/:id", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) {
+      res.status(400).json({ message: "無效的 ID" });
+      return;
+    }
+    const [deleted] = await db
+      .delete(showcaseWebsitesTable)
+      .where(eq(showcaseWebsitesTable.id, id))
+      .returning();
+    if (!deleted) {
+      res.status(404).json({ message: "找不到此網頁" });
+      return;
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Admin delete showcase website error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

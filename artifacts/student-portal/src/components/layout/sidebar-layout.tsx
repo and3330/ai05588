@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -85,6 +85,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       items: [
         { href: "/announcements", label: "最新公告 & 知識文章", icon: Megaphone },
         { href: "/downloads", label: "資源下載區", icon: FileDown },
+        { href: "/showcase", label: "夥伴網頁", icon: Globe },
         { href: "/software", label: "軟體推薦下載", icon: Download },
       ],
     },
@@ -134,6 +135,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             { href: "/admin/progress", label: "學習進度", icon: BarChart3 },
             { href: "/admin/announcements", label: "公告 & 知識文章", icon: Megaphone },
             { href: "/admin/resources", label: "資源下載管理", icon: FileDown },
+            { href: "/admin/showcase", label: "夥伴網頁管理", icon: Globe },
           ],
         },
         {
