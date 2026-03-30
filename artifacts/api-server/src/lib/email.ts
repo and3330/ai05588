@@ -123,6 +123,26 @@ async function sendEmail(options: {
   }
 }
 
+function en(text: string): string {
+  return `<p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px; line-height: 1.6;">${text}</p>`;
+}
+
+function enSmall(text: string): string {
+  return `<span style="color: #9ca3af; font-size: 12px;">${text}</span>`;
+}
+
+const FOOTER_BILINGUAL = `
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+          <p style="color: #9ca3af; font-size: 13px;">
+            此信件由 Nocoding AI 大學系統自動發送。<br/>
+            <span style="font-size: 12px;">This email was sent automatically by Nocoding AI University.</span><br/><br/>
+            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
+            <span style="font-size: 12px;">Contact us: <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">LINE</a> or <a href="https://wa.me/85251648207" style="color: #7c3aed;">WhatsApp</a></span><br/><br/>
+            如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。<br/>
+            <span style="font-size: 12px;">To unsubscribe, please let us know via <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a>.</span>
+          </p>
+`;
+
 export async function sendWelcomeEmail(options: {
   to: string;
   name: string;
@@ -133,27 +153,28 @@ export async function sendWelcomeEmail(options: {
   const credentialsBlock = options.userSetPassword
     ? `
             <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
-              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email</p>
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email ${enSmall("Login Email")}</p>
               <p style="margin: 0 0 16px; color: #111827; font-weight: bold;">${options.to}</p>
-              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入密碼</p>
-              <p style="margin: 0; color: #111827; font-weight: bold;">你在購買時設定的密碼</p>
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入密碼 ${enSmall("Password")}</p>
+              <p style="margin: 0; color: #111827; font-weight: bold;">你在購買時設定的密碼 ${enSmall("The password you set during purchase")}</p>
             </div>
     `
     : options.password
     ? `
             <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
-              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email</p>
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email ${enSmall("Login Email")}</p>
               <p style="margin: 0 0 16px; color: #111827; font-weight: bold;">${options.to}</p>
-              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">初始密碼</p>
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">初始密碼 ${enSmall("Initial Password")}</p>
               <p style="margin: 0; color: #111827; font-weight: bold;">${options.password}</p>
             </div>
             <p style="color: #ef4444; font-size: 13px; margin: 12px 0;">
-              請登入後立即修改密碼，確保帳號安全。
+              請登入後立即修改密碼，確保帳號安全。<br/>
+              ${enSmall("Please change your password immediately after logging in.")}
             </p>
     `
     : `
             <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
-              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email</p>
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">登入 Email ${enSmall("Login Email")}</p>
               <p style="margin: 0; color: #111827; font-weight: bold;">${options.to}</p>
             </div>
     `;
@@ -162,48 +183,54 @@ export async function sendWelcomeEmail(options: {
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
 
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
+          ${en(`Hi ${options.name},`)}
 
           <p>感謝你的信任，歡迎加入「AI一人公司」課程！</p>
+          ${en("Thank you for your trust. Welcome to the \"AI One-Person Company\" course!")}
 
           <p>你今天做了一個很重要的決定。</p>
+          ${en("You made a very important decision today.")}
 
           <p>不是因為你買了一堂課，</p>
-
           <p>而是因為你選擇了開始行動。</p>
+          ${en("Not because you bought a course, but because you chose to take action.")}
 
           <p>在AI時代，開始永遠比完美更重要。</p>
+          ${en("In the AI era, starting is always more important than perfection.")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">第一件事：下載 Typeless</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">第一件事：下載 Typeless</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Step 1: Download Typeless</p>
 
           <p>在你進入課程之前，我想先問你一件事：</p>
-
           <p>你下載 Typeless 了嗎？</p>
+          ${en("Before you start the course, have you downloaded Typeless?")}
 
           <p>Typeless 是這套課程最重要的工具之一。</p>
-
           <p>它可以讓你按一個鍵就開始講話，</p>
-
           <p>AI幫你把話整理成重點、文案、指令，</p>
-
           <p>完全不用打字。</p>
+          ${en("Typeless is one of the most important tools in this course. Just press a key and start speaking — AI organizes your words into key points, copy, and instructions. No typing needed.")}
 
           <p>如果還沒下載，現在就去裝好它：</p>
+          ${en("If you haven't downloaded it yet, install it now:")}
 
           <p>
             <a href="https://www.typeless.com/?via=anting" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">https://www.typeless.com/?via=anting</a>
           </p>
 
           <p>裝好之後，你會發現學習速度快了兩倍。</p>
+          ${en("Once installed, you'll find your learning speed doubles.")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">第二件事：進入你的學員後台</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">第二件事：進入你的學員後台</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Step 2: Access Your Student Portal</p>
 
           <p>一切準備就緒，現在點擊下方連結，</p>
-
           <p>登入你的專屬學員後台：</p>
+          ${en("Everything is ready. Click the link below to log in to your student portal:")}
 
           ${credentialsBlock}
 
@@ -212,69 +239,63 @@ export async function sendWelcomeEmail(options: {
           </p>
 
           <p>進去之後，從第一單元開始，</p>
-
           <p>跟著每一堂課的作業做，</p>
-
           <p>你會發現每一堂結束都有一個具體的成果。</p>
+          ${en("Start from Lesson 1 and follow the assignments for each lesson. You'll have a concrete result at the end of every class.")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">第三件事：加入學員社群</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">第三件事：加入學員社群</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Step 3: Join the Student Community</p>
 
           <p>學習路上，有人一起走會更快。</p>
-
           <p>加入我們的學員社群，和其他同學交流、互相幫助：</p>
+          ${en("Learning is faster with company. Join our student community to connect and help each other:")}
 
           <p>
-            <a href="https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">加入 LINE 社群</a>
+            <a href="https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">加入 LINE 社群 / Join LINE Group</a>
           </p>
 
           <p>
-            <a href="https://chat.whatsapp.com/Ba3ScKmzPUl6rFbOybbkoR" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">加入 WhatsApp 社群</a>
+            <a href="https://chat.whatsapp.com/Ba3ScKmzPUl6rFbOybbkoR" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">加入 WhatsApp 社群 / Join WhatsApp Group</a>
           </p>
 
           <p>有任何問題都可以在社群裡面問，我會親自回覆。</p>
+          ${en("Feel free to ask any questions in the community — I'll personally reply.")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
           <p>最後我想跟你說一件事：</p>
+          ${en("One last thing I want to tell you:")}
 
           <p>我從20歲開始創業，</p>
-
           <p>失敗過，賠過幾千萬，</p>
-
           <p>也重新站起來了。</p>
+          ${en("I started my business at 20, failed, lost tens of millions, and got back up again.")}
 
           <p>我把這一路走來最精華的東西，</p>
-
           <p>全部放進這17堂課裡。</p>
+          ${en("I've put the best of everything I've learned along the way into these 17 lessons.")}
 
           <p>你不是一個人在走這條路。</p>
-
           <p>有問題，找我。</p>
-
           <p>我們課堂上見！</p>
+          ${en("You're not walking this path alone. If you have questions, reach out to me. See you in class!")}
 
           <p style="margin-top: 28px;">
-            小安 鄭安廷<br/>
+            小安 鄭安廷 / Andy Cheng<br/>
             ICTA 國際兒童才藝協會<br/>
-            AI一人公司課程 創辦人
+            AI一人公司課程 創辦人 / Founder, AI One-Person Company Course
           </p>
 
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-
-          <p style="color: #9ca3af; font-size: 13px;">
-            此信件由 Nocoding AI 大學系統自動發送。<br/>
-            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
-            如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。
-          </p>
+          ${FOOTER_BILINGUAL}
 
         </div>
   `;
 
   const result = await sendEmail({
     to: options.to,
-    subject: "歡迎加入 Nocoding AI 大學 — 你的課程已開通",
+    subject: "歡迎加入 Nocoding AI 大學 — 你的課程已開通 | Welcome — Your Course Is Now Active",
     html: htmlBody,
   });
 
@@ -421,27 +442,28 @@ export async function sendAgreementConfirmationEmail(options: {
           </div>
 
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
+          ${en(`Hi ${options.name},`)}
 
           <p>您的帳號已正式開通！以下是您的購課合約記錄，請妥善保存。</p>
-          <p style="color: #6b7280; font-size: 13px;">Your account has been activated. Below is your course agreement record for your reference.</p>
+          ${en("Your account has been activated! Below is your course agreement record — please keep it for your reference.")}
 
           <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0;">
             <h3 style="color: #111827; font-size: 16px; margin: 0 0 16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px;">合約摘要 / Agreement Summary</h3>
             <table style="width: 100%; border-collapse: collapse;">
               <tr>
-                <td style="padding: 8px 0; color: #6b7280; font-size: 14px; width: 120px;">合約版本</td>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px; width: 120px;">合約版本 ${enSmall("Version")}</td>
                 <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.contractVersion}</td>
               </tr>
               <tr>
-                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">課程名稱</td>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">課程名稱 ${enSmall("Course")}</td>
                 <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.productName}</td>
               </tr>
               <tr>
-                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">購買金額</td>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">購買金額 ${enSmall("Amount")}</td>
                 <td style="padding: 8px 0; color: #111827; font-weight: bold;">${options.amount}</td>
               </tr>
               <tr>
-                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">同意時間</td>
+                <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">同意時間 ${enSmall("Agreed At")}</td>
                 <td style="padding: 8px 0; color: #111827;">${options.agreedAt}</td>
               </tr>
             </table>
@@ -459,20 +481,13 @@ export async function sendAgreementConfirmationEmail(options: {
           </div>
 
           <p>完整合約內容可於購課頁面查閱，或登入學員後台查看。</p>
-          <p style="color: #6b7280; font-size: 13px;">The full agreement is available on the checkout page or in your student portal.</p>
+          ${en("The full agreement is available on the checkout page or in your student portal.")}
 
           <div style="text-align: center; margin: 32px 0;">
-            <a href="${options.loginUrl}" style="display: inline-block; background: #7c3aed; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px;">登入學員後台 Login</a>
+            <a href="${options.loginUrl}" style="display: inline-block; background: #7c3aed; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px;">登入學員後台 / Login to Portal</a>
           </div>
 
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-
-          <p style="color: #9ca3af; font-size: 13px;">
-            此信件由 Nocoding AI 大學系統自動發送，作為您的合約確認記錄。<br/>
-            This email is sent automatically as your agreement confirmation record.<br/><br/>
-            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
-            如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。
-          </p>
+          ${FOOTER_BILINGUAL}
 
         </div>
   `;
@@ -500,91 +515,104 @@ export async function sendRegistrationThankYouEmail(options: {
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
 
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
+          ${en(`Hi ${options.name},`)}
 
           <p>非常感謝你報名「AI 一人公司」線上說明會！🎉</p>
+          ${en("Thank you so much for registering for the \"AI One-Person Company\" online webinar! 🎉")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">你的說明會連結 👇</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">你的說明會連結 👇</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Your Webinar Link 👇</p>
 
           <p>請點擊下方按鈕，在你報名的時間準時進入說明會：</p>
+          ${en("Click the button below to join the webinar at your scheduled time:")}
 
           <div style="text-align: center; margin: 24px 0;">
-            <a href="${seminarLink}" style="display: inline-block; background: linear-gradient(135deg, #7c3aed, #2563eb); color: white; padding: 16px 40px; border-radius: 12px; text-decoration: none; font-weight: bold; font-size: 16px;">立即進入說明會</a>
+            <a href="${seminarLink}" style="display: inline-block; background: linear-gradient(135deg, #7c3aed, #2563eb); color: white; padding: 16px 40px; border-radius: 12px; text-decoration: none; font-weight: bold; font-size: 16px;">立即進入說明會 / Join Webinar</a>
           </div>
 
-          <p style="color: #6b7280; font-size: 13px; text-align: center;">如果按鈕無法點擊，請複製以下連結到瀏覽器：<br/><a href="${seminarLink}" style="color: #7c3aed; word-break: break-all;">${seminarLink}</a></p>
+          <p style="color: #6b7280; font-size: 13px; text-align: center;">如果按鈕無法點擊，請複製以下連結到瀏覽器：<br/><span style="font-size: 12px;">If the button doesn't work, copy this link into your browser:</span><br/><a href="${seminarLink}" style="color: #7c3aed; word-break: break-all;">${seminarLink}</a></p>
 
           <div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 16px; margin: 24px 0;">
             <p style="margin: 0; font-size: 14px; color: #92400e;">
-              <strong>重要提醒：</strong>如果你錯過了這場說明會，可以用同一個連結重新選擇其他場次。
+              <strong>重要提醒：</strong>如果你錯過了這場說明會，可以用同一個連結重新選擇其他場次。<br/>
+              <span style="font-size: 12px; color: #a16207;"><strong>Reminder:</strong> If you miss this session, you can use the same link to select another time.</span>
             </p>
           </div>
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">為什麼現在是最好的時機？</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">為什麼現在是最好的時機？</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Why Is Now the Best Time?</p>
 
           <p>AI 正在改變每一個行業的遊戲規則。</p>
+          ${en("AI is changing the rules of every industry.")}
 
           <p>過去，你需要一整個團隊才能建立一套線上事業——工程師、設計師、行銷人員、客服人員。</p>
+          ${en("In the past, you needed an entire team to build an online business — engineers, designers, marketers, customer service.")}
 
           <p>但現在，AI 讓<strong>一個人就能做到整個團隊的事</strong>。</p>
+          ${en("But now, AI enables <strong>one person to do the work of an entire team</strong>.")}
 
           <p>建網站、做行銷、收款、客服——全部可以自動化。</p>
+          ${en("Building websites, marketing, payments, customer service — all can be automated.")}
 
           <p>你需要的，只是一套正確的系統，和一個願意帶你走的人。</p>
+          ${en("All you need is the right system and someone willing to guide you.")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">說明會你會學到什麼？</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">說明會你會學到什麼？</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">What Will You Learn in the Webinar?</p>
 
           <p>- AI 一人公司的完整架構是什麼</p>
+          ${en("- The complete framework of an AI One-Person Company")}
 
           <p>- 不會寫程式的人，怎麼用 AI 建立自動賺錢系統</p>
+          ${en("- How non-coders can use AI to build automated income systems")}
 
           <p>- 17 堂課的學習路徑，每一堂結束都有具體成果</p>
+          ${en("- A 17-lesson learning path with concrete results after each class")}
 
           <p>- 真實學員案例分享</p>
+          ${en("- Real student case studies")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">等待說明會的期間，先裝好這個工具！</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">等待說明會的期間，先裝好這個工具！</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">While Waiting, Install This Tool!</p>
 
           <p><strong>Typeless Pro</strong> — 不用打字，用語音直接輸入。不管你要用 AI 還是日常打字，都不用再手打了。</p>
+          ${en("<strong>Typeless Pro</strong> — No typing needed. Use voice input for everything — AI or daily tasks.")}
 
           <p>
-            <a href="https://www.typeless.com/?via=anting" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">免費下載 Typeless Pro →</a>
+            <a href="https://www.typeless.com/?via=anting" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">免費下載 Typeless Pro / Download Typeless Pro Free →</a>
           </p>
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
           <p>在 AI 時代，最大的風險不是失敗，</p>
-
           <p>而是<strong>什麼都沒做</strong>。</p>
+          ${en("In the AI era, the biggest risk is not failure — it's <strong>doing nothing</strong>.")}
 
           <p>我們說明會見！</p>
+          ${en("See you at the webinar!")}
 
           <p style="margin-top: 28px;">
-            小安 鄭安廷<br/>
+            小安 鄭安廷 / Andy Cheng<br/>
             ICTA 國際兒童才藝協會<br/>
-            AI一人公司課程 創辦人
+            AI一人公司課程 創辦人 / Founder, AI One-Person Company Course
           </p>
 
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-
-          <p style="color: #9ca3af; font-size: 13px;">
-            此信件由 Nocoding AI 大學系統自動發送。<br/>
-            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
-            如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。
-          </p>
+          ${FOOTER_BILINGUAL}
 
         </div>
   `;
 
   const result = await sendEmail({
     to: options.to,
-    subject: "感謝你報名 AI 一人公司說明會 — 期待與你見面",
+    subject: "感謝你報名 AI 一人公司說明會 | Thank You for Registering for Our Webinar",
     html: htmlBody,
   });
 
@@ -604,25 +632,28 @@ export async function sendPasswordResetEmail(options: {
 
           <div style="text-align: center; margin-bottom: 32px;">
             <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
-            <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">密碼重設通知</p>
+            <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">密碼重設通知 / Password Reset</p>
           </div>
 
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
+          ${en(`Hi ${options.name},`)}
 
           <p>我們收到了您的密碼重設請求。請點擊下方按鈕設定新密碼：</p>
+          ${en("We received your password reset request. Click the button below to set a new password:")}
 
           <div style="text-align: center; margin: 32px 0;">
-            <a href="${options.resetUrl}" style="display: inline-block; background: #7c3aed; color: white; padding: 14px 40px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px;">重設密碼</a>
+            <a href="${options.resetUrl}" style="display: inline-block; background: #7c3aed; color: white; padding: 14px 40px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 15px;">重設密碼 / Reset Password</a>
           </div>
 
-          <p style="color: #6b7280; font-size: 13px;">如果按鈕無法點擊，請複製以下連結到瀏覽器：</p>
+          <p style="color: #6b7280; font-size: 13px;">如果按鈕無法點擊，請複製以下連結到瀏覽器：<br/><span style="font-size: 12px;">If the button doesn't work, copy this link into your browser:</span></p>
           <p style="word-break: break-all; font-size: 13px;">
             <a href="${options.resetUrl}" style="color: #7c3aed;">${options.resetUrl}</a>
           </p>
 
           <div style="background: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 16px; margin: 24px 0;">
             <p style="margin: 0; font-size: 14px; color: #92400e;">
-              此連結將於 <strong>1 小時</strong>後失效。如果您沒有請求重設密碼，請忽略此信件。
+              此連結將於 <strong>1 小時</strong>後失效。如果您沒有請求重設密碼，請忽略此信件。<br/>
+              <span style="font-size: 12px; color: #a16207;">This link expires in <strong>1 hour</strong>. If you didn't request a password reset, please ignore this email.</span>
             </p>
           </div>
 
@@ -630,7 +661,9 @@ export async function sendPasswordResetEmail(options: {
 
           <p style="color: #9ca3af; font-size: 13px;">
             此信件由 Nocoding AI 大學系統自動發送。<br/>
-            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a>
+            <span style="font-size: 12px;">This email was sent automatically by Nocoding AI University.</span><br/><br/>
+            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
+            <span style="font-size: 12px;">Contact us: <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">LINE</a> or <a href="https://wa.me/85251648207" style="color: #7c3aed;">WhatsApp</a></span>
           </p>
 
         </div>
@@ -638,7 +671,7 @@ export async function sendPasswordResetEmail(options: {
 
   const result = await sendEmail({
     to: options.to,
-    subject: "Nocoding AI 大學 — 密碼重設",
+    subject: "Nocoding AI 大學 — 密碼重設 | Password Reset",
     html: htmlBody,
   });
 
@@ -658,7 +691,7 @@ export async function sendPendingPaymentReminderEmail(options: {
   const ctaBlock = options.checkoutUrl
     ? `
           <div style="text-align: center; margin: 28px 0;">
-            <a href="${options.checkoutUrl}" style="display: inline-block; background: linear-gradient(135deg, #7c3aed, #2563eb); color: white; padding: 16px 40px; border-radius: 12px; text-decoration: none; font-weight: bold; font-size: 16px;">立即完成付款</a>
+            <a href="${options.checkoutUrl}" style="display: inline-block; background: linear-gradient(135deg, #7c3aed, #2563eb); color: white; padding: 16px 40px; border-radius: 12px; text-decoration: none; font-weight: bold; font-size: 16px;">立即完成付款 / Complete Payment Now</a>
           </div>
     `
     : "";
@@ -667,72 +700,74 @@ export async function sendPendingPaymentReminderEmail(options: {
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">
 
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
+          ${en(`Hi ${options.name},`)}
 
           <p>我是小安。</p>
+          ${en("This is Andy.")}
 
           <p>前幾天注意到你開始了「AI一人公司」的報名流程，</p>
-
           <p>但好像還沒完成最後一步。</p>
+          ${en("I noticed you started the registration process for \"AI One-Person Company\" a few days ago, but it seems like you haven't completed the final step.")}
 
           <p>不知道是不是遇到了什麼問題？</p>
+          ${en("Did you run into any issues?")}
 
           <p>如果在付款過程中有任何疑問，或是對課程內容還有不確定的地方，</p>
-
           <p>都歡迎直接跟我說，我很樂意幫你解答。</p>
+          ${en("If you have any questions about the payment process or course content, feel free to reach out — I'm happy to help.")}
 
           ${ctaBlock}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 16px;">為什麼這麼多人選擇現在開始？</h3>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">為什麼這麼多人選擇現在開始？</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Why Are So Many People Starting Now?</p>
 
           <p>AI 的發展速度比所有人預期的都快。</p>
+          ${en("AI is advancing faster than anyone expected.")}
 
           <p>六個月前還需要工程師才能做的事，現在一個人就能完成。</p>
+          ${en("Things that required engineers just six months ago can now be done by one person.")}
 
           <p>建網站、寫文案、做客服、管理訂單——</p>
-
           <p>這些過去需要一整個團隊的工作，<strong>AI 已經可以幫你自動化</strong>。</p>
+          ${en("Building websites, writing copy, customer service, managing orders — work that used to require a whole team <strong>can now be automated with AI</strong>.")}
 
           <p>但工具再強，如果沒有人帶你用正確的方式組合起來，</p>
-
           <p>你可能花了很多時間，卻還是在原地打轉。</p>
+          ${en("But even the best tools won't help if no one shows you the right way to combine them. You might spend a lot of time and still be going in circles.")}
 
           <p>這就是這門課存在的原因——</p>
-
           <p>幫你用<strong>最短的時間，建立一套真正能運作的系統</strong>。</p>
+          ${en("That's why this course exists — to help you <strong>build a real working system in the shortest time possible</strong>.")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
           <p>如果你有任何問題，隨時可以聯繫我：</p>
+          ${en("If you have any questions, feel free to contact me anytime:")}
 
           <div style="margin: 16px 0;">
-            <a href="https://lin.ee/xTi1XBz" style="display: inline-block; background: #06C755; color: white; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px; margin-right: 8px;">LINE 聯繫</a>
-            <a href="https://wa.me/85251648207" style="display: inline-block; background: #25D366; color: white; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px;">WhatsApp 聯繫</a>
+            <a href="https://lin.ee/xTi1XBz" style="display: inline-block; background: #06C755; color: white; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px; margin-right: 8px;">LINE 聯繫 / Contact via LINE</a>
+            <a href="https://wa.me/85251648207" style="display: inline-block; background: #25D366; color: white; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px;">WhatsApp 聯繫 / Contact via WhatsApp</a>
           </div>
 
           <p>期待你的加入，我們課堂上見！</p>
+          ${en("Looking forward to having you join us. See you in class!")}
 
           <p style="margin-top: 28px;">
-            小安 鄭安廷<br/>
+            小安 鄭安廷 / Andy Cheng<br/>
             ICTA 國際兒童才藝協會<br/>
-            AI一人公司課程 創辦人
+            AI一人公司課程 創辦人 / Founder, AI One-Person Company Course
           </p>
 
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-
-          <p style="color: #9ca3af; font-size: 13px;">
-            此信件由 Nocoding AI 大學系統自動發送。<br/>
-            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
-            如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。
-          </p>
+          ${FOOTER_BILINGUAL}
 
         </div>
   `;
 
   const result = await sendEmail({
     to: options.to,
-    subject: `${options.name}，你的課程報名還差最後一步`,
+    subject: `${options.name}，你的課程報名還差最後一步 | Just One Step Left to Complete Your Registration`,
     html: htmlBody,
   });
 
