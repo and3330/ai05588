@@ -1,0 +1,209 @@
+import { WebClient } from '@slack/web-api';
+
+let connectionSettings: any;
+async function getAccessToken() {
+  if (connectionSettings && connectionSettings.settings.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
+    return connectionSettings.settings.access_token;
+  }
+
+  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
+  const xReplitToken = process.env.REPL_IDENTITY
+    ? 'repl ' + process.env.REPL_IDENTITY
+    : process.env.WEB_REPL_RENEWAL
+    ? 'depl ' + process.env.WEB_REPL_RENEWAL
+    : null;
+
+  if (!xReplitToken) {
+    throw new Error('X-Replit-Token not found for repl/depl');
+  }
+
+  connectionSettings = await fetch(
+    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=slack',
+    {
+      headers: {
+        'Accept': 'application/json',
+        'X-Replit-Token': xReplitToken
+      }
+    }
+  ).then(res => res.json()).then(data => data.items?.[0]);
+
+  const accessToken = connectionSettings?.settings?.access_token || connectionSettings?.settings?.oauth?.credentials?.access_token;
+
+  if (!connectionSettings || !accessToken) {
+    throw new Error('Slack not connected');
+  }
+  return accessToken;
+}
+
+async function getUncachableSlackClient() {
+  const token = await getAccessToken();
+  return new WebClient(token);
+}
+
+const SLACK_CHANNEL_ID = "C0APF23R3TM";
+
+export async function notifyCoursePurchase(opts: {
+  customerName: string;
+  customerEmail: string;
+  amount: number;
+  currency: string;
+  plan: string;
+  gateway: string;
+}) {
+  try {
+    const client = await getUncachableSlackClient();
+    const cur = opts.currency.toUpperCase();
+    const amountDisplay = cur === "TWD"
+      ? `NT$ ${(opts.amount / 100).toLocaleString()}`
+      : `${cur} ${(opts.amount / 100).toFixed(2)}`;
+    const planLabel = opts.plan === "seminar" ? "說明會限定優惠" : "直接購買";
+    const gatewayLabel = opts.gateway === "airwallex" ? "Airwallex" : opts.gateway === "stripe" ? "Stripe" : opts.gateway;
+
+    await client.chat.postMessage({
+      channel: SLACK_CHANNEL_ID,
+      text: `🎉 新課程購買完成`,
+      blocks: [
+        {
+          type: "header",
+          text: { type: "plain_text", text: "🎉 新課程購買完成" },
+        },
+        {
+          type: "section",
+          fields: [
+            { type: "mrkdwn", text: `*姓名：*\n${opts.customerName}` },
+            { type: "mrkdwn", text: `*Email：*\n${opts.customerEmail}` },
+            { type: "mrkdwn", text: `*金額：*\n${amountDisplay}` },
+            { type: "mrkdwn", text: `*方案：*\n${planLabel}` },
+            { type: "mrkdwn", text: `*付款管道：*\n${gatewayLabel}` },
+          ],
+        },
+      ],
+    });
+    console.log(`Slack: course purchase notification sent for ${opts.customerEmail}`);
+  } catch (err) {
+    console.error("Slack course purchase notification error:", err);
+  }
+}
+
+export async function notifyConsultationBooking(opts: {
+  customerName: string;
+  customerEmail: string;
+  planType: string;
+  amount: number;
+  gateway: string;
+}) {
+  try {
+    const client = await getUncachableSlackClient();
+    const planLabels: Record<string, string> = {
+      free_30min: "免費諮詢 30 分鐘",
+      single_hour: "單次諮詢 1 小時",
+      package_3h: "小時包 A（3 小時）",
+      package_5h: "小時包 B（5 小時）",
+      package_10h: "小時包 C（10 小時）",
+      monthly_retainer: "月費陪跑顧問",
+    };
+    const planLabel = planLabels[opts.planType] || opts.planType;
+    const amountDisplay = opts.amount > 0 ? `NT$ ${opts.amount.toLocaleString()}` : "免費";
+
+    await client.chat.postMessage({
+      channel: SLACK_CHANNEL_ID,
+      text: `📅 新諮詢預約`,
+      blocks: [
+        {
+          type: "header",
+          text: { type: "plain_text", text: "📅 新諮詢預約" },
+        },
+        {
+          type: "section",
+          fields: [
+            { type: "mrkdwn", text: `*姓名：*\n${opts.customerName}` },
+            { type: "mrkdwn", text: `*Email：*\n${opts.customerEmail}` },
+            { type: "mrkdwn", text: `*方案：*\n${planLabel}` },
+            { type: "mrkdwn", text: `*金額：*\n${amountDisplay}` },
+            { type: "mrkdwn", text: `*付款管道：*\n${opts.gateway}` },
+          ],
+        },
+      ],
+    });
+    console.log(`Slack: consultation booking notification sent for ${opts.customerEmail}`);
+  } catch (err) {
+    console.error("Slack consultation booking notification error:", err);
+  }
+}
+
+export async function notifyCreditTopup(opts: {
+  customerName: string;
+  customerEmail: string;
+  credits: number;
+  amount: number;
+  orderNumber: string;
+  gateway: string;
+}) {
+  try {
+    const client = await getUncachableSlackClient();
+    const amountDisplay = `NT$ ${opts.amount.toLocaleString()}`;
+
+    await client.chat.postMessage({
+      channel: SLACK_CHANNEL_ID,
+      text: `💰 積分充值完成`,
+      blocks: [
+        {
+          type: "header",
+          text: { type: "plain_text", text: "💰 積分充值完成" },
+        },
+        {
+          type: "section",
+          fields: [
+            { type: "mrkdwn", text: `*姓名：*\n${opts.customerName}` },
+            { type: "mrkdwn", text: `*Email：*\n${opts.customerEmail}` },
+            { type: "mrkdwn", text: `*積分：*\n${opts.credits} 點` },
+            { type: "mrkdwn", text: `*金額：*\n${amountDisplay}` },
+            { type: "mrkdwn", text: `*訂單編號：*\n${opts.orderNumber}` },
+            { type: "mrkdwn", text: `*付款管道：*\n${opts.gateway}` },
+          ],
+        },
+      ],
+    });
+    console.log(`Slack: credit topup notification sent for ${opts.customerEmail}`);
+  } catch (err) {
+    console.error("Slack credit topup notification error:", err);
+  }
+}
+
+export async function notifyAdminManualPurchase(opts: {
+  customerName: string;
+  customerEmail: string;
+  amount: number;
+  paymentChannel: string;
+}) {
+  try {
+    const client = await getUncachableSlackClient();
+    const amountDisplay = opts.amount > 0
+      ? `NT$ ${opts.amount.toLocaleString()}`
+      : "NT$ 0（免費開通）";
+    const channelLabel = opts.paymentChannel || "手動開通";
+
+    await client.chat.postMessage({
+      channel: SLACK_CHANNEL_ID,
+      text: `🔧 管理員手動開通課程`,
+      blocks: [
+        {
+          type: "header",
+          text: { type: "plain_text", text: "🔧 管理員手動開通課程" },
+        },
+        {
+          type: "section",
+          fields: [
+            { type: "mrkdwn", text: `*姓名：*\n${opts.customerName}` },
+            { type: "mrkdwn", text: `*Email：*\n${opts.customerEmail}` },
+            { type: "mrkdwn", text: `*金額：*\n${amountDisplay}` },
+            { type: "mrkdwn", text: `*付款管道：*\n${channelLabel}` },
+          ],
+        },
+      ],
+    });
+    console.log(`Slack: admin manual purchase notification sent for ${opts.customerEmail}`);
+  } catch (err) {
+    console.error("Slack admin manual purchase notification error:", err);
+  }
+}

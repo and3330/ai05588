@@ -8,6 +8,7 @@ import { AI_TOOLS } from "../ai-tools-config";
 import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
+import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
 
 const router: IRouter = Router();
 
@@ -670,6 +671,15 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
             loginUrl,
             userSetPassword: true,
           }).catch((err) => console.error("Welcome email error (admin confirmation):", err));
+
+          notifyCoursePurchase({
+            customerName: user.name,
+            customerEmail: user.email,
+            amount: purchase.amount ?? 0,
+            currency: purchase.currency ?? "twd",
+            plan: "admin_confirm",
+            gateway: purchase.paymentChannel || "admin",
+          }).catch((err) => console.error("Slack course purchase notification error:", err));
         }
 
         const [agreement] = await db
@@ -1287,6 +1297,13 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
         password: tempPassword,
       }).catch((err) => console.error("Failed to send welcome email for admin-created user:", err));
     }
+
+    notifyAdminManualPurchase({
+      customerName: name,
+      customerEmail: email.toLowerCase(),
+      amount: purchaseAmount && purchaseAmount > 0 ? purchaseAmount : 0,
+      paymentChannel: paymentChannel || "手動開通",
+    }).catch((err) => console.error("Slack admin manual purchase notification error:", err));
 
     res.json({
       success: true,

@@ -197,6 +197,30 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - PricingSection component has inline name/email form for direct purchase
 - Email utility: `artifacts/api-server/src/lib/email.ts` — uses Resend SDK; requires `RESEND_API_KEY` and optional `FROM_EMAIL` env vars
 
+## Slack Notifications
+
+- **Integration**: Replit Slack connector (connection ID: `conn_slack_01KMYDPNAR4EPH2NHYCNFB6N8M`)
+- **Package**: `@slack/web-api@7.10.0` (installed in api-server)
+- **Channel**: `C0APF23R3TM`
+- **Permissions**: `users:read, im:history, im:read, im:write, app_mentions:read, chat:write`
+- **Client**: `getUncachableSlackClient()` — never cache; tokens expire and must be refreshed each call
+- **File**: `artifacts/api-server/src/lib/slack.ts`
+
+### Notification Events
+1. **Course purchase completed** (`notifyCoursePurchase`) — triggered in:
+   - `webhookHandler.ts` (Stripe landing + student-portal checkout)
+   - `airwallexWebhookHandler.ts` (Airwallex landing purchase)
+   - `admin.ts` (admin confirming pending→completed purchase)
+2. **Consultation booking** (`notifyConsultationBooking`) — triggered in:
+   - `webhookHandler.ts` (Stripe consultation payment completed)
+   - `airwallexWebhookHandler.ts` (Airwallex consultation payment completed)
+   - `stripe.ts` (free 30-min consultation booking created)
+3. **Credit top-up paid** (`notifyCreditTopup`) — triggered in:
+   - `webhookHandler.ts` (Stripe credit top-up fulfilled)
+   - `airwallexWebhookHandler.ts` (Airwallex credit top-up fulfilled)
+4. **Admin manual purchase** (`notifyAdminManualPurchase`) — triggered in:
+   - `admin.ts` (admin creates user with purchase)
+
 ## Airwallex Payment Integration (Parallel Gateway)
 
 - **Client**: REST API (no SDK) — `artifacts/api-server/src/airwallexClient.ts` manages auth tokens

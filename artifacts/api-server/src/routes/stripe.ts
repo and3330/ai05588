@@ -6,6 +6,7 @@ import { eq, and, sql, desc } from "drizzle-orm";
 import { getStripeClient } from "../stripeClient";
 import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail, generateUniqueReferralCode } from "./referral";
+import { notifyConsultationBooking } from "../lib/slack";
 
 const router: IRouter = Router();
 
@@ -785,6 +786,22 @@ router.post("/consultation/free", async (req, res) => {
         status: "pending",
       })
       .returning();
+
+    const [freeConsultUser] = await db
+      .select({ name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.id, req.session.userId))
+      .limit(1);
+
+    if (freeConsultUser) {
+      notifyConsultationBooking({
+        customerName: freeConsultUser.name,
+        customerEmail: freeConsultUser.email,
+        planType: "free_30min",
+        amount: 0,
+        gateway: "免費",
+      }).catch((err) => console.error("Slack free consultation notification error:", err));
+    }
 
     res.json({ message: "免費諮詢已送出申請！請等待老師確認後安排時間。", booking });
   } catch (err: unknown) {
