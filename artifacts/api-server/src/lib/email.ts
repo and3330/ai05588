@@ -200,12 +200,27 @@ export async function sendWelcomeEmail(options: {
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">第一件事：下載 Typeless</h3>
-          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Step 1: Download Typeless</p>
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">第一件事：註冊 Replit 帳號</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Step 1: Register a Replit Account</p>
 
-          <p>在你進入課程之前，我想先問你一件事：</p>
-          <p>你下載 Typeless 了嗎？</p>
-          ${en("Before you start the course, have you downloaded Typeless?")}
+          <p>Replit 是我們課程中會用到的重要開發平台，</p>
+          <p>讓你不用寫程式就能打造自己的網站和工具。</p>
+          ${en("Replit is an essential platform used in our course — it lets you build websites and tools without coding.")}
+
+          <p>請先透過以下連結註冊一個免費帳號：</p>
+          ${en("Please register a free account through the link below:")}
+
+          <p>
+            <a href="https://replit.com/refer/coolmagicshow" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">https://replit.com/refer/coolmagicshow</a>
+          </p>
+
+          <p>註冊好之後，後面的課程你會用到它來建站。</p>
+          ${en("Once registered, you'll use it to build your websites throughout the course.")}
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">第二件事：下載 Typeless</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Step 2: Download Typeless</p>
 
           <p>Typeless 是這套課程最重要的工具之一。</p>
           <p>它可以讓你按一個鍵就開始講話，</p>
@@ -222,26 +237,6 @@ export async function sendWelcomeEmail(options: {
 
           <p>裝好之後，你會發現學習速度快了兩倍。</p>
           ${en("Once installed, you'll find your learning speed doubles.")}
-
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-
-          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">第二件事：進入你的學員後台</h3>
-          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Step 2: Access Your Student Portal</p>
-
-          <p>一切準備就緒，現在點擊下方連結，</p>
-          <p>登入你的專屬學員後台：</p>
-          ${en("Everything is ready. Click the link below to log in to your student portal:")}
-
-          ${credentialsBlock}
-
-          <p>
-            <a href="${options.loginUrl}" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">${options.loginUrl}</a>
-          </p>
-
-          <p>進去之後，從第一單元開始，</p>
-          <p>跟著每一堂課的作業做，</p>
-          <p>你會發現每一堂結束都有一個具體的成果。</p>
-          ${en("Start from Lesson 1 and follow the assignments for each lesson. You'll have a concrete result at the end of every class.")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
@@ -262,6 +257,26 @@ export async function sendWelcomeEmail(options: {
 
           <p>有任何問題都可以在社群裡面問，我會親自回覆。</p>
           ${en("Feel free to ask any questions in the community — I'll personally reply.")}
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">進入你的學員後台</h3>
+          <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Access Your Student Portal</p>
+
+          <p>完成以上三步後，點擊下方連結，</p>
+          <p>登入你的專屬學員後台，開始學習：</p>
+          ${en("After completing the steps above, click the link below to log in to your student portal and start learning:")}
+
+          ${credentialsBlock}
+
+          <p>
+            <a href="${options.loginUrl}" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">${options.loginUrl}</a>
+          </p>
+
+          <p>進去之後，從第一單元開始，</p>
+          <p>跟著每一堂課的作業做，</p>
+          <p>你會發現每一堂結束都有一個具體的成果。</p>
+          ${en("Start from Lesson 1 and follow the assignments for each lesson. You'll have a concrete result at the end of every class.")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
