@@ -1,6 +1,7 @@
+import React from "react";
 import { Link } from "wouter";
-import { motion } from "framer-motion";
-import { PlayCircle, Clock, ArrowRight, Lock, BookOpen, Loader2, Coins, Sparkles, CheckCircle2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { PlayCircle, Clock, ArrowRight, Lock, BookOpen, Loader2, Coins, Sparkles, CheckCircle2, MessageCircle, Users, X, Smartphone } from "lucide-react";
 import { useGetMe, useGetLessons } from "@workspace/api-client-react";
 
 const containerVariants = {
@@ -20,6 +21,84 @@ const itemVariants = {
   },
 };
 
+const COMMUNITY_DISMISSED_KEY = "nocoding_community_banner_dismissed";
+
+function CommunityJoinBanner() {
+  const [dismissed, setDismissed] = React.useState(() => {
+    return localStorage.getItem(COMMUNITY_DISMISSED_KEY) === "true";
+  });
+
+  const handleDismiss = () => {
+    localStorage.setItem(COMMUNITY_DISMISSED_KEY, "true");
+    setDismissed(true);
+  };
+
+  if (dismissed) return null;
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -10 }}
+        className="relative rounded-[1.5rem] overflow-hidden border border-violet-200/60 bg-gradient-to-br from-violet-50 via-white to-blue-50 shadow-lg shadow-violet-100/30"
+      >
+        <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl from-violet-200/30 to-transparent rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
+        <button
+          onClick={handleDismiss}
+          className="absolute top-4 right-4 z-20 p-1.5 rounded-full bg-white/80 hover:bg-white text-muted-foreground hover:text-foreground transition-colors shadow-sm"
+        >
+          <X className="w-4 h-4" />
+        </button>
+        <div className="relative z-10 p-6 sm:p-8">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center shadow-md shadow-violet-200">
+              <Users className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h3 className="text-lg font-display font-bold text-foreground">加入學員社群</h3>
+              <p className="text-xs text-muted-foreground">與同學交流、獲取最新課程資訊</p>
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground mb-5">
+            歡迎加入我們的學員專屬社群！在這裡你可以與其他同學互動交流、分享學習心得，也能第一時間收到課程更新和活動通知。
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <a
+              href="https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#06C755]/10 border border-[#06C755]/20 hover:bg-[#06C755]/15 hover:border-[#06C755]/40 transition-all group"
+            >
+              <div className="w-9 h-9 rounded-lg bg-[#06C755] flex items-center justify-center flex-shrink-0">
+                <MessageCircle className="w-4.5 h-4.5 text-white" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-bold text-sm text-foreground group-hover:text-[#06C755] transition-colors">加入 LINE 社群</p>
+                <p className="text-xs text-muted-foreground">台灣地區推薦</p>
+              </div>
+            </a>
+            <a
+              href="https://chat.whatsapp.com/Ba3ScKmzPUl6rFbOybbkoR"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#25D366]/10 border border-[#25D366]/20 hover:bg-[#25D366]/15 hover:border-[#25D366]/40 transition-all group"
+            >
+              <div className="w-9 h-9 rounded-lg bg-[#25D366] flex items-center justify-center flex-shrink-0">
+                <Smartphone className="w-4.5 h-4.5 text-white" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-bold text-sm text-foreground group-hover:text-[#25D366] transition-colors">加入 WhatsApp 社群</p>
+                <p className="text-xs text-muted-foreground">海外地區推薦</p>
+              </div>
+            </a>
+          </div>
+        </div>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
 export default function Dashboard() {
   const { data: user } = useGetMe();
   const { data: lessons, isLoading } = useGetLessons();
@@ -32,6 +111,8 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8">
+      <CommunityJoinBanner />
+
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
