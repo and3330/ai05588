@@ -34,6 +34,30 @@ function getPreview(content: string, maxLen = 60) {
   return text.slice(0, maxLen) + "…";
 }
 
+function RichContent({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s<]+)/g);
+  const isUrl = (s: string) => /^https?:\/\//.test(s);
+  return (
+    <>
+      {parts.map((part, i) =>
+        isUrl(part) ? (
+          <a
+            key={i}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:text-primary/80 underline underline-offset-2 break-all"
+          >
+            {part}
+          </a>
+        ) : (
+          <React.Fragment key={i}>{part}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}
+
 const TABS = [
   { value: "all", label: "全部" },
   { value: "announcement", label: "公告", icon: "📢" },
@@ -142,7 +166,7 @@ export default function Announcements() {
             {formatDate(selected.createdAt)}
           </div>
           <div className="text-foreground leading-relaxed whitespace-pre-wrap">
-            {selected.content}
+            <RichContent text={selected.content} />
           </div>
         </div>
       </motion.div>

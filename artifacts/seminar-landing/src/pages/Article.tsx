@@ -1,6 +1,30 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, Link } from "wouter";
 import { BookOpen, Calendar, ArrowRight, Loader2, AlertCircle } from "lucide-react";
+
+function RichContent({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s<]+)/g);
+  const isUrl = (s: string) => /^https?:\/\//.test(s);
+  return (
+    <>
+      {parts.map((part, i) =>
+        isUrl(part) ? (
+          <a
+            key={i}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-purple-600 hover:text-purple-500 underline underline-offset-2 break-all"
+          >
+            {part}
+          </a>
+        ) : (
+          <React.Fragment key={i}>{part}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}
 
 interface Article {
   id: number;
@@ -97,7 +121,7 @@ export default function ArticlePage() {
 
           <div className="bg-white rounded-2xl border border-purple-100/50 shadow-sm p-6 sm:p-8">
             <div className="prose prose-gray max-w-none text-gray-700 leading-relaxed whitespace-pre-wrap text-[15px]">
-              {article.content}
+              <RichContent text={article.content} />
             </div>
           </div>
         </article>
