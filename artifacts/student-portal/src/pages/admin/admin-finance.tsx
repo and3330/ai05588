@@ -50,17 +50,20 @@ interface Summary {
   totalFees: number;
   totalStripeFees: number;
   totalManualFees: number;
+  totalInvoiceTax: number;
   totalNetIncome: number;
   netProfit: number;
   thisMonthExpenses: number;
   thisMonthIncome: number;
   thisMonthFees: number;
+  thisMonthInvoiceTax: number;
   thisMonthNetIncome: number;
   thisMonthProfit: number;
   expenseCount: number;
   incomeCount: number;
   purchaseCount: number;
   orderCount: number;
+  invoicedPurchaseCount: number;
 }
 
 const EXPENSE_CATEGORIES: Record<string, string> = {
@@ -636,18 +639,18 @@ function OverviewTab({ summary }: { summary: Summary }) {
           sub={`${summary.purchaseCount + summary.orderCount} 筆 Stripe + ${summary.incomeCount} 筆手動`}
         />
         <StatCard
-          label="總手續費"
-          value={`-${formatCurrency(Math.round(summary.totalFees))}`}
+          label="總手續費 & 稅金"
+          value={`-${formatCurrency(Math.round(summary.totalFees + (summary.totalInvoiceTax || 0)))}`}
           icon={<ArrowDownRight className="w-5 h-5" />}
           color="orange"
-          sub={`Stripe 6%: ${formatCurrency(Math.round(summary.totalStripeFees))} / 其他: ${formatCurrency(Math.round(summary.totalManualFees))}`}
+          sub={`Stripe 6%: ${formatCurrency(Math.round(summary.totalStripeFees))}${summary.totalInvoiceTax ? ` / 營業稅 5%: ${formatCurrency(Math.round(summary.totalInvoiceTax))}` : ""}${summary.totalManualFees ? ` / 其他: ${formatCurrency(Math.round(summary.totalManualFees))}` : ""}`}
         />
         <StatCard
           label="實際收入（税後）"
           value={formatCurrency(Math.round(summary.totalNetIncome))}
           icon={<DollarSign className="w-5 h-5" />}
           color="blue"
-          sub="扣除手續費後的實際入帳金額"
+          sub="扣除手續費及營業稅後的實際入帳金額"
         />
         <StatCard
           label="淨利潤"
@@ -669,8 +672,11 @@ function OverviewTab({ summary }: { summary: Summary }) {
             <p className="text-xl font-bold text-green-700">{formatCurrency(summary.thisMonthIncome)}</p>
           </div>
           <div className="p-4 rounded-xl bg-orange-50 border border-orange-200">
-            <p className="text-sm text-orange-700 mb-1">本月手續費</p>
-            <p className="text-xl font-bold text-orange-700">-{formatCurrency(Math.round(summary.thisMonthFees))}</p>
+            <p className="text-sm text-orange-700 mb-1">本月手續費 & 稅金</p>
+            <p className="text-xl font-bold text-orange-700">-{formatCurrency(Math.round(summary.thisMonthFees + (summary.thisMonthInvoiceTax || 0)))}</p>
+            {summary.thisMonthInvoiceTax > 0 && (
+              <p className="text-xs text-orange-600 mt-0.5">含營業稅 {formatCurrency(Math.round(summary.thisMonthInvoiceTax))}</p>
+            )}
           </div>
           <div className="p-4 rounded-xl bg-blue-50 border border-blue-200">
             <p className="text-sm text-blue-700 mb-1">本月實際收入</p>
@@ -708,7 +714,7 @@ function OverviewTab({ summary }: { summary: Summary }) {
               <span className="text-xs text-orange-600">手續費 6%: -{formatCurrency(Math.round(summary.totalOrderIncome * 0.06))}</span>
             </div>
           </div>
-          <div className="flex items-center justify-between py-2">
+          <div className="flex items-center justify-between py-2 border-b border-border/30">
             <span className="text-sm text-muted-foreground">手動記錄收入</span>
             <div className="text-right">
               <span className="font-bold text-green-600 flex items-center gap-1 justify-end">
@@ -721,6 +727,18 @@ function OverviewTab({ summary }: { summary: Summary }) {
               )}
             </div>
           </div>
+          {(summary.totalInvoiceTax || 0) > 0 && (
+            <div className="flex items-center justify-between py-2">
+              <span className="text-sm text-muted-foreground">營業稅 5%（開立發票）</span>
+              <div className="text-right">
+                <span className="font-bold text-orange-600 flex items-center gap-1 justify-end">
+                  <ArrowDownRight className="w-4 h-4" />
+                  -{formatCurrency(Math.round(summary.totalInvoiceTax))}
+                  <span className="text-xs text-muted-foreground font-normal ml-1">({summary.invoicedPurchaseCount} 筆需開發票)</span>
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </motion.div>

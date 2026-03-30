@@ -2038,6 +2038,8 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
         amount: purchasesTable.amount,
         status: purchasesTable.status,
         createdAt: purchasesTable.createdAt,
+        invoiceRequired: purchasesTable.invoiceRequired,
+        taxAmount: purchasesTable.taxAmount,
       }).from(purchasesTable),
       db.select({
         amount: ordersTable.amount,
@@ -2047,6 +2049,7 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
     ]);
 
     const STRIPE_FEE_RATE = 0.06;
+    const TAX_RATE = 0.05;
 
     const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
     const totalManualIncome = income.reduce((sum, i) => sum + i.amount, 0);
@@ -2059,9 +2062,16 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
     const totalAutoIncome = totalPurchaseIncome + totalOrderIncome;
     const totalStripeFees = totalAutoIncome * STRIPE_FEE_RATE;
 
+    const totalInvoiceTax = completedPurchases
+      .filter((p) => p.invoiceRequired)
+      .reduce((sum, p) => {
+        if (p.taxAmount && p.taxAmount > 0) return sum + p.taxAmount / 100;
+        return sum + (p.amount / 100) * TAX_RATE;
+      }, 0);
+
     const totalIncome = totalManualIncome + totalAutoIncome;
     const totalFees = totalStripeFees + totalManualFees;
-    const totalNetIncome = totalIncome - totalFees;
+    const totalNetIncome = totalIncome - totalFees - totalInvoiceTax;
     const netProfit = totalNetIncome - totalExpenses;
 
     const now = new Date();
@@ -2083,9 +2093,19 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
       .reduce((sum, o) => sum + o.amount, 0);
     const thisMonthAutoIncome = thisMonthPurchaseIncome + thisMonthOrderIncome;
     const thisMonthStripeFees = thisMonthAutoIncome * STRIPE_FEE_RATE;
+
+    const thisMonthInvoiceTax = completedPurchases
+      .filter((p) => p.invoiceRequired && new Date(p.createdAt) >= thisMonthStart)
+      .reduce((sum, p) => {
+        if (p.taxAmount && p.taxAmount > 0) return sum + p.taxAmount / 100;
+        return sum + (p.amount / 100) * TAX_RATE;
+      }, 0);
+
     const thisMonthIncome = thisMonthManualIncome + thisMonthAutoIncome;
     const thisMonthFees = thisMonthStripeFees + thisMonthManualFees;
-    const thisMonthNetIncome = thisMonthIncome - thisMonthFees;
+    const thisMonthNetIncome = thisMonthIncome - thisMonthFees - thisMonthInvoiceTax;
+
+    const invoicedPurchaseCount = completedPurchases.filter((p) => p.invoiceRequired).length;
 
     res.json({
       totalExpenses,
@@ -2097,17 +2117,20 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
       totalFees,
       totalStripeFees,
       totalManualFees,
+      totalInvoiceTax,
       totalNetIncome,
       netProfit,
       thisMonthExpenses,
       thisMonthIncome,
       thisMonthFees,
+      thisMonthInvoiceTax,
       thisMonthNetIncome,
       thisMonthProfit: thisMonthNetIncome - thisMonthExpenses,
       expenseCount: expenses.length,
       incomeCount: income.length,
       purchaseCount: completedPurchases.length,
       orderCount: paidOrders.length,
+      invoicedPurchaseCount,
     });
   } catch (err) {
     console.error("Admin finance summary error:", err);
