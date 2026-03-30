@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -17,6 +17,85 @@ interface NavGroup {
   title: string;
   emoji: string;
   items: NavItem[];
+}
+
+const LAST_SEEN_KEY = "nocoding_announcements_last_seen";
+
+function UnreadAnnouncementsBanner() {
+  const [location] = useLocation();
+  const [unreadCount, setUnreadCount] = React.useState(0);
+  const [dismissed, setDismissed] = React.useState(false);
+  const [unreadTypes, setUnreadTypes] = React.useState<{ announcements: number; articles: number }>({ announcements: 0, articles: 0 });
+
+  React.useEffect(() => {
+    if (location === "/announcements") {
+      localStorage.setItem(LAST_SEEN_KEY, new Date().toISOString());
+      setUnreadCount(0);
+      setDismissed(false);
+      return;
+    }
+
+    fetch("/api/announcements", { credentials: "include" })
+      .then((r) => {
+        if (!r.ok) return [];
+        return r.json();
+      })
+      .then((items: { id: number; category: string; createdAt: string }[]) => {
+        if (!Array.isArray(items) || items.length === 0) {
+          setUnreadCount(0);
+          setUnreadTypes({ announcements: 0, articles: 0 });
+          return;
+        }
+        const lastSeen = localStorage.getItem(LAST_SEEN_KEY);
+        const lastSeenDate = lastSeen ? new Date(lastSeen) : new Date(0);
+        const unread = items.filter((a) => new Date(a.createdAt) > lastSeenDate);
+        const annCount = unread.filter((a) => a.category === "announcement").length;
+        const artCount = unread.filter((a) => a.category !== "announcement").length;
+        setUnreadTypes({ announcements: annCount, articles: artCount });
+        setUnreadCount(unread.length);
+      })
+      .catch(() => {
+        setUnreadCount(0);
+        setUnreadTypes({ announcements: 0, articles: 0 });
+      });
+  }, [location]);
+
+  if (unreadCount === 0 || dismissed || location === "/announcements") return null;
+
+  let message = "";
+  if (unreadTypes.announcements > 0 && unreadTypes.articles > 0) {
+    message = `你有 ${unreadTypes.announcements} 則新公告和 ${unreadTypes.articles} 篇新知識文章，記得去看看！`;
+  } else if (unreadTypes.announcements > 0) {
+    message = `你有 ${unreadTypes.announcements} 則新公告，記得去看看！`;
+  } else {
+    message = `你有 ${unreadTypes.articles} 篇新知識文章，記得去看看！`;
+  }
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        initial={{ height: 0, opacity: 0 }}
+        animate={{ height: "auto", opacity: 1 }}
+        exit={{ height: 0, opacity: 0 }}
+        className="flex-shrink-0"
+      >
+        <div className="bg-gradient-to-r from-violet-500 to-blue-500 text-white px-4 py-2.5 flex items-center justify-between gap-3">
+          <Link href="/announcements">
+            <span className="flex items-center gap-2 cursor-pointer hover:underline underline-offset-2 text-sm font-medium">
+              <Bell className="w-4 h-4 animate-bounce" />
+              {message}
+            </span>
+          </Link>
+          <button
+            onClick={() => setDismissed(true)}
+            className="text-white/80 hover:text-white transition-colors shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </motion.div>
+    </AnimatePresence>
+  );
 }
 
 interface SidebarLayoutProps {
@@ -271,6 +350,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             🚧 課程平台測試營運中！！有 bug 請見諒！！ 🚧&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;🚧 課程平台測試營運中！！有 bug 請見諒！！ 🚧&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;🚧 課程平台測試營運中！！有 bug 請見諒！！ 🚧&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
           </div>
         </div>
+        <UnreadAnnouncementsBanner />
         <main className="flex-1 p-4 sm:p-6 lg:p-10">
           <div className="max-w-5xl mx-auto">
             {children}
