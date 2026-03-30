@@ -657,14 +657,7 @@ export async function sendPasswordResetEmail(options: {
             </p>
           </div>
 
-          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-
-          <p style="color: #9ca3af; font-size: 13px;">
-            此信件由 Nocoding AI 大學系統自動發送。<br/>
-            <span style="font-size: 12px;">This email was sent automatically by Nocoding AI University.</span><br/><br/>
-            如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
-            <span style="font-size: 12px;">Contact us: <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">LINE</a> or <a href="https://wa.me/85251648207" style="color: #7c3aed;">WhatsApp</a></span>
-          </p>
+          ${FOOTER_BILINGUAL}
 
         </div>
   `;
