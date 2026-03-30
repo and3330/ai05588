@@ -334,8 +334,17 @@ export default function ShowcaseWebsites() {
         })}
       </div>
 
+      {activeTab === "official" && (
+        <div className="mb-6 px-4 py-3 bg-primary/5 border border-primary/10 rounded-xl text-sm text-muted-foreground leading-relaxed">
+          本區展示的為可直接使用的視覺化網站模組，如有需要歡迎直接聯繫小安老師洽詢。
+        </div>
+      )}
+
       {activeTab === "student" && (
         <>
+          <div className="mb-6 px-4 py-3 bg-emerald-50 border border-emerald-100 rounded-xl text-sm text-muted-foreground leading-relaxed">
+            這裡是各位學員的精彩作品展示區，歡迎提交你的網站讓大家一起觀摩學習！
+          </div>
           <SubmitForm onSuccess={() => setRefreshKey((k) => k + 1)} />
           <MySubmissions />
         </>
