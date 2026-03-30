@@ -1,6 +1,6 @@
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Bot, User, Loader2, ArrowLeft, Plus, MessageSquare, Trash2, Sparkles } from "lucide-react";
+import { Send, Bot, User, Loader2, ArrowLeft, Plus, MessageSquare, Trash2, Sparkles, RotateCcw, BookOpen, Target, Lightbulb, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
 import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 import {
@@ -23,11 +23,20 @@ interface ChatMessage {
   streaming?: boolean;
 }
 
+const CAPABILITIES = [
+  { icon: BookOpen, title: "作業檢查 & 優化", desc: "根據你提交的作業，給你個人化的修改建議" },
+  { icon: Target, title: "定位 & 方向分析", desc: "幫你找到最適合的一人公司定位和目標客群" },
+  { icon: Lightbulb, title: "課程內容解答", desc: "針對課程內容提出問題，我會用課程知識回答你" },
+  { icon: TrendingUp, title: "變現策略建議", desc: "分析你的狀況，推薦適合的產品設計和收入模式" },
+];
+
 const QUICK_QUESTIONS = [
   { label: "🎯 幫我整理定位", message: "請根據我的作業內容，幫我整理一下我的一人公司定位方向" },
   { label: "👥 我適合幫助誰", message: "根據我的背景和技能，你覺得我最適合服務哪些客群？" },
   { label: "💰 我可以怎麼收錢", message: "以我目前的定位，有哪些具體的變現方式可以嘗試？" },
   { label: "📝 幫我優化作業", message: "請檢查我的作業內容，給我具體的優化建議" },
+  { label: "📚 課程問題", message: "我對目前學到的課程內容有些疑問，可以幫我解答嗎？" },
+  { label: "🚀 下一步建議", message: "根據我目前的進度和作業，你建議我下一步應該做什麼？" },
 ];
 
 export default function AiChat() {
@@ -238,6 +247,15 @@ export default function AiChat() {
     setInput("");
   }
 
+  function handleClearAllConversations() {
+    if (!convList || convList.length === 0) return;
+    if (!confirm("確定要清空所有對話記錄嗎？此操作無法復原。")) return;
+    for (const c of convList) {
+      deleteConv.mutate({ id: c.id });
+    }
+    handleNewChat();
+  }
+
   function handleSelectConv(id: number) {
     setActiveConvId(id);
     setIsNewChat(false);
@@ -290,8 +308,17 @@ export default function AiChat() {
             exit={{ opacity: 0, x: 20 }}
             className="absolute top-12 right-0 w-72 bg-white rounded-xl shadow-xl border border-border z-20 max-h-[60vh] overflow-auto"
           >
-            <div className="p-3 border-b border-border">
+            <div className="p-3 border-b border-border flex items-center justify-between">
               <p className="text-sm font-semibold text-foreground">歷史對話</p>
+              {convList && convList.length > 0 && (
+                <button
+                  onClick={handleClearAllConversations}
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive transition-colors"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  清空全部
+                </button>
+              )}
             </div>
             <div className="p-2">
               {!convList || convList.length === 0 ? (
@@ -335,32 +362,53 @@ export default function AiChat() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-center justify-center h-full text-center space-y-6"
+            className="flex flex-col items-center justify-center h-full text-center space-y-6 py-4"
           >
             <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-500 to-blue-500 flex items-center justify-center shadow-lg shadow-violet-500/20">
               <Sparkles className="w-8 h-8 text-white" />
             </div>
             <div>
               <h2 className="text-xl font-bold text-foreground mb-2">嗨！我是你的 AI 助教 👋</h2>
-              <p className="text-muted-foreground text-sm max-w-md">
-                我會根據你的作業內容，給你個人化的課程建議。
-                <br />
-                可以點擊下方快捷按鈕開始對話！
+              <p className="text-muted-foreground text-sm max-w-lg">
+                我是專屬於你的 AI 學習夥伴，已經讀過所有課程內容，也能看到你提交的作業。<br />
+                隨時問我任何課程相關問題，我會根據你的學習狀況給出建議！
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-md">
-              {QUICK_QUESTIONS.map((q, i) => (
-                <motion.button
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-2xl">
+              {CAPABILITIES.map((cap, i) => (
+                <motion.div
                   key={i}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1 * i }}
-                  onClick={() => handleSend(q.message)}
-                  className="px-4 py-3 rounded-xl border border-primary/20 bg-white hover:bg-primary/5 hover:border-primary/40 text-sm text-left font-medium text-foreground transition-all duration-200"
+                  transition={{ delay: 0.05 * i }}
+                  className="flex flex-col items-center gap-2 p-3 rounded-xl bg-white border border-border/50"
                 >
-                  {q.label}
-                </motion.button>
+                  <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <cap.icon className="w-4.5 h-4.5 text-primary" />
+                  </div>
+                  <p className="text-xs font-semibold text-foreground leading-tight">{cap.title}</p>
+                  <p className="text-[11px] text-muted-foreground leading-snug">{cap.desc}</p>
+                </motion.div>
               ))}
+            </div>
+
+            <div>
+              <p className="text-xs text-muted-foreground mb-2">點擊下方快捷按鈕開始對話：</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full max-w-xl">
+                {QUICK_QUESTIONS.map((q, i) => (
+                  <motion.button
+                    key={i}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.2 + 0.05 * i }}
+                    onClick={() => handleSend(q.message)}
+                    className="px-3 py-2.5 rounded-xl border border-primary/20 bg-white hover:bg-primary/5 hover:border-primary/40 text-sm text-left font-medium text-foreground transition-all duration-200"
+                  >
+                    {q.label}
+                  </motion.button>
+                ))}
+              </div>
             </div>
           </motion.div>
         ) : (
