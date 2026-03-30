@@ -7,7 +7,7 @@ export const usersTable = pgTable("users", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
-  role: text("role", { enum: ["student", "admin"] }).notNull().default("student"),
+  role: text("role", { enum: ["student", "admin", "sub_admin"] }).notNull().default("student"),
   credits: real("credits").notNull().default(0),
   stripeCustomerId: text("stripe_customer_id"),
   referralCode: text("referral_code").unique(),

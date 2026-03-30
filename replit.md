@@ -77,7 +77,7 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
 - `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/users.ts` — users table (id, name, email, passwordHash, role, credits, isActive, resetToken, resetTokenExpiresAt, createdAt)
+- `src/schema/users.ts` — users table (id, name, email, passwordHash, role [student/admin/sub_admin], credits, isActive, resetToken, resetTokenExpiresAt, createdAt)
 - `src/schema/lessons.ts` — lessons table (slug, lessonNumber, title, summary, duration, unlocked, vimeoUrl, googleSlidesUrl) + lesson_contents table (lessonId, type[subtitle|keypoint|image], orderIndex, title, body, icon) + lesson_slides table (lessonId, orderIndex, imageUrl, caption)
 - `src/schema/assignments.ts` — assignments table (userId, lessonId, currentWork, targetAudience, painPoint, monetization, aiSkillScore, systemScore, passiveIncomeScore, status[draft|submitted], submittedAt, updatedAt)
 - `src/schema/credit-transactions.ts` — credit_transactions table (id, userId, amount, type, description, createdAt)
@@ -129,6 +129,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - AI Tool Generators: /tools (overview grid of 12 course-specific generators), /tools/:toolId (form + streaming result + history); supports custom tools loaded from API
 - Credit Top-up: /topup — preset amounts (NT$50, 100, 300, 500) + custom input, Stripe Checkout redirect, payment verification on return
 - Admin pages (admin role only): Admin Lessons List (/admin/lessons), New Lesson (/admin/lessons/new), Edit Lesson (/admin/lessons/:id), Order Management (/admin/orders), Assignment Review (/admin/assignments), AI Tool Management (/admin/ai-tools)
+- Sub-admin role system: `sub_admin` role can access student management and order management (add/edit/activate, no delete); sidebar shows only "訂單管理" and "學員用戶管理"; backend `requireAdminOrSubAdmin` middleware on user/order routes; sub_admin can only operate on student-role targets (server-side guard); admin can toggle student↔sub_admin via PUT `/api/admin/users/:id/role`
 - Session-based authentication (express-session + connect-pg-simple)
 - Sidebar layout with navigation and logout; admin users see "課程管理" link
 - Vimeo video player integration: lessons with vimeoUrl show embedded Vimeo player at top of lesson detail page

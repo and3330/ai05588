@@ -385,7 +385,7 @@ export default function AdminOrders() {
     fetchOrders();
   }, [fetchOrders]);
 
-  if (user?.role !== "admin") {
+  if (user?.role !== "admin" && user?.role !== "sub_admin") {
     return <div className="text-center py-20 text-muted-foreground">沒有權限</div>;
   }
 

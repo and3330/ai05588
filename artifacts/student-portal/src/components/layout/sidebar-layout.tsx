@@ -109,7 +109,10 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     },
   ];
 
-  const adminGroups: NavGroup[] = user.role === "admin"
+  const isAdmin = user.role === "admin";
+  const isSubAdmin = user.role === "sub_admin";
+
+  const adminGroups: NavGroup[] = isAdmin
     ? [
         {
           title: "教學管理",
@@ -140,6 +143,17 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             { href: "/admin/all-tools", label: "AI 工具中心", icon: Wrench },
             { href: "/admin/ai-tools", label: "自訂工具編輯", icon: Wrench },
             { href: "/admin/shared-tools", label: "助手審核", icon: Sparkles },
+          ],
+        },
+      ]
+    : isSubAdmin
+    ? [
+        {
+          title: "子管理員",
+          emoji: "🔧",
+          items: [
+            { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
+            { href: "/admin/users", label: "學員用戶管理", icon: Users },
           ],
         },
       ]

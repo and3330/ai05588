@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2 } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog } from "lucide-react";
 
 interface User {
   id: number;
@@ -14,11 +14,13 @@ interface User {
 
 const roleLabels: Record<string, string> = {
   admin: "管理員",
+  sub_admin: "子管理員",
   student: "學員",
 };
 
 const roleColors: Record<string, string> = {
   admin: "bg-purple-100 text-purple-700",
+  sub_admin: "bg-indigo-100 text-indigo-700",
   student: "bg-blue-100 text-blue-700",
 };
 
@@ -595,6 +597,31 @@ export default function AdminUsers() {
   const [resetLinkSendingId, setResetLinkSendingId] = React.useState<number | null>(null);
 
   const isAdmin = currentUser?.role === "admin";
+  const isSubAdmin = currentUser?.role === "sub_admin";
+  const hasAccess = isAdmin || isSubAdmin;
+
+  const toggleRole = async (user: User) => {
+    if (!isAdmin || user.role === "admin") return;
+    const newRole = user.role === "sub_admin" ? "student" : "sub_admin";
+    const label = newRole === "sub_admin" ? "子管理員" : "學員";
+    if (!confirm(`確定要將「${user.name}」的角色變更為「${label}」嗎？`)) return;
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}/role`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ role: newRole }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.message || "操作失敗");
+        return;
+      }
+      fetchUsers();
+    } catch {
+      alert("網路錯誤");
+    }
+  };
 
   const toggleActive = async (user: User) => {
     if (user.role === "admin") return;
@@ -639,9 +666,9 @@ export default function AdminUsers() {
   }, []);
 
   React.useEffect(() => {
-    if (authLoading || !isAdmin) return;
+    if (authLoading || !hasAccess) return;
     fetchUsers();
-  }, [authLoading, isAdmin, fetchUsers]);
+  }, [authLoading, hasAccess, fetchUsers]);
 
   const filteredUsers = React.useMemo(() => {
     return users.filter((u) => {
@@ -736,7 +763,7 @@ export default function AdminUsers() {
     );
   }
 
-  if (!isAdmin) {
+  if (!hasAccess) {
     return <div className="text-center py-20 text-muted-foreground">沒有權限</div>;
   }
 
@@ -776,6 +803,7 @@ export default function AdminUsers() {
           >
             <option value="all">全部角色</option>
             <option value="student">學員</option>
+            <option value="sub_admin">子管理員</option>
             <option value="admin">管理員</option>
           </select>
         </div>
@@ -952,6 +980,19 @@ export default function AdminUsers() {
                           )}
                           重設密碼
                         </button>
+                        {isAdmin && u.role !== "admin" && (
+                          <button
+                            onClick={() => toggleRole(u)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                              u.role === "sub_admin"
+                                ? "text-gray-700 bg-gray-50 hover:bg-gray-100 border-gray-200"
+                                : "text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border-indigo-200"
+                            }`}
+                          >
+                            <UserCog className="w-3.5 h-3.5" />
+                            {u.role === "sub_admin" ? "降為學員" : "設為子管理員"}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1038,6 +1079,19 @@ export default function AdminUsers() {
                     {resetLinkSendingId === u.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
                     重設密碼
                   </button>
+                  {isAdmin && u.role !== "admin" && (
+                    <button
+                      onClick={() => toggleRole(u)}
+                      className={`flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                        u.role === "sub_admin"
+                          ? "text-gray-700 bg-gray-50 hover:bg-gray-100 border-gray-200"
+                          : "text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border-indigo-200"
+                      }`}
+                    >
+                      <UserCog className="w-3.5 h-3.5" />
+                      {u.role === "sub_admin" ? "降為學員" : "設為子管理員"}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

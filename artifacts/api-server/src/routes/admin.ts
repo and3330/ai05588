@@ -37,6 +37,50 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+async function requireAdminOrSubAdmin(req: Request, res: Response, next: NextFunction) {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  try {
+    const [user] = await db
+      .select({ role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (!user || (user.role !== "admin" && user.role !== "sub_admin")) {
+      res.status(403).json({ message: "沒有管理員權限" });
+      return;
+    }
+
+    next();
+  } catch (err) {
+    console.error("Admin/SubAdmin check error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+}
+
+async function getCallerRole(req: Request): Promise<string | null> {
+  const userId = req.session.userId;
+  if (!userId) return null;
+  const [user] = await db
+    .select({ role: usersTable.role })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  return user?.role ?? null;
+}
+
+function subAdminTargetGuard(targetRole: string, callerRole: string): string | null {
+  if (callerRole === "sub_admin" && targetRole !== "student") {
+    return "子管理員只能操作學員帳號";
+  }
+  return null;
+}
+
 router.get("/admin/lessons", requireAdmin, async (_req, res) => {
   try {
     const lessons = await db
@@ -345,7 +389,7 @@ router.put("/admin/lessons/:id/contents/reorder", requireAdmin, async (req, res)
   }
 });
 
-router.get("/admin/orders", requireAdmin, async (_req, res) => {
+router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const [orders, purchases] = await Promise.all([
       db
@@ -440,7 +484,7 @@ router.get("/admin/orders", requireAdmin, async (_req, res) => {
   }
 });
 
-router.put("/admin/orders/:id", requireAdmin, async (req, res) => {
+router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
     const { status, note } = req.body;
@@ -463,7 +507,7 @@ router.put("/admin/orders/:id", requireAdmin, async (req, res) => {
   }
 });
 
-router.put("/admin/purchases/batch", requireAdmin, async (req, res) => {
+router.put("/admin/purchases/batch", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { ids, paymentChannel, invoiceRequired, status } = req.body as {
       ids: number[];
@@ -529,7 +573,7 @@ router.put("/admin/purchases/batch", requireAdmin, async (req, res) => {
   }
 });
 
-router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
+router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
     const { status, paymentChannel, invoiceRequired } = req.body;
@@ -667,7 +711,7 @@ router.put("/admin/purchases/:id", requireAdmin, async (req, res) => {
   }
 });
 
-router.post("/admin/purchases/:id/resend-welcome", requireAdmin, async (req, res) => {
+router.post("/admin/purchases/:id/resend-welcome", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
 
@@ -1054,7 +1098,7 @@ router.put("/admin/lessons/:id/slides/reorder", requireAdmin, async (req, res) =
   }
 });
 
-router.get("/admin/users", requireAdmin, async (_req, res) => {
+router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const users = await db
       .select({
@@ -1118,7 +1162,7 @@ function calculateSettlement(amount: number, channel: string | undefined, invoic
   return { feeRate, feeAmount, taxAmount, netAmount };
 }
 
-router.post("/admin/users", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   const { name, email, sendEmail, purchaseAmount, referralCode, paymentChannel, invoiceRequired } = req.body as {
     name?: string;
     email?: string;
@@ -1254,7 +1298,7 @@ router.post("/admin/users", requireAdmin, async (req: Request, res: Response) =>
   }
 });
 
-router.put("/admin/users/:id/active", requireAdmin, async (req: Request, res: Response) => {
+router.put("/admin/users/:id/active", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     const { isActive } = req.body as { isActive: boolean };
@@ -1280,6 +1324,13 @@ router.put("/admin/users/:id/active", requireAdmin, async (req: Request, res: Re
       return;
     }
 
+    const callerRole = await getCallerRole(req);
+    const guardMsg = subAdminTargetGuard(user.role, callerRole!);
+    if (guardMsg) {
+      res.status(403).json({ message: guardMsg });
+      return;
+    }
+
     const [updated] = await db
       .update(usersTable)
       .set({ isActive })
@@ -1293,17 +1344,24 @@ router.put("/admin/users/:id/active", requireAdmin, async (req: Request, res: Re
   }
 });
 
-router.post("/admin/users/:id/send-reset-link", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/users/:id/send-reset-link", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
     const userId = parseInt(req.params.id);
     const [user] = await db
-      .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
+      .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, role: usersTable.role })
       .from(usersTable)
       .where(eq(usersTable.id, userId))
       .limit(1);
 
     if (!user) {
       res.status(404).json({ message: "使用者不存在" });
+      return;
+    }
+
+    const callerRole = await getCallerRole(req);
+    const guardMsg = subAdminTargetGuard(user.role, callerRole!);
+    if (guardMsg) {
+      res.status(403).json({ message: guardMsg });
       return;
     }
 
@@ -1337,7 +1395,7 @@ router.post("/admin/users/:id/send-reset-link", requireAdmin, async (req: Reques
   }
 });
 
-router.put("/admin/users/batch-active", requireAdmin, async (req: Request, res: Response) => {
+router.put("/admin/users/batch-active", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
     const { userIds, isActive } = req.body as { userIds: number[]; isActive: boolean };
 
@@ -1346,15 +1404,20 @@ router.put("/admin/users/batch-active", requireAdmin, async (req: Request, res: 
       return;
     }
 
-    const adminUsers = await db
+    const callerRole = await getCallerRole(req);
+    const excludedRoles = callerRole === "sub_admin"
+      ? [sql`${usersTable.role} != 'student'`]
+      : [eq(usersTable.role, "admin")];
+
+    const excludedUsers = await db
       .select({ id: usersTable.id })
       .from(usersTable)
       .where(and(
         sql`${usersTable.id} IN ${userIds}`,
-        eq(usersTable.role, "admin")
+        ...excludedRoles
       ));
 
-    const adminIds = new Set(adminUsers.map((u) => u.id));
+    const adminIds = new Set(excludedUsers.map((u) => u.id));
     const validIds = userIds.filter((id) => !adminIds.has(id));
 
     if (validIds.length === 0) {
@@ -1374,7 +1437,7 @@ router.put("/admin/users/batch-active", requireAdmin, async (req: Request, res: 
   }
 });
 
-router.post("/admin/users/:id/credits", requireAdmin, async (req: Request, res: Response) => {
+router.post("/admin/users/:id/credits", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   const userId = parseInt(req.params.id, 10);
   if (isNaN(userId)) {
     res.status(400).json({ message: "無效的用戶 ID" });
@@ -1397,6 +1460,20 @@ router.post("/admin/users/:id/credits", requireAdmin, async (req: Request, res: 
   }
 
   try {
+    const callerRole = await getCallerRole(req);
+    const [targetUser] = await db
+      .select({ role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    if (targetUser) {
+      const guardMsg = subAdminTargetGuard(targetUser.role, callerRole!);
+      if (guardMsg) {
+        res.status(403).json({ message: guardMsg });
+        return;
+      }
+    }
+
     const result = await db.transaction(async (tx) => {
       const [user] = await tx
         .select({ id: usersTable.id, credits: usersTable.credits })
@@ -2228,12 +2305,26 @@ router.get("/admin/agreements", requireAdmin, async (_req, res) => {
   }
 });
 
-router.post("/admin/users/:id/bind-referral", requireAdmin, async (req, res) => {
+router.post("/admin/users/:id/bind-referral", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const userId = parseInt(req.params.id);
     if (isNaN(userId)) {
       res.status(400).json({ message: "無效的用戶 ID" });
       return;
+    }
+
+    const callerRole = await getCallerRole(req);
+    const [targetCheck] = await db
+      .select({ role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    if (targetCheck) {
+      const guardMsg = subAdminTargetGuard(targetCheck.role, callerRole!);
+      if (guardMsg) {
+        res.status(403).json({ message: guardMsg });
+        return;
+      }
     }
 
     const { referralCode } = req.body as { referralCode?: string };
@@ -2302,6 +2393,44 @@ router.post("/admin/users/:id/bind-referral", requireAdmin, async (req, res) => 
     });
   } catch (err) {
     console.error("Admin bind referral error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/users/:id/role", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const { role } = req.body;
+
+    if (!role || !["student", "sub_admin"].includes(role)) {
+      res.status(400).json({ message: "角色只能設為 student 或 sub_admin" });
+      return;
+    }
+
+    const [target] = await db
+      .select({ id: usersTable.id, role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (!target) {
+      res.status(404).json({ message: "找不到該用戶" });
+      return;
+    }
+
+    if (target.role === "admin") {
+      res.status(400).json({ message: "無法變更管理員的角色" });
+      return;
+    }
+
+    await db
+      .update(usersTable)
+      .set({ role })
+      .where(eq(usersTable.id, userId));
+
+    res.json({ message: `已將用戶角色變更為 ${role === "sub_admin" ? "子管理員" : "學員"}` });
+  } catch (err) {
+    console.error("Role change error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

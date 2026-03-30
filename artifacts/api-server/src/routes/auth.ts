@@ -128,7 +128,7 @@ router.post("/auth/login", async (req, res) => {
       return;
     }
 
-    if (!user.isActive && user.role !== "admin") {
+    if (!user.isActive && user.role !== "admin" && user.role !== "sub_admin") {
       res.status(403).json({ message: "您的帳號尚未啟用，請等待付款完成或聯繫客服。" });
       return;
     }

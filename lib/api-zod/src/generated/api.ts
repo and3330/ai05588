@@ -39,7 +39,7 @@ export const LoginResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
   email: zod.string(),
-  role: zod.enum(["student", "admin"]),
+  role: zod.enum(["student", "admin", "sub_admin"]),
   credits: zod.number(),
 });
 
@@ -57,7 +57,7 @@ export const GetMeResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
   email: zod.string(),
-  role: zod.enum(["student", "admin"]),
+  role: zod.enum(["student", "admin", "sub_admin"]),
   credits: zod.number(),
 });
 
