@@ -4,7 +4,7 @@ import { Quote } from "lucide-react";
 const testimonials = [
   {
     name: "陳先生",
-    role: "新創公司創辦人",
+    role: "行政公司創辦人",
     image: `images/avatar-1.png`,
     quote: "以前花了好幾十萬請人做網站，溝通成本極高。現在用 Nocoding AI 的方法，我自己一個週末就搞定了完整的預約系統！"
   },
@@ -19,6 +19,42 @@ const testimonials = [
     role: "行銷代理商",
     image: `images/avatar-3.png`,
     quote: "開發效率真的提升太多了！現在我們可以幫客戶更快速地上線活動網頁，成本大幅降低，利潤空間也變大了。"
+  },
+  {
+    name: "王小姐",
+    role: "公司行政人員",
+    image: `images/avatar-4.png`,
+    quote: "以前光是處理公司內部流程就忙不完，學了 AI 自動化之後，表單、通知、報表全部自動跑，一個人抵三個人用。"
+  },
+  {
+    name: "劉先生",
+    role: "會計",
+    image: `images/avatar-5.png`,
+    quote: "沒想到會計也能用 AI 做副業！我用課程教的方法，幫客戶做了自動對帳系統，現在每月多了一筆穩定的被動收入。"
+  },
+  {
+    name: "許先生",
+    role: "網頁接案工作者",
+    image: `images/avatar-6.png`,
+    quote: "以前一個案子做兩個月，現在用 AI 建站，三天就能交件。接案效率翻了好幾倍，收入也跟著大幅成長。"
+  },
+  {
+    name: "黃小姐",
+    role: "短影音媒體創作者",
+    image: `images/avatar-7.png`,
+    quote: "我把課程學到的 AI 自動化串到我的短影音流量裡，粉絲進來就自動導流到我的商城，真的是睡覺也在賺錢！"
+  },
+  {
+    name: "吳先生",
+    role: "設計師",
+    image: `images/avatar-8.png`,
+    quote: "本來只會設計，完全不懂程式。上完課後我自己做了作品集網站還有線上接案系統，客戶都說超專業！"
+  },
+  {
+    name: "蔡小姐",
+    role: "經紀公司負責人",
+    image: `images/avatar-9.png`,
+    quote: "藝人資料管理、檔期排程、線上合約，全部用 AI 一個人搞定。省下的人事成本，比課程費用多了幾十倍。"
   }
 ];
 
@@ -43,7 +79,7 @@ export function TestimonialsSection() {
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }}
-              transition={{ delay: i * 0.15 }}
+              transition={{ delay: (i % 3) * 0.1 }}
               className="bg-card border border-border rounded-3xl p-8 relative hover:-translate-y-2 transition-transform duration-300"
             >
               <Quote className="absolute top-6 right-6 w-10 h-10 text-primary/10" />

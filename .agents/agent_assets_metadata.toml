@@ -1,5 +1,40 @@
 uploads = []
-generated = []
+
+[[generated]]
+id = "Pn4Ohx8wK-Yx31QPa331E"
+uri = "file://artifacts/seminar-landing/public/images/avatar-4.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "xNFIQphwxp5jP-cf9LxpL"
+uri = "file://artifacts/seminar-landing/public/images/avatar-5.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "QLnESIIMUDJp4Uip9Jkxd"
+uri = "file://artifacts/seminar-landing/public/images/avatar-6.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "qiOXfLRYbNouqzaMVxWPE"
+uri = "file://artifacts/seminar-landing/public/images/avatar-7.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "vIdWVndml6xgZcmIiMW1B"
+uri = "file://artifacts/seminar-landing/public/images/avatar-8.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "UHhqFmKBYrTX1C-l0XJle"
+uri = "file://artifacts/seminar-landing/public/images/avatar-9.png"
+type = "image"
+title = "generated_image"
 
 [[outputs]]
 id = "UftQeh2RuoxYCbCfhAZqL"
