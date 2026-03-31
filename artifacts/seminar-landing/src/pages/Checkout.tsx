@@ -35,6 +35,7 @@ export default function Checkout() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showWechatAlipayModal, setShowWechatAlipayModal] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
   const [agreedToContract, setAgreedToContract] = useState(false);
   const [signatureData, setSignatureData] = useState<string | null>(null);
@@ -554,6 +555,20 @@ export default function Checkout() {
               <p className="text-sm text-muted-foreground text-center mb-6">請選擇你偏好的付款方式</p>
 
               <div className="space-y-3">
+                <button
+                  onClick={handleCreditCardPayment}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-primary/30 hover:border-primary bg-primary/5 hover:bg-primary/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0">
+                    <CreditCard className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-primary transition-colors">信用卡付款</p>
+                    <p className="text-xs text-muted-foreground">安全加密線上刷卡，即時開通</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </button>
+
                 {airwallexAvailable && (
                   <button
                     onClick={handleAirwallexPayment}
@@ -563,26 +578,12 @@ export default function Checkout() {
                       <Globe className="w-6 h-6 text-white" />
                     </div>
                     <div className="text-left">
-                      <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">國際信用卡一次付清</p>
+                      <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">國際信用卡刷卡</p>
                       <p className="text-xs text-muted-foreground">支援多幣種、國際信用卡 / 銀聯卡</p>
                     </div>
                     <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-blue-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                   </button>
                 )}
-
-                <button
-                  onClick={handleCreditCardPayment}
-                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-primary/30 hover:border-primary bg-primary/5 hover:bg-primary/10 transition-all duration-200 group"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0">
-                    <CreditCard className="w-6 h-6 text-white" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-primary transition-colors">Stripe 信用卡付款</p>
-                    <p className="text-xs text-muted-foreground">安全加密線上刷卡，即時開通</p>
-                  </div>
-                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
-                </button>
 
                 <button
                   onClick={handleInstallmentPayment}
@@ -592,16 +593,91 @@ export default function Checkout() {
                     <Banknote className="w-6 h-6 text-white" />
                   </div>
                   <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">現金分期（限定台灣地區）</p>
+                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">現金分期</p>
                     <p className="text-xs text-muted-foreground">透過 LINE 安排分期付款方案</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </button>
+
+                <button
+                  onClick={() => { setShowPaymentModal(false); setShowWechatAlipayModal(true); }}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-orange-500/30 hover:border-orange-500 bg-orange-500/5 hover:bg-orange-500/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#07C160] to-[#1677FF] flex items-center justify-center shrink-0">
+                    <span className="text-white text-lg font-bold">¥</span>
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-orange-600 transition-colors">微信支付 / 支付寶</p>
+                    <p className="text-xs text-muted-foreground">聯繫客服安排付款</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-orange-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
               </div>
 
               <p className="text-center text-xs text-muted-foreground mt-4">
                 <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
                 所有付款資訊皆受安全加密保護
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showWechatAlipayModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+            onClick={() => setShowWechatAlipayModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
+              className="bg-card rounded-2xl border border-border shadow-2xl p-6 sm:p-8 max-w-sm w-full relative"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => setShowWechatAlipayModal(false)}
+                className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="text-center mb-6">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#07C160] to-[#1677FF] flex items-center justify-center mx-auto mb-4">
+                  <span className="text-white text-2xl font-bold">¥</span>
+                </div>
+                <h3 className="text-xl font-bold text-foreground mb-2">微信支付 / 支付寶</h3>
+                <p className="text-sm text-muted-foreground">請聯繫我們的客服人員為您安排付款</p>
+              </div>
+
+              <div className="space-y-3">
+                <a
+                  href="https://lin.ee/xTi1XBz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#06C755] text-white font-bold hover:bg-[#05b34d] transition-all hover:-translate-y-0.5 shadow-md"
+                >
+                  <MessageCircle className="w-5 h-5" />
+                  LINE 聯繫客服
+                </a>
+                <a
+                  href="https://wa.me/85251648207"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#25D366] text-white font-bold hover:bg-[#1da851] transition-all hover:-translate-y-0.5 shadow-md"
+                >
+                  <Phone className="w-5 h-5" />
+                  WhatsApp 聯繫客服
+                </a>
+              </div>
+
+              <p className="text-center text-xs text-muted-foreground mt-5">
+                客服將協助您完成微信或支付寶付款流程
               </p>
             </motion.div>
           </motion.div>
