@@ -36,6 +36,7 @@ import ToolPage from "./pages/ai-tools/tool-page";
 import GenerationHistory from "./pages/ai-tools/history";
 import AiTools from "./pages/ai-tools-generators";
 import AiToolDetail from "./pages/ai-tool-detail";
+import PrdGeneratorPage from "./pages/ai-tools/prd-generator";
 import CreditTopup from "./pages/credit-topup";
 import CreditHistory from "./pages/credit-history";
 import ReferralPage from "./pages/referral";
@@ -205,6 +206,9 @@ function Router() {
       </Route>
       <Route path="/ai-tools/history">
         <ProtectedRoute component={GenerationHistory} />
+      </Route>
+      <Route path="/ai-tools/prd-generator">
+        <ProtectedRoute component={PrdGeneratorPage} />
       </Route>
       <Route path="/ai-tools/:toolId">
         <ProtectedRoute component={ToolPageWrapper} />

@@ -28,7 +28,7 @@ async function resolveToolForUser(toolId: string, userId: number): Promise<AiToo
 
     if (override && !override.enabled) return null;
 
-    if (!isAdmin) {
+    if (!isAdmin && builtIn.lessonNumber !== 0) {
       const lessons = await db.select().from(lessonsTable);
       const unlockedNums = new Set(lessons.filter((l) => l.unlocked).map((l) => l.lessonNumber));
       if (!unlockedNums.has(builtIn.lessonNumber)) return null;
@@ -210,6 +210,7 @@ router.get("/ai-tools/available", async (req, res) => {
       const enabledOverride = overrideMap.has(t.id) ? overrideMap.get(t.id)! : true;
       if (!enabledOverride) return false;
       if (isAdmin) return true;
+      if (t.lessonNumber === 0) return true;
       return unlockedLessonNumbers.has(t.lessonNumber);
     });
 

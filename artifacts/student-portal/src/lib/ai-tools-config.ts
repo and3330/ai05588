@@ -162,6 +162,23 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "goal", label: "你的目標", placeholder: "例如：半年內建立月收 10 萬的被動收入系統..." },
     ],
   },
+  {
+    id: "prd-generator",
+    name: "PRD 網站開發工具",
+    lessonNumber: 0,
+    description: "輸入你的商業概念，AI 先分析商業模式，再延伸產出完整的網站 PRD 開發文件",
+    icon: "📐",
+    fields: [
+      { name: "productName", label: "產品/服務名稱", placeholder: "例如：小安的 AI 行銷學院、美味食光線上訂餐平台..." },
+      { name: "productDescription", label: "產品/服務描述", placeholder: "用一句話說明你的產品或服務做什麼，例如：幫助中小企業主用 AI 自動化行銷流程的線上課程平台" },
+      { name: "targetAudience", label: "目標客群", placeholder: "例如：25-45歲想學 AI 行銷的創業者和自由工作者..." },
+      { name: "painPoints", label: "要解決的痛點", placeholder: "例如：客戶不知道怎麼用 AI、行銷預算有限但需要大量內容、缺乏系統化的行銷流程..." },
+      { name: "coreFeatures", label: "核心功能構想", placeholder: "例如：課程販售、會員訂閱區、預約諮詢系統、部落格、學員社群..." },
+      { name: "personalStrength", label: "你的個人優勢/背景", placeholder: "例如：10年數位行銷經驗、曾幫助 200+ 企業做行銷轉型、擅長 AI 工具應用..." },
+      { name: "references", label: "參考網站或競品", placeholder: "例如：Hahow 的課程頁面設計很棒、想參考 ConvertKit 的訂閱模式..." },
+      { name: "budgetTimeline", label: "預算與時程", placeholder: "例如：預算 5-10 萬、希望 2 個月內上線 MVP..." },
+    ],
+  },
 ];
 
 export function getToolById(id: string): AiToolDef | undefined {

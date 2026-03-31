@@ -1,0 +1,311 @@
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import { Link } from "wouter";
+import { motion } from "framer-motion";
+import {
+  ArrowLeft,
+  Coins,
+  Loader2,
+  FileText,
+  Clock,
+  ChevronDown,
+  ChevronUp,
+  AlertCircle,
+} from "lucide-react";
+import { useGetMe, getGetMeQueryKey, useGetAiToolHistoryByTool, getGetAiToolHistoryByToolQueryKey } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { getToolById } from "@/lib/ai-tools-config";
+import ReactMarkdown from "react-markdown";
+
+const TOOL_ID = "prd-generator";
+
+export default function PrdGeneratorPage() {
+  const tool = getToolById(TOOL_ID)!;
+  const queryClient = useQueryClient();
+  const { data: user } = useGetMe();
+
+  const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [result, setResult] = useState("");
+  const [error, setError] = useState("");
+  const [toolAvailable, setToolAvailable] = useState<boolean | null>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  const { data: history, isLoading: historyLoading } = useGetAiToolHistoryByTool(TOOL_ID, {
+    query: { queryKey: getGetAiToolHistoryByToolQueryKey(TOOL_ID), enabled: toolAvailable !== false },
+  });
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch(`/api/ai-tools/available`, { credentials: "include" });
+        if (res.ok) {
+          const allTools = await res.json();
+          const found = allTools.some((t: { id: string }) => t.id === TOOL_ID);
+          setToolAvailable(found);
+        } else {
+          setToolAvailable(false);
+        }
+      } catch {
+        setToolAvailable(false);
+      }
+    })();
+  }, []);
+
+  const handleInputChange = useCallback((fieldName: string, value: string) => {
+    setInputs((prev) => ({ ...prev, [fieldName]: value }));
+  }, []);
+
+  const handleGenerate = async () => {
+    const hasEmptyField = tool.fields.some((f) => !inputs[f.name]?.trim());
+    if (hasEmptyField) {
+      setError("請填寫所有欄位");
+      return;
+    }
+
+    setIsGenerating(true);
+    setResult("");
+    setError("");
+
+    try {
+      const response = await fetch(`/api/ai-tools/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ toolId: TOOL_ID, inputs }),
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        const msg = (errData as { message?: string }).message || "生成失敗";
+        if (response.status === 402) {
+          setError("積分不足，請先前往充值頁面購買積分。");
+          setIsGenerating(false);
+          return;
+        }
+        throw new Error(msg);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("無法讀取串流");
+
+      const decoder = new TextDecoder();
+      let accumulated = "";
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split("\n");
+        buffer = parts.pop() ?? "";
+
+        for (const line of parts) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const data = JSON.parse(line.slice(6));
+            if (data.done && data.creditsUsed) {
+              queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+            }
+            if (data.content) {
+              accumulated += data.content;
+              setResult(accumulated);
+            }
+            if (data.error) {
+              setError(data.error);
+            }
+          } catch {
+          }
+        }
+      }
+
+      queryClient.invalidateQueries({ queryKey: getGetAiToolHistoryByToolQueryKey(TOOL_ID) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "生成失敗，請稍後再試");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  useEffect(() => {
+    if (result && resultRef.current) {
+      resultRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [result]);
+
+  if (toolAvailable === false) {
+    return (
+      <div className="text-center py-20 space-y-4">
+        <FileText className="w-12 h-12 text-muted-foreground mx-auto" />
+        <h2 className="text-2xl font-display font-bold text-foreground">此工具目前未開放</h2>
+        <Link href="/ai-tools">
+          <span className="text-primary mt-4 inline-block cursor-pointer">返回工具列表</span>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 pb-12">
+      <div className="flex items-center gap-4 mb-6">
+        <Link href="/ai-tools">
+          <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
+            <ArrowLeft className="w-5 h-5 text-muted-foreground" />
+          </span>
+        </Link>
+        <div className="flex-1">
+          <h1 className="text-2xl font-display font-bold text-foreground">
+            {tool.name}
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            {tool.description}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 border border-amber-200">
+          <Coins className="w-5 h-5 text-amber-600" />
+          <span className="font-bold text-amber-700">
+            {user?.credits ?? 0} 點
+          </span>
+        </div>
+      </div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-card rounded-2xl p-6 sm:p-8 border border-border/50 shadow-lg shadow-black/[0.03]"
+      >
+        <h2 className="text-xl font-display font-bold text-foreground mb-6 flex items-center gap-2">
+          <FileText className="w-5 h-5 text-teal-500" />
+          填寫你的商業概念
+        </h2>
+
+        <div className="space-y-5">
+          {tool.fields.map((field) => (
+            <div key={field.name}>
+              <label className="block text-sm font-semibold text-foreground mb-2">
+                {field.label}
+              </label>
+              <textarea
+                value={inputs[field.name] || ""}
+                onChange={(e) => handleInputChange(field.name, e.target.value)}
+                placeholder={field.placeholder}
+                rows={3}
+                className="w-full px-4 py-3 rounded-xl border border-border/60 bg-background text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500/50 transition-all resize-none"
+              />
+            </div>
+          ))}
+        </div>
+
+        {error && (
+          <div className="mt-4 flex items-center gap-2 p-4 rounded-xl bg-destructive/10 text-destructive text-sm font-medium">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            {error}
+          </div>
+        )}
+
+        <div className="mt-6">
+          <button
+            onClick={handleGenerate}
+            disabled={isGenerating}
+            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 text-white font-bold shadow-lg shadow-teal-500/20 hover:shadow-xl hover:shadow-teal-500/30 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 flex items-center justify-center gap-2"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                AI 正在生成中...
+              </>
+            ) : (
+              <>
+                <FileText className="w-5 h-5" />
+                生成商業分析 & PRD 文件
+              </>
+            )}
+          </button>
+        </div>
+      </motion.div>
+
+      {(result || isGenerating) && (
+        <motion.div
+          ref={resultRef}
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-gradient-to-br from-teal-500/5 to-cyan-500/5 rounded-[2rem] p-6 sm:p-8 border border-teal-500/10"
+        >
+          <h2 className="text-xl font-display font-bold text-foreground mb-4 flex items-center gap-2">
+            📐 AI 生成結果
+            {isGenerating && <Loader2 className="w-5 h-5 animate-spin text-teal-500" />}
+          </h2>
+          <div className="prose prose-sm max-w-none text-foreground/90 leading-relaxed prose-headings:text-foreground prose-h1:text-2xl prose-h1:font-bold prose-h1:mt-8 prose-h1:mb-4 prose-h2:text-xl prose-h2:font-bold prose-h2:mt-6 prose-h2:mb-3 prose-h3:text-lg prose-h3:font-semibold prose-h3:mt-4 prose-h3:mb-2 prose-strong:text-foreground prose-li:my-1 prose-ul:my-2 prose-ol:my-2 prose-p:my-2">
+            {result ? (
+              <ReactMarkdown>{result}</ReactMarkdown>
+            ) : (
+              <p className="text-muted-foreground">正在生成中...</p>
+            )}
+          </div>
+        </motion.div>
+      )}
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+        className="bg-card rounded-2xl p-6 sm:p-8 border border-border/50 shadow-lg shadow-black/[0.03]"
+      >
+        <h2 className="text-xl font-display font-bold text-foreground mb-4 flex items-center gap-2">
+          <Clock className="w-5 h-5 text-teal-500" />
+          歷史紀錄
+        </h2>
+
+        {historyLoading ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-6 h-6 text-teal-500 animate-spin" />
+          </div>
+        ) : !history || history.length === 0 ? (
+          <p className="text-muted-foreground text-sm py-4">
+            還沒有使用紀錄，填寫上方表單開始生成吧！
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {history.map((item) => (
+              <HistoryItem key={item.id} item={item} />
+            ))}
+          </div>
+        )}
+      </motion.div>
+    </div>
+  );
+}
+
+function HistoryItem({ item }: { item: { id: number; inputs: Record<string, string>; result: string; createdAt: string } }) {
+  const [expanded, setExpanded] = useState(false);
+  const date = new Date(item.createdAt);
+  const dateStr = `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+
+  return (
+    <div className="bg-background rounded-xl border border-border/50 overflow-hidden">
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-muted/50 transition-colors"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">{dateStr}</span>
+          <span className="text-sm text-foreground truncate">
+            {item.result.slice(0, 80)}...
+          </span>
+        </div>
+        {expanded ? (
+          <ChevronUp className="w-4 h-4 text-muted-foreground shrink-0 ml-2" />
+        ) : (
+          <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0 ml-2" />
+        )}
+      </button>
+      {expanded && (
+        <div className="px-5 pb-5 border-t border-border/50">
+          <div className="mt-4 prose prose-sm max-w-none text-foreground/90 leading-relaxed prose-headings:text-foreground prose-h1:text-2xl prose-h1:font-bold prose-h2:text-xl prose-h2:font-bold prose-h3:text-lg prose-h3:font-semibold prose-strong:text-foreground">
+            <ReactMarkdown>{item.result}</ReactMarkdown>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

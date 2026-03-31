@@ -9,6 +9,7 @@ import {
   Blend,
   Video,
   Coins,
+  FileText,
 } from "lucide-react";
 
 const tools = [
@@ -60,6 +61,14 @@ const tools = [
     cost: "720p: 3.4點/秒 · 1080p: 6.8點/秒",
     color: "from-rose-500 to-orange-500",
   },
+  {
+    id: "prd-generator",
+    name: "PRD 網站開發工具",
+    description: "輸入商業概念，AI 分析商業模式並產出完整網站 PRD 開發文件",
+    icon: FileText,
+    cost: "依 Token 用量計費",
+    color: "from-teal-500 to-cyan-500",
+  },
 ];
 
 const containerVariants = {
@@ -86,7 +95,7 @@ export default function AIToolsOverview() {
             AI 創作工具
           </h1>
           <p className="text-muted-foreground mt-1">
-            使用 AI 生成高品質圖片和影片
+            使用 AI 生成高品質圖片、影片和專業文件
           </p>
         </div>
         <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 border border-amber-200">
