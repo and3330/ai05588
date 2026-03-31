@@ -10,7 +10,7 @@ export interface TokenUsage {
 
 const COST_PER_1K_INPUT_TOKENS = 0.8;
 const COST_PER_1K_OUTPUT_TOKENS = 2;
-const MARKUP_MULTIPLIER = 2;
+const MARKUP_MULTIPLIER = 3;
 const MIN_CHARGE = 1;
 const RESERVE_AMOUNT = 5;
 

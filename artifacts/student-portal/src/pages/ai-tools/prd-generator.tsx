@@ -17,6 +17,7 @@ import { useGetMe, getGetMeQueryKey, useGetAiToolHistoryByTool, getGetAiToolHist
 import { useQueryClient } from "@tanstack/react-query";
 import { getToolById } from "@/lib/ai-tools-config";
 import ReactMarkdown from "react-markdown";
+import { TokenBillingInfo } from "@/components/ui/token-billing-info";
 
 const TOOL_ID = "prd-generator";
 
@@ -170,6 +171,8 @@ export default function PrdGeneratorPage() {
           </span>
         </div>
       </div>
+
+      <TokenBillingInfo />
 
       <motion.div
         initial={{ opacity: 0, y: 10 }}

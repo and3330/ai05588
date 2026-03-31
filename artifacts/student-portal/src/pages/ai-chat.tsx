@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Send, Bot, User, Loader2, ArrowLeft, Plus, MessageSquare, Trash2, Sparkles, RotateCcw, BookOpen, Target, Lightbulb, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
 import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
+import { TokenBillingInfo } from "@/components/ui/token-billing-info";
 import {
   useListOpenaiConversations,
   useCreateOpenaiConversation,
@@ -299,6 +300,7 @@ export default function AiChat() {
         </div>
       </div>
       <OptionalServiceNotice />
+      <TokenBillingInfo />
 
       <AnimatePresence>
         {showSidebar && (
