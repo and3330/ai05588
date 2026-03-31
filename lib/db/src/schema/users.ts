@@ -16,6 +16,7 @@ export const usersTable = pgTable("users", {
   isActive: boolean("is_active").notNull().default(false),
   phone: text("phone"),
   lineUserId: text("line_user_id"),
+  country: text("country"),
   resetToken: text("reset_token"),
   resetTokenExpiresAt: timestamp("reset_token_expires_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

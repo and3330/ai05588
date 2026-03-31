@@ -1,6 +1,30 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe } from "lucide-react";
+
+const COUNTRY_OPTIONS = [
+  { value: "", label: "未設定", flag: "" },
+  { value: "台灣", label: "台灣", flag: "🇹🇼" },
+  { value: "香港", label: "香港", flag: "🇭🇰" },
+  { value: "澳門", label: "澳門", flag: "🇲🇴" },
+  { value: "中國大陸", label: "中國大陸", flag: "🇨🇳" },
+  { value: "新加坡", label: "新加坡", flag: "🇸🇬" },
+  { value: "馬來西亞", label: "馬來西亞", flag: "🇲🇾" },
+  { value: "日本", label: "日本", flag: "🇯🇵" },
+  { value: "韓國", label: "韓國", flag: "🇰🇷" },
+  { value: "美國/加拿大", label: "美國/加拿大", flag: "🇺🇸" },
+  { value: "英國", label: "英國", flag: "🇬🇧" },
+  { value: "澳洲", label: "澳洲", flag: "🇦🇺" },
+  { value: "紐西蘭", label: "紐西蘭", flag: "🇳🇿" },
+  { value: "泰國", label: "泰國", flag: "🇹🇭" },
+  { value: "越南", label: "越南", flag: "🇻🇳" },
+  { value: "印尼", label: "印尼", flag: "🇮🇩" },
+  { value: "菲律賓", label: "菲律賓", flag: "🇵🇭" },
+  { value: "德國", label: "德國", flag: "🇩🇪" },
+  { value: "法國", label: "法國", flag: "🇫🇷" },
+  { value: "瑞士", label: "瑞士", flag: "🇨🇭" },
+  { value: "巴西", label: "巴西", flag: "🇧🇷" },
+];
 
 interface User {
   id: number;
@@ -9,6 +33,8 @@ interface User {
   role: string;
   credits: number;
   isActive: boolean;
+  phone: string | null;
+  country: string | null;
   createdAt: string;
 }
 
@@ -592,6 +618,8 @@ export default function AdminUsers() {
   const [creditUser, setCreditUser] = React.useState<User | null>(null);
   const [referralUser, setReferralUser] = React.useState<User | null>(null);
   const [togglingId, setTogglingId] = React.useState<number | null>(null);
+  const [countryEditId, setCountryEditId] = React.useState<number | null>(null);
+  const [savingCountry, setSavingCountry] = React.useState<number | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [batchLoading, setBatchLoading] = React.useState(false);
   const [resetLinkSendingId, setResetLinkSendingId] = React.useState<number | null>(null);
@@ -647,6 +675,28 @@ export default function AdminUsers() {
       alert("網路錯誤");
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const updateCountry = async (userId: number, country: string) => {
+    setSavingCountry(userId);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/country`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ country: country || null }),
+      });
+      if (res.ok) {
+        setUsers((prev) =>
+          prev.map((u) => (u.id === userId ? { ...u, country: country || null } : u))
+        );
+        setCountryEditId(null);
+      }
+    } catch {
+      alert("更新失敗");
+    } finally {
+      setSavingCountry(null);
     }
   };
 
@@ -946,6 +996,7 @@ export default function AdminUsers() {
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Email</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">角色</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">狀態</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">地區</th>
                   <th className="text-right px-4 py-3 font-medium text-muted-foreground">積分</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">註冊時間</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">操作</th>
@@ -986,6 +1037,41 @@ export default function AdminUsers() {
                         <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">已啟用</span>
                       ) : (
                         <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-600">未啟用</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {countryEditId === u.id ? (
+                        <select
+                          autoFocus
+                          defaultValue={u.country || ""}
+                          disabled={savingCountry === u.id}
+                          onChange={(e) => updateCountry(u.id, e.target.value)}
+                          onBlur={() => setCountryEditId(null)}
+                          className="text-xs border border-primary/30 rounded-lg px-2 py-1 bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 min-w-[100px]"
+                        >
+                          {COUNTRY_OPTIONS.map((c) => (
+                            <option key={c.value} value={c.value}>
+                              {c.flag} {c.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <button
+                          onClick={() => setCountryEditId(u.id)}
+                          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors group"
+                          title="點擊設定地區"
+                        >
+                          {u.country ? (
+                            <>
+                              <span>{COUNTRY_OPTIONS.find((c) => c.value === u.country)?.flag || "🌍"}</span>
+                              <span>{u.country}</span>
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground/50 group-hover:text-primary">
+                              <Globe className="w-3.5 h-3.5 inline mr-0.5" />設定
+                            </span>
+                          )}
+                        </button>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right font-medium">{u.credits}</td>
@@ -1100,8 +1186,34 @@ export default function AdminUsers() {
                 <p className="text-sm text-muted-foreground">{u.email}</p>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">積分: <span className="font-medium text-foreground">{u.credits}</span></span>
+                  <button
+                    onClick={() => setCountryEditId(countryEditId === u.id ? null : u.id)}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    {u.country ? (
+                      <>{COUNTRY_OPTIONS.find((c) => c.value === u.country)?.flag || "🌍"} {u.country}</>
+                    ) : (
+                      <><Globe className="w-3.5 h-3.5" />設定地區</>
+                    )}
+                  </button>
                   <span className="text-muted-foreground">{new Date(u.createdAt).toLocaleDateString("zh-TW")}</span>
                 </div>
+                {countryEditId === u.id && (
+                  <select
+                    autoFocus
+                    defaultValue={u.country || ""}
+                    disabled={savingCountry === u.id}
+                    onChange={(e) => updateCountry(u.id, e.target.value)}
+                    onBlur={() => setCountryEditId(null)}
+                    className="w-full text-sm border border-primary/30 rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  >
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.flag} {c.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <div className="flex gap-2 mt-2">
                   {u.role !== "admin" && (
                     <button

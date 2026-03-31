@@ -494,7 +494,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
 router.get("/admin/orders/region-stats", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const allUsers = await db
-      .select({ phone: usersTable.phone })
+      .select({ phone: usersTable.phone, country: usersTable.country })
       .from(usersTable);
 
     const regionMap: Record<string, { label: string; flag: string; count: number }> = {};
@@ -529,7 +529,30 @@ router.get("/admin/orders/region-stats", requireAdminOrSubAdmin, async (_req, re
       ["+55", "巴西", "🇧🇷"],
     ];
 
+    const countryToRegion: Record<string, [string, string, string]> = {};
+    for (const [prefix, label, flag] of prefixToRegion) {
+      countryToRegion[label] = [prefix, label, flag];
+    }
+
     for (const user of allUsers) {
+      if (user.country) {
+        const entry = countryToRegion[user.country];
+        if (entry) {
+          const [prefix, label, flag] = entry;
+          if (!regionMap[prefix]) {
+            regionMap[prefix] = { label, flag, count: 0 };
+          }
+          regionMap[prefix].count++;
+          continue;
+        }
+        const customKey = `custom_${user.country}`;
+        if (!regionMap[customKey]) {
+          regionMap[customKey] = { label: user.country, flag: "🌍", count: 0 };
+        }
+        regionMap[customKey].count++;
+        continue;
+      }
+
       const phone = user.phone?.trim();
       if (!phone) {
         noPhoneCount++;
@@ -1335,6 +1358,8 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
         role: usersTable.role,
         credits: usersTable.credits,
         isActive: usersTable.isActive,
+        phone: usersTable.phone,
+        country: usersTable.country,
         createdAt: usersTable.createdAt,
       })
       .from(usersTable)
@@ -2705,6 +2730,47 @@ router.put("/admin/users/:id/role", requireAdmin, async (req: Request, res: Resp
     res.json({ message: `已將用戶角色變更為 ${role === "sub_admin" ? "子管理員" : "學員"}` });
   } catch (err) {
     console.error("Role change error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/users/:id/country", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const { country } = req.body;
+
+    const [target] = await db
+      .select({ id: usersTable.id, role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (!target) {
+      res.status(404).json({ message: "找不到該用戶" });
+      return;
+    }
+
+    const callerRole = await getCallerRole(req);
+    const guardMsg = subAdminTargetGuard(target.role, callerRole || "");
+    if (guardMsg) {
+      res.status(403).json({ message: guardMsg });
+      return;
+    }
+
+    const [updated] = await db
+      .update(usersTable)
+      .set({ country: country || null })
+      .where(eq(usersTable.id, userId))
+      .returning({ id: usersTable.id, country: usersTable.country });
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到該用戶" });
+      return;
+    }
+
+    res.json({ message: "已更新地區", country: updated.country });
+  } catch (err) {
+    console.error("Update country error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
