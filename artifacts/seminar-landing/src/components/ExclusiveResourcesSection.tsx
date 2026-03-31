@@ -34,7 +34,7 @@ const bonusItems: Array<{
   { icon: Layout, title: "所有專業網站模板包", desc: "各行業精美模板，修改文字圖片直接上線", video: { webm: "videos/template-pack.webm", mp4: "videos/template-pack.mp4" } },
   { icon: Settings, title: "AI 自動化模板教學", desc: "手把手教你設定自動化，讓系統幫你賺錢", video: { webm: "videos/ai-automation.webm", mp4: "videos/ai-automation.mp4" } },
   { icon: Package, title: "底層 API 商用套件", desc: "直接提供，省下大筆購買費用", video: { webm: "videos/api-suite.webm", mp4: "videos/api-suite.mp4" } },
-  { icon: BookOpen, title: "完整課程講義", desc: "圖文並茂電子書，課後隨時複習" },
+  { icon: BookOpen, title: "完整課程講義", desc: "圖文並茂電子書，課後隨時複習", video: { webm: "videos/course-notes.webm", mp4: "videos/course-notes.mp4" } },
   { icon: Headphones, title: "ANDY 老師親自解答", desc: "專屬顧問群 1V1 服務，遇到問題不卡關" },
   { icon: RefreshCw, title: "課程持續更新", desc: "AI 日新月異，我們的內容永遠走在前面" },
 ];
