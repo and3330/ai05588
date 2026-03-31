@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Link, useParams } from "wouter";
 import { motion } from "framer-motion";
-import { ArrowLeft, Wand2, Loader2, Clock, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeft, Wand2, Loader2, Clock, ChevronDown, ChevronUp, Copy, Check } from "lucide-react";
 import { useGetAiToolHistoryByTool, getGetAiToolHistoryByToolQueryKey, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getToolById, type AiToolDef } from "@/lib/ai-tools-config";
@@ -178,9 +178,15 @@ export default function AiToolDetail() {
         <div className="relative z-10">
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <span className="text-4xl">{tool.icon}</span>
-            <span className="px-3 py-1 bg-primary/10 text-primary text-sm font-bold rounded-lg">
-              第 {tool.lessonNumber} 堂
-            </span>
+            {tool.lessonNumber > 0 ? (
+              <span className="px-3 py-1 bg-primary/10 text-primary text-sm font-bold rounded-lg">
+                第 {tool.lessonNumber} 堂
+              </span>
+            ) : (
+              <span className="px-3 py-1 bg-teal-500/10 text-teal-600 text-sm font-bold rounded-lg">
+                通用工具
+              </span>
+            )}
           </div>
           <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground mb-3">
             {tool.name}
@@ -246,11 +252,16 @@ export default function AiToolDetail() {
           animate={{ opacity: 1, y: 0 }}
           className="bg-gradient-to-br from-primary/5 to-secondary/5 rounded-[2rem] p-6 sm:p-8 border border-primary/10"
         >
-          <h2 className="text-xl font-display font-bold text-foreground mb-4 flex items-center gap-2">
-            {tool.icon}
-            AI 生成結果
-            {isGenerating && <Loader2 className="w-5 h-5 animate-spin text-primary" />}
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
+              {tool.icon}
+              AI 生成結果
+              {isGenerating && <Loader2 className="w-5 h-5 animate-spin text-primary" />}
+            </h2>
+            {result && !isGenerating && (
+              <CopyButton text={result} />
+            )}
+          </div>
           <div className="prose prose-sm max-w-none text-foreground/90 whitespace-pre-wrap leading-relaxed">
             {result || "正在生成中..."}
           </div>
@@ -288,6 +299,49 @@ export default function AiToolDetail() {
   );
 }
 
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleCopy}
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 bg-primary/10 text-primary hover:bg-primary/20"
+    >
+      {copied ? (
+        <>
+          <Check className="w-4 h-4" />
+          已複製
+        </>
+      ) : (
+        <>
+          <Copy className="w-4 h-4" />
+          複製全文
+        </>
+      )}
+    </button>
+  );
+}
+
 function HistoryItem({ item }: { item: { id: number; inputs: Record<string, string>; result: string; createdAt: string } }) {
   const [expanded, setExpanded] = useState(false);
   const date = new Date(item.createdAt);
@@ -313,7 +367,10 @@ function HistoryItem({ item }: { item: { id: number; inputs: Record<string, stri
       </button>
       {expanded && (
         <div className="px-5 pb-5 border-t border-border/50">
-          <div className="mt-4 prose prose-sm max-w-none text-foreground/90 whitespace-pre-wrap leading-relaxed">
+          <div className="flex justify-end mt-3 mb-2">
+            <CopyButton text={item.result} />
+          </div>
+          <div className="mt-2 prose prose-sm max-w-none text-foreground/90 whitespace-pre-wrap leading-relaxed">
             {item.result}
           </div>
         </div>

@@ -12,6 +12,7 @@ interface ToolItem {
 }
 
 const TOOL_ICONS: Record<number, string> = {
+  0: "📐",
   1: "🎯",
   2: "📋",
   3: "✨",
@@ -119,9 +120,14 @@ export default function AiTools() {
                     <span className="text-3xl">
                       {TOOL_ICONS[tool.lessonNumber ?? 0] || "🤖"}
                     </span>
-                    {tool.lessonNumber != null && (
+                    {tool.lessonNumber != null && tool.lessonNumber > 0 && (
                       <span className="px-2.5 py-1 bg-primary/10 text-primary text-xs font-bold rounded-lg">
                         第 {tool.lessonNumber} 堂
+                      </span>
+                    )}
+                    {(tool.lessonNumber === 0 || tool.lessonNumber === null) && (
+                      <span className="px-2.5 py-1 bg-teal-500/10 text-teal-600 text-xs font-bold rounded-lg">
+                        通用工具
                       </span>
                     )}
                   </div>

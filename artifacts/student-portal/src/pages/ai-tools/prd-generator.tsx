@@ -10,6 +10,8 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
+  Copy,
+  Check,
 } from "lucide-react";
 import { useGetMe, getGetMeQueryKey, useGetAiToolHistoryByTool, getGetAiToolHistoryByToolQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -231,10 +233,15 @@ export default function PrdGeneratorPage() {
           animate={{ opacity: 1, y: 0 }}
           className="bg-gradient-to-br from-teal-500/5 to-cyan-500/5 rounded-[2rem] p-6 sm:p-8 border border-teal-500/10"
         >
-          <h2 className="text-xl font-display font-bold text-foreground mb-4 flex items-center gap-2">
-            📐 AI 生成結果
-            {isGenerating && <Loader2 className="w-5 h-5 animate-spin text-teal-500" />}
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
+              📐 AI 生成結果
+              {isGenerating && <Loader2 className="w-5 h-5 animate-spin text-teal-500" />}
+            </h2>
+            {result && !isGenerating && (
+              <CopyButton text={result} />
+            )}
+          </div>
           <div className="prose prose-sm max-w-none text-foreground/90 leading-relaxed prose-headings:text-foreground prose-h1:text-2xl prose-h1:font-bold prose-h1:mt-8 prose-h1:mb-4 prose-h2:text-xl prose-h2:font-bold prose-h2:mt-6 prose-h2:mb-3 prose-h3:text-lg prose-h3:font-semibold prose-h3:mt-4 prose-h3:mb-2 prose-strong:text-foreground prose-li:my-1 prose-ul:my-2 prose-ol:my-2 prose-p:my-2">
             {result ? (
               <ReactMarkdown>{result}</ReactMarkdown>
@@ -276,6 +283,49 @@ export default function PrdGeneratorPage() {
   );
 }
 
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleCopy}
+      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 bg-teal-500/10 text-teal-600 hover:bg-teal-500/20"
+    >
+      {copied ? (
+        <>
+          <Check className="w-4 h-4" />
+          已複製
+        </>
+      ) : (
+        <>
+          <Copy className="w-4 h-4" />
+          複製全文
+        </>
+      )}
+    </button>
+  );
+}
+
 function HistoryItem({ item }: { item: { id: number; inputs: Record<string, string>; result: string; createdAt: string } }) {
   const [expanded, setExpanded] = useState(false);
   const date = new Date(item.createdAt);
@@ -301,7 +351,10 @@ function HistoryItem({ item }: { item: { id: number; inputs: Record<string, stri
       </button>
       {expanded && (
         <div className="px-5 pb-5 border-t border-border/50">
-          <div className="mt-4 prose prose-sm max-w-none text-foreground/90 leading-relaxed prose-headings:text-foreground prose-h1:text-2xl prose-h1:font-bold prose-h2:text-xl prose-h2:font-bold prose-h3:text-lg prose-h3:font-semibold prose-strong:text-foreground">
+          <div className="flex justify-end mt-3 mb-2">
+            <CopyButton text={item.result} />
+          </div>
+          <div className="prose prose-sm max-w-none text-foreground/90 leading-relaxed prose-headings:text-foreground prose-h1:text-2xl prose-h1:font-bold prose-h2:text-xl prose-h2:font-bold prose-h3:text-lg prose-h3:font-semibold prose-strong:text-foreground">
             <ReactMarkdown>{item.result}</ReactMarkdown>
           </div>
         </div>
