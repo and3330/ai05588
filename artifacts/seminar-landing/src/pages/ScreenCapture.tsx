@@ -171,10 +171,10 @@ export default function ScreenCapture() {
           <CoursePreviewSection />
           <InstructorSection />
           <PortfolioSection />
-          <TestimonialsSection />
           <StudentOutcomesSection />
           <CurriculumSection />
           <ExclusiveResourcesSection />
+          <TestimonialsSection />
           <ComparisonSection />
           <PricingSection />
           <GuaranteeSection />

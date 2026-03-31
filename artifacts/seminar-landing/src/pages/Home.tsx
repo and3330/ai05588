@@ -32,10 +32,10 @@ export default function Home() {
         <InstructorSection />
         <MediaCoverageSection />
         <PortfolioSection />
-        <TestimonialsSection />
         <StudentOutcomesSection />
         <CurriculumSection />
         <ExclusiveResourcesSection />
+        <TestimonialsSection />
         <ComparisonSection />
         <PricingSection />
         <GuaranteeSection />
