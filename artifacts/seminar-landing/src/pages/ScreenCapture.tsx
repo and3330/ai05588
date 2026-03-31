@@ -166,20 +166,20 @@ export default function ScreenCapture() {
         <Navbar />
         <main>
           <HeroSection />
-          <MarketTruthSection />
-          <FAQSection />
-          <ComparisonSection />
           <TargetAudienceSection />
+          <MarketTruthSection />
           <CoursePreviewSection />
-          <CurriculumSection />
-          <PortfolioSection />
           <InstructorSection />
+          <PortfolioSection />
           <StudentOutcomesSection />
+          <CurriculumSection />
           <ExclusiveResourcesSection />
           <TestimonialsSection />
-          <GuaranteeSection />
+          <ComparisonSection />
           <PricingSection />
+          <GuaranteeSection />
           <RegisterSection />
+          <FAQSection />
         </main>
         <Footer />
       </div>
