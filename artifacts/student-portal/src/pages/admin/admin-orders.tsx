@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell, User, Phone, X } from "lucide-react";
 
 interface Order {
   id: number;
@@ -24,6 +24,7 @@ interface Order {
   userId: number;
   userName: string | null;
   userEmail: string | null;
+  userPhone: string | null;
   source?: "order" | "purchase";
 }
 
@@ -548,6 +549,7 @@ export default function AdminOrders() {
 
   const [remindingId, setRemindingId] = React.useState<number | null>(null);
   const [remindMsg, setRemindMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
+  const [memberDetailId, setMemberDetailId] = React.useState<string | null>(null);
 
   const handleSendReminder = async (order: Order) => {
     setRemindingId(order.id);
@@ -769,9 +771,42 @@ export default function AdminOrders() {
                     )}
                     {col("orderNumber") && <td className="px-3 py-3 font-mono text-xs">{order.orderNumber}</td>}
                     {col("student") && (
-                    <td className="px-3 py-3">
-                      <div className="font-medium text-foreground">{order.userName || "—"}</div>
-                      <div className="text-xs text-muted-foreground">{order.userEmail}</div>
+                    <td className="px-3 py-3 relative">
+                      <button
+                        onClick={() => setMemberDetailId(memberDetailId === `${order.source}-${order.id}` ? null : `${order.source}-${order.id}`)}
+                        className="text-left hover:bg-primary/5 rounded-lg px-1.5 py-1 -mx-1.5 -my-1 transition-colors group"
+                      >
+                        <div className="font-medium text-foreground group-hover:text-primary transition-colors">{order.userName || "—"}</div>
+                        <div className="text-xs text-muted-foreground">{order.userEmail}</div>
+                      </button>
+                      {memberDetailId === `${order.source}-${order.id}` && (
+                        <div className="absolute z-30 mt-1 bg-white rounded-xl shadow-xl border border-border p-4 w-72 animate-in fade-in zoom-in-95 duration-150">
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-sm font-bold text-foreground">會員資料</span>
+                            <button onClick={() => setMemberDetailId(null)} className="p-1 hover:bg-muted rounded-lg transition-colors">
+                              <X className="w-3.5 h-3.5 text-muted-foreground" />
+                            </button>
+                          </div>
+                          <div className="space-y-2.5">
+                            <div className="flex items-center gap-2.5">
+                              <User className="w-4 h-4 text-muted-foreground shrink-0" />
+                              <span className="text-sm text-foreground">{order.userName || "未填寫"}</span>
+                            </div>
+                            <div className="flex items-center gap-2.5">
+                              <Mail className="w-4 h-4 text-muted-foreground shrink-0" />
+                              <a href={`mailto:${order.userEmail}`} className="text-sm text-primary hover:underline break-all">{order.userEmail || "未填寫"}</a>
+                            </div>
+                            <div className="flex items-center gap-2.5">
+                              <Phone className="w-4 h-4 text-muted-foreground shrink-0" />
+                              {order.userPhone ? (
+                                <a href={`tel:${order.userPhone}`} className="text-sm text-primary hover:underline">{order.userPhone}</a>
+                              ) : (
+                                <span className="text-sm text-muted-foreground">未填寫</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </td>
                     )}
                     {col("product") && <td className="px-3 py-3 text-foreground">{order.productName}</td>}

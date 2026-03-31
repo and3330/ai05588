@@ -410,6 +410,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           userId: ordersTable.userId,
           userName: usersTable.name,
           userEmail: usersTable.email,
+          userPhone: usersTable.phone,
         })
         .from(ordersTable)
         .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
@@ -434,6 +435,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           userId: purchasesTable.userId,
           userName: usersTable.name,
           userEmail: usersTable.email,
+          userPhone: usersTable.phone,
         })
         .from(purchasesTable)
         .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
@@ -468,6 +470,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       userId: p.userId,
       userName: p.userName,
       userEmail: p.userEmail,
+      userPhone: p.userPhone,
       source: "purchase" as const,
     }));
 
