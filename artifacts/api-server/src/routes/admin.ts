@@ -490,6 +490,102 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
   }
 });
 
+router.get("/admin/orders/region-stats", requireAdminOrSubAdmin, async (_req, res) => {
+  try {
+    const allUsers = await db
+      .select({ phone: usersTable.phone })
+      .from(usersTable);
+
+    const regionMap: Record<string, { label: string; flag: string; count: number }> = {};
+    let noPhoneCount = 0;
+    let unknownCount = 0;
+
+    const prefixToRegion: [string, string, string][] = [
+      ["+886", "台灣", "🇹🇼"],
+      ["+852", "香港", "🇭🇰"],
+      ["+853", "澳門", "🇲🇴"],
+      ["+86", "中國大陸", "🇨🇳"],
+      ["+65", "新加坡", "🇸🇬"],
+      ["+60", "馬來西亞", "🇲🇾"],
+      ["+81", "日本", "🇯🇵"],
+      ["+82", "韓國", "🇰🇷"],
+      ["+1", "美國/加拿大", "🇺🇸"],
+      ["+44", "英國", "🇬🇧"],
+      ["+61", "澳洲", "🇦🇺"],
+      ["+64", "紐西蘭", "🇳🇿"],
+      ["+66", "泰國", "🇹🇭"],
+      ["+84", "越南", "🇻🇳"],
+      ["+62", "印尼", "🇮🇩"],
+      ["+63", "菲律賓", "🇵🇭"],
+      ["+91", "印度", "🇮🇳"],
+      ["+49", "德國", "🇩🇪"],
+      ["+33", "法國", "🇫🇷"],
+      ["+39", "義大利", "🇮🇹"],
+      ["+34", "西班牙", "🇪🇸"],
+      ["+31", "荷蘭", "🇳🇱"],
+      ["+46", "瑞典", "🇸🇪"],
+      ["+41", "瑞士", "🇨🇭"],
+      ["+55", "巴西", "🇧🇷"],
+    ];
+
+    for (const user of allUsers) {
+      const phone = user.phone?.trim();
+      if (!phone) {
+        noPhoneCount++;
+        continue;
+      }
+
+      let matched = false;
+      const sortedPrefixes = [...prefixToRegion].sort((a, b) => b[0].length - a[0].length);
+      for (const [prefix, label, flag] of sortedPrefixes) {
+        if (phone.startsWith(prefix)) {
+          if (!regionMap[prefix]) {
+            regionMap[prefix] = { label, flag, count: 0 };
+          }
+          regionMap[prefix].count++;
+          matched = true;
+          break;
+        }
+      }
+
+      if (!matched) {
+        if (/^09\d{8}$/.test(phone) || /^9\d{8}$/.test(phone)) {
+          const key = "+886";
+          if (!regionMap[key]) {
+            regionMap[key] = { label: "台灣", flag: "🇹🇼", count: 0 };
+          }
+          regionMap[key].count++;
+        } else {
+          unknownCount++;
+        }
+      }
+    }
+
+    const regions = Object.entries(regionMap)
+      .map(([prefix, data]) => ({
+        prefix,
+        label: data.label,
+        flag: data.flag,
+        count: data.count,
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    const totalWithPhone = regions.reduce((s, r) => s + r.count, 0) + unknownCount;
+
+    res.json({
+      regions,
+      totalUsers: allUsers.length,
+      totalWithPhone,
+      noPhoneCount,
+      unknownCount,
+      regionCount: regions.length,
+    });
+  } catch (err) {
+    console.error("Admin region stats error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);

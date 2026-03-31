@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell, User, Phone, X } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin } from "lucide-react";
 
 interface Order {
   id: number;
@@ -26,6 +26,22 @@ interface Order {
   userEmail: string | null;
   userPhone: string | null;
   source?: "order" | "purchase";
+}
+
+interface RegionStat {
+  prefix: string;
+  label: string;
+  flag: string;
+  count: number;
+}
+
+interface RegionStats {
+  regions: RegionStat[];
+  totalUsers: number;
+  totalWithPhone: number;
+  noPhoneCount: number;
+  unknownCount: number;
+  regionCount: number;
 }
 
 const statusLabels: Record<string, string> = {
@@ -457,6 +473,8 @@ export default function AdminOrders() {
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [batchOpen, setBatchOpen] = React.useState(false);
   const [visibleColumns, setVisibleColumns] = React.useState<Set<ColumnKey>>(loadVisibleColumns);
+  const [regionStats, setRegionStats] = React.useState<RegionStats | null>(null);
+  const [regionOpen, setRegionOpen] = React.useState(false);
 
   const toggleColumn = React.useCallback((key: ColumnKey) => {
     setVisibleColumns((prev) => {
@@ -493,9 +511,19 @@ export default function AdminOrders() {
     }
   }, []);
 
+  const fetchRegionStats = React.useCallback(async () => {
+    try {
+      const res = await fetch(`/api/admin/orders/region-stats`, { credentials: "include" });
+      if (res.ok) setRegionStats(await res.json());
+    } catch (err) {
+      console.error("Failed to fetch region stats:", err);
+    }
+  }, []);
+
   React.useEffect(() => {
     fetchOrders();
-  }, [fetchOrders]);
+    fetchRegionStats();
+  }, [fetchOrders, fetchRegionStats]);
 
   if (user?.role !== "admin" && user?.role !== "sub_admin") {
     return <div className="text-center py-20 text-muted-foreground">沒有權限</div>;
@@ -644,6 +672,93 @@ export default function AdminOrders() {
             <div className="text-xs text-muted-foreground mb-1">淨收入</div>
             <div className="text-lg font-bold text-green-700">NT$ {totalNet.toLocaleString()}</div>
           </div>
+        </div>
+      )}
+
+      {regionStats && regionStats.regions.length > 0 && (
+        <div className="bg-white rounded-2xl border border-border/50 shadow-sm mb-6 overflow-hidden">
+          <button
+            onClick={() => setRegionOpen(!regionOpen)}
+            className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-muted/30 transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <Globe className="w-5 h-5 text-primary" />
+              <span className="font-bold text-foreground">學員地區分析</span>
+              <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">
+                {regionStats.regionCount} 個地區
+              </span>
+            </div>
+            {regionOpen ? (
+              <ChevronUp className="w-4 h-4 text-muted-foreground" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-muted-foreground" />
+            )}
+          </button>
+          {regionOpen && (
+            <div className="px-5 pb-5 border-t border-border/30">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 mb-4">
+                <div className="bg-blue-50 rounded-xl p-3 border border-blue-100">
+                  <div className="text-xs text-blue-600 mb-1">總學員數</div>
+                  <div className="text-xl font-bold text-blue-700">{regionStats.totalUsers}</div>
+                </div>
+                <div className="bg-green-50 rounded-xl p-3 border border-green-100">
+                  <div className="text-xs text-green-600 mb-1">已填號碼</div>
+                  <div className="text-xl font-bold text-green-700">{regionStats.totalWithPhone}</div>
+                </div>
+                <div className="bg-purple-50 rounded-xl p-3 border border-purple-100">
+                  <div className="text-xs text-purple-600 mb-1">覆蓋地區</div>
+                  <div className="text-xl font-bold text-purple-700">{regionStats.regionCount}</div>
+                </div>
+                <div className="bg-gray-50 rounded-xl p-3 border border-gray-200">
+                  <div className="text-xs text-gray-500 mb-1">未填號碼</div>
+                  <div className="text-xl font-bold text-gray-600">{regionStats.noPhoneCount}</div>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {regionStats.regions.map((r) => {
+                  const pct = regionStats.totalWithPhone > 0 ? (r.count / regionStats.totalWithPhone) * 100 : 0;
+                  return (
+                    <div key={r.prefix} className="flex items-center gap-3">
+                      <span className="text-lg w-8 text-center">{r.flag}</span>
+                      <div className="w-24 sm:w-32 text-sm font-medium text-foreground truncate">{r.label}</div>
+                      <div className="flex-1 h-7 bg-muted/30 rounded-full overflow-hidden relative">
+                        <div
+                          className="absolute inset-y-0 left-0 bg-gradient-to-r from-primary/70 to-primary rounded-full transition-all duration-500"
+                          style={{ width: `${Math.max(pct, 2)}%` }}
+                        />
+                        <div className="absolute inset-0 flex items-center px-3">
+                          <span className="text-xs font-bold text-white drop-shadow-sm"
+                            style={{ opacity: pct > 10 ? 1 : 0 }}
+                          >
+                            {r.count} 人
+                          </span>
+                        </div>
+                      </div>
+                      <div className="w-16 text-right">
+                        <span className="text-sm font-bold text-foreground">{r.count}</span>
+                        <span className="text-xs text-muted-foreground ml-1">({pct.toFixed(1)}%)</span>
+                      </div>
+                    </div>
+                  );
+                })}
+                {regionStats.unknownCount > 0 && (
+                  <div className="flex items-center gap-3">
+                    <span className="text-lg w-8 text-center">❓</span>
+                    <div className="w-24 sm:w-32 text-sm font-medium text-muted-foreground">其他/未識別</div>
+                    <div className="flex-1 h-7 bg-muted/30 rounded-full overflow-hidden relative">
+                      <div
+                        className="absolute inset-y-0 left-0 bg-gray-300 rounded-full"
+                        style={{ width: `${Math.max((regionStats.unknownCount / regionStats.totalWithPhone) * 100, 2)}%` }}
+                      />
+                    </div>
+                    <div className="w-16 text-right">
+                      <span className="text-sm font-bold text-gray-500">{regionStats.unknownCount}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
