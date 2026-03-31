@@ -36,7 +36,7 @@ const bonusItems: Array<{
   { icon: Package, title: "底層 API 商用套件", desc: "直接提供，省下大筆購買費用", video: { webm: "videos/api-suite.webm", mp4: "videos/api-suite.mp4" } },
   { icon: BookOpen, title: "完整課程講義", desc: "圖文並茂電子書，課後隨時複習", video: { webm: "videos/course-notes.webm", mp4: "videos/course-notes.mp4" } },
   { icon: Headphones, title: "ANDY 老師親自解答", desc: "專屬顧問群 1V1 服務，遇到問題不卡關", video: { webm: "videos/andy-support.webm", mp4: "videos/andy-support.mp4" } },
-  { icon: RefreshCw, title: "課程持續更新", desc: "AI 日新月異，我們的內容永遠走在前面" },
+  { icon: RefreshCw, title: "課程持續更新", desc: "補充網站引流機器人腳本教學，讓我們的內容永遠都被別人看得到", video: { webm: "videos/course-updates.webm", mp4: "videos/course-updates.mp4" } },
 ];
 
 export function ExclusiveResourcesSection() {
