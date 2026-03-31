@@ -25,8 +25,13 @@ const coreAdvantages = [
   },
 ];
 
-const bonusItems = [
-  { icon: Layout, title: "所有專業網站模板包", desc: "各行業精美模板，修改文字圖片直接上線" },
+const bonusItems: Array<{
+  icon: typeof Layout;
+  title: string;
+  desc: string;
+  video?: { webm: string; mp4: string };
+}> = [
+  { icon: Layout, title: "所有專業網站模板包", desc: "各行業精美模板，修改文字圖片直接上線", video: { webm: "videos/template-pack.webm", mp4: "videos/template-pack.mp4" } },
   { icon: Settings, title: "AI 自動化模板教學", desc: "手把手教你設定自動化，讓系統幫你賺錢" },
   { icon: Package, title: "底層 API 商用套件", desc: "直接提供，省下大筆購買費用" },
   { icon: BookOpen, title: "完整課程講義", desc: "圖文並茂電子書，課後隨時複習" },
@@ -107,15 +112,43 @@ export function ExclusiveResourcesSection() {
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true, margin: "-30px" }}
                 transition={{ delay: i * 0.06, duration: 0.4 }}
-                className="group flex items-start gap-4 p-5 rounded-xl bg-card border border-border hover:border-accent/30 transition-all duration-300"
+                className={`group rounded-xl bg-card border border-border hover:border-accent/30 transition-all duration-300 overflow-hidden ${bonus.video ? "flex flex-col" : "flex items-start gap-4 p-5"}`}
               >
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent/15 to-primary/15 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
-                  <bonus.icon className="w-5 h-5 text-accent" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-foreground mb-1">{bonus.title}</h4>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{bonus.desc}</p>
-                </div>
+                {bonus.video ? (
+                  <>
+                    <div className="relative w-full aspect-video bg-muted overflow-hidden">
+                      <video
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
+                        className="w-full h-full object-cover"
+                      >
+                        <source src={`${import.meta.env.BASE_URL}${bonus.video.webm}`} type="video/webm" />
+                        <source src={`${import.meta.env.BASE_URL}${bonus.video.mp4}`} type="video/mp4" />
+                      </video>
+                    </div>
+                    <div className="p-4 flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-accent/15 to-primary/15 flex items-center justify-center shrink-0">
+                        <bonus.icon className="w-4 h-4 text-accent" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-foreground mb-1">{bonus.title}</h4>
+                        <p className="text-xs text-muted-foreground leading-relaxed">{bonus.desc}</p>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent/15 to-primary/15 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
+                      <bonus.icon className="w-5 h-5 text-accent" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-foreground mb-1">{bonus.title}</h4>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{bonus.desc}</p>
+                    </div>
+                  </>
+                )}
               </motion.div>
             ))}
           </div>
