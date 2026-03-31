@@ -220,8 +220,9 @@ export default function AdminAnnouncements() {
               onChange={(e) => setFormContent(e.target.value)}
               rows={6}
               className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-foreground resize-y"
-              placeholder="公告內容..."
+              placeholder="公告內容...&#10;&#10;貼上 Vimeo 連結會自動顯示影片播放器&#10;例：https://vimeo.com/123456789"
             />
+            <p className="text-xs text-muted-foreground mt-1">💡 貼上 Vimeo 連結（如 https://vimeo.com/123456789）會自動嵌入影片播放器</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-foreground mb-1">

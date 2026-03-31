@@ -2,13 +2,38 @@ import React, { useState, useEffect } from "react";
 import { useParams, Link } from "wouter";
 import { BookOpen, Calendar, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 
+function getVimeoId(url: string): string | null {
+  const m = url.match(/(?:vimeo\.com\/(?:video\/)?|player\.vimeo\.com\/video\/)(\d+)/);
+  return m ? m[1] : null;
+}
+
 function RichContent({ text }: { text: string }) {
   const parts = text.split(/(https?:\/\/[^\s<]+)/g);
   const isUrl = (s: string) => /^https?:\/\//.test(s);
   return (
     <>
-      {parts.map((part, i) =>
-        isUrl(part) ? (
+      {parts.map((part, i) => {
+        if (!isUrl(part)) return <React.Fragment key={i}>{part}</React.Fragment>;
+
+        const vimeoId = getVimeoId(part);
+        if (vimeoId) {
+          return (
+            <div key={i} className="my-4 rounded-xl overflow-hidden border border-purple-100 shadow-sm">
+              <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
+                <iframe
+                  src={`https://player.vimeo.com/video/${vimeoId}?badge=0&autopause=0&player_id=0`}
+                  className="absolute inset-0 w-full h-full"
+                  frameBorder="0"
+                  allow="autoplay; fullscreen; picture-in-picture"
+                  allowFullScreen
+                  title="Vimeo video"
+                />
+              </div>
+            </div>
+          );
+        }
+
+        return (
           <a
             key={i}
             href={part}
@@ -18,10 +43,8 @@ function RichContent({ text }: { text: string }) {
           >
             {part}
           </a>
-        ) : (
-          <React.Fragment key={i}>{part}</React.Fragment>
-        )
-      )}
+        );
+      })}
     </>
   );
 }
