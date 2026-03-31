@@ -1,7 +1,18 @@
 import { motion } from "framer-motion";
-import { ExternalLink, Users, Gamepad2, ShoppingBag, MessageCircle, Palette, FileText, Radio, Building2, Compass, Film, MoreHorizontal } from "lucide-react";
+import { ExternalLink, Lock, Users, Gamepad2, ShoppingBag, MessageCircle, Palette, FileText, Radio, Building2, Compass, Film, MoreHorizontal } from "lucide-react";
 
-const projects = [
+const projects: Array<{
+  icon: typeof Users;
+  title: string;
+  result: string;
+  color: string;
+  borderColor: string;
+  iconColor: string;
+  tagColor: string;
+  image: string;
+  url?: string;
+  urlLabel?: string;
+}> = [
   {
     icon: Users,
     title: "講師派遣媒合系統",
@@ -11,6 +22,7 @@ const projects = [
     iconColor: "text-violet-400",
     tagColor: "bg-violet-500/10 text-violet-400 border-violet-500/20",
     image: "images/portfolio-1.png",
+    url: "https://icta-pro.com",
   },
   {
     icon: Gamepad2,
@@ -21,6 +33,7 @@ const projects = [
     iconColor: "text-pink-400",
     tagColor: "bg-pink-500/10 text-pink-400 border-pink-500/20",
     image: "images/portfolio-2.png",
+    url: "https://coolmagi.com",
   },
   {
     icon: ShoppingBag,
@@ -31,6 +44,7 @@ const projects = [
     iconColor: "text-blue-400",
     tagColor: "bg-blue-500/10 text-blue-400 border-blue-500/20",
     image: "images/portfolio-3.png",
+    url: "https://cmsedu-life.com",
   },
   {
     icon: MessageCircle,
@@ -41,6 +55,7 @@ const projects = [
     iconColor: "text-emerald-400",
     tagColor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
     image: "images/portfolio-4.png",
+    urlLabel: "未開放",
   },
   {
     icon: Palette,
@@ -51,6 +66,7 @@ const projects = [
     iconColor: "text-orange-400",
     tagColor: "bg-orange-500/10 text-orange-400 border-orange-500/20",
     image: "images/portfolio-5.png",
+    url: "https://cmai-marker.com",
   },
   {
     icon: FileText,
@@ -61,6 +77,7 @@ const projects = [
     iconColor: "text-cyan-400",
     tagColor: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
     image: "images/portfolio-6.png",
+    urlLabel: "學員平台",
   },
   {
     icon: Radio,
@@ -71,6 +88,7 @@ const projects = [
     iconColor: "text-fuchsia-400",
     tagColor: "bg-fuchsia-500/10 text-fuchsia-400 border-fuchsia-500/20",
     image: "images/portfolio-7.png",
+    urlLabel: "學員平台",
   },
   {
     icon: Building2,
@@ -81,6 +99,7 @@ const projects = [
     iconColor: "text-indigo-400",
     tagColor: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
     image: "images/portfolio-8.png",
+    url: "https://sy-superyoung.com",
   },
   {
     icon: Compass,
@@ -163,6 +182,22 @@ export function PortfolioSection() {
                 <div className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-medium ${project.tagColor}`}>
                   {project.result}
                 </div>
+                {project.url ? (
+                  <a
+                    href={project.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-1 text-[11px] text-primary hover:text-primary/80 transition-colors"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>{new URL(project.url).hostname}</span>
+                  </a>
+                ) : project.urlLabel ? (
+                  <div className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <Lock className="w-3 h-3" />
+                    <span>{project.urlLabel}</span>
+                  </div>
+                ) : null}
               </div>
             </motion.div>
           ))}
