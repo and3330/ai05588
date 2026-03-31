@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Gift, Clock, Check, Crown, Sparkles, MessageCircle, ArrowRight, CreditCard, Globe, X } from "lucide-react";
+import { Loader2, Gift, Clock, Check, Crown, Sparkles, MessageCircle, ArrowRight, CreditCard, Globe, X, Video, Search, UserCheck, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
@@ -282,6 +282,57 @@ export default function ConsultationPage() {
                 預約免費諮詢
               </button>
             )}
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-8 rounded-2xl border border-border bg-white overflow-hidden">
+        <div className="px-6 py-5 bg-gradient-to-r from-primary/5 to-accent/5 border-b border-border">
+          <h2 className="text-lg font-bold text-foreground">為什麼需要一對一預約服務？</h2>
+          <p className="text-sm text-muted-foreground mt-1">課程教的是通用方法，但每個人的狀況不同。以下情況適合預約：</p>
+        </div>
+        <div className="p-6 space-y-5">
+          <div className="flex gap-4">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <Video className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground text-sm mb-1">視訊陪跑 / 深度檢測</h3>
+              <ul className="text-sm text-muted-foreground space-y-1">
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 text-green-500 mt-0.5 flex-shrink-0" />
+                  需要小安老師一對一視訊，帶著你一起把事情做好
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 text-green-500 mt-0.5 flex-shrink-0" />
+                  需要老師幫你做更深入的檢測，例如 SEO 專項檢測、網站體檢等
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex gap-4">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center flex-shrink-0">
+              <Lock className="w-5 h-5 text-amber-600" />
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground text-sm mb-1">專屬預約的私人時間</h3>
+              <ul className="text-sm text-muted-foreground space-y-1">
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 text-green-500 mt-0.5 flex-shrink-0" />
+                  這是私下預約的專屬時間，不是透過交流群的公開回覆
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 text-green-500 mt-0.5 flex-shrink-0" />
+                  也不是透過 LINE 的文字訊息回覆，而是老師為你安排的完整時段
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-muted/50 border border-border/60 px-4 py-3 text-sm text-muted-foreground">
+            <p className="font-medium text-foreground mb-1">💡 關於收費方式</p>
+            <p>以下方案皆為<strong className="text-foreground">線上服務</strong>價格。如需<strong className="text-foreground">實體服務</strong>（面對面諮詢），費用將另外計算，並會產生額外的車馬費，詳情請透過 LINE 與老師確認。</p>
           </div>
         </div>
       </div>
