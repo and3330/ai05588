@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import OpenAI from "openai";
+import { queryKnowledgeBase, formatKnowledgeContext } from "./rag";
 
 const openaiClient = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "",
@@ -192,8 +193,18 @@ export async function generateAIResponse(userMessage: string, userId: string, is
       ? "\n（注意：這是在 LINE 群組中的對話，回答要更簡潔。）"
       : "";
 
+    let ragContext = "";
+    try {
+      const ragResults = await queryKnowledgeBase(userMessage, 3, 0.3);
+      if (ragResults.length > 0) {
+        ragContext = formatKnowledgeContext(ragResults);
+      }
+    } catch (ragErr) {
+      console.error("RAG query failed (non-fatal):", ragErr);
+    }
+
     const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
-      { role: "system", content: SYSTEM_PROMPT + contextNote },
+      { role: "system", content: SYSTEM_PROMPT + ragContext + contextNote },
       ...history,
       { role: "user", content: userMessage },
     ];

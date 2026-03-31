@@ -1,6 +1,7 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
-import { db } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable } from "@workspace/db/schema";
+import { db, pool } from "@workspace/db";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable } from "@workspace/db/schema";
+import OpenAI from "openai";
 import { eq, and, asc, desc, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -2982,6 +2983,225 @@ router.post("/admin/sync-google-sheets", requireAdmin, async (_req, res) => {
         ? err.message
         : "同步到 Google Sheets 失敗，請確認設定是否正確";
     res.status(500).json({ message });
+  }
+});
+
+const kbOpenai = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "",
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL || undefined,
+});
+
+async function generateEmbedding(text: string): Promise<number[]> {
+  const response = await kbOpenai.embeddings.create({
+    model: "text-embedding-3-small",
+    input: text,
+  });
+  return response.data[0].embedding;
+}
+
+function estimateTokenCount(text: string): number {
+  return Math.ceil(text.length / 2.5);
+}
+
+router.get("/admin/knowledge-base", requireAdminOrSubAdmin, async (_req, res) => {
+  try {
+    const items = await db
+      .select()
+      .from(knowledgeBaseTable)
+      .orderBy(desc(knowledgeBaseTable.updatedAt));
+
+    const client = await pool.connect();
+    try {
+      const result = await client.query(
+        "SELECT id, (embedding IS NOT NULL) as has_embedding FROM knowledge_base"
+      );
+      const embeddingMap = new Map<number, boolean>();
+      for (const row of result.rows) {
+        embeddingMap.set(row.id, row.has_embedding);
+      }
+      const enriched = items.map((item) => ({
+        ...item,
+        hasEmbedding: embeddingMap.get(item.id) || false,
+      }));
+      res.json(enriched);
+    } finally {
+      client.release();
+    }
+  } catch (err) {
+    console.error("Get knowledge base error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/knowledge-base", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const { category, title, content } = req.body;
+    if (!title || !content) {
+      res.status(400).json({ message: "標題和內容為必填" });
+      return;
+    }
+
+    const tokenCount = estimateTokenCount(content);
+    const fullText = `${title}\n\n${content}`;
+    const embedding = await generateEmbedding(fullText);
+
+    const [item] = await db
+      .insert(knowledgeBaseTable)
+      .values({
+        category: category || "general",
+        title,
+        content,
+        tokenCount,
+      })
+      .returning();
+
+    const client = await pool.connect();
+    try {
+      await client.query(
+        "UPDATE knowledge_base SET embedding = $1 WHERE id = $2",
+        [`[${embedding.join(",")}]`, item.id]
+      );
+    } finally {
+      client.release();
+    }
+
+    res.json({ ...item, hasEmbedding: true });
+  } catch (err) {
+    console.error("Create knowledge base error:", err);
+    res.status(500).json({ message: "新增失敗" });
+  }
+});
+
+router.put("/admin/knowledge-base/:id", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    const { category, title, content } = req.body;
+    if (!title || !content) {
+      res.status(400).json({ message: "標題和內容為必填" });
+      return;
+    }
+
+    const tokenCount = estimateTokenCount(content);
+    const fullText = `${title}\n\n${content}`;
+    const embedding = await generateEmbedding(fullText);
+
+    const [updated] = await db
+      .update(knowledgeBaseTable)
+      .set({
+        category: category || "general",
+        title,
+        content,
+        tokenCount,
+        updatedAt: new Date(),
+      })
+      .where(eq(knowledgeBaseTable.id, id))
+      .returning();
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到該筆資料" });
+      return;
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query(
+        "UPDATE knowledge_base SET embedding = $1 WHERE id = $2",
+        [`[${embedding.join(",")}]`, id]
+      );
+    } finally {
+      client.release();
+    }
+
+    res.json({ ...updated, hasEmbedding: true });
+  } catch (err) {
+    console.error("Update knowledge base error:", err);
+    res.status(500).json({ message: "更新失敗" });
+  }
+});
+
+router.delete("/admin/knowledge-base/:id", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    const [deleted] = await db
+      .delete(knowledgeBaseTable)
+      .where(eq(knowledgeBaseTable.id, id))
+      .returning();
+
+    if (!deleted) {
+      res.status(404).json({ message: "找不到該筆資料" });
+      return;
+    }
+    res.json({ message: "已刪除" });
+  } catch (err) {
+    console.error("Delete knowledge base error:", err);
+    res.status(500).json({ message: "刪除失敗" });
+  }
+});
+
+router.post("/admin/knowledge-base/:id/regenerate-embedding", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    const [item] = await db
+      .select()
+      .from(knowledgeBaseTable)
+      .where(eq(knowledgeBaseTable.id, id));
+
+    if (!item) {
+      res.status(404).json({ message: "找不到該筆資料" });
+      return;
+    }
+
+    const fullText = `${item.title}\n\n${item.content}`;
+    const embedding = await generateEmbedding(fullText);
+
+    const client = await pool.connect();
+    try {
+      await client.query(
+        "UPDATE knowledge_base SET embedding = $1 WHERE id = $2",
+        [`[${embedding.join(",")}]`, id]
+      );
+    } finally {
+      client.release();
+    }
+
+    res.json({ message: "向量已重新生成" });
+  } catch (err) {
+    console.error("Regenerate embedding error:", err);
+    res.status(500).json({ message: "重新生成失敗" });
+  }
+});
+
+router.get("/admin/knowledge-base/stats", requireAdminOrSubAdmin, async (_req, res) => {
+  try {
+    const items = await db.select().from(knowledgeBaseTable);
+
+    const client = await pool.connect();
+    let embeddedCount = 0;
+    try {
+      const result = await client.query(
+        "SELECT COUNT(*) as cnt FROM knowledge_base WHERE embedding IS NOT NULL"
+      );
+      embeddedCount = parseInt(result.rows[0].cnt, 10);
+    } finally {
+      client.release();
+    }
+
+    const categories = new Map<string, number>();
+    let totalTokens = 0;
+    for (const item of items) {
+      categories.set(item.category, (categories.get(item.category) || 0) + 1);
+      totalTokens += item.tokenCount || 0;
+    }
+
+    res.json({
+      totalEntries: items.length,
+      embeddedCount,
+      totalTokens,
+      categories: Object.fromEntries(categories),
+    });
+  } catch (err) {
+    console.error("Knowledge base stats error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
   }
 });
 

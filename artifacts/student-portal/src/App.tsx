@@ -27,6 +27,7 @@ import AdminAnnouncements from "./pages/admin/admin-announcements";
 import AdminResources from "./pages/admin/admin-resources";
 import AdminAgreements from "./pages/admin/admin-agreements";
 import AdminShowcase from "./pages/admin/admin-showcase";
+import AdminKnowledgeBase from "./pages/admin/admin-knowledge-base";
 import ShowcaseWebsites from "./pages/showcase-websites";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
@@ -189,6 +190,9 @@ function Router() {
       </Route>
       <Route path="/admin/showcase">
         <ProtectedRoute component={AdminShowcase} />
+      </Route>
+      <Route path="/admin/knowledge-base">
+        <ProtectedRoute component={AdminKnowledgeBase} />
       </Route>
 
       <Route path="/shared-tools/my">

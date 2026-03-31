@@ -19,3 +19,4 @@ export * from "./resources";
 export * from "./referral";
 export * from "./purchase-agreements";
 export * from "./showcase-websites";
+export * from "./knowledge-base";
