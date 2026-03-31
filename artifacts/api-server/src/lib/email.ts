@@ -200,6 +200,15 @@ export async function sendWelcomeEmail(options: {
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
+          <div style="background: #f0f4ff; border: 2px solid #c7d2fe; border-radius: 12px; padding: 20px; margin: 0 0 28px;">
+            <p style="margin: 0 0 8px; font-weight: bold; color: #4338ca; font-size: 16px;">📖 請大家先看這篇文章：</p>
+            ${en("Please read this article first:")}
+            <p style="margin: 0;">
+              <a href="https://noncodingai.com/articles/use" style="color: #7c3aed; font-weight: bold; text-decoration: underline; font-size: 15px;">學員後台使用方式與開通</a><br/>
+              ${enSmall("Student Portal Guide & Activation")}
+            </p>
+          </div>
+
           <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">第一件事：註冊 Replit 帳號</h3>
           <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">Step 1: Register a Replit Account</p>
 
