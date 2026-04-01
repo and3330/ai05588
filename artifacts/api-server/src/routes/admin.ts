@@ -6,7 +6,7 @@ import { eq, and, asc, desc, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
-import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail } from "../lib/email";
+import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail, sendHkInvoiceEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
@@ -940,6 +940,65 @@ router.post("/admin/purchases/:id/resend-welcome", requireAdminOrSubAdmin, async
   } catch (err) {
     console.error("Admin resend welcome email error:", err);
     res.status(500).json({ message: "補發歡迎信失敗" });
+  }
+});
+
+router.post("/admin/send-hk-invoice/:id", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    const source = (req.query.source as string) || "purchase";
+
+    let record: { orderNumber: string; productName: string; amount: number; createdAt: Date; userId: number; status: string; paymentChannel?: string | null; paymentGateway?: string | null } | undefined;
+
+    if (source === "order") {
+      const [row] = await db.select().from(ordersTable).where(eq(ordersTable.id, id)).limit(1);
+      if (row) record = { ...row, paymentChannel: null, paymentGateway: row.paymentGateway };
+    } else {
+      const [row] = await db.select().from(purchasesTable).where(eq(purchasesTable.id, id)).limit(1);
+      if (row) record = { ...row, paymentChannel: (row as any).paymentChannel || null, paymentGateway: (row as any).paymentGateway || null };
+    }
+
+    if (!record) {
+      res.status(404).json({ message: "找不到此訂單記錄" });
+      return;
+    }
+
+    if (record.status !== "completed" && record.status !== "paid") {
+      res.status(400).json({ message: "只能對已付款的訂單發送 Invoice" });
+      return;
+    }
+
+    const [user] = await db
+      .select({ name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.id, record.userId))
+      .limit(1);
+
+    if (!user || !user.email) {
+      res.status(404).json({ message: "找不到此學員或無 Email" });
+      return;
+    }
+
+    const sent = await sendHkInvoiceEmail({
+      to: user.email,
+      userName: user.name,
+      orderNumber: record.orderNumber,
+      productName: record.productName,
+      amount: record.amount,
+      createdAt: record.createdAt.toISOString(),
+      paymentChannel: record.paymentChannel,
+      paymentGateway: record.paymentGateway,
+    });
+
+    if (sent) {
+      console.log(`HK Invoice sent to ${user.email} for ${source} ${id}`);
+      res.json({ message: `Invoice 已發送至 ${user.email}` });
+    } else {
+      res.status(500).json({ message: "Invoice 發送失敗" });
+    }
+  } catch (err) {
+    console.error("Send HK invoice error:", err);
+    res.status(500).json({ message: "Invoice 發送失敗" });
   }
 });
 

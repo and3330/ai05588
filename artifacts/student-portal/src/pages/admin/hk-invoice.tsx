@@ -1,8 +1,9 @@
 import React from "react";
-import { X, Printer, Download } from "lucide-react";
+import { X, Printer, Send, Loader2, Check } from "lucide-react";
 
 interface HkInvoiceProps {
   order: {
+    id: number;
     orderNumber: string;
     productName: string;
     amount: number;
@@ -12,6 +13,7 @@ interface HkInvoiceProps {
     userPhone: string | null;
     paymentChannel?: string | null;
     paymentGateway?: string | null;
+    source?: "order" | "purchase";
   };
   onClose: () => void;
 }
@@ -29,6 +31,8 @@ const channelNameMap: Record<string, string> = {
 
 export function HkInvoice({ order, onClose }: HkInvoiceProps) {
   const invoiceRef = React.useRef<HTMLDivElement>(null);
+  const [sending, setSending] = React.useState(false);
+  const [sendResult, setSendResult] = React.useState<{ ok: boolean; msg: string } | null>(null);
 
   const invoiceDate = new Date(order.createdAt);
   const formattedDate = invoiceDate.toLocaleDateString("en-GB", {
@@ -58,31 +62,6 @@ export function HkInvoice({ order, onClose }: HkInvoiceProps) {
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
           body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #1a1a1a; padding: 40px; }
-          .invoice-container { max-width: 800px; margin: 0 auto; }
-          .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 3px solid #6c3ce0; }
-          .brand h1 { font-size: 24px; font-weight: 800; color: #6c3ce0; }
-          .brand p { font-size: 11px; color: #666; margin-top: 4px; }
-          .invoice-title { text-align: right; }
-          .invoice-title h2 { font-size: 28px; font-weight: 700; color: #333; letter-spacing: 2px; }
-          .invoice-title p { font-size: 12px; color: #666; margin-top: 4px; }
-          .info-grid { display: flex; justify-content: space-between; margin-bottom: 32px; }
-          .info-block { flex: 1; }
-          .info-block h3 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #6c3ce0; margin-bottom: 8px; }
-          .info-block p { font-size: 13px; line-height: 1.8; color: #444; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-          thead th { background: #f8f6ff; padding: 12px 16px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #6c3ce0; border-bottom: 2px solid #e8e0ff; }
-          thead th:last-child { text-align: right; }
-          tbody td { padding: 14px 16px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0; }
-          tbody td:last-child { text-align: right; font-weight: 600; }
-          .total-section { display: flex; justify-content: flex-end; margin-bottom: 40px; }
-          .total-box { min-width: 280px; }
-          .total-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 13px; color: #666; }
-          .total-row.grand { padding: 12px 0; margin-top: 8px; border-top: 2px solid #6c3ce0; font-size: 18px; font-weight: 800; color: #1a1a1a; }
-          .footer { text-align: center; padding-top: 24px; border-top: 1px solid #eee; }
-          .footer p { font-size: 11px; color: #999; line-height: 1.8; }
-          .payment-badge { display: inline-block; background: #f0ebff; color: #6c3ce0; padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: 600; margin-top: 4px; }
-          .stamp { margin-top: 32px; text-align: right; }
-          .stamp-text { display: inline-block; border: 3px solid #22c55e; color: #22c55e; padding: 8px 24px; font-size: 18px; font-weight: 800; letter-spacing: 3px; transform: rotate(-5deg); border-radius: 8px; }
           @media print { body { padding: 20px; } }
         </style>
       </head>
@@ -93,6 +72,28 @@ export function HkInvoice({ order, onClose }: HkInvoiceProps) {
     setTimeout(() => {
       printWindow.print();
     }, 300);
+  };
+
+  const handleSendEmail = async () => {
+    setSending(true);
+    setSendResult(null);
+    try {
+      const source = order.source || "purchase";
+      const res = await fetch(`/api/admin/send-hk-invoice/${order.id}?source=${source}`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSendResult({ ok: true, msg: data.message || "Invoice 已發送" });
+      } else {
+        setSendResult({ ok: false, msg: data.message || "發送失敗" });
+      }
+    } catch {
+      setSendResult({ ok: false, msg: "網路錯誤，請重試" });
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -108,11 +109,25 @@ export function HkInvoice({ order, onClose }: HkInvoiceProps) {
           <h3 className="font-bold text-foreground">Hong Kong Invoice 香港收據</h3>
           <div className="flex items-center gap-2">
             <button
+              onClick={handleSendEmail}
+              disabled={sending || !order.userEmail}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700 transition-colors disabled:opacity-50"
+            >
+              {sending ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : sendResult?.ok ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : (
+                <Send className="w-3.5 h-3.5" />
+              )}
+              {sendResult?.ok ? "已發送" : "發送給學員"}
+            </button>
+            <button
               onClick={handlePrint}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors"
             >
               <Printer className="w-3.5 h-3.5" />
-              列印 / Print
+              列印
             </button>
             <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors">
               <X className="w-5 h-5" />
@@ -120,106 +135,127 @@ export function HkInvoice({ order, onClose }: HkInvoiceProps) {
           </div>
         </div>
 
+        {sendResult && (
+          <div className={`mx-6 mt-3 px-4 py-2 rounded-lg text-sm ${sendResult.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+            {sendResult.msg}
+          </div>
+        )}
+
         <div ref={invoiceRef} className="p-8">
-          <div className="invoice-container">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 40, paddingBottom: 20, borderBottom: "3px solid #6c3ce0" }}>
-              <div>
-                <h1 style={{ fontSize: 24, fontWeight: 800, color: "#6c3ce0", margin: 0 }}>Nocoding AI 大學</h1>
-                <p style={{ fontSize: 11, color: "#666", marginTop: 4 }}>CMS Education Company Limited</p>
-                <p style={{ fontSize: 11, color: "#666" }}>創商教育有限公司</p>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <h2 style={{ fontSize: 28, fontWeight: 700, color: "#333", letterSpacing: 2, margin: 0 }}>INVOICE</h2>
-                <p style={{ fontSize: 12, color: "#666", marginTop: 4 }}>收據 / 發票</p>
-              </div>
+          <div style={{ maxWidth: 680, margin: "0 auto", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", color: "#1a1a1a" }}>
+            <div style={{ textAlign: "center", paddingBottom: 24 }}>
+              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: "#7c3aed" }}>Nocoding AI 大學</h1>
+              <p style={{ fontSize: 11, color: "#888", marginTop: 4 }}>KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司</p>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 32 }}>
-              <div style={{ flex: 1 }}>
-                <h3 style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#6c3ce0", marginBottom: 8 }}>Bill To 客戶資料</h3>
-                <p style={{ fontSize: 13, lineHeight: 1.8, color: "#444", margin: 0 }}>
-                  {order.userName || "—"}
-                  <br />
-                  {order.userEmail || "—"}
-                  {order.userPhone && (
-                    <>
+            <div style={{ background: "#f9fafb", borderRadius: 12, padding: 32, border: "1px solid #e5e7eb" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28, paddingBottom: 20, borderBottom: "3px solid #7c3aed" }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 28, fontWeight: 700, color: "#333", letterSpacing: 2 }}>INVOICE</h2>
+                  <p style={{ margin: "4px 0 0", fontSize: 12, color: "#888" }}>收據 / 發票</p>
+                </div>
+              </div>
+
+              <table style={{ width: "100%", marginBottom: 24 }} cellPadding={0} cellSpacing={0}>
+                <tbody>
+                  <tr>
+                    <td style={{ verticalAlign: "top", width: "50%", paddingRight: 16 }}>
+                      <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#7c3aed", marginBottom: 8 }}>Bill To 客戶資料</p>
+                      <p style={{ fontSize: 13, lineHeight: 1.8, color: "#444", margin: 0 }}>
+                        {order.userName || "—"}
+                        <br />
+                        {order.userEmail || "—"}
+                        {order.userPhone && (
+                          <>
+                            <br />
+                            {order.userPhone}
+                          </>
+                        )}
+                      </p>
+                    </td>
+                    <td style={{ verticalAlign: "top", width: "50%", textAlign: "right" }}>
+                      <p style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#7c3aed", marginBottom: 8 }}>Invoice Details 收據資訊</p>
+                      <p style={{ fontSize: 13, lineHeight: 1.8, color: "#444", margin: 0 }}>
+                        <strong>Invoice No. 編號：</strong>{invoiceNumber}
+                        <br />
+                        <strong>Date 日期：</strong>{formattedDate}
+                        <br />
+                        <span style={{ display: "inline-block", background: "#f0ebff", color: "#7c3aed", padding: "4px 12px", borderRadius: 12, fontSize: 11, fontWeight: 600, marginTop: 4 }}>
+                          {paymentMethodLabel}
+                        </span>
+                      </p>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 24 }}>
+                <thead>
+                  <tr>
+                    <th style={{ background: "#f3f0ff", padding: "12px 16px", textAlign: "left", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "#7c3aed", borderBottom: "2px solid #e8e0ff" }}>
+                      Description 項目說明
+                    </th>
+                    <th style={{ background: "#f3f0ff", padding: "12px 16px", textAlign: "center", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "#7c3aed", borderBottom: "2px solid #e8e0ff" }}>
+                      Qty 數量
+                    </th>
+                    <th style={{ background: "#f3f0ff", padding: "12px 16px", textAlign: "right", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "#7c3aed", borderBottom: "2px solid #e8e0ff" }}>
+                      Amount 金額 (NT$)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style={{ padding: "14px 16px", fontSize: 13, color: "#333", borderBottom: "1px solid #f0f0f0" }}>
+                      <strong>{order.productName}</strong>
                       <br />
-                      {order.userPhone}
-                    </>
-                  )}
-                </p>
-              </div>
-              <div style={{ flex: 1, textAlign: "right" }}>
-                <h3 style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#6c3ce0", marginBottom: 8 }}>Invoice Details 收據資訊</h3>
-                <p style={{ fontSize: 13, lineHeight: 1.8, color: "#444", margin: 0 }}>
-                  <strong>Invoice No. 編號：</strong>{invoiceNumber}
-                  <br />
-                  <strong>Date 日期：</strong>{formattedDate}
-                  <br />
-                  <span style={{ display: "inline-block", background: "#f0ebff", color: "#6c3ce0", padding: "4px 12px", borderRadius: 12, fontSize: 11, fontWeight: 600, marginTop: 4 }}>
-                    {paymentMethodLabel}
-                  </span>
-                </p>
-              </div>
-            </div>
+                      <span style={{ fontSize: 11, color: "#888" }}>
+                        Online Course 線上課程（永久觀看 Lifetime Access）
+                      </span>
+                    </td>
+                    <td style={{ padding: "14px 16px", fontSize: 13, color: "#333", borderBottom: "1px solid #f0f0f0", textAlign: "center" }}>1</td>
+                    <td style={{ padding: "14px 16px", fontSize: 13, color: "#333", borderBottom: "1px solid #f0f0f0", textAlign: "right", fontWeight: 600 }}>
+                      {order.amount.toLocaleString()}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
 
-            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 24 }}>
-              <thead>
-                <tr>
-                  <th style={{ background: "#f8f6ff", padding: "12px 16px", textAlign: "left", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "#6c3ce0", borderBottom: "2px solid #e8e0ff" }}>
-                    Description 項目說明
-                  </th>
-                  <th style={{ background: "#f8f6ff", padding: "12px 16px", textAlign: "center", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "#6c3ce0", borderBottom: "2px solid #e8e0ff" }}>
-                    Qty 數量
-                  </th>
-                  <th style={{ background: "#f8f6ff", padding: "12px 16px", textAlign: "right", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5, color: "#6c3ce0", borderBottom: "2px solid #e8e0ff" }}>
-                    Amount 金額 (NT$)
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td style={{ padding: "14px 16px", fontSize: 13, color: "#333", borderBottom: "1px solid #f0f0f0" }}>
-                    <strong>{order.productName}</strong>
-                    <br />
-                    <span style={{ fontSize: 11, color: "#888" }}>
-                      Online Course 線上課程（永久觀看 Lifetime Access）
-                    </span>
-                  </td>
-                  <td style={{ padding: "14px 16px", fontSize: 13, color: "#333", borderBottom: "1px solid #f0f0f0", textAlign: "center" }}>1</td>
-                  <td style={{ padding: "14px 16px", fontSize: 13, color: "#333", borderBottom: "1px solid #f0f0f0", textAlign: "right", fontWeight: 600 }}>
-                    {order.amount.toLocaleString()}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+              <table style={{ width: "100%", marginBottom: 28 }} cellPadding={0} cellSpacing={0}>
+                <tbody>
+                  <tr>
+                    <td style={{ width: "50%" }}></td>
+                    <td style={{ width: "50%" }}>
+                      <table style={{ width: "100%" }} cellPadding={0} cellSpacing={0}>
+                        <tbody>
+                          <tr>
+                            <td style={{ padding: "6px 0", fontSize: 13, color: "#888" }}>Subtotal 小計</td>
+                            <td style={{ padding: "6px 0", fontSize: 13, color: "#888", textAlign: "right" }}>NT$ {order.amount.toLocaleString()}</td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: "6px 0", fontSize: 13, color: "#888" }}>Tax 稅額</td>
+                            <td style={{ padding: "6px 0", fontSize: 13, color: "#888", textAlign: "right" }}>N/A</td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: "10px 0", fontSize: 18, fontWeight: 800, color: "#1a1a1a", borderTop: "2px solid #7c3aed" }}>Total 合計</td>
+                            <td style={{ padding: "10px 0", fontSize: 18, fontWeight: 800, color: "#1a1a1a", borderTop: "2px solid #7c3aed", textAlign: "right" }}>NT$ {order.amount.toLocaleString()}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 40 }}>
-              <div style={{ minWidth: 280 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", fontSize: 13, color: "#666" }}>
-                  <span>Subtotal 小計</span>
-                  <span>NT$ {order.amount.toLocaleString()}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", fontSize: 13, color: "#666" }}>
-                  <span>Tax 稅額</span>
-                  <span>N/A</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", marginTop: 8, borderTop: "2px solid #6c3ce0", fontSize: 18, fontWeight: 800, color: "#1a1a1a" }}>
-                  <span>Total 合計</span>
-                  <span>NT$ {order.amount.toLocaleString()}</span>
-                </div>
+              <div style={{ textAlign: "right", marginBottom: 24 }}>
+                <span style={{ display: "inline-block", border: "3px solid #22c55e", color: "#22c55e", padding: "8px 24px", fontSize: 18, fontWeight: 800, letterSpacing: 3, borderRadius: 8 }}>
+                  PAID 已付款
+                </span>
               </div>
             </div>
 
-            <div style={{ textAlign: "right", marginBottom: 32 }}>
-              <span style={{ display: "inline-block", border: "3px solid #22c55e", color: "#22c55e", padding: "8px 24px", fontSize: 18, fontWeight: 800, letterSpacing: 3, transform: "rotate(-5deg)", borderRadius: 8 }}>
-                PAID 已付款
-              </span>
-            </div>
-
-            <div style={{ textAlign: "center", paddingTop: 24, borderTop: "1px solid #eee" }}>
+            <div style={{ textAlign: "center", padding: "20px 0", marginTop: 16 }}>
               <p style={{ fontSize: 11, color: "#999", lineHeight: 1.8, margin: 0 }}>
-                CMS Education Company Limited 創商教育有限公司
+                KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司
                 <br />
                 Thank you for your purchase! 感謝您的購買！
                 <br />

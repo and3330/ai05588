@@ -793,3 +793,141 @@ export async function sendPendingPaymentReminderEmail(options: {
   }
   return result;
 }
+
+const CHANNEL_NAME_MAP: Record<string, string> = {
+  stripe: "Credit Card (Stripe)",
+  airwallex: "Credit Card (Airwallex)",
+  lwallet: "L Wallet",
+  zhongzu: "Installment",
+  credit_installment: "Credit Card Installment",
+  wechat: "WeChat Pay",
+  alipay: "Alipay",
+  cash: "Cash / Bank Transfer",
+};
+
+export async function sendHkInvoiceEmail(options: {
+  to: string;
+  userName: string;
+  orderNumber: string;
+  productName: string;
+  amount: number;
+  createdAt: string;
+  paymentChannel?: string | null;
+  paymentGateway?: string | null;
+}): Promise<boolean> {
+  const invoiceDate = new Date(options.createdAt);
+  const formattedDate = invoiceDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
+  const invoiceNumber = `INV-${options.orderNumber}`;
+  const paymentMethod = CHANNEL_NAME_MAP[options.paymentChannel || ""] || CHANNEL_NAME_MAP[options.paymentGateway || ""] || "Online Payment";
+  const amountStr = `NT$ ${options.amount.toLocaleString()}`;
+
+  const htmlBody = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 680px; margin: 0 auto; color: #1a1a1a;">
+
+      <div style="text-align: center; padding: 32px 0 24px;">
+        <h1 style="margin: 0; font-size: 22px; color: #7c3aed;">Nocoding AI 大學</h1>
+        <p style="margin: 4px 0 0; font-size: 12px; color: #888;">KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司</p>
+      </div>
+
+      <div style="background: #f9fafb; border-radius: 12px; padding: 32px; border: 1px solid #e5e7eb;">
+
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 3px solid #7c3aed;">
+          <div>
+            <h2 style="margin: 0; font-size: 26px; font-weight: 700; color: #333; letter-spacing: 2px;">INVOICE</h2>
+            <p style="margin: 4px 0 0; font-size: 12px; color: #888;">收據 / 發票</p>
+          </div>
+        </div>
+
+        <table style="width: 100%; margin-bottom: 24px;" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="vertical-align: top; width: 50%; padding-right: 16px;">
+              <p style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #7c3aed; margin: 0 0 8px;">Bill To 客戶資料</p>
+              <p style="font-size: 13px; line-height: 1.8; color: #444; margin: 0;">
+                ${options.userName}<br/>${options.to}
+              </p>
+            </td>
+            <td style="vertical-align: top; width: 50%; text-align: right;">
+              <p style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #7c3aed; margin: 0 0 8px;">Invoice Details 收據資訊</p>
+              <p style="font-size: 13px; line-height: 1.8; color: #444; margin: 0;">
+                <strong>No. 編號：</strong>${invoiceNumber}<br/>
+                <strong>Date 日期：</strong>${formattedDate}<br/>
+                <span style="display: inline-block; background: #f0ebff; color: #7c3aed; padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 600; margin-top: 4px;">${paymentMethod}</span>
+              </p>
+            </td>
+          </tr>
+        </table>
+
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+          <thead>
+            <tr>
+              <th style="background: #f3f0ff; padding: 10px 14px; text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Description 項目說明</th>
+              <th style="background: #f3f0ff; padding: 10px 14px; text-align: center; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Qty</th>
+              <th style="background: #f3f0ff; padding: 10px 14px; text-align: right; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Amount (NT$)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0;">
+                <strong>${options.productName}</strong><br/>
+                <span style="font-size: 11px; color: #888;">Online Course 線上課程（永久觀看 Lifetime Access）</span>
+              </td>
+              <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0; text-align: center;">1</td>
+              <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0; text-align: right; font-weight: 600;">${options.amount.toLocaleString()}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table style="width: 100%; margin-bottom: 28px;" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="width: 50%;"></td>
+            <td style="width: 50%;">
+              <table style="width: 100%;" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding: 6px 0; font-size: 13px; color: #888;">Subtotal 小計</td>
+                  <td style="padding: 6px 0; font-size: 13px; color: #888; text-align: right;">${amountStr}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; font-size: 13px; color: #888;">Tax 稅額</td>
+                  <td style="padding: 6px 0; font-size: 13px; color: #888; text-align: right;">N/A</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px 0; font-size: 17px; font-weight: 800; color: #1a1a1a; border-top: 2px solid #7c3aed;">Total 合計</td>
+                  <td style="padding: 10px 0; font-size: 17px; font-weight: 800; color: #1a1a1a; border-top: 2px solid #7c3aed; text-align: right;">${amountStr}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <div style="text-align: right; margin-bottom: 24px;">
+          <span style="display: inline-block; border: 3px solid #22c55e; color: #22c55e; padding: 6px 20px; font-size: 16px; font-weight: 800; letter-spacing: 3px; border-radius: 6px;">PAID 已付款</span>
+        </div>
+
+      </div>
+
+      <div style="text-align: center; padding: 20px 0; margin-top: 16px;">
+        <p style="font-size: 11px; color: #999; line-height: 1.8; margin: 0;">
+          KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司<br/>
+          Thank you for your purchase! 感謝您的購買！<br/>
+          If you have any questions, please contact us via LINE or WhatsApp.<br/>
+          如有任何疑問，請透過 LINE 或 WhatsApp 聯繫我們。<br/><br/>
+          <span style="font-size: 10px; color: #bbb;">
+            This invoice is computer-generated and is valid without signature.<br/>
+            本收據由系統自動產生，無需簽章即具效力。
+          </span>
+        </p>
+      </div>
+    </div>
+  `;
+
+  const result = await sendEmail({
+    to: options.to,
+    subject: `Invoice ${invoiceNumber} — Nocoding AI 大學 | 課程收據`,
+    html: htmlBody,
+  });
+
+  if (result) {
+    console.log("HK Invoice email sent to:", options.to);
+  }
+  return result;
+}
