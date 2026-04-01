@@ -66,6 +66,8 @@ const channelOptions = [
   { value: "lwallet", label: "L Wallet（10NTD+3.6%）" },
   { value: "zhongzu", label: "中租分期（2.6%）" },
   { value: "credit_installment", label: "信用卡分期（2.5%+1NTD）" },
+  { value: "wechat", label: "微信支付（2.6%）" },
+  { value: "alipay", label: "支付寶（2.6%）" },
 ];
 
 const channelLabels: Record<string, string> = {
@@ -73,6 +75,8 @@ const channelLabels: Record<string, string> = {
   lwallet: "L Wallet",
   zhongzu: "中租分期",
   credit_installment: "信用卡分期",
+  wechat: "微信支付",
+  alipay: "支付寶",
 };
 
 function EditOrderModal({
@@ -100,6 +104,8 @@ function EditOrderModal({
       case "lwallet": fee = Math.round((10 + amt * 0.036) * 100) / 100; break;
       case "zhongzu": fee = Math.round(amt * 0.026 * 100) / 100; break;
       case "credit_installment": fee = Math.round((amt * 0.025 + 1) * 100) / 100; break;
+      case "wechat": fee = Math.round(amt * 0.026 * 100) / 100; break;
+      case "alipay": fee = Math.round(amt * 0.026 * 100) / 100; break;
     }
     const tax = invoiceRequired ? Math.round(amt * 0.05 * 100) / 100 : 0;
     const net = Math.round((amt - fee - tax) * 100) / 100;
