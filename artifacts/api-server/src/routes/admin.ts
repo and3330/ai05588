@@ -12,6 +12,7 @@ import { generateUniqueReferralCode, processReferralCommission, processReferralR
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyAdminManualPurchase, lineNotifyCoursePurchase } from "../lib/line";
 import { syncToGoogleSheets } from "../lib/google-sheets";
+import { detectCountryFromPhone } from "../lib/phone-country";
 
 const router: IRouter = Router();
 
@@ -1504,9 +1505,10 @@ function calculateSettlement(amount: number, channel: string | undefined, invoic
 }
 
 router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
-  const { name, email, sendEmail, purchaseAmount, referralCode, paymentChannel, invoiceRequired } = req.body as {
+  const { name, email, phone, sendEmail, purchaseAmount, referralCode, paymentChannel, invoiceRequired } = req.body as {
     name?: string;
     email?: string;
+    phone?: string;
     sendEmail?: boolean;
     purchaseAmount?: number;
     referralCode?: string;
@@ -1569,6 +1571,8 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
       .values({
         name,
         email: email.toLowerCase(),
+        phone: phone?.trim() || null,
+        country: detectCountryFromPhone(phone),
         passwordHash: hashedPassword,
         role: "student",
         credits: PURCHASE_BONUS_CREDITS,

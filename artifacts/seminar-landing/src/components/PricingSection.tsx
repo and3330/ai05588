@@ -1,9 +1,9 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ArrowRight, Crown, Zap, Gift, Loader2, Eye, EyeOff, CreditCard, Banknote, X, ShieldCheck, ScrollText, FileText } from "lucide-react";
+import { Check, ArrowRight, Crown, Zap, Gift, Loader2, Eye, EyeOff, CreditCard, Banknote, X, ShieldCheck, ScrollText, FileText, Globe, MessageCircle, Phone as PhoneIcon } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "./PurchaseAgreement";
 import { SignaturePad } from "./SignaturePad";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export function PricingSection() {
   return (
@@ -107,8 +107,17 @@ function DirectPurchaseCard() {
   const [signatureData, setSignatureData] = useState<string | null>(null);
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
   const [preOrderCreated, setPreOrderCreated] = useState(false);
+  const [airwallexAvailable, setAirwallexAvailable] = useState(false);
+  const [showWechatAlipayModal, setShowWechatAlipayModal] = useState(false);
 
   const apiBase = "/api";
+
+  useEffect(() => {
+    fetch(`${apiBase}/airwallex/status`)
+      .then((r) => r.json())
+      .then((d) => setAirwallexAvailable(d.available))
+      .catch(() => {});
+  }, []);
 
   async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -214,6 +223,49 @@ function DirectPurchaseCard() {
       if (data.url) {
         window.location.href = data.url;
       }
+    } catch {
+      setError("網路錯誤，請稍後再試");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAirwallexPayment() {
+    setShowPaymentModal(false);
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiBase}/airwallex/landing-checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          password,
+          plan: "direct",
+          contractVersion: CONTRACT_VERSION,
+          preOrderId,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立付款連結失敗");
+        return;
+      }
+
+      const { init } = await import("@airwallex/components-sdk");
+      const { payments } = await init({
+        env: "prod",
+        enabledElements: ["payments"],
+      });
+      payments.redirectToCheckout({
+        intent_id: data.intent_id,
+        client_secret: data.client_secret,
+        currency: data.currency,
+        country_code: "TW",
+        successUrl: data.successUrl,
+      });
     } catch {
       setError("網路錯誤，請稍後再試");
     } finally {
@@ -415,6 +467,22 @@ function DirectPurchaseCard() {
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
 
+                {airwallexAvailable && (
+                  <button
+                    onClick={handleAirwallexPayment}
+                    className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-blue-500/30 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 transition-all duration-200 group"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shrink-0">
+                      <Globe className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">國際信用卡刷卡</p>
+                      <p className="text-xs text-muted-foreground">支援多幣種、國際信用卡 / 銀聯卡</p>
+                    </div>
+                    <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-blue-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                  </button>
+                )}
+
                 <button
                   onClick={handleInstallmentPayment}
                   className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-green-500/30 hover:border-green-500 bg-green-500/5 hover:bg-green-500/10 transition-all duration-200 group"
@@ -428,11 +496,86 @@ function DirectPurchaseCard() {
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
+
+                <button
+                  onClick={() => { setShowPaymentModal(false); setShowWechatAlipayModal(true); }}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-orange-500/30 hover:border-orange-500 bg-orange-500/5 hover:bg-orange-500/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#07C160] to-[#1677FF] flex items-center justify-center shrink-0">
+                    <span className="text-white text-lg font-bold">¥</span>
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-orange-600 transition-colors">微信支付 / 支付寶</p>
+                    <p className="text-xs text-muted-foreground">聯繫客服安排付款</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-orange-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </button>
               </div>
 
               <p className="text-center text-xs text-muted-foreground mt-4">
                 <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
                 所有付款資訊皆受安全加密保護
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showWechatAlipayModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+            onClick={() => setShowWechatAlipayModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
+              className="bg-card rounded-2xl border border-border shadow-2xl p-6 sm:p-8 max-w-sm w-full relative"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => setShowWechatAlipayModal(false)}
+                className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="text-center mb-6">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#07C160] to-[#1677FF] flex items-center justify-center mx-auto mb-4">
+                  <span className="text-white text-2xl font-bold">¥</span>
+                </div>
+                <h3 className="text-xl font-bold text-foreground mb-2">微信支付 / 支付寶</h3>
+                <p className="text-sm text-muted-foreground">請聯繫我們的客服人員為您安排付款</p>
+              </div>
+
+              <div className="space-y-3">
+                <a
+                  href="https://lin.ee/xTi1XBz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#06C755] text-white font-bold hover:bg-[#05b34d] transition-all hover:-translate-y-0.5 shadow-md"
+                >
+                  <MessageCircle className="w-5 h-5" />
+                  LINE 聯繫客服
+                </a>
+                <a
+                  href="https://wa.me/85251648207"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#25D366] text-white font-bold hover:bg-[#1da851] transition-all hover:-translate-y-0.5 shadow-md"
+                >
+                  <PhoneIcon className="w-5 h-5" />
+                  WhatsApp 聯繫客服
+                </a>
+              </div>
+
+              <p className="text-center text-xs text-muted-foreground mt-5">
+                客服將協助您完成微信或支付寶付款流程
               </p>
             </motion.div>
           </motion.div>

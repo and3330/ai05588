@@ -61,6 +61,7 @@ function AddUserModal({
 }) {
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
+  const [phone, setPhone] = React.useState("");
   const [sendEmail, setSendEmail] = React.useState(true);
   const [purchaseAmount, setPurchaseAmount] = React.useState("");
   const [referralCode, setReferralCode] = React.useState("");
@@ -73,9 +74,12 @@ function AddUserModal({
   const channelOptions = [
     { value: "", label: "未指定" },
     { value: "stripe", label: "Stripe（6%）" },
-    { value: "lwallet", label: "L Wallet（10NTD＋3.6%）" },
+    { value: "airwallex", label: "Airwallex（10NTD＋3.6%）" },
     { value: "zhongzu", label: "中租分期（2.6%）" },
     { value: "credit_installment", label: "信用卡分期（2.5%＋1NTD）" },
+    { value: "wechat", label: "微信支付（0%）" },
+    { value: "alipay", label: "支付寶（0%）" },
+    { value: "bank_transfer", label: "銀行轉帳（0%）" },
   ];
 
   const calcSettlement = React.useMemo(() => {
@@ -85,9 +89,10 @@ function AddUserModal({
     let feeLabel = "";
     switch (paymentChannel) {
       case "stripe": fee = Math.round(amt * 0.06 * 100) / 100; feeLabel = `${fee} (6%)`; break;
-      case "lwallet": fee = Math.round((10 + amt * 0.036) * 100) / 100; feeLabel = `${fee} (10+3.6%)`; break;
+      case "airwallex": case "lwallet": fee = Math.round((10 + amt * 0.036) * 100) / 100; feeLabel = `${fee} (10+3.6%)`; break;
       case "zhongzu": fee = Math.round(amt * 0.026 * 100) / 100; feeLabel = `${fee} (2.6%)`; break;
       case "credit_installment": fee = Math.round((amt * 0.025 + 1) * 100) / 100; feeLabel = `${fee} (2.5%+1)`; break;
+      case "wechat": case "alipay": case "bank_transfer": fee = 0; feeLabel = "0"; break;
       default: fee = 0; feeLabel = "0";
     }
     const tax = invoiceRequired ? Math.round(amt * 0.05 * 100) / 100 : 0;
@@ -99,6 +104,7 @@ function AddUserModal({
     if (open) {
       setName("");
       setEmail("");
+      setPhone("");
       setSendEmail(true);
       setPurchaseAmount("");
       setReferralCode("");
@@ -124,6 +130,7 @@ function AddUserModal({
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
+          phone: phone.trim() || undefined,
           sendEmail,
           purchaseAmount: purchaseAmount ? parseFloat(purchaseAmount) : undefined,
           referralCode: referralCode.trim() || undefined,
@@ -201,6 +208,19 @@ function AddUserModal({
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="輸入學員 Email"
                 required
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">
+                手機號碼
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="含國碼，例如 +886912345678"
                 className="w-full px-4 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
             </div>
