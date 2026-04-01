@@ -53,10 +53,10 @@ function RichContent({ text }: { text: string }) {
             <div key={i} className="my-4 rounded-xl overflow-hidden border border-border shadow-sm">
               <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
                 <iframe
-                  src={`https://player.vimeo.com/video/${vimeoId}?badge=0&autopause=0&player_id=0`}
+                  src={`https://player.vimeo.com/video/${vimeoId}?badge=0&autopause=0&player_id=0&app_id=58479`}
                   className="absolute inset-0 w-full h-full"
                   frameBorder="0"
-                  allow="autoplay; fullscreen; picture-in-picture"
+                  allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
                   allowFullScreen
                   title="Vimeo video"
                 />
