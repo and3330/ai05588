@@ -408,6 +408,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           note: ordersTable.note,
           createdAt: ordersTable.createdAt,
           updatedAt: ordersTable.updatedAt,
+          invoiceSentAt: ordersTable.invoiceSentAt,
           userId: ordersTable.userId,
           userName: usersTable.name,
           userEmail: usersTable.email,
@@ -433,6 +434,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           netAmount: purchasesTable.netAmount,
           createdAt: purchasesTable.createdAt,
           updatedAt: purchasesTable.updatedAt,
+          invoiceSentAt: purchasesTable.invoiceSentAt,
           userId: purchasesTable.userId,
           userName: usersTable.name,
           userEmail: usersTable.email,
@@ -468,6 +470,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       note: null as string | null,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
+      invoiceSentAt: p.invoiceSentAt,
       userId: p.userId,
       userName: p.userName,
       userEmail: p.userEmail,
@@ -991,8 +994,14 @@ router.post("/admin/send-hk-invoice/:id", requireAdminOrSubAdmin, async (req, re
     });
 
     if (sent) {
+      const now = new Date();
+      if (source === "order") {
+        await db.update(ordersTable).set({ invoiceSentAt: now }).where(eq(ordersTable.id, id));
+      } else {
+        await db.update(purchasesTable).set({ invoiceSentAt: now }).where(eq(purchasesTable.id, id));
+      }
       console.log(`HK Invoice sent to ${user.email} for ${source} ${id}`);
-      res.json({ message: `Invoice 已發送至 ${user.email}` });
+      res.json({ message: `Invoice 已發送至 ${user.email}`, invoiceSentAt: now.toISOString() });
     } else {
       res.status(500).json({ message: "Invoice 發送失敗" });
     }

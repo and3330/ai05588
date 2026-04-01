@@ -14,8 +14,10 @@ interface HkInvoiceProps {
     paymentChannel?: string | null;
     paymentGateway?: string | null;
     source?: "order" | "purchase";
+    invoiceSentAt?: string | null;
   };
   onClose: () => void;
+  onSent?: (invoiceSentAt: string) => void;
 }
 
 const channelNameMap: Record<string, string> = {
@@ -29,10 +31,13 @@ const channelNameMap: Record<string, string> = {
   cash: "Cash / Bank Transfer",
 };
 
-export function HkInvoice({ order, onClose }: HkInvoiceProps) {
+export function HkInvoice({ order, onClose, onSent }: HkInvoiceProps) {
   const invoiceRef = React.useRef<HTMLDivElement>(null);
   const [sending, setSending] = React.useState(false);
-  const [sendResult, setSendResult] = React.useState<{ ok: boolean; msg: string } | null>(null);
+  const alreadySent = !!order.invoiceSentAt;
+  const [sendResult, setSendResult] = React.useState<{ ok: boolean; msg: string } | null>(
+    alreadySent ? { ok: true, msg: `已於 ${new Date(order.invoiceSentAt!).toLocaleString("zh-TW")} 寄出` } : null
+  );
 
   const invoiceDate = new Date(order.createdAt);
   const formattedDate = invoiceDate.toLocaleDateString("en-GB", {
@@ -86,6 +91,7 @@ export function HkInvoice({ order, onClose }: HkInvoiceProps) {
       const data = await res.json();
       if (res.ok) {
         setSendResult({ ok: true, msg: data.message || "Invoice 已發送" });
+        if (data.invoiceSentAt && onSent) onSent(data.invoiceSentAt);
       } else {
         setSendResult({ ok: false, msg: data.message || "發送失敗" });
       }

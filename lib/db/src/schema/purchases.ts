@@ -24,6 +24,7 @@ export const purchasesTable = pgTable("purchases", {
     .default("pending"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  invoiceSentAt: timestamp("invoice_sent_at"),
 });
 
 export type Purchase = typeof purchasesTable.$inferSelect;

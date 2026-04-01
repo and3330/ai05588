@@ -16,6 +16,7 @@ export const ordersTable = pgTable("orders", {
   note: text("note"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  invoiceSentAt: timestamp("invoice_sent_at"),
 });
 
 export type Order = typeof ordersTable.$inferSelect;

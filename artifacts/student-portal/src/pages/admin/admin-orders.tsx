@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin, FileDown } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin, FileDown, Check } from "lucide-react";
 import { HkInvoice } from "./hk-invoice";
 
 interface Order {
@@ -22,6 +22,7 @@ interface Order {
   note: string | null;
   createdAt: string;
   updatedAt: string;
+  invoiceSentAt?: string | null;
   userId: number;
   userName: string | null;
   userEmail: string | null;
@@ -1022,10 +1023,23 @@ export default function AdminOrders() {
                             </button>
                             <button
                               onClick={() => setInvoiceOrder(order)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-medium transition-colors"
+                              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                                order.invoiceSentAt
+                                  ? "bg-green-50 hover:bg-green-100 text-green-700"
+                                  : "bg-purple-50 hover:bg-purple-100 text-purple-700"
+                              }`}
                             >
-                              <FileDown className="w-3 h-3" />
-                              HK Invoice
+                              {order.invoiceSentAt ? (
+                                <>
+                                  <Check className="w-3 h-3" />
+                                  Invoice 已寄出
+                                </>
+                              ) : (
+                                <>
+                                  <FileDown className="w-3 h-3" />
+                                  HK Invoice
+                                </>
+                              )}
                             </button>
                             {resendMsg && resendMsg.id === order.id && (
                               <span className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
@@ -1103,6 +1117,16 @@ export default function AdminOrders() {
         <HkInvoice
           order={invoiceOrder}
           onClose={() => setInvoiceOrder(null)}
+          onSent={(sentAt) => {
+            setOrders((prev) =>
+              prev.map((o) =>
+                o.id === invoiceOrder.id && o.source === invoiceOrder.source
+                  ? { ...o, invoiceSentAt: sentAt }
+                  : o
+              )
+            );
+            setInvoiceOrder((prev) => prev ? { ...prev, invoiceSentAt: sentAt } : prev);
+          }}
         />
       )}
     </div>
