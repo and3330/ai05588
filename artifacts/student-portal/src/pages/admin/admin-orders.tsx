@@ -1,7 +1,8 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin, FileDown } from "lucide-react";
+import { HkInvoice } from "./hk-invoice";
 
 interface Order {
   id: number;
@@ -474,6 +475,7 @@ export default function AdminOrders() {
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [sourceFilter, setSourceFilter] = React.useState("all");
   const [editOrder, setEditOrder] = React.useState<Order | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = React.useState<Order | null>(null);
   const [resendingId, setResendingId] = React.useState<number | null>(null);
   const [resendMsg, setResendMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
@@ -1018,6 +1020,13 @@ export default function AdminOrders() {
                               )}
                               補發歡迎信
                             </button>
+                            <button
+                              onClick={() => setInvoiceOrder(order)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-medium transition-colors"
+                            >
+                              <FileDown className="w-3 h-3" />
+                              HK Invoice
+                            </button>
                             {resendMsg && resendMsg.id === order.id && (
                               <span className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
                                 {resendMsg.text}
@@ -1087,6 +1096,13 @@ export default function AdminOrders() {
             fetchOrders();
             setSelectedIds(new Set());
           }}
+        />
+      )}
+
+      {invoiceOrder && (
+        <HkInvoice
+          order={invoiceOrder}
+          onClose={() => setInvoiceOrder(null)}
         />
       )}
     </div>
