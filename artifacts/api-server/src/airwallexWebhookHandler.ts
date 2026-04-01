@@ -8,6 +8,7 @@ import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
 import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
 import { notifyCoursePurchase, notifyConsultationBooking, notifyCreditTopup } from "./lib/slack";
+import { detectCountryFromPhone } from "./lib/phone-country";
 import { lineNotifyCoursePurchase, lineNotifyConsultationBooking, lineNotifyCreditTopup } from "./lib/line";
 import crypto from "crypto";
 
@@ -200,12 +201,15 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
 
     const newReferralCode = await generateUniqueReferralCode();
 
+    const detectedCountry = detectCountryFromPhone(customerPhone);
+
     const [newUser] = await db
       .insert(usersTable)
       .values({
         name: customerName,
         email: customerEmail,
         phone: customerPhone || null,
+        country: detectedCountry,
         passwordHash,
         role: "student",
         credits: PURCHASE_BONUS_CREDITS,

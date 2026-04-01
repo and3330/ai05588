@@ -8,6 +8,7 @@ import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail, generateUniqueReferralCode } from "./referral";
 import { notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyConsultationBooking } from "../lib/line";
+import { detectCountryFromPhone } from "../lib/phone-country";
 
 const router: IRouter = Router();
 
@@ -295,6 +296,7 @@ router.post("/stripe/pre-order", async (req, res) => {
           role: "student",
           credits: 0,
           phone: phone?.trim() || null,
+          country: detectCountryFromPhone(phone),
           referralCode: newReferralCode,
           referredBy: referrerId,
         })
@@ -304,7 +306,10 @@ router.post("/stripe/pre-order", async (req, res) => {
     }
 
     if (phone?.trim()) {
-      await db.update(usersTable).set({ phone: phone.trim() }).where(eq(usersTable.id, userId));
+      const phoneUpdate: Record<string, any> = { phone: phone.trim() };
+      const detected = detectCountryFromPhone(phone);
+      if (detected) phoneUpdate.country = detected;
+      await db.update(usersTable).set(phoneUpdate).where(eq(usersTable.id, userId));
     }
 
     const [purchase] = await db
