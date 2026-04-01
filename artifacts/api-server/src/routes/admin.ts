@@ -2,7 +2,7 @@ import { Router, type Request, type Response, type NextFunction, type IRouter } 
 import { db, pool } from "@workspace/db";
 import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable } from "@workspace/db/schema";
 import OpenAI from "openai";
-import { eq, and, asc, desc, sql } from "drizzle-orm";
+import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
@@ -2444,6 +2444,112 @@ router.get("/admin/finance/daily-orders", requireAdmin, async (req: Request, res
     res.json(daily);
   } catch (err) {
     console.error("Admin daily orders error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const days = parseInt((req.query.days as string) || "30", 10);
+
+    function toTaipeiDate(d: Date | string): string {
+      return new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
+    }
+
+    const now = new Date();
+    const todayStr = toTaipeiDate(now);
+    const startDate = new Date(now);
+    startDate.setDate(startDate.getDate() - days + 1);
+    const startStr = toTaipeiDate(startDate);
+
+    const [purchases, expenses] = await Promise.all([
+      db.select({
+        amount: purchasesTable.amount,
+        status: purchasesTable.status,
+        createdAt: purchasesTable.createdAt,
+        userId: purchasesTable.userId,
+      }).from(purchasesTable).where(eq(purchasesTable.status, "completed")),
+      db.select({
+        amount: expensesTable.amount,
+        category: expensesTable.category,
+        date: expensesTable.date,
+      }).from(expensesTable).where(eq(expensesTable.category, "ad_spend")),
+    ]);
+
+    const userIds = [...new Set(purchases.map(p => p.userId))];
+    let userCountryMap = new Map<number, string>();
+    if (userIds.length > 0) {
+      const users = await db.select({ id: usersTable.id, country: usersTable.country })
+        .from(usersTable)
+        .where(inArray(usersTable.id, userIds));
+      userCountryMap = new Map(users.map(u => [u.id, u.country || "未知"]));
+    }
+
+    const dailyMap = new Map<string, {
+      date: string;
+      revenue: number;
+      purchaseCount: number;
+      adSpend: number;
+      byCountry: Record<string, { revenue: number; count: number }>;
+    }>();
+
+    for (let i = 0; i < days; i++) {
+      const d = new Date(startDate);
+      d.setDate(d.getDate() + i);
+      const key = toTaipeiDate(d);
+      dailyMap.set(key, { date: key, revenue: 0, purchaseCount: 0, adSpend: 0, byCountry: {} });
+    }
+
+    for (const p of purchases) {
+      const key = toTaipeiDate(p.createdAt);
+      const entry = dailyMap.get(key);
+      if (entry) {
+        const amt = p.amount / 100;
+        entry.revenue += amt;
+        entry.purchaseCount++;
+        const country = userCountryMap.get(p.userId) || "未知";
+        if (!entry.byCountry[country]) entry.byCountry[country] = { revenue: 0, count: 0 };
+        entry.byCountry[country].revenue += amt;
+        entry.byCountry[country].count++;
+      }
+    }
+
+    for (const e of expenses) {
+      const key = toTaipeiDate(e.date);
+      const entry = dailyMap.get(key);
+      if (entry) {
+        entry.adSpend += e.amount;
+      }
+    }
+
+    const daily = Array.from(dailyMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+
+    const countryTotals: Record<string, { revenue: number; count: number }> = {};
+    let totalRevenue = 0;
+    let totalAdSpend = 0;
+    let totalPurchaseCount = 0;
+
+    for (const d of daily) {
+      totalRevenue += d.revenue;
+      totalAdSpend += d.adSpend;
+      totalPurchaseCount += d.purchaseCount;
+      for (const [country, data] of Object.entries(d.byCountry)) {
+        if (!countryTotals[country]) countryTotals[country] = { revenue: 0, count: 0 };
+        countryTotals[country].revenue += data.revenue;
+        countryTotals[country].count += data.count;
+      }
+    }
+
+    res.json({
+      daily,
+      countryTotals,
+      totalRevenue,
+      totalAdSpend,
+      totalPurchaseCount,
+      roas: totalAdSpend > 0 ? totalRevenue / totalAdSpend : 0,
+    });
+  } catch (err) {
+    console.error("Admin ad-roas error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

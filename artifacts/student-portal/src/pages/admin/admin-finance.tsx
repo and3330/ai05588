@@ -107,7 +107,22 @@ interface DailyOrder {
   manualAmount: number;
 }
 
-type Tab = "overview" | "daily" | "expenses" | "income";
+interface AdRoasData {
+  daily: Array<{
+    date: string;
+    revenue: number;
+    purchaseCount: number;
+    adSpend: number;
+    byCountry: Record<string, { revenue: number; count: number }>;
+  }>;
+  countryTotals: Record<string, { revenue: number; count: number }>;
+  totalRevenue: number;
+  totalAdSpend: number;
+  totalPurchaseCount: number;
+  roas: number;
+}
+
+type Tab = "overview" | "daily" | "expenses" | "income" | "ad-roas";
 
 export default function AdminFinance() {
   const [tab, setTab] = React.useState<Tab>("overview");
@@ -116,6 +131,8 @@ export default function AdminFinance() {
   const [income, setIncome] = React.useState<IncomeRecord[]>([]);
   const [dailyOrders, setDailyOrders] = React.useState<DailyOrder[]>([]);
   const [dailyDays, setDailyDays] = React.useState(30);
+  const [adRoas, setAdRoas] = React.useState<AdRoasData | null>(null);
+  const [adRoasDays, setAdRoasDays] = React.useState(30);
   const [loading, setLoading] = React.useState(true);
 
   const [showExpenseForm, setShowExpenseForm] = React.useState(false);
@@ -133,6 +150,15 @@ export default function AdminFinance() {
     }
   }, []);
 
+  const fetchAdRoas = React.useCallback(async (d: number) => {
+    try {
+      const res = await fetch(`${API}/api/admin/finance/ad-roas?days=${d}`, { credentials: "include" });
+      if (res.ok) setAdRoas(await res.json());
+    } catch (err) {
+      console.error("Failed to fetch ad roas:", err);
+    }
+  }, []);
+
   const fetchAll = React.useCallback(async () => {
     setLoading(true);
     try {
@@ -144,13 +170,13 @@ export default function AdminFinance() {
       if (sRes.ok) setSummary(await sRes.json());
       if (eRes.ok) setExpenses(await eRes.json());
       if (iRes.ok) setIncome(await iRes.json());
-      await fetchDailyOrders(dailyDays);
+      await Promise.all([fetchDailyOrders(dailyDays), fetchAdRoas(adRoasDays)]);
     } catch (err) {
       console.error("Failed to fetch finance data:", err);
     } finally {
       setLoading(false);
     }
-  }, [fetchDailyOrders, dailyDays]);
+  }, [fetchDailyOrders, dailyDays, fetchAdRoas, adRoasDays]);
 
   React.useEffect(() => {
     fetchAll();
@@ -237,7 +263,7 @@ export default function AdminFinance() {
       </motion.div>
 
       <div className="flex gap-2 border-b border-border pb-0 overflow-x-auto">
-        {(["overview", "daily", "expenses", "income"] as Tab[]).map((t) => (
+        {(["overview", "daily", "ad-roas", "expenses", "income"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -247,12 +273,22 @@ export default function AdminFinance() {
                 : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
             }`}
           >
-            {t === "overview" ? "總覽" : t === "daily" ? "每日訂單" : t === "expenses" ? "支出記錄" : "收入記錄"}
+            {t === "overview" ? "總覽" : t === "daily" ? "每日訂單" : t === "ad-roas" ? "廣告 ROAS" : t === "expenses" ? "支出記錄" : "收入記錄"}
           </button>
         ))}
       </div>
 
       {tab === "overview" && summary && <OverviewTab summary={summary} />}
+      {tab === "ad-roas" && adRoas && (
+        <AdRoasTab
+          data={adRoas}
+          days={adRoasDays}
+          onChangeDays={(d) => {
+            setAdRoasDays(d);
+            fetchAdRoas(d);
+          }}
+        />
+      )}
       {tab === "daily" && (
         <DailyOrdersTab
           data={dailyOrders}
@@ -344,6 +380,174 @@ export default function AdminFinance() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function AdRoasTab({
+  data,
+  days,
+  onChangeDays,
+}: {
+  data: AdRoasData;
+  days: number;
+  onChangeDays: (d: number) => void;
+}) {
+  const roasColor = data.roas >= 3 ? "text-green-600" : data.roas >= 2 ? "text-amber-600" : "text-red-600";
+  const roasBg = data.roas >= 3 ? "bg-green-50 border-green-200" : data.roas >= 2 ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200";
+  const roasLabel = data.roas >= 3 ? "✅ 達標" : data.roas >= 2 ? "⚠️ 接近" : "❌ 未達";
+
+  const countries = Object.entries(data.countryTotals).sort((a, b) => b[1].revenue - a[1].revenue);
+  const dailyWithData = data.daily.filter(d => d.revenue > 0 || d.adSpend > 0);
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          基於後台實際購買數據計算，廣告花費來自支出記錄中的「廣告費」類別
+        </p>
+        <div className="flex gap-2">
+          {[7, 14, 30, 60, 90].map((d) => (
+            <button
+              key={d}
+              onClick={() => onChangeDays(d)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                days === d
+                  ? "bg-primary text-white"
+                  : "bg-muted/50 text-muted-foreground hover:bg-muted border border-border"
+              }`}
+            >
+              {d} 天
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div className={`p-5 rounded-xl border ${roasBg}`}>
+          <p className="text-sm text-muted-foreground mb-1">整體 ROAS</p>
+          <p className={`text-3xl font-bold ${roasColor}`}>
+            {data.totalAdSpend > 0 ? data.roas.toFixed(2) : "—"}x
+          </p>
+          <p className={`text-sm mt-1 font-medium ${roasColor}`}>{data.totalAdSpend > 0 ? roasLabel : "尚無廣告費"}</p>
+          <p className="text-xs text-muted-foreground mt-1">目標：3.00x</p>
+        </div>
+        <div className="p-5 rounded-xl bg-blue-50 border border-blue-200">
+          <p className="text-sm text-blue-700 mb-1">後台營收</p>
+          <p className="text-2xl font-bold text-blue-700">{formatCurrency(Math.round(data.totalRevenue))}</p>
+          <p className="text-sm text-blue-600 mt-1">{data.totalPurchaseCount} 筆購買</p>
+        </div>
+        <div className="p-5 rounded-xl bg-orange-50 border border-orange-200">
+          <p className="text-sm text-orange-700 mb-1">廣告花費</p>
+          <p className="text-2xl font-bold text-orange-700">{formatCurrency(Math.round(data.totalAdSpend))}</p>
+          <p className="text-xs text-orange-600 mt-1">來自支出記錄</p>
+        </div>
+        <div className="p-5 rounded-xl bg-violet-50 border border-violet-200">
+          <p className="text-sm text-violet-700 mb-1">淨利潤</p>
+          <p className={`text-2xl font-bold ${data.totalRevenue - data.totalAdSpend >= 0 ? "text-green-700" : "text-red-700"}`}>
+            {formatCurrency(Math.round(data.totalRevenue - data.totalAdSpend))}
+          </p>
+          <p className="text-xs text-violet-600 mt-1">營收 - 廣告費</p>
+        </div>
+      </div>
+
+      {countries.length > 0 && (
+        <div className="bg-card rounded-2xl border border-border/50 overflow-hidden shadow-sm">
+          <div className="px-6 py-4 border-b border-border/50 bg-muted/30">
+            <h3 className="text-lg font-bold font-display text-foreground flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-primary" />
+              各地區購買表現
+            </h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border/50 bg-muted/20">
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">地區</th>
+                  <th className="text-center px-4 py-3 font-medium text-muted-foreground">購買數</th>
+                  <th className="text-right px-4 py-3 font-medium text-muted-foreground">營收</th>
+                  <th className="text-right px-4 py-3 font-medium text-muted-foreground">佔比</th>
+                </tr>
+              </thead>
+              <tbody>
+                {countries.map(([country, stats]) => (
+                  <tr key={country} className="border-b border-border/30 hover:bg-muted/20">
+                    <td className="px-4 py-3 font-medium">{country}</td>
+                    <td className="px-4 py-3 text-center font-bold">{stats.count} 筆</td>
+                    <td className="px-4 py-3 text-right font-bold text-green-600">{formatCurrency(Math.round(stats.revenue))}</td>
+                    <td className="px-4 py-3 text-right text-muted-foreground">
+                      {data.totalRevenue > 0 ? ((stats.revenue / data.totalRevenue) * 100).toFixed(1) : 0}%
+                    </td>
+                  </tr>
+                ))}
+                <tr className="bg-muted/30 font-bold">
+                  <td className="px-4 py-3">合計</td>
+                  <td className="px-4 py-3 text-center">{data.totalPurchaseCount} 筆</td>
+                  <td className="px-4 py-3 text-right text-green-600">{formatCurrency(Math.round(data.totalRevenue))}</td>
+                  <td className="px-4 py-3 text-right">100%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {dailyWithData.length > 0 && (
+        <div className="bg-card rounded-2xl border border-border/50 overflow-hidden shadow-sm">
+          <div className="px-6 py-4 border-b border-border/50 bg-muted/30">
+            <h3 className="text-lg font-bold font-display text-foreground flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-primary" />
+              每日營收 vs 廣告花費
+            </h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border/50 bg-muted/20">
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">日期</th>
+                  <th className="text-center px-4 py-3 font-medium text-muted-foreground">購買數</th>
+                  <th className="text-right px-4 py-3 font-medium text-muted-foreground">營收</th>
+                  <th className="text-right px-4 py-3 font-medium text-muted-foreground">廣告費</th>
+                  <th className="text-right px-4 py-3 font-medium text-muted-foreground">ROAS</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">地區分佈</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dailyWithData.map((d) => {
+                  const dayRoas = d.adSpend > 0 ? d.revenue / d.adSpend : 0;
+                  const dayRoasColor = d.adSpend === 0 ? "text-muted-foreground" : dayRoas >= 3 ? "text-green-600" : dayRoas >= 2 ? "text-amber-600" : "text-red-600";
+                  const countryEntries = Object.entries(d.byCountry).sort((a, b) => b[1].revenue - a[1].revenue);
+
+                  return (
+                    <tr key={d.date} className="border-b border-border/30 hover:bg-muted/20">
+                      <td className="px-4 py-3 whitespace-nowrap font-medium">{d.date}</td>
+                      <td className="px-4 py-3 text-center font-bold">{d.purchaseCount > 0 ? `${d.purchaseCount} 筆` : "—"}</td>
+                      <td className="px-4 py-3 text-right font-bold text-green-600">
+                        {d.revenue > 0 ? formatCurrency(Math.round(d.revenue)) : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-right text-orange-600">
+                        {d.adSpend > 0 ? formatCurrency(Math.round(d.adSpend)) : "—"}
+                      </td>
+                      <td className={`px-4 py-3 text-right font-bold ${dayRoasColor}`}>
+                        {d.adSpend > 0 ? `${dayRoas.toFixed(2)}x` : "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {countryEntries.map(([country, stats]) => (
+                            <span key={country} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-muted border border-border">
+                              {country} {stats.count}筆
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </motion.div>
   );
 }
 
