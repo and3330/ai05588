@@ -70,6 +70,7 @@ const channelOptions = [
   { value: "credit_installment", label: "信用卡分期（2.5%+1NTD）" },
   { value: "wechat", label: "微信支付（0%）" },
   { value: "alipay", label: "支付寶（0%）" },
+  { value: "bank_transfer", label: "銀行轉帳（0%）" },
 ];
 
 const channelLabels: Record<string, string> = {
@@ -80,6 +81,7 @@ const channelLabels: Record<string, string> = {
   credit_installment: "信用卡分期",
   wechat: "微信支付",
   alipay: "支付寶",
+  bank_transfer: "銀行轉帳",
 };
 
 function EditOrderModal({
@@ -111,6 +113,7 @@ function EditOrderModal({
       case "credit_installment": fee = Math.round((amt * 0.025 + 1) * 100) / 100; break;
       case "wechat": fee = 0; break;
       case "alipay": fee = 0; break;
+      case "bank_transfer": fee = 0; break;
     }
     const tax = invoiceRequired ? Math.round(amt * 0.05 * 100) / 100 : 0;
     const net = Math.round((amt - fee - tax) * 100) / 100;
@@ -913,6 +916,7 @@ export default function AdminOrders() {
                             credit_installment: { label: "分期", bg: "bg-orange-100", text: "text-orange-700" },
                             wechat: { label: "WeChat", bg: "bg-green-100", text: "text-green-700" },
                             alipay: { label: "Alipay", bg: "bg-blue-100", text: "text-blue-700" },
+                            bank_transfer: { label: "銀行轉帳", bg: "bg-gray-100", text: "text-gray-700" },
                           };
                           const info = map[ch];
                           if (!info) return null;

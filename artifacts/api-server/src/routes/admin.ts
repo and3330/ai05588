@@ -1456,7 +1456,7 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
 
 const PURCHASE_BONUS_CREDITS = 500;
 
-const VALID_PAYMENT_CHANNELS = ["stripe", "airwallex", "lwallet", "zhongzu", "credit_installment", "wechat", "alipay"];
+const VALID_PAYMENT_CHANNELS = ["stripe", "airwallex", "lwallet", "zhongzu", "credit_installment", "wechat", "alipay", "bank_transfer"];
 
 function calculateSettlement(amount: number, channel: string | undefined, invoiceRequired: boolean) {
   let feeRate = "";
@@ -1485,6 +1485,7 @@ function calculateSettlement(amount: number, channel: string | undefined, invoic
       break;
     case "wechat":
     case "alipay":
+    case "bank_transfer":
       feeRate = "0%";
       feeAmount = 0;
       break;
