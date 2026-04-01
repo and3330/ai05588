@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -147,6 +147,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         { href: "/results", label: "我的成果", icon: Award },
         { href: "/tools", label: "AI 課程工具", icon: Wand2 },
         { href: "/consultation", label: "一對一預約", icon: CalendarCheck },
+        { href: "/faq", label: "常見問答", icon: HelpCircle },
       ],
     },
     {
