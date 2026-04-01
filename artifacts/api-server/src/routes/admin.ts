@@ -997,12 +997,14 @@ router.post("/admin/send-hk-invoice/:id", requireAdminOrSubAdmin, async (req, re
       return;
     }
 
+    const displayAmount = source === "order" ? record.amount : Math.round(record.amount / 100);
+
     const sent = await sendHkInvoiceEmail({
       to: user.email,
       userName: user.name,
       orderNumber: record.orderNumber,
       productName: record.productName,
-      amount: record.amount,
+      amount: displayAmount,
       createdAt: record.createdAt.toISOString(),
       paymentChannel: record.paymentChannel,
       paymentGateway: record.paymentGateway,
