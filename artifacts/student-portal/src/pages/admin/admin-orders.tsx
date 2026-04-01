@@ -65,7 +65,7 @@ const statusColors: Record<string, string> = {
 const channelOptions = [
   { value: "", label: "未指定" },
   { value: "stripe", label: "Stripe（6%）" },
-  { value: "lwallet", label: "L Wallet（10NTD+3.6%）" },
+  { value: "airwallex", label: "Airwallex（10NTD+3.6%）" },
   { value: "zhongzu", label: "中租分期（2.6%）" },
   { value: "credit_installment", label: "信用卡分期（2.5%+1NTD）" },
   { value: "wechat", label: "微信支付（0%）" },
@@ -74,7 +74,8 @@ const channelOptions = [
 
 const channelLabels: Record<string, string> = {
   stripe: "Stripe",
-  lwallet: "L Wallet",
+  airwallex: "Airwallex",
+  lwallet: "Airwallex",
   zhongzu: "中租分期",
   credit_installment: "信用卡分期",
   wechat: "微信支付",
@@ -103,6 +104,7 @@ function EditOrderModal({
     let fee = 0;
     switch (paymentChannel) {
       case "stripe": fee = Math.round(amt * 0.06 * 100) / 100; break;
+      case "airwallex":
       case "lwallet": fee = Math.round((10 + amt * 0.036) * 100) / 100; break;
       case "zhongzu": fee = Math.round(amt * 0.026 * 100) / 100; break;
       case "credit_installment": fee = Math.round((amt * 0.025 + 1) * 100) / 100; break;

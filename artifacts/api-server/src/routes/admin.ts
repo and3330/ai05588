@@ -447,9 +447,12 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
 
     const channelLabels: Record<string, string> = {
       stripe: "Stripe",
-      lwallet: "L Wallet",
+      airwallex: "Airwallex",
+      lwallet: "Airwallex",
       zhongzu: "中租分期",
       credit_installment: "信用卡分期",
+      wechat: "微信支付",
+      alipay: "支付寶",
     };
 
     const purchaseRows = purchases.map((p) => ({
@@ -1442,7 +1445,7 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
 
 const PURCHASE_BONUS_CREDITS = 500;
 
-const VALID_PAYMENT_CHANNELS = ["stripe", "lwallet", "zhongzu", "credit_installment", "wechat", "alipay"];
+const VALID_PAYMENT_CHANNELS = ["stripe", "airwallex", "lwallet", "zhongzu", "credit_installment", "wechat", "alipay"];
 
 function calculateSettlement(amount: number, channel: string | undefined, invoiceRequired: boolean) {
   let feeRate = "";
@@ -1456,6 +1459,7 @@ function calculateSettlement(amount: number, channel: string | undefined, invoic
       feeRate = "6%";
       feeAmount = Math.round(amt * 0.06);
       break;
+    case "airwallex":
     case "lwallet":
       feeRate = "10NTD+3.6%";
       feeAmount = Math.round(10 * 100 + amt * 0.036);

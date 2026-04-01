@@ -255,14 +255,20 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
         .limit(1)
     : [];
 
+  const awAmount = Math.round(intent.amount * 100);
+  const awFeeAmount = Math.round(10 * 100 + awAmount * 0.036);
+
   if (existingPurchase.length > 0) {
     await db
       .update(purchasesTable)
       .set({
         status: "completed",
-        amount: Math.round(intent.amount * 100),
+        amount: awAmount,
         currency: intent.currency || "twd",
         paymentGateway: "airwallex",
+        paymentChannel: "airwallex",
+        channelFeeRate: "10NTD+3.6%",
+        channelFeeAmount: awFeeAmount,
         updatedAt: new Date(),
       })
       .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id));
@@ -271,8 +277,11 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       userId,
       airwallexPaymentIntentId: intent.id,
       paymentGateway: "airwallex",
+      paymentChannel: "airwallex",
+      channelFeeRate: "10NTD+3.6%",
+      channelFeeAmount: awFeeAmount,
       productName: "AI一人公司｜打造你的自動賺錢系統",
-      amount: Math.round(intent.amount * 100),
+      amount: awAmount,
       currency: intent.currency || "twd",
       status: "completed",
     });

@@ -229,14 +229,20 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     .where(eq(purchasesTable.stripeCheckoutSessionId, session.id))
     .limit(1);
 
+  const stripeAmount = session.amount_total ?? 0;
+  const stripeFeeAmount = Math.round(stripeAmount * 0.06);
+
   if (existingPurchase.length > 0) {
     await db
       .update(purchasesTable)
       .set({
         status: "completed",
         stripePaymentIntentId: session.payment_intent as string,
-        amount: session.amount_total ?? 0,
+        amount: stripeAmount,
         currency: session.currency ?? "twd",
+        paymentChannel: "stripe",
+        channelFeeRate: "6%",
+        channelFeeAmount: stripeFeeAmount,
         updatedAt: new Date(),
       })
       .where(eq(purchasesTable.stripeCheckoutSessionId, session.id));
@@ -246,10 +252,13 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       stripeCheckoutSessionId: session.id,
       stripePaymentIntentId: session.payment_intent as string,
       productName: "AI一人公司｜打造你的自動賺錢系統",
-      amount: session.amount_total ?? 0,
+      amount: stripeAmount,
       currency: session.currency ?? "twd",
       status: "completed",
       paymentGateway: "stripe",
+      paymentChannel: "stripe",
+      channelFeeRate: "6%",
+      channelFeeAmount: stripeFeeAmount,
     });
   }
 

@@ -796,8 +796,8 @@ export async function sendPendingPaymentReminderEmail(options: {
 
 const CHANNEL_NAME_MAP: Record<string, string> = {
   stripe: "Credit Card (Stripe)",
-  airwallex: "Credit Card (Airwallex)",
-  lwallet: "L Wallet",
+  airwallex: "Airwallex",
+  lwallet: "Airwallex",
   zhongzu: "Installment",
   credit_installment: "Credit Card Installment",
   wechat: "WeChat Pay",
