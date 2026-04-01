@@ -94,12 +94,13 @@ function EditOrderModal({
   const isPurchase = order.source === "purchase";
   const [status, setStatus] = React.useState(order.status);
   const [note, setNote] = React.useState(order.note || "");
+  const [amount, setAmount] = React.useState(order.amount);
   const [paymentChannel, setPaymentChannel] = React.useState(order.paymentChannel || "");
   const [invoiceRequired, setInvoiceRequired] = React.useState(order.invoiceRequired || false);
   const [saving, setSaving] = React.useState(false);
 
   const settlement = React.useMemo(() => {
-    const amt = order.amount;
+    const amt = amount;
     if (amt <= 0) return null;
     let fee = 0;
     switch (paymentChannel) {
@@ -114,7 +115,7 @@ function EditOrderModal({
     const tax = invoiceRequired ? Math.round(amt * 0.05 * 100) / 100 : 0;
     const net = Math.round((amt - fee - tax) * 100) / 100;
     return { fee, tax, net };
-  }, [order.amount, paymentChannel, invoiceRequired]);
+  }, [amount, paymentChannel, invoiceRequired]);
 
   async function handleSave() {
     setSaving(true);
@@ -128,9 +129,11 @@ function EditOrderModal({
         body.status = statusMap[status] || status;
         body.paymentChannel = paymentChannel || null;
         body.invoiceRequired = invoiceRequired;
+        if (amount !== order.amount) body.amount = amount;
       } else {
         body.status = status;
         body.note = note;
+        if (amount !== order.amount) body.amount = amount;
       }
       const res = await fetch(endpoint, {
         method: "PUT",
@@ -154,7 +157,19 @@ function EditOrderModal({
       <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
         <h3 className="text-lg font-bold text-foreground">編輯訂單 {order.orderNumber}</h3>
         <div className="text-sm text-muted-foreground">
-          {order.userName} · {order.userEmail} · NT$ {order.amount.toLocaleString()}
+          {order.userName} · {order.userEmail}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">付款金額 (NT$)</label>
+          <input
+            type="number"
+            value={amount}
+            onChange={(e) => setAmount(Number(e.target.value))}
+            min={0}
+            step={1}
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          />
         </div>
 
         <div>

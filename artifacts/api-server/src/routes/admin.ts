@@ -619,11 +619,16 @@ router.get("/admin/orders/region-stats", requireAdminOrSubAdmin, async (_req, re
 router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { status, note } = req.body;
+    const { status, note, amount } = req.body;
+
+    const updateFields: Record<string, any> = { status, note, updatedAt: new Date() };
+    if (amount !== undefined && typeof amount === "number" && amount >= 0) {
+      updateFields.amount = amount;
+    }
 
     const [updated] = await db
       .update(ordersTable)
-      .set({ status, note, updatedAt: new Date() })
+      .set(updateFields)
       .where(eq(ordersTable.id, id))
       .returning();
 
@@ -740,7 +745,7 @@ router.put("/admin/purchases/batch", requireAdminOrSubAdmin, async (req, res) =>
 router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { status, paymentChannel, invoiceRequired } = req.body;
+    const { status, paymentChannel, invoiceRequired, amount } = req.body;
 
     const validStatuses = ["pending", "completed", "failed", "refunded"];
     if (status && !validStatuses.includes(status)) {
@@ -767,10 +772,16 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
     const updateFields: Record<string, any> = { updatedAt: new Date() };
     if (status) updateFields.status = status;
 
-    if (paymentChannel !== undefined || invoiceRequired !== undefined) {
+    if (amount !== undefined && typeof amount === "number" && amount >= 0) {
+      updateFields.amount = Math.round(amount * 100);
+    }
+
+    const effectiveAmount = updateFields.amount !== undefined ? updateFields.amount : purchase.amount;
+
+    if (paymentChannel !== undefined || invoiceRequired !== undefined || updateFields.amount !== undefined) {
       const ch = paymentChannel !== undefined ? paymentChannel : purchase.paymentChannel;
       const inv = invoiceRequired !== undefined ? invoiceRequired : purchase.invoiceRequired;
-      const settlement = calculateSettlement(purchase.amount, ch || undefined, !!inv);
+      const settlement = calculateSettlement(effectiveAmount, ch || undefined, !!inv);
       updateFields.paymentChannel = ch || null;
       updateFields.channelFeeRate = settlement.feeRate || null;
       updateFields.channelFeeAmount = settlement.feeAmount;
