@@ -902,11 +902,26 @@ export default function AdminOrders() {
                           {isPurchase ? <ShoppingCart className="w-3 h-3" /> : <Coins className="w-3 h-3" />}
                           {isPurchase ? "課程" : "充值"}
                         </span>
-                        {order.paymentGateway === "airwallex" && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-cyan-100 text-cyan-700">
-                            Airwallex
-                          </span>
-                        )}
+                        {(() => {
+                          const ch = order.paymentChannel || order.paymentGateway;
+                          if (!ch) return null;
+                          const map: Record<string, { label: string; bg: string; text: string }> = {
+                            stripe: { label: "Stripe", bg: "bg-indigo-100", text: "text-indigo-700" },
+                            airwallex: { label: "Airwallex", bg: "bg-cyan-100", text: "text-cyan-700" },
+                            lwallet: { label: "Airwallex", bg: "bg-cyan-100", text: "text-cyan-700" },
+                            zhongzu: { label: "中租", bg: "bg-amber-100", text: "text-amber-700" },
+                            credit_installment: { label: "分期", bg: "bg-orange-100", text: "text-orange-700" },
+                            wechat: { label: "WeChat", bg: "bg-green-100", text: "text-green-700" },
+                            alipay: { label: "Alipay", bg: "bg-blue-100", text: "text-blue-700" },
+                          };
+                          const info = map[ch];
+                          if (!info) return null;
+                          return (
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium ${info.bg} ${info.text}`}>
+                              {info.label}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </td>
                     )}
