@@ -24,7 +24,7 @@ const EWEBINAR_CONFIG = {
     readableActionColor: "#ffffff",
     readableOnWhiteColor: "#0079c1ff",
     language: "zh-Hant",
-    duration: 3038,
+    duration: 3024,
   },
   showGdprBanner: false,
   gdprBannerMode: "NoBanner",
@@ -39,7 +39,7 @@ const EWEBINAR_CONFIG = {
   inSeriesLandingPage: false,
   showTimeZone: false,
   button: {
-    btnText: "立即開始 AI 大學的第一堂課",
+    btnText: "立即開始AI大學的第一堂課",
     showButtonTimer: true,
     buttonPrimaryColor: "#cf3939ff",
     buttonReadableColor: "#ffffff",
@@ -53,21 +53,63 @@ const EWEBINAR_CONFIG = {
 };
 
 let scriptLoaded = false;
-function loadWidgetScript() {
+let scriptReady = false;
+const readyCallbacks: (() => void)[] = [];
+
+function loadWidgetScript(onReady: () => void) {
+  if (scriptReady) {
+    onReady();
+    return;
+  }
+  readyCallbacks.push(onReady);
   if (scriptLoaded) return;
   scriptLoaded = true;
+
   const w = window as any;
   w["eWidget"] = "_ew";
-  if (!Array.isArray(w["_ew"])) {
-    w["_ew"] = [];
+
+  if (document.getElementById("_ew")) {
+    scriptReady = true;
+    readyCallbacks.forEach((cb) => cb());
+    readyCallbacks.length = 0;
+    return;
   }
-  if (document.getElementById("_ew")) return;
+
   const js = document.createElement("script");
   js.id = "_ew";
   js.src = "https://app.ewebinar.com/widget.js";
   js.async = true;
+  js.onload = () => {
+    scriptReady = true;
+    readyCallbacks.forEach((cb) => cb());
+    readyCallbacks.length = 0;
+  };
   const fjs = document.getElementsByTagName("script")[0];
   if (fjs?.parentNode) fjs.parentNode.insertBefore(js, fjs);
+}
+
+function injectGdprHideStyles() {
+  if (document.getElementById("ew-gdpr-hide")) return;
+  const style = document.createElement("style");
+  style.id = "ew-gdpr-hide";
+  style.textContent = `
+    [class*="GdprBanner"], [class*="gdpr"], [class*="Gdpr"],
+    [class*="CookieBanner"], [class*="cookie-banner"], [class*="cookieBanner"],
+    [class*="cookie-consent"], [class*="CookieConsent"], [class*="consent-banner"],
+    [class*="ConsentBanner"], [class*="privacy-banner"], [class*="PrivacyBanner"],
+    [id*="gdpr"], [id*="cookie-banner"], [id*="cookie-consent"],
+    .cc-banner, .cc-window, .cc-revoke,
+    [data-testid*="gdpr"], [data-testid*="cookie"] {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      height: 0 !important;
+      max-height: 0 !important;
+      overflow: hidden !important;
+      pointer-events: none !important;
+    }
+  `;
+  document.head.appendChild(style);
 }
 
 let counter = 0;
@@ -86,25 +128,42 @@ export function EwebinarFixedBar() {
     if (hidden) return;
     if (initialized.current) return;
     initialized.current = true;
-    loadWidgetScript();
 
-    const w = window as any;
-    const ew = w["_ew"];
-    if (Array.isArray(ew)) {
-      ew.push(["init", { ...EWEBINAR_CONFIG, root: rootId.current }]);
-    } else if (typeof ew === "function") {
-      ew("init", { ...EWEBINAR_CONFIG, root: rootId.current });
-    }
-    if (typeof w.ewInit === "function") w.ewInit();
+    injectGdprHideStyles();
+
+    loadWidgetScript(() => {
+      const w = window as any;
+      const ew = w["_ew"];
+      if (typeof ew === "function") {
+        ew("init", { ...EWEBINAR_CONFIG, root: rootId.current });
+      } else if (Array.isArray(ew)) {
+        ew.push(["init", { ...EWEBINAR_CONFIG, root: rootId.current }]);
+      }
+      if (typeof w.ewInit === "function") w.ewInit();
+    });
+
+    const gdprInterval = setInterval(() => {
+      const banners = document.querySelectorAll(
+        '[class*="GdprBanner"], [class*="gdpr"], [class*="Gdpr"], [class*="CookieBanner"], [class*="cookie-consent"], [class*="CookieConsent"], .cc-banner, .cc-window'
+      );
+      banners.forEach((el) => {
+        (el as HTMLElement).style.display = "none";
+        const okBtn = el.querySelector('button, [class*="accept"], [class*="Accept"], [class*="ok"], [class*="OK"]');
+        if (okBtn) (okBtn as HTMLElement).click();
+      });
+    }, 500);
 
     const timeout = setTimeout(() => {
       const fixedBarEl = document.querySelector(".ewebinar__FixedBar, .ewebinar__Widget");
       if (!fixedBarEl) {
         setWidgetFailed(true);
       }
-    }, 6000);
+    }, 10000);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(gdprInterval);
+    };
   }, [hidden]);
 
   if (hidden) return null;
