@@ -1659,6 +1659,45 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
   }
 });
 
+router.delete("/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id || isNaN(id)) {
+      res.status(400).json({ message: "無效的用戶 ID" });
+      return;
+    }
+
+    const [targetUser] = await db
+      .select({ id: usersTable.id, role: usersTable.role, name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.id, id))
+      .limit(1);
+
+    if (!targetUser) {
+      res.status(404).json({ message: "用戶不存在" });
+      return;
+    }
+
+    if (targetUser.role === "admin") {
+      res.status(403).json({ message: "無法刪除管理員帳號" });
+      return;
+    }
+
+    await pool.query("DELETE FROM referral_rewards WHERE referrer_id = $1 OR referee_id = $1", [id]);
+    await pool.query("DELETE FROM referral_commissions WHERE referrer_id = $1 OR referee_id = $1", [id]);
+    await pool.query("DELETE FROM referral_withdrawals WHERE user_id = $1", [id]);
+    await pool.query("UPDATE showcase_websites SET user_id = NULL WHERE user_id = $1", [id]);
+
+    await db.delete(usersTable).where(eq(usersTable.id, id));
+
+    console.log(`Admin deleted user: ${targetUser.name} (${targetUser.email}), id=${id}`);
+    res.json({ success: true, message: `已刪除用戶「${targetUser.name}」` });
+  } catch (err) {
+    console.error("Admin delete user error:", err);
+    res.status(500).json({ message: "刪除用戶失敗" });
+  }
+});
+
 router.put("/admin/users/:id/active", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);

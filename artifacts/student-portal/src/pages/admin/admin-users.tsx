@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2 } from "lucide-react";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "未設定", flag: "" },
@@ -645,6 +645,7 @@ export default function AdminUsers() {
   const [resetLinkSendingId, setResetLinkSendingId] = React.useState<number | null>(null);
   const [syncing, setSyncing] = React.useState(false);
   const [syncResult, setSyncResult] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [deletingId, setDeletingId] = React.useState<number | null>(null);
 
   const isAdmin = currentUser?.role === "admin";
   const isSubAdmin = currentUser?.role === "sub_admin";
@@ -717,6 +718,31 @@ export default function AdminUsers() {
       alert("更新失敗");
     } finally {
       setSavingCountry(null);
+    }
+  };
+
+  const deleteUser = async (user: User) => {
+    if (!isAdmin) return;
+    if (user.role === "admin") return;
+    if (!confirm(`確定要刪除用戶「${user.name}」（${user.email}）嗎？\n\n此操作無法復原，該用戶的所有資料（訂單、購買記錄、積分等）都會被永久刪除。`)) return;
+    setDeletingId(user.id);
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "刪除失敗");
+      setUsers((prev) => prev.filter((u) => u.id !== user.id));
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(user.id);
+        return next;
+      });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "刪除用戶失敗");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -1161,6 +1187,20 @@ export default function AdminUsers() {
                             {u.role === "sub_admin" ? "降為學員" : "設為子管理員"}
                           </button>
                         )}
+                        {isAdmin && u.role !== "admin" && (
+                          <button
+                            onClick={() => deleteUser(u)}
+                            disabled={deletingId === u.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors disabled:opacity-50"
+                          >
+                            {deletingId === u.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                            刪除
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1284,6 +1324,16 @@ export default function AdminUsers() {
                     >
                       <UserCog className="w-3.5 h-3.5" />
                       {u.role === "sub_admin" ? "降為學員" : "設為子管理員"}
+                    </button>
+                  )}
+                  {isAdmin && u.role !== "admin" && (
+                    <button
+                      onClick={() => deleteUser(u)}
+                      disabled={deletingId === u.id}
+                      className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors disabled:opacity-50"
+                    >
+                      {deletingId === u.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      刪除
                     </button>
                   )}
                 </div>
