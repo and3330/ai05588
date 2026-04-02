@@ -2462,7 +2462,7 @@ router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Res
     startDate.setDate(startDate.getDate() - days + 1);
     const startStr = toTaipeiDate(startDate);
 
-    const [purchases, expenses] = await Promise.all([
+    const [purchases, expenses, manualIncome] = await Promise.all([
       db.select({
         amount: purchasesTable.amount,
         status: purchasesTable.status,
@@ -2474,6 +2474,11 @@ router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Res
         category: expensesTable.category,
         date: expensesTable.date,
       }).from(expensesTable).where(eq(expensesTable.category, "ad_spend")),
+      db.select({
+        amount: incomeRecordsTable.amount,
+        date: incomeRecordsTable.date,
+        purchaseId: incomeRecordsTable.purchaseId,
+      }).from(incomeRecordsTable),
     ]);
 
     const userIds = [...new Set(purchases.map(p => p.userId))];
@@ -2511,6 +2516,22 @@ router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Res
         if (!entry.byCountry[country]) entry.byCountry[country] = { revenue: 0, count: 0 };
         entry.byCountry[country].revenue += amt;
         entry.byCountry[country].count++;
+      }
+    }
+
+    const linkedPurchaseIds = new Set(
+      manualIncome.filter(i => i.purchaseId !== null).map(i => i.purchaseId)
+    );
+    for (const inc of manualIncome) {
+      if (inc.purchaseId !== null) continue;
+      const key = toTaipeiDate(inc.date);
+      const entry = dailyMap.get(key);
+      if (entry) {
+        entry.revenue += inc.amount;
+        entry.purchaseCount++;
+        if (!entry.byCountry["手動收入"]) entry.byCountry["手動收入"] = { revenue: 0, count: 0 };
+        entry.byCountry["手動收入"].revenue += inc.amount;
+        entry.byCountry["手動收入"].count++;
       }
     }
 
