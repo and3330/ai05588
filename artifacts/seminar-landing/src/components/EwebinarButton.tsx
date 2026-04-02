@@ -58,10 +58,9 @@ function loadWidgetScript() {
   scriptLoaded = true;
   const w = window as any;
   w["eWidget"] = "_ew";
-  if (!w["_ew"]) {
-    w["_ew"] = [] as any;
-    w["_ew"].q = [];
-  }
+  w["_ew"] = w["_ew"] || function (...args: any[]) {
+    (w["_ew"].q = w["_ew"].q || []).push(args);
+  };
   if (document.getElementById("_ew")) return;
   const js = document.createElement("script");
   js.id = "_ew";
@@ -91,26 +90,10 @@ export function EwebinarFixedBar() {
 
     const w = window as any;
     const ew = w["_ew"];
-    if (Array.isArray(ew)) {
-      ew.push(["init", { ...EWEBINAR_CONFIG, root: rootId.current }]);
-    } else if (typeof ew === "function") {
+    if (typeof ew === "function") {
       ew("init", { ...EWEBINAR_CONFIG, root: rootId.current });
+      if (typeof w.ewInit === "function") w.ewInit();
     }
-    if (typeof w.ewInit === "function") w.ewInit();
-
-    const bannerClassPatterns = [
-      "GdprBanner", "gdpr", "Gdpr", "CookieBanner",
-      "cookie-banner", "cookieBanner", "cookie-consent",
-      "CookieConsent", "consent-banner", "ConsentBanner",
-      "privacy-banner", "PrivacyBanner", "cc-banner", "cc-window",
-    ];
-
-    const hideStyle = document.createElement("style");
-    hideStyle.textContent = bannerClassPatterns
-      .flatMap(p => [`[class*="${p}"]`, `[id*="${p}"]`])
-      .map(sel => `${sel}{display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;}`)
-      .join("\n");
-    document.head.appendChild(hideStyle);
 
     const timeout = setTimeout(() => {
       const fixedBarEl = document.querySelector(".ewebinar__FixedBar, .ewebinar__Widget");
@@ -119,10 +102,7 @@ export function EwebinarFixedBar() {
       }
     }, 6000);
 
-    return () => {
-      clearTimeout(timeout);
-      if (hideStyle.parentNode) hideStyle.parentNode.removeChild(hideStyle);
-    };
+    return () => clearTimeout(timeout);
   }, [hidden]);
 
   if (hidden) return null;
