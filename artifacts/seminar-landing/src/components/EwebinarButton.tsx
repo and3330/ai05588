@@ -95,35 +95,19 @@ export function EwebinarFixedBar() {
       if (typeof w.ewInit === "function") w.ewInit();
     }
 
-    function killGdprBanner() {
-      try {
-        const bannerClassPatterns = [
-          "GdprBanner", "gdpr", "Gdpr", "CookieBanner",
-          "cookie-banner", "cookieBanner", "cookie-consent",
-          "CookieConsent", "consent-banner", "ConsentBanner",
-          "privacy-banner", "PrivacyBanner", "cc-banner", "cc-window",
-        ];
-        const selectorList = bannerClassPatterns
-          .flatMap(p => [`[class*="${p}"]`, `[id*="${p}"]`])
-          .join(", ");
+    const bannerClassPatterns = [
+      "GdprBanner", "gdpr", "Gdpr", "CookieBanner",
+      "cookie-banner", "cookieBanner", "cookie-consent",
+      "CookieConsent", "consent-banner", "ConsentBanner",
+      "privacy-banner", "PrivacyBanner", "cc-banner", "cc-window",
+    ];
 
-        document.querySelectorAll(selectorList).forEach((el) => {
-          (el as HTMLElement).style.cssText = "display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;";
-        });
-
-        document.querySelectorAll(
-          bannerClassPatterns.flatMap(p => [`[class*="${p}"] button`, `[class*="${p}"] a`]).join(", ")
-        ).forEach((btn) => {
-          try { (btn as HTMLElement).click(); } catch {}
-        });
-      } catch {}
-    }
-
-    const gdprInterval = setInterval(killGdprBanner, 1000);
-    const gdprTimeout = setTimeout(() => clearInterval(gdprInterval), 15000);
-
-    const observer = new MutationObserver(() => { try { killGdprBanner(); } catch {} });
-    observer.observe(document.body, { childList: true, subtree: true });
+    const hideStyle = document.createElement("style");
+    hideStyle.textContent = bannerClassPatterns
+      .flatMap(p => [`[class*="${p}"]`, `[id*="${p}"]`])
+      .map(sel => `${sel}{display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;}`)
+      .join("\n");
+    document.head.appendChild(hideStyle);
 
     const timeout = setTimeout(() => {
       const fixedBarEl = document.querySelector(".ewebinar__FixedBar, .ewebinar__Widget");
@@ -134,9 +118,7 @@ export function EwebinarFixedBar() {
 
     return () => {
       clearTimeout(timeout);
-      clearInterval(gdprInterval);
-      clearTimeout(gdprTimeout);
-      observer.disconnect();
+      if (hideStyle.parentNode) hideStyle.parentNode.removeChild(hideStyle);
     };
   }, [hidden]);
 
