@@ -1,8 +1,87 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText, Globe } from "lucide-react";
+import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText, Globe, Clock } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import { SignaturePad } from "../components/SignaturePad";
+
+const TIMER_STORAGE_KEY = "checkout_timer_start";
+const TIMER_DURATION_MS = 24 * 60 * 60 * 1000;
+
+function useCountdownTimer() {
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    let startTime = localStorage.getItem(TIMER_STORAGE_KEY);
+    if (!startTime) {
+      const now = Date.now().toString();
+      localStorage.setItem(TIMER_STORAGE_KEY, now);
+      startTime = now;
+    }
+
+    let start = parseInt(startTime, 10);
+    if (!Number.isFinite(start)) {
+      start = Date.now();
+      localStorage.setItem(TIMER_STORAGE_KEY, start.toString());
+    }
+
+    function tick() {
+      const elapsed = Date.now() - start;
+      const left = TIMER_DURATION_MS - elapsed;
+      if (left <= 0) {
+        setRemaining(0);
+        if (intervalRef.current) clearInterval(intervalRef.current);
+      } else {
+        setRemaining(left);
+      }
+    }
+
+    tick();
+    intervalRef.current = setInterval(tick, 1000);
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
+
+  return remaining;
+}
+
+function CountdownTimer() {
+  const remaining = useCountdownTimer();
+
+  if (remaining === null || remaining <= 0) return null;
+
+  const totalSeconds = Math.floor(remaining / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const pad = (n: number) => n.toString().padStart(2, "0");
+
+  return (
+    <div className="mb-4 rounded-xl bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 p-4">
+      <div className="flex items-center justify-center gap-2 mb-2">
+        <Clock className="w-4 h-4 text-primary" />
+        <span className="text-sm font-bold text-primary">優惠保留倒數中</span>
+      </div>
+      <div className="flex items-center justify-center gap-1">
+        {[
+          { value: pad(hours), label: "時" },
+          { value: pad(minutes), label: "分" },
+          { value: pad(seconds), label: "秒" },
+        ].map((unit, i) => (
+          <div key={i} className="flex items-center gap-1">
+            {i > 0 && <span className="text-xl font-bold text-primary/60 mx-0.5">:</span>}
+            <div className="bg-gradient-to-b from-primary to-accent rounded-lg px-3 py-1.5 min-w-[3rem] text-center">
+              <span className="text-2xl font-black text-white tabular-nums">{unit.value}</span>
+            </div>
+            <span className="text-xs text-muted-foreground ml-0.5">{unit.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const features = [
   "17 堂完整影音課程",
@@ -305,6 +384,7 @@ export default function Checkout() {
             transition={{ duration: 0.6, delay: 0.3 }}
           >
             <div className="sticky top-8 rounded-2xl border-2 border-primary/40 bg-card p-8 shadow-xl shadow-primary/5 ring-1 ring-primary/10">
+              <CountdownTimer />
               <div className="text-center mb-6">
                 <div className="flex items-center justify-center gap-1 mb-3">
                   {[...Array(5)].map((_, i) => (
