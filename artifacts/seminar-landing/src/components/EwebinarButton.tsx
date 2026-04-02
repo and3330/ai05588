@@ -153,9 +153,10 @@ export function EwebinarFixedBar() {
       });
     }, 500);
 
+    const isProduction = window.location.hostname === "noncodingai.com" || window.location.hostname === "www.noncodingai.com";
     const timeout = setTimeout(() => {
       const fixedBarEl = document.querySelector(".ewebinar__FixedBar, .ewebinar__Widget");
-      if (!fixedBarEl) {
+      if (!fixedBarEl && isProduction) {
         setWidgetFailed(true);
       }
     }, 10000);
