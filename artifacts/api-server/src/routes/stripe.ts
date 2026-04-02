@@ -237,7 +237,7 @@ router.post("/stripe/pre-order", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const amount = isSeminarPlan ? 5980 : 6980;
+  const amount = isSeminarPlan ? 6888 : 7980;
 
   const bcrypt = await import("bcryptjs");
   const passwordHash = await bcrypt.hash(password, 10);
@@ -387,7 +387,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const amount = isSeminarPlan ? 5980 : 6980;
+  const amount = isSeminarPlan ? 6888 : 7980;
   const planLabel = isSeminarPlan ? "說明會限定優惠" : "直接購買";
 
   if (!password || password.length < 6) {

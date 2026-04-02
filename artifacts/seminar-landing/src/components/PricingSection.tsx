@@ -52,7 +52,7 @@ function SeminarCard() {
       </div>
 
       <div className="mb-2">
-        <span className="text-sm text-muted-foreground line-through mr-2">NT$ 15,800</span>
+        <span className="text-sm text-muted-foreground line-through mr-2">NT$ 18,900</span>
       </div>
       <div className="mb-1">
         <span className="text-4xl font-black text-foreground">NT$ 0</span>
@@ -177,14 +177,14 @@ function DirectPurchaseCard() {
         window.fbq("track", "InitiateCheckout", {
           content_name: "AI一人公司｜打造你的自動賺錢系統",
           currency: "TWD",
-          value: 6980,
+          value: 7980,
         });
       }
       if (typeof window.gtag === "function") {
         window.gtag("event", "begin_checkout", {
           currency: "TWD",
-          value: 6980,
-          items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6980 }],
+          value: 7980,
+          items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 7980 }],
         });
       }
 
@@ -297,15 +297,18 @@ function DirectPurchaseCard() {
         <h3 className="text-xl font-bold text-foreground">直接購買完整課程</h3>
       </div>
 
+      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 text-orange-600 text-xs font-bold mb-2">
+        4/3 - 4/25 第二波早鳥優惠價
+      </div>
       <div className="mb-2">
-        <span className="text-sm text-muted-foreground line-through mr-2">NT$ 15,800</span>
-        <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$8,820</span>
+        <span className="text-sm text-muted-foreground line-through mr-2">NT$ 18,900</span>
+        <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$10,920</span>
       </div>
       <div className="mb-1">
-        <span className="text-4xl font-black text-foreground">NT$ 6,980</span>
+        <span className="text-4xl font-black text-foreground">NT$ 7,980</span>
       </div>
       <p className="text-xs text-muted-foreground mb-6">
-        約 HK$1,700 ／ MYR 970 ／ SGD 290
+        約 HK$1,950 ／ MYR 1,110 ／ SGD 335
       </p>
 
       <ul className="space-y-3 mb-6">

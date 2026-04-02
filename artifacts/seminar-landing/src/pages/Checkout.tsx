@@ -122,14 +122,14 @@ export default function Checkout() {
         window.fbq("track", "InitiateCheckout", {
           content_name: "AI一人公司｜打造你的自動賺錢系統",
           currency: "TWD",
-          value: 5980,
+          value: 6888,
         });
       }
       if (typeof window.gtag === "function") {
         window.gtag("event", "begin_checkout", {
           currency: "TWD",
-          value: 5980,
-          items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 5980 }],
+          value: 6888,
+          items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6888 }],
         });
       }
 
@@ -311,12 +311,15 @@ export default function Checkout() {
                     <Star key={i} className="w-4 h-4 text-yellow-500 fill-yellow-500" />
                   ))}
                 </div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 text-orange-600 text-xs font-bold mb-3">
+                  4/3 - 4/25 第二波早鳥優惠價
+                </div>
                 <div className="mb-2">
-                  <span className="text-sm text-muted-foreground line-through mr-2">NT$ 15,800</span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$9,820</span>
+                  <span className="text-sm text-muted-foreground line-through mr-2">NT$ 18,900</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$12,012</span>
                 </div>
                 <div className="mb-1">
-                  <span className="text-5xl font-black text-foreground">NT$ 5,980</span>
+                  <span className="text-5xl font-black text-foreground">NT$ 6,888</span>
                 </div>
                 <p className="text-sm text-muted-foreground">說明會限定優惠價</p>
               </div>
