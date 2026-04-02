@@ -96,45 +96,33 @@ export function EwebinarFixedBar() {
     }
 
     function killGdprBanner() {
-      const bannerClassPatterns = [
-        "GdprBanner", "gdpr", "Gdpr", "CookieBanner",
-        "cookie-banner", "cookieBanner", "cookie-consent",
-        "CookieConsent", "consent-banner", "ConsentBanner",
-        "privacy-banner", "PrivacyBanner", "cc-banner", "cc-window",
-      ];
-      const selectorList = bannerClassPatterns
-        .flatMap(p => [`[class*="${p}"]`, `[id*="${p}"]`])
-        .join(", ");
+      try {
+        const bannerClassPatterns = [
+          "GdprBanner", "gdpr", "Gdpr", "CookieBanner",
+          "cookie-banner", "cookieBanner", "cookie-consent",
+          "CookieConsent", "consent-banner", "ConsentBanner",
+          "privacy-banner", "PrivacyBanner", "cc-banner", "cc-window",
+        ];
+        const selectorList = bannerClassPatterns
+          .flatMap(p => [`[class*="${p}"]`, `[id*="${p}"]`])
+          .join(", ");
 
-      document.querySelectorAll(selectorList).forEach((el) => {
-        (el as HTMLElement).style.cssText = "display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;";
-      });
+        document.querySelectorAll(selectorList).forEach((el) => {
+          (el as HTMLElement).style.cssText = "display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;";
+        });
 
-      document.querySelectorAll(
-        bannerClassPatterns.flatMap(p => [`[class*="${p}"] button`, `[class*="${p}"] a`]).join(", ")
-      ).forEach((btn) => {
-        (btn as HTMLElement).click();
-      });
-
-      document.querySelectorAll("div, section, aside").forEach((el) => {
-        const text = (el as HTMLElement).innerText || "";
-        const cls = el.className || "";
-        if (
-          (text.includes("cookie") || text.includes("Cookie") || text.includes("GDPR") || text.includes("隱私")) &&
-          (text.includes("同意") || text.includes("接受") || text.includes("Accept") || text.includes("OK") || text.includes("Got it"))
-        ) {
-          const style = window.getComputedStyle(el);
-          if (style.position === "fixed" || style.position === "sticky") {
-            (el as HTMLElement).style.cssText = "display:none!important;";
-          }
-        }
-      });
+        document.querySelectorAll(
+          bannerClassPatterns.flatMap(p => [`[class*="${p}"] button`, `[class*="${p}"] a`]).join(", ")
+        ).forEach((btn) => {
+          try { (btn as HTMLElement).click(); } catch {}
+        });
+      } catch {}
     }
 
-    const gdprInterval = setInterval(killGdprBanner, 500);
+    const gdprInterval = setInterval(killGdprBanner, 1000);
     const gdprTimeout = setTimeout(() => clearInterval(gdprInterval), 15000);
 
-    const observer = new MutationObserver(() => killGdprBanner());
+    const observer = new MutationObserver(() => { try { killGdprBanner(); } catch {} });
     observer.observe(document.body, { childList: true, subtree: true });
 
     const timeout = setTimeout(() => {
