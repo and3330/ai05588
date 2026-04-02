@@ -62,7 +62,7 @@ function CountdownTimer() {
     <div className="mb-4 rounded-xl bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 p-4">
       <div className="flex items-center justify-center gap-2 mb-2">
         <Clock className="w-4 h-4 text-primary" />
-        <span className="text-sm font-bold text-primary">優惠保留倒數中</span>
+        <span className="text-sm font-bold text-primary">24 小時保留優惠倒數中</span>
       </div>
       <div className="flex items-center justify-center gap-1">
         {[
