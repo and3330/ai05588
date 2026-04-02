@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { announcementsTable, resourcesTable, usersTable, creditTransactionsTable, showcaseWebsitesTable } from "@workspace/db/schema";
+import { announcementsTable, resourcesTable, usersTable, creditTransactionsTable, showcaseWebsitesTable, lessonsTable } from "@workspace/db/schema";
 import { eq, desc, sql, and, or } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -19,6 +19,26 @@ router.get("/announcements", async (req: Request, res: Response) => {
     res.json(rows);
   } catch (err) {
     console.error("Get announcements error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/public/lesson-dates", async (_req: Request, res: Response) => {
+  try {
+    const rows = await db
+      .select({
+        lessonNumber: lessonsTable.lessonNumber,
+        releaseDate: lessonsTable.releaseDate,
+      })
+      .from(lessonsTable)
+      .orderBy(lessonsTable.lessonNumber);
+    const result: Record<number, string | null> = {};
+    for (const r of rows) {
+      result[r.lessonNumber] = r.releaseDate ? r.releaseDate.toISOString() : null;
+    }
+    res.json(result);
+  } catch (err) {
+    console.error("Get public lesson dates error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

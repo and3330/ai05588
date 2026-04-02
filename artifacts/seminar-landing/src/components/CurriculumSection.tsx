@@ -1,10 +1,11 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Lightbulb, Target, Heart,
   FileText, Cpu, Globe, Users, CreditCard,
   Search, BarChart3, Megaphone, ShieldCheck,
   MessageSquare, Bot, Video, Share2, RefreshCw,
-  AlertTriangle,
+  AlertTriangle, CalendarDays,
 } from "lucide-react";
 
 const phases = [
@@ -62,7 +63,23 @@ const phases = [
   },
 ];
 
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  const m = d.getMonth() + 1;
+  const day = d.getDate();
+  return `${m}/${day} 開放`;
+}
+
 export function CurriculumSection() {
+  const [dates, setDates] = useState<Record<number, string | null>>({});
+
+  useEffect(() => {
+    fetch("/api/public/lesson-dates")
+      .then((r) => r.ok ? r.json() : {})
+      .then((data) => setDates(data))
+      .catch(() => {});
+  }, []);
+
   return (
     <section className="py-24 bg-muted/30 relative overflow-hidden border-y border-border/50">
       <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
@@ -113,9 +130,15 @@ export function CurriculumSection() {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="text-sm font-bold text-foreground">{lesson.title}</h4>
                           {isHot && <span className="text-xs">🔥</span>}
+                          {dates[lesson.num] && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded-full whitespace-nowrap">
+                              <CalendarDays className="w-3 h-3" />
+                              {formatDate(dates[lesson.num]!)}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">{lesson.desc}</p>
                       </div>
