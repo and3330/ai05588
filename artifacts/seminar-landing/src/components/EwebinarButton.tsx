@@ -29,7 +29,6 @@ const EWEBINAR_CONFIG = {
   showGdprBanner: false,
   gdprBannerMode: "NoBanner",
   gdprBannerText: "",
-  cookieConsent: true,
   hideBranding: false,
   teamId: "989",
   carouselId: "",
@@ -88,13 +87,6 @@ export function EwebinarFixedBar() {
     if (initialized.current) return;
     initialized.current = true;
     loadWidgetScript();
-
-    try {
-      document.cookie = "ew_cookie_consent=true; path=/; max-age=31536000; SameSite=None; Secure";
-      localStorage.setItem("ew_cookie_consent", "true");
-      localStorage.setItem("ewebinar_cookie_consent", "true");
-      localStorage.setItem("cookieConsent", "true");
-    } catch (_) {}
 
     const w = window as any;
     const ew = w["_ew"];
