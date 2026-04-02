@@ -104,9 +104,30 @@ const highlights = [
   { icon: Headphones, text: "老師親自解答", sub: "1V1 專屬顧問服務" },
 ];
 
+const COUNTRY_CODES = [
+  { code: "+886", label: "🇹🇼 +886", country: "台灣" },
+  { code: "+852", label: "🇭🇰 +852", country: "香港" },
+  { code: "+60", label: "🇲🇾 +60", country: "馬來西亞" },
+  { code: "+65", label: "🇸🇬 +65", country: "新加坡" },
+  { code: "+86", label: "🇨🇳 +86", country: "中國大陸" },
+  { code: "+853", label: "🇲🇴 +853", country: "澳門" },
+  { code: "+1", label: "🇺🇸 +1", country: "美國/加拿大" },
+  { code: "+44", label: "🇬🇧 +44", country: "英國" },
+  { code: "+81", label: "🇯🇵 +81", country: "日本" },
+  { code: "+82", label: "🇰🇷 +82", country: "韓國" },
+  { code: "+61", label: "🇦🇺 +61", country: "澳洲" },
+  { code: "+66", label: "🇹🇭 +66", country: "泰國" },
+  { code: "+84", label: "🇻🇳 +84", country: "越南" },
+  { code: "+62", label: "🇮🇩 +62", country: "印尼" },
+  { code: "+63", label: "🇵🇭 +63", country: "菲律賓" },
+  { code: "+91", label: "🇮🇳 +91", country: "印度" },
+  { code: "+64", label: "🇳🇿 +64", country: "紐西蘭" },
+];
+
 export default function Checkout() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [countryCode, setCountryCode] = useState("+886");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -136,6 +157,7 @@ export default function Checkout() {
     e.preventDefault();
     setError("");
 
+    const fullPhone = `${countryCode}${phone.trim().replace(/^0+/, '')}`;
     if (!name.trim() || !email.trim() || !phone.trim() || !password) {
       setError("請填寫所有欄位");
       return;
@@ -179,7 +201,7 @@ export default function Checkout() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
-          phone: phone.trim(),
+          phone: fullPhone,
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
@@ -225,6 +247,7 @@ export default function Checkout() {
     setLoading(true);
     try {
       const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
+      const fullPhone = `${countryCode}${phone.trim().replace(/^0+/, '')}`;
 
       const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
         method: "POST",
@@ -232,7 +255,7 @@ export default function Checkout() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
-          phone: phone.trim(),
+          phone: fullPhone,
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
@@ -262,6 +285,7 @@ export default function Checkout() {
     setLoading(true);
     try {
       const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
+      const fullPhone = `${countryCode}${phone.trim().replace(/^0+/, '')}`;
 
       const res = await fetch(`${apiBase}/airwallex/landing-checkout`, {
         method: "POST",
@@ -269,7 +293,7 @@ export default function Checkout() {
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
-          phone: phone.trim(),
+          phone: fullPhone,
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
@@ -437,14 +461,25 @@ export default function Checkout() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1.5">手機號碼</label>
-                  <input
-                    type="tel"
-                    placeholder="例：0912345678"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
-                    required
-                  />
+                  <div className="flex gap-2">
+                    <select
+                      value={countryCode}
+                      onChange={(e) => setCountryCode(e.target.value)}
+                      className="px-3 py-3 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm shrink-0 w-[120px]"
+                    >
+                      {COUNTRY_CODES.map((c) => (
+                        <option key={c.code} value={c.code}>{c.label}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="tel"
+                      placeholder="例：912345678"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="flex-1 px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                      required
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1.5">設定登入密碼</label>
