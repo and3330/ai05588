@@ -118,8 +118,10 @@ interface AdRoasData {
   countryTotals: Record<string, { revenue: number; count: number }>;
   totalRevenue: number;
   totalAdSpend: number;
+  totalAllExpenses: number;
   totalPurchaseCount: number;
   roas: number;
+  roi: number;
 }
 
 type Tab = "overview" | "daily" | "expenses" | "income" | "ad-roas";
@@ -422,7 +424,7 @@ function AdRoasTab({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <div className={`p-5 rounded-xl border ${roasBg}`}>
           <p className="text-sm text-muted-foreground mb-1">整體 ROAS</p>
           <p className={`text-3xl font-bold ${roasColor}`}>
@@ -430,6 +432,16 @@ function AdRoasTab({
           </p>
           <p className={`text-sm mt-1 font-medium ${roasColor}`}>{data.totalAdSpend > 0 ? roasLabel : "尚無廣告費"}</p>
           <p className="text-xs text-muted-foreground mt-1">目標：3.00x</p>
+        </div>
+        <div className={`p-5 rounded-xl border ${data.roi >= 100 ? "bg-green-50 border-green-200" : data.roi >= 0 ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200"}`}>
+          <p className="text-sm text-muted-foreground mb-1">整體 ROI</p>
+          <p className={`text-3xl font-bold ${data.roi >= 100 ? "text-green-600" : data.roi >= 0 ? "text-amber-600" : "text-red-600"}`}>
+            {data.totalAllExpenses > 0 ? data.roi.toFixed(1) : "—"}%
+          </p>
+          <p className={`text-sm mt-1 font-medium ${data.roi >= 100 ? "text-green-600" : data.roi >= 0 ? "text-amber-600" : "text-red-600"}`}>
+            {data.totalAllExpenses > 0 ? (data.roi >= 100 ? "✅ 回本" : data.roi >= 0 ? "⚠️ 微利" : "❌ 虧損") : "尚無支出"}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">總支出：{formatCurrency(Math.round(data.totalAllExpenses))}</p>
         </div>
         <div className="p-5 rounded-xl bg-blue-50 border border-blue-200">
           <p className="text-sm text-blue-700 mb-1">後台營收</p>
@@ -443,10 +455,10 @@ function AdRoasTab({
         </div>
         <div className="p-5 rounded-xl bg-violet-50 border border-violet-200">
           <p className="text-sm text-violet-700 mb-1">淨利潤</p>
-          <p className={`text-2xl font-bold ${data.totalRevenue - data.totalAdSpend >= 0 ? "text-green-700" : "text-red-700"}`}>
-            {formatCurrency(Math.round(data.totalRevenue - data.totalAdSpend))}
+          <p className={`text-2xl font-bold ${data.totalRevenue - data.totalAllExpenses >= 0 ? "text-green-700" : "text-red-700"}`}>
+            {formatCurrency(Math.round(data.totalRevenue - data.totalAllExpenses))}
           </p>
-          <p className="text-xs text-violet-600 mt-1">營收 - 廣告費</p>
+          <p className="text-xs text-violet-600 mt-1">營收 - 總支出</p>
         </div>
       </div>
 

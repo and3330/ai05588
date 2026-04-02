@@ -2462,7 +2462,7 @@ router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Res
     startDate.setDate(startDate.getDate() - days + 1);
     const startStr = toTaipeiDate(startDate);
 
-    const [purchases, expenses, manualIncome] = await Promise.all([
+    const [purchases, allExpenses, manualIncome] = await Promise.all([
       db.select({
         amount: purchasesTable.amount,
         status: purchasesTable.status,
@@ -2473,13 +2473,15 @@ router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Res
         amount: expensesTable.amount,
         category: expensesTable.category,
         date: expensesTable.date,
-      }).from(expensesTable).where(eq(expensesTable.category, "ad_spend")),
+      }).from(expensesTable),
       db.select({
         amount: incomeRecordsTable.amount,
         date: incomeRecordsTable.date,
         purchaseId: incomeRecordsTable.purchaseId,
       }).from(incomeRecordsTable),
     ]);
+
+    const expenses = allExpenses.filter(e => e.category === "ad_spend");
 
     const userIds = [...new Set(purchases.map(p => p.userId))];
     let userCountryMap = new Map<number, string>();
@@ -2561,13 +2563,24 @@ router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Res
       }
     }
 
+    let totalAllExpenses = 0;
+    for (const e of allExpenses) {
+      const key = toTaipeiDate(e.date);
+      const entry = dailyMap.get(key);
+      if (entry) {
+        totalAllExpenses += e.amount;
+      }
+    }
+
     res.json({
       daily,
       countryTotals,
       totalRevenue,
       totalAdSpend,
+      totalAllExpenses,
       totalPurchaseCount,
       roas: totalAdSpend > 0 ? totalRevenue / totalAdSpend : 0,
+      roi: totalAllExpenses > 0 ? ((totalRevenue - totalAllExpenses) / totalAllExpenses) * 100 : 0,
     });
   } catch (err) {
     console.error("Admin ad-roas error:", err);
