@@ -191,3 +191,9 @@ id = "pwCwV4ldOnGjpNxX6j4eu"
 uri = "file://attached_assets/說明會逐字稿_完整版.md"
 type = "text"
 title = "AI 一人公司 — 說明會完整逐字稿"
+
+[[outputs]]
+id = "6zOPBmzQEYeSyplzYxOYG"
+uri = "file://attached_assets/銷講逐字腳本_六段式完整版.md"
+type = "text"
+title = "AI 一人公司 — 六段式銷講逐字腳本（完整版）"
