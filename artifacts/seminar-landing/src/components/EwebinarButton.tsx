@@ -58,9 +58,9 @@ function loadWidgetScript() {
   scriptLoaded = true;
   const w = window as any;
   w["eWidget"] = "_ew";
-  w["_ew"] = w["_ew"] || function (...args: any[]) {
-    (w["_ew"].q = w["_ew"].q || []).push(args);
-  };
+  if (!Array.isArray(w["_ew"])) {
+    w["_ew"] = [];
+  }
   if (document.getElementById("_ew")) return;
   const js = document.createElement("script");
   js.id = "_ew";
@@ -90,10 +90,12 @@ export function EwebinarFixedBar() {
 
     const w = window as any;
     const ew = w["_ew"];
-    if (typeof ew === "function") {
+    if (Array.isArray(ew)) {
+      ew.push(["init", { ...EWEBINAR_CONFIG, root: rootId.current }]);
+    } else if (typeof ew === "function") {
       ew("init", { ...EWEBINAR_CONFIG, root: rootId.current });
-      if (typeof w.ewInit === "function") w.ewInit();
     }
+    if (typeof w.ewInit === "function") w.ewInit();
 
     const timeout = setTimeout(() => {
       const fixedBarEl = document.querySelector(".ewebinar__FixedBar, .ewebinar__Widget");
