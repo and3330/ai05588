@@ -8,7 +8,7 @@ export function EwebinarFixedBar() {
   const hidden = HIDDEN_PATHS.some((p) => location === p || location.startsWith(p + "/"));
 
   useEffect(() => {
-    const ewRoot = document.getElementById("ewebinar-root");
+    const ewRoot = document.getElementById("w1775097737885");
     if (ewRoot) {
       ewRoot.style.display = hidden ? "none" : "";
     }
