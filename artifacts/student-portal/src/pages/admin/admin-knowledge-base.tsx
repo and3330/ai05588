@@ -3,7 +3,8 @@ import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
 import {
   ArrowLeft, Loader2, Brain, Plus, Pencil, Trash2, Search, RefreshCw,
-  Database, FileText, Zap, ChevronDown, ChevronUp, X, Check, AlertCircle
+  Database, FileText, Zap, ChevronDown, ChevronUp, X, Check, AlertCircle,
+  Upload
 } from "lucide-react";
 
 const CATEGORIES = [
@@ -60,6 +61,12 @@ export default function AdminKnowledgeBase() {
   const [regeneratingId, setRegeneratingId] = React.useState<number | null>(null);
   const [expandedId, setExpandedId] = React.useState<number | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
+  const [showUpload, setShowUpload] = React.useState(false);
+  const [uploadLessonNum, setUploadLessonNum] = React.useState("1");
+  const [uploadLessonTitle, setUploadLessonTitle] = React.useState("");
+  const [uploadFile, setUploadFile] = React.useState<File | null>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const [uploadProgress, setUploadProgress] = React.useState("");
 
   const fetchData = React.useCallback(async () => {
     try {
@@ -162,6 +169,43 @@ export default function AdminKnowledgeBase() {
     }
   };
 
+  const handleBulkUpload = async () => {
+    if (!uploadFile || !uploadLessonNum) return;
+    setUploading(true);
+    setUploadProgress("讀取檔案中...");
+    try {
+      const text = await uploadFile.text();
+      setUploadProgress("上傳並處理中，每段逐字稿會自動切段並生成向量，請稍候...");
+      const res = await fetch("/api/admin/knowledge-base/bulk-upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          lessonNumber: uploadLessonNum,
+          lessonTitle: uploadLessonTitle.trim(),
+          content: text,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSuccessMsg(data.message);
+        setTimeout(() => setSuccessMsg(null), 5000);
+        setShowUpload(false);
+        setUploadFile(null);
+        setUploadLessonTitle("");
+        fetchData();
+      } else {
+        const err = await res.json();
+        setUploadProgress(`錯誤：${err.message || "上傳失敗"}`);
+      }
+    } catch (e) {
+      console.error(e);
+      setUploadProgress("上傳失敗，請稍後再試");
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const filtered = items.filter((item) => {
     const matchSearch =
       !search ||
@@ -194,16 +238,28 @@ export default function AdminKnowledgeBase() {
           </h1>
           <p className="text-sm text-muted-foreground mt-1">管理 AI 機器人的知識庫，所有內容會自動轉換為向量供 AI 檢索使用</p>
         </div>
-        <button
-          onClick={() => {
-            resetForm();
-            setShowForm(true);
-          }}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white font-medium hover:bg-primary/90 transition-colors shadow-sm"
-        >
-          <Plus className="w-4 h-4" />
-          新增知識
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => {
+              setShowUpload(true);
+              setUploadProgress("");
+            }}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-primary text-primary font-medium hover:bg-primary/5 transition-colors"
+          >
+            <Upload className="w-4 h-4" />
+            上傳逐字稿
+          </button>
+          <button
+            onClick={() => {
+              resetForm();
+              setShowForm(true);
+            }}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white font-medium hover:bg-primary/90 transition-colors shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            新增知識
+          </button>
+        </div>
       </div>
 
       {successMsg && (
@@ -368,6 +424,110 @@ export default function AdminKnowledgeBase() {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {showUpload && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
+            <div className="flex items-center justify-between p-5 border-b border-border">
+              <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+                <Upload className="w-5 h-5 text-primary" />
+                上傳課程逐字稿
+              </h2>
+              <button onClick={() => { setShowUpload(false); setUploadFile(null); }} className="p-2 hover:bg-muted rounded-lg transition-colors">
+                <X className="w-5 h-5 text-muted-foreground" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">課程堂數</label>
+                  <select
+                    value={uploadLessonNum}
+                    onChange={(e) => setUploadLessonNum(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  >
+                    {Array.from({ length: 17 }, (_, i) => (
+                      <option key={i + 1} value={String(i + 1)}>第 {i + 1} 堂課</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">課程標題（選填）</label>
+                  <input
+                    value={uploadLessonTitle}
+                    onChange={(e) => setUploadLessonTitle(e.target.value)}
+                    placeholder="例：個人定位策略"
+                    className="w-full px-3 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-1.5">選擇 .txt 逐字稿檔案</label>
+                <div className="border-2 border-dashed border-border rounded-xl p-6 text-center hover:border-primary/50 transition-colors">
+                  <input
+                    type="file"
+                    accept=".txt"
+                    onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                    className="hidden"
+                    id="transcript-file"
+                  />
+                  <label htmlFor="transcript-file" className="cursor-pointer">
+                    {uploadFile ? (
+                      <div className="flex items-center justify-center gap-2 text-sm text-foreground">
+                        <FileText className="w-5 h-5 text-primary" />
+                        <span className="font-medium">{uploadFile.name}</span>
+                        <span className="text-muted-foreground">({(uploadFile.size / 1024).toFixed(1)} KB)</span>
+                      </div>
+                    ) : (
+                      <div>
+                        <Upload className="w-8 h-8 text-muted-foreground/50 mx-auto mb-2" />
+                        <p className="text-sm text-muted-foreground">點擊選擇 .txt 檔案</p>
+                      </div>
+                    )}
+                  </label>
+                </div>
+              </div>
+              <div className="bg-purple-50 rounded-xl p-3 border border-purple-100">
+                <p className="text-xs text-purple-700">
+                  <Brain className="w-3.5 h-3.5 inline mr-1" />
+                  系統會自動將逐字稿依段落切分為約 800 字的知識卡片，每張卡片會自動生成向量嵌入，供 AI 助教即時檢索使用。
+                </p>
+              </div>
+              {uploadProgress && (
+                <div className="flex items-center gap-2 text-sm text-blue-700 bg-blue-50 px-3 py-2 rounded-lg">
+                  {uploading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {uploadProgress}
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-3 p-5 border-t border-border">
+              <button
+                onClick={() => { setShowUpload(false); setUploadFile(null); }}
+                className="px-4 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleBulkUpload}
+                disabled={uploading || !uploadFile}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                {uploading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    處理中...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-4 h-4" />
+                    開始上傳並建立知識卡片
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

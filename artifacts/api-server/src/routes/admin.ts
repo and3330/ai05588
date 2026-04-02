@@ -3438,6 +3438,144 @@ router.post("/admin/knowledge-base/:id/regenerate-embedding", requireAdminOrSubA
   }
 });
 
+function hardSplitText(text: string, maxChars: number): string[] {
+  const pieces: string[] = [];
+  const sentences = text.split(/(?<=[。！？\n])/);
+  let buf = "";
+  for (const s of sentences) {
+    if (buf.length + s.length > maxChars && buf.length > 0) {
+      pieces.push(buf.trim());
+      buf = s;
+    } else {
+      buf += s;
+    }
+  }
+  if (buf.trim()) pieces.push(buf.trim());
+  if (pieces.length === 0 && text.trim().length > 0) {
+    for (let i = 0; i < text.length; i += maxChars) {
+      pieces.push(text.slice(i, i + maxChars).trim());
+    }
+  }
+  return pieces.filter((p) => p.length > 0);
+}
+
+function chunkTranscript(text: string, maxChars = 800): string[] {
+  const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim().length > 0);
+  const chunks: string[] = [];
+  let current = "";
+
+  for (const para of paragraphs) {
+    const trimmed = para.trim();
+    if (!trimmed) continue;
+
+    if (trimmed.length > maxChars) {
+      if (current.trim()) {
+        chunks.push(current.trim());
+        current = "";
+      }
+      chunks.push(...hardSplitText(trimmed, maxChars));
+      continue;
+    }
+
+    if (current.length + trimmed.length + 2 > maxChars && current.length > 0) {
+      chunks.push(current.trim());
+      current = trimmed;
+    } else {
+      current = current ? current + "\n\n" + trimmed : trimmed;
+    }
+  }
+  if (current.trim()) chunks.push(current.trim());
+
+  if (chunks.length === 0 && text.trim().length > 0) {
+    chunks.push(...hardSplitText(text, maxChars));
+  }
+
+  return chunks;
+}
+
+const MAX_BULK_CONTENT_LENGTH = 500000;
+const MAX_CHUNKS_PER_UPLOAD = 100;
+
+router.post("/admin/knowledge-base/bulk-upload", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const { lessonNumber, lessonTitle, content } = req.body;
+    if (!content || !lessonNumber) {
+      res.status(400).json({ message: "課程編號和內容為必填" });
+      return;
+    }
+
+    const num = parseInt(lessonNumber, 10);
+    if (isNaN(num) || num < 1 || num > 30) {
+      res.status(400).json({ message: "課程編號需為 1~30 之間的數字" });
+      return;
+    }
+
+    if (content.length > MAX_BULK_CONTENT_LENGTH) {
+      res.status(400).json({ message: `檔案內容過長（最多 ${(MAX_BULK_CONTENT_LENGTH / 1000).toFixed(0)}K 字元）` });
+      return;
+    }
+
+    const chunks = chunkTranscript(content);
+    if (chunks.length === 0) {
+      res.status(400).json({ message: "檔案內容為空" });
+      return;
+    }
+
+    if (chunks.length > MAX_CHUNKS_PER_UPLOAD) {
+      res.status(400).json({ message: `切段後超過 ${MAX_CHUNKS_PER_UPLOAD} 筆上限，請縮短內容或分次上傳` });
+      return;
+    }
+
+    const results: any[] = [];
+    for (let i = 0; i < chunks.length; i++) {
+      const title = `第${num}堂課${lessonTitle ? " — " + lessonTitle : ""} 逐字稿 (${i + 1}/${chunks.length})`;
+      const chunkContent = chunks[i];
+      const tokenCount = estimateTokenCount(chunkContent);
+
+      const [item] = await db
+        .insert(knowledgeBaseTable)
+        .values({
+          category: "course",
+          title,
+          content: chunkContent,
+          tokenCount,
+        })
+        .returning();
+
+      let embeddingSuccess = false;
+      try {
+        const fullText = `${title}\n\n${chunkContent}`;
+        const embedding = await generateEmbedding(fullText);
+        const client = await pool.connect();
+        try {
+          await client.query(
+            "UPDATE knowledge_base SET embedding = $1 WHERE id = $2",
+            [`[${embedding.join(",")}]`, item.id]
+          );
+          embeddingSuccess = true;
+        } finally {
+          client.release();
+        }
+      } catch (embErr) {
+        console.error(`Chunk ${i + 1} embedding error:`, embErr);
+      }
+
+      results.push({ id: item.id, title, tokenCount, success: embeddingSuccess });
+    }
+
+    const successCount = results.filter((r) => r.success).length;
+    res.json({
+      message: `已建立 ${results.length} 筆知識卡片（${successCount} 筆已向量化）`,
+      totalChunks: results.length,
+      successCount,
+      results,
+    });
+  } catch (err) {
+    console.error("Bulk upload error:", err);
+    res.status(500).json({ message: "批次上傳失敗" });
+  }
+});
+
 router.get("/admin/knowledge-base/stats", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const items = await db.select().from(knowledgeBaseTable);
