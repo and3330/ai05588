@@ -108,8 +108,20 @@
       fbq('track', 'PageView');
     </script>
     <style>
-      [class*="GdprBanner"], [class*="gdpr"], [class*="CookieBanner"] {
+      [class*="GdprBanner"], [class*="gdpr"], [class*="Gdpr"],
+      [class*="CookieBanner"], [class*="cookie-banner"], [class*="cookieBanner"],
+      [class*="cookie-consent"], [class*="CookieConsent"], [class*="consent-banner"],
+      [class*="ConsentBanner"], [class*="privacy-banner"], [class*="PrivacyBanner"],
+      [id*="gdpr"], [id*="cookie-banner"], [id*="cookie-consent"],
+      .cc-banner, .cc-window, .cc-revoke,
+      [data-testid*="gdpr"], [data-testid*="cookie"] {
         display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        height: 0 !important;
+        max-height: 0 !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
       }
     </style>
   </head>

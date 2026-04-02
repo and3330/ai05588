@@ -95,16 +95,47 @@ export function EwebinarFixedBar() {
       if (typeof w.ewInit === "function") w.ewInit();
     }
 
-    const gdprInterval = setInterval(() => {
-      const btn = document.querySelector(
-        '[class*="GdprBanner"] button, [class*="gdpr"] button, [class*="CookieBanner"] button'
-      ) as HTMLElement | null;
-      if (btn) {
-        btn.click();
-        clearInterval(gdprInterval);
-      }
-    }, 500);
-    const gdprTimeout = setTimeout(() => clearInterval(gdprInterval), 10000);
+    function killGdprBanner() {
+      const bannerClassPatterns = [
+        "GdprBanner", "gdpr", "Gdpr", "CookieBanner",
+        "cookie-banner", "cookieBanner", "cookie-consent",
+        "CookieConsent", "consent-banner", "ConsentBanner",
+        "privacy-banner", "PrivacyBanner", "cc-banner", "cc-window",
+      ];
+      const selectorList = bannerClassPatterns
+        .flatMap(p => [`[class*="${p}"]`, `[id*="${p}"]`])
+        .join(", ");
+
+      document.querySelectorAll(selectorList).forEach((el) => {
+        (el as HTMLElement).style.cssText = "display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;";
+      });
+
+      document.querySelectorAll(
+        bannerClassPatterns.flatMap(p => [`[class*="${p}"] button`, `[class*="${p}"] a`]).join(", ")
+      ).forEach((btn) => {
+        (btn as HTMLElement).click();
+      });
+
+      document.querySelectorAll("div, section, aside").forEach((el) => {
+        const text = (el as HTMLElement).innerText || "";
+        const cls = el.className || "";
+        if (
+          (text.includes("cookie") || text.includes("Cookie") || text.includes("GDPR") || text.includes("隱私")) &&
+          (text.includes("同意") || text.includes("接受") || text.includes("Accept") || text.includes("OK") || text.includes("Got it"))
+        ) {
+          const style = window.getComputedStyle(el);
+          if (style.position === "fixed" || style.position === "sticky") {
+            (el as HTMLElement).style.cssText = "display:none!important;";
+          }
+        }
+      });
+    }
+
+    const gdprInterval = setInterval(killGdprBanner, 500);
+    const gdprTimeout = setTimeout(() => clearInterval(gdprInterval), 15000);
+
+    const observer = new MutationObserver(() => killGdprBanner());
+    observer.observe(document.body, { childList: true, subtree: true });
 
     const timeout = setTimeout(() => {
       const fixedBarEl = document.querySelector(".ewebinar__FixedBar, .ewebinar__Widget");
@@ -117,6 +148,7 @@ export function EwebinarFixedBar() {
       clearTimeout(timeout);
       clearInterval(gdprInterval);
       clearTimeout(gdprTimeout);
+      observer.disconnect();
     };
   }, [hidden]);
 
