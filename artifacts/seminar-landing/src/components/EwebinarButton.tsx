@@ -95,6 +95,17 @@ export function EwebinarFixedBar() {
       if (typeof w.ewInit === "function") w.ewInit();
     }
 
+    const gdprInterval = setInterval(() => {
+      const btn = document.querySelector(
+        '[class*="GdprBanner"] button, [class*="gdpr"] button, [class*="CookieBanner"] button'
+      ) as HTMLElement | null;
+      if (btn) {
+        btn.click();
+        clearInterval(gdprInterval);
+      }
+    }, 500);
+    const gdprTimeout = setTimeout(() => clearInterval(gdprInterval), 10000);
+
     const timeout = setTimeout(() => {
       const fixedBarEl = document.querySelector(".ewebinar__FixedBar, .ewebinar__Widget");
       if (!fixedBarEl) {
@@ -102,7 +113,11 @@ export function EwebinarFixedBar() {
       }
     }, 6000);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(gdprInterval);
+      clearTimeout(gdprTimeout);
+    };
   }, [hidden]);
 
   if (hidden) return null;
