@@ -185,3 +185,9 @@ id = "Je-7kyG9r8Wgd0KCrhXNx"
 uri = "file://line-integration-kit/README-設定教學.md"
 type = "text"
 title = "設定教學文件（可直接預覽）"
+
+[[outputs]]
+id = "pwCwV4ldOnGjpNxX6j4eu"
+uri = "file://attached_assets/說明會逐字稿_完整版.md"
+type = "text"
+title = "AI 一人公司 — 說明會完整逐字稿"
