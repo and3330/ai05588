@@ -112,9 +112,8 @@ function DirectPurchaseCard() {
       <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 text-orange-600 text-xs font-bold mb-2">
         4/3 - 4/25 第二波早鳥優惠價
       </div>
-      <div className="flex items-center gap-2 mb-2">
-        <span className="inline-flex items-center px-3 py-1 rounded-full bg-red-500 text-white text-lg font-black shadow-lg">27折</span>
-        <span className="text-sm text-muted-foreground line-through">NT$ 29,600</span>
+      <div className="mb-2">
+        <span className="text-sm text-muted-foreground line-through mr-2">NT$ 29,600</span>
         <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$21,620</span>
       </div>
       <div className="mb-1">
