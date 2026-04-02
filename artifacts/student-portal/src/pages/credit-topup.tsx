@@ -108,6 +108,9 @@ export default function CreditTopup() {
           env: "prod",
           enabledElements: ["payments"],
         });
+        if (!payments || typeof payments.redirectToCheckout !== "function") {
+          throw new Error("付款元件初始化失敗，請重新整理頁面後再試");
+        }
         payments.redirectToCheckout({
           intent_id: data.intent_id,
           client_secret: data.client_secret,

@@ -189,6 +189,9 @@ export default function ConsultationPage() {
           env: "prod",
           enabledElements: ["payments"],
         });
+        if (!payments || typeof payments.redirectToCheckout !== "function") {
+          throw new Error("付款元件初始化失敗，請重新整理頁面後再試");
+        }
         payments.redirectToCheckout({
           intent_id: data.intent_id,
           client_secret: data.client_secret,
@@ -199,8 +202,8 @@ export default function ConsultationPage() {
       } else if (data.url) {
         window.location.href = data.url;
       }
-    } catch {
-      alert("網路錯誤，請重試");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "網路錯誤，請重試");
     } finally {
       setCheckoutLoading(null);
     }
