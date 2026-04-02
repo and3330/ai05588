@@ -405,6 +405,9 @@ export default function Checkout() {
                   <span className="text-5xl font-black text-foreground">NT$ 6,888</span>
                 </div>
                 <p className="text-sm text-muted-foreground">說明會限定優惠價</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  約 HK$1,685 ／ MYR 960 ／ SGD 290 ／ USD 220
+                </p>
               </div>
 
               <div className="w-full h-px bg-border my-6" />
