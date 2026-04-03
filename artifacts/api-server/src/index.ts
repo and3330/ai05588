@@ -65,11 +65,12 @@ async function migrateEmbeddingDimension() {
       `SELECT atttypmod FROM pg_attribute WHERE attrelid = 'knowledge_base'::regclass AND attname = 'embedding'`
     );
     const currentDim = dimResult.rows[0]?.atttypmod;
-    if (currentDim && currentDim !== 384) {
-      console.log(`Migrating embedding column from ${currentDim} to 384 dimensions...`);
+    if (currentDim && currentDim !== 2048) {
+      console.log(`Migrating embedding column from ${currentDim} to 2048 dimensions...`);
+      await client.query(`DROP INDEX IF EXISTS knowledge_base_embedding_idx`);
       await client.query(`UPDATE knowledge_base SET embedding = NULL WHERE embedding IS NOT NULL`);
-      await client.query(`ALTER TABLE knowledge_base ALTER COLUMN embedding TYPE vector(384)`);
-      console.log("Embedding column migrated to 384 dimensions");
+      await client.query(`ALTER TABLE knowledge_base ALTER COLUMN embedding TYPE vector(2048)`);
+      console.log("Embedding column migrated to 2048 dimensions");
     }
   } catch (err) {
     console.error("migrateEmbeddingDimension error:", err);

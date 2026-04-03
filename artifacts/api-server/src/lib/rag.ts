@@ -1,35 +1,38 @@
 import { pool } from "@workspace/db";
 
-let pipeline: any = null;
-let pipelineLoading = false;
-let pipelineQueue: Array<{ resolve: (val: any) => void; reject: (err: any) => void }> = [];
-
-async function getEmbeddingPipeline() {
-  if (pipeline) return pipeline;
-  if (pipelineLoading) {
-    return new Promise((resolve, reject) => {
-      pipelineQueue.push({ resolve, reject });
-    });
-  }
-  pipelineLoading = true;
-  try {
-    const { pipeline: createPipeline } = await import("@xenova/transformers");
-    pipeline = await createPipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2");
-    for (const waiter of pipelineQueue) waiter.resolve(pipeline);
-    pipelineQueue = [];
-    return pipeline;
-  } catch (err) {
-    for (const waiter of pipelineQueue) waiter.reject(err);
-    pipelineQueue = [];
-    pipelineLoading = false;
-    throw err;
-  }
-}
+const ARK_EMBEDDING_URL = "https://ark.ap-southeast.bytepluses.com/api/v3/embeddings/multimodal";
+const ARK_EMBEDDING_MODEL = "skylark-embedding-vision-250615";
 
 export async function generateLocalEmbedding(text: string): Promise<number[]> {
-  const extractor = await getEmbeddingPipeline();
-  const output = await extractor(text, { pooling: "mean", normalize: true });
-  return Array.from(output.data as Float32Array);
+  const apiKey = process.env.ARK_API_KEY;
+  if (!apiKey) {
+    throw new Error("ARK_API_KEY is not set");
+  }
+
+  const res = await fetch(ARK_EMBEDDING_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: ARK_EMBEDDING_MODEL,
+      input: [{ type: "text", text }],
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`BytePlus embedding API error ${res.status}: ${errText}`);
+  }
+
+  const data = await res.json();
+  const embedding = data?.data?.embedding;
+  if (!embedding || !Array.isArray(embedding)) {
+    throw new Error("Invalid embedding response from BytePlus API");
+  }
+
+  return embedding;
 }
 
 interface KnowledgeResult {
