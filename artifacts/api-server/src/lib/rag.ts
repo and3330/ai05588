@@ -1,17 +1,35 @@
-import OpenAI from "openai";
 import { pool } from "@workspace/db";
 
-const openaiClient = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "",
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL || undefined,
-});
+let pipeline: any = null;
+let pipelineLoading = false;
+let pipelineQueue: Array<{ resolve: (val: any) => void; reject: (err: any) => void }> = [];
 
-async function generateQueryEmbedding(text: string): Promise<number[]> {
-  const response = await openaiClient.embeddings.create({
-    model: "text-embedding-3-small",
-    input: text,
-  });
-  return response.data[0].embedding;
+async function getEmbeddingPipeline() {
+  if (pipeline) return pipeline;
+  if (pipelineLoading) {
+    return new Promise((resolve, reject) => {
+      pipelineQueue.push({ resolve, reject });
+    });
+  }
+  pipelineLoading = true;
+  try {
+    const { pipeline: createPipeline } = await import("@xenova/transformers");
+    pipeline = await createPipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2");
+    for (const waiter of pipelineQueue) waiter.resolve(pipeline);
+    pipelineQueue = [];
+    return pipeline;
+  } catch (err) {
+    for (const waiter of pipelineQueue) waiter.reject(err);
+    pipelineQueue = [];
+    pipelineLoading = false;
+    throw err;
+  }
+}
+
+export async function generateLocalEmbedding(text: string): Promise<number[]> {
+  const extractor = await getEmbeddingPipeline();
+  const output = await extractor(text, { pooling: "mean", normalize: true });
+  return Array.from(output.data as Float32Array);
 }
 
 interface KnowledgeResult {
@@ -28,7 +46,7 @@ export async function queryKnowledgeBase(
   similarityThreshold: number = 0.3
 ): Promise<KnowledgeResult[]> {
   try {
-    const embedding = await generateQueryEmbedding(query);
+    const embedding = await generateLocalEmbedding(query);
     const embeddingStr = `[${embedding.join(",")}]`;
 
     const client = await pool.connect();

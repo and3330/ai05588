@@ -3326,17 +3326,10 @@ router.post("/admin/sync-google-sheets", requireAdmin, async (_req, res) => {
   }
 });
 
-const kbOpenai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "",
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL || undefined,
-});
+import { generateLocalEmbedding } from "../lib/rag";
 
 async function generateEmbedding(text: string): Promise<number[]> {
-  const response = await kbOpenai.embeddings.create({
-    model: "text-embedding-3-small",
-    input: text,
-  });
-  return response.data[0].embedding;
+  return generateLocalEmbedding(text);
 }
 
 function estimateTokenCount(text: string): number {

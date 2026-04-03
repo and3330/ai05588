@@ -1,5 +1,5 @@
 import app from "./app";
-import { db } from "@workspace/db";
+import { db, pool } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import { seedLessons } from "./seed-lessons";
@@ -58,10 +58,31 @@ async function seedTestAccounts() {
   }
 }
 
+async function migrateEmbeddingDimension() {
+  const client = await pool.connect();
+  try {
+    const dimResult = await client.query(
+      `SELECT atttypmod FROM pg_attribute WHERE attrelid = 'knowledge_base'::regclass AND attname = 'embedding'`
+    );
+    const currentDim = dimResult.rows[0]?.atttypmod;
+    if (currentDim && currentDim !== 384) {
+      console.log(`Migrating embedding column from ${currentDim} to 384 dimensions...`);
+      await client.query(`UPDATE knowledge_base SET embedding = NULL WHERE embedding IS NOT NULL`);
+      await client.query(`ALTER TABLE knowledge_base ALTER COLUMN embedding TYPE vector(384)`);
+      console.log("Embedding column migrated to 384 dimensions");
+    }
+  } catch (err) {
+    console.error("migrateEmbeddingDimension error:", err);
+  } finally {
+    client.release();
+  }
+}
+
 async function startup() {
   await ensureAdmin();
   await seedTestAccounts();
   await seedLessons();
+  await migrateEmbeddingDimension();
 }
 
 const rawPort = process.env["PORT"];
