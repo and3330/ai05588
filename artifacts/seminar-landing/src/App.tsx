@@ -13,6 +13,7 @@ const CheckoutSuccess = lazy(() => import("./pages/CheckoutSuccess"));
 const ThankYou = lazy(() => import("./pages/ThankYou"));
 const ScreenCapture = lazy(() => import("./pages/ScreenCapture"));
 const Article = lazy(() => import("./pages/Article"));
+const Services = lazy(() => import("./pages/Services"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -36,6 +37,7 @@ function Router() {
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout" component={Checkout} />
         <Route path="/thank-you" component={ThankYou} />
+        <Route path="/services" component={Services} />
         <Route path="/terms" component={Terms} />
         <Route path="/privacy" component={Privacy} />
         <Route path="/capture" component={ScreenCapture} />
