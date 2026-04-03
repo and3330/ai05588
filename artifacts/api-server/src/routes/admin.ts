@@ -3478,6 +3478,41 @@ router.delete("/admin/knowledge-base/:id", requireAdminOrSubAdmin, async (req, r
   }
 });
 
+router.post("/admin/knowledge-base/batch-regenerate-embeddings", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const allItems = await db
+      .select({ id: knowledgeBaseTable.id, title: knowledgeBaseTable.title, content: knowledgeBaseTable.content })
+      .from(knowledgeBaseTable);
+
+    const client = await pool.connect();
+    let success = 0;
+    let failed = 0;
+    try {
+      for (const item of allItems) {
+        try {
+          const fullText = `${item.title}\n\n${item.content}`;
+          const embedding = await generateEmbedding(fullText);
+          await client.query(
+            "UPDATE knowledge_base SET embedding = $1 WHERE id = $2",
+            [`[${embedding.join(",")}]`, item.id]
+          );
+          success++;
+        } catch (embErr) {
+          console.error(`Embedding failed for id=${item.id}:`, embErr);
+          failed++;
+        }
+      }
+    } finally {
+      client.release();
+    }
+
+    res.json({ message: `批次完成：${success} 筆成功，${failed} 筆失敗（共 ${allItems.length} 筆）`, success, failed, total: allItems.length });
+  } catch (err) {
+    console.error("Batch regenerate embeddings error:", err);
+    res.status(500).json({ message: "批次生成失敗" });
+  }
+});
+
 router.post("/admin/knowledge-base/:id/regenerate-embedding", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);

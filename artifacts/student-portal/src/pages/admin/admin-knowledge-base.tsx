@@ -67,6 +67,7 @@ export default function AdminKnowledgeBase() {
   const [uploadFile, setUploadFile] = React.useState<File | null>(null);
   const [uploading, setUploading] = React.useState(false);
   const [uploadProgress, setUploadProgress] = React.useState("");
+  const [batchRegenerating, setBatchRegenerating] = React.useState(false);
 
   const fetchData = React.useCallback(async () => {
     try {
@@ -169,6 +170,33 @@ export default function AdminKnowledgeBase() {
     }
   };
 
+  const handleBatchRegenerate = async () => {
+    if (!window.confirm(`確定要批次生成所有 ${stats?.totalEntries || 0} 筆資料的向量嗎？這可能需要幾分鐘時間。`)) return;
+    setBatchRegenerating(true);
+    setSuccessMsg("批次生成向量中，請稍候...");
+    try {
+      const res = await fetch("/api/admin/knowledge-base/batch-regenerate-embeddings", {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSuccessMsg(data.message);
+        setTimeout(() => setSuccessMsg(null), 8000);
+        fetchData();
+      } else {
+        setSuccessMsg(null);
+        alert(data.message || "批次生成失敗");
+      }
+    } catch (e) {
+      console.error(e);
+      setSuccessMsg(null);
+      alert("網路錯誤，請重試");
+    } finally {
+      setBatchRegenerating(false);
+    }
+  };
+
   const handleBulkUpload = async () => {
     if (!uploadFile || !uploadLessonNum) return;
     setUploading(true);
@@ -239,6 +267,14 @@ export default function AdminKnowledgeBase() {
           <p className="text-sm text-muted-foreground mt-1">管理 AI 機器人的知識庫，所有內容會自動轉換為向量供 AI 檢索使用</p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleBatchRegenerate}
+            disabled={batchRegenerating || !stats || stats.totalEntries === 0}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-green-600 text-green-600 font-medium hover:bg-green-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {batchRegenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            批次生成向量
+          </button>
           <button
             onClick={() => {
               setShowUpload(true);
