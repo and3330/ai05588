@@ -176,7 +176,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         { href: "https://lin.ee/xTi1XBz", label: "加入 LINE", icon: MessageCircle, external: true },
         { href: "https://line.me/ti/g2/KLulAHwWZf5K35G9NQEpmumr2tdUvL47VcWbhw?utm_source=invitation&utm_medium=link_copy&utm_campaign=default", label: "加入 LINE 社群", icon: Users, external: true },
         { href: "https://wa.me/85251648207", label: "加入 WhatsApp", icon: Smartphone, external: true },
-        { href: "https://chat.whatsapp.com/Ba3ScKmzPUl6rFbOybbkoR", label: "加入 WhatsApp 社群", icon: Users, external: true },
+        { href: "https://chat.whatsapp.com/Hpgyal1696G9mMUXuaBZRR", label: "加入 WhatsApp 社群", icon: Users, external: true },
       ],
     },
     {

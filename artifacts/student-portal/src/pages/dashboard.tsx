@@ -79,7 +79,7 @@ function CommunityJoinBanner() {
               </div>
             </a>
             <a
-              href="https://chat.whatsapp.com/Ba3ScKmzPUl6rFbOybbkoR"
+              href="https://chat.whatsapp.com/Hpgyal1696G9mMUXuaBZRR"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#25D366]/10 border border-[#25D366]/20 hover:bg-[#25D366]/15 hover:border-[#25D366]/40 transition-all group"

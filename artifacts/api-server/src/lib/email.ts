@@ -261,7 +261,7 @@ export async function sendWelcomeEmail(options: {
           </p>
 
           <p>
-            <a href="https://chat.whatsapp.com/Ba3ScKmzPUl6rFbOybbkoR" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">加入 WhatsApp 社群 / Join WhatsApp Group</a>
+            <a href="https://chat.whatsapp.com/Hpgyal1696G9mMUXuaBZRR" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">加入 WhatsApp 社群 / Join WhatsApp Group</a>
           </p>
 
           <p>有任何問題都可以在社群裡面問，我會親自回覆。</p>
