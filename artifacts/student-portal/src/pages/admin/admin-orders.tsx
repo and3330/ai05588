@@ -581,6 +581,13 @@ export default function AdminOrders() {
   const totalTax = paidOrders.reduce((s, o) => s + (o.taxAmount || 0), 0);
   const totalNet = paidOrders.reduce((s, o) => s + (o.netAmount || 0), 0);
 
+  const invoiceOrders = paidOrders.filter((o) => o.invoiceRequired);
+  const totalInvoiceAmount = invoiceOrders.reduce((s, o) => s + o.amount, 0);
+  const invoiceCount = invoiceOrders.length;
+
+  const manualOrders = filteredOrders.filter((o) => o.source === "order" && (o.status === "completed" || o.status === "paid"));
+  const totalManualAmount = manualOrders.reduce((s, o) => s + o.amount, 0);
+
   const [deletingId, setDeletingId] = React.useState<number | null>(null);
 
   const handleDelete = async (order: Order) => {
@@ -683,24 +690,44 @@ export default function AdminOrders() {
         </div>
       </div>
 
-      {purchaseOrders.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-          <div className="bg-white rounded-xl border border-border p-3">
-            <div className="text-xs text-muted-foreground mb-1">課程總收款</div>
-            <div className="text-lg font-bold text-foreground">NT$ {totalAmount.toLocaleString()}</div>
+      {paidOrders.length > 0 && (
+        <div className="space-y-3 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-white rounded-xl border border-border p-3">
+              <div className="text-xs text-muted-foreground mb-1">線上總收款</div>
+              <div className="text-lg font-bold text-foreground">NT$ {totalAmount.toLocaleString()}</div>
+              <div className="text-xs text-muted-foreground">{paidOrders.length} 筆已完成</div>
+            </div>
+            {totalManualAmount > 0 && (
+              <div className="bg-white rounded-xl border border-border p-3">
+                <div className="text-xs text-muted-foreground mb-1">手動紀錄收款</div>
+                <div className="text-lg font-bold text-foreground">NT$ {totalManualAmount.toLocaleString()}</div>
+                <div className="text-xs text-muted-foreground">{manualOrders.length} 筆已完成</div>
+              </div>
+            )}
+            <div className="bg-white rounded-xl border border-border p-3">
+              <div className="text-xs text-muted-foreground mb-1">通路手續費</div>
+              <div className="text-lg font-bold text-red-600">-NT$ {totalFee.toLocaleString()}</div>
+            </div>
+            <div className="bg-white rounded-xl border border-border p-3">
+              <div className="text-xs text-muted-foreground mb-1">營業稅</div>
+              <div className="text-lg font-bold text-red-600">-NT$ {totalTax.toLocaleString()}</div>
+            </div>
+            <div className="bg-white rounded-xl border border-border p-3">
+              <div className="text-xs text-muted-foreground mb-1">淨收入</div>
+              <div className="text-lg font-bold text-green-700">NT$ {totalNet.toLocaleString()}</div>
+            </div>
           </div>
-          <div className="bg-white rounded-xl border border-border p-3">
-            <div className="text-xs text-muted-foreground mb-1">通路手續費</div>
-            <div className="text-lg font-bold text-red-600">-NT$ {totalFee.toLocaleString()}</div>
-          </div>
-          <div className="bg-white rounded-xl border border-border p-3">
-            <div className="text-xs text-muted-foreground mb-1">營業稅</div>
-            <div className="text-lg font-bold text-red-600">-NT$ {totalTax.toLocaleString()}</div>
-          </div>
-          <div className="bg-white rounded-xl border border-border p-3">
-            <div className="text-xs text-muted-foreground mb-1">淨收入</div>
-            <div className="text-lg font-bold text-green-700">NT$ {totalNet.toLocaleString()}</div>
-          </div>
+          {invoiceCount > 0 && (
+            <div className="bg-amber-50 rounded-xl border border-amber-200 p-3 flex items-center gap-3">
+              <Receipt className="w-5 h-5 text-amber-600 flex-shrink-0" />
+              <div>
+                <div className="text-xs text-amber-700 mb-0.5">需開發票總金額</div>
+                <div className="text-lg font-bold text-amber-700">NT$ {totalInvoiceAmount.toLocaleString()}</div>
+              </div>
+              <div className="text-xs text-amber-600 ml-auto">{invoiceCount} 筆需開發票</div>
+            </div>
+          )}
         </div>
       )}
 
