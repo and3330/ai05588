@@ -250,9 +250,23 @@ export default function ConsultationPage() {
           </div>
           <div className="flex-1">
             <h2 className="text-lg font-bold text-foreground mb-1">免費 30 分鐘諮詢</h2>
-            <p className="text-sm text-muted-foreground mb-3">
+            <p className="text-sm text-muted-foreground mb-2">
               每位學員享有一次免費 30 分鐘諮詢機會，預約後請透過 LINE 與老師安排時間。
             </p>
+            <ul className="text-sm text-muted-foreground space-y-1 mb-3">
+              <li className="flex items-start gap-2">
+                <Search className="w-3.5 h-3.5 text-primary mt-0.5 flex-shrink-0" />
+                網站 SEO 健檢：幫你檢測網站的 SEO 狀況並給出優化建議
+              </li>
+              <li className="flex items-start gap-2">
+                <UserCheck className="w-3.5 h-3.5 text-primary mt-0.5 flex-shrink-0" />
+                Bug 修復協助：幫你找出並修復網站問題
+              </li>
+              <li className="flex items-start gap-2">
+                <Globe className="w-3.5 h-3.5 text-primary mt-0.5 flex-shrink-0" />
+                商業定位與規劃：聊聊你的項目方向、商業定位與網站規劃
+              </li>
+            </ul>
             {hasUsedFree ? (
               (() => {
                 const freeBooking = bookings.find((b) => b.planType === "free_30min" && b.status !== "cancelled");
