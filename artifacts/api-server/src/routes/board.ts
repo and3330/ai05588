@@ -114,6 +114,15 @@ router.post("/resources/:id/download", async (req: Request, res: Response) => {
       return;
     }
 
+    const downloadUrl = resource.category === "link"
+      ? resource.externalUrl
+      : resource.fileUrl;
+
+    if (!downloadUrl) {
+      res.json({ success: true, downloadUrl: null, creditDeducted: 0 });
+      return;
+    }
+
     if (resource.creditCost > 0) {
       const [user] = await db
         .select({ credits: usersTable.credits })
@@ -145,10 +154,6 @@ router.post("/resources/:id/download", async (req: Request, res: Response) => {
       .update(resourcesTable)
       .set({ downloadCount: sql`${resourcesTable.downloadCount} + 1` })
       .where(eq(resourcesTable.id, id));
-
-    const downloadUrl = resource.category === "link"
-      ? resource.externalUrl
-      : resource.fileUrl;
 
     res.json({ success: true, downloadUrl, creditDeducted: resource.creditCost });
   } catch (err) {

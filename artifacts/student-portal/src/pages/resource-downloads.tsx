@@ -109,16 +109,19 @@ export default function ResourceDownloads() {
         queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
       }
 
-      if (data.downloadUrl) {
-        if (resource.category === "link") {
-          window.open(data.downloadUrl, "_blank");
-        } else {
-          const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
-          const fullUrl = data.downloadUrl.startsWith("http")
-            ? data.downloadUrl
-            : `${baseUrl}/api/storage${data.downloadUrl}`;
-          window.open(fullUrl, "_blank");
-        }
+      if (!data.downloadUrl) {
+        setToast({ type: "error", message: "此資源尚未上傳檔案，請聯繫管理員" });
+        return;
+      }
+
+      if (resource.category === "link") {
+        window.open(data.downloadUrl, "_blank");
+      } else {
+        const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
+        const fullUrl = data.downloadUrl.startsWith("http")
+          ? data.downloadUrl
+          : `${baseUrl}/api/storage${data.downloadUrl}`;
+        window.open(fullUrl, "_blank");
       }
 
       setResources((prev) =>
