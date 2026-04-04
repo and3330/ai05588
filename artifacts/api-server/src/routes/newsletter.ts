@@ -720,4 +720,60 @@ router.get("/newsletter/stats", requireAdmin, async (_req, res) => {
   }
 });
 
+router.post("/newsletter/campaigns/generate-content", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { subject, brief } = req.body;
+    if (!subject || !brief) {
+      return res.status(400).json({ message: "請提供主旨和內容描述" });
+    }
+    if (subject.length > 200) {
+      return res.status(400).json({ message: "主旨不可超過 200 字" });
+    }
+    if (brief.length > 2000) {
+      return res.status(400).json({ message: "內容描述不可超過 2000 字" });
+    }
+
+    const Anthropic = (await import("@anthropic-ai/sdk")).default;
+    const client = new Anthropic({
+      baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+      apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+    });
+
+    const systemPrompt = `你是 Nocoding AI 大學的電子報撰寫專家。品牌名稱：Nocoding AI 大學。課程：「AI一人公司｜打造你的自動賺錢系統」。老師：ANDY 小安老師（鄭安廷）。
+你的任務是根據用戶提供的郵件主旨和簡要描述，生成一封完整的 HTML 電子報郵件。
+
+規則：
+1. 使用繁體中文
+2. 輸出純 HTML，使用 inline CSS 確保郵件相容性
+3. 風格專業、溫暖、有說服力
+4. 配色以品牌紫色(#7C3AED)和藍色(#3B82F6)為主，白色背景
+5. 包含品牌 logo 區域、主標題、正文內容、CTA 按鈕、頁尾
+6. CTA 按鈕連結使用 https://noncodingai.com
+7. 頁尾包含：Nocoding AI 大學 · Service@cms-edu.com
+8. 郵件寬度 600px，居中排版，適合電子郵件客戶端
+9. 只回傳 HTML 代碼，不要任何解釋文字
+10. 不要使用 markdown 代碼區塊包裹，直接輸出 HTML`;
+
+    const message = await client.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 8192,
+      messages: [
+        {
+          role: "user",
+          content: `郵件主旨：${subject}\n\n內容描述：${brief}`,
+        },
+      ],
+      system: systemPrompt,
+    });
+
+    const block = message.content[0];
+    const html = block.type === "text" ? block.text : "";
+    const cleanHtml = html.replace(/^```html\s*/i, "").replace(/```\s*$/, "").trim();
+    res.json({ html: cleanHtml });
+  } catch (err: any) {
+    console.error("AI generate error:", err);
+    res.status(500).json({ message: "AI 生成失敗，請稍後再試" });
+  }
+});
+
 export default router;

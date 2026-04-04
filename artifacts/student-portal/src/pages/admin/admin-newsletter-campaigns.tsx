@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Plus, Send, Clock, Edit3, Trash2, X, Eye, ChevronDown, ChevronUp, CheckCircle, AlertCircle } from "lucide-react";
+import { ArrowLeft, Loader2, Plus, Send, Clock, Edit3, Trash2, X, Eye, ChevronDown, ChevronUp, CheckCircle, AlertCircle, Sparkles } from "lucide-react";
 
 interface Campaign {
   id: number;
@@ -55,6 +55,8 @@ export default function AdminNewsletterCampaigns() {
   const [showSchedule, setShowSchedule] = React.useState<number | null>(null);
   const [scheduleDate, setScheduleDate] = React.useState("");
   const [previewHtml, setPreviewHtml] = React.useState<string | null>(null);
+  const [aiBrief, setAiBrief] = React.useState("");
+  const [aiGenerating, setAiGenerating] = React.useState(false);
 
   const fetchCampaigns = async () => {
     setLoading(true);
@@ -141,6 +143,27 @@ export default function AdminNewsletterCampaigns() {
       setLogs(await r.json());
     } catch {}
     setLogsLoading(false);
+  };
+
+  const generateWithAI = async () => {
+    if (!form.subject) { alert("請先填寫郵件主旨"); return; }
+    if (!aiBrief) { alert("請輸入內容描述"); return; }
+    setAiGenerating(true);
+    try {
+      const r = await fetch("/api/newsletter/campaigns/generate-content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ subject: form.subject, brief: aiBrief }),
+      });
+      const data = await r.json();
+      if (r.ok && data.html) {
+        setForm((prev) => ({ ...prev, htmlContent: data.html }));
+      } else {
+        alert(data.message || "AI 生成失敗");
+      }
+    } catch { alert("AI 生成失敗，請稍後再試"); }
+    setAiGenerating(false);
   };
 
   const toggleTag = (tag: string) => {
@@ -289,7 +312,12 @@ export default function AdminNewsletterCampaigns() {
               <button onClick={() => setPreviewHtml(null)}><X className="w-5 h-5" /></button>
             </div>
             <div className="flex-1 overflow-auto p-4">
-              <div dangerouslySetInnerHTML={{ __html: previewHtml }} />
+              <iframe
+                srcDoc={previewHtml}
+                sandbox=""
+                className="w-full h-full min-h-[400px] border-0"
+                title="郵件預覽"
+              />
             </div>
           </div>
         </div>
@@ -346,14 +374,41 @@ export default function AdminNewsletterCampaigns() {
                   {allTags.length === 0 && <span className="text-sm text-muted-foreground">尚無標籤（請先在訂閱者加上標籤）</span>}
                 </div>
               </div>
+              <div className="bg-gradient-to-r from-purple-50 to-blue-50 rounded-xl p-4 border border-purple-200">
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles className="w-4 h-4 text-purple-600" />
+                  <label className="text-sm font-bold text-purple-700">AI 自動生成郵件內容</label>
+                </div>
+                <textarea value={aiBrief} onChange={(e) => setAiBrief(e.target.value)}
+                  rows={3}
+                  className="w-full px-3 py-2 border border-purple-200 rounded-lg text-sm mb-3 bg-white"
+                  placeholder="描述這封郵件的重點，例如：推廣限時早鳥優惠，強調課程的三大亮點（AI 自動化、零代碼、一人公司），附上學員好評見證，鼓勵讀者把握機會報名"
+                />
+                <button onClick={generateWithAI} disabled={aiGenerating}
+                  className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg text-sm font-medium hover:from-purple-700 hover:to-blue-700 disabled:opacity-50 transition-all">
+                  {aiGenerating ? (
+                    <><Loader2 className="w-4 h-4 animate-spin" />AI 生成中...</>
+                  ) : (
+                    <><Sparkles className="w-4 h-4" />用 AI 生成郵件</>
+                  )}
+                </button>
+                <p className="text-xs text-purple-500 mt-2">請先填寫上方「郵件主旨」，再輸入內容描述，AI 會自動生成完整的 HTML 郵件</p>
+              </div>
               <div>
-                <label className="text-sm font-medium block mb-1">郵件 HTML 內容</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-sm font-medium">郵件 HTML 內容</label>
+                  {form.htmlContent && (
+                    <button onClick={() => setPreviewHtml(form.htmlContent)} className="flex items-center gap-1 text-xs text-primary hover:underline">
+                      <Eye className="w-3 h-3" />預覽
+                    </button>
+                  )}
+                </div>
                 <textarea value={form.htmlContent} onChange={(e) => setForm({ ...form, htmlContent: e.target.value })}
                   rows={12}
                   className="w-full px-3 py-2 border rounded-lg text-sm font-mono"
                   placeholder="<h1>Hello!</h1><p>這是郵件內容...</p>"
                 />
-                <p className="text-xs text-muted-foreground mt-1">支援 HTML 格式，可使用 inline CSS 設定樣式</p>
+                <p className="text-xs text-muted-foreground mt-1">AI 生成後可手動微調，支援 HTML 格式與 inline CSS</p>
               </div>
             </div>
             <div className="p-5 border-t flex gap-2">

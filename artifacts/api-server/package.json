@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.82.0",
     "@google-cloud/storage": "^7.19.0",
     "@slack/web-api": "7.10.0",
     "@workspace/api-zod": "workspace:*",
