@@ -34,7 +34,13 @@ async function resolveToolForUser(toolId: string, userId: number): Promise<AiToo
       if (!unlockedNums.has(builtIn.lessonNumber)) return null;
     }
 
-    return builtIn;
+    return {
+      ...builtIn,
+      name: override?.name || builtIn.name,
+      description: override?.description || builtIn.description,
+      systemPrompt: override?.systemPrompt || builtIn.systemPrompt,
+      fields: override?.fields || builtIn.fields,
+    };
   }
 
   const [custom] = await db
@@ -196,7 +202,7 @@ router.get("/ai-tools/available", async (req, res) => {
     );
 
     const overrides = await db.select().from(aiToolOverridesTable);
-    const overrideMap = new Map(overrides.map((o) => [o.toolId, o.enabled]));
+    const overrideMap = new Map(overrides.map((o) => [o.toolId, o]));
 
     const customTools = await db
       .select()
@@ -207,7 +213,8 @@ router.get("/ai-tools/available", async (req, res) => {
     const { AI_TOOLS } = await import("../ai-tools-config");
 
     const builtInFiltered = AI_TOOLS.filter((t) => {
-      const enabledOverride = overrideMap.has(t.id) ? overrideMap.get(t.id)! : true;
+      const override = overrideMap.get(t.id);
+      const enabledOverride = override ? override.enabled : true;
       if (!enabledOverride) return false;
       if (isAdmin) return true;
       if (t.lessonNumber === 0) return true;
@@ -221,14 +228,17 @@ router.get("/ai-tools/available", async (req, res) => {
     });
 
     const allTools = [
-      ...builtInFiltered.map((t) => ({
-        id: t.id,
-        name: t.name,
-        description: t.description,
-        lessonNumber: t.lessonNumber,
-        fields: t.fields,
-        isCustom: false,
-      })),
+      ...builtInFiltered.map((t) => {
+        const override = overrideMap.get(t.id);
+        return {
+          id: t.id,
+          name: override?.name || t.name,
+          description: override?.description || t.description,
+          lessonNumber: t.lessonNumber,
+          fields: override?.fields || t.fields,
+          isCustom: false,
+        };
+      }),
       ...customFiltered.map((t) => ({
         id: t.toolId,
         name: t.name,

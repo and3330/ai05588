@@ -240,7 +240,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           emoji: "🤖",
           items: [
             { href: "/admin/all-tools", label: "AI 工具中心", icon: Wrench },
-            { href: "/admin/ai-tools", label: "自訂工具編輯", icon: Wrench },
+            { href: "/admin/ai-tools", label: "新增自訂工具", icon: Wrench },
             { href: "/admin/shared-tools", label: "助手審核", icon: Sparkles },
           ],
         },

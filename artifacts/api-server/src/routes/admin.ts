@@ -1946,21 +1946,24 @@ router.post("/admin/users/:id/credits", requireAdminOrSubAdmin, async (req: Requ
 router.get("/admin/all-tools", requireAdmin, async (_req, res) => {
   try {
     const overrides = await db.select().from(aiToolOverridesTable);
-    const overrideMap = new Map(overrides.map((o) => [o.toolId, o.enabled]));
+    const overrideMap = new Map(overrides.map((o) => [o.toolId, o]));
 
     const customTools = await db
       .select()
       .from(customAiToolsTable)
       .orderBy(asc(customAiToolsTable.sortOrder));
 
-    const builtInList = AI_TOOLS.map((t) => ({
-      toolId: t.id,
-      name: t.name,
-      description: t.description,
-      lessonNumber: t.lessonNumber,
-      enabled: overrideMap.has(t.id) ? overrideMap.get(t.id)! : true,
-      isBuiltIn: true,
-    }));
+    const builtInList = AI_TOOLS.map((t) => {
+      const override = overrideMap.get(t.id);
+      return {
+        toolId: t.id,
+        name: override?.name || t.name,
+        description: override?.description || t.description,
+        lessonNumber: t.lessonNumber,
+        enabled: override ? override.enabled : true,
+        isBuiltIn: true,
+      };
+    });
 
     const customList = customTools.map((t) => ({
       toolId: t.toolId,
@@ -2061,6 +2064,161 @@ router.put("/admin/all-tools/:toolId/lesson", requireAdmin, async (req, res) => 
     res.json({ toolId, lessonNumber });
   } catch (err) {
     console.error("Admin update tool lesson error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/all-tools/:toolId/detail", requireAdmin, async (req, res) => {
+  try {
+    const { toolId } = req.params;
+    const builtIn = AI_TOOLS.find((t) => t.id === toolId);
+
+    if (builtIn) {
+      const [override] = await db
+        .select()
+        .from(aiToolOverridesTable)
+        .where(eq(aiToolOverridesTable.toolId, toolId))
+        .limit(1);
+
+      res.json({
+        toolId: builtIn.id,
+        name: override?.name || builtIn.name,
+        description: override?.description || builtIn.description,
+        systemPrompt: override?.systemPrompt || builtIn.systemPrompt,
+        fields: override?.fields || builtIn.fields,
+        lessonNumber: builtIn.lessonNumber,
+        enabled: override ? override.enabled : true,
+        isBuiltIn: true,
+        hasOverride: !!(override?.systemPrompt || override?.name || override?.description || override?.fields),
+        defaults: {
+          name: builtIn.name,
+          description: builtIn.description,
+          systemPrompt: builtIn.systemPrompt,
+          fields: builtIn.fields,
+        },
+      });
+    } else {
+      const [custom] = await db
+        .select()
+        .from(customAiToolsTable)
+        .where(eq(customAiToolsTable.toolId, toolId))
+        .limit(1);
+
+      if (!custom) {
+        res.status(404).json({ message: "找不到此工具" });
+        return;
+      }
+
+      res.json({
+        toolId: custom.toolId,
+        name: custom.name,
+        description: custom.description,
+        systemPrompt: custom.systemPrompt,
+        fields: custom.fields,
+        lessonNumber: custom.lessonNumber,
+        enabled: custom.enabled,
+        isBuiltIn: false,
+        hasOverride: false,
+        defaults: null,
+      });
+    }
+  } catch (err) {
+    console.error("Admin get tool detail error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/all-tools/:toolId/prompt", requireAdmin, async (req, res) => {
+  try {
+    const { toolId } = req.params;
+    const { systemPrompt, name, description, fields } = req.body;
+
+    const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
+
+    if (isBuiltIn) {
+      const [existing] = await db
+        .select()
+        .from(aiToolOverridesTable)
+        .where(eq(aiToolOverridesTable.toolId, toolId))
+        .limit(1);
+
+      const updates: Record<string, any> = { updatedAt: new Date() };
+      if (systemPrompt !== undefined) updates.systemPrompt = systemPrompt || null;
+      if (name !== undefined) updates.name = name || null;
+      if (description !== undefined) updates.description = description || null;
+      if (fields !== undefined) updates.fields = fields || null;
+
+      if (existing) {
+        await db
+          .update(aiToolOverridesTable)
+          .set(updates)
+          .where(eq(aiToolOverridesTable.toolId, toolId));
+      } else {
+        await db.insert(aiToolOverridesTable).values({
+          toolId,
+          enabled: true,
+          ...updates,
+        });
+      }
+
+      res.json({ message: "已更新", toolId });
+    } else {
+      const [custom] = await db
+        .select()
+        .from(customAiToolsTable)
+        .where(eq(customAiToolsTable.toolId, toolId))
+        .limit(1);
+
+      if (!custom) {
+        res.status(404).json({ message: "找不到此工具" });
+        return;
+      }
+
+      const updates: Record<string, any> = { updatedAt: new Date() };
+      if (systemPrompt !== undefined) updates.systemPrompt = systemPrompt;
+      if (name !== undefined) updates.name = name;
+      if (description !== undefined) updates.description = description;
+      if (fields !== undefined) updates.fields = fields;
+
+      await db
+        .update(customAiToolsTable)
+        .set(updates)
+        .where(eq(customAiToolsTable.toolId, toolId));
+
+      res.json({ message: "已更新", toolId });
+    }
+  } catch (err) {
+    console.error("Admin update tool prompt error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/all-tools/:toolId/reset", requireAdmin, async (req, res) => {
+  try {
+    const { toolId } = req.params;
+    const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
+
+    if (!isBuiltIn) {
+      res.status(400).json({ message: "只有內建工具可以重置" });
+      return;
+    }
+
+    const [existing] = await db
+      .select()
+      .from(aiToolOverridesTable)
+      .where(eq(aiToolOverridesTable.toolId, toolId))
+      .limit(1);
+
+    if (existing) {
+      await db
+        .update(aiToolOverridesTable)
+        .set({ systemPrompt: null, name: null, description: null, fields: null, updatedAt: new Date() })
+        .where(eq(aiToolOverridesTable.toolId, toolId));
+    }
+
+    res.json({ message: "已重置為預設值", toolId });
+  } catch (err) {
+    console.error("Admin reset tool error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
