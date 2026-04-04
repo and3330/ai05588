@@ -305,17 +305,18 @@ export default function AdminNewsletterCampaigns() {
       )}
 
       {previewHtml && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-xl">
             <div className="flex items-center justify-between p-4 border-b">
               <h3 className="font-bold">郵件預覽</h3>
-              <button onClick={() => setPreviewHtml(null)}><X className="w-5 h-5" /></button>
+              <button onClick={() => setPreviewHtml(null)} className="p-1 rounded-lg hover:bg-muted"><X className="w-5 h-5" /></button>
             </div>
-            <div className="flex-1 overflow-auto p-4">
+            <div className="flex-1 overflow-hidden p-4">
               <iframe
                 srcDoc={previewHtml}
-                sandbox=""
-                className="w-full h-full min-h-[400px] border-0"
+                sandbox="allow-same-origin"
+                className="w-full border-0"
+                style={{ height: "calc(80vh - 80px)" }}
                 title="郵件預覽"
               />
             </div>
