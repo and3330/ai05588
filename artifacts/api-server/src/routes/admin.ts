@@ -2786,10 +2786,17 @@ router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Res
     const userIds = [...new Set(purchases.map(p => p.userId))];
     let userCountryMap = new Map<number, string>();
     if (userIds.length > 0) {
-      const users = await db.select({ id: usersTable.id, country: usersTable.country })
+      const users = await db.select({ id: usersTable.id, country: usersTable.country, phone: usersTable.phone })
         .from(usersTable)
         .where(inArray(usersTable.id, userIds));
-      userCountryMap = new Map(users.map(u => [u.id, u.country || "未知"]));
+      userCountryMap = new Map(users.map(u => {
+        if (u.country) return [u.id, u.country];
+        if (u.phone) {
+          const detected = detectCountryFromPhone(u.phone);
+          if (detected) return [u.id, detected];
+        }
+        return [u.id, "未知"];
+      }));
     }
 
     const dailyMap = new Map<string, {
