@@ -356,6 +356,22 @@ Students can create their own AI assistants (system prompt + custom input fields
 - **Referral tracking (email binding)**: `referral_tracking` table persists email+referralCode bindings server-side (latest-write-wins upsert, unique per email). Auto-bound on `/thank-you` page after eWebinar seminar registration; manual input on `/checkout` page. Stripe landing-checkout and admin manual activation fall back to tracking table lookup when no referralCode is provided by frontend.
 - **Frontend**: `/referral` page in student portal; sidebar link under 帳戶 group; Checkout page has referral code input field
 
+### Newsletter System (電子報系統)
+
+- **DB tables**: `newsletter_subscribers`, `newsletter_campaigns`, `newsletter_send_logs`, `newsletter_sequences`, `newsletter_sequence_steps`, `newsletter_sequence_enrollments` (in `lib/db/src/schema/newsletter.ts`)
+- **Backend routes**: `artifacts/api-server/src/routes/newsletter.ts`
+  - Subscribers: CRUD + CSV import + batch update (add/remove tags, delete, status) + sync from students/seminar
+  - Campaigns: CRUD + send (batch with rate limiting) + schedule + send logs
+  - Sequences: CRUD + steps CRUD + enrollments
+  - Stats: GET `/api/newsletter/stats`
+- **Frontend pages**: `artifacts/student-portal/src/pages/admin/admin-newsletter*.tsx`
+  - Dashboard: `/admin/newsletter` — overview with stats cards
+  - Subscribers: `/admin/newsletter/subscribers` — full management with import, export, batch edit, tag filtering, sync buttons
+  - Campaigns: `/admin/newsletter/campaigns` — create/edit/send/schedule/preview/logs
+  - Sequences: `/admin/newsletter/sequences` — multi-step drip sequences with steps editor
+- **Email service**: Uses Resend SDK via `RESEND_API_KEY`; batch sending with BATCH_SIZE=10, BATCH_DELAY_MS=1000
+- **Integration**: Sync students from `users` table (auto-tag "學員"), sync seminar registrations from `referral_tracking` table (auto-tag "說明會")
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

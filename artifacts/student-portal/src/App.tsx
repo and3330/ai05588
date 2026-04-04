@@ -28,6 +28,10 @@ import AdminResources from "./pages/admin/admin-resources";
 import AdminAgreements from "./pages/admin/admin-agreements";
 import AdminShowcase from "./pages/admin/admin-showcase";
 import AdminKnowledgeBase from "./pages/admin/admin-knowledge-base";
+import AdminNewsletter from "./pages/admin/admin-newsletter";
+import AdminNewsletterSubscribers from "./pages/admin/admin-newsletter-subscribers";
+import AdminNewsletterCampaigns from "./pages/admin/admin-newsletter-campaigns";
+import AdminNewsletterSequences from "./pages/admin/admin-newsletter-sequences";
 import ShowcaseWebsites from "./pages/showcase-websites";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
@@ -197,6 +201,18 @@ function Router() {
       </Route>
       <Route path="/admin/knowledge-base">
         <ProtectedRoute component={AdminKnowledgeBase} />
+      </Route>
+      <Route path="/admin/newsletter/subscribers">
+        <ProtectedRoute component={AdminNewsletterSubscribers} />
+      </Route>
+      <Route path="/admin/newsletter/campaigns">
+        <ProtectedRoute component={AdminNewsletterCampaigns} />
+      </Route>
+      <Route path="/admin/newsletter/sequences">
+        <ProtectedRoute component={AdminNewsletterSequences} />
+      </Route>
+      <Route path="/admin/newsletter">
+        <ProtectedRoute component={AdminNewsletter} />
       </Route>
 
       <Route path="/shared-tools/my">

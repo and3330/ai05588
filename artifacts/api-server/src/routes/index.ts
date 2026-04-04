@@ -17,6 +17,7 @@ import notifyRouter from "./notify";
 import boardRouter from "./board";
 import referralRouter from "./referral";
 import airwallexRouter from "./airwallex";
+import newsletterRouter from "./newsletter";
 
 const router: IRouter = Router();
 
@@ -38,5 +39,6 @@ router.use(sharedToolsRouter);
 router.use(notifyRouter);
 router.use(boardRouter);
 router.use(referralRouter);
+router.use(newsletterRouter);
 
 export default router;

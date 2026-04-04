@@ -1,0 +1,723 @@
+import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
+import { db } from "@workspace/db";
+import {
+  usersTable,
+  newsletterSubscribersTable,
+  newsletterCampaignsTable,
+  newsletterSendLogsTable,
+  newsletterSequencesTable,
+  newsletterSequenceStepsTable,
+  newsletterSequenceEnrollmentsTable,
+} from "@workspace/db/schema";
+import { eq, and, desc, sql, inArray, like, or } from "drizzle-orm";
+import { Resend } from "resend";
+
+const router: IRouter = Router();
+
+let resendClient: Resend | null = null;
+function getResend(): Resend | null {
+  if (!process.env.RESEND_API_KEY) return null;
+  if (!resendClient) resendClient = new Resend(process.env.RESEND_API_KEY);
+  return resendClient;
+}
+
+async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  const userId = req.session.userId;
+  if (!userId) { res.status(401).json({ message: "未登入" }); return; }
+  const [user] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user || user.role !== "admin") { res.status(403).json({ message: "沒有管理員權限" }); return; }
+  next();
+}
+
+const BATCH_SIZE = 10;
+const BATCH_DELAY_MS = 1000;
+
+function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)); }
+
+router.get("/newsletter/subscribers", requireAdmin, async (req, res) => {
+  try {
+    const tag = req.query.tag as string | undefined;
+    const status = req.query.status as string | undefined;
+    const search = req.query.search as string | undefined;
+
+    let query = db.select().from(newsletterSubscribersTable).orderBy(desc(newsletterSubscribersTable.createdAt));
+    const conditions: any[] = [];
+    if (status) conditions.push(eq(newsletterSubscribersTable.status, status as any));
+    if (search) {
+      conditions.push(
+        or(
+          like(newsletterSubscribersTable.email, `%${search}%`),
+          like(newsletterSubscribersTable.name, `%${search}%`)
+        )
+      );
+    }
+
+    let subscribers;
+    if (conditions.length > 0) {
+      subscribers = await db.select().from(newsletterSubscribersTable)
+        .where(and(...conditions))
+        .orderBy(desc(newsletterSubscribersTable.createdAt));
+    } else {
+      subscribers = await db.select().from(newsletterSubscribersTable)
+        .orderBy(desc(newsletterSubscribersTable.createdAt));
+    }
+
+    if (tag) {
+      subscribers = subscribers.filter((s: any) => s.tags && s.tags.includes(tag));
+    }
+
+    res.json(subscribers);
+  } catch (err) {
+    console.error("Get subscribers error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/newsletter/subscribers", requireAdmin, async (req, res) => {
+  try {
+    const { email, name, tags, source } = req.body;
+    if (!email) { res.status(400).json({ message: "Email 為必填" }); return; }
+
+    const existing = await db.select().from(newsletterSubscribersTable)
+      .where(eq(newsletterSubscribersTable.email, email.toLowerCase().trim())).limit(1);
+    if (existing.length > 0) {
+      res.status(400).json({ message: "此 Email 已存在" });
+      return;
+    }
+
+    const [sub] = await db.insert(newsletterSubscribersTable).values({
+      email: email.toLowerCase().trim(),
+      name: name || null,
+      tags: tags || [],
+      source: source || "manual",
+    }).returning();
+
+    res.json(sub);
+  } catch (err) {
+    console.error("Add subscriber error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.patch("/newsletter/subscribers/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { email, name, tags, status } = req.body;
+    const updates: any = { updatedAt: new Date() };
+    if (email !== undefined) updates.email = email.toLowerCase().trim();
+    if (name !== undefined) updates.name = name;
+    if (tags !== undefined) updates.tags = tags;
+    if (status !== undefined) {
+      updates.status = status;
+      if (status === "unsubscribed") updates.unsubscribedAt = new Date();
+      if (status === "subscribed") updates.unsubscribedAt = null;
+    }
+
+    const [updated] = await db.update(newsletterSubscribersTable)
+      .set(updates).where(eq(newsletterSubscribersTable.id, id)).returning();
+    res.json(updated);
+  } catch (err) {
+    console.error("Update subscriber error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/newsletter/subscribers/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    await db.delete(newsletterSubscribersTable).where(eq(newsletterSubscribersTable.id, id));
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Delete subscriber error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/newsletter/subscribers/batch-update", requireAdmin, async (req, res) => {
+  try {
+    const { ids, action, tags, status } = req.body;
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ message: "請選擇訂閱者" }); return;
+    }
+
+    if (action === "delete") {
+      await db.delete(newsletterSubscribersTable).where(inArray(newsletterSubscribersTable.id, ids));
+      res.json({ success: true, message: `已刪除 ${ids.length} 位訂閱者` });
+      return;
+    }
+
+    if (action === "update-status" && status) {
+      const updates: any = { status, updatedAt: new Date() };
+      if (status === "unsubscribed") updates.unsubscribedAt = new Date();
+      if (status === "subscribed") updates.unsubscribedAt = null;
+      await db.update(newsletterSubscribersTable).set(updates).where(inArray(newsletterSubscribersTable.id, ids));
+      res.json({ success: true, message: `已更新 ${ids.length} 位訂閱者狀態` });
+      return;
+    }
+
+    if (action === "add-tags" && tags && tags.length > 0) {
+      const subscribers = await db.select().from(newsletterSubscribersTable).where(inArray(newsletterSubscribersTable.id, ids));
+      for (const sub of subscribers) {
+        const currentTags = (sub.tags as string[]) || [];
+        const newTags = [...new Set([...currentTags, ...tags])];
+        await db.update(newsletterSubscribersTable)
+          .set({ tags: newTags, updatedAt: new Date() })
+          .where(eq(newsletterSubscribersTable.id, sub.id));
+      }
+      res.json({ success: true, message: `已為 ${ids.length} 位訂閱者加上標籤` });
+      return;
+    }
+
+    if (action === "remove-tags" && tags && tags.length > 0) {
+      const subscribers = await db.select().from(newsletterSubscribersTable).where(inArray(newsletterSubscribersTable.id, ids));
+      for (const sub of subscribers) {
+        const currentTags = (sub.tags as string[]) || [];
+        const newTags = currentTags.filter((t: string) => !tags.includes(t));
+        await db.update(newsletterSubscribersTable)
+          .set({ tags: newTags, updatedAt: new Date() })
+          .where(eq(newsletterSubscribersTable.id, sub.id));
+      }
+      res.json({ success: true, message: `已移除 ${ids.length} 位訂閱者的標籤` });
+      return;
+    }
+
+    res.status(400).json({ message: "無效操作" });
+  } catch (err) {
+    console.error("Batch update error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/newsletter/subscribers/import", requireAdmin, async (req, res) => {
+  try {
+    const { subscribers, tags, source } = req.body;
+    if (!subscribers || !Array.isArray(subscribers)) {
+      res.status(400).json({ message: "資料格式錯誤" }); return;
+    }
+
+    let imported = 0;
+    let skipped = 0;
+    let errors = 0;
+
+    for (const sub of subscribers) {
+      const email = (sub.email || "").toLowerCase().trim();
+      if (!email || !email.includes("@")) { errors++; continue; }
+
+      try {
+        const existing = await db.select({ id: newsletterSubscribersTable.id })
+          .from(newsletterSubscribersTable)
+          .where(eq(newsletterSubscribersTable.email, email)).limit(1);
+
+        if (existing.length > 0) {
+          skipped++;
+          if (tags && tags.length > 0) {
+            const [current] = await db.select({ tags: newsletterSubscribersTable.tags })
+              .from(newsletterSubscribersTable).where(eq(newsletterSubscribersTable.id, existing[0].id));
+            const currentTags = (current?.tags as string[]) || [];
+            const merged = [...new Set([...currentTags, ...tags])];
+            await db.update(newsletterSubscribersTable)
+              .set({ tags: merged, updatedAt: new Date() })
+              .where(eq(newsletterSubscribersTable.id, existing[0].id));
+          }
+          continue;
+        }
+
+        await db.insert(newsletterSubscribersTable).values({
+          email,
+          name: sub.name || null,
+          tags: tags || [],
+          source: source || "csv_import",
+        });
+        imported++;
+      } catch {
+        errors++;
+      }
+    }
+
+    res.json({ imported, skipped, errors, total: subscribers.length });
+  } catch (err) {
+    console.error("Import subscribers error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/newsletter/subscribers/sync-students", requireAdmin, async (_req, res) => {
+  try {
+    const students = await db.select({
+      id: usersTable.id,
+      email: usersTable.email,
+      name: usersTable.name,
+    }).from(usersTable);
+
+    let synced = 0;
+    let skipped = 0;
+
+    for (const student of students) {
+      const email = student.email.toLowerCase().trim();
+      const existing = await db.select({ id: newsletterSubscribersTable.id })
+        .from(newsletterSubscribersTable)
+        .where(eq(newsletterSubscribersTable.email, email)).limit(1);
+
+      if (existing.length > 0) {
+        skipped++;
+        const [current] = await db.select({ tags: newsletterSubscribersTable.tags })
+          .from(newsletterSubscribersTable).where(eq(newsletterSubscribersTable.id, existing[0].id));
+        const currentTags = (current?.tags as string[]) || [];
+        if (!currentTags.includes("學員")) {
+          await db.update(newsletterSubscribersTable)
+            .set({ tags: [...currentTags, "學員"], userId: student.id, updatedAt: new Date() })
+            .where(eq(newsletterSubscribersTable.id, existing[0].id));
+        }
+        continue;
+      }
+
+      await db.insert(newsletterSubscribersTable).values({
+        email,
+        name: student.name,
+        tags: ["學員"],
+        source: "student_sync",
+        userId: student.id,
+      });
+      synced++;
+    }
+
+    res.json({ synced, skipped, total: students.length });
+  } catch (err) {
+    console.error("Sync students error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/newsletter/subscribers/sync-seminar", requireAdmin, async (_req, res) => {
+  try {
+    const { referralTrackingTable } = await import("@workspace/db/schema");
+    const registrations = await db.select({
+      email: referralTrackingTable.email,
+      source: referralTrackingTable.source,
+    }).from(referralTrackingTable);
+
+    let synced = 0;
+    let skipped = 0;
+
+    for (const reg of registrations) {
+      if (!reg.email) continue;
+      const email = reg.email.toLowerCase().trim();
+
+      const existing = await db.select({ id: newsletterSubscribersTable.id })
+        .from(newsletterSubscribersTable)
+        .where(eq(newsletterSubscribersTable.email, email)).limit(1);
+
+      if (existing.length > 0) {
+        skipped++;
+        const [current] = await db.select({ tags: newsletterSubscribersTable.tags })
+          .from(newsletterSubscribersTable).where(eq(newsletterSubscribersTable.id, existing[0].id));
+        const currentTags = (current?.tags as string[]) || [];
+        if (!currentTags.includes("說明會")) {
+          await db.update(newsletterSubscribersTable)
+            .set({ tags: [...currentTags, "說明會"], updatedAt: new Date() })
+            .where(eq(newsletterSubscribersTable.id, existing[0].id));
+        }
+        continue;
+      }
+
+      await db.insert(newsletterSubscribersTable).values({
+        email,
+        tags: ["說明會"],
+        source: "seminar_registration",
+      });
+      synced++;
+    }
+
+    res.json({ synced, skipped, total: registrations.length });
+  } catch (err) {
+    console.error("Sync seminar error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/newsletter/subscriber-tags", requireAdmin, async (_req, res) => {
+  try {
+    const subscribers = await db.select({ tags: newsletterSubscribersTable.tags }).from(newsletterSubscribersTable);
+    const tagSet = new Set<string>();
+    for (const s of subscribers) {
+      if (s.tags) (s.tags as string[]).forEach((t: string) => tagSet.add(t));
+    }
+    res.json([...tagSet].sort());
+  } catch (err) {
+    console.error("Get tags error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/newsletter/campaigns", requireAdmin, async (_req, res) => {
+  try {
+    const campaigns = await db.select().from(newsletterCampaignsTable)
+      .orderBy(desc(newsletterCampaignsTable.createdAt));
+    res.json(campaigns);
+  } catch (err) {
+    console.error("Get campaigns error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/newsletter/campaigns", requireAdmin, async (req, res) => {
+  try {
+    const { name, subject, fromName, fromEmail, replyTo, htmlContent, targetTags } = req.body;
+    if (!name || !subject) { res.status(400).json({ message: "名稱和主旨為必填" }); return; }
+
+    const [campaign] = await db.insert(newsletterCampaignsTable).values({
+      name,
+      subject,
+      fromName: fromName || "Nocoding AI 大學",
+      fromEmail: fromEmail || "onboarding@resend.dev",
+      replyTo: replyTo || "Service@cms-edu.com",
+      htmlContent: htmlContent || "",
+      targetTags: targetTags || [],
+    }).returning();
+
+    res.json(campaign);
+  } catch (err) {
+    console.error("Create campaign error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const [campaign] = await db.select().from(newsletterCampaignsTable)
+      .where(eq(newsletterCampaignsTable.id, id));
+    if (!campaign) { res.status(404).json({ message: "找不到活動" }); return; }
+    res.json(campaign);
+  } catch (err) {
+    console.error("Get campaign error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.patch("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { name, subject, fromName, fromEmail, replyTo, htmlContent, targetTags } = req.body;
+    const updates: any = { updatedAt: new Date() };
+    if (name !== undefined) updates.name = name;
+    if (subject !== undefined) updates.subject = subject;
+    if (fromName !== undefined) updates.fromName = fromName;
+    if (fromEmail !== undefined) updates.fromEmail = fromEmail;
+    if (replyTo !== undefined) updates.replyTo = replyTo;
+    if (htmlContent !== undefined) updates.htmlContent = htmlContent;
+    if (targetTags !== undefined) updates.targetTags = targetTags;
+
+    const [updated] = await db.update(newsletterCampaignsTable)
+      .set(updates).where(eq(newsletterCampaignsTable.id, id)).returning();
+    res.json(updated);
+  } catch (err) {
+    console.error("Update campaign error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    await db.delete(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.id, id));
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Delete campaign error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/newsletter/campaigns/:id/send", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+
+    const updated = await db.update(newsletterCampaignsTable)
+      .set({ status: "sending", updatedAt: new Date() })
+      .where(and(eq(newsletterCampaignsTable.id, id), or(eq(newsletterCampaignsTable.status, "draft"), eq(newsletterCampaignsTable.status, "scheduled"))))
+      .returning();
+    if (updated.length === 0) {
+      const [existing] = await db.select({ status: newsletterCampaignsTable.status }).from(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.id, id));
+      if (!existing) { res.status(404).json({ message: "找不到活動" }); return; }
+      res.status(400).json({ message: "此活動已發送或正在發送中" }); return;
+    }
+    const campaign = updated[0];
+
+    const resend = getResend();
+    if (!resend) {
+      await db.update(newsletterCampaignsTable).set({ status: "draft", updatedAt: new Date() }).where(eq(newsletterCampaignsTable.id, id));
+      res.status(500).json({ message: "郵件服務未設定" }); return;
+    }
+
+    let subscribers = await db.select().from(newsletterSubscribersTable)
+      .where(eq(newsletterSubscribersTable.status, "subscribed"));
+
+    const tags = campaign.targetTags as string[] | null;
+    if (tags && tags.length > 0) {
+      subscribers = subscribers.filter((s: any) => {
+        const sTags = (s.tags as string[]) || [];
+        return tags.some((t: string) => sTags.includes(t));
+      });
+    }
+
+    await db.update(newsletterCampaignsTable)
+      .set({ totalRecipients: subscribers.length, updatedAt: new Date() })
+      .where(eq(newsletterCampaignsTable.id, id));
+
+    res.json({ message: "開始發送", totalRecipients: subscribers.length });
+
+    let sent = 0;
+    let failed = 0;
+    const fromStr = `${campaign.fromName} <${campaign.fromEmail}>`;
+
+    for (let i = 0; i < subscribers.length; i += BATCH_SIZE) {
+      const batch = subscribers.slice(i, i + BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map(async (sub) => {
+          try {
+            const result = await resend.emails.send({
+              from: fromStr,
+              to: [sub.email],
+              replyTo: campaign.replyTo || undefined,
+              subject: campaign.subject,
+              html: campaign.htmlContent,
+            });
+            await db.insert(newsletterSendLogsTable).values({
+              campaignId: id,
+              subscriberId: sub.id,
+              email: sub.email,
+              status: "sent",
+              resendId: (result.data as any)?.id || null,
+            });
+            return true;
+          } catch (err: any) {
+            await db.insert(newsletterSendLogsTable).values({
+              campaignId: id,
+              subscriberId: sub.id,
+              email: sub.email,
+              status: "failed",
+              errorMessage: err.message || "Unknown error",
+            });
+            return false;
+          }
+        })
+      );
+
+      for (const r of results) {
+        if (r.status === "fulfilled" && r.value) sent++;
+        else failed++;
+      }
+
+      if (i + BATCH_SIZE < subscribers.length) await sleep(BATCH_DELAY_MS);
+    }
+
+    await db.update(newsletterCampaignsTable).set({
+      status: "sent",
+      totalSent: sent,
+      totalFailed: failed,
+      sentAt: new Date(),
+      updatedAt: new Date(),
+    }).where(eq(newsletterCampaignsTable.id, id));
+
+    console.log(`Campaign ${id} sent: ${sent} success, ${failed} failed`);
+  } catch (err) {
+    console.error("Send campaign error:", err);
+    const id = parseInt(req.params.id);
+    await db.update(newsletterCampaignsTable).set({ status: "failed", updatedAt: new Date() })
+      .where(eq(newsletterCampaignsTable.id, id));
+  }
+});
+
+router.post("/newsletter/campaigns/:id/schedule", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { scheduledAt } = req.body;
+    if (!scheduledAt) { res.status(400).json({ message: "請設定排程時間" }); return; }
+
+    const [updated] = await db.update(newsletterCampaignsTable).set({
+      status: "scheduled",
+      scheduledAt: new Date(scheduledAt),
+      updatedAt: new Date(),
+    }).where(eq(newsletterCampaignsTable.id, id)).returning();
+
+    res.json(updated);
+  } catch (err) {
+    console.error("Schedule campaign error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/newsletter/campaigns/:id/logs", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const logs = await db.select().from(newsletterSendLogsTable)
+      .where(eq(newsletterSendLogsTable.campaignId, id))
+      .orderBy(desc(newsletterSendLogsTable.sentAt));
+    res.json(logs);
+  } catch (err) {
+    console.error("Get send logs error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/newsletter/sequences", requireAdmin, async (_req, res) => {
+  try {
+    const sequences = await db.select().from(newsletterSequencesTable)
+      .orderBy(desc(newsletterSequencesTable.createdAt));
+    res.json(sequences);
+  } catch (err) {
+    console.error("Get sequences error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const [sequence] = await db.select().from(newsletterSequencesTable)
+      .where(eq(newsletterSequencesTable.id, id));
+    if (!sequence) { res.status(404).json({ message: "找不到序列" }); return; }
+
+    const steps = await db.select().from(newsletterSequenceStepsTable)
+      .where(eq(newsletterSequenceStepsTable.sequenceId, id))
+      .orderBy(newsletterSequenceStepsTable.stepOrder);
+
+    const enrollments = await db.select({
+      id: newsletterSequenceEnrollmentsTable.id,
+      subscriberId: newsletterSequenceEnrollmentsTable.subscriberId,
+      currentStep: newsletterSequenceEnrollmentsTable.currentStep,
+      status: newsletterSequenceEnrollmentsTable.status,
+      nextSendAt: newsletterSequenceEnrollmentsTable.nextSendAt,
+      startedAt: newsletterSequenceEnrollmentsTable.startedAt,
+      email: newsletterSubscribersTable.email,
+      name: newsletterSubscribersTable.name,
+    })
+      .from(newsletterSequenceEnrollmentsTable)
+      .leftJoin(newsletterSubscribersTable, eq(newsletterSequenceEnrollmentsTable.subscriberId, newsletterSubscribersTable.id))
+      .where(eq(newsletterSequenceEnrollmentsTable.sequenceId, id))
+      .orderBy(desc(newsletterSequenceEnrollmentsTable.startedAt));
+
+    res.json({ ...sequence, steps, enrollments });
+  } catch (err) {
+    console.error("Get sequence error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/newsletter/sequences", requireAdmin, async (req, res) => {
+  try {
+    const { name, description } = req.body;
+    if (!name) { res.status(400).json({ message: "名稱為必填" }); return; }
+    const [seq] = await db.insert(newsletterSequencesTable).values({ name, description }).returning();
+    res.json(seq);
+  } catch (err) {
+    console.error("Create sequence error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.patch("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { name, description, isActive, autoEnroll, autoEnrollTags } = req.body;
+    const updates: any = { updatedAt: new Date() };
+    if (name !== undefined) updates.name = name;
+    if (description !== undefined) updates.description = description;
+    if (isActive !== undefined) updates.isActive = isActive;
+    if (autoEnroll !== undefined) updates.autoEnroll = autoEnroll;
+    if (autoEnrollTags !== undefined) updates.autoEnrollTags = autoEnrollTags;
+
+    const [updated] = await db.update(newsletterSequencesTable)
+      .set(updates).where(eq(newsletterSequencesTable.id, id)).returning();
+    res.json(updated);
+  } catch (err) {
+    console.error("Update sequence error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    await db.delete(newsletterSequencesTable).where(eq(newsletterSequencesTable.id, id));
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Delete sequence error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/newsletter/sequences/:id/steps", requireAdmin, async (req, res) => {
+  try {
+    const sequenceId = parseInt(req.params.id);
+    const { stepOrder, delayDays, subject, htmlContent } = req.body;
+    if (!subject) { res.status(400).json({ message: "主旨為必填" }); return; }
+
+    const [step] = await db.insert(newsletterSequenceStepsTable).values({
+      sequenceId,
+      stepOrder: stepOrder || 1,
+      delayDays: delayDays || 1,
+      subject,
+      htmlContent: htmlContent || "",
+    }).returning();
+    res.json(step);
+  } catch (err) {
+    console.error("Add step error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.patch("/newsletter/sequences/steps/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { stepOrder, delayDays, subject, htmlContent } = req.body;
+    const updates: any = { updatedAt: new Date() };
+    if (stepOrder !== undefined) updates.stepOrder = stepOrder;
+    if (delayDays !== undefined) updates.delayDays = delayDays;
+    if (subject !== undefined) updates.subject = subject;
+    if (htmlContent !== undefined) updates.htmlContent = htmlContent;
+
+    const [updated] = await db.update(newsletterSequenceStepsTable)
+      .set(updates).where(eq(newsletterSequenceStepsTable.id, id)).returning();
+    res.json(updated);
+  } catch (err) {
+    console.error("Update step error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/newsletter/sequences/steps/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    await db.delete(newsletterSequenceStepsTable).where(eq(newsletterSequenceStepsTable.id, id));
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Delete step error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/newsletter/stats", requireAdmin, async (_req, res) => {
+  try {
+    const [subscriberCount] = await db.select({ count: sql<number>`count(*)` })
+      .from(newsletterSubscribersTable).where(eq(newsletterSubscribersTable.status, "subscribed"));
+    const [campaignCount] = await db.select({ count: sql<number>`count(*)` })
+      .from(newsletterCampaignsTable);
+    const [sentCount] = await db.select({ count: sql<number>`count(*)` })
+      .from(newsletterSendLogsTable).where(eq(newsletterSendLogsTable.status, "sent"));
+    const [sequenceCount] = await db.select({ count: sql<number>`count(*)` })
+      .from(newsletterSequencesTable);
+
+    res.json({
+      subscribers: Number(subscriberCount?.count || 0),
+      campaigns: Number(campaignCount?.count || 0),
+      emailsSent: Number(sentCount?.count || 0),
+      sequences: Number(sequenceCount?.count || 0),
+    });
+  } catch (err) {
+    console.error("Get stats error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+export default router;

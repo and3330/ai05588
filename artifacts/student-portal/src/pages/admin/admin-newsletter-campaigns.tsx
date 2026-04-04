@@ -1,0 +1,370 @@
+import React from "react";
+import { Link } from "wouter";
+import { useGetMe } from "@workspace/api-client-react";
+import { ArrowLeft, Loader2, Plus, Send, Clock, Edit3, Trash2, X, Eye, ChevronDown, ChevronUp, CheckCircle, AlertCircle } from "lucide-react";
+
+interface Campaign {
+  id: number;
+  name: string;
+  subject: string;
+  fromName: string;
+  fromEmail: string;
+  replyTo: string | null;
+  htmlContent: string;
+  targetTags: string[];
+  status: string;
+  scheduledAt: string | null;
+  sentAt: string | null;
+  totalRecipients: number;
+  totalSent: number;
+  totalFailed: number;
+  createdAt: string;
+}
+
+interface SendLog {
+  id: number;
+  email: string;
+  status: string;
+  errorMessage: string | null;
+  sentAt: string;
+}
+
+const statusMap: Record<string, { label: string; color: string }> = {
+  draft: { label: "草稿", color: "bg-gray-100 text-gray-600" },
+  scheduled: { label: "已排程", color: "bg-blue-100 text-blue-600" },
+  sending: { label: "發送中", color: "bg-yellow-100 text-yellow-700" },
+  sent: { label: "已發送", color: "bg-green-100 text-green-700" },
+  failed: { label: "失敗", color: "bg-red-100 text-red-600" },
+};
+
+export default function AdminNewsletterCampaigns() {
+  const { data: user } = useGetMe();
+  const [campaigns, setCampaigns] = React.useState<Campaign[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [allTags, setAllTags] = React.useState<string[]>([]);
+  const [showEditor, setShowEditor] = React.useState(false);
+  const [editingCampaign, setEditingCampaign] = React.useState<Campaign | null>(null);
+  const [form, setForm] = React.useState({
+    name: "", subject: "", fromName: "Nocoding AI 大學", fromEmail: "onboarding@resend.dev",
+    replyTo: "Service@cms-edu.com", htmlContent: "", targetTags: [] as string[],
+  });
+  const [sending, setSending] = React.useState<number | null>(null);
+  const [showLogs, setShowLogs] = React.useState<number | null>(null);
+  const [logs, setLogs] = React.useState<SendLog[]>([]);
+  const [logsLoading, setLogsLoading] = React.useState(false);
+  const [showSchedule, setShowSchedule] = React.useState<number | null>(null);
+  const [scheduleDate, setScheduleDate] = React.useState("");
+  const [previewHtml, setPreviewHtml] = React.useState<string | null>(null);
+
+  const fetchCampaigns = async () => {
+    setLoading(true);
+    try {
+      const r = await fetch("/api/newsletter/campaigns", { credentials: "include" });
+      setCampaigns(await r.json());
+    } catch {}
+    setLoading(false);
+  };
+
+  const fetchTags = async () => {
+    try {
+      const r = await fetch("/api/newsletter/subscriber-tags", { credentials: "include" });
+      setAllTags(await r.json());
+    } catch {}
+  };
+
+  React.useEffect(() => { fetchCampaigns(); fetchTags(); }, []);
+
+  const openEditor = (campaign?: Campaign) => {
+    if (campaign) {
+      setEditingCampaign(campaign);
+      setForm({
+        name: campaign.name, subject: campaign.subject,
+        fromName: campaign.fromName, fromEmail: campaign.fromEmail,
+        replyTo: campaign.replyTo || "", htmlContent: campaign.htmlContent,
+        targetTags: campaign.targetTags || [],
+      });
+    } else {
+      setEditingCampaign(null);
+      setForm({ name: "", subject: "", fromName: "Nocoding AI 大學", fromEmail: "onboarding@resend.dev", replyTo: "Service@cms-edu.com", htmlContent: "", targetTags: [] });
+    }
+    setShowEditor(true);
+  };
+
+  const saveCampaign = async () => {
+    const method = editingCampaign ? "PATCH" : "POST";
+    const url = editingCampaign ? `/api/newsletter/campaigns/${editingCampaign.id}` : "/api/newsletter/campaigns";
+    const r = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(form),
+    });
+    if (r.ok) { setShowEditor(false); fetchCampaigns(); }
+    else { const d = await r.json(); alert(d.message || "儲存失敗"); }
+  };
+
+  const deleteCampaign = async (id: number) => {
+    if (!confirm("確定要刪除此活動？")) return;
+    await fetch(`/api/newsletter/campaigns/${id}`, { method: "DELETE", credentials: "include" });
+    fetchCampaigns();
+  };
+
+  const sendCampaign = async (id: number) => {
+    if (!confirm("確定要立即發送此活動？發送後無法撤回。")) return;
+    setSending(id);
+    try {
+      const r = await fetch(`/api/newsletter/campaigns/${id}/send`, { method: "POST", credentials: "include" });
+      const data = await r.json();
+      alert(data.message ? `${data.message}，收件人數: ${data.totalRecipients}` : "發送失敗");
+      setTimeout(fetchCampaigns, 3000);
+    } catch { alert("發送失敗"); }
+    setSending(null);
+  };
+
+  const scheduleCampaign = async (id: number) => {
+    if (!scheduleDate) { alert("請選擇排程時間"); return; }
+    const r = await fetch(`/api/newsletter/campaigns/${id}/schedule`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ scheduledAt: scheduleDate }),
+    });
+    if (r.ok) { setShowSchedule(null); setScheduleDate(""); fetchCampaigns(); }
+  };
+
+  const viewLogs = async (id: number) => {
+    if (showLogs === id) { setShowLogs(null); return; }
+    setShowLogs(id);
+    setLogsLoading(true);
+    try {
+      const r = await fetch(`/api/newsletter/campaigns/${id}/logs`, { credentials: "include" });
+      setLogs(await r.json());
+    } catch {}
+    setLogsLoading(false);
+  };
+
+  const toggleTag = (tag: string) => {
+    setForm((prev) => ({
+      ...prev,
+      targetTags: prev.targetTags.includes(tag)
+        ? prev.targetTags.filter((t) => t !== tag)
+        : [...prev.targetTags, tag],
+    }));
+  };
+
+  if (user?.role !== "admin") {
+    return <div className="text-center py-20 text-muted-foreground">沒有權限</div>;
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 py-8">
+      <div className="flex items-center gap-3 mb-6">
+        <Link href="/admin/newsletter">
+          <button className="p-2 rounded-lg hover:bg-muted transition-colors"><ArrowLeft className="w-5 h-5" /></button>
+        </Link>
+        <div className="flex-1">
+          <h1 className="text-2xl font-display font-bold text-foreground">郵件活動</h1>
+          <p className="text-sm text-muted-foreground mt-1">建立並發送電子報活動</p>
+        </div>
+        <button onClick={() => openEditor()} className="flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90">
+          <Plus className="w-4 h-4" />建立活動
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+      ) : campaigns.length === 0 ? (
+        <div className="text-center py-20 text-muted-foreground">
+          <p className="text-lg mb-2">尚無郵件活動</p>
+          <p className="text-sm">點擊「建立活動」開始製作第一封電子報</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {campaigns.map((c) => (
+            <div key={c.id} className="bg-white rounded-2xl border border-border shadow-sm overflow-hidden">
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <h3 className="font-bold text-foreground truncate">{c.name}</h3>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusMap[c.status]?.color || "bg-gray-100"}`}>
+                        {statusMap[c.status]?.label || c.status}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">主旨: {c.subject}</p>
+                    {(c.targetTags || []).length > 0 && (
+                      <div className="flex gap-1 mt-2 flex-wrap">
+                        <span className="text-xs text-muted-foreground">目標:</span>
+                        {(c.targetTags || []).map((t) => (
+                          <span key={t} className="px-1.5 py-0.5 bg-primary/10 text-primary text-xs rounded-full">{t}</span>
+                        ))}
+                      </div>
+                    )}
+                    {c.status === "sent" && (
+                      <p className="text-xs text-muted-foreground mt-2">
+                        發送於 {new Date(c.sentAt!).toLocaleString()} · 成功 {c.totalSent} / 失敗 {c.totalFailed} / 總計 {c.totalRecipients}
+                      </p>
+                    )}
+                    {c.status === "scheduled" && c.scheduledAt && (
+                      <p className="text-xs text-blue-600 mt-2">排程時間: {new Date(c.scheduledAt).toLocaleString()}</p>
+                    )}
+                  </div>
+                  <div className="flex gap-1.5 flex-shrink-0">
+                    {c.htmlContent && (
+                      <button onClick={() => setPreviewHtml(c.htmlContent)} className="p-2 border rounded-lg hover:bg-muted" title="預覽">
+                        <Eye className="w-4 h-4" />
+                      </button>
+                    )}
+                    {c.status === "draft" && (
+                      <>
+                        <button onClick={() => openEditor(c)} className="p-2 border rounded-lg hover:bg-muted" title="編輯">
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button onClick={() => sendCampaign(c.id)} disabled={sending === c.id}
+                          className="p-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50" title="立即發送">
+                          {sending === c.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                        </button>
+                        <button onClick={() => { setShowSchedule(c.id); setScheduleDate(""); }}
+                          className="p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" title="排程">
+                          <Clock className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                    {c.status === "sent" && (
+                      <button onClick={() => viewLogs(c.id)} className="p-2 border rounded-lg hover:bg-muted" title="發送紀錄">
+                        {showLogs === c.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </button>
+                    )}
+                    <button onClick={() => deleteCampaign(c.id)} className="p-2 border border-red-200 text-red-600 rounded-lg hover:bg-red-50" title="刪除">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {showLogs === c.id && (
+                <div className="border-t border-border px-5 py-4 bg-muted/20">
+                  {logsLoading ? (
+                    <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin" /></div>
+                  ) : logs.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">無發送紀錄</p>
+                  ) : (
+                    <div className="max-h-60 overflow-y-auto space-y-1">
+                      {logs.map((log) => (
+                        <div key={log.id} className="flex items-center gap-2 text-sm py-1">
+                          {log.status === "sent" ? <CheckCircle className="w-3.5 h-3.5 text-green-600 flex-shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 text-red-600 flex-shrink-0" />}
+                          <span className="flex-1 truncate">{log.email}</span>
+                          {log.errorMessage && <span className="text-xs text-red-500 truncate max-w-[200px]">{log.errorMessage}</span>}
+                          <span className="text-xs text-muted-foreground flex-shrink-0">{new Date(log.sentAt).toLocaleTimeString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showSchedule !== null && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl">
+            <h3 className="font-bold text-lg mb-4">排程發送</h3>
+            <input type="datetime-local" value={scheduleDate} onChange={(e) => setScheduleDate(e.target.value)}
+              className="w-full px-3 py-2 border rounded-lg text-sm mb-4" />
+            <div className="flex gap-2">
+              <button onClick={() => setShowSchedule(null)} className="flex-1 px-4 py-2 border rounded-lg text-sm">取消</button>
+              <button onClick={() => scheduleCampaign(showSchedule)} className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">設定排程</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewHtml && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-xl">
+            <div className="flex items-center justify-between p-4 border-b">
+              <h3 className="font-bold">郵件預覽</h3>
+              <button onClick={() => setPreviewHtml(null)}><X className="w-5 h-5" /></button>
+            </div>
+            <div className="flex-1 overflow-auto p-4">
+              <div dangerouslySetInnerHTML={{ __html: previewHtml }} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showEditor && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-xl">
+            <div className="flex items-center justify-between p-5 border-b">
+              <h3 className="font-bold text-lg">{editingCampaign ? "編輯活動" : "建立活動"}</h3>
+              <button onClick={() => setShowEditor(false)}><X className="w-5 h-5" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium block mb-1">活動名稱 *</label>
+                  <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="例：六月促銷電子報" />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">郵件主旨 *</label>
+                  <input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg text-sm" placeholder="例：限時優惠！AI 課程特價中" />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium block mb-1">寄件人名稱</label>
+                  <input value={form.fromName} onChange={(e) => setForm({ ...form, fromName: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg text-sm" />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">寄件人 Email</label>
+                  <input value={form.fromEmail} onChange={(e) => setForm({ ...form, fromEmail: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg text-sm" />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">回覆 Email</label>
+                  <input value={form.replyTo} onChange={(e) => setForm({ ...form, replyTo: e.target.value })}
+                    className="w-full px-3 py-2 border rounded-lg text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="text-sm font-medium block mb-1">目標標籤（不選則發給所有訂閱者）</label>
+                <div className="flex gap-2 flex-wrap">
+                  {allTags.map((tag) => (
+                    <button key={tag} onClick={() => toggleTag(tag)}
+                      className={`px-3 py-1 rounded-full text-sm border transition-colors ${
+                        form.targetTags.includes(tag) ? "bg-primary text-white border-primary" : "border-border hover:bg-muted"
+                      }`}>
+                      {tag}
+                    </button>
+                  ))}
+                  {allTags.length === 0 && <span className="text-sm text-muted-foreground">尚無標籤（請先在訂閱者加上標籤）</span>}
+                </div>
+              </div>
+              <div>
+                <label className="text-sm font-medium block mb-1">郵件 HTML 內容</label>
+                <textarea value={form.htmlContent} onChange={(e) => setForm({ ...form, htmlContent: e.target.value })}
+                  rows={12}
+                  className="w-full px-3 py-2 border rounded-lg text-sm font-mono"
+                  placeholder="<h1>Hello!</h1><p>這是郵件內容...</p>"
+                />
+                <p className="text-xs text-muted-foreground mt-1">支援 HTML 格式，可使用 inline CSS 設定樣式</p>
+              </div>
+            </div>
+            <div className="p-5 border-t flex gap-2">
+              <button onClick={() => setShowEditor(false)} className="flex-1 px-4 py-2 border rounded-lg text-sm">取消</button>
+              <button onClick={saveCampaign} className="flex-1 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium">
+                {editingCampaign ? "更新" : "建立"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
