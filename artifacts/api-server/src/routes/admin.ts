@@ -114,6 +114,36 @@ router.get("/admin/lessons", requireAdmin, async (_req, res) => {
   }
 });
 
+router.put("/admin/lessons/reorder", requireAdmin, async (req, res) => {
+  try {
+    const { orderedIds } = req.body;
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      res.status(400).json({ message: "請提供排序後的課程 ID 陣列" });
+      return;
+    }
+
+    const existing = await db.select({ id: lessonsTable.id }).from(lessonsTable);
+    const existingIds = new Set(existing.map((l) => l.id));
+    if (!orderedIds.every((id: number) => existingIds.has(id))) {
+      res.status(400).json({ message: "部分課程 ID 不存在" });
+      return;
+    }
+
+    for (let i = 0; i < orderedIds.length; i++) {
+      await db
+        .update(lessonsTable)
+        .set({ lessonNumber: i + 1 })
+        .where(eq(lessonsTable.id, orderedIds[i]));
+    }
+
+    const lessons = await db.select().from(lessonsTable).orderBy(asc(lessonsTable.lessonNumber));
+    res.json(lessons);
+  } catch (err) {
+    console.error("Admin reorder lessons error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.get("/admin/lessons/:id", requireAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
