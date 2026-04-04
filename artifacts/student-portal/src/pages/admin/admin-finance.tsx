@@ -13,6 +13,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Calendar,
+  Globe,
 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_BASE_URL || "";
@@ -40,6 +41,11 @@ interface IncomeRecord {
   purchaseId: number | null;
 }
 
+interface ForeignCurrencyData {
+  count: number;
+  total: number;
+}
+
 interface Summary {
   totalExpenses: number;
   totalIncome: number;
@@ -62,8 +68,24 @@ interface Summary {
   expenseCount: number;
   incomeCount: number;
   purchaseCount: number;
+  foreignPurchaseCount: number;
   orderCount: number;
   invoicedPurchaseCount: number;
+  foreignByCurrency: Record<string, ForeignCurrencyData>;
+  thisMonthForeignByCurrency: Record<string, ForeignCurrencyData>;
+}
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  TWD: "NT$",
+  USD: "US$",
+  MYR: "RM",
+  SGD: "S$",
+  HKD: "HK$",
+};
+
+function fmtForeignCurrency(cur: string, amount: number): string {
+  const sym = CURRENCY_SYMBOLS[cur] || cur;
+  return `${sym}${amount.toLocaleString("zh-TW", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 
 const EXPENSE_CATEGORIES: Record<string, string> = {
@@ -101,6 +123,7 @@ interface DailyOrder {
   date: string;
   purchaseCount: number;
   purchaseAmount: number;
+  foreignPurchases?: Record<string, { count: number; total: number }>;
   orderCount: number;
   orderAmount: number;
   manualCount: number;
@@ -771,6 +794,11 @@ function DailyOrdersTab({
                       ) : (
                         <span className="text-muted-foreground/30">—</span>
                       )}
+                      {d.foreignPurchases && Object.entries(d.foreignPurchases).map(([cur, fd]) => (
+                        <div key={cur} className="mt-1 text-xs text-blue-600">
+                          +{fd.count} 筆 {fmtForeignCurrency(cur, fd.total)}
+                        </div>
+                      ))}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {d.orderCount > 0 ? (
@@ -848,11 +876,11 @@ function OverviewTab({ summary }: { summary: Summary }) {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          label="總收入（税前）"
+          label="總收入（税前・TWD）"
           value={formatCurrency(summary.totalIncome)}
           icon={<TrendingUp className="w-5 h-5" />}
           color="green"
-          sub={`${summary.purchaseCount + summary.orderCount} 筆 Stripe + ${summary.incomeCount} 筆手動`}
+          sub={`${summary.purchaseCount + summary.orderCount} 筆線上(TWD) + ${summary.incomeCount} 筆手動`}
         />
         <StatCard
           label="總手續費 & 稅金"
@@ -876,6 +904,25 @@ function OverviewTab({ summary }: { summary: Summary }) {
           sub={`實際收入 - 支出 ${formatCurrency(summary.totalExpenses)}`}
         />
       </div>
+
+      {summary.foreignByCurrency && Object.keys(summary.foreignByCurrency).length > 0 && (
+        <div className="bg-blue-50 rounded-2xl border border-blue-200 p-6 shadow-sm">
+          <h3 className="text-lg font-bold font-display text-blue-800 mb-4 flex items-center gap-2">
+            <Globe className="w-5 h-5 text-blue-600" />
+            外幣收款（未計入 TWD 總額）
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {Object.entries(summary.foreignByCurrency).map(([cur, data]) => (
+              <div key={cur} className="p-4 rounded-xl bg-white border border-blue-200">
+                <p className="text-sm text-blue-700 mb-1">{cur} 收款</p>
+                <p className="text-xl font-bold text-blue-800">{fmtForeignCurrency(cur, data.total)}</p>
+                <p className="text-xs text-blue-600 mt-0.5">{data.count} 筆已完成</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-blue-600 mt-3">外幣收款以原始幣別顯示，需另行依匯率換算入帳</p>
+        </div>
+      )}
 
       <div className="bg-card rounded-2xl border border-border/50 p-6 shadow-sm">
         <h3 className="text-lg font-bold font-display text-foreground mb-4 flex items-center gap-2">

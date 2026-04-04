@@ -456,34 +456,39 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       alipay: "支付寶",
     };
 
-    const purchaseRows = purchases.map((p) => ({
-      id: p.id,
-      orderNumber: `PUR-${String(p.id).padStart(6, "0")}`,
-      productName: p.productName,
-      amount: (p.currency?.toUpperCase() === "TWD" ? p.amount / 100 : p.amount / 100),
-      status: p.status === "completed" ? "paid" : p.status,
-      paymentMethod: p.paymentGateway === "airwallex" ? "Airwallex" : "Stripe",
-      paymentGateway: p.paymentGateway || "stripe",
-      paymentChannel: p.paymentChannel || null,
-      paymentChannelLabel: p.paymentChannel ? (channelLabels[p.paymentChannel] || p.paymentChannel) : null,
-      channelFeeRate: p.channelFeeRate || null,
-      channelFeeAmount: p.channelFeeAmount ? p.channelFeeAmount / 100 : 0,
-      invoiceRequired: p.invoiceRequired || false,
-      taxAmount: p.taxAmount ? p.taxAmount / 100 : 0,
-      netAmount: p.netAmount ? p.netAmount / 100 : 0,
-      note: null as string | null,
-      createdAt: p.createdAt,
-      updatedAt: p.updatedAt,
-      invoiceSentAt: p.invoiceSentAt,
-      userId: p.userId,
-      userName: p.userName,
-      userEmail: p.userEmail,
-      userPhone: p.userPhone,
-      source: "purchase" as const,
-    }));
+    const purchaseRows = purchases.map((p) => {
+      const cur = (p.currency || "twd").toUpperCase();
+      return {
+        id: p.id,
+        orderNumber: `PUR-${String(p.id).padStart(6, "0")}`,
+        productName: p.productName,
+        amount: p.amount / 100,
+        currency: cur,
+        status: p.status === "completed" ? "paid" : p.status,
+        paymentMethod: p.paymentGateway === "airwallex" ? "Airwallex" : "Stripe",
+        paymentGateway: p.paymentGateway || "stripe",
+        paymentChannel: p.paymentChannel || null,
+        paymentChannelLabel: p.paymentChannel ? (channelLabels[p.paymentChannel] || p.paymentChannel) : null,
+        channelFeeRate: p.channelFeeRate || null,
+        channelFeeAmount: p.channelFeeAmount ? p.channelFeeAmount / 100 : 0,
+        invoiceRequired: p.invoiceRequired || false,
+        taxAmount: p.taxAmount ? p.taxAmount / 100 : 0,
+        netAmount: p.netAmount ? p.netAmount / 100 : 0,
+        note: null as string | null,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+        invoiceSentAt: p.invoiceSentAt,
+        userId: p.userId,
+        userName: p.userName,
+        userEmail: p.userEmail,
+        userPhone: p.userPhone,
+        source: "purchase" as const,
+      };
+    });
 
     const orderRows = orders.map((o) => ({
       ...o,
+      currency: "TWD",
       source: "order" as const,
     }));
 
@@ -2295,6 +2300,7 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
       db.select().from(incomeRecordsTable),
       db.select({
         amount: purchasesTable.amount,
+        currency: purchasesTable.currency,
         status: purchasesTable.status,
         createdAt: purchasesTable.createdAt,
         invoiceRequired: purchasesTable.invoiceRequired,
@@ -2315,13 +2321,25 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
     const totalManualFees = income.reduce((sum, i) => sum + i.amount * ((i.feeRate || 0) / 100), 0);
 
     const completedPurchases = purchases.filter((p) => p.status === "completed");
+    const isTwd = (p: { currency?: string | null }) => !p.currency || p.currency.toUpperCase() === "TWD";
+    const twdPurchases = completedPurchases.filter(isTwd);
+    const foreignPurchases = completedPurchases.filter((p) => !isTwd(p));
+
+    const foreignByCurrency: Record<string, { count: number; total: number }> = {};
+    for (const p of foreignPurchases) {
+      const cur = (p.currency || "").toUpperCase();
+      if (!foreignByCurrency[cur]) foreignByCurrency[cur] = { count: 0, total: 0 };
+      foreignByCurrency[cur].count++;
+      foreignByCurrency[cur].total += p.amount / 100;
+    }
+
     const paidOrders = orders.filter((o) => o.status === "paid");
-    const totalPurchaseIncome = completedPurchases.reduce((sum, p) => sum + p.amount / 100, 0);
+    const totalPurchaseIncome = twdPurchases.reduce((sum, p) => sum + p.amount / 100, 0);
     const totalOrderIncome = paidOrders.reduce((sum, o) => sum + o.amount, 0);
     const totalAutoIncome = totalPurchaseIncome + totalOrderIncome;
     const totalStripeFees = totalAutoIncome * STRIPE_FEE_RATE;
 
-    const totalInvoiceTax = completedPurchases
+    const totalInvoiceTax = twdPurchases
       .filter((p) => p.invoiceRequired)
       .reduce((sum, p) => {
         if (p.taxAmount && p.taxAmount > 0) return sum + p.taxAmount / 100;
@@ -2344,7 +2362,7 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
     const thisMonthManualFees = income
       .filter((i) => new Date(i.date) >= thisMonthStart)
       .reduce((sum, i) => sum + i.amount * ((i.feeRate || 0) / 100), 0);
-    const thisMonthPurchaseIncome = completedPurchases
+    const thisMonthPurchaseIncome = twdPurchases
       .filter((p) => new Date(p.createdAt) >= thisMonthStart)
       .reduce((sum, p) => sum + p.amount / 100, 0);
     const thisMonthOrderIncome = paidOrders
@@ -2353,12 +2371,20 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
     const thisMonthAutoIncome = thisMonthPurchaseIncome + thisMonthOrderIncome;
     const thisMonthStripeFees = thisMonthAutoIncome * STRIPE_FEE_RATE;
 
-    const thisMonthInvoiceTax = completedPurchases
+    const thisMonthInvoiceTax = twdPurchases
       .filter((p) => p.invoiceRequired && new Date(p.createdAt) >= thisMonthStart)
       .reduce((sum, p) => {
         if (p.taxAmount && p.taxAmount > 0) return sum + p.taxAmount / 100;
         return sum + (p.amount / 100) * TAX_RATE;
       }, 0);
+
+    const thisMonthForeignByCurrency: Record<string, { count: number; total: number }> = {};
+    for (const p of foreignPurchases.filter((fp) => new Date(fp.createdAt) >= thisMonthStart)) {
+      const cur = (p.currency || "").toUpperCase();
+      if (!thisMonthForeignByCurrency[cur]) thisMonthForeignByCurrency[cur] = { count: 0, total: 0 };
+      thisMonthForeignByCurrency[cur].count++;
+      thisMonthForeignByCurrency[cur].total += p.amount / 100;
+    }
 
     const thisMonthIncome = thisMonthManualIncome + thisMonthAutoIncome;
     const thisMonthFees = thisMonthStripeFees + thisMonthManualFees;
@@ -2387,9 +2413,12 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
       thisMonthProfit: thisMonthNetIncome - thisMonthExpenses,
       expenseCount: expenses.length,
       incomeCount: income.length,
-      purchaseCount: completedPurchases.length,
+      purchaseCount: twdPurchases.length,
+      foreignPurchaseCount: foreignPurchases.length,
       orderCount: paidOrders.length,
       invoicedPurchaseCount,
+      foreignByCurrency,
+      thisMonthForeignByCurrency,
     });
   } catch (err) {
     console.error("Admin finance summary error:", err);
@@ -2424,12 +2453,14 @@ router.get("/admin/finance/daily-orders", requireAdmin, async (req: Request, res
     ]);
 
     const completedPurchases = purchases.filter((p) => p.status === "completed");
+    const isTwdP = (p: { currency?: string | null }) => !p.currency || p.currency.toUpperCase() === "TWD";
     const paidOrders = orders.filter((o) => o.status === "paid");
 
     const dailyMap = new Map<string, {
       date: string;
       purchaseCount: number;
       purchaseAmount: number;
+      foreignPurchases: Record<string, { count: number; total: number }>;
       orderCount: number;
       orderAmount: number;
       manualCount: number;
@@ -2444,6 +2475,7 @@ router.get("/admin/finance/daily-orders", requireAdmin, async (req: Request, res
         date: key,
         purchaseCount: 0,
         purchaseAmount: 0,
+        foreignPurchases: {},
         orderCount: 0,
         orderAmount: 0,
         manualCount: 0,
@@ -2455,8 +2487,15 @@ router.get("/admin/finance/daily-orders", requireAdmin, async (req: Request, res
       const key = new Date(p.createdAt).toISOString().split("T")[0];
       const entry = dailyMap.get(key);
       if (entry) {
-        entry.purchaseCount++;
-        entry.purchaseAmount += p.amount / 100;
+        if (isTwdP(p)) {
+          entry.purchaseCount++;
+          entry.purchaseAmount += p.amount / 100;
+        } else {
+          const cur = (p.currency || "").toUpperCase();
+          if (!entry.foreignPurchases[cur]) entry.foreignPurchases[cur] = { count: 0, total: 0 };
+          entry.foreignPurchases[cur].count++;
+          entry.foreignPurchases[cur].total += p.amount / 100;
+        }
       }
     }
 
@@ -2501,9 +2540,10 @@ router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Res
     startDate.setDate(startDate.getDate() - days + 1);
     const startStr = toTaipeiDate(startDate);
 
-    const [purchases, allExpenses, manualIncome] = await Promise.all([
+    const [allPurchases, allExpenses, manualIncome] = await Promise.all([
       db.select({
         amount: purchasesTable.amount,
+        currency: purchasesTable.currency,
         status: purchasesTable.status,
         createdAt: purchasesTable.createdAt,
         userId: purchasesTable.userId,
@@ -2521,6 +2561,7 @@ router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Res
     ]);
 
     const expenses = allExpenses.filter(e => e.category === "ad_spend");
+    const purchases = allPurchases.filter(p => !p.currency || p.currency.toUpperCase() === "TWD");
 
     const userIds = [...new Set(purchases.map(p => p.userId))];
     let userCountryMap = new Map<number, string>();

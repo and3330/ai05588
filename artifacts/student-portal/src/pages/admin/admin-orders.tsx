@@ -9,6 +9,7 @@ interface Order {
   orderNumber: string;
   productName: string;
   amount: number;
+  currency?: string;
   status: string;
   paymentMethod: string | null;
   paymentGateway?: string | null;
@@ -28,6 +29,28 @@ interface Order {
   userEmail: string | null;
   userPhone: string | null;
   source?: "order" | "purchase";
+}
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  TWD: "NT$",
+  USD: "US$",
+  MYR: "RM",
+  SGD: "S$",
+  HKD: "HK$",
+};
+
+function getCurrencyLabel(currency?: string): string {
+  const cur = (currency || "TWD").toUpperCase();
+  return CURRENCY_SYMBOLS[cur] || cur;
+}
+
+function formatAmount(amount: number, currency?: string): string {
+  const label = getCurrencyLabel(currency);
+  return `${label} ${amount.toLocaleString()}`;
+}
+
+function isTWD(currency?: string): boolean {
+  return !currency || currency.toUpperCase() === "TWD";
 }
 
 interface RegionStat {
@@ -164,7 +187,7 @@ function EditOrderModal({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-foreground mb-1.5">付款金額 (NT$)</label>
+          <label className="block text-sm font-medium text-foreground mb-1.5">付款金額 ({getCurrencyLabel(order.currency)})</label>
           <input
             type="number"
             value={amount}
@@ -225,17 +248,17 @@ function EditOrderModal({
               <div className="bg-gray-50 rounded-xl p-3 space-y-1.5 text-sm border border-border">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">通路手續費</span>
-                  <span className="text-red-600">-NT$ {settlement.fee.toLocaleString()}</span>
+                  <span className="text-red-600">-{formatAmount(settlement.fee, order.currency)}</span>
                 </div>
                 {invoiceRequired && (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">營業稅 5%</span>
-                    <span className="text-red-600">-NT$ {settlement.tax.toLocaleString()}</span>
+                    <span className="text-red-600">-{formatAmount(settlement.tax, order.currency)}</span>
                   </div>
                 )}
                 <div className="border-t border-border pt-1.5 flex justify-between font-bold">
                   <span>淨收入</span>
-                  <span className="text-green-700">NT$ {settlement.net.toLocaleString()}</span>
+                  <span className="text-green-700">{formatAmount(settlement.net, order.currency)}</span>
                 </div>
               </div>
             )}
@@ -576,12 +599,24 @@ export default function AdminOrders() {
   const purchaseOrders = filteredOrders.filter((o) => o.source === "purchase");
 
   const paidOrders = purchaseOrders.filter((o) => o.status === "completed" || o.status === "paid");
-  const totalAmount = paidOrders.reduce((s, o) => s + o.amount, 0);
-  const totalFee = paidOrders.reduce((s, o) => s + (o.channelFeeAmount || 0), 0);
-  const totalTax = paidOrders.reduce((s, o) => s + (o.taxAmount || 0), 0);
-  const totalNet = paidOrders.reduce((s, o) => s + (o.netAmount || 0), 0);
+  const twdPaid = paidOrders.filter((o) => isTWD(o.currency));
+  const foreignPaid = paidOrders.filter((o) => !isTWD(o.currency));
+  const totalAmount = twdPaid.reduce((s, o) => s + o.amount, 0);
+  const totalFee = twdPaid.reduce((s, o) => s + (o.channelFeeAmount || 0), 0);
+  const totalTax = twdPaid.reduce((s, o) => s + (o.taxAmount || 0), 0);
+  const totalNet = twdPaid.reduce((s, o) => s + (o.netAmount || 0), 0);
 
-  const invoiceOrders = paidOrders.filter((o) => o.invoiceRequired);
+  const foreignByCurrency = foreignPaid.reduce<Record<string, { count: number; total: number; fee: number; net: number }>>((acc, o) => {
+    const cur = (o.currency || "").toUpperCase();
+    if (!acc[cur]) acc[cur] = { count: 0, total: 0, fee: 0, net: 0 };
+    acc[cur].count++;
+    acc[cur].total += o.amount;
+    acc[cur].fee += o.channelFeeAmount || 0;
+    acc[cur].net += o.netAmount || 0;
+    return acc;
+  }, {});
+
+  const invoiceOrders = twdPaid.filter((o) => o.invoiceRequired);
   const totalInvoiceAmount = invoiceOrders.reduce((s, o) => s + o.amount, 0);
   const invoiceCount = invoiceOrders.length;
 
@@ -694,10 +729,17 @@ export default function AdminOrders() {
         <div className="space-y-3 mb-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-white rounded-xl border border-border p-3">
-              <div className="text-xs text-muted-foreground mb-1">線上總收款</div>
+              <div className="text-xs text-muted-foreground mb-1">線上總收款 (TWD)</div>
               <div className="text-lg font-bold text-foreground">NT$ {totalAmount.toLocaleString()}</div>
-              <div className="text-xs text-muted-foreground">{paidOrders.length} 筆已完成</div>
+              <div className="text-xs text-muted-foreground">{twdPaid.length} 筆已完成</div>
             </div>
+            {Object.entries(foreignByCurrency).map(([cur, data]) => (
+              <div key={cur} className="bg-blue-50 rounded-xl border border-blue-200 p-3">
+                <div className="text-xs text-blue-700 mb-1">線上收款 ({cur})</div>
+                <div className="text-lg font-bold text-blue-800">{getCurrencyLabel(cur)} {data.total.toLocaleString()}</div>
+                <div className="text-xs text-blue-600">{data.count} 筆已完成</div>
+              </div>
+            ))}
             {totalManualAmount > 0 && (
               <div className="bg-white rounded-xl border border-border p-3">
                 <div className="text-xs text-muted-foreground mb-1">手動紀錄收款</div>
@@ -706,7 +748,7 @@ export default function AdminOrders() {
               </div>
             )}
             <div className="bg-white rounded-xl border border-border p-3">
-              <div className="text-xs text-muted-foreground mb-1">通路手續費</div>
+              <div className="text-xs text-muted-foreground mb-1">通路手續費 (TWD)</div>
               <div className="text-lg font-bold text-red-600">-NT$ {totalFee.toLocaleString()}</div>
             </div>
             <div className="bg-white rounded-xl border border-border p-3">
@@ -714,7 +756,7 @@ export default function AdminOrders() {
               <div className="text-lg font-bold text-red-600">-NT$ {totalTax.toLocaleString()}</div>
             </div>
             <div className="bg-white rounded-xl border border-border p-3">
-              <div className="text-xs text-muted-foreground mb-1">淨收入</div>
+              <div className="text-xs text-muted-foreground mb-1">淨收入 (TWD)</div>
               <div className="text-lg font-bold text-green-700">NT$ {totalNet.toLocaleString()}</div>
             </div>
           </div>
@@ -999,7 +1041,10 @@ export default function AdminOrders() {
                     {col("product") && <td className="px-3 py-3 text-foreground">{order.productName}</td>}
                     {col("amount") && (
                     <td className="px-3 py-3 text-right font-bold text-foreground">
-                      NT$ {order.amount.toLocaleString()}
+                      <span>{formatAmount(order.amount, order.currency)}</span>
+                      {!isTWD(order.currency) && (
+                        <div className="text-[10px] text-blue-600 font-normal">{(order.currency || "").toUpperCase()}</div>
+                      )}
                     </td>
                     )}
                     {col("channel") && (
@@ -1044,7 +1089,7 @@ export default function AdminOrders() {
                     {col("net") && (
                     <td className="px-3 py-3 text-right">
                       {isPurchase && (order.netAmount || 0) > 0 ? (
-                        <span className="font-bold text-green-700 text-xs">NT$ {order.netAmount?.toLocaleString()}</span>
+                        <span className="font-bold text-green-700 text-xs">{formatAmount(order.netAmount || 0, order.currency)}</span>
                       ) : isPurchase ? (
                         <span className="text-xs text-muted-foreground">—</span>
                       ) : null}
