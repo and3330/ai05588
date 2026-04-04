@@ -32,6 +32,7 @@ import AdminNewsletter from "./pages/admin/admin-newsletter";
 import AdminNewsletterSubscribers from "./pages/admin/admin-newsletter-subscribers";
 import AdminNewsletterCampaigns from "./pages/admin/admin-newsletter-campaigns";
 import AdminNewsletterSequences from "./pages/admin/admin-newsletter-sequences";
+import AdminDownloadLogs from "./pages/admin/admin-download-logs";
 import ShowcaseWebsites from "./pages/showcase-websites";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
@@ -192,6 +193,9 @@ function Router() {
       </Route>
       <Route path="/admin/resources">
         <ProtectedRoute component={AdminResources} />
+      </Route>
+      <Route path="/admin/download-logs">
+        <ProtectedRoute component={AdminDownloadLogs} />
       </Route>
       <Route path="/admin/agreements">
         <ProtectedRoute component={AdminAgreements} />

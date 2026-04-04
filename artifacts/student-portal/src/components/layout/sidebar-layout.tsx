@@ -221,6 +221,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             { href: "/admin/users", label: "學員管理", icon: Users },
             { href: "/admin/announcements", label: "公告管理", icon: Megaphone },
             { href: "/admin/resources", label: "資源下載管理", icon: FileDown },
+            { href: "/admin/download-logs", label: "下載紀錄表", icon: Download },
             { href: "/admin/showcase", label: "夥伴網頁管理", icon: Globe },
             { href: "/admin/knowledge-base", label: "AI 記憶庫", icon: Brain },
           ],

@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable } from "@workspace/db/schema";
 import OpenAI from "openai";
 import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -3011,6 +3011,83 @@ router.get("/admin/resources", requireAdmin, async (_req: Request, res: Response
     res.json(rows);
   } catch (err) {
     console.error("Admin get resources error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/resource-download-logs", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const pageSize = Math.min(200, Math.max(1, parseInt(req.query.pageSize as string) || 100));
+    const offset = (page - 1) * pageSize;
+
+    const [countResult] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(resourceDownloadLogsTable);
+
+    const rows = await db
+      .select({
+        id: resourceDownloadLogsTable.id,
+        userId: resourceDownloadLogsTable.userId,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+        resourceId: resourceDownloadLogsTable.resourceId,
+        resourceTitle: resourceDownloadLogsTable.resourceTitle,
+        ipAddress: resourceDownloadLogsTable.ipAddress,
+        createdAt: resourceDownloadLogsTable.createdAt,
+      })
+      .from(resourceDownloadLogsTable)
+      .innerJoin(usersTable, eq(resourceDownloadLogsTable.userId, usersTable.id))
+      .orderBy(desc(resourceDownloadLogsTable.createdAt))
+      .limit(pageSize)
+      .offset(offset);
+
+    res.json({
+      logs: rows.map((r) => ({
+        ...r,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      total: countResult?.count || 0,
+      page,
+      pageSize,
+      totalPages: Math.ceil((countResult?.count || 0) / pageSize),
+    });
+  } catch (err) {
+    console.error("Admin get download logs error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/resource-download-logs/by-user/:userId", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = parseInt(req.params.userId);
+    const rows = await db
+      .select({
+        id: resourceDownloadLogsTable.id,
+        resourceId: resourceDownloadLogsTable.resourceId,
+        resourceTitle: resourceDownloadLogsTable.resourceTitle,
+        ipAddress: resourceDownloadLogsTable.ipAddress,
+        createdAt: resourceDownloadLogsTable.createdAt,
+      })
+      .from(resourceDownloadLogsTable)
+      .where(eq(resourceDownloadLogsTable.userId, userId))
+      .orderBy(desc(resourceDownloadLogsTable.createdAt));
+
+    const [user] = await db
+      .select({ name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    res.json({
+      user: user || null,
+      logs: rows.map((r) => ({
+        ...r,
+        createdAt: r.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    console.error("Admin get user download logs error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

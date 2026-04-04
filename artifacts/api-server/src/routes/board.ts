@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { announcementsTable, resourcesTable, usersTable, creditTransactionsTable, showcaseWebsitesTable, lessonsTable } from "@workspace/db/schema";
+import { announcementsTable, resourcesTable, usersTable, creditTransactionsTable, showcaseWebsitesTable, lessonsTable, resourceDownloadLogsTable } from "@workspace/db/schema";
 import { eq, desc, sql, and, or } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -154,6 +154,13 @@ router.post("/resources/:id/download", async (req: Request, res: Response) => {
       .update(resourcesTable)
       .set({ downloadCount: sql`${resourcesTable.downloadCount} + 1` })
       .where(eq(resourcesTable.id, id));
+
+    db.insert(resourceDownloadLogsTable).values({
+      userId,
+      resourceId: id,
+      resourceTitle: resource.title,
+      ipAddress: (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.ip || null,
+    }).catch((err) => console.error("Download log insert error:", err));
 
     res.json({ success: true, downloadUrl, creditDeducted: resource.creditCost });
   } catch (err) {
