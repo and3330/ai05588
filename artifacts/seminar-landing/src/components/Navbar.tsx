@@ -37,6 +37,7 @@ export function Navbar() {
             <a href={homeHref("#preview")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">課程內容</a>
             <a href={homeHref("#instructor")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">講師介紹</a>
             <a href={homeHref("#testimonials")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員見證</a>
+            <a href={`${basePath}/ai-upgrade`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">AI 產業升級</a>
             <a href={`${basePath}/services`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">開發服務</a>
           </nav>
 
@@ -71,6 +72,7 @@ export function Navbar() {
               <a onClick={() => setMobileOpen(false)} href={homeHref("#preview")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">課程內容</a>
               <a onClick={() => setMobileOpen(false)} href={homeHref("#instructor")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">講師介紹</a>
               <a onClick={() => setMobileOpen(false)} href={homeHref("#testimonials")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員見證</a>
+              <a onClick={() => setMobileOpen(false)} href={`${basePath}/ai-upgrade`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">AI 產業升級</a>
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/services`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">開發服務</a>
             </nav>
           </motion.div>
