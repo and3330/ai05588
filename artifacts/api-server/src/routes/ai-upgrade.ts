@@ -43,11 +43,8 @@ router.post("/ai-upgrade/analyze", async (req: Request, res: Response) => {
       return;
     }
 
-    const Anthropic = (await import("@anthropic-ai/sdk")).default;
-    const client = new Anthropic({
-      baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-      apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-    });
+    const { getArkChatClient, ARK_CHAT_MODEL } = await import("../lib/ark-client");
+    const arkClient = getArkChatClient();
 
     const systemPrompt = `你是 ANDY 小安老師（Nocoding AI 大學創辦人），也是「AI 一人公司」的實戰顧問。你正在跟一位潛在學員一對一對話，根據他的產業背景，直接告訴他該怎麼做。
 
@@ -144,20 +141,16 @@ JSON 格式：
   "cta": "一句鼓勵報名說明會的話（20-30字），要口語化，像朋友在推薦你"
 }`;
 
-    const message = await client.messages.create({
-      model: "claude-sonnet-4-6",
+    const completion = await arkClient.chat.completions.create({
+      model: ARK_CHAT_MODEL,
       max_tokens: 4096,
       messages: [
-        {
-          role: "user",
-          content: `我的產業/行業/產品是：${industry}`,
-        },
+        { role: "system", content: systemPrompt },
+        { role: "user", content: `我的產業/行業/產品是：${industry}` },
       ],
-      system: systemPrompt,
     });
 
-    const block = message.content[0];
-    const text = block.type === "text" ? block.text : "";
+    const text = completion.choices?.[0]?.message?.content || "";
     const cleanJson = text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
 
     const parsed = JSON.parse(cleanJson);
