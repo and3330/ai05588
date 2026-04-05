@@ -128,14 +128,7 @@ export function MarketTruthSection() {
           <p className="text-xl md:text-2xl font-black text-foreground mb-2">
             你要繼續待在第一層，還是直接跳到第三層？
           </p>
-          <p className="text-muted-foreground mb-8">選擇權在你手上。</p>
-          <a
-            href="#register"
-            className="group px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 hover:-translate-y-1 overflow-hidden inline-flex items-center justify-center gap-2"
-          >
-            <Crown className="w-5 h-5" />
-            我要進入第三層
-          </a>
+          <p className="text-muted-foreground">選擇權在你手上。</p>
         </motion.div>
       </div>
     </section>

@@ -41,12 +41,6 @@ export function Navbar() {
           </nav>
 
           <div className="flex items-center gap-3">
-            <a
-              href={homeHref("#register")}
-              className="hidden sm:inline-block px-5 py-2.5 rounded-full font-semibold text-sm bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
-            >
-              免費報名
-            </a>
             <button
               onClick={() => setMobileOpen(true)}
               className="md:hidden p-2 rounded-lg hover:bg-muted transition-colors"
@@ -78,14 +72,6 @@ export function Navbar() {
               <a onClick={() => setMobileOpen(false)} href={homeHref("#instructor")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">講師介紹</a>
               <a onClick={() => setMobileOpen(false)} href={homeHref("#testimonials")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員見證</a>
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/services`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">開發服務</a>
-              <hr className="border-border" />
-              <a
-                href={homeHref("#register")}
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-colors"
-              >
-                免費報名
-              </a>
             </nav>
           </motion.div>
         </div>

@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight, Globe, Mail, Bot, BarChart3, CreditCard, MessageSquare, Sparkles } from "lucide-react";
+import { Globe, Mail, Bot, BarChart3, CreditCard, MessageSquare, Sparkles } from "lucide-react";
 
 
 export function HeroSection() {
@@ -51,21 +51,7 @@ export function HeroSection() {
             用 Vibe Coding 打造你的定位、網站、收入系統
           </p>
           
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a
-              href="#register"
-              className="group w-full sm:w-auto px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-[0_0_40px_-10px_rgba(139,92,246,0.6)] hover:shadow-[0_0_60px_-15px_rgba(139,92,246,0.8)] transition-all duration-300 hover:-translate-y-1 overflow-hidden inline-flex items-center justify-center gap-2"
-            >
-              免費領取你的賺錢藍圖
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </a>
-            <a 
-              href="#preview"
-              className="px-8 py-4 w-full sm:w-auto rounded-xl font-medium text-foreground bg-card border border-border hover:bg-muted transition-colors duration-200 inline-flex items-center justify-center"
-            >
-              先看完整課程內容
-            </a>
-          </div>
+          <div className="mb-4" />
           
           <div className="mt-20 max-w-4xl mx-auto border-t border-border/50 pt-10">
             <p className="text-center text-muted-foreground mb-6 text-sm font-medium tracking-wide">學完你將擁有的 AI 自動化系統</p>
