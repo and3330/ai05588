@@ -33,8 +33,8 @@ router.post("/ai-upgrade/analyze", async (req: Request, res: Response) => {
       return;
     }
 
-    const { industry } = req.body;
-    if (!industry || typeof industry !== "string") {
+    const industry = typeof req.body?.industry === "string" ? req.body.industry.trim() : "";
+    if (!industry) {
       res.status(400).json({ message: "請輸入你的產業內容" });
       return;
     }
@@ -140,11 +140,30 @@ JSON 格式：
       return;
     }
 
+    const requiredIds = ["blog", "seo", "social", "service"];
+    const sectionIds = parsed.sections.map((s: any) => s.id);
+    const hasAllSections = requiredIds.every((id) => sectionIds.includes(id));
+
     for (const s of parsed.sections) {
       if (!s.id || !s.title || !s.description || !Array.isArray(s.benefits)) {
         res.status(500).json({ message: "AI 回應格式不完整，請重新嘗試" });
         return;
       }
+    }
+
+    if (!hasAllSections) {
+      res.status(500).json({ message: "AI 回應格式不完整，請重新嘗試" });
+      return;
+    }
+
+    if (
+      !parsed.costComparison.wordpress.template ||
+      !parsed.costComparison.wordpress.total ||
+      !parsed.costComparison.aiSystem.setup ||
+      !parsed.costComparison.aiSystem.saving
+    ) {
+      res.status(500).json({ message: "AI 回應格式不完整，請重新嘗試" });
+      return;
     }
 
     res.json(parsed);
