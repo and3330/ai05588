@@ -521,7 +521,7 @@ export default function AiUpgrade() {
                   ["SEO 優化", "學會後自己操作"],
                   ["社群經營", "學會後自己操作"],
                   ["客服系統", "學會後自己操作"],
-                  ["AI 工具費用", "依自己使用量自行負擔"],
+                  ["AI 工具費用", "約模板費用的 1/10，自行負擔"],
                 ].map(([label, cost], i) => (
                   <li key={i} className="flex justify-between items-center py-2 border-b border-border last:border-0">
                     <span className="text-muted-foreground">{label}</span>
@@ -530,7 +530,7 @@ export default function AiUpgrade() {
                 ))}
               </ul>
               <div className="mt-6 p-4 rounded-xl bg-green-50 border border-green-200">
-                <p className="text-center font-black text-green-700">NT$7,980 學會自己架，比套模板便宜還不用摸索</p>
+                <p className="text-center font-black text-green-700">整體花費約套模板的 1/10，還不用額外摸索</p>
                 <p className="text-center text-xs text-green-600/70 mt-1">AI 工具使用費用由學員自行負擔</p>
               </div>
             </motion.div>
