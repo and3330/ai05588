@@ -366,7 +366,7 @@ export default function AiUpgrade() {
                   <div className="text-center mb-8">
                     <DollarSign className="w-10 h-10 text-primary mx-auto mb-3" />
                     <h3 className="text-xl md:text-2xl font-black text-foreground mb-2">
-                      成本對比：WordPress vs AI 全自動系統
+                      成本對比：WordPress 套模板 vs 這堂課教你自己架
                     </h3>
                     <p className="text-muted-foreground">{result.costComparison.summary}</p>
                   </div>
@@ -392,11 +392,11 @@ export default function AiUpgrade() {
                     <div className="rounded-xl border border-green-200 bg-green-50/50 p-5">
                       <h4 className="font-bold text-green-700 mb-4 flex items-center gap-2">
                         <Check className="w-5 h-5" />
-                        AI 全自動系統
+                        這堂課教你用 AI 自己架
                       </h4>
                       <ul className="space-y-3 text-sm">
-                        <li className="flex justify-between"><span className="text-muted-foreground">一次性費用</span><span className="font-semibold text-foreground">{result.costComparison.aiSystem.setup}</span></li>
-                        <li className="flex justify-between"><span className="text-muted-foreground">每月額外成本</span><span className="font-semibold text-foreground">{result.costComparison.aiSystem.monthly}</span></li>
+                        <li className="flex justify-between"><span className="text-muted-foreground">課程費用</span><span className="font-semibold text-foreground">{result.costComparison.aiSystem.setup}</span></li>
+                        <li className="flex justify-between"><span className="text-muted-foreground">學會後額外成本</span><span className="font-semibold text-foreground">{result.costComparison.aiSystem.monthly}</span></li>
                         <li className="flex justify-between border-t border-green-200 pt-3 mt-3">
                           <span className="font-bold text-green-700">節省幅度</span>
                           <span className="font-black text-green-700 text-lg">{result.costComparison.aiSystem.saving}</span>
@@ -466,10 +466,10 @@ export default function AiUpgrade() {
           <div className="text-center mb-12">
             <DollarSign className="w-12 h-12 text-primary mx-auto mb-4" />
             <h2 className="text-2xl md:text-4xl font-black text-foreground mb-4">
-              WordPress 費用 vs AI 全自動系統
+              WordPress 套模板 vs 這堂課教你自己架
             </h2>
             <p className="text-muted-foreground max-w-2xl mx-auto">
-              傳統 WordPress 模板費用昂貴，維護成本高。改用 AI 全自動系統，費用僅需十分之一。
+              傳統 WordPress 套模板費用昂貴，還要額外摸索。這堂課教你用 AI 工具自己架，更便宜、更快、不用踩坑。
             </p>
           </div>
 
@@ -512,16 +512,16 @@ export default function AiUpgrade() {
             >
               <h3 className="text-lg font-bold text-green-600 mb-6 flex items-center gap-2">
                 <Check className="w-5 h-5" />
-                AI 全自動系統
+                這堂課教你用 AI 自己架
               </h3>
               <ul className="space-y-4">
                 {[
-                  ["完整系統建置", "包含在課程中"],
-                  ["網站 + Blog", "AI 自動生成"],
-                  ["SEO 優化", "AI 全自動處理"],
-                  ["社群經營", "AI 自動發文+互動"],
-                  ["客服系統", "AI 24 小時全自動"],
-                  ["系統維護", "幾乎零額外成本"],
+                  ["課程費用", "僅 NT$7,980 學會全套"],
+                  ["網站 + Blog", "課程教你用 AI 自己架"],
+                  ["SEO 優化", "學會後 AI 全自動處理"],
+                  ["社群經營", "學會後 AI 自動發文+互動"],
+                  ["客服系統", "學會後 AI 24 小時運作"],
+                  ["後續維護", "自己會了，幾乎零成本"],
                 ].map(([label, cost], i) => (
                   <li key={i} className="flex justify-between items-center py-2 border-b border-border last:border-0">
                     <span className="text-muted-foreground">{label}</span>
@@ -530,7 +530,7 @@ export default function AiUpgrade() {
                 ))}
               </ul>
               <div className="mt-6 p-4 rounded-xl bg-green-50 border border-green-200">
-                <p className="text-center font-black text-green-700">僅需 NT$7,980，省下 90% 以上</p>
+                <p className="text-center font-black text-green-700">NT$7,980 學會自己架，比套模板便宜還不用摸索</p>
               </div>
             </motion.div>
           </div>
