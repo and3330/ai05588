@@ -426,8 +426,8 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         },
       ],
       mode: "payment",
-      ui_mode: "embedded",
-      return_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/checkout`,
       metadata: {
         type: "landing_purchase",
         customerName: name,
@@ -466,7 +466,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     pendingPasswordHashes.set(session.id, passwordHash);
     setTimeout(() => pendingPasswordHashes.delete(session.id), 2 * 60 * 60 * 1000);
 
-    res.json({ clientSecret: session.client_secret });
+    res.json({ url: session.url });
   } catch (err) {
     console.error("Landing checkout error:", err);
     res.status(500).json({ message: "建立付款連結失敗" });

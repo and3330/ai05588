@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { usersTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable, creditTransactionsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
-import { airwallexRequest, isAirwallexConfigured } from "../airwallexClient";
+import { airwallexRequest, isAirwallexConfigured, getAirwallexBaseUrl } from "../airwallexClient";
 import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail } from "./referral";
 import { pendingPasswordHashes, pendingReferralCodes } from "./stripe";
@@ -117,12 +117,12 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
       pendingReferralCodes.set(preOrderId, finalReferralCode);
     }
 
-    res.json({
-      intent_id: paymentIntent.id,
-      client_secret: paymentIntent.client_secret,
-      currency: "TWD",
-      successUrl: `${baseUrl}/checkout/success?airwallex=1`,
-    });
+    const checkoutBase = getAirwallexBaseUrl();
+    const successUrl = `${baseUrl}/checkout/success?airwallex=1`;
+    const failUrl = `${baseUrl}/checkout`;
+    const redirectUrl = `${checkoutBase}/#/standalone/dropin?intent_id=${paymentIntent.id}&client_secret=${encodeURIComponent(paymentIntent.client_secret)}&mode=payment&currency=TWD&country_code=TW&methods=card&successUrl=${encodeURIComponent(successUrl)}&failUrl=${encodeURIComponent(failUrl)}`;
+
+    res.json({ url: redirectUrl });
   } catch (err) {
     console.error("Airwallex landing checkout error:", err);
     res.status(500).json({ message: "建立付款連結失敗" });
