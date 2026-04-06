@@ -3131,7 +3131,7 @@ router.get("/admin/resource-download-logs/by-user/:userId", requireAdmin, async 
 
 router.post("/admin/resources", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const { title, description, category, fileUrl, fileName, fileSize, externalUrl, creditCost, published } = req.body;
+    const { title, description, category, fileUrl, fileName, fileSize, externalUrl, textContent, creditCost, published } = req.body;
     if (!title) {
       res.status(400).json({ message: "標題為必填" });
       return;
@@ -3140,6 +3140,7 @@ router.post("/admin/resources", requireAdmin, async (req: Request, res: Response
       title,
       description: description || null,
       category: category || "file",
+      textContent: textContent || null,
       fileUrl: fileUrl || null,
       fileName: fileName || null,
       fileSize: fileSize || null,
@@ -3157,11 +3158,12 @@ router.post("/admin/resources", requireAdmin, async (req: Request, res: Response
 router.put("/admin/resources/:id", requireAdmin, async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id);
-    const { title, description, category, fileUrl, fileName, fileSize, externalUrl, creditCost, published } = req.body;
+    const { title, description, category, fileUrl, fileName, fileSize, externalUrl, textContent, creditCost, published } = req.body;
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
     if (description !== undefined) updateData.description = description;
     if (category !== undefined) updateData.category = category;
+    if (textContent !== undefined) updateData.textContent = textContent;
     if (fileUrl !== undefined) updateData.fileUrl = fileUrl;
     if (fileName !== undefined) updateData.fileName = fileName;
     if (fileSize !== undefined) updateData.fileSize = fileSize;

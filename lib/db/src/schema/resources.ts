@@ -5,8 +5,9 @@ export const resourcesTable = pgTable("resources", {
   title: text("title").notNull(),
   description: text("description"),
   category: text("category", {
-    enum: ["template", "file", "link"],
+    enum: ["template", "file", "link", "text"],
   }).notNull().default("file"),
+  textContent: text("text_content"),
   fileUrl: text("file_url"),
   fileName: text("file_name"),
   fileSize: integer("file_size"),

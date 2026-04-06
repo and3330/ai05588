@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, FileDown, Plus, Pencil, Trash2, Eye, EyeOff, Coins, Upload, Link2 } from "lucide-react";
+import { ArrowLeft, Loader2, FileDown, Plus, Pencil, Trash2, Eye, EyeOff, Coins, Upload, Link2, FileText } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 
 interface Resource {
@@ -9,6 +9,7 @@ interface Resource {
   title: string;
   description: string | null;
   category: string;
+  textContent: string | null;
   fileUrl: string | null;
   fileName: string | null;
   fileSize: number | null;
@@ -23,6 +24,7 @@ const categoryLabels: Record<string, string> = {
   template: "模板",
   file: "檔案",
   link: "連結",
+  text: "文字",
 };
 
 export default function AdminResources() {
@@ -40,6 +42,7 @@ export default function AdminResources() {
   const [formFileUrl, setFormFileUrl] = React.useState("");
   const [formFileName, setFormFileName] = React.useState("");
   const [formFileSize, setFormFileSize] = React.useState(0);
+  const [formTextContent, setFormTextContent] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
 
@@ -65,6 +68,7 @@ export default function AdminResources() {
     setFormCategory("template");
     setFormCreditCost(0);
     setFormExternalUrl("");
+    setFormTextContent("");
     setFormPublished(true);
     setFormFileUrl("");
     setFormFileName("");
@@ -78,6 +82,7 @@ export default function AdminResources() {
     setFormCategory(r.category);
     setFormCreditCost(r.creditCost);
     setFormExternalUrl(r.externalUrl || "");
+    setFormTextContent(r.textContent || "");
     setFormPublished(r.published);
     setFormFileUrl(r.fileUrl || "");
     setFormFileName(r.fileName || "");
@@ -129,6 +134,7 @@ export default function AdminResources() {
           title: formTitle,
           description: formDescription || null,
           category: formCategory,
+          textContent: formTextContent || null,
           fileUrl: formFileUrl || null,
           fileName: formFileName || null,
           fileSize: formFileSize || null,
@@ -225,6 +231,7 @@ export default function AdminResources() {
                 <option value="template">模板</option>
                 <option value="file">檔案</option>
                 <option value="link">連結</option>
+                <option value="text">文字</option>
               </select>
             </div>
           </div>
@@ -252,6 +259,22 @@ export default function AdminResources() {
                   placeholder="https://..."
                 />
               </div>
+            </div>
+          ) : formCategory === "text" ? (
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">
+                <span className="flex items-center gap-1"><FileText className="w-4 h-4" /> 文字內容</span>
+              </label>
+              <textarea
+                value={formTextContent}
+                onChange={(e) => setFormTextContent(e.target.value)}
+                rows={10}
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-foreground resize-y font-mono text-sm"
+                placeholder="貼上文字內容，學員可以直接複製..."
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                學員看到這個資源時，會顯示文字內容並提供一鍵複製按鈕
+              </p>
             </div>
           ) : (
             <div>
@@ -328,6 +351,9 @@ export default function AdminResources() {
                 <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
                   {r.fileName && <span>{r.fileName}</span>}
                   {r.externalUrl && <span className="truncate max-w-xs">{r.externalUrl}</span>}
+                  {r.category === "text" && r.textContent && (
+                    <span className="truncate max-w-xs">文字內容：{r.textContent.slice(0, 50)}...</span>
+                  )}
                   <span>{r.downloadCount} 次下載</span>
                   <span className="inline-flex items-center gap-1">
                     <Coins className="w-3 h-3" />

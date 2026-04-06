@@ -114,6 +114,50 @@ router.post("/resources/:id/download", async (req: Request, res: Response) => {
       return;
     }
 
+    if (resource.category === "text") {
+      if (resource.creditCost > 0) {
+        const [user] = await db
+          .select({ credits: usersTable.credits })
+          .from(usersTable)
+          .where(eq(usersTable.id, userId))
+          .limit(1);
+
+        if (!user || user.credits < resource.creditCost) {
+          res.status(400).json({ message: "積分不足", required: resource.creditCost, current: user?.credits ?? 0 });
+          return;
+        }
+
+        await db.transaction(async (tx) => {
+          await tx
+            .update(usersTable)
+            .set({ credits: sql`${usersTable.credits} - ${resource.creditCost}` })
+            .where(sql`${usersTable.id} = ${userId} AND ${usersTable.credits} >= ${resource.creditCost}`);
+
+          await tx.insert(creditTransactionsTable).values({
+            userId,
+            amount: -resource.creditCost,
+            type: "deduction",
+            description: `複製文字資源：${resource.title}`,
+          });
+        });
+      }
+
+      await db
+        .update(resourcesTable)
+        .set({ downloadCount: sql`${resourcesTable.downloadCount} + 1` })
+        .where(eq(resourcesTable.id, id));
+
+      db.insert(resourceDownloadLogsTable).values({
+        userId,
+        resourceId: id,
+        resourceTitle: resource.title,
+        ipAddress: (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.ip || null,
+      }).catch((err: unknown) => console.error("Download log insert error:", err));
+
+      res.json({ success: true, textContent: resource.textContent, creditDeducted: resource.creditCost });
+      return;
+    }
+
     const downloadUrl = resource.category === "link"
       ? resource.externalUrl
       : resource.fileUrl;

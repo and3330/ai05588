@@ -13,6 +13,9 @@ import {
   CheckCircle2,
   Gift,
   Filter,
+  Copy,
+  Check,
+  Type,
 } from "lucide-react";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,6 +29,7 @@ interface Resource {
   title: string;
   description: string | null;
   category: string;
+  textContent: string | null;
   fileUrl: string | null;
   fileName: string | null;
   fileSize: number | null;
@@ -49,12 +53,14 @@ const categoryIcons: Record<string, React.ElementType> = {
   template: Layout,
   file: FileText,
   link: Link2,
+  text: Type,
 };
 
 const categoryLabels: Record<string, string> = {
   template: "模板",
   file: "檔案",
   link: "連結",
+  text: "文字",
 };
 
 function formatFileSize(bytes: number) {
@@ -308,6 +314,34 @@ function ResourceCard({
   onDownload: (r: Resource) => void;
 }) {
   const Icon = categoryIcons[r.category] || FileText;
+  const queryClient = useQueryClient();
+  const [expanded, setExpanded] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+  const [unlockedText, setUnlockedText] = React.useState<string | null>(
+    r.category === "text" && r.creditCost === 0 ? r.textContent : null
+  );
+  const [unlocking, setUnlocking] = React.useState(false);
+
+  const visibleText = unlockedText;
+
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   return (
     <motion.div
@@ -338,9 +372,11 @@ function ResourceCard({
                 {r.fileName} ({formatFileSize(r.fileSize)})
               </span>
             )}
-            <span className="text-xs text-muted-foreground">
-              {r.downloadCount} 次下載
-            </span>
+            {r.category !== "text" && (
+              <span className="text-xs text-muted-foreground">
+                {r.downloadCount} 次下載
+              </span>
+            )}
             {r.creditCost > 0 ? (
               <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
                 <Coins className="w-3.5 h-3.5" />
@@ -351,30 +387,110 @@ function ResourceCard({
             )}
           </div>
 
-          <div className="mt-4">
-            <BeautifulButton
-              variant={cantAfford ? "outline" : "primary"}
-              size="sm"
-              className="gap-2"
-              disabled={isDownloading || !!cantAfford}
-              onClick={() => onDownload(r)}
-            >
-              {isDownloading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : r.category === "link" ? (
-                <ExternalLink className="w-4 h-4" />
+          {r.category === "text" ? (
+            <div className="mt-4 space-y-3">
+              {visibleText ? (
+                <>
+                  <div
+                    className={`relative rounded-xl border border-border bg-muted/30 ${expanded ? "" : "max-h-[200px] overflow-hidden"}`}
+                  >
+                    <pre className="p-4 text-sm text-foreground whitespace-pre-wrap break-words font-mono leading-relaxed">
+                      {visibleText}
+                    </pre>
+                    {!expanded && visibleText.length > 300 && (
+                      <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent" />
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <BeautifulButton
+                      variant="primary"
+                      size="sm"
+                      className="gap-2"
+                      onClick={() => copyText(visibleText)}
+                    >
+                      {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                      {copied ? "已複製！" : "一鍵複製"}
+                    </BeautifulButton>
+                    {visibleText.length > 300 && (
+                      <button
+                        onClick={() => setExpanded(!expanded)}
+                        className="text-sm text-primary hover:underline"
+                      >
+                        {expanded ? "收起" : "展開全部"}
+                      </button>
+                    )}
+                  </div>
+                </>
               ) : (
-                <Download className="w-4 h-4" />
+                <BeautifulButton
+                  variant={cantAfford ? "outline" : "primary"}
+                  size="sm"
+                  className="gap-2"
+                  disabled={unlocking || !!cantAfford}
+                  onClick={async () => {
+                    setUnlocking(true);
+                    try {
+                      const res = await fetch(`/api/resources/${r.id}/download`, {
+                        method: "POST",
+                        credentials: "include",
+                      });
+                      const data = await res.json();
+                      if (!res.ok) {
+                        onDownload(r);
+                        return;
+                      }
+                      if (data.textContent) {
+                        setUnlockedText(data.textContent);
+                      }
+                      if (data.creditDeducted > 0) {
+                        queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+                      }
+                    } catch {
+                      onDownload(r);
+                    } finally {
+                      setUnlocking(false);
+                    }
+                  }}
+                >
+                  {unlocking ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Coins className="w-4 h-4" />
+                  )}
+                  {unlocking
+                    ? "解鎖中..."
+                    : cantAfford
+                    ? "積分不足"
+                    : `使用 ${r.creditCost} 積分解鎖`}
+                </BeautifulButton>
               )}
-              {isDownloading
-                ? "處理中..."
-                : cantAfford
-                ? "積分不足"
-                : r.category === "link"
-                ? "前往取得"
-                : "下載"}
-            </BeautifulButton>
-          </div>
+            </div>
+          ) : (
+            <div className="mt-4">
+              <BeautifulButton
+                variant={cantAfford ? "outline" : "primary"}
+                size="sm"
+                className="gap-2"
+                disabled={isDownloading || !!cantAfford}
+                onClick={() => onDownload(r)}
+              >
+                {isDownloading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : r.category === "link" ? (
+                  <ExternalLink className="w-4 h-4" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                {isDownloading
+                  ? "處理中..."
+                  : cantAfford
+                  ? "積分不足"
+                  : r.category === "link"
+                  ? "前往取得"
+                  : "下載"}
+              </BeautifulButton>
+            </div>
+          )}
         </div>
       </div>
     </motion.div>
