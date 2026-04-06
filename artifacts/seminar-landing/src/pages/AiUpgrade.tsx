@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles,
@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
+import { tracking } from "../lib/tracking";
 
 interface AnalysisSection {
   id: string;
@@ -116,10 +117,15 @@ export default function AiUpgrade() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState("");
   const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    tracking.viewContent("ai_upgrade");
+  }, []);
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   const handleSubmit = async () => {
     if (!industry.trim()) return;
+    tracking.aiUpgradeStart(industry.trim());
     setLoading(true);
     setError("");
     setResult(null);
@@ -135,6 +141,7 @@ export default function AiUpgrade() {
       }
       const data = await r.json();
       setResult(data);
+      tracking.aiUpgradeComplete(industry.trim());
       setTimeout(() => {
         resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 300);

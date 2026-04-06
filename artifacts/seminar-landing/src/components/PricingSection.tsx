@@ -1,9 +1,13 @@
 import { motion } from "framer-motion";
 import { Check, ArrowRight, Crown, Zap, Gift } from "lucide-react";
+import { useTrackView } from "../lib/useTrackView";
+import { tracking } from "../lib/tracking";
 
 export function PricingSection() {
+  const trackRef = useTrackView(() => tracking.viewPricing());
+
   return (
-    <section id="pricing" className="py-24 bg-background relative overflow-hidden">
+    <section id="pricing" ref={trackRef} className="py-24 bg-background relative overflow-hidden">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-primary/8 rounded-full blur-[150px] pointer-events-none" />
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -80,6 +84,7 @@ function SeminarCard() {
 
       <a
         href="#register"
+        onClick={() => tracking.ctaClick("先免費聽說明會", "pricing")}
         className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-card border-2 border-blue-500/50 text-foreground hover:bg-blue-500/10"
       >
         先免費聽說明會
@@ -144,6 +149,7 @@ function DirectPurchaseCard() {
 
       <a
         href="/checkout"
+        onClick={() => tracking.clickCheckout("pricing_direct")}
         className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 text-center leading-snug"
       >
         不聽說明會！我想直接買！

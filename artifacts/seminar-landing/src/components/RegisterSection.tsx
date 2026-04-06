@@ -1,9 +1,13 @@
 import { motion } from "framer-motion";
 import { Clock, ShieldCheck, ShoppingCart, ArrowDown } from "lucide-react";
+import { useTrackView } from "../lib/useTrackView";
+import { tracking } from "../lib/tracking";
 
 export function RegisterSection() {
+  const trackRef = useTrackView(() => tracking.viewContent("register"));
+
   return (
-    <section id="register" className="py-24 relative overflow-hidden">
+    <section id="register" ref={trackRef} className="py-24 relative overflow-hidden">
       <div className="absolute inset-0 bg-gradient-to-b from-background to-primary/10 z-0" />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-primary/20 rounded-full blur-[120px] pointer-events-none z-0" />
 

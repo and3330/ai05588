@@ -1,8 +1,12 @@
 import { motion } from "framer-motion";
+import { useTrackView } from "../lib/useTrackView";
+import { tracking } from "../lib/tracking";
 
 export function VimeoSection() {
+  const trackRef = useTrackView(() => tracking.watchVideo("intro_vimeo"));
+
   return (
-    <section className="py-16 sm:py-24 bg-gradient-to-b from-background to-muted/30">
+    <section ref={trackRef} className="py-16 sm:py-24 bg-gradient-to-b from-background to-muted/30">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
         <motion.div
           initial={{ opacity: 0, y: 30 }}

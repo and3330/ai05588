@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { useTrackView } from "../lib/useTrackView";
+import { tracking } from "../lib/tracking";
 
 const faqs = [
   {
@@ -60,8 +62,10 @@ function FAQItem({ q, a, index }: { q: string; a: string; index: number }) {
 }
 
 export function FAQSection() {
+  const trackRef = useTrackView(() => tracking.viewFaq());
+
   return (
-    <section className="py-24 bg-background relative overflow-hidden">
+    <section ref={trackRef} className="py-24 bg-background relative overflow-hidden">
       <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-primary/8 rounded-full blur-[120px] pointer-events-none" />
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">

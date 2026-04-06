@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Navbar } from "../components/Navbar";
 import { HeroSection } from "../components/HeroSection";
 import { TargetAudienceSection } from "../components/TargetAudienceSection";
@@ -20,12 +21,35 @@ import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
 import { LineCtaSection } from "../components/LineCtaSection";
 import { Footer } from "../components/Footer";
+import { tracking } from "../lib/tracking";
 
 export default function Home() {
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const thresholds = [25, 50, 75, 100];
+    const fired = new Set<number>();
+
+    function onScroll() {
+      const docH = document.documentElement.scrollHeight - window.innerHeight;
+      if (docH <= 0) return;
+      const pct = Math.round((window.scrollY / docH) * 100);
+      for (const t of thresholds) {
+        if (pct >= t && !fired.has(t)) {
+          fired.add(t);
+          tracking.scrollDepth(t);
+        }
+      }
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground">
       <Navbar />
-      <main>
+      <main ref={mainRef}>
         <HeroSection />
         <TargetAudienceSection />
         <CareerPainPointsSection />

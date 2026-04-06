@@ -1,5 +1,7 @@
 import { motion } from "framer-motion";
 import { Quote } from "lucide-react";
+import { useTrackView } from "../lib/useTrackView";
+import { tracking } from "../lib/tracking";
 
 const testimonials = [
   {
@@ -59,8 +61,10 @@ const testimonials = [
 ];
 
 export function TestimonialsSection() {
+  const trackRef = useTrackView(() => tracking.viewTestimonials());
+
   return (
-    <section id="testimonials" className="py-24 bg-background relative">
+    <section id="testimonials" ref={trackRef} className="py-24 bg-background relative">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div 
           initial={{ opacity: 0, y: 20 }}

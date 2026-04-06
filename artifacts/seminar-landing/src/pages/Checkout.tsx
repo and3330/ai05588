@@ -5,6 +5,7 @@ import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/Purcha
 import { SignaturePad } from "../components/SignaturePad";
 import { loadStripe } from "@stripe/stripe-js";
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js";
+import { tracking } from "../lib/tracking";
 
 const TIMER_STORAGE_KEY = "checkout_timer_start";
 const TIMER_DURATION_MS = 24 * 60 * 60 * 1000;
@@ -151,6 +152,10 @@ export default function Checkout() {
   const [airwallexData, setAirwallexData] = useState<{ intent_id: string; client_secret: string; currency: string } | null>(null);
   const airwallexContainerRef = useRef<HTMLDivElement>(null);
   const apiBase = "/api";
+
+  useEffect(() => {
+    tracking.viewContent("checkout");
+  }, []);
 
   useEffect(() => {
     const stored = localStorage.getItem("referral_code");

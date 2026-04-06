@@ -7,6 +7,8 @@ import {
   MessageSquare, Bot, Video, Share2, RefreshCw,
   AlertTriangle, CalendarDays,
 } from "lucide-react";
+import { useTrackView } from "../lib/useTrackView";
+import { tracking } from "../lib/tracking";
 
 const phases = [
   {
@@ -72,6 +74,7 @@ function formatDate(iso: string): string {
 
 export function CurriculumSection() {
   const [dates, setDates] = useState<Record<number, string | null>>({});
+  const trackRef = useTrackView(() => tracking.viewCurriculum());
 
   useEffect(() => {
     fetch("/api/public/lesson-dates")
@@ -81,7 +84,7 @@ export function CurriculumSection() {
   }, []);
 
   return (
-    <section className="py-24 bg-muted/30 relative overflow-hidden border-y border-border/50">
+    <section ref={trackRef} className="py-24 bg-muted/30 relative overflow-hidden border-y border-border/50">
       <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
       <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[120px] pointer-events-none" />
 

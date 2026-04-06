@@ -1,5 +1,7 @@
 import { motion } from "framer-motion";
 import { Award, Star, Terminal, DollarSign, Rocket, Users, Instagram } from "lucide-react";
+import { useTrackView } from "../lib/useTrackView";
+import { tracking } from "../lib/tracking";
 
 const proofPoints = [
   {
@@ -31,8 +33,10 @@ const proofPoints = [
 ];
 
 export function InstructorSection() {
+  const trackRef = useTrackView(() => tracking.viewInstructor());
+
   return (
-    <section id="instructor" className="py-24 bg-muted/20 border-y border-border/50 overflow-hidden">
+    <section id="instructor" ref={trackRef} className="py-24 bg-muted/20 border-y border-border/50 overflow-hidden">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto bg-card rounded-3xl border border-border p-8 md:p-12 shadow-2xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
