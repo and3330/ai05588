@@ -15,6 +15,7 @@ const ScreenCapture = lazy(() => import("./pages/ScreenCapture"));
 const Article = lazy(() => import("./pages/Article"));
 const Services = lazy(() => import("./pages/Services"));
 const AiUpgrade = lazy(() => import("./pages/AiUpgrade"));
+const ReplitCredits = lazy(() => import("./pages/ReplitCredits"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -44,6 +45,7 @@ function Router() {
         <Route path="/privacy" component={Privacy} />
         <Route path="/capture" component={ScreenCapture} />
         <Route path="/articles/:slug" component={Article} />
+        <Route path="/replit-credits" component={ReplitCredits} />
         <Route component={NotFound} />
       </Switch>
     </Suspense>

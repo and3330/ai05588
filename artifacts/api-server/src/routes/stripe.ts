@@ -887,4 +887,97 @@ router.get("/consultation/status", async (req, res) => {
   }
 });
 
+const REPLIT_CREDIT_PLANS = [50, 100, 200, 400, 1000];
+const REPLIT_USD_TO_TWD = 38;
+
+router.post("/stripe/replit-credits-checkout", async (req, res) => {
+  const { name, email, amountUsd } = req.body as {
+    name?: string; email?: string; amountUsd?: number;
+  };
+
+  if (!name?.trim() || !email?.trim()) {
+    res.status(400).json({ message: "請填寫姓名和 Email" });
+    return;
+  }
+
+  if (!amountUsd || !REPLIT_CREDIT_PLANS.includes(amountUsd)) {
+    res.status(400).json({ message: "無效的面額" });
+    return;
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    res.status(400).json({ message: "請填寫有效的 Email" });
+    return;
+  }
+
+  const amountTwd = amountUsd * REPLIT_USD_TO_TWD;
+
+  try {
+    const stripe = getStripe();
+    const baseUrl = getBaseUrl();
+
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ["card"],
+      customer_email: email.trim(),
+      line_items: [
+        {
+          price_data: {
+            currency: "twd",
+            product_data: {
+              name: `Replit 點數卡 — $${amountUsd} USD`,
+              description: `Replit Credit Top-Up $${amountUsd} USD（NT$${amountTwd.toLocaleString()}）`,
+            },
+            unit_amount: amountTwd * 100,
+          },
+          quantity: 1,
+        },
+      ],
+      mode: "payment",
+      success_url: `${baseUrl}/replit-credits?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/replit-credits`,
+      metadata: {
+        type: "replit_credits",
+        customerName: name.trim(),
+        customerEmail: email.trim(),
+        amountUsd: String(amountUsd),
+        amountTwd: String(amountTwd),
+      },
+    });
+
+    res.json({ url: session.url });
+  } catch (err) {
+    console.error("Replit credits checkout error:", err);
+    res.status(500).json({ message: "建立付款連結失敗" });
+  }
+});
+
+router.get("/stripe/replit-credits-verify", async (req, res) => {
+  const { session_id } = req.query as { session_id?: string };
+  if (!session_id) {
+    res.status(400).json({ message: "缺少 session_id" });
+    return;
+  }
+
+  try {
+    const stripe = getStripe();
+    const session = await stripe.checkout.sessions.retrieve(session_id);
+
+    if (session.payment_status !== "paid" || session.metadata?.type !== "replit_credits") {
+      res.status(400).json({ message: "付款未完成或無效" });
+      return;
+    }
+
+    res.json({
+      success: true,
+      amountUsd: Number(session.metadata.amountUsd),
+      amountTwd: Number(session.metadata.amountTwd),
+      customerName: session.metadata.customerName,
+    });
+  } catch (err) {
+    console.error("Replit credits verify error:", err);
+    res.status(500).json({ message: "驗證失敗" });
+  }
+});
+
 export default router;
