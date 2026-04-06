@@ -35,6 +35,7 @@ channel = "stable-25_05"
 GMAIL_USER = "Service@cms-edu.com"
 RESEND_FROM_EMAIL = "Nocoding AI 大學 <service@noncodingai.com>"
 AIRWALLEX_ENV = "prod"
+STRIPE_PUBLISHABLE_KEY = "pk_live_51MLiikGe1ZlVwwmwRuxkvwPpL3QOJKrMzUK6X5eZWHORhMep3ZHYB3YLNQaV7lx2Fz4e2L49XVX5VlfuWCqXRSxu004USnt3fg"
 
 [userenv.development]
 

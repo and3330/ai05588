@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText, Globe, Clock } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import { SignaturePad } from "../components/SignaturePad";
+import { loadStripe } from "@stripe/stripe-js";
+import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js";
 
 const TIMER_STORAGE_KEY = "checkout_timer_start";
 const TIMER_DURATION_MS = 24 * 60 * 60 * 1000;
@@ -142,6 +144,12 @@ export default function Checkout() {
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
   const [preOrderCreated, setPreOrderCreated] = useState(false);
   const [airwallexAvailable, setAirwallexAvailable] = useState(false);
+  const [stripePromise, setStripePromise] = useState<ReturnType<typeof loadStripe> | null>(null);
+  const [stripeClientSecret, setStripeClientSecret] = useState<string | null>(null);
+  const [showStripeEmbed, setShowStripeEmbed] = useState(false);
+  const [showAirwallexEmbed, setShowAirwallexEmbed] = useState(false);
+  const [airwallexData, setAirwallexData] = useState<{ intent_id: string; client_secret: string; currency: string } | null>(null);
+  const airwallexContainerRef = useRef<HTMLDivElement>(null);
   const apiBase = "/api";
 
   useEffect(() => {
@@ -150,6 +158,14 @@ export default function Checkout() {
     fetch(`${apiBase}/airwallex/status`)
       .then((r) => r.json())
       .then((d) => setAirwallexAvailable(d.available))
+      .catch(() => {});
+    fetch(`${apiBase}/stripe/config`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.publishableKey) {
+          setStripePromise(loadStripe(d.publishableKey));
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -270,7 +286,7 @@ export default function Checkout() {
         return;
       }
 
-      if (data.url) {
+      if (data.clientSecret) {
         if (typeof window.fbq === "function") {
           window.fbq("track", "AddPaymentInfo", {
             content_name: "AI一人公司｜打造你的自動賺錢系統",
@@ -286,7 +302,8 @@ export default function Checkout() {
             items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6888 }],
           });
         }
-        window.location.href = data.url;
+        setStripeClientSecret(data.clientSecret);
+        setShowStripeEmbed(true);
       }
     } catch {
       setError("網路錯誤，請稍後再試");
@@ -339,24 +356,64 @@ export default function Checkout() {
         });
       }
 
-      const { init } = await import("@airwallex/components-sdk");
-      const { payments } = await init({
-        env: "prod",
-        enabledElements: ["payments"],
-      });
-      payments.redirectToCheckout({
+      setAirwallexData({
         intent_id: data.intent_id,
         client_secret: data.client_secret,
         currency: data.currency,
-        country_code: "TW",
-        successUrl: data.successUrl,
       });
+      setShowAirwallexEmbed(true);
     } catch {
       setError("網路錯誤，請稍後再試");
     } finally {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!showAirwallexEmbed || !airwallexData || !airwallexContainerRef.current) return;
+    let destroyed = false;
+
+    (async () => {
+      try {
+        const { init } = await import("@airwallex/components-sdk");
+        if (destroyed) return;
+        const { payments } = await init({
+          env: "prod",
+          enabledElements: ["payments"],
+        });
+        if (destroyed) return;
+
+        const dropIn = payments.createElement("dropIn", {
+          intent_id: airwallexData.intent_id,
+          client_secret: airwallexData.client_secret,
+          currency: airwallexData.currency,
+          country_code: "TW",
+          mode: "payment",
+          methods: ["card"],
+        });
+
+        dropIn.on("success", () => {
+          window.location.href = `/checkout/success?airwallex=1`;
+        });
+
+        dropIn.on("error", (event: unknown) => {
+          console.error("Airwallex drop-in error:", event);
+          setError("付款失敗，請重試或選擇其他付款方式");
+          setShowAirwallexEmbed(false);
+        });
+
+        if (airwallexContainerRef.current) {
+          dropIn.mount(airwallexContainerRef.current);
+        }
+      } catch (err) {
+        console.error("Failed to init Airwallex drop-in:", err);
+        setError("載入付款元件失敗，請重試");
+        setShowAirwallexEmbed(false);
+      }
+    })();
+
+    return () => { destroyed = true; };
+  }, [showAirwallexEmbed, airwallexData]);
 
   function handleInstallmentPayment() {
     setShowPaymentModal(false);
@@ -834,6 +891,90 @@ export default function Checkout() {
               <p className="text-center text-xs text-muted-foreground mt-5">
                 客服將協助您完成微信或支付寶付款流程
               </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showStripeEmbed && stripePromise && stripeClientSecret && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
+              className="bg-white rounded-2xl border border-border shadow-2xl max-w-lg w-full relative max-h-[90vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-5 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="w-5 h-5 text-primary" />
+                  <h3 className="text-lg font-bold text-foreground">信用卡付款</h3>
+                </div>
+                <button
+                  onClick={() => { setShowStripeEmbed(false); setStripeClientSecret(null); }}
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="overflow-y-auto p-1 flex-1">
+                <EmbeddedCheckoutProvider stripe={stripePromise} options={{ clientSecret: stripeClientSecret }}>
+                  <EmbeddedCheckout />
+                </EmbeddedCheckoutProvider>
+              </div>
+              <div className="p-3 border-t border-border">
+                <p className="text-center text-xs text-muted-foreground">
+                  <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
+                  付款資訊由 Stripe 安全加密處理，不經過本站伺服器
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showAirwallexEmbed && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
+              className="bg-white rounded-2xl border border-border shadow-2xl max-w-lg w-full relative max-h-[90vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-5 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <Globe className="w-5 h-5 text-blue-500" />
+                  <h3 className="text-lg font-bold text-foreground">國際信用卡付款</h3>
+                </div>
+                <button
+                  onClick={() => { setShowAirwallexEmbed(false); setAirwallexData(null); }}
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="overflow-y-auto p-5 flex-1 min-h-[300px]" ref={airwallexContainerRef} />
+              <div className="p-3 border-t border-border">
+                <p className="text-center text-xs text-muted-foreground">
+                  <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
+                  付款資訊由 Airwallex 安全加密處理，不經過本站伺服器
+                </p>
+              </div>
             </motion.div>
           </motion.div>
         )}

@@ -426,8 +426,8 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         },
       ],
       mode: "payment",
-      success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/checkout?cancelled=1`,
+      ui_mode: "embedded",
+      return_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       metadata: {
         type: "landing_purchase",
         customerName: name,
@@ -466,11 +466,20 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     pendingPasswordHashes.set(session.id, passwordHash);
     setTimeout(() => pendingPasswordHashes.delete(session.id), 2 * 60 * 60 * 1000);
 
-    res.json({ url: session.url });
+    res.json({ clientSecret: session.client_secret });
   } catch (err) {
     console.error("Landing checkout error:", err);
     res.status(500).json({ message: "建立付款連結失敗" });
   }
+});
+
+router.get("/stripe/config", (_req, res) => {
+  const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY;
+  if (!publishableKey) {
+    res.status(500).json({ message: "Stripe publishable key not configured" });
+    return;
+  }
+  res.json({ publishableKey });
 });
 
 router.get("/stripe/products", async (_req, res) => {

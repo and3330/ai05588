@@ -76,6 +76,8 @@
   },
   "dependencies": {
     "@airwallex/components-sdk": "^1.28.3",
+    "@stripe/react-stripe-js": "^6.1.0",
+    "@stripe/stripe-js": "^9.0.1",
     "html2canvas": "^1.4.1",
     "modern-screenshot": "^4.6.8"
   }
