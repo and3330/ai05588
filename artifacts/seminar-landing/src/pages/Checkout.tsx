@@ -271,6 +271,21 @@ export default function Checkout() {
       }
 
       if (data.url) {
+        if (typeof window.fbq === "function") {
+          window.fbq("track", "AddPaymentInfo", {
+            content_name: "AI一人公司｜打造你的自動賺錢系統",
+            currency: "TWD",
+            value: 6888,
+          });
+        }
+        if (typeof window.gtag === "function") {
+          window.gtag("event", "add_payment_info", {
+            currency: "TWD",
+            value: 6888,
+            payment_type: "credit_card",
+            items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6888 }],
+          });
+        }
         window.location.href = data.url;
       }
     } catch {
@@ -306,6 +321,22 @@ export default function Checkout() {
       if (!res.ok) {
         setError(data.message || "建立付款連結失敗");
         return;
+      }
+
+      if (typeof window.fbq === "function") {
+        window.fbq("track", "AddPaymentInfo", {
+          content_name: "AI一人公司｜打造你的自動賺錢系統",
+          currency: "TWD",
+          value: 6888,
+        });
+      }
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "add_payment_info", {
+          currency: "TWD",
+          value: 6888,
+          payment_type: "airwallex",
+          items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6888 }],
+        });
       }
 
       const { init } = await import("@airwallex/components-sdk");
