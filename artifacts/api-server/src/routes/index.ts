@@ -19,6 +19,7 @@ import referralRouter from "./referral";
 import airwallexRouter from "./airwallex";
 import newsletterRouter from "./newsletter";
 import aiUpgradeRouter from "./ai-upgrade";
+import forumRouter from "./forum";
 
 const router: IRouter = Router();
 
@@ -42,5 +43,6 @@ router.use(boardRouter);
 router.use(referralRouter);
 router.use(newsletterRouter);
 router.use(aiUpgradeRouter);
+router.use(forumRouter);
 
 export default router;

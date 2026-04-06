@@ -49,6 +49,8 @@ import ReferralPage from "./pages/referral";
 import CheckoutSuccess from "./pages/checkout-success";
 import CheckoutCancel from "./pages/checkout-cancel";
 import FaqPage from "./pages/faq";
+import Forum from "./pages/forum";
+import ForumPost from "./pages/forum-post";
 import ForgotPassword from "./pages/forgot-password";
 import ResetPassword from "./pages/reset-password";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
@@ -127,6 +129,12 @@ function Router() {
       </Route>
       <Route path="/faq">
         <ProtectedRoute component={FaqPage} />
+      </Route>
+      <Route path="/forum/:id">
+        <ProtectedRoute component={ForumPost} />
+      </Route>
+      <Route path="/forum">
+        <ProtectedRoute component={Forum} />
       </Route>
       <Route path="/software">
         <ProtectedRoute component={SoftwareRecommendations} />

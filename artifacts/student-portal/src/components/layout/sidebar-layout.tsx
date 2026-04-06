@@ -147,6 +147,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         { href: "/results", label: "我的成果", icon: Award },
         { href: "/tools", label: "AI 課程工具", icon: Wand2 },
         { href: "/consultation", label: "一對一預約", icon: CalendarCheck },
+        { href: "/forum", label: "社群討論區", icon: MessageCircle },
         { href: "/faq", label: "常見問答", icon: HelpCircle },
       ],
     },
