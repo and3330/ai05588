@@ -17,5 +17,6 @@ export interface LessonDetail {
   unlocked: boolean;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
+  gammaUrl?: string | null;
   contents: LessonContentItem[];
 }

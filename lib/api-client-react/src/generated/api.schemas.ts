@@ -27,7 +27,6 @@ export type AuthUserRole = (typeof AuthUserRole)[keyof typeof AuthUserRole];
 export const AuthUserRole = {
   student: "student",
   admin: "admin",
-  sub_admin: "sub_admin",
 } as const;
 
 export interface AuthUser {
@@ -111,9 +110,9 @@ export interface LessonSummary {
   summary: string;
   duration: string;
   unlocked: boolean;
-  completed: boolean;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
+  gammaUrl?: string | null;
 }
 
 export type LessonContentItemType =
@@ -142,9 +141,9 @@ export interface LessonDetail {
   summary: string;
   duration: string;
   unlocked: boolean;
-  completed: boolean;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
+  gammaUrl?: string | null;
   contents: LessonContentItem[];
 }
 
@@ -164,6 +163,7 @@ export interface AdminLesson {
   unlocked: boolean;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
+  gammaUrl?: string | null;
   createdAt: string;
 }
 
@@ -176,6 +176,7 @@ export interface AdminLessonInput {
   unlocked?: boolean;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
+  gammaUrl?: string | null;
 }
 
 export interface OpenaiMessage {
@@ -230,6 +231,7 @@ export interface AdminLessonDetail {
   unlocked: boolean;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
+  gammaUrl?: string | null;
   createdAt: string;
   contents: AdminContent[];
 }

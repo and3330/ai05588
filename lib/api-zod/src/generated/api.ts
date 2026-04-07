@@ -25,7 +25,6 @@ export const RegisterBody = zod.object({
   name: zod.string().min(1),
   email: zod.string().email(),
   password: zod.string().min(registerBodyPasswordMin),
-  phone: zod.string().optional(),
 });
 
 /**
@@ -40,7 +39,7 @@ export const LoginResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
   email: zod.string(),
-  role: zod.enum(["student", "admin", "sub_admin"]),
+  role: zod.enum(["student", "admin"]),
   credits: zod.number(),
 });
 
@@ -58,7 +57,7 @@ export const GetMeResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
   email: zod.string(),
-  role: zod.enum(["student", "admin", "sub_admin"]),
+  role: zod.enum(["student", "admin"]),
   credits: zod.number(),
 });
 
@@ -75,6 +74,7 @@ export const GetLessonsResponseItem = zod.object({
   unlocked: zod.boolean(),
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
+  gammaUrl: zod.string().nullish(),
 });
 export const GetLessonsResponse = zod.array(GetLessonsResponseItem);
 
@@ -95,6 +95,7 @@ export const GetLessonBySlugResponse = zod.object({
   unlocked: zod.boolean(),
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
+  gammaUrl: zod.string().nullish(),
   contents: zod.array(
     zod.object({
       id: zod.number(),
@@ -357,6 +358,7 @@ export const GetAdminLessonsResponseItem = zod.object({
   unlocked: zod.boolean(),
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
+  gammaUrl: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const GetAdminLessonsResponse = zod.array(GetAdminLessonsResponseItem);
@@ -373,6 +375,7 @@ export const CreateAdminLessonBody = zod.object({
   unlocked: zod.boolean().optional(),
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
+  gammaUrl: zod.string().nullish(),
 });
 
 /**
@@ -392,6 +395,7 @@ export const GetAdminLessonResponse = zod.object({
   unlocked: zod.boolean(),
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
+  gammaUrl: zod.string().nullish(),
   createdAt: zod.string(),
   contents: zod.array(
     zod.object({
@@ -422,6 +426,7 @@ export const UpdateAdminLessonBody = zod.object({
   unlocked: zod.boolean().optional(),
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
+  gammaUrl: zod.string().nullish(),
 });
 
 export const UpdateAdminLessonResponse = zod.object({
@@ -434,6 +439,7 @@ export const UpdateAdminLessonResponse = zod.object({
   unlocked: zod.boolean(),
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
+  gammaUrl: zod.string().nullish(),
   createdAt: zod.string(),
 });
 
@@ -565,8 +571,14 @@ export const GenerateArkImageBody = zod.object({
     .optional(),
   referenceImages: zod.array(zod.string()).optional(),
   size: zod
-    .string()
-    .regex(/^\d+x\d+$/)
+    .enum([
+      "1024x1024",
+      "1280x720",
+      "720x1280",
+      "1536x1024",
+      "1024x1536",
+      "2048x2048",
+    ])
     .optional(),
 });
 

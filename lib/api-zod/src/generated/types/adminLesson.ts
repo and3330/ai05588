@@ -16,5 +16,6 @@ export interface AdminLesson {
   unlocked: boolean;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
+  gammaUrl?: string | null;
   createdAt: string;
 }

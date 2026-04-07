@@ -197,7 +197,7 @@ export default function LessonDetail() {
         </motion.div>
       )}
 
-      {(lesson as any).gammaUrl && (
+      {lesson.gammaUrl && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -210,7 +210,7 @@ export default function LessonDetail() {
           </h2>
           <div className="rounded-2xl overflow-hidden border border-border/50 shadow-lg shadow-black/[0.03] bg-card">
             <iframe
-              src={(lesson as any).gammaUrl.includes("/embed/") ? (lesson as any).gammaUrl : (lesson as any).gammaUrl.replace("/docs/", "/embed/")}
+              src={lesson.gammaUrl.includes("/embed/") ? lesson.gammaUrl : lesson.gammaUrl.replace("/docs/", "/embed/")}
               className="w-full"
               style={{ aspectRatio: "16/9", minHeight: "500px" }}
               allowFullScreen

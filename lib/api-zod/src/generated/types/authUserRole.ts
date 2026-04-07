@@ -11,5 +11,4 @@ export type AuthUserRole = (typeof AuthUserRole)[keyof typeof AuthUserRole];
 export const AuthUserRole = {
   student: "student",
   admin: "admin",
-  sub_admin: "sub_admin",
 } as const;

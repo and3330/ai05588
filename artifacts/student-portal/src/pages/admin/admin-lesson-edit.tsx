@@ -295,7 +295,7 @@ export default function AdminLessonEdit() {
         releaseDate: releaseDateLocal,
         vimeoUrl: lesson.vimeoUrl ?? "",
         googleSlidesUrl: lesson.googleSlidesUrl ?? "",
-        gammaUrl: (lesson as any).gammaUrl ?? "",
+        gammaUrl: lesson.gammaUrl ?? "",
       });
     }
   }, [lesson]);

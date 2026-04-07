@@ -1096,6 +1096,9 @@ components:
         googleSlidesUrl:
           type: string
           nullable: true
+        gammaUrl:
+          type: string
+          nullable: true
       required:
         - id
         - slug
@@ -1150,6 +1153,9 @@ components:
         googleSlidesUrl:
           type: string
           nullable: true
+        gammaUrl:
+          type: string
+          nullable: true
         contents:
           type: array
           items:
@@ -1200,6 +1206,9 @@ components:
         googleSlidesUrl:
           type: string
           nullable: true
+        gammaUrl:
+          type: string
+          nullable: true
         createdAt:
           type: string
       required:
@@ -1230,6 +1239,9 @@ components:
           type: string
           nullable: true
         googleSlidesUrl:
+          type: string
+          nullable: true
+        gammaUrl:
           type: string
           nullable: true
       required:
@@ -1312,6 +1324,9 @@ components:
           type: string
           nullable: true
         googleSlidesUrl:
+          type: string
+          nullable: true
+        gammaUrl:
           type: string
           nullable: true
         createdAt:
