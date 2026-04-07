@@ -323,6 +323,14 @@ router.post("/forum/reactions", async (req: Request, res: Response) => {
       return;
     }
 
+    if (targetType === "post") {
+      const [target] = await db.select({ id: forumPostsTable.id }).from(forumPostsTable).where(eq(forumPostsTable.id, targetId)).limit(1);
+      if (!target) { res.status(404).json({ message: "找不到此貼文" }); return; }
+    } else {
+      const [target] = await db.select({ id: forumRepliesTable.id }).from(forumRepliesTable).where(eq(forumRepliesTable.id, targetId)).limit(1);
+      if (!target) { res.status(404).json({ message: "找不到此留言" }); return; }
+    }
+
     const [existing] = await db
       .select()
       .from(forumReactionsTable)
@@ -531,6 +539,13 @@ router.delete("/admin/forum/posts/:id", async (req: Request, res: Response) => {
     }
 
     const id = parseInt(req.params.id);
+    const replyRows = await db.select({ id: forumRepliesTable.id }).from(forumRepliesTable).where(eq(forumRepliesTable.postId, id));
+    const replyIds = replyRows.map((r) => r.id);
+    if (replyIds.length > 0) {
+      await db.delete(forumReactionsTable).where(
+        and(eq(forumReactionsTable.targetType, "reply"), inArray(forumReactionsTable.targetId, replyIds))
+      );
+    }
     await db.delete(forumReactionsTable).where(
       and(eq(forumReactionsTable.targetType, "post"), eq(forumReactionsTable.targetId, id))
     );
@@ -617,6 +632,13 @@ router.delete("/forum/posts/:id", async (req: Request, res: Response) => {
       return;
     }
 
+    const replyRows = await db.select({ id: forumRepliesTable.id }).from(forumRepliesTable).where(eq(forumRepliesTable.postId, id));
+    const replyIds = replyRows.map((r) => r.id);
+    if (replyIds.length > 0) {
+      await db.delete(forumReactionsTable).where(
+        and(eq(forumReactionsTable.targetType, "reply"), inArray(forumReactionsTable.targetId, replyIds))
+      );
+    }
     await db.delete(forumReactionsTable).where(
       and(eq(forumReactionsTable.targetType, "post"), eq(forumReactionsTable.targetId, id))
     );
