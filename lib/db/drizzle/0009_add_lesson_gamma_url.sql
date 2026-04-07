@@ -1,0 +1,1 @@
+ALTER TABLE lessons ADD COLUMN IF NOT EXISTS gamma_url TEXT;
