@@ -90,7 +90,7 @@ export default function LessonDetail() {
         queryClient.invalidateQueries({
           queryKey: getGetLessonBySlugQueryKey(slug),
         });
-        if ((lesson as any)?.requireAssignment) {
+        if (lesson?.requireAssignment) {
           setShowAssignmentReminder(true);
         } else {
           setJustCompleted(true);
@@ -141,8 +141,8 @@ export default function LessonDetail() {
   const keypoints = lesson.contents.filter((c) => c.type === "keypoint");
   const images = lesson.contents.filter((c) => c.type === "image");
   const totalSections = subtitles.length + keypoints.length;
-  const matchingTool = (lesson as any).aiToolId ? getToolById((lesson as any).aiToolId) : undefined;
-  const slides = (lesson as any).slides || [];
+  const matchingTool = lesson.aiToolId ? getToolById(lesson.aiToolId) : undefined;
+  const slides = lesson.slides || [];
 
   return (
     <div className="space-y-8 pb-12">
@@ -426,7 +426,7 @@ export default function LessonDetail() {
           </h2>
           <p className="text-muted-foreground mb-6 max-w-2xl">
             看完課程影片與內容後，點擊下方按鈕標記完成。
-            {(lesson as any).requireAssignment && (
+            {lesson.requireAssignment && (
               <span className="block mt-2 text-amber-600 font-medium">
                 📝 提醒：這堂課需要繳交作業，才能解鎖下一堂課喔！
               </span>
@@ -517,7 +517,7 @@ export default function LessonDetail() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.35 }}
         >
-          {(lesson as any).requireAssignment && !(lesson as any).submitted ? (
+          {lesson.requireAssignment && !lesson.submitted ? (
             <div className="bg-gradient-to-br from-amber-500/10 to-orange-500/10 rounded-[2rem] p-6 sm:p-8 border border-amber-500/30">
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
@@ -553,7 +553,7 @@ export default function LessonDetail() {
                     已完成此堂課程
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    {(lesson as any).submitted
+                    {lesson.submitted
                       ? "作業已繳交，下一堂課已解鎖，繼續前進吧！"
                       : "下一堂課已解鎖，繼續前進吧！"}
                   </p>
@@ -575,7 +575,7 @@ export default function LessonDetail() {
         </motion.div>
       )}
 
-      {((lesson as any).requireAssignment || matchingTool) && (
+      {(lesson.requireAssignment || matchingTool) && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -601,7 +601,7 @@ export default function LessonDetail() {
                 <Wand2 className="w-5 h-5" />
                 前往做作業：{matchingTool.name}
               </BeautifulButton>
-            ) : (lesson as any).requireAssignment ? (
+            ) : lesson.requireAssignment ? (
               <BeautifulButton
                 variant="primary"
                 size="lg"

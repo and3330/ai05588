@@ -26,6 +26,7 @@ export type AuthUserRole = (typeof AuthUserRole)[keyof typeof AuthUserRole];
 
 export const AuthUserRole = {
   student: "student",
+  sub_admin: "sub_admin",
   admin: "admin",
 } as const;
 
@@ -110,6 +111,9 @@ export interface LessonSummary {
   summary: string;
   duration: string;
   unlocked: boolean;
+  completed: boolean;
+  submitted: boolean;
+  releaseDate?: string | null;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
   gammaUrl?: string | null;
@@ -133,6 +137,13 @@ export interface LessonContentItem {
   icon?: string | null;
 }
 
+export interface LessonSlide {
+  id: number;
+  orderIndex: number;
+  imageUrl: string;
+  caption?: string | null;
+}
+
 export interface LessonDetail {
   id: number;
   slug: string;
@@ -141,10 +152,16 @@ export interface LessonDetail {
   summary: string;
   duration: string;
   unlocked: boolean;
+  completed: boolean;
+  submitted: boolean;
+  releaseDate?: string | null;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
   gammaUrl?: string | null;
+  requireAssignment: boolean;
+  aiToolId?: string | null;
   contents: LessonContentItem[];
+  slides: LessonSlide[];
 }
 
 export interface OpenaiConversation {
@@ -164,6 +181,9 @@ export interface AdminLesson {
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
   gammaUrl?: string | null;
+  requireAssignment: boolean;
+  aiToolId?: string | null;
+  releaseDate?: string | null;
   createdAt: string;
 }
 
@@ -177,6 +197,9 @@ export interface AdminLessonInput {
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
   gammaUrl?: string | null;
+  requireAssignment?: boolean;
+  aiToolId?: string | null;
+  releaseDate?: string | null;
 }
 
 export interface OpenaiMessage {
@@ -221,6 +244,15 @@ export interface AdminContent {
   icon?: string | null;
 }
 
+export interface AdminSlide {
+  id: number;
+  lessonId: number;
+  orderIndex: number;
+  imageUrl: string;
+  caption?: string | null;
+  createdAt: string;
+}
+
 export interface AdminLessonDetail {
   id: number;
   slug: string;
@@ -232,8 +264,12 @@ export interface AdminLessonDetail {
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
   gammaUrl?: string | null;
+  requireAssignment: boolean;
+  aiToolId?: string | null;
+  releaseDate?: string | null;
   createdAt: string;
   contents: AdminContent[];
+  slides: AdminSlide[];
 }
 
 export type AdminContentInputType =
@@ -464,6 +500,11 @@ export interface AiToolResultResponse {
   result: string;
   createdAt: string;
 }
+
+export type CompleteLesson200 = {
+  message: string;
+  lessonId: number;
+};
 
 export type GetCheckoutSessionParams = {
   session_id: string;

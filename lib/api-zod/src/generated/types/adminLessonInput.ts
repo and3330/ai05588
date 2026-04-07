@@ -16,4 +16,7 @@ export interface AdminLessonInput {
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
   gammaUrl?: string | null;
+  requireAssignment?: boolean;
+  aiToolId?: string | null;
+  releaseDate?: string | null;
 }

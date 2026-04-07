@@ -178,6 +178,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /lessons/{id}/complete:
+    post:
+      operationId: completeLesson
+      tags: [lessons]
+      summary: Mark a lesson as completed
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lesson marked as completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  lessonId:
+                    type: integer
+                required:
+                  - message
+                  - lessonId
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Lesson not unlocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Lesson not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /assignments:
     get:
       operationId: getAssignments
@@ -972,7 +1016,7 @@ components:
           type: string
         role:
           type: string
-          enum: [student, admin]
+          enum: [student, sub_admin, admin]
         credits:
           type: number
       required:
@@ -1090,6 +1134,13 @@ components:
           type: string
         unlocked:
           type: boolean
+        completed:
+          type: boolean
+        submitted:
+          type: boolean
+        releaseDate:
+          type: string
+          nullable: true
         vimeoUrl:
           type: string
           nullable: true
@@ -1107,6 +1158,8 @@ components:
         - summary
         - duration
         - unlocked
+        - completed
+        - submitted
     LessonContentItem:
       type: object
       properties:
@@ -1147,6 +1200,13 @@ components:
           type: string
         unlocked:
           type: boolean
+        completed:
+          type: boolean
+        submitted:
+          type: boolean
+        releaseDate:
+          type: string
+          nullable: true
         vimeoUrl:
           type: string
           nullable: true
@@ -1156,10 +1216,19 @@ components:
         gammaUrl:
           type: string
           nullable: true
+        requireAssignment:
+          type: boolean
+        aiToolId:
+          type: string
+          nullable: true
         contents:
           type: array
           items:
             $ref: "#/components/schemas/LessonContentItem"
+        slides:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonSlide"
       required:
         - id
         - slug
@@ -1168,7 +1237,27 @@ components:
         - summary
         - duration
         - unlocked
+        - completed
+        - submitted
+        - requireAssignment
         - contents
+        - slides
+    LessonSlide:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderIndex:
+          type: integer
+        imageUrl:
+          type: string
+        caption:
+          type: string
+          nullable: true
+      required:
+        - id
+        - orderIndex
+        - imageUrl
     OpenaiConversation:
       type: object
       properties:
@@ -1209,6 +1298,14 @@ components:
         gammaUrl:
           type: string
           nullable: true
+        requireAssignment:
+          type: boolean
+        aiToolId:
+          type: string
+          nullable: true
+        releaseDate:
+          type: string
+          nullable: true
         createdAt:
           type: string
       required:
@@ -1219,6 +1316,7 @@ components:
         - summary
         - duration
         - unlocked
+        - requireAssignment
         - createdAt
     AdminLessonInput:
       type: object
@@ -1242,6 +1340,14 @@ components:
           type: string
           nullable: true
         gammaUrl:
+          type: string
+          nullable: true
+        requireAssignment:
+          type: boolean
+        aiToolId:
+          type: string
+          nullable: true
+        releaseDate:
           type: string
           nullable: true
       required:
@@ -1329,12 +1435,24 @@ components:
         gammaUrl:
           type: string
           nullable: true
+        requireAssignment:
+          type: boolean
+        aiToolId:
+          type: string
+          nullable: true
+        releaseDate:
+          type: string
+          nullable: true
         createdAt:
           type: string
         contents:
           type: array
           items:
             $ref: "#/components/schemas/AdminContent"
+        slides:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminSlide"
       required:
         - id
         - slug
@@ -1343,8 +1461,10 @@ components:
         - summary
         - duration
         - unlocked
+        - requireAssignment
         - createdAt
         - contents
+        - slides
     AdminContent:
       type: object
       properties:
@@ -1371,6 +1491,28 @@ components:
         - orderIndex
         - title
         - body
+    AdminSlide:
+      type: object
+      properties:
+        id:
+          type: integer
+        lessonId:
+          type: integer
+        orderIndex:
+          type: integer
+        imageUrl:
+          type: string
+        caption:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - lessonId
+        - orderIndex
+        - imageUrl
+        - createdAt
     AdminContentInput:
       type: object
       properties:

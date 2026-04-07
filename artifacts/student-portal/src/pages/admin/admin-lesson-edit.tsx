@@ -275,7 +275,7 @@ export default function AdminLessonEdit() {
 
   React.useEffect(() => {
     if (lesson) {
-      const rd = (lesson as any).releaseDate;
+      const rd = lesson.releaseDate;
       let releaseDateLocal = "";
       if (rd) {
         const d = new Date(rd);
@@ -290,8 +290,8 @@ export default function AdminLessonEdit() {
         summary: lesson.summary,
         duration: lesson.duration,
         unlocked: lesson.unlocked,
-        requireAssignment: (lesson as any).requireAssignment ?? false,
-        aiToolId: (lesson as any).aiToolId ?? "",
+        requireAssignment: lesson.requireAssignment ?? false,
+        aiToolId: lesson.aiToolId ?? "",
         releaseDate: releaseDateLocal,
         vimeoUrl: lesson.vimeoUrl ?? "",
         googleSlidesUrl: lesson.googleSlidesUrl ?? "",
@@ -366,7 +366,7 @@ export default function AdminLessonEdit() {
         vimeoUrl: form.vimeoUrl || null,
         googleSlidesUrl: form.googleSlidesUrl || null,
         gammaUrl: form.gammaUrl || null,
-      } as any,
+      },
     });
   };
 
@@ -977,7 +977,7 @@ export default function AdminLessonEdit() {
 
       <SlideManager
         lessonId={lessonId}
-        slides={(lesson as any).slides || []}
+        slides={lesson.slides || []}
         onUpdate={() => {
           queryClient.invalidateQueries({ queryKey: getGetAdminLessonQueryKey(lessonId) });
         }}

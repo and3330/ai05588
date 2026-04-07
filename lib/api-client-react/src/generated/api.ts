@@ -33,6 +33,7 @@ import type {
   CheckoutRequest,
   CheckoutResponse,
   CheckoutSessionStatus,
+  CompleteLesson200,
   CreateOpenaiConversationBody,
   CreditTransaction,
   CreditsBalance,
@@ -618,6 +619,90 @@ export function useGetLessonBySlug<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Mark a lesson as completed
+ */
+export const getCompleteLessonUrl = (id: number) => {
+  return `/api/lessons/${id}/complete`;
+};
+
+export const completeLesson = async (
+  id: number,
+  options?: RequestInit,
+): Promise<CompleteLesson200> => {
+  return customFetch<CompleteLesson200>(getCompleteLessonUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCompleteLessonMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeLesson>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof completeLesson>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["completeLesson"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof completeLesson>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return completeLesson(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CompleteLessonMutationResult = NonNullable<
+  Awaited<ReturnType<typeof completeLesson>>
+>;
+
+export type CompleteLessonMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Mark a lesson as completed
+ */
+export const useCompleteLesson = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeLesson>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof completeLesson>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getCompleteLessonMutationOptions(options));
+};
 
 /**
  * @summary Get all assignments for the current user

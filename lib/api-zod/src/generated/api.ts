@@ -39,7 +39,7 @@ export const LoginResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
   email: zod.string(),
-  role: zod.enum(["student", "admin"]),
+  role: zod.enum(["student", "sub_admin", "admin"]),
   credits: zod.number(),
 });
 
@@ -57,7 +57,7 @@ export const GetMeResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
   email: zod.string(),
-  role: zod.enum(["student", "admin"]),
+  role: zod.enum(["student", "sub_admin", "admin"]),
   credits: zod.number(),
 });
 
@@ -72,6 +72,9 @@ export const GetLessonsResponseItem = zod.object({
   summary: zod.string(),
   duration: zod.string(),
   unlocked: zod.boolean(),
+  completed: zod.boolean(),
+  submitted: zod.boolean(),
+  releaseDate: zod.string().nullish(),
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
   gammaUrl: zod.string().nullish(),
@@ -93,9 +96,14 @@ export const GetLessonBySlugResponse = zod.object({
   summary: zod.string(),
   duration: zod.string(),
   unlocked: zod.boolean(),
+  completed: zod.boolean(),
+  submitted: zod.boolean(),
+  releaseDate: zod.string().nullish(),
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
   gammaUrl: zod.string().nullish(),
+  requireAssignment: zod.boolean(),
+  aiToolId: zod.string().nullish(),
   contents: zod.array(
     zod.object({
       id: zod.number(),
@@ -106,6 +114,26 @@ export const GetLessonBySlugResponse = zod.object({
       icon: zod.string().nullish(),
     }),
   ),
+  slides: zod.array(
+    zod.object({
+      id: zod.number(),
+      orderIndex: zod.number(),
+      imageUrl: zod.string(),
+      caption: zod.string().nullish(),
+    }),
+  ),
+});
+
+/**
+ * @summary Mark a lesson as completed
+ */
+export const CompleteLessonParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const CompleteLessonResponse = zod.object({
+  message: zod.string(),
+  lessonId: zod.number(),
 });
 
 /**
@@ -359,6 +387,9 @@ export const GetAdminLessonsResponseItem = zod.object({
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
   gammaUrl: zod.string().nullish(),
+  requireAssignment: zod.boolean(),
+  aiToolId: zod.string().nullish(),
+  releaseDate: zod.string().nullish(),
   createdAt: zod.string(),
 });
 export const GetAdminLessonsResponse = zod.array(GetAdminLessonsResponseItem);
@@ -376,6 +407,9 @@ export const CreateAdminLessonBody = zod.object({
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
   gammaUrl: zod.string().nullish(),
+  requireAssignment: zod.boolean().optional(),
+  aiToolId: zod.string().nullish(),
+  releaseDate: zod.string().nullish(),
 });
 
 /**
@@ -396,6 +430,9 @@ export const GetAdminLessonResponse = zod.object({
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
   gammaUrl: zod.string().nullish(),
+  requireAssignment: zod.boolean(),
+  aiToolId: zod.string().nullish(),
+  releaseDate: zod.string().nullish(),
   createdAt: zod.string(),
   contents: zod.array(
     zod.object({
@@ -406,6 +443,16 @@ export const GetAdminLessonResponse = zod.object({
       title: zod.string(),
       body: zod.string(),
       icon: zod.string().nullish(),
+    }),
+  ),
+  slides: zod.array(
+    zod.object({
+      id: zod.number(),
+      lessonId: zod.number(),
+      orderIndex: zod.number(),
+      imageUrl: zod.string(),
+      caption: zod.string().nullish(),
+      createdAt: zod.string(),
     }),
   ),
 });
@@ -427,6 +474,9 @@ export const UpdateAdminLessonBody = zod.object({
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
   gammaUrl: zod.string().nullish(),
+  requireAssignment: zod.boolean().optional(),
+  aiToolId: zod.string().nullish(),
+  releaseDate: zod.string().nullish(),
 });
 
 export const UpdateAdminLessonResponse = zod.object({
@@ -440,6 +490,9 @@ export const UpdateAdminLessonResponse = zod.object({
   vimeoUrl: zod.string().nullish(),
   googleSlidesUrl: zod.string().nullish(),
   gammaUrl: zod.string().nullish(),
+  requireAssignment: zod.boolean(),
+  aiToolId: zod.string().nullish(),
+  releaseDate: zod.string().nullish(),
   createdAt: zod.string(),
 });
 

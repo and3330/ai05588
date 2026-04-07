@@ -14,6 +14,9 @@ export interface LessonSummary {
   summary: string;
   duration: string;
   unlocked: boolean;
+  completed: boolean;
+  submitted: boolean;
+  releaseDate?: string | null;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
   gammaUrl?: string | null;

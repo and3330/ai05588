@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LessonContentItem } from "./lessonContentItem";
+import type { LessonSlide } from "./lessonSlide";
 
 export interface LessonDetail {
   id: number;
@@ -15,8 +16,14 @@ export interface LessonDetail {
   summary: string;
   duration: string;
   unlocked: boolean;
+  completed: boolean;
+  submitted: boolean;
+  releaseDate?: string | null;
   vimeoUrl?: string | null;
   googleSlidesUrl?: string | null;
   gammaUrl?: string | null;
+  requireAssignment: boolean;
+  aiToolId?: string | null;
   contents: LessonContentItem[];
+  slides: LessonSlide[];
 }
