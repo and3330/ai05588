@@ -712,9 +712,12 @@ export default function AdminLessonEdit() {
             type="url"
             value={form.gammaUrl}
             onChange={(e) => setForm({ ...form, gammaUrl: e.target.value })}
-            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+            className={`w-full px-3 py-2 bg-background border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all ${form.gammaUrl && !form.gammaUrl.startsWith("https://gamma.app/") ? "border-red-400" : "border-border"}`}
             placeholder="https://gamma.app/embed/..."
           />
+          {form.gammaUrl && !form.gammaUrl.startsWith("https://gamma.app/") && (
+            <p className="mt-1 text-xs text-red-500">請輸入有效的 Gamma 網址（https://gamma.app/...）</p>
+          )}
           <p className="mt-1.5 text-xs text-muted-foreground">
             貼上 Gamma 簡報的分享連結，系統會自動轉換為嵌入格式。支援 gamma.app/docs/ 或 gamma.app/embed/ 連結。
           </p>
