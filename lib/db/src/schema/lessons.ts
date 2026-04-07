@@ -13,6 +13,7 @@ export const lessonsTable = pgTable("lessons", {
   releaseDate: timestamp("release_date"),
   vimeoUrl: text("vimeo_url"),
   googleSlidesUrl: text("google_slides_url"),
+  gammaUrl: text("gamma_url"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

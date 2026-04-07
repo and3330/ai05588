@@ -74,6 +74,7 @@ router.get("/lessons", async (req, res) => {
         releaseDate: lessonsTable.releaseDate,
         vimeoUrl: lessonsTable.vimeoUrl,
         googleSlidesUrl: lessonsTable.googleSlidesUrl,
+        gammaUrl: lessonsTable.gammaUrl,
       })
       .from(lessonsTable)
       .orderBy(asc(lessonsTable.lessonNumber));
@@ -194,6 +195,7 @@ router.get("/lessons/:slug", async (req, res) => {
       aiToolId: fullLesson.aiToolId,
       vimeoUrl: fullLesson.vimeoUrl,
       googleSlidesUrl: fullLesson.googleSlidesUrl,
+      gammaUrl: fullLesson.gammaUrl,
       contents,
       slides,
     });

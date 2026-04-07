@@ -197,6 +197,29 @@ export default function LessonDetail() {
         </motion.div>
       )}
 
+      {(lesson as any).gammaUrl && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.14 }}
+          className="space-y-3"
+        >
+          <h2 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
+            <Presentation className="w-5 h-5 text-accent" />
+            Gamma 簡報
+          </h2>
+          <div className="rounded-2xl overflow-hidden border border-border/50 shadow-lg shadow-black/[0.03] bg-card">
+            <iframe
+              src={(lesson as any).gammaUrl.includes("/embed/") ? (lesson as any).gammaUrl : (lesson as any).gammaUrl.replace("/docs/", "/embed/")}
+              className="w-full"
+              style={{ aspectRatio: "16/9", minHeight: "500px" }}
+              allowFullScreen
+              title={`${lesson.title} Gamma 簡報`}
+            />
+          </div>
+        </motion.div>
+      )}
+
       <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}

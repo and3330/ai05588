@@ -251,6 +251,7 @@ export default function AdminLessonEdit() {
     releaseDate: "",
     vimeoUrl: "",
     googleSlidesUrl: "",
+    gammaUrl: "",
   });
 
   const [contentForm, setContentForm] = React.useState({
@@ -294,6 +295,7 @@ export default function AdminLessonEdit() {
         releaseDate: releaseDateLocal,
         vimeoUrl: lesson.vimeoUrl ?? "",
         googleSlidesUrl: lesson.googleSlidesUrl ?? "",
+        gammaUrl: (lesson as any).gammaUrl ?? "",
       });
     }
   }, [lesson]);
@@ -363,6 +365,7 @@ export default function AdminLessonEdit() {
         releaseDate: form.releaseDate ? new Date(form.releaseDate).toISOString() : null,
         vimeoUrl: form.vimeoUrl || null,
         googleSlidesUrl: form.googleSlidesUrl || null,
+        gammaUrl: form.gammaUrl || null,
       } as any,
     });
   };
@@ -694,6 +697,33 @@ export default function AdminLessonEdit() {
               <iframe
                 src={form.googleSlidesUrl.includes("/embed") ? form.googleSlidesUrl : `${form.googleSlidesUrl.replace(/\/edit.*$|\/pub.*$|\/$/, "")}/embed?start=false&loop=false&delayms=3000`}
                 className="w-full aspect-[16/9]"
+                allowFullScreen
+              />
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5 flex items-center gap-2">
+            <Presentation className="w-4 h-4" />
+            Gamma 簡報網址
+          </label>
+          <input
+            type="url"
+            value={form.gammaUrl}
+            onChange={(e) => setForm({ ...form, gammaUrl: e.target.value })}
+            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+            placeholder="https://gamma.app/embed/..."
+          />
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            貼上 Gamma 簡報的分享連結，系統會自動轉換為嵌入格式。支援 gamma.app/docs/ 或 gamma.app/embed/ 連結。
+          </p>
+          {form.gammaUrl && (
+            <div className="mt-3 rounded-xl overflow-hidden border border-border/50">
+              <iframe
+                src={form.gammaUrl.includes("/embed/") ? form.gammaUrl : form.gammaUrl.replace("/docs/", "/embed/")}
+                className="w-full aspect-[16/9]"
+                style={{ minHeight: "400px" }}
                 allowFullScreen
               />
             </div>

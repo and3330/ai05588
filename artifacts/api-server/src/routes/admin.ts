@@ -184,7 +184,7 @@ router.get("/admin/lessons/:id", requireAdmin, async (req, res) => {
 
 router.post("/admin/lessons", requireAdmin, async (req, res) => {
   try {
-    const { slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl } = req.body;
+    const { slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl, gammaUrl } = req.body;
 
     if (!slug || !title || !summary || !duration || lessonNumber == null) {
       res.status(400).json({ message: "請填寫所有必填欄位" });
@@ -205,6 +205,7 @@ router.post("/admin/lessons", requireAdmin, async (req, res) => {
         releaseDate: releaseDate ? new Date(releaseDate) : null,
         vimeoUrl: vimeoUrl || null,
         googleSlidesUrl: googleSlidesUrl || null,
+        gammaUrl: gammaUrl || null,
       })
       .returning();
 
@@ -227,7 +228,7 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl } = req.body;
+    const { slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl, gammaUrl } = req.body;
 
     const [updated] = await db
       .update(lessonsTable)
@@ -243,6 +244,7 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
         ...(releaseDate !== undefined && { releaseDate: releaseDate ? new Date(releaseDate) : null }),
         ...(vimeoUrl !== undefined && { vimeoUrl: vimeoUrl || null }),
         ...(googleSlidesUrl !== undefined && { googleSlidesUrl: googleSlidesUrl || null }),
+        ...(gammaUrl !== undefined && { gammaUrl: gammaUrl || null }),
       })
       .where(eq(lessonsTable.id, id))
       .returning();
