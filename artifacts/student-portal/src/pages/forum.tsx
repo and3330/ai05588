@@ -167,13 +167,32 @@ function ReactionButton({
       </div>
 
       {totalReactions > 0 && (
-        <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+        <div className="relative group/reactions inline-flex items-center gap-1.5 text-xs text-muted-foreground cursor-default">
           <span className="flex -space-x-0.5">
-            {topReactions.map(([type]) => (
-              <span key={type} className="text-sm">{getReactionEmoji(type)}</span>
+            {topReactions.map(([type, count]) => (
+              <span key={type} className="text-sm" title={`${REACTIONS.find((r) => r.type === type)?.label || type} ${count}`}>
+                {getReactionEmoji(type)}
+              </span>
             ))}
           </span>
-          <span>{totalReactions}</span>
+          <span className="flex items-center gap-1">
+            {topReactions.map(([type, count]) => (
+              <span key={type} className="inline-flex items-center gap-0.5">
+                <span className="text-[11px]">{getReactionEmoji(type)}</span>
+                <span>{count}</span>
+              </span>
+            ))}
+          </span>
+          <div className="absolute bottom-full left-0 mb-1 hidden group-hover/reactions:block z-50">
+            <div className="bg-gray-800 text-white text-[11px] rounded-lg px-3 py-2 shadow-lg max-w-[200px]">
+              {Object.entries(reactions.users).map(([type, names]) => (
+                <div key={type} className="flex items-start gap-1.5 mb-0.5 last:mb-0">
+                  <span>{getReactionEmoji(type)}</span>
+                  <span className="leading-tight">{(names as string[]).join("、")}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -533,7 +552,10 @@ export default function Forum() {
 
   const handleDeleteReply = async (replyId: number) => {
     if (!confirm("確定要刪除這則留言嗎？")) return;
-    await fetch(`/api/admin/forum/replies/${replyId}`, {
+    const endpoint = user?.role === "admin"
+      ? `/api/admin/forum/replies/${replyId}`
+      : `/api/forum/replies/${replyId}`;
+    await fetch(endpoint, {
       method: "DELETE",
       credentials: "include",
     });

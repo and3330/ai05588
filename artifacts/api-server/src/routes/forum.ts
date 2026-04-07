@@ -318,7 +318,7 @@ router.post("/forum/reactions", async (req: Request, res: Response) => {
       return;
     }
 
-    if (!REACTION_TYPES.includes(reactionType as any)) {
+    if (!(REACTION_TYPES as readonly string[]).includes(reactionType)) {
       res.status(400).json({ message: "無效的反應類型" });
       return;
     }
@@ -369,6 +369,100 @@ router.post("/forum/reactions", async (req: Request, res: Response) => {
     }
   } catch (err) {
     console.error("Forum reaction error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/forum/reactions", async (req: Request, res: Response) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  try {
+    const { targetType, targetId } = req.body as {
+      targetType?: string;
+      targetId?: number;
+    };
+
+    if (!targetType || !targetId) {
+      res.status(400).json({ message: "缺少必要參數" });
+      return;
+    }
+
+    const [existing] = await db
+      .select()
+      .from(forumReactionsTable)
+      .where(
+        and(
+          eq(forumReactionsTable.userId, userId),
+          eq(forumReactionsTable.targetType, targetType),
+          eq(forumReactionsTable.targetId, targetId)
+        )
+      )
+      .limit(1);
+
+    if (existing) {
+      await db.delete(forumReactionsTable).where(eq(forumReactionsTable.id, existing.id));
+      if (targetType === "post") {
+        await db
+          .update(forumPostsTable)
+          .set({ likeCount: sql`GREATEST(${forumPostsTable.likeCount} - 1, 0)` })
+          .where(eq(forumPostsTable.id, targetId));
+      }
+    }
+
+    res.json({ action: "removed" });
+  } catch (err) {
+    console.error("Forum delete reaction error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/forum/replies/:id", async (req: Request, res: Response) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  try {
+    const replyId = parseInt(req.params.id);
+    if (isNaN(replyId)) {
+      res.status(400).json({ message: "無效的 ID" });
+      return;
+    }
+
+    const [reply] = await db
+      .select({ id: forumRepliesTable.id, userId: forumRepliesTable.userId, postId: forumRepliesTable.postId })
+      .from(forumRepliesTable)
+      .where(eq(forumRepliesTable.id, replyId))
+      .limit(1);
+
+    if (!reply) {
+      res.status(404).json({ message: "找不到此留言" });
+      return;
+    }
+
+    if (reply.userId !== userId) {
+      res.status(403).json({ message: "無權限刪除" });
+      return;
+    }
+
+    await db.delete(forumReactionsTable).where(
+      and(eq(forumReactionsTable.targetType, "reply"), eq(forumReactionsTable.targetId, replyId))
+    );
+    await db.delete(forumRepliesTable).where(eq(forumRepliesTable.id, replyId));
+
+    await db
+      .update(forumPostsTable)
+      .set({ replyCount: sql`GREATEST(${forumPostsTable.replyCount} - 1, 0)` })
+      .where(eq(forumPostsTable.id, reply.postId));
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Forum delete own reply error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
