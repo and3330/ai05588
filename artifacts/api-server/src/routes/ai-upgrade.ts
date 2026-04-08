@@ -157,7 +157,34 @@ JSON 格式：
     const text = completion.choices?.[0]?.message?.content || "";
     const cleanJson = text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
 
-    const parsed = JSON.parse(cleanJson);
+    let parsed: any;
+    try {
+      parsed = JSON.parse(cleanJson);
+    } catch {
+      const fixed = cleanJson
+        .replace(/,\s*}/g, "}")
+        .replace(/,\s*]/g, "]")
+        .replace(/(['"])?(\w+)(['"])?\s*:/g, '"$2":')
+        .replace(/:\s*'([^']*)'/g, ': "$1"');
+      try {
+        parsed = JSON.parse(fixed);
+      } catch {
+        console.error("AI upgrade: JSON repair failed, retrying...");
+        const retry = await arkClient.chat.completions.create({
+          model: ARK_CHAT_MODEL,
+          max_tokens: 4096,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: `我的產業/行業/產品是：${industry}` },
+            { role: "assistant", content: text },
+            { role: "user", content: "你的 JSON 格式有誤，請重新輸出正確的純 JSON（不要 markdown 代碼區塊）" },
+          ],
+        });
+        const retryText = retry.choices?.[0]?.message?.content || "";
+        const retryClean = retryText.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+        parsed = JSON.parse(retryClean);
+      }
+    }
 
     if (
       !parsed.industryName ||
