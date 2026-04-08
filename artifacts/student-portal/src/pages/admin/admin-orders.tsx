@@ -25,6 +25,10 @@ interface Order {
   createdAt: string;
   updatedAt: string;
   invoiceSentAt?: string | null;
+  ecpayInvoiceNo?: string | null;
+  ecpayInvoiceDate?: string | null;
+  ecpayInvoicedAt?: string | null;
+  customerIdentifier?: string | null;
   userId: number;
   userName: string | null;
   userEmail: string | null;
@@ -512,6 +516,237 @@ function ColumnToggleDropdown({
   );
 }
 
+function EcpayInvoiceModal({ order, onClose, onIssued }: {
+  order: Order;
+  onClose: () => void;
+  onIssued: (invoiceNo: string, invoiceDate: string) => void;
+}) {
+  const [customerIdentifier, setCustomerIdentifier] = React.useState("");
+  const [customerName, setCustomerName] = React.useState(order.userName || "");
+  const [customerEmail, setCustomerEmail] = React.useState(order.userEmail || "");
+  const [customerPhone, setCustomerPhone] = React.useState(order.userPhone || "");
+  const [customerAddr, setCustomerAddr] = React.useState("");
+  const [carrierType, setCarrierType] = React.useState("");
+  const [carrierNum, setCarrierNum] = React.useState("");
+  const [donation, setDonation] = React.useState(false);
+  const [loveCode, setLoveCode] = React.useState("");
+  const [issuing, setIssuing] = React.useState(false);
+  const [error, setError] = React.useState("");
+
+  const hasIdentifier = customerIdentifier.trim().length === 8;
+  const needPrint = hasIdentifier;
+
+  async function handleIssue() {
+    setError("");
+    if (customerIdentifier.trim() && customerIdentifier.trim().length !== 8) {
+      setError("統一編號必須為 8 碼");
+      return;
+    }
+    if (donation && !loveCode.trim()) {
+      setError("捐贈發票需填寫愛心碼");
+      return;
+    }
+    if (needPrint && !customerName.trim()) {
+      setError("有統編時必須填寫買受人名稱");
+      return;
+    }
+
+    setIssuing(true);
+    try {
+      const res = await fetch("/api/admin/ecpay-invoice/issue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          purchaseId: order.id,
+          customerIdentifier: customerIdentifier.trim() || undefined,
+          customerName: customerName.trim() || undefined,
+          customerAddr: customerAddr.trim() || undefined,
+          customerPhone: customerPhone.trim() || undefined,
+          customerEmail: customerEmail.trim() || undefined,
+          carrierType: carrierType || undefined,
+          carrierNum: carrierNum.trim() || undefined,
+          donation,
+          loveCode: loveCode.trim() || undefined,
+          print: needPrint,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "開立發票失敗");
+        return;
+      }
+      onIssued(data.invoiceNo, data.invoiceDate);
+    } catch {
+      setError("網路錯誤，請稍後再試");
+    } finally {
+      setIssuing(false);
+    }
+  }
+
+  const amountDisplay = isTWD(order.currency)
+    ? `NT$ ${order.amount.toLocaleString()}`
+    : `${getCurrencyLabel(order.currency)} ${order.amount.toLocaleString()} (≈NT$ ${(order.amountTWD || order.amount).toLocaleString()})`;
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b border-border">
+          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+            <Receipt className="w-5 h-5 text-green-600" />
+            開立電子發票
+          </h3>
+          <button onClick={onClose} className="p-1 hover:bg-muted rounded-lg transition-colors">
+            <X className="w-5 h-5 text-muted-foreground" />
+          </button>
+        </div>
+        <div className="p-5 space-y-4">
+          <div className="bg-muted/50 rounded-xl p-3 text-sm space-y-1">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">訂單編號</span>
+              <span className="font-medium text-foreground">{order.orderNumber}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">金額</span>
+              <span className="font-medium text-foreground">{amountDisplay}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">學員</span>
+              <span className="font-medium text-foreground">{order.userName} ({order.userEmail})</span>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1">統一編號（選填）</label>
+            <input
+              type="text"
+              maxLength={8}
+              value={customerIdentifier}
+              onChange={(e) => setCustomerIdentifier(e.target.value.replace(/\D/g, ""))}
+              placeholder="8 碼統一編號（個人免填）"
+              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-background text-foreground"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1">買受人名稱{hasIdentifier && <span className="text-red-500 ml-1">*</span>}</label>
+            <input
+              type="text"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="公司名稱或個人姓名"
+              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-background text-foreground"
+            />
+          </div>
+
+          {hasIdentifier && (
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">地址（列印發票用）</label>
+              <input
+                type="text"
+                value={customerAddr}
+                onChange={(e) => setCustomerAddr(e.target.value)}
+                placeholder="發票寄送地址"
+                className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-background text-foreground"
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">Email</label>
+              <input
+                type="email"
+                value={customerEmail}
+                onChange={(e) => setCustomerEmail(e.target.value)}
+                className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-background text-foreground"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">電話</label>
+              <input
+                type="text"
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+                className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-background text-foreground"
+              />
+            </div>
+          </div>
+
+          {!hasIdentifier && !donation && (
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">載具類型</label>
+              <select
+                value={carrierType}
+                onChange={(e) => { setCarrierType(e.target.value); setCarrierNum(""); }}
+                className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-background text-foreground"
+              >
+                <option value="">不使用載具</option>
+                <option value="3">手機條碼</option>
+                <option value="2">自然人憑證</option>
+                <option value="1">綠界會員載具</option>
+              </select>
+              {(carrierType === "3" || carrierType === "2") && (
+                <input
+                  type="text"
+                  value={carrierNum}
+                  onChange={(e) => setCarrierNum(e.target.value)}
+                  placeholder={carrierType === "3" ? "/ 開頭的手機條碼" : "自然人憑證號碼"}
+                  className="w-full mt-2 px-3 py-2 border border-border rounded-lg text-sm bg-background text-foreground"
+                />
+              )}
+            </div>
+          )}
+
+          {!hasIdentifier && (
+            <div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={donation}
+                  onChange={(e) => { setDonation(e.target.checked); if (!e.target.checked) setLoveCode(""); }}
+                  className="rounded border-border"
+                />
+                <span className="text-sm text-foreground">捐贈發票</span>
+              </label>
+              {donation && (
+                <input
+                  type="text"
+                  value={loveCode}
+                  onChange={(e) => setLoveCode(e.target.value)}
+                  placeholder="愛心碼（3-7 碼）"
+                  className="w-full mt-2 px-3 py-2 border border-border rounded-lg text-sm bg-background text-foreground"
+                />
+              )}
+            </div>
+          )}
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-lg text-sm">{error}</div>
+          )}
+
+          <div className="flex gap-3 pt-2">
+            <button
+              onClick={onClose}
+              className="flex-1 px-4 py-2.5 bg-muted hover:bg-muted/80 text-foreground rounded-xl text-sm font-medium transition-colors"
+            >
+              取消
+            </button>
+            <button
+              onClick={handleIssue}
+              disabled={issuing}
+              className="flex-1 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2"
+            >
+              {issuing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Receipt className="w-4 h-4" />}
+              {issuing ? "開立中..." : "確認開立"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminOrders() {
   const { data: user } = useGetMe();
   const [orders, setOrders] = React.useState<Order[]>([]);
@@ -521,6 +756,7 @@ export default function AdminOrders() {
   const [sourceFilter, setSourceFilter] = React.useState("all");
   const [editOrder, setEditOrder] = React.useState<Order | null>(null);
   const [invoiceOrder, setInvoiceOrder] = React.useState<Order | null>(null);
+  const [ecpayInvoiceOrder, setEcpayInvoiceOrder] = React.useState<Order | null>(null);
   const [resendingId, setResendingId] = React.useState<number | null>(null);
   const [resendMsg, setResendMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
@@ -1147,6 +1383,28 @@ export default function AdminOrders() {
                                 </>
                               )}
                             </button>
+                            {order.source === "purchase" && (
+                              <button
+                                onClick={() => setEcpayInvoiceOrder(order)}
+                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                                  order.ecpayInvoiceNo
+                                    ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
+                                    : "bg-orange-50 hover:bg-orange-100 text-orange-700"
+                                }`}
+                              >
+                                {order.ecpayInvoiceNo ? (
+                                  <>
+                                    <Check className="w-3 h-3" />
+                                    {order.ecpayInvoiceNo}
+                                  </>
+                                ) : (
+                                  <>
+                                    <Receipt className="w-3 h-3" />
+                                    開發票
+                                  </>
+                                )}
+                              </button>
+                            )}
                             {resendMsg && resendMsg.id === order.id && (
                               <span className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
                                 {resendMsg.text}
@@ -1232,6 +1490,23 @@ export default function AdminOrders() {
               )
             );
             setInvoiceOrder((prev) => prev ? { ...prev, invoiceSentAt: sentAt } : prev);
+          }}
+        />
+      )}
+
+      {ecpayInvoiceOrder && (
+        <EcpayInvoiceModal
+          order={ecpayInvoiceOrder}
+          onClose={() => setEcpayInvoiceOrder(null)}
+          onIssued={(invoiceNo, invoiceDate) => {
+            setOrders((prev) =>
+              prev.map((o) =>
+                o.id === ecpayInvoiceOrder.id && o.source === ecpayInvoiceOrder.source
+                  ? { ...o, ecpayInvoiceNo: invoiceNo, ecpayInvoiceDate: invoiceDate, ecpayInvoicedAt: new Date().toISOString() }
+                  : o
+              )
+            );
+            setEcpayInvoiceOrder(null);
           }}
         />
       )}

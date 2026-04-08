@@ -22,6 +22,11 @@ export const purchasesTable = pgTable("purchases", {
   status: text("status", { enum: ["pending", "completed", "failed", "refunded"] })
     .notNull()
     .default("pending"),
+  ecpayInvoiceNo: text("ecpay_invoice_no"),
+  ecpayInvoiceDate: text("ecpay_invoice_date"),
+  ecpayInvoiceRandomNumber: text("ecpay_invoice_random_number"),
+  ecpayInvoicedAt: timestamp("ecpay_invoiced_at"),
+  customerIdentifier: text("customer_identifier"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   invoiceSentAt: timestamp("invoice_sent_at"),

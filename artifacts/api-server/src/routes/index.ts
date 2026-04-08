@@ -21,6 +21,7 @@ import newsletterRouter from "./newsletter";
 import aiUpgradeRouter from "./ai-upgrade";
 import forumRouter from "./forum";
 import pay4uRouter from "./pay4u";
+import ecpayInvoiceRouter from "./ecpay-invoice";
 
 const router: IRouter = Router();
 
@@ -46,5 +47,6 @@ router.use(newsletterRouter);
 router.use(aiUpgradeRouter);
 router.use(forumRouter);
 router.use(pay4uRouter);
+router.use(ecpayInvoiceRouter);
 
 export default router;

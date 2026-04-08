@@ -1,0 +1,274 @@
+import { Router, type IRouter } from "express";
+import { db } from "@workspace/db";
+import { purchasesTable, usersTable } from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
+import crypto from "crypto";
+
+const router: IRouter = Router();
+
+function getEcpayConfig() {
+  const merchantId = process.env.ECPAY_MERCHANT_ID || "";
+  const hashKey = process.env.ECPAY_INVOICE_HASH_KEY || "";
+  const hashIv = process.env.ECPAY_INVOICE_HASH_IV || "";
+  const configured = !!(merchantId && hashKey && hashIv);
+  return { merchantId, hashKey, hashIv, configured };
+}
+
+const ECPAY_INVOICE_URL = process.env.NODE_ENV === "production"
+  ? "https://einvoice.ecpay.com.tw/B2CInvoice/Issue"
+  : "https://einvoice-stage.ecpay.com.tw/B2CInvoice/Issue";
+
+function ecpayAesEncrypt(data: Record<string, unknown>, hashKey: string, hashIv: string): string {
+  const jsonStr = JSON.stringify(data);
+  const urlEncoded = encodeURIComponent(jsonStr);
+  const cipher = crypto.createCipheriv(
+    "aes-128-cbc",
+    Buffer.from(hashKey, "utf8"),
+    Buffer.from(hashIv, "utf8")
+  );
+  let encrypted = cipher.update(urlEncoded, "utf8", "hex");
+  encrypted += cipher.final("hex");
+  return encrypted;
+}
+
+function ecpayAesDecrypt(hexStr: string, hashKey: string, hashIv: string): Record<string, unknown> {
+  const decipher = crypto.createDecipheriv(
+    "aes-128-cbc",
+    Buffer.from(hashKey, "utf8"),
+    Buffer.from(hashIv, "utf8")
+  );
+  let decrypted = decipher.update(hexStr, "hex", "utf8");
+  decrypted += decipher.final("utf8");
+  const urlDecoded = decodeURIComponent(decrypted);
+  return JSON.parse(urlDecoded) as Record<string, unknown>;
+}
+
+router.get("/admin/ecpay-invoice/status", (_req, res) => {
+  res.json({ available: getEcpayConfig().configured });
+});
+
+router.post("/admin/ecpay-invoice/issue", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  const [user] = await db
+    .select({ role: usersTable.role })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  if (!user || user.role !== "admin") {
+    res.status(403).json({ message: "無權限" });
+    return;
+  }
+
+  const { merchantId, hashKey, hashIv, configured } = getEcpayConfig();
+  if (!configured) {
+    res.status(503).json({ message: "綠界發票功能未設定" });
+    return;
+  }
+
+  const {
+    purchaseId,
+    customerIdentifier,
+    customerName,
+    customerAddr,
+    customerPhone,
+    customerEmail,
+    carrierType,
+    carrierNum,
+    loveCode,
+    donation,
+    print: printInvoice,
+  } = req.body as {
+    purchaseId: number;
+    customerIdentifier?: string;
+    customerName?: string;
+    customerAddr?: string;
+    customerPhone?: string;
+    customerEmail?: string;
+    carrierType?: string;
+    carrierNum?: string;
+    loveCode?: string;
+    donation?: boolean;
+    print?: boolean;
+  };
+
+  if (!purchaseId) {
+    res.status(400).json({ message: "缺少訂單編號" });
+    return;
+  }
+
+  const [purchase] = await db
+    .select()
+    .from(purchasesTable)
+    .where(eq(purchasesTable.id, purchaseId))
+    .limit(1);
+
+  if (!purchase) {
+    res.status(404).json({ message: "找不到此訂單" });
+    return;
+  }
+
+  if (purchase.ecpayInvoiceNo) {
+    res.status(400).json({ message: `此訂單已開過發票: ${purchase.ecpayInvoiceNo}` });
+    return;
+  }
+
+  if (purchase.status !== "completed" && purchase.status !== "paid") {
+    res.status(400).json({ message: "訂單尚未付款完成，無法開立發票" });
+    return;
+  }
+
+  const [purchaseUser] = await db
+    .select({ email: usersTable.email, name: usersTable.name, phone: usersTable.phone })
+    .from(usersTable)
+    .where(eq(usersTable.id, purchase.userId))
+    .limit(1);
+
+  const amountInTWD = Math.round(purchase.amount / 100);
+  if (amountInTWD <= 0) {
+    res.status(400).json({ message: "發票金額必須大於 0" });
+    return;
+  }
+
+  const relateNumber = `INV${purchase.id}-${Date.now().toString(36).toUpperCase()}`;
+  const isDonation = donation ? "1" : "0";
+  const shouldPrint = printInvoice || !!customerIdentifier ? "1" : "0";
+  const hasIdentifier = !!customerIdentifier?.trim();
+
+  const invoiceData: Record<string, unknown> = {
+    MerchantID: merchantId,
+    RelateNumber: relateNumber,
+    CustomerID: "",
+    CustomerIdentifier: hasIdentifier ? customerIdentifier!.trim() : "",
+    CustomerName: customerName?.trim() || purchaseUser?.name || "",
+    CustomerAddr: customerAddr?.trim() || "",
+    CustomerPhone: customerPhone?.trim() || purchaseUser?.phone || "",
+    CustomerEmail: customerEmail?.trim() || purchaseUser?.email || "",
+    Print: shouldPrint,
+    Donation: isDonation,
+    TaxType: "1",
+    SalesAmount: amountInTWD,
+    InvType: "07",
+    Vat: "1",
+    ItemName: purchase.productName || "AI一人公司課程",
+    ItemCount: "1",
+    ItemWord: "式",
+    ItemPrice: String(amountInTWD),
+    ItemAmount: String(amountInTWD),
+  };
+
+  if (isDonation === "1" && loveCode?.trim()) {
+    invoiceData.LoveCode = loveCode.trim();
+  }
+
+  if (isDonation === "0" && !hasIdentifier) {
+    if (carrierType === "3" && carrierNum?.trim()) {
+      invoiceData.CarrierType = "3";
+      invoiceData.CarrierNum = carrierNum.trim();
+    } else if (carrierType === "2" && carrierNum?.trim()) {
+      invoiceData.CarrierType = "2";
+      invoiceData.CarrierNum = carrierNum.trim();
+    } else if (carrierType === "1") {
+      invoiceData.CarrierType = "1";
+      invoiceData.CarrierNum = "";
+    } else {
+      invoiceData.CarrierType = "";
+      invoiceData.CarrierNum = "";
+    }
+  } else {
+    invoiceData.CarrierType = "";
+    invoiceData.CarrierNum = "";
+  }
+
+  if (hasIdentifier) {
+    invoiceData.Print = "1";
+    invoiceData.Donation = "0";
+    invoiceData.CarrierType = "";
+    invoiceData.CarrierNum = "";
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+
+  const requestBody = {
+    MerchantID: merchantId,
+    RqHeader: {
+      Timestamp: timestamp,
+    },
+    Data: ecpayAesEncrypt(invoiceData, hashKey, hashIv),
+  };
+
+  try {
+    console.log(`ECPay invoice issue request for purchase ${purchaseId}, relateNumber: ${relateNumber}`);
+
+    const response = await fetch(ECPAY_INVOICE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(requestBody),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      console.error(`ECPay invoice API HTTP error: ${response.status}`, text);
+      res.status(500).json({ message: `綠界 API 回應錯誤 (HTTP ${response.status})` });
+      return;
+    }
+
+    const result = await response.json() as {
+      TransCode: number;
+      TransMsg: string;
+      Data: string;
+    };
+
+    if (result.TransCode !== 1) {
+      console.error("ECPay invoice TransCode error:", result);
+      res.status(400).json({ message: `綠界傳輸失敗: ${result.TransMsg}` });
+      return;
+    }
+
+    const decryptedData = ecpayAesDecrypt(result.Data, hashKey, hashIv) as {
+      RtnCode: number;
+      RtnMsg: string;
+      InvoiceNo: string;
+      InvoiceDate: string;
+      RandomNumber: string;
+    };
+
+    if (decryptedData.RtnCode !== 1) {
+      console.error("ECPay invoice RtnCode error:", decryptedData);
+      res.status(400).json({ message: `開立發票失敗: ${decryptedData.RtnMsg}` });
+      return;
+    }
+
+    const now = new Date();
+    await db
+      .update(purchasesTable)
+      .set({
+        ecpayInvoiceNo: decryptedData.InvoiceNo,
+        ecpayInvoiceDate: decryptedData.InvoiceDate,
+        ecpayInvoiceRandomNumber: decryptedData.RandomNumber,
+        ecpayInvoicedAt: now,
+        customerIdentifier: hasIdentifier ? customerIdentifier!.trim() : null,
+        updatedAt: now,
+      })
+      .where(eq(purchasesTable.id, purchaseId));
+
+    console.log(`ECPay invoice issued: ${decryptedData.InvoiceNo} for purchase ${purchaseId}`);
+
+    res.json({
+      success: true,
+      invoiceNo: decryptedData.InvoiceNo,
+      invoiceDate: decryptedData.InvoiceDate,
+      randomNumber: decryptedData.RandomNumber,
+    });
+  } catch (err) {
+    console.error("ECPay invoice issue error:", err);
+    res.status(500).json({ message: "開立發票時發生錯誤" });
+  }
+});
+
+export default router;
