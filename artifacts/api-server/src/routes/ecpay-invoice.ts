@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { purchasesTable, usersTable } from "@workspace/db/schema";
+import { purchasesTable, usersTable, invoicesTable } from "@workspace/db/schema";
 import { eq, and, isNull, sql } from "drizzle-orm";
 import crypto from "crypto";
 
@@ -281,17 +281,33 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     }
 
     const now = new Date();
-    await db
-      .update(purchasesTable)
-      .set({
-        ecpayInvoiceNo: decryptedData.InvoiceNo,
-        ecpayInvoiceDate: decryptedData.InvoiceDate,
-        ecpayInvoiceRandomNumber: decryptedData.RandomNumber,
-        ecpayInvoicedAt: now,
-        customerIdentifier: hasIdentifier ? customerIdentifier!.trim() : null,
-        updatedAt: now,
-      })
-      .where(eq(purchasesTable.id, purchaseId));
+    await db.transaction(async (tx) => {
+      await tx
+        .update(purchasesTable)
+        .set({
+          ecpayInvoiceNo: decryptedData.InvoiceNo,
+          ecpayInvoiceDate: decryptedData.InvoiceDate,
+          ecpayInvoiceRandomNumber: decryptedData.RandomNumber,
+          ecpayInvoicedAt: now,
+          customerIdentifier: hasIdentifier ? customerIdentifier!.trim() : null,
+          updatedAt: now,
+        })
+        .where(eq(purchasesTable.id, purchaseId));
+
+      await tx.insert(invoicesTable).values({
+        invoiceNo: decryptedData.InvoiceNo,
+        invoiceDate: decryptedData.InvoiceDate,
+        randomNumber: decryptedData.RandomNumber,
+        buyerName: (customerName?.trim() || purchaseUser?.name || ""),
+        buyerEmail: (customerEmail?.trim() || purchaseUser?.email || ""),
+        buyerIdentifier: hasIdentifier ? customerIdentifier!.trim() : null,
+        itemName: "一人公司課程",
+        amount: amountInTWD,
+        currency: "TWD",
+        source: "ecpay",
+        purchaseId: purchaseId,
+      });
+    });
 
     console.log(`ECPay invoice issued: ${decryptedData.InvoiceNo} for purchase ${purchaseId}`);
 

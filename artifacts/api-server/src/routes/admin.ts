@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable } from "@workspace/db/schema";
 import OpenAI from "openai";
 import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -4068,6 +4068,114 @@ router.get("/admin/knowledge-base/stats", requireAdminOrSubAdmin, async (_req, r
     });
   } catch (err) {
     console.error("Knowledge base stats error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/invoices", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) { res.status(401).json({ message: "未登入" }); return; }
+  const [user] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user || (user.role !== "admin" && user.role !== "sub_admin")) { res.status(403).json({ message: "無權限" }); return; }
+
+  try {
+    const rows = await db
+      .select()
+      .from(invoicesTable)
+      .orderBy(desc(invoicesTable.createdAt));
+
+    res.json({ invoices: rows });
+  } catch (err) {
+    console.error("Invoice list error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/invoices", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) { res.status(401).json({ message: "未登入" }); return; }
+  const [user] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user || user.role !== "admin") { res.status(403).json({ message: "無權限" }); return; }
+
+  try {
+    const { invoiceNo, invoiceDate, buyerName, buyerEmail, buyerIdentifier, itemName, amount, currency, note } = req.body;
+    if (!invoiceNo || !itemName || !amount) {
+      res.status(400).json({ message: "發票號碼、商品名稱、金額為必填" });
+      return;
+    }
+
+    const [row] = await db.insert(invoicesTable).values({
+      invoiceNo,
+      invoiceDate: invoiceDate || null,
+      buyerName: buyerName || null,
+      buyerEmail: buyerEmail || null,
+      buyerIdentifier: buyerIdentifier || null,
+      itemName,
+      amount: Number(amount),
+      currency: currency || "TWD",
+      source: "manual",
+      note: note || null,
+    }).returning();
+
+    res.json({ success: true, invoice: row });
+  } catch (err) {
+    console.error("Invoice create error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/invoices/import", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) { res.status(401).json({ message: "未登入" }); return; }
+  const [user] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user || user.role !== "admin") { res.status(403).json({ message: "無權限" }); return; }
+
+  try {
+    const { invoices } = req.body;
+    if (!Array.isArray(invoices) || invoices.length === 0) {
+      res.status(400).json({ message: "請提供發票資料陣列" });
+      return;
+    }
+
+    const values = invoices.map((inv: Record<string, unknown>) => ({
+      invoiceNo: String(inv.invoiceNo || inv["發票號碼"] || ""),
+      invoiceDate: String(inv.invoiceDate || inv["發票日期"] || "") || null,
+      buyerName: String(inv.buyerName || inv["買受人"] || "") || null,
+      buyerEmail: String(inv.buyerEmail || inv["Email"] || inv["email"] || "") || null,
+      buyerIdentifier: String(inv.buyerIdentifier || inv["統編"] || "") || null,
+      itemName: String(inv.itemName || inv["品名"] || inv["商品名稱"] || "一人公司課程"),
+      amount: Number(inv.amount || inv["金額"] || 0),
+      currency: String(inv.currency || inv["幣別"] || "TWD"),
+      source: "manual" as const,
+      note: String(inv.note || inv["備註"] || "") || null,
+    })).filter((v: { invoiceNo: string; amount: number }) => v.invoiceNo && v.amount > 0);
+
+    if (values.length === 0) {
+      res.status(400).json({ message: "沒有有效的發票資料" });
+      return;
+    }
+
+    await db.insert(invoicesTable).values(values);
+
+    res.json({ success: true, imported: values.length });
+  } catch (err) {
+    console.error("Invoice import error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/admin/invoices/:id", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) { res.status(401).json({ message: "未登入" }); return; }
+  const [user] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user || user.role !== "admin") { res.status(403).json({ message: "無權限" }); return; }
+
+  try {
+    const invoiceId = Number(req.params.id);
+    await db.delete(invoicesTable).where(eq(invoicesTable.id, invoiceId));
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Invoice delete error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

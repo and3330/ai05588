@@ -18,6 +18,7 @@ import AdminSharedTools from "./pages/admin/admin-shared-tools";
 import AdminUsers from "./pages/admin/admin-users";
 import AdminProgress from "./pages/admin/admin-progress";
 import AdminFinance from "./pages/admin/admin-finance";
+import AdminInvoices from "./pages/admin/admin-invoices";
 import AdminConsultations from "./pages/admin/admin-consultations";
 import ConsultationPage from "./pages/consultation";
 import SoftwareRecommendations from "./pages/software-recommendations";
@@ -192,6 +193,9 @@ function Router() {
       </Route>
       <Route path="/admin/finance">
         <ProtectedRoute component={AdminFinance} />
+      </Route>
+      <Route path="/admin/invoices">
+        <ProtectedRoute component={AdminInvoices} />
       </Route>
       <Route path="/admin/consultations">
         <ProtectedRoute component={AdminConsultations} />
