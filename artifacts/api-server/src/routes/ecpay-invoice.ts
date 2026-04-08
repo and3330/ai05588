@@ -14,9 +14,7 @@ function getEcpayConfig() {
   return { merchantId, hashKey, hashIv, configured };
 }
 
-const ECPAY_INVOICE_URL = process.env.NODE_ENV === "production"
-  ? "https://einvoice.ecpay.com.tw/B2CInvoice/Issue"
-  : "https://einvoice-stage.ecpay.com.tw/B2CInvoice/Issue";
+const ECPAY_INVOICE_URL = "https://einvoice.ecpay.com.tw/B2CInvoice/Issue";
 
 function ecpayAesEncrypt(data: Record<string, unknown>, hashKey: string, hashIv: string): string {
   const jsonStr = JSON.stringify(data);
