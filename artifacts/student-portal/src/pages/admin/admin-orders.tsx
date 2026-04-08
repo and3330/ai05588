@@ -757,6 +757,7 @@ export default function AdminOrders() {
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [sourceFilter, setSourceFilter] = React.useState("all");
+  const [invoiceFilter, setInvoiceFilter] = React.useState("all");
   const [editOrder, setEditOrder] = React.useState<Order | null>(null);
   const [invoiceOrder, setInvoiceOrder] = React.useState<Order | null>(null);
   const [ecpayInvoiceOrder, setEcpayInvoiceOrder] = React.useState<Order | null>(null);
@@ -833,7 +834,8 @@ export default function AdminOrders() {
       o.productName.toLowerCase().includes(search.toLowerCase());
     const matchStatus = statusFilter === "all" || o.status === statusFilter;
     const matchSource = sourceFilter === "all" || o.source === sourceFilter;
-    return matchSearch && matchStatus && matchSource;
+    const matchInvoice = invoiceFilter === "all" || (invoiceFilter === "yes" ? o.invoiceRequired : !o.invoiceRequired);
+    return matchSearch && matchStatus && matchSource && matchInvoice;
   });
 
   const purchaseOrders = filteredOrders.filter((o) => o.source === "purchase");
@@ -1128,6 +1130,15 @@ export default function AdminOrders() {
             <option value="paid">已付款</option>
             <option value="failed">失敗</option>
             <option value="refunded">已退款</option>
+          </select>
+          <select
+            value={invoiceFilter}
+            onChange={(e) => setInvoiceFilter(e.target.value)}
+            className="px-3 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            <option value="all">全部發票</option>
+            <option value="yes">要開發票</option>
+            <option value="no">不開發票</option>
           </select>
           <ColumnToggleDropdown
             visibleColumns={visibleColumns}
