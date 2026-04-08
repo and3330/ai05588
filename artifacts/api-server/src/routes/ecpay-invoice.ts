@@ -18,27 +18,19 @@ const ECPAY_INVOICE_URL = "https://einvoice.ecpay.com.tw/B2CInvoice/Issue";
 
 function ecpayAesEncrypt(data: Record<string, unknown>, hashKey: string, hashIv: string): string {
   const jsonStr = JSON.stringify(data);
-  const urlEncoded = encodeURIComponent(jsonStr);
-  const cipher = crypto.createCipheriv(
-    "aes-128-cbc",
-    Buffer.from(hashKey, "utf8"),
-    Buffer.from(hashIv, "utf8")
-  );
-  let encrypted = cipher.update(urlEncoded, "utf8", "hex");
-  encrypted += cipher.final("hex");
-  return encrypted;
+  const keyBuf = Buffer.from(hashKey.slice(0, 16), "utf8");
+  const ivBuf = Buffer.from(hashIv.slice(0, 16), "utf8");
+  const cipher = crypto.createCipheriv("aes-128-cbc", keyBuf, ivBuf);
+  const encrypted = Buffer.concat([cipher.update(jsonStr, "utf8"), cipher.final()]);
+  return encrypted.toString("base64");
 }
 
-function ecpayAesDecrypt(hexStr: string, hashKey: string, hashIv: string): Record<string, unknown> {
-  const decipher = crypto.createDecipheriv(
-    "aes-128-cbc",
-    Buffer.from(hashKey, "utf8"),
-    Buffer.from(hashIv, "utf8")
-  );
-  let decrypted = decipher.update(hexStr, "hex", "utf8");
-  decrypted += decipher.final("utf8");
-  const urlDecoded = decodeURIComponent(decrypted);
-  return JSON.parse(urlDecoded) as Record<string, unknown>;
+function ecpayAesDecrypt(encryptedBase64: string, hashKey: string, hashIv: string): Record<string, unknown> {
+  const keyBuf = Buffer.from(hashKey.slice(0, 16), "utf8");
+  const ivBuf = Buffer.from(hashIv.slice(0, 16), "utf8");
+  const decipher = crypto.createDecipheriv("aes-128-cbc", keyBuf, ivBuf);
+  const decrypted = Buffer.concat([decipher.update(Buffer.from(encryptedBase64, "base64")), decipher.final()]);
+  return JSON.parse(decrypted.toString("utf8")) as Record<string, unknown>;
 }
 
 router.get("/admin/ecpay-invoice/status", async (req, res) => {
