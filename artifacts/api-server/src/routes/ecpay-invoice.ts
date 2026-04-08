@@ -30,7 +30,9 @@ function ecpayAesDecrypt(encryptedBase64: string, hashKey: string, hashIv: strin
   const ivBuf = Buffer.from(hashIv.slice(0, 16), "utf8");
   const decipher = crypto.createDecipheriv("aes-128-cbc", keyBuf, ivBuf);
   const decrypted = Buffer.concat([decipher.update(Buffer.from(encryptedBase64, "base64")), decipher.final()]);
-  return JSON.parse(decrypted.toString("utf8")) as Record<string, unknown>;
+  const raw = decrypted.toString("utf8");
+  const jsonStr = raw.startsWith("%") || raw.includes("%7b") ? decodeURIComponent(raw) : raw;
+  return JSON.parse(jsonStr) as Record<string, unknown>;
 }
 
 router.get("/admin/ecpay-invoice/status", async (req, res) => {
