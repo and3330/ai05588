@@ -306,6 +306,35 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - Checkout page shows "無卡分期（3期零利率）" button in payment method modal
 - Clicking redirects to PAY4U application page where customer completes installment application
 
+## ECPay 綠界電子發票 (E-Invoice)
+
+- **Provider**: 綠界科技 ECPay B2C 電子發票
+- **Environment Variables**: `ECPAY_MERCHANT_ID` (特店編號), `ECPAY_INVOICE_HASH_KEY` (AES HashKey 16 bytes), `ECPAY_INVOICE_HASH_IV` (AES HashIV 16 bytes)
+- **Encryption**: AES-128-CBC (URL-encode JSON → encrypt → hex output)
+- **Endpoints**: Production `https://einvoice.ecpay.com.tw/B2CInvoice/Issue`; Stage `https://einvoice-stage.ecpay.com.tw/B2CInvoice/Issue`
+- **Test credentials**: MerchantID `2000132`, HashKey `ejCk326UnaZWKisg`, HashIV `q9jcZX8Ib9LM8wYk`
+
+### API Routes
+- `GET /api/admin/ecpay-invoice/status` — check if ECPay invoice is configured
+- `POST /api/admin/ecpay-invoice/issue` — admin-only, issue invoice for a purchase (supports 統編, 載具, 捐贈)
+
+### DB Columns (purchases table)
+- `ecpay_invoice_no` — 發票號碼 (e.g. AB12345678)
+- `ecpay_invoice_date` — 發票日期
+- `ecpay_invoice_random_number` — 防偽隨機碼
+- `ecpay_invoiced_at` — 開立時間
+- `customer_identifier` — 統一編號
+
+### Key Files
+- `artifacts/api-server/src/routes/ecpay-invoice.ts` — ECPay invoice API route
+- `lib/db/drizzle/0011_ecpay_invoice_columns.sql` — Migration
+
+### Frontend
+- Admin orders page shows "開發票" button per completed purchase order
+- Opens modal with fields: 統編 (optional), 買受人名稱, 載具類型/號碼, 捐贈碼
+- After successful issuance, button shows the invoice number in green
+- Manual-only — invoices are never auto-issued
+
 ## AI Integration
 
 - **Provider**: Replit AI Integrations (OpenAI proxy) — no API key required, billed to Replit credits

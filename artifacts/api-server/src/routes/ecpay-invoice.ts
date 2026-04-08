@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { purchasesTable, usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import crypto from "crypto";
 
 const router: IRouter = Router();
@@ -43,7 +43,21 @@ function ecpayAesDecrypt(hexStr: string, hashKey: string, hashIv: string): Recor
   return JSON.parse(urlDecoded) as Record<string, unknown>;
 }
 
-router.get("/admin/ecpay-invoice/status", (_req, res) => {
+router.get("/admin/ecpay-invoice/status", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  const [user] = await db
+    .select({ role: usersTable.role })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  if (!user || user.role !== "admin") {
+    res.status(403).json({ message: "無權限" });
+    return;
+  }
   res.json({ available: getEcpayConfig().configured });
 });
 
@@ -120,6 +134,23 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
 
   if (purchase.status !== "completed" && purchase.status !== "paid") {
     res.status(400).json({ message: "訂單尚未付款完成，無法開立發票" });
+    return;
+  }
+
+  const claimToken = `ISSUING-${Date.now()}`;
+  const [claimed] = await db
+    .update(purchasesTable)
+    .set({ ecpayInvoiceNo: claimToken, updatedAt: new Date() })
+    .where(and(eq(purchasesTable.id, purchaseId), isNull(purchasesTable.ecpayInvoiceNo)))
+    .returning({ id: purchasesTable.id });
+
+  if (!claimed) {
+    const [refreshed] = await db
+      .select({ ecpayInvoiceNo: purchasesTable.ecpayInvoiceNo })
+      .from(purchasesTable)
+      .where(eq(purchasesTable.id, purchaseId))
+      .limit(1);
+    res.status(400).json({ message: `此訂單已開過發票: ${refreshed?.ecpayInvoiceNo || "unknown"}` });
     return;
   }
 
@@ -202,6 +233,13 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     Data: ecpayAesEncrypt(invoiceData, hashKey, hashIv),
   };
 
+  async function rollbackClaim() {
+    await db
+      .update(purchasesTable)
+      .set({ ecpayInvoiceNo: null, updatedAt: new Date() })
+      .where(and(eq(purchasesTable.id, purchaseId), eq(purchasesTable.ecpayInvoiceNo, claimToken)));
+  }
+
   try {
     console.log(`ECPay invoice issue request for purchase ${purchaseId}, relateNumber: ${relateNumber}`);
 
@@ -214,6 +252,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     if (!response.ok) {
       const text = await response.text();
       console.error(`ECPay invoice API HTTP error: ${response.status}`, text);
+      await rollbackClaim();
       res.status(500).json({ message: `綠界 API 回應錯誤 (HTTP ${response.status})` });
       return;
     }
@@ -226,6 +265,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
 
     if (result.TransCode !== 1) {
       console.error("ECPay invoice TransCode error:", result);
+      await rollbackClaim();
       res.status(400).json({ message: `綠界傳輸失敗: ${result.TransMsg}` });
       return;
     }
@@ -240,6 +280,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
 
     if (decryptedData.RtnCode !== 1) {
       console.error("ECPay invoice RtnCode error:", decryptedData);
+      await rollbackClaim();
       res.status(400).json({ message: `開立發票失敗: ${decryptedData.RtnMsg}` });
       return;
     }
@@ -267,6 +308,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     });
   } catch (err) {
     console.error("ECPay invoice issue error:", err);
+    await rollbackClaim().catch((e) => console.error("Rollback claim failed:", e));
     res.status(500).json({ message: "開立發票時發生錯誤" });
   }
 });
