@@ -163,22 +163,25 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
   const shouldPrint = printInvoice || !!customerIdentifier ? "1" : "0";
   const hasIdentifier = !!customerIdentifier?.trim();
 
+  const customerAddrVal = customerAddr?.trim() || "";
+  const finalPrint = (shouldPrint === "1" && !customerAddrVal) ? "0" : shouldPrint;
+
   const invoiceData: Record<string, unknown> = {
     MerchantID: merchantId,
     RelateNumber: relateNumber,
     CustomerID: "",
     CustomerIdentifier: hasIdentifier ? customerIdentifier!.trim() : "",
     CustomerName: customerName?.trim() || purchaseUser?.name || "",
-    CustomerAddr: customerAddr?.trim() || "",
+    CustomerAddr: customerAddrVal,
     CustomerPhone: customerPhone?.trim() || purchaseUser?.phone || "",
     CustomerEmail: customerEmail?.trim() || purchaseUser?.email || "",
-    Print: shouldPrint,
+    Print: finalPrint,
     Donation: isDonation,
     TaxType: "1",
     SalesAmount: amountInTWD,
     InvType: "07",
     Vat: "1",
-    ItemName: purchase.productName || "AI一人公司課程",
+    ItemName: "一人公司課程",
     ItemCount: "1",
     ItemWord: "式",
     ItemPrice: String(amountInTWD),
@@ -209,7 +212,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
   }
 
   if (hasIdentifier) {
-    invoiceData.Print = "1";
+    invoiceData.Print = customerAddrVal ? "1" : "0";
     invoiceData.Donation = "0";
     invoiceData.CarrierType = "";
     invoiceData.CarrierNum = "";
