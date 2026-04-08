@@ -10,9 +10,7 @@ const router: IRouter = Router();
 
 const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
 
-const PAY4U_BASE_URL = process.env.NODE_ENV === "production"
-  ? "https://md.pay4u.com.tw/customerApi/api"
-  : "https://mdtest.pay4u.com.tw/customerApi/api";
+const PAY4U_BASE_URL = "https://md.pay4u.com.tw/customerApi/api";
 
 function getPay4uConfig() {
   const token = process.env.PAY4U_ACCESS_TOKEN;
