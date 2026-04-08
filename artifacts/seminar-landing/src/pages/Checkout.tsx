@@ -762,7 +762,7 @@ export default function Checkout() {
                     <CreditCard className="w-6 h-6 text-white" />
                   </div>
                   <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-primary transition-colors">信用卡付款</p>
+                    <p className="font-bold text-foreground group-hover:text-primary transition-colors">Stripe 信用卡一次付清</p>
                     <p className="text-xs text-muted-foreground">安全加密線上刷卡，即時開通</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
@@ -777,7 +777,7 @@ export default function Checkout() {
                       <Globe className="w-6 h-6 text-white" />
                     </div>
                     <div className="text-left">
-                      <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">國際信用卡刷卡</p>
+                      <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">國際信用卡付款</p>
                       <p className="text-xs text-muted-foreground">支援多幣種、國際信用卡 / 銀聯卡</p>
                     </div>
                     <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-blue-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
@@ -792,11 +792,27 @@ export default function Checkout() {
                     <Banknote className="w-6 h-6 text-white" />
                   </div>
                   <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">無卡分期（3期零利率）</p>
-                    <p className="text-xs text-muted-foreground">免信用卡，輕鬆分 3 期付款</p>
+                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">無卡分期（三期付款）</p>
+                    <p className="text-xs text-muted-foreground">免信用卡，輕鬆分 3 期零利率</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
+
+                <a
+                  href="https://lin.ee/xTi1XBz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-purple-500/30 hover:border-purple-500 bg-purple-500/5 hover:bg-purple-500/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center shrink-0">
+                    <CreditCard className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-purple-600 transition-colors">信用卡分期及其他付款</p>
+                    <p className="text-xs text-muted-foreground">臺灣限定，LINE 聯繫客服安排</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-purple-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </a>
 
                 <button
                   onClick={() => { setShowPaymentModal(false); setShowWechatAlipayModal(true); }}

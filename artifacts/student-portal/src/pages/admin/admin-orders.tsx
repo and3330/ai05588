@@ -94,6 +94,7 @@ const channelOptions = [
   { value: "", label: "未指定" },
   { value: "stripe", label: "Stripe（6%）" },
   { value: "airwallex", label: "Airwallex（10NTD+3.6%）" },
+  { value: "pay4u", label: "無卡分期（2.5%）" },
   { value: "zhongzu", label: "中租分期（2.6%）" },
   { value: "credit_installment", label: "信用卡分期（2.5%+1NTD）" },
   { value: "wechat", label: "微信支付（0%）" },
@@ -105,6 +106,7 @@ const channelLabels: Record<string, string> = {
   stripe: "Stripe",
   airwallex: "Airwallex",
   lwallet: "Airwallex",
+  pay4u: "無卡分期",
   zhongzu: "中租分期",
   credit_installment: "信用卡分期",
   wechat: "微信支付",
@@ -137,6 +139,7 @@ function EditOrderModal({
       case "stripe": fee = Math.round(amt * 0.06 * 100) / 100; break;
       case "airwallex":
       case "lwallet": fee = Math.round((10 + amt * 0.036) * 100) / 100; break;
+      case "pay4u": fee = Math.round(amt * 0.025 * 100) / 100; break;
       case "zhongzu": fee = Math.round(amt * 0.026 * 100) / 100; break;
       case "credit_installment": fee = Math.round((amt * 0.025 + 1) * 100) / 100; break;
       case "wechat": fee = 0; break;

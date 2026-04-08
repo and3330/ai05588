@@ -500,10 +500,12 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       stripe: "Stripe",
       airwallex: "Airwallex",
       lwallet: "Airwallex",
+      pay4u: "無卡分期",
       zhongzu: "中租分期",
       credit_installment: "信用卡分期",
       wechat: "微信支付",
       alipay: "支付寶",
+      bank_transfer: "銀行轉帳",
     };
 
     const purchaseRows = purchases.map((p) => {
