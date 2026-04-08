@@ -278,6 +278,34 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - Modal presents "信用卡（Stripe）" and "國際付款（Airwallex）" options
 - When Airwallex is not configured, flows default to Stripe with no modal
 
+## PAY4U 無卡分期 (和潤 Installment Payment)
+
+- **Provider**: 和潤商品無卡分期 (PAY4U) — 3-installment zero-interest plan
+- **Environment Variables**: `PAY4U_ACCESS_TOKEN` (Bearer token), `PAY4U_BRNH_NO` (branch/store code, default "00001")
+- **Approach**: CreateOrder API → returns APPLY_URL → redirect customer to PAY4U application form → PAY4U webhook push on status change
+- **Endpoints (production)**: `https://md.pay4u.com.tw/customerApi/api/`; test: `https://mdtest.pay4u.com.tw/customerApi/api/`
+- **Order config**: DEAL_NUM=3, RATE_TYPE="03" (零利率), COMMODITY_NM="AI一人公司課程"
+
+### API Routes
+- `GET /api/pay4u/status` — check if PAY4U is configured
+- `POST /api/pay4u/landing-checkout` — unauthenticated course purchase (creates PAY4U order, returns APPLY_URL)
+- `POST /api/pay4u/query-order` — admin-only order status query
+- `POST /api/pay4u/webhook` — PAY4U order status push (signature verification via SHA256, registered before JSON parser in app.ts)
+
+### Webhook Signature Verification
+- Rule: SHA256(UrlEncode(json_body).toUpperCase() + AccessToken).toLowerCase()
+- Header: `HFC-Signature`
+- Status codes: 1=未收件, 2=申請中, 3=不核准, 4=核准, 5=已撤銷, 6=交易完成, 7=已失效, 8=已撥款, 9=已退購, 10=已取消
+- On status=4 (核准): activate user, create purchase record, send welcome email, Slack/LINE notifications
+
+### Files
+- `artifacts/api-server/src/routes/pay4u.ts` — PAY4U checkout routes + order query
+- `artifacts/api-server/src/pay4uWebhookHandler.ts` — Webhook handler (mirrors Stripe/Airwallex fulfillment logic)
+
+### Frontend
+- Checkout page shows "無卡分期（3期零利率）" button in payment method modal
+- Clicking redirects to PAY4U application page where customer completes installment application
+
 ## AI Integration
 
 - **Provider**: Replit AI Integrations (OpenAI proxy) — no API key required, billed to Replit credits

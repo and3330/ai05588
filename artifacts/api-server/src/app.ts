@@ -8,6 +8,7 @@ import router from "./routes";
 import { handleStripeWebhook } from "./webhookHandler";
 import { handleAirwallexWebhook } from "./airwallexWebhookHandler";
 import { handleLineWebhook } from "./lineWebhookHandler";
+import { handlePay4uWebhook } from "./pay4uWebhookHandler";
 
 declare module "express-session" {
   interface SessionData {
@@ -55,6 +56,12 @@ app.post(
   "/api/line/webhook",
   express.raw({ type: "application/json" }),
   handleLineWebhook,
+);
+
+app.post(
+  "/api/pay4u/webhook",
+  express.raw({ type: "application/json" }),
+  handlePay4uWebhook,
 );
 
 

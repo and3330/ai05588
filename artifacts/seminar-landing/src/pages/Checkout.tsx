@@ -354,9 +354,57 @@ export default function Checkout() {
     }
   }
 
-  function handleInstallmentPayment() {
+  async function handleInstallmentPayment() {
     setShowPaymentModal(false);
-    window.open("https://lin.ee/xTi1XBz", "_blank");
+    setLoading(true);
+    try {
+      const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
+      const fullPhone = `${countryCode}${phone.trim().replace(/^0+/, '')}`;
+
+      const res = await fetch(`${apiBase}/pay4u/landing-checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone,
+          password,
+          plan: "seminar",
+          referralCode: effectiveRefCode,
+          contractVersion: CONTRACT_VERSION,
+          preOrderId,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立無卡分期申請失敗");
+        return;
+      }
+
+      if (data.url) {
+        if (typeof window.fbq === "function") {
+          window.fbq("track", "AddPaymentInfo", {
+            content_name: "AI一人公司｜打造你的自動賺錢系統",
+            currency: "TWD",
+            value: 6888,
+          });
+        }
+        if (typeof window.gtag === "function") {
+          window.gtag("event", "add_payment_info", {
+            currency: "TWD",
+            value: 6888,
+            payment_type: "installment_pay4u",
+            items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6888 }],
+          });
+        }
+        window.location.href = data.url;
+      }
+    } catch {
+      setError("網路錯誤，請稍後再試");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -744,8 +792,8 @@ export default function Checkout() {
                     <Banknote className="w-6 h-6 text-white" />
                   </div>
                   <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">現金分期</p>
-                    <p className="text-xs text-muted-foreground">透過 LINE 安排分期付款方案</p>
+                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">無卡分期（3期零利率）</p>
+                    <p className="text-xs text-muted-foreground">免信用卡，輕鬆分 3 期付款</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
