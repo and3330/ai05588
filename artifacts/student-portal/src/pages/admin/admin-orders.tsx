@@ -764,6 +764,7 @@ export default function AdminOrders() {
   const [resendingId, setResendingId] = React.useState<number | null>(null);
   const [resendMsg, setResendMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
+  const [voidingId, setVoidingId] = React.useState<number | null>(null);
   const [batchOpen, setBatchOpen] = React.useState(false);
   const [visibleColumns, setVisibleColumns] = React.useState<Set<ColumnKey>>(loadVisibleColumns);
   const [regionStats, setRegionStats] = React.useState<RegionStats | null>(null);
@@ -890,6 +891,37 @@ export default function AdminOrders() {
   const [remindingId, setRemindingId] = React.useState<number | null>(null);
   const [remindMsg, setRemindMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
   const [memberDetailId, setMemberDetailId] = React.useState<string | null>(null);
+
+  const handleVoidInvoice = async (order: Order) => {
+    if (!order.ecpayInvoiceNo || !order.ecpayInvoiceDate) return;
+    const reason = prompt(`確定要作廢發票 ${order.ecpayInvoiceNo} 嗎？\n請輸入作廢原因：`);
+    if (reason === null) return;
+    setVoidingId(order.id);
+    try {
+      const res = await fetch("/api/admin/ecpay-invoice/void", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          purchaseId: order.id,
+          invoiceNo: order.ecpayInvoiceNo,
+          invoiceDate: order.ecpayInvoiceDate.split("+")[0].split(" ")[0],
+          reason: reason || "管理員作廢",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setOrders((prev) => prev.map((o) => o.id === order.id && o.source === order.source ? { ...o, ecpayInvoiceNo: null, ecpayInvoiceDate: null, ecpayInvoicedAt: null } : o));
+        alert("發票已成功作廢");
+      } else {
+        alert(data.message || "作廢失敗");
+      }
+    } catch {
+      alert("作廢發票時發生錯誤");
+    } finally {
+      setVoidingId(null);
+    }
+  };
 
   const handleSendReminder = async (order: Order) => {
     setRemindingId(order.id);
@@ -1398,26 +1430,38 @@ export default function AdminOrders() {
                               )}
                             </button>
                             {order.source === "purchase" && (
-                              <button
-                                onClick={() => setEcpayInvoiceOrder(order)}
-                                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                                  order.ecpayInvoiceNo
-                                    ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
-                                    : "bg-orange-50 hover:bg-orange-100 text-orange-700"
-                                }`}
-                              >
-                                {order.ecpayInvoiceNo ? (
-                                  <>
-                                    <Check className="w-3 h-3" />
-                                    {order.ecpayInvoiceNo}
-                                  </>
-                                ) : (
-                                  <>
-                                    <Receipt className="w-3 h-3" />
-                                    開發票
-                                  </>
+                              <>
+                                <button
+                                  onClick={() => setEcpayInvoiceOrder(order)}
+                                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                                    order.ecpayInvoiceNo
+                                      ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
+                                      : "bg-orange-50 hover:bg-orange-100 text-orange-700"
+                                  }`}
+                                >
+                                  {order.ecpayInvoiceNo ? (
+                                    <>
+                                      <Check className="w-3 h-3" />
+                                      {order.ecpayInvoiceNo}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Receipt className="w-3 h-3" />
+                                      開發票
+                                    </>
+                                  )}
+                                </button>
+                                {order.ecpayInvoiceNo && (
+                                  <button
+                                    onClick={() => handleVoidInvoice(order)}
+                                    disabled={voidingId === order.id}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
+                                  >
+                                    {voidingId === order.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                                    作廢
+                                  </button>
                                 )}
-                              </button>
+                              </>
                             )}
                             {resendMsg && resendMsg.id === order.id && (
                               <span className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
