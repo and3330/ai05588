@@ -3410,6 +3410,44 @@ router.put("/admin/users/:id/country", requireAdminOrSubAdmin, async (req: Reque
   }
 });
 
+router.put("/admin/users/:id/email", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const { email } = req.body;
+    if (!email || !email.trim()) {
+      res.status(400).json({ message: "Email 不可為空" });
+      return;
+    }
+    const trimmed = email.trim().toLowerCase();
+
+    const [existing] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(and(eq(usersTable.email, trimmed), sql`${usersTable.id} != ${userId}`))
+      .limit(1);
+    if (existing) {
+      res.status(400).json({ message: "此 Email 已被其他帳號使用" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(usersTable)
+      .set({ email: trimmed })
+      .where(eq(usersTable.id, userId))
+      .returning({ id: usersTable.id, email: usersTable.email });
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到該用戶" });
+      return;
+    }
+
+    res.json({ message: "Email 已更新", email: updated.email });
+  } catch (err) {
+    console.error("Update email error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.get("/admin/showcase-websites", requireAdminOrSubAdmin, async (_req: Request, res: Response) => {
   try {
     const rows = await db

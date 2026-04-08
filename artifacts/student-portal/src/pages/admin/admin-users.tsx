@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2 } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2, Pencil } from "lucide-react";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "未設定", flag: "" },
@@ -646,10 +646,38 @@ export default function AdminUsers() {
   const [syncing, setSyncing] = React.useState(false);
   const [syncResult, setSyncResult] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
   const [deletingId, setDeletingId] = React.useState<number | null>(null);
+  const [emailEditId, setEmailEditId] = React.useState<number | null>(null);
+  const [emailEditValue, setEmailEditValue] = React.useState("");
+  const [savingEmail, setSavingEmail] = React.useState(false);
 
   const isAdmin = currentUser?.role === "admin";
   const isSubAdmin = currentUser?.role === "sub_admin";
   const hasAccess = isAdmin || isSubAdmin;
+
+  const handleSaveEmail = async (userId: number) => {
+    const trimmed = emailEditValue.trim();
+    if (!trimmed) return;
+    setSavingEmail(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/email`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: trimmed }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => u.id === userId ? { ...u, email: data.email } : u));
+        setEmailEditId(null);
+      } else {
+        alert(data.message || "更新失敗");
+      }
+    } catch {
+      alert("更新 Email 時發生錯誤");
+    } finally {
+      setSavingEmail(false);
+    }
+  };
 
   const toggleRole = async (user: User) => {
     if (!isAdmin || user.role === "admin") return;
@@ -1070,7 +1098,35 @@ export default function AdminUsers() {
                       )}
                     </td>
                     <td className="px-4 py-3 font-medium text-foreground">{u.name}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{u.email}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {emailEditId === u.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="email"
+                            value={emailEditValue}
+                            onChange={(e) => setEmailEditValue(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === "Enter") handleSaveEmail(u.id); if (e.key === "Escape") setEmailEditId(null); }}
+                            className="w-full px-2 py-1 rounded border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary/30"
+                            autoFocus
+                          />
+                          <button onClick={() => handleSaveEmail(u.id)} disabled={savingEmail} className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors disabled:opacity-50">
+                            {savingEmail ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                          </button>
+                          <button onClick={() => setEmailEditId(null)} className="p-1 text-muted-foreground hover:bg-muted rounded transition-colors">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="group inline-flex items-center gap-1">
+                          {u.email}
+                          {isAdmin && (
+                            <button onClick={() => { setEmailEditId(u.id); setEmailEditValue(u.email); }} className="opacity-0 group-hover:opacity-100 p-0.5 text-muted-foreground hover:text-primary transition-all">
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                          )}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${roleColors[u.role] ?? "bg-gray-100 text-gray-600"}`}>
                         {roleLabels[u.role] ?? u.role}
@@ -1243,7 +1299,35 @@ export default function AdminUsers() {
                     </div>
                   </div>
                 </div>
-                <p className="text-sm text-muted-foreground">{u.email}</p>
+                <div className="text-sm text-muted-foreground">
+                  {emailEditId === u.id ? (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="email"
+                        value={emailEditValue}
+                        onChange={(e) => setEmailEditValue(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") handleSaveEmail(u.id); if (e.key === "Escape") setEmailEditId(null); }}
+                        className="flex-1 px-2 py-1 rounded border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary/30"
+                        autoFocus
+                      />
+                      <button onClick={() => handleSaveEmail(u.id)} disabled={savingEmail} className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors disabled:opacity-50">
+                        {savingEmail ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                      </button>
+                      <button onClick={() => setEmailEditId(null)} className="p-1 text-muted-foreground hover:bg-muted rounded transition-colors">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="inline-flex items-center gap-1">
+                      {u.email}
+                      {isAdmin && (
+                        <button onClick={() => { setEmailEditId(u.id); setEmailEditValue(u.email); }} className="p-0.5 text-muted-foreground hover:text-primary transition-all">
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">積分: <span className="font-medium text-foreground">{u.credits}</span></span>
                   <button
