@@ -18,10 +18,11 @@ const ECPAY_INVOICE_URL = "https://einvoice.ecpay.com.tw/B2CInvoice/Issue";
 
 function ecpayAesEncrypt(data: Record<string, unknown>, hashKey: string, hashIv: string): string {
   const jsonStr = JSON.stringify(data);
+  const urlEncoded = encodeURIComponent(jsonStr);
   const keyBuf = Buffer.from(hashKey.slice(0, 16), "utf8");
   const ivBuf = Buffer.from(hashIv.slice(0, 16), "utf8");
   const cipher = crypto.createCipheriv("aes-128-cbc", keyBuf, ivBuf);
-  const encrypted = Buffer.concat([cipher.update(jsonStr, "utf8"), cipher.final()]);
+  const encrypted = Buffer.concat([cipher.update(urlEncoded, "utf8"), cipher.final()]);
   return encrypted.toString("base64");
 }
 
@@ -181,11 +182,16 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     SalesAmount: amountInTWD,
     InvType: "07",
     Vat: "1",
-    ItemName: "一人公司課程",
-    ItemCount: "1",
-    ItemWord: "式",
-    ItemPrice: String(amountInTWD),
-    ItemAmount: String(amountInTWD),
+    Items: [
+      {
+        ItemSeq: 1,
+        ItemName: "一人公司課程",
+        ItemCount: 1,
+        ItemWord: "式",
+        ItemPrice: amountInTWD,
+        ItemAmount: amountInTWD,
+      },
+    ],
   };
 
   if (isDonation === "1" && loveCode?.trim()) {
