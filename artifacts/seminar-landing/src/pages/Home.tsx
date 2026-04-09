@@ -22,6 +22,7 @@ import { FAQSection } from "../components/FAQSection";
 import { LineCtaSection } from "../components/LineCtaSection";
 import { Footer } from "../components/Footer";
 import { tracking } from "../lib/tracking";
+import { SocialProofToast } from "../components/SocialProofToast";
 
 export default function Home() {
   const mainRef = useRef<HTMLElement>(null);
@@ -72,6 +73,7 @@ export default function Home() {
         <LineCtaSection />
       </main>
       <Footer />
+      <SocialProofToast action="報名說明會" />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Us
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import { SignaturePad } from "../components/SignaturePad";
 import { tracking } from "../lib/tracking";
+import { SocialProofToast } from "../components/SocialProofToast";
 
 const TIMER_STORAGE_KEY = "checkout_timer_start";
 const TIMER_DURATION_MS = 24 * 60 * 60 * 1000;
@@ -959,6 +960,7 @@ export default function Checkout() {
           </motion.div>
         )}
       </AnimatePresence>
+      <SocialProofToast action="購買本次課程" />
     </div>
   );
 }
