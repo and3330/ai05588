@@ -25,10 +25,10 @@ interface ChatMessage {
 }
 
 const CAPABILITIES = [
-  { icon: BookOpen, title: "作業檢查 & 優化", desc: "根據你提交的作業，給你個人化的修改建議" },
-  { icon: Target, title: "定位 & 方向分析", desc: "幫你找到最適合的一人公司定位和目標客群" },
-  { icon: Lightbulb, title: "課程內容解答", desc: "針對課程內容提出問題，我會用課程知識回答你" },
-  { icon: TrendingUp, title: "變現策略建議", desc: "分析你的狀況，推薦適合的產品設計和收入模式" },
+  { icon: BookOpen, title: "作業檢查 & 優化", desc: "根據你提交的作業，給你個人化的修改建議", message: "請根據我提交的作業內容，幫我檢查並給我具體的優化建議" },
+  { icon: Target, title: "定位 & 方向分析", desc: "幫你找到最適合的一人公司定位和目標客群", message: "根據我填寫的資料和作業，幫我分析一下我的一人公司定位方向，以及最適合服務的目標客群" },
+  { icon: Lightbulb, title: "課程內容解答", desc: "針對課程內容提出問題，我會用課程知識回答你", message: "我對目前學到的課程內容有些疑問，可以先幫我整理一下我目前的學習進度嗎？" },
+  { icon: TrendingUp, title: "變現策略建議", desc: "分析你的狀況，推薦適合的產品設計和收入模式", message: "以我目前填寫的定位和背景，幫我分析有哪些具體可行的變現方式和收入模式？" },
 ];
 
 const QUICK_QUESTIONS = [
@@ -40,6 +40,90 @@ const QUICK_QUESTIONS = [
   { label: "🚀 下一步建議", message: "根據我目前的進度和作業，你建議我下一步應該做什麼？" },
 ];
 
+function renderMarkdown(text: string): React.ReactNode {
+  const lines = text.split("\n");
+  const elements: React.ReactNode[] = [];
+  let i = 0;
+  let listItems: string[] = [];
+  let listType: "ul" | "ol" | null = null;
+
+  function flushList() {
+    if (listItems.length > 0 && listType) {
+      const Tag = listType;
+      elements.push(
+        <Tag key={`list-${elements.length}`} className={listType === "ol" ? "list-decimal pl-5 my-1.5 space-y-0.5" : "list-disc pl-5 my-1.5 space-y-0.5"}>
+          {listItems.map((item, j) => (
+            <li key={j}>{renderInline(item)}</li>
+          ))}
+        </Tag>
+      );
+      listItems = [];
+      listType = null;
+    }
+  }
+
+  function renderInline(s: string): React.ReactNode {
+    const parts: React.ReactNode[] = [];
+    let lastIndex = 0;
+    const regex = /(\*\*(.+?)\*\*)|(`(.+?)`)/g;
+    let match;
+    while ((match = regex.exec(s)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push(s.slice(lastIndex, match.index));
+      }
+      if (match[2]) {
+        parts.push(<strong key={match.index} className="font-semibold">{match[2]}</strong>);
+      } else if (match[4]) {
+        parts.push(<code key={match.index} className="px-1 py-0.5 rounded bg-violet-50 text-violet-700 text-xs font-mono">{match[4]}</code>);
+      }
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < s.length) parts.push(s.slice(lastIndex));
+    return parts.length === 1 ? parts[0] : <>{parts}</>;
+  }
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    const ulMatch = line.match(/^[-*]\s+(.+)/);
+    const olMatch = line.match(/^\d+[.)]\s+(.+)/);
+
+    if (ulMatch) {
+      if (listType !== "ul") flushList();
+      listType = "ul";
+      listItems.push(ulMatch[1]);
+      i++;
+      continue;
+    }
+    if (olMatch) {
+      if (listType !== "ol") flushList();
+      listType = "ol";
+      listItems.push(olMatch[1]);
+      i++;
+      continue;
+    }
+
+    flushList();
+
+    if (line.startsWith("### ")) {
+      elements.push(<h4 key={i} className="font-bold text-sm mt-3 mb-1">{renderInline(line.slice(4))}</h4>);
+    } else if (line.startsWith("## ")) {
+      elements.push(<h3 key={i} className="font-bold text-base mt-3 mb-1">{renderInline(line.slice(3))}</h3>);
+    } else if (line.startsWith("# ")) {
+      elements.push(<h2 key={i} className="font-bold text-lg mt-3 mb-1">{renderInline(line.slice(2))}</h2>);
+    } else if (line.startsWith("---") || line.startsWith("***")) {
+      elements.push(<hr key={i} className="my-2 border-border/50" />);
+    } else if (line.trim() === "") {
+      elements.push(<div key={i} className="h-2" />);
+    } else {
+      elements.push(<p key={i} className="my-0.5">{renderInline(line)}</p>);
+    }
+    i++;
+  }
+  flushList();
+  return <>{elements}</>;
+}
+
 export default function AiChat() {
   const queryClient = useQueryClient();
   const [activeConvId, setActiveConvId] = React.useState<number | null>(null);
@@ -48,6 +132,7 @@ export default function AiChat() {
   const [localMessages, setLocalMessages] = React.useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = React.useState(false);
   const [showSidebar, setShowSidebar] = React.useState(false);
+  const [clearingAll, setClearingAll] = React.useState(false);
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
 
@@ -248,12 +333,16 @@ export default function AiChat() {
     setInput("");
   }
 
-  function handleClearAllConversations() {
+  async function handleClearAllConversations() {
     if (!convList || convList.length === 0) return;
     if (!confirm("確定要清空所有對話記錄嗎？此操作無法復原。")) return;
-    for (const c of convList) {
-      deleteConv.mutate({ id: c.id });
-    }
+    setClearingAll(true);
+    try {
+      for (const c of convList) {
+        await deleteConv.mutateAsync({ id: c.id });
+      }
+    } catch {}
+    setClearingAll(false);
     handleNewChat();
   }
 
@@ -315,9 +404,10 @@ export default function AiChat() {
               {convList && convList.length > 0 && (
                 <button
                   onClick={handleClearAllConversations}
-                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive transition-colors"
+                  disabled={clearingAll}
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  {clearingAll ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
                   清空全部
                 </button>
               )}
@@ -372,31 +462,33 @@ export default function AiChat() {
             <div>
               <h2 className="text-xl font-bold text-foreground mb-2">嗨！我是你的 AI 助教 👋</h2>
               <p className="text-muted-foreground text-sm max-w-lg">
-                我是專屬於你的 AI 學習夥伴，已經讀過所有課程內容，也能看到你提交的作業。<br />
-                隨時問我任何課程相關問題，我會根據你的學習狀況給出建議！
+                我是專屬於你的 AI 學習夥伴，已經讀過所有課程內容，也能看到你提交的作業和 AI 工具成果。<br />
+                你可以直接貼上你的資料，我會根據內容幫你分析和給建議！
               </p>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-2xl">
               {CAPABILITIES.map((cap, i) => (
-                <motion.div
+                <motion.button
                   key={i}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.05 * i }}
-                  className="flex flex-col items-center gap-2 p-3 rounded-xl bg-white border border-border/50"
+                  onClick={() => handleSend(cap.message)}
+                  disabled={isStreaming}
+                  className="flex flex-col items-center gap-2 p-3 rounded-xl bg-white border border-border/50 hover:border-primary/30 hover:shadow-md hover:shadow-primary/5 transition-all cursor-pointer text-left disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
                     <cap.icon className="w-4.5 h-4.5 text-primary" />
                   </div>
                   <p className="text-xs font-semibold text-foreground leading-tight">{cap.title}</p>
                   <p className="text-[11px] text-muted-foreground leading-snug">{cap.desc}</p>
-                </motion.div>
+                </motion.button>
               ))}
             </div>
 
             <div>
-              <p className="text-xs text-muted-foreground mb-2">點擊下方快捷按鈕開始對話：</p>
+              <p className="text-xs text-muted-foreground mb-2">或點擊下方快捷按鈕開始對話：</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full max-w-xl">
                 {QUICK_QUESTIONS.map((q, i) => (
                   <motion.button
@@ -405,7 +497,8 @@ export default function AiChat() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.2 + 0.05 * i }}
                     onClick={() => handleSend(q.message)}
-                    className="px-3 py-2.5 rounded-xl border border-primary/20 bg-white hover:bg-primary/5 hover:border-primary/40 text-sm text-left font-medium text-foreground transition-all duration-200"
+                    disabled={isStreaming}
+                    className="px-3 py-2.5 rounded-xl border border-primary/20 bg-white hover:bg-primary/5 hover:border-primary/40 text-sm text-left font-medium text-foreground transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {q.label}
                   </motion.button>
@@ -438,7 +531,11 @@ export default function AiChat() {
                 }`}
               >
                 {msg.content ? (
-                  <div className="whitespace-pre-wrap">{msg.content}</div>
+                  msg.role === "assistant" ? (
+                    <div className="prose-sm">{renderMarkdown(msg.content)}</div>
+                  ) : (
+                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                  )
                 ) : msg.streaming ? (
                   <div className="flex items-center gap-2 text-muted-foreground">
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -473,7 +570,7 @@ export default function AiChat() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="輸入你的問題..."
+          placeholder="輸入你的問題，也可以直接貼上你的資料讓我幫你分析..."
           rows={1}
           className="flex-1 resize-none rounded-xl border border-border bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all placeholder:text-muted-foreground/60"
           style={{ minHeight: "44px", maxHeight: "120px" }}
