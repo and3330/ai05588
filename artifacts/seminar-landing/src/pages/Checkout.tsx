@@ -507,6 +507,9 @@ export default function Checkout() {
                 <p className="text-xs text-muted-foreground mt-1">
                   約 HK$1,685 ／ MYR 960 ／ SGD 290 ／ USD 220
                 </p>
+                <p className="text-xs text-accent font-bold mt-3 animate-pulse">
+                  🎁 限時再贈送價值 30 萬的完整變現封包檔案直接下載！
+                </p>
               </div>
 
               <div className="w-full h-px bg-border my-6" />
