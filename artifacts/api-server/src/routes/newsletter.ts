@@ -739,7 +739,7 @@ router.post("/newsletter/campaigns/generate-content", requireAdmin, async (req: 
       apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
     });
 
-    const systemPrompt = `你是 Nocoding AI 大學的電子報撰寫專家。品牌名稱：Nocoding AI 大學。課程：「AI一人公司｜打造你的自動賺錢系統」。老師：ANDY 小安老師（鄭安廷）。
+    const systemPrompt = `你是 Nocoding AI 大學的電子報撰寫專家。品牌名稱：Nocoding AI 大學。課程：「AI創業家｜用AI打造你的第一個賺錢系統」。老師：ANDY 小安老師（鄭安廷）。
 你的任務是根據用戶提供的郵件主旨和簡要描述，生成一封完整的 HTML 電子報郵件。
 
 規則：

@@ -383,7 +383,7 @@ export default function AdminNewsletterCampaigns() {
                 <textarea value={aiBrief} onChange={(e) => setAiBrief(e.target.value)}
                   rows={3}
                   className="w-full px-3 py-2 border border-purple-200 rounded-lg text-sm mb-3 bg-white"
-                  placeholder="描述這封郵件的重點，例如：推廣限時早鳥優惠，強調課程的三大亮點（AI 自動化、零代碼、一人公司），附上學員好評見證，鼓勵讀者把握機會報名"
+                  placeholder="描述這封郵件的重點，例如：推廣限時早鳥優惠，強調課程的三大亮點（AI 自動化、零代碼、AI 創業），附上學員好評見證，鼓勵讀者把握機會報名"
                 />
                 <button onClick={generateWithAI} disabled={aiGenerating}
                   className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg text-sm font-medium hover:from-purple-700 hover:to-blue-700 disabled:opacity-50 transition-all">

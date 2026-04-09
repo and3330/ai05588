@@ -30,7 +30,7 @@ export function AnalysisSection() {
             transition={{ duration: 0.6 }}
           >
             <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 leading-tight">
-              為什麼「AI 一人公司」<br/><span className="text-primary">是最聰明的創業方式？</span>
+              為什麼「AI 創業家」模式<br/><span className="text-primary">是最聰明的創業方式？</span>
             </h2>
             <p className="text-lg text-muted-foreground mb-10">
               傳統創業要請人、租辦公室、燒大錢。現在有了 AI，一個人就能做到整個團隊的事——建系統、做行銷、收款、客服，全部自動化。
@@ -51,7 +51,7 @@ export function AnalysisSection() {
                   <CheckCircle2 className="w-5 h-5 text-accent" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-foreground text-lg">AI 一人公司模式</h4>
+                  <h4 className="font-bold text-foreground text-lg">AI 創業家模式</h4>
                   <p className="text-muted-foreground mt-1">零人事成本、AI 自動化全流程、數小時即可上線，快速驗證、快速獲利。</p>
                 </div>
               </div>
@@ -68,7 +68,7 @@ export function AnalysisSection() {
                 <div className="text-4xl font-black text-accent mb-2">
                   <AnimatedCounter from={0} to={500} suffix="+" />
                 </div>
-                <p className="text-sm font-medium text-muted-foreground">成功啟動一人公司的學員</p>
+                <p className="text-sm font-medium text-muted-foreground">成功啟動 AI 創業的學員</p>
               </div>
             </div>
           </motion.div>
@@ -83,7 +83,7 @@ export function AnalysisSection() {
             <div className="absolute inset-0 bg-gradient-to-tr from-primary/30 to-accent/30 rounded-3xl blur-3xl opacity-50" />
             <img 
               src={`${import.meta.env.BASE_URL}images/ai-concept.png`}
-              alt="AI One-Person Company Concept"
+              alt="AI Entrepreneur Concept"
               className="relative z-10 w-full h-auto rounded-3xl border border-white/10 shadow-2xl"
             />
             

@@ -104,7 +104,7 @@ export default function CheckoutSuccess() {
           恭喜你，課程已成功開通！
         </p>
         <p className="text-muted-foreground mb-8">
-          現在就開始你的 AI 一人公司之旅吧。
+          現在就開始你的 AI 創業家之旅吧。
         </p>
 
         <Link href="/dashboard">

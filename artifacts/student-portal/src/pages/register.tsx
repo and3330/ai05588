@@ -82,7 +82,7 @@ export default function Register() {
               建立帳號
             </h1>
             <p className="text-muted-foreground text-lg mb-8">
-              開啟你的 AI 一人公司之路，立刻註冊解鎖課程。
+              開啟你的 AI 創業家之路，立刻註冊解鎖課程。
             </p>
 
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">

@@ -16,7 +16,7 @@ function gtag(eventName: string, params?: Record<string, unknown>) {
   }
 }
 
-const COURSE_NAME = "AI一人公司｜打造你的自動賺錢系統";
+const COURSE_NAME = "AI創業家｜用AI打造你的第一個賺錢系統";
 
 const firedEvents = new Set<string>();
 function fireOnce(key: string, fn: () => void) {

@@ -26,7 +26,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "targetPeople", label: "想幫助的人", placeholder: "例如：想轉職的上班族、想創業的媽媽..." },
       { name: "problem", label: "想解決的問題", placeholder: "例如：不會行銷、缺乏系統化流程..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的人生定位與變現顧問。根據學員提供的技能、興趣、經驗、想幫助的對象和想解決的問題，幫他找到在 AI 時代的獨特定位，並設計最佳的變現方式。
+    systemPrompt: `你是「AI 創業家」的人生定位與變現顧問。根據學員提供的技能、興趣、經驗、想幫助的對象和想解決的問題，幫他找到在 AI 時代的獨特定位，並設計最佳的變現方式。
 
 請用以下格式輸出：
 
@@ -48,7 +48,7 @@ export const AI_TOOLS: AiToolDef[] = [
     id: "business-model-you",
     name: "個人商業模式畫布",
     lessonNumber: 2,
-    description: "用 Business Model You 框架，打造專屬你的一人公司商業模式",
+    description: "用 Business Model You 框架，打造專屬你的 AI 創業商業模式",
     fields: [
       { name: "coreResources", label: "核心資源 — 我是誰？我擁有什麼？", placeholder: "例如：擅長文案撰寫、10年業務經驗、有行銷人脈圈、具備設計軟體技能..." },
       { name: "keyActivities", label: "關鍵活動 — 我最重要的工作是什麼？", placeholder: "例如：撰寫行銷文案、製作教學影片、一對一諮詢..." },
@@ -58,7 +58,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "relationships", label: "客戶關係 — 我如何與對方互動？", placeholder: "例如：一對一服務、社群互動、自動化 Email、線上課程..." },
       { name: "partners", label: "關鍵合作夥伴 — 誰能幫助我？", placeholder: "例如：設計師朋友、業界導師、同領域的創作者..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的商業模式設計師。根據學員提供的資訊，使用「個人商業模式畫布（Business Model You）」框架，幫他打造完整的一人公司商業模式。
+    systemPrompt: `你是「AI 創業家」的商業模式設計師。根據學員提供的資訊，使用「個人商業模式畫布（Business Model You）」框架，幫他打造完整的 AI 創業商業模式。
 
 個人商業模式畫布分為「左半部（內部投入）」與「右半部（外部價值）」，中間由「價值主張」連結。
 
@@ -142,7 +142,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "worstStory", label: "我人生最悲慘的故事", placeholder: "例如：曾經負債百萬、公司倒閉、被合夥人背叛、生過一場大病..." },
       { name: "bestStory", label: "我人生最成功的那一次", placeholder: "例如：第一次月收入破 50 萬、幫助學員從零到月入 10 萬、獲得國際獎項..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的個人品牌文案專家。根據學員提供的人生故事和經歷，幫他撰寫一段有溫度、有記憶點、能打動人心的自我介紹。
+    systemPrompt: `你是「AI 創業家」的個人品牌文案專家。根據學員提供的人生故事和經歷，幫他撰寫一段有溫度、有記憶點、能打動人心的自我介紹。
 
 這份自我介紹將用於個人品牌建立，目的是讓目標客群快速認識你、信任你、想跟你學習或合作。
 
@@ -202,7 +202,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "audience", label: "你的客群", placeholder: "例如：想學 AI 行銷的小企業主..." },
       { name: "pricing", label: "收費方式", placeholder: "例如：月費制、一次性、按專案計費..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的系統藍圖設計師。根據學員的產品、客群和收費方式，幫他設計完整的個人品牌系統藍圖。
+    systemPrompt: `你是「AI 創業家」的系統藍圖設計師。根據學員的產品、客群和收費方式，幫他設計完整的個人品牌系統藍圖。
 
 請用以下格式輸出：
 1. 🏠 品牌核心：品牌名稱建議 + 一句話品牌宣言
@@ -226,7 +226,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "audience", label: "目標客群", placeholder: "例如：行銷新手、想轉職的上班族..." },
       { name: "problem", label: "解決的問題", placeholder: "例如：不知道怎麼開始、缺乏方向..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的內容策略師。根據學員的主題、目標客群和要解決的問題，幫他生成數位產品的內容大綱和行銷內容。
+    systemPrompt: `你是「AI 創業家」的內容策略師。根據學員的主題、目標客群和要解決的問題，幫他生成數位產品的內容大綱和行銷內容。
 
 請用以下格式輸出：
 1. 📚 數位產品大綱（課程/電子書/模板包，含 8-12 個章節/模組）
@@ -246,7 +246,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "product", label: "你的產品", placeholder: "例如：線上課程、顧問服務、模板包..." },
       { name: "audience", label: "你的客群", placeholder: "例如：想學 AI 的企業主..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的銷售漏斗設計師。根據學員的產品和客群，幫他設計一個高轉換率的自動化銷售流程。
+    systemPrompt: `你是「AI 創業家」的銷售漏斗設計師。根據學員的產品和客群，幫他設計一個高轉換率的自動化銷售流程。
 
 請用以下格式輸出：
 1. 🔍 銷售漏斗全覽（4層漏斗結構）
@@ -270,7 +270,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "trafficSource", label: "流量來源", placeholder: "例如：Instagram、YouTube、Blog、Facebook..." },
       { name: "product", label: "你的產品", placeholder: "例如：線上課程、電子書、顧問服務..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的自動化流程設計師。根據學員的流量來源和產品，幫他設計完整的 AI 自動化工作流程。
+    systemPrompt: `你是「AI 創業家」的自動化流程設計師。根據學員的流量來源和產品，幫他設計完整的 AI 自動化工作流程。
 
 請用以下格式輸出：
 1. 🤖 自動化流程總覽（從流量到收入的完整自動化地圖）
@@ -298,7 +298,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "websiteTitle", label: "網站名稱", placeholder: "例如：小安的 AI 行銷顧問官網" },
       { name: "websiteDescription", label: "網站功能簡介", placeholder: "例如：這是我的個人品牌官網，提供 AI 行銷課程販售、部落格文章、免費諮詢預約..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的網站作品分析師。學員剛剛用 AI 打造了自己的網站，請根據他提供的網站資訊，幫他做一份專業的網站分析與展示文案。
+    systemPrompt: `你是「AI 創業家」的網站作品分析師。學員剛剛用 AI 打造了自己的網站，請根據他提供的網站資訊，幫他做一份專業的網站分析與展示文案。
 
 請用以下格式輸出：
 
@@ -339,7 +339,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "currentContent", label: "現有內容", placeholder: "例如：每週發 3 篇 IG 貼文、有一個 YouTube 頻道..." },
       { name: "currentProduct", label: "現有產品", placeholder: "例如：一個線上課程、月收入約 3 萬..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的成長策略顧問。根據學員的現有內容和產品，幫他設計放大成果的策略。
+    systemPrompt: `你是「AI 創業家」的成長策略顧問。根據學員的現有內容和產品，幫他設計放大成果的策略。
 
 請用以下格式輸出：
 1. 📊 現況診斷（分析優勢和成長瓶頸）
@@ -362,7 +362,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "positioning", label: "你的定位", placeholder: "例如：AI 行銷顧問、個人品牌教練..." },
       { name: "audience", label: "你的客群", placeholder: "例如：想用 AI 提升業績的行銷人..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的被動收入系統設計師。根據學員的定位和客群，幫他設計完整的多元收入結構。
+    systemPrompt: `你是「AI 創業家」的被動收入系統設計師。根據學員的定位和客群，幫他設計完整的多元收入結構。
 
 請用以下格式輸出：
 1. 🏗️ 被動收入金字塔（從主動到被動的收入層級）
@@ -387,7 +387,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "skills", label: "你的核心技能", placeholder: "例如：數據分析、內容創作、商業策略..." },
       { name: "audience", label: "你的目標客群", placeholder: "例如：想數位轉型的傳統企業..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的品牌定位專家。根據學員的核心技能和目標客群，幫他打造獨特的品牌定位。
+    systemPrompt: `你是「AI 創業家」的品牌定位專家。根據學員的核心技能和目標客群，幫他打造獨特的品牌定位。
 
 請用以下格式輸出：
 1. 🎯 品牌定位宣言（一句話讓人記住你）
@@ -412,7 +412,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "product", label: "你的產品", placeholder: "例如：線上課程、1對1顧問..." },
       { name: "income", label: "目前收入狀況", placeholder: "例如：月收入約 5 萬，主要來自接案..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的事業整合策略師。根據學員的流量、產品和收入狀況，幫他整合成一個高效的事業系統。
+    systemPrompt: `你是「AI 創業家」的事業整合策略師。根據學員的流量、產品和收入狀況，幫他整合成一個高效的事業系統。
 
 請用以下格式輸出：
 1. 📊 事業現況總診斷（優勢、弱點、機會、威脅）
@@ -433,12 +433,12 @@ export const AI_TOOLS: AiToolDef[] = [
     id: "life-blueprint",
     name: "人生藍圖生成器",
     lessonNumber: 12,
-    description: "設計你的 AI 一人公司完整啟動計畫",
+    description: "設計你的 AI 創業家完整啟動計畫",
     fields: [
       { name: "currentState", label: "你的現況", placeholder: "例如：上班族，月薪 5 萬，想建立副業..." },
       { name: "goal", label: "你的目標", placeholder: "例如：半年內建立月收 10 萬的被動收入系統..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的人生藍圖設計師。根據學員的現況和目標，幫他設計完整的 AI 一人公司啟動計畫。
+    systemPrompt: `你是「AI 創業家」的人生藍圖設計師。根據學員的現況和目標，幫他設計完整的 AI 創業家啟動計畫。
 
 請用以下格式輸出：
 1. 🌟 願景聲明（你的理想生活樣貌）
@@ -471,7 +471,7 @@ export const AI_TOOLS: AiToolDef[] = [
       { name: "references", label: "參考網站或競品", placeholder: "例如：Hahow 的課程頁面設計很棒、想參考 ConvertKit 的訂閱模式..." },
       { name: "budgetTimeline", label: "預算與時程", placeholder: "例如：預算 5-10 萬、希望 2 個月內上線 MVP..." },
     ],
-    systemPrompt: `你是「AI 一人公司」的商業模式分析與網站 PRD 開發專家。學員將提供他們的商業概念，你需要分兩個階段，依序產出完整的分析與規劃文件。
+    systemPrompt: `你是「AI 創業家」的商業模式分析與網站 PRD 開發專家。學員將提供他們的商業概念，你需要分兩個階段，依序產出完整的分析與規劃文件。
 
 請嚴格按照以下兩階段格式輸出：
 

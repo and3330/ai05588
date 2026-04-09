@@ -284,7 +284,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       paymentChannel: "airwallex",
       channelFeeRate: "10NTD+3.6%",
       channelFeeAmount: awFeeAmount,
-      productName: "AI一人公司｜打造你的自動賺錢系統",
+      productName: "AI創業家｜用AI打造你的第一個賺錢系統",
       amount: awAmount,
       currency: intent.currency || "twd",
       status: "completed",
@@ -350,7 +350,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
         name: customerName,
         contractVersion: agreement.contractVersion,
         agreedAt: new Date(agreement.agreedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }),
-        productName: "AI一人公司｜打造你的自動賺錢系統",
+        productName: "AI創業家｜用AI打造你的第一個賺錢系統",
         amount: formattedAmount,
         loginUrl,
       }).catch((err) => console.error("Agreement confirmation email error:", err));

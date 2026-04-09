@@ -157,7 +157,7 @@ export default function ArticlePage() {
             <div className="flex-1">
               <h3 className="text-xl font-bold mb-2">想了解更多 AI 的實作方式嗎？</h3>
               <p className="text-white/85 leading-relaxed mb-5">
-                歡迎報名我們的 <strong>AI 創業大課</strong>，或是報名 <strong>AI 一人公司課程</strong>，探索 AI 更多的運用。讓 AI 成為你的超級員工，為你帶來不間斷的被動收入。
+                歡迎報名我們的 <strong>AI 創業家課程</strong>，探索 AI 更多的運用。讓 AI 成為你的超級員工，為你帶來不間斷的被動收入。
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link href="/">

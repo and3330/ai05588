@@ -185,8 +185,8 @@ export async function sendWelcomeEmail(options: {
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
           ${en(`Hi ${options.name},`)}
 
-          <p>感謝你的信任，歡迎加入「AI一人公司」課程！</p>
-          ${en("Thank you for your trust. Welcome to the \"AI One-Person Company\" course!")}
+          <p>感謝你的信任，歡迎加入「AI創業家」課程！</p>
+          ${en("Thank you for your trust. Welcome to the \"AI Entrepreneur\" course!")}
 
           <p>你今天做了一個很重要的決定。</p>
           ${en("You made a very important decision today.")}
@@ -309,7 +309,7 @@ export async function sendWelcomeEmail(options: {
           <p style="margin-top: 28px;">
             小安 鄭安廷 / Andy Cheng<br/>
             ICTA 國際兒童才藝協會<br/>
-            AI一人公司課程 創辦人 / Founder, AI One-Person Company Course
+            AI創業家課程 創辦人 / Founder, AI Entrepreneur Course
           </p>
 
           ${FOOTER_BILINGUAL}
@@ -541,8 +541,8 @@ export async function sendRegistrationThankYouEmail(options: {
           <p style="font-size: 16px;">嗨 ${options.name}，</p>
           ${en(`Hi ${options.name},`)}
 
-          <p>非常感謝你報名「AI 一人公司」線上說明會！🎉</p>
-          ${en("Thank you so much for registering for the \"AI One-Person Company\" online webinar! 🎉")}
+          <p>非常感謝你報名「AI 創業家」線上說明會！🎉</p>
+          ${en("Thank you so much for registering for the \"AI Entrepreneur\" online webinar! 🎉")}
 
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
 
@@ -590,8 +590,8 @@ export async function sendRegistrationThankYouEmail(options: {
           <h3 style="color: #111827; font-size: 17px; margin: 0 0 4px;">說明會你會學到什麼？</h3>
           <p style="color: #9ca3af; font-size: 13px; margin: 0 0 16px;">What Will You Learn in the Webinar?</p>
 
-          <p>- AI 一人公司的完整架構是什麼</p>
-          ${en("- The complete framework of an AI One-Person Company")}
+          <p>- AI 創業家的完整架構是什麼</p>
+          ${en("- The complete framework of AI Entrepreneur system")}
 
           <p>- 不會寫程式的人，怎麼用 AI 建立自動賺錢系統</p>
           ${en("- How non-coders can use AI to build automated income systems")}
@@ -626,7 +626,7 @@ export async function sendRegistrationThankYouEmail(options: {
           <p style="margin-top: 28px;">
             小安 鄭安廷 / Andy Cheng<br/>
             ICTA 國際兒童才藝協會<br/>
-            AI一人公司課程 創辦人 / Founder, AI One-Person Company Course
+            AI創業家課程 創辦人 / Founder, AI Entrepreneur Course
           </p>
 
           ${FOOTER_BILINGUAL}
@@ -636,7 +636,7 @@ export async function sendRegistrationThankYouEmail(options: {
 
   const result = await sendEmail({
     to: options.to,
-    subject: "感謝你報名 AI 一人公司說明會 | Thank You for Registering for Our Webinar",
+    subject: "感謝你報名 AI 創業家說明會 | Thank You for Registering for Our Webinar",
     html: htmlBody,
   });
 
@@ -722,9 +722,9 @@ export async function sendPendingPaymentReminderEmail(options: {
           <p>我是小安。</p>
           ${en("This is Andy.")}
 
-          <p>前幾天注意到你開始了「AI一人公司」的報名流程，</p>
+          <p>前幾天注意到你開始了「AI創業家」的報名流程，</p>
           <p>但好像還沒完成最後一步。</p>
-          ${en("I noticed you started the registration process for \"AI One-Person Company\" a few days ago, but it seems like you haven't completed the final step.")}
+          ${en("I noticed you started the registration process for \"AI Entrepreneur\" a few days ago, but it seems like you haven't completed the final step.")}
 
           <p>不知道是不是遇到了什麼問題？</p>
           ${en("Did you run into any issues?")}
@@ -774,7 +774,7 @@ export async function sendPendingPaymentReminderEmail(options: {
           <p style="margin-top: 28px;">
             小安 鄭安廷 / Andy Cheng<br/>
             ICTA 國際兒童才藝協會<br/>
-            AI一人公司課程 創辦人 / Founder, AI One-Person Company Course
+            AI創業家課程 創辦人 / Founder, AI Entrepreneur Course
           </p>
 
           ${FOOTER_BILINGUAL}

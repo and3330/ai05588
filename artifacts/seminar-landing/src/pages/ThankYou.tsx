@@ -42,7 +42,7 @@ export default function ThankYou() {
         if (sessionStorage.getItem("registration_tracked")) return;
         if (typeof window.fbq === "function") {
           window.fbq("track", "CompleteRegistration", {
-            content_name: "AI一人公司 線上說明會",
+            content_name: "AI創業家 線上說明會",
           });
         }
         if (typeof window.gtag === "function") {
@@ -124,7 +124,7 @@ export default function ThankYou() {
             {displayName ? `${displayName}，報名成功！🎉` : "報名成功！🎉"}
           </h1>
           <p className="text-xl text-muted-foreground mb-10">
-            你已成功預約<span className="text-primary font-bold">「AI 一人公司」</span>線上說明會
+            你已成功預約<span className="text-primary font-bold">「AI 創業家」</span>線上說明會
             {attendee?.email && (
               <span className="block text-base mt-2">確認信已寄到 <span className="font-medium text-foreground">{attendee.email}</span></span>
             )}

@@ -959,7 +959,7 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
             name: user.name,
             contractVersion: agreement.contractVersion,
             agreedAt: new Date(agreement.agreedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }),
-            productName: "AI一人公司｜打造你的自動賺錢系統",
+            productName: "AI創業家｜用AI打造你的第一個賺錢系統",
             amount: formattedAmount,
             loginUrl,
           }).catch((err) => console.error("Agreement confirmation email error (admin):", err));
@@ -1652,7 +1652,7 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
 
     await db.insert(purchasesTable).values({
       userId: newUser.id,
-      productName: "AI一人公司｜打造你的自動賺錢系統",
+      productName: "AI創業家｜用AI打造你的第一個賺錢系統",
       amount: realAmount,
       currency: "twd",
       status: "completed",
@@ -4181,7 +4181,7 @@ router.post("/admin/invoices/import", async (req, res) => {
       buyerName: String(inv.buyerName || inv["買受人"] || "") || null,
       buyerEmail: String(inv.buyerEmail || inv["Email"] || inv["email"] || "") || null,
       buyerIdentifier: String(inv.buyerIdentifier || inv["統編"] || "") || null,
-      itemName: String(inv.itemName || inv["品名"] || inv["商品名稱"] || "一人公司課程"),
+      itemName: String(inv.itemName || inv["品名"] || inv["商品名稱"] || "AI創業家課程"),
       amount: Number(inv.amount || inv["金額"] || 0),
       currency: String(inv.currency || inv["幣別"] || "TWD"),
       source: "manual" as const,

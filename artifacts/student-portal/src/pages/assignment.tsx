@@ -37,7 +37,7 @@ const FIELDS = [
     label: "你想服務的客群",
     placeholder: "例如：中小企業主、自媒體創作者、電商賣家...",
     icon: Users,
-    description: "你的一人公司想要幫助什麼樣的人？",
+    description: "你的 AI 創業想要幫助什麼樣的人？",
   },
   {
     key: "painPoint" as const,
@@ -203,7 +203,7 @@ export default function AssignmentPage() {
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl">
             透過以下問題，幫你梳理出你的 AI
-            一人公司定位。不需要完美答案，先寫下來再慢慢調整。
+            AI 創業定位。不需要完美答案，先寫下來再慢慢調整。
           </p>
         </div>
       </motion.div>
@@ -421,7 +421,7 @@ export function SummaryCard({
               第 {lessonNumber} 堂成果
             </span>
             <h3 className="text-xl font-display font-bold mt-1">
-              我的 AI 一人公司定位
+              我的 AI 創業家定位
             </h3>
           </div>
           <div className="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">

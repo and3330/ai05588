@@ -4,7 +4,7 @@ import { BookOpen, MonitorPlay, Bot, Trophy, Headphones } from "lucide-react";
 const topics = [
   {
     icon: BookOpen,
-    title: "AI 一人公司的賺錢邏輯",
+    title: "AI 創業家的賺錢邏輯",
     desc: "拆解一個人如何用 AI 取代整個團隊，打造從 0 到自動收入的完整商業閉環。"
   },
   {
@@ -25,7 +25,7 @@ const topics = [
   {
     icon: Trophy,
     title: "真實變現案例拆解",
-    desc: "分享學員如何從零開始，用 AI 一人公司模式實現月入數萬的被動收入。"
+    desc: "分享學員如何從零開始，用 AI 創業家模式實現月入數萬的被動收入。"
   }
 ];
 
@@ -42,7 +42,7 @@ export function CoursePreviewSection() {
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">說明會帶你看到<span className="text-primary">完整賺錢藍圖</span></h2>
           <div className="w-24 h-1.5 bg-gradient-to-r from-accent to-primary mx-auto rounded-full" />
           <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto">
-            50 分鐘，為你拆解 AI 一人公司的完整系統，讓你看見從 0 到自動收入的清晰路徑。
+            50 分鐘，為你拆解 AI 創業家的完整系統，讓你看見從 0 到自動收入的清晰路徑。
           </p>
         </motion.div>
 

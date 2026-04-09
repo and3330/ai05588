@@ -44,7 +44,7 @@ export function TargetAudienceSection() {
             誰最需要這套<span className="text-primary">翻身系統</span>？
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            不論你現在是什麼身份，只要你不甘於現狀，AI 一人公司就是你的翻身機會。
+            不論你現在是什麼身份，只要你不甘於現狀，AI 創業家就是你的翻身機會。
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
@@ -81,7 +81,7 @@ export function TargetAudienceSection() {
                 <div className="w-12 h-12 rounded-xl bg-accent/20 flex items-center justify-center mb-5">
                   <Globe className="w-6 h-6 text-accent" />
                 </div>
-                <h3 className="text-xl font-bold text-foreground mb-3">一人公司時代已經來臨</h3>
+                <h3 className="text-xl font-bold text-foreground mb-3">AI 創業時代已經來臨</h3>
                 <p className="text-muted-foreground leading-relaxed text-sm">
                   AI 讓一個人就能做到過去整個團隊才能完成的事。建站、行銷、客服、收款——全部自動化，你只需要一台電腦。
                 </p>

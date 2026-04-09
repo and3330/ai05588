@@ -28,7 +28,7 @@ export function RegisterSection() {
               下一場說明會即將額滿，目前僅剩 <span className="text-accent font-bold text-2xl px-1">12</span> 個免費名額
             </p>
             <p className="text-muted-foreground leading-relaxed">
-              免費參加說明會，50 分鐘帶你看懂 AI 一人公司的完整賺錢系統。
+              免費參加說明會，50 分鐘帶你看懂 AI 創業家的完整賺錢系統。
             </p>
           </div>
 

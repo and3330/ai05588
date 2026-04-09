@@ -111,7 +111,7 @@ Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHea
 
 ### `artifacts/seminar-landing` (`@workspace/seminar-landing`)
 
-React + Vite landing page for "Nocoding AI 大學" — course: "AI 一人公司｜打造你的自動賺錢系統". Frontend-only, no backend API calls.
+React + Vite landing page for "Nocoding AI 大學" — course: "AI創業家｜用AI打造你的第一個賺錢系統". Frontend-only, no backend API calls.
 
 - All content in Traditional Chinese (繁體中文)
 - Light professional theme with purple/blue accents
@@ -153,7 +153,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - **API Key**: `STRIPE_SECRET_KEY` environment secret (direct API key, not Replit connector)
 - **Webhook Secret**: `STRIPE_WEBHOOK_SECRET` (optional, for production signature verification)
 - **Mode**: One-time purchase (not subscription)
-- **Product**: "AI一人公司｜打造你的自動賺錢系統" course ($99 USD)
+- **Product**: "AI創業家｜用AI打造你的第一個賺錢系統" course ($99 USD)
 - **Stripe Product ID**: `prod_UCBe0kUUlySmYS`
 - **Stripe Price ID**: `price_1TDnGzGe1ZlVwwmwB1PFx8zh`
 
@@ -284,7 +284,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - **Environment Variables**: `PAY4U_ACCESS_TOKEN` (Bearer token), `PAY4U_BRNH_NO` (branch/store code, default "00001")
 - **Approach**: CreateOrder API → returns APPLY_URL → redirect customer to PAY4U application form → PAY4U webhook push on status change
 - **Endpoints (production)**: `https://md.pay4u.com.tw/customerApi/api/`; test: `https://mdtest.pay4u.com.tw/customerApi/api/`
-- **Order config**: DEAL_NUM=3, RATE_TYPE="03" (零利率), COMMODITY_NM="AI一人公司課程"
+- **Order config**: DEAL_NUM=3, RATE_TYPE="03" (零利率), COMMODITY_NM="AI創業家課程"
 
 ### API Routes
 - `GET /api/pay4u/status` — check if PAY4U is configured

@@ -44,7 +44,7 @@ export default function MyResults() {
           </h1>
           <p className="mt-4 text-lg text-muted-foreground max-w-2xl">
             這裡收集了你在每堂課完成的作業成果。每一份成果都是你建立 AI
-            一人公司的重要里程碑。
+            AI 創業的重要里程碑。
           </p>
         </div>
       </motion.div>

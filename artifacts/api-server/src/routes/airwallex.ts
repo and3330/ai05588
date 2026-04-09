@@ -10,7 +10,7 @@ import crypto from "crypto";
 
 const router: IRouter = Router();
 
-const COURSE_PRODUCT_NAME = "AI一人公司｜打造你的自動賺錢系統";
+const COURSE_PRODUCT_NAME = "AI創業家｜用AI打造你的第一個賺錢系統";
 const CREDITS_PER_NTD = 1;
 const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
 

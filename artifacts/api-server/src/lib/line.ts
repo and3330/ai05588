@@ -137,7 +137,7 @@ export async function lineNotifyCoursePurchase(opts: {
   if (opts.memberLineUserId) {
     try {
       const memberMsg = buildFlexMessage("購買成功通知", "✅", [
-        { label: "課程", value: "AI一人公司｜打造你的自動賺錢系統" },
+        { label: "課程", value: "AI創業家｜用AI打造你的第一個賺錢系統" },
         { label: "金額", value: amountDisplay },
         { label: "狀態", value: "已完成付款 ✓" },
       ]);

@@ -126,7 +126,7 @@ export default function Dashboard() {
             <span className="text-gradient">{user?.name}</span>？
           </h1>
           <p className="mt-4 text-lg text-muted-foreground max-w-2xl">
-            「AI一人公司｜打造你的自動賺錢系統」課程已為您準備就緒。依照順序完成課程，建立屬於你的收入機器。
+            「AI創業家｜用AI打造你的第一個賺錢系統」課程已為您準備就緒。依照順序完成課程，建立屬於你的收入機器。
           </p>
         </div>
       </motion.div>

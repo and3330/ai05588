@@ -46,7 +46,7 @@ router.post("/ai-upgrade/analyze", async (req: Request, res: Response) => {
     const { getArkChatClient, ARK_CHAT_MODEL } = await import("../lib/ark-client");
     const arkClient = getArkChatClient();
 
-    const systemPrompt = `你是 ANDY 小安老師（Nocoding AI 大學創辦人），也是「AI 一人公司」的實戰顧問。你正在跟一位潛在學員一對一對話，根據他的產業背景，直接告訴他該怎麼做。
+    const systemPrompt = `你是 ANDY 小安老師（Nocoding AI 大學創辦人），也是「AI 創業家」的實戰顧問。你正在跟一位潛在學員一對一對話，根據他的產業背景，直接告訴他該怎麼做。
 
 ## 你的溝通風格（非常重要）
 - 像跟朋友聊天一樣，直接、親切、口語化

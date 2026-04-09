@@ -12,8 +12,8 @@ const LESSONS = [
   },
   {
     slug: "lesson-2", lessonNumber: 2,
-    title: "一人公司的商業模式設計",
-    summary: "學習如何用 AI 設計低成本、高效率的一人公司商業模式。",
+    title: "AI 創業家的商業模式設計",
+    summary: "學習如何用 AI 設計低成本、高效率的創業商業模式。",
     duration: "50 分鐘", unlocked: true,
   },
   {
@@ -123,8 +123,8 @@ const LESSON_1_CONTENTS = [
   },
   {
     type: "subtitle" as const, orderIndex: 3,
-    title: "一人公司的黃金時代",
-    body: "AI 讓一個人擁有過去需要一整個團隊才能完成的能力。從行銷、產品開發到客戶服務，AI 工具讓你一人搞定一切。這堂課的最終目標：讓你看見「一人公司」的可能性，並開始規劃屬於你的自動賺錢系統。",
+    title: "AI 創業家的黃金時代",
+    body: "AI 讓一個人擁有過去需要一整個團隊才能完成的能力。從行銷、產品開發到客戶服務，AI 工具讓你一人搞定一切。這堂課的最終目標：讓你看見「AI 創業家」的可能性，並開始規劃屬於你的自動賺錢系統。",
     icon: "rocket",
   },
   {
@@ -141,7 +141,7 @@ const LESSON_1_CONTENTS = [
   },
   {
     type: "keypoint" as const, orderIndex: 6,
-    title: "一人公司年營收突破百萬的案例越來越多",
+    title: "AI 創業家年營收突破百萬的案例越來越多",
     body: "從自動化電商、AI 內容創作到 SaaS 微產品，越來越多人靠 AI 工具單打獨鬥實現百萬營收。這些不是天才——他們只是比別人早一步掌握了正確的工具和方法。",
     icon: "trending-up",
   },

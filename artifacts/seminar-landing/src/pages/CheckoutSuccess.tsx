@@ -71,7 +71,7 @@ export default function CheckoutSuccess() {
     if (sessionStorage.getItem(key)) return;
 
     const amount = parseFloat(info.amount) || 0;
-    const productName = info.productName || "AI一人公司｜打造你的自動賺錢系統";
+    const productName = info.productName || "AI創業家｜用AI打造你的第一個賺錢系統";
 
     if (typeof window.fbq === "function") {
       window.fbq("track", "Purchase", {
@@ -127,7 +127,7 @@ export default function CheckoutSuccess() {
             {info?.name ? `${info.name}，` : ""}付款成功！
           </h1>
           <p className="text-xl text-muted-foreground mb-2">
-            恭喜你正式成為<span className="text-primary font-bold">「AI 一人公司」</span>學員
+            恭喜你正式成為<span className="text-primary font-bold">「AI 創業家」</span>學員
           </p>
           {info?.email && (
             <p className="text-base text-muted-foreground mb-10">
@@ -217,7 +217,7 @@ export default function CheckoutSuccess() {
               參加免費說明會
             </h3>
             <p className="text-muted-foreground mb-4">
-              報名說明會，了解更多課程內容與 AI 一人公司的完整架構
+              報名說明會，了解更多課程內容與 AI 創業家的完整架構
             </p>
             <a
               href="https://ictaorg.ewebinar.com/webinar/23759"

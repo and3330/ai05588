@@ -98,7 +98,7 @@ router.post("/pay4u/landing-checkout", async (req, res) => {
       BRNH_NO: branchNo,
       DEAL_NUM: 3,
       RATE_TYPE: "03",
-      COMMODITY_NM: "AI一人公司課程",
+      COMMODITY_NM: "AI創業家課程",
     });
 
     if (pay4uResult.STATUS_CODE !== 0 && String(pay4uResult.STATUS_CODE) !== "0") {

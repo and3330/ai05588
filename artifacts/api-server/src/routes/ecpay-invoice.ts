@@ -185,7 +185,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     Items: [
       {
         ItemSeq: 1,
-        ItemName: "一人公司課程",
+        ItemName: "AI創業家課程",
         ItemCount: 1,
         ItemWord: "式",
         ItemPrice: amountInTWD,
@@ -307,7 +307,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
         buyerName: (customerName?.trim() || purchaseUser?.name || ""),
         buyerEmail: (customerEmail?.trim() || purchaseUser?.email || ""),
         buyerIdentifier: hasIdentifier ? customerIdentifier!.trim() : null,
-        itemName: "一人公司課程",
+        itemName: "AI創業家課程",
         amount: amountInTWD,
         currency: "TWD",
         source: "ecpay",

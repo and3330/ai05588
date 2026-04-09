@@ -226,7 +226,7 @@ export default function Checkout() {
 
       if (typeof window.fbq === "function") {
         window.fbq("track", "InitiateCheckout", {
-          content_name: "AI一人公司｜打造你的自動賺錢系統",
+          content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
           currency: "TWD",
           value: 6888,
         });
@@ -235,7 +235,7 @@ export default function Checkout() {
         window.gtag("event", "begin_checkout", {
           currency: "TWD",
           value: 6888,
-          items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6888 }],
+          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
         });
       }
 
@@ -278,7 +278,7 @@ export default function Checkout() {
       if (data.url) {
         if (typeof window.fbq === "function") {
           window.fbq("track", "AddPaymentInfo", {
-            content_name: "AI一人公司｜打造你的自動賺錢系統",
+            content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
             currency: "TWD",
             value: 6888,
           });
@@ -288,7 +288,7 @@ export default function Checkout() {
             currency: "TWD",
             value: 6888,
             payment_type: "credit_card",
-            items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6888 }],
+            items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
           });
         }
         window.location.href = data.url;
@@ -330,7 +330,7 @@ export default function Checkout() {
 
       if (typeof window.fbq === "function") {
         window.fbq("track", "AddPaymentInfo", {
-          content_name: "AI一人公司｜打造你的自動賺錢系統",
+          content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
           currency: "TWD",
           value: 6888,
         });
@@ -340,7 +340,7 @@ export default function Checkout() {
           currency: "TWD",
           value: 6888,
           payment_type: "airwallex",
-          items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6888 }],
+          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
         });
       }
 
@@ -385,7 +385,7 @@ export default function Checkout() {
       if (data.url) {
         if (typeof window.fbq === "function") {
           window.fbq("track", "AddPaymentInfo", {
-            content_name: "AI一人公司｜打造你的自動賺錢系統",
+            content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
             currency: "TWD",
             value: 6888,
           });
@@ -395,7 +395,7 @@ export default function Checkout() {
             currency: "TWD",
             value: 6888,
             payment_type: "installment_pay4u",
-            items: [{ item_name: "AI一人公司｜打造你的自動賺錢系統", price: 6888 }],
+            items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
           });
         }
         window.location.href = data.url;
@@ -424,8 +424,8 @@ export default function Checkout() {
             <span className="text-sm font-bold tracking-wide">說明會限定優惠</span>
           </div>
           <h1 className="text-3xl md:text-5xl font-black text-foreground mb-4 leading-tight">
-            AI 一人公司<br className="hidden md:block" />
-            <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">打造你的自動賺錢系統</span>
+            AI 創業家<br className="hidden md:block" />
+            <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">用 AI 打造你的第一個賺錢系統</span>
           </h1>
           <p className="text-lg text-muted-foreground max-w-xl mx-auto">
             不寫程式，用 AI 建立你的收入機器。17 堂課帶你完成完整佈局。

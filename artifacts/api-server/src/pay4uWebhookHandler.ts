@@ -291,7 +291,7 @@ async function handlePay4uApproved(storeApplyNo: string, orderAmount: number, cu
     await db.insert(purchasesTable).values({
       userId,
       stripeCheckoutSessionId: storeApplyNo,
-      productName: "AI一人公司｜打造你的自動賺錢系統",
+      productName: "AI創業家｜用AI打造你的第一個賺錢系統",
       amount: amount * 100,
       currency: "twd",
       status: "completed",
@@ -363,7 +363,7 @@ async function handlePay4uApproved(storeApplyNo: string, orderAmount: number, cu
         name: customerName,
         contractVersion: agreement.contractVersion,
         agreedAt: new Date(agreement.agreedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }),
-        productName: "AI一人公司｜打造你的自動賺錢系統",
+        productName: "AI創業家｜用AI打造你的第一個賺錢系統",
         amount: formattedAmount,
         loginUrl,
       }).catch((err) => console.error("Agreement confirmation email error (PAY4U):", err));

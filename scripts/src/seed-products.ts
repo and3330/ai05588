@@ -7,7 +7,7 @@ async function createProducts() {
     console.log("Checking for existing course product...");
 
     const existingProducts = await stripe.products.search({
-      query: "name:'AI一人公司｜打造你的自動賺錢系統' AND active:'true'",
+      query: "name:'AI創業家｜用AI打造你的第一個賺錢系統' AND active:'true'",
     });
 
     if (existingProducts.data.length > 0) {
@@ -30,9 +30,9 @@ async function createProducts() {
     console.log("Creating course product and price in Stripe...");
 
     const product = await stripe.products.create({
-      name: "AI一人公司｜打造你的自動賺錢系統",
+      name: "AI創業家｜用AI打造你的第一個賺錢系統",
       description:
-        "完整 12 堂課程，教你用 AI 打造一人公司的自動賺錢系統。包含課程影片、作業系統、AI 工具實戰指南。",
+        "完整 17 堂課程，教你用 AI 打造你的第一個賺錢系統。包含課程影片、作業系統、AI 工具實戰指南。",
       metadata: {
         type: "course",
         courseSlug: "ai-solopreneur",

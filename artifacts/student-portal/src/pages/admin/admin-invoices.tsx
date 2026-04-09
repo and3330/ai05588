@@ -26,7 +26,7 @@ function AddInvoiceModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
   const [buyerName, setBuyerName] = React.useState("");
   const [buyerEmail, setBuyerEmail] = React.useState("");
   const [buyerIdentifier, setBuyerIdentifier] = React.useState("");
-  const [itemName, setItemName] = React.useState("一人公司課程");
+  const [itemName, setItemName] = React.useState("AI創業家課程");
   const [amount, setAmount] = React.useState("");
   const [note, setNote] = React.useState("");
   const [saving, setSaving] = React.useState(false);
@@ -185,7 +185,7 @@ function ImportModal({ onClose, onImported }: { onClose: () => void; onImported:
               onChange={(e) => setJsonText(e.target.value)}
               rows={10}
               className="w-full px-3 py-2 rounded-lg border border-gray-200 text-xs font-mono"
-              placeholder={`[\n  {\n    "invoiceNo": "AA-12345678",\n    "invoiceDate": "2025-04-08",\n    "buyerName": "王小明",\n    "buyerEmail": "test@test.com",\n    "itemName": "一人公司課程",\n    "amount": 6888\n  }\n]`}
+              placeholder={`[\n  {\n    "invoiceNo": "AA-12345678",\n    "invoiceDate": "2025-04-08",\n    "buyerName": "王小明",\n    "buyerEmail": "test@test.com",\n    "itemName": "AI創業家課程",\n    "amount": 6888\n  }\n]`}
             />
           </div>
 

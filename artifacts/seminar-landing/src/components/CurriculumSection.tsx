@@ -17,7 +17,7 @@ const phases = [
     color: "from-violet-500 to-purple-500",
     dotColor: "bg-violet-500",
     lessons: [
-      { num: 1, icon: Lightbulb, title: "AI 時代淘汰誰？AI 系統一人公司", desc: "AI衝擊 · 三種槓桿 · AI系統思維 · 五大AI工具介紹", result: "你的一人公司藍圖" },
+      { num: 1, icon: Lightbulb, title: "AI 時代淘汰誰？AI 創業家系統", desc: "AI衝擊 · 三種槓桿 · AI系統思維 · 五大AI工具介紹", result: "你的創業藍圖" },
       { num: 2, icon: Target, title: "商業模式設計｜AI 打造你的第一個收入模型", desc: "收入模型 · 變現公式 · 教學型／販售型／服務型 · 商業模式設計", result: "你的第一個收入模型" },
       { num: 3, icon: Heart, title: "打造你的人生故事｜感動別人之前，先說清楚你是誰", desc: "感動公式 · 六個自我介紹元素 · AI整理故事 · 官網靈魂素材", result: "完整自我介紹故事稿" },
     ],
@@ -99,7 +99,7 @@ export function CurriculumSection() {
             17 堂課，打造你的<span className="text-primary">自動賺錢系統</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            17 單元 · 4 大階段 · 從覺醒到自動賺錢，帶你完成「AI 一人公司」的完整佈局。
+            17 單元 · 4 大階段 · 從覺醒到自動賺錢，帶你完成「AI 創業家」的完整佈局。
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
@@ -177,7 +177,7 @@ export function CurriculumSection() {
             className="mt-12 rounded-2xl p-8 text-center bg-gradient-to-r from-primary/5 to-accent/5 border border-primary/20"
           >
             <h3 className="text-xl font-bold text-foreground mb-2 bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-              完整一人公司商業閉環
+              完整 AI 創業商業閉環
             </h3>
             <p className="text-sm text-muted-foreground tracking-wider">
               流量 → 成交 → 回購 → 放大 → 自動運作

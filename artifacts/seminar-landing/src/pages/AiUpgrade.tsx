@@ -174,7 +174,7 @@ export default function AiUpgrade() {
             <h1 className="text-3xl md:text-5xl lg:text-6xl font-black text-foreground mb-6 leading-tight">
               你的產業，如何用 AI<br />
               <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
-                變成「一人公司」？
+                成為「AI 創業家」？
               </span>
             </h1>
             <p className="text-lg md:text-xl text-muted-foreground mb-10 max-w-2xl mx-auto leading-relaxed">
@@ -427,7 +427,7 @@ export default function AiUpgrade() {
                     免費報名說明會
                     <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                   </a>
-                  <p className="text-sm text-muted-foreground mt-4">了解如何打造你的 AI 一人公司自動賺錢系統</p>
+                  <p className="text-sm text-muted-foreground mt-4">了解如何用 AI 打造你的第一個賺錢系統</p>
                 </motion.div>
               </div>
             </section>
@@ -557,7 +557,7 @@ export default function AiUpgrade() {
               準備好讓 AI 幫你的產業升級了嗎？
             </h2>
             <p className="text-muted-foreground text-lg mb-8">
-              報名免費說明會，了解如何用 AI 打造你的一人公司自動賺錢系統
+              報名免費說明會，了解如何用 AI 打造你的第一個賺錢系統
             </p>
             <a
               href={`${basePath}/#register`}

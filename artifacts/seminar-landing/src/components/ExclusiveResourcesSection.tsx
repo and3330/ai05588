@@ -6,7 +6,7 @@ const coreAdvantages = [
     icon: Globe,
     title: "專屬會員平台",
     desc: "不只是課程，你會擁有一個完整的線上平台。課程內容、AI 工具、社群交流，全部整合在一個地方。",
-    highlight: "你的一人公司總部",
+    highlight: "你的 AI 創業總部",
     color: "primary",
   },
   {

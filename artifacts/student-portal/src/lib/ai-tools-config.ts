@@ -32,7 +32,7 @@ export const AI_TOOLS: AiToolDef[] = [
     id: "business-model-you",
     name: "個人商業模式畫布",
     lessonNumber: 2,
-    description: "用 Business Model You 框架，打造專屬你的一人公司商業模式",
+    description: "用 Business Model You 框架，打造專屬你的 AI 創業商業模式",
     icon: "📋",
     fields: [
       { name: "coreResources", label: "核心資源 — 我是誰？我擁有什麼？", placeholder: "例如：擅長文案撰寫、10年業務經驗、有行銷人脈圈、具備設計軟體技能..." },
@@ -155,7 +155,7 @@ export const AI_TOOLS: AiToolDef[] = [
     id: "life-blueprint",
     name: "人生藍圖生成器",
     lessonNumber: 12,
-    description: "設計你的 AI 一人公司完整啟動計畫",
+    description: "設計你的 AI 創業家完整啟動計畫",
     icon: "🌟",
     fields: [
       { name: "currentState", label: "你的現況", placeholder: "例如：上班族，月薪 5 萬，想建立副業..." },

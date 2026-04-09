@@ -19,7 +19,7 @@ function getStripe(): Stripe {
 }
 
 const CREDITS_PER_NTD = 1;
-const COURSE_PRODUCT_NAME = "AI一人公司｜打造你的自動賺錢系統";
+const COURSE_PRODUCT_NAME = "AI創業家｜用AI打造你的第一個賺錢系統";
 
 export const pendingPasswordHashes = new Map<string, string>();
 
@@ -690,7 +690,7 @@ router.get("/stripe/landing-purchase-info", async (req, res) => {
       currency: "TWD",
       sessionId: session.id,
       plan: session.metadata?.plan || "",
-      productName: "AI一人公司｜打造你的自動賺錢系統",
+      productName: "AI創業家｜用AI打造你的第一個賺錢系統",
     });
   } catch (err) {
     console.error("Landing purchase info error:", err);
