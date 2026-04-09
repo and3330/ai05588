@@ -295,54 +295,36 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
       if (userProfile.country) contextStr += `\n地區：${userProfile.country}`;
     }
 
+    const MAX_CONTEXT_CHARS = 1000;
+    let remainChars = MAX_CONTEXT_CHARS;
+
     if (userAssignments.length > 0) {
-      const contextParts = userAssignments.map((row) => {
-        const a = row.assignment;
-        const lines: string[] = [`--- 第 ${row.lessonNumber} 堂「${row.lessonTitle}」作業（${a.status === "submitted" ? "已提交" : "草稿"}）---`];
-        if (a.currentWork) lines.push(`目前工作/技能：${a.currentWork}`);
-        if (a.targetAudience) lines.push(`目標客群：${a.targetAudience}`);
-        if (a.painPoint) lines.push(`能解決的問題：${a.painPoint}`);
-        if (a.monetization) lines.push(`變現方式：${a.monetization}`);
-        if (a.aiSkillScore != null) lines.push(`AI 工具熟練度：${a.aiSkillScore}/10`);
-        if (a.systemScore != null) lines.push(`自動化系統能力：${a.systemScore}/10`);
-        if (a.passiveIncomeScore != null) lines.push(`被動收入進度：${a.passiveIncomeScore}/10`);
-        return lines.join("\n");
-      });
-      contextStr += `\n\n【學員的作業表單資料】\n${contextParts.join("\n\n")}`;
-    } else {
-      contextStr += `\n\n【學員的作業表單資料】\n（學員尚未填寫任何作業）`;
+      const latestAssignment = userAssignments[userAssignments.length - 1];
+      const a = latestAssignment.assignment;
+      const parts: string[] = [];
+      if (a.currentWork) parts.push(`工作/技能：${a.currentWork}`);
+      if (a.targetAudience) parts.push(`目標客群：${a.targetAudience}`);
+      if (a.painPoint) parts.push(`能解決的問題：${a.painPoint}`);
+      if (a.monetization) parts.push(`變現方式：${a.monetization}`);
+      const block = `\n\n【學員定位摘要】\n${parts.join("\n")}`;
+      contextStr += block;
+      remainChars -= block.length;
     }
 
-    if (toolResults.length > 0) {
-      const resultsByLesson = new Map<number, string[]>();
-      for (const r of toolResults) {
+    if (toolResults.length > 0 && remainChars > 100) {
+      const latest = toolResults.slice(0, 3);
+      const summaries: string[] = [];
+      for (const r of latest) {
         const toolInfo = toolNameMap.get(r.toolId);
-        const lessonNum = toolInfo?.lessonNumber ?? 0;
         const toolName = toolInfo?.name ?? r.toolId;
-        const truncated = r.result.length > 800 ? r.result.slice(0, 800) + "…（截斷）" : r.result;
-        const inputSummary = Object.entries(r.inputs as Record<string, string>)
-          .map(([k, v]) => `${k}：${typeof v === "string" && v.length > 100 ? v.slice(0, 100) + "…" : v}`)
-          .join("｜");
-        const entry = `🔧 工具「${toolName}」\n輸入：${inputSummary}\n成果：\n${truncated}`;
-        if (!resultsByLesson.has(lessonNum)) resultsByLesson.set(lessonNum, []);
-        resultsByLesson.get(lessonNum)!.push(entry);
+        const truncated = r.result.length > 200 ? r.result.slice(0, 200) + "…" : r.result;
+        const s = `${toolName}：${truncated}`;
+        if (summaries.join("\n").length + s.length > remainChars - 30) break;
+        summaries.push(s);
       }
-
-      const parts: string[] = [];
-      const sortedLessons = [...resultsByLesson.keys()].sort((a, b) => a - b);
-      let totalChars = 0;
-      const MAX_CONTEXT_CHARS = 8000;
-      for (const lessonNum of sortedLessons) {
-        if (totalChars >= MAX_CONTEXT_CHARS) break;
-        const entries = resultsByLesson.get(lessonNum)!;
-        const latest = entries.slice(0, 3);
-        const section = `--- 第 ${lessonNum} 堂課成果（共 ${entries.length} 筆，顯示最近 ${latest.length} 筆）---\n${latest.join("\n\n")}`;
-        totalChars += section.length;
-        parts.push(section);
+      if (summaries.length > 0) {
+        contextStr += `\n\n【最近 AI 工具成果】\n${summaries.join("\n")}`;
       }
-      contextStr += `\n\n【學員的 AI 工具成果（我的成果）】\n${parts.join("\n\n")}`;
-    } else {
-      contextStr += `\n\n【學員的 AI 工具成果】\n（學員尚未使用任何 AI 工具）`;
     }
 
     const chatMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
