@@ -106,7 +106,7 @@ export function SocialProofToast({ action }: { action: string }) {
   }, [showNext]);
 
   return (
-    <div className="fixed bottom-20 sm:bottom-4 left-3 sm:left-4 z-[9999] pointer-events-none" style={{ maxWidth: "min(320px, calc(100vw - 24px))" }}>
+    <div className="fixed bottom-36 sm:bottom-4 left-3 sm:left-4 z-[9999] pointer-events-none" style={{ maxWidth: "min(320px, calc(100vw - 24px))" }}>
       <AnimatePresence>
         {visible && notification && (
           <motion.div
