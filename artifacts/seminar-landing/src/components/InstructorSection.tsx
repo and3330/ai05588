@@ -1,5 +1,8 @@
 import { motion } from "framer-motion";
-import { Award, Star, Terminal, DollarSign, Rocket, Users, Instagram } from "lucide-react";
+import {
+  Award, Star, Terminal, DollarSign, Rocket, Users, Instagram,
+  Briefcase, GraduationCap, Megaphone, Building2, Sparkles,
+} from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 
@@ -11,7 +14,7 @@ const proofPoints = [
   },
   {
     icon: Terminal,
-    text: "12 年連續創業者，創立與合夥 15 間品牌",
+    text: "15 年連續創業者，持有 10+ 家企業股東身份",
   },
   {
     icon: Users,
@@ -23,13 +26,22 @@ const proofPoints = [
   },
   {
     icon: Rocket,
-    text: "資深多產業行銷、教育顧問，AI 轉型輔導顧問",
+    text: "橫跨教育、行銷、餐飲、清潔、電商、新創顧問等多元產業",
   },
   {
     icon: Award,
     text: "前作品集的每一套系統，都是自己用 AI 做的",
     highlight: true,
   },
+];
+
+const businesses = [
+  { icon: GraduationCap, name: "CM 學院", desc: "多元才藝教育" },
+  { icon: Megaphone, name: "酷 Magic", desc: "公關整合行銷" },
+  { icon: Star, name: "國際兒童才藝協會", desc: "培養未來之星" },
+  { icon: Building2, name: "AFFAIR BISTRO", desc: "精緻雞尾酒吧" },
+  { icon: Briefcase, name: "清潔事業", desc: "冷氣·洗衣機·水管" },
+  { icon: Sparkles, name: "新創事業顧問", desc: "企業孵化 & 會員經營" },
 ];
 
 export function InstructorSection() {
@@ -66,7 +78,7 @@ export function InstructorSection() {
               viewport={{ once: true }}
               className="md:col-span-7"
             >
-              <div className="inline-block px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-sm font-semibold mb-4">你的 AI 教練</div>
+              <div className="inline-block px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-sm font-semibold mb-4">你的 AI 創業教練</div>
               <h2 className="text-3xl md:text-5xl font-black text-foreground mb-1">ANDY 小安老師</h2>
               <div className="flex items-center gap-3 mb-4">
                 <p className="text-lg text-muted-foreground">Andy Cheng</p>
@@ -80,6 +92,10 @@ export function InstructorSection() {
                   <span>Instagram</span>
                 </a>
               </div>
+
+              <p className="text-muted-foreground text-sm leading-relaxed mb-5">
+                15 年創業歷程，從教育、餐飲、清潔、行銷到電商，涉足多元產業，持有 10+ 家企業股東身份，持續拓展商業版圖。不只是教你工具，更以真實的多產業創業經驗，帶你看懂商業本質、避開創業陷阱，用 AI 打造屬於你自己的賺錢系統。
+              </p>
 
               <div className="relative p-5 rounded-2xl bg-gradient-to-r from-primary/5 to-accent/5 border border-primary/20 mb-8">
                 <p className="text-lg text-foreground font-bold leading-relaxed">
@@ -108,6 +124,35 @@ export function InstructorSection() {
               </div>
             </motion.div>
           </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.2 }}
+            className="relative z-10 mt-12 pt-10 border-t border-border/50"
+          >
+            <h3 className="text-center text-lg font-bold text-foreground mb-2">事業版圖</h3>
+            <p className="text-center text-sm text-muted-foreground mb-6">橫跨多元產業的實戰創業經驗</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+              {businesses.map((biz, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: 0.05 * i }}
+                  className="flex flex-col items-center gap-2 p-4 rounded-xl bg-muted/30 hover:bg-primary/5 border border-transparent hover:border-primary/20 transition-colors text-center"
+                >
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <biz.icon className="w-5 h-5 text-primary" />
+                  </div>
+                  <span className="text-sm font-semibold text-foreground leading-tight">{biz.name}</span>
+                  <span className="text-xs text-muted-foreground leading-tight">{biz.desc}</span>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
         </div>
       </div>
     </section>
