@@ -865,26 +865,6 @@ export default function AdminOrders() {
   const manualOrders = filteredOrders.filter((o) => o.source === "order" && (o.status === "completed" || o.status === "paid"));
   const totalManualAmount = manualOrders.reduce((s, o) => s + o.amount, 0);
 
-  const [adCost, setAdCost] = React.useState(() => {
-    const n = Number(localStorage.getItem("admin_ad_cost"));
-    return Number.isFinite(n) ? n : 0;
-  });
-  const [adCostInput, setAdCostInput] = React.useState(() => {
-    const n = Number(localStorage.getItem("admin_ad_cost"));
-    return Number.isFinite(n) && n > 0 ? String(n) : "";
-  });
-  const [editingAdCost, setEditingAdCost] = React.useState(false);
-
-  const handleAdCostSave = () => {
-    const val = Math.max(0, Math.round(Number(adCostInput) || 0));
-    setAdCost(val);
-    setAdCostInput(val > 0 ? String(val) : "");
-    localStorage.setItem("admin_ad_cost", String(val));
-    setEditingAdCost(false);
-  };
-
-  const totalNetAfterAd = totalNet - adCost;
-
   const [deletingId, setDeletingId] = React.useState<number | null>(null);
 
   const handleDelete = async (order: Order) => {
@@ -1047,35 +1027,8 @@ export default function AdminOrders() {
               <div className="text-lg font-bold text-red-600">-NT$ {totalTax.toLocaleString()}</div>
             </div>
             <div className="bg-white rounded-xl border border-border p-3">
-              <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
-                廣告費用
-                <button onClick={() => { if (editingAdCost) { setAdCostInput(adCost > 0 ? String(adCost) : ""); } setEditingAdCost(!editingAdCost); }} className="text-blue-500 hover:text-blue-700 text-[10px] underline">
-                  {editingAdCost ? "取消" : "編輯"}
-                </button>
-              </div>
-              {editingAdCost ? (
-                <div className="flex gap-1 items-center mt-1">
-                  <input
-                    type="number"
-                    value={adCostInput}
-                    onChange={(e) => setAdCostInput(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleAdCostSave()}
-                    placeholder="0"
-                    className="w-full px-2 py-1 text-sm border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-primary"
-                    autoFocus
-                  />
-                  <button onClick={handleAdCostSave} className="px-2 py-1 bg-primary text-white text-xs rounded-lg shrink-0">
-                    存
-                  </button>
-                </div>
-              ) : (
-                <div className="text-lg font-bold text-red-600">-NT$ {adCost.toLocaleString()}</div>
-              )}
-            </div>
-            <div className="bg-white rounded-xl border-2 border-green-200 p-3">
               <div className="text-xs text-muted-foreground mb-1">淨收入</div>
-              <div className="text-lg font-bold text-green-700">NT$ {totalNetAfterAd.toLocaleString()}</div>
-              <div className="text-[10px] text-muted-foreground">收入 - 手續費 - 稅 - 廣告</div>
+              <div className="text-lg font-bold text-green-700">NT$ {totalNet.toLocaleString()}</div>
             </div>
           </div>
           {invoiceCount > 0 && (
