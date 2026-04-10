@@ -1,8 +1,5 @@
 import { motion } from "framer-motion";
-import {
-  Award, Star, Terminal, DollarSign, Rocket, Users, Instagram,
-  Briefcase, GraduationCap, Megaphone, Building2, Sparkles,
-} from "lucide-react";
+import { Award, Star, Terminal, DollarSign, Rocket, Users, Instagram } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 
@@ -35,14 +32,6 @@ const proofPoints = [
   },
 ];
 
-const businesses = [
-  { icon: GraduationCap, name: "CM 學院", desc: "多元才藝教育" },
-  { icon: Megaphone, name: "酷 Magic", desc: "公關整合行銷" },
-  { icon: Star, name: "國際兒童才藝協會", desc: "培養未來之星" },
-  { icon: Building2, name: "AFFAIR BISTRO", desc: "精緻雞尾酒吧" },
-  { icon: Briefcase, name: "清潔事業", desc: "冷氣·洗衣機·水管" },
-  { icon: Sparkles, name: "新創事業顧問", desc: "企業孵化 & 會員經營" },
-];
 
 export function InstructorSection() {
   const trackRef = useTrackView(() => tracking.viewInstructor());
@@ -125,34 +114,6 @@ export function InstructorSection() {
             </motion.div>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.2 }}
-            className="relative z-10 mt-12 pt-10 border-t border-border/50"
-          >
-            <h3 className="text-center text-lg font-bold text-foreground mb-2">事業版圖</h3>
-            <p className="text-center text-sm text-muted-foreground mb-6">橫跨多元產業的實戰創業經驗</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-              {businesses.map((biz, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 12 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.05 * i }}
-                  className="flex flex-col items-center gap-2 p-4 rounded-xl bg-muted/30 hover:bg-primary/5 border border-transparent hover:border-primary/20 transition-colors text-center"
-                >
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <biz.icon className="w-5 h-5 text-primary" />
-                  </div>
-                  <span className="text-sm font-semibold text-foreground leading-tight">{biz.name}</span>
-                  <span className="text-xs text-muted-foreground leading-tight">{biz.desc}</span>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
         </div>
       </div>
     </section>
