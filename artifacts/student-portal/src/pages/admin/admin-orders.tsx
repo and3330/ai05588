@@ -847,7 +847,7 @@ export default function AdminOrders() {
   const totalAmount = paidOrders.reduce((s, o) => s + getAmtTWD(o), 0);
   const totalFee = paidOrders.reduce((s, o) => s + (o.channelFeeAmount || 0), 0);
   const totalTax = paidOrders.reduce((s, o) => s + (o.taxAmount || 0), 0);
-  const totalNet = paidOrders.reduce((s, o) => s + (o.netAmount || 0), 0);
+  const totalNet = totalAmount - totalFee - totalTax;
 
   const foreignByCurrency = foreignPaid.reduce<Record<string, { count: number; total: number; totalTWD: number }>>((acc, o) => {
     const cur = (o.currency || "").toUpperCase();
