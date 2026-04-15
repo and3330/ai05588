@@ -2324,7 +2324,7 @@ router.get("/admin/progress", requireAdmin, async (_req, res) => {
   }
 });
 
-router.get("/admin/finance/expenses", requireAdmin, async (_req, res) => {
+router.get("/admin/finance/expenses", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const expenses = await db
       .select()
@@ -2408,7 +2408,7 @@ router.delete("/admin/finance/expenses/:id", requireAdmin, async (req, res) => {
   }
 });
 
-router.get("/admin/finance/income", requireAdmin, async (_req, res) => {
+router.get("/admin/finance/income", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const income = await db
       .select()
@@ -2510,7 +2510,7 @@ router.delete("/admin/finance/income/:id", requireAdmin, async (req, res) => {
   }
 });
 
-router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
+router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const [expenses, income, purchases, orders] = await Promise.all([
       db.select().from(expensesTable),
@@ -2653,7 +2653,7 @@ router.get("/admin/finance/summary", requireAdmin, async (_req, res) => {
   }
 });
 
-router.get("/admin/finance/daily-orders", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
     const days = parseInt((req.query.days as string) || "30", 10);
     const startDate = new Date();
@@ -2758,7 +2758,7 @@ router.get("/admin/finance/daily-orders", requireAdmin, async (req: Request, res
   }
 });
 
-router.get("/admin/finance/ad-roas", requireAdmin, async (req: Request, res: Response) => {
+router.get("/admin/finance/ad-roas", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
     const days = parseInt((req.query.days as string) || "30", 10);
 
