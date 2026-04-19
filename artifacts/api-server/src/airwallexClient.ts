@@ -82,3 +82,35 @@ export function getAirwallexBaseUrl(): string {
     ? "https://checkout-demo.airwallex.com"
     : "https://checkout.airwallex.com";
 }
+
+export function getAirwallexEnv(): "demo" | "prod" {
+  const { isDemo } = getConfig();
+  return isDemo ? "demo" : "prod";
+}
+
+export function buildHostedCheckoutUrl(params: {
+  intentId: string;
+  clientSecret: string;
+  currency: string;
+  countryCode?: string;
+  successUrl?: string;
+  failUrl?: string;
+  customerEmail?: string;
+  customerName?: string;
+}): string {
+  const base = getAirwallexBaseUrl();
+  const env = getAirwallexEnv();
+  const qs = new URLSearchParams({
+    intent_id: params.intentId,
+    client_secret: params.clientSecret,
+    mode: "payment",
+    currency: params.currency,
+    env,
+  });
+  if (params.countryCode) qs.set("country_code", params.countryCode);
+  if (params.successUrl) qs.set("successUrl", params.successUrl);
+  if (params.failUrl) qs.set("failUrl", params.failUrl);
+  if (params.customerEmail) qs.set("customer_email", params.customerEmail);
+  if (params.customerName) qs.set("customer_name", params.customerName);
+  return `${base}/#/standalone/checkout?${qs.toString()}`;
+}
