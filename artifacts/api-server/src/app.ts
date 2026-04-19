@@ -9,6 +9,7 @@ import { handleStripeWebhook } from "./webhookHandler";
 import { handleAirwallexWebhook } from "./airwallexWebhookHandler";
 import { handleLineWebhook } from "./lineWebhookHandler";
 import { handlePay4uWebhook } from "./pay4uWebhookHandler";
+import { handleBunnyUpload } from "./routes/bunny-upload-handler";
 
 declare module "express-session" {
   interface SessionData {
@@ -62,6 +63,12 @@ app.post(
   "/api/pay4u/webhook",
   express.raw({ type: "application/json" }),
   handlePay4uWebhook,
+);
+
+app.post(
+  "/api/storage/bunny/upload",
+  express.raw({ type: () => true, limit: "200mb" }),
+  handleBunnyUpload,
 );
 
 

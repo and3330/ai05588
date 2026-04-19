@@ -1,5 +1,5 @@
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   FileDown,
   Loader2,
@@ -12,10 +12,13 @@ import {
   AlertCircle,
   CheckCircle2,
   Gift,
-  Filter,
+  Search,
   Copy,
   Check,
   Type,
+  Sparkles,
+  TrendingUp,
+  Package,
 } from "lucide-react";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,6 +26,7 @@ import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
 type FilterType = "all" | "free" | "paid";
+type CategoryFilter = "all" | "template" | "file" | "link" | "text";
 
 interface Resource {
   id: number;
@@ -41,12 +45,12 @@ interface Resource {
 
 const containerVariants = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+  show: { opacity: 1, transition: { staggerChildren: 0.05 } },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 24 } },
+  hidden: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 26 } },
 };
 
 const categoryIcons: Record<string, React.ElementType> = {
@@ -63,10 +67,37 @@ const categoryLabels: Record<string, string> = {
   text: "文字",
 };
 
+const categoryColors: Record<string, { bg: string; text: string; iconBg: string }> = {
+  template: { bg: "bg-violet-50", text: "text-violet-700", iconBg: "bg-violet-100 text-violet-600" },
+  file: { bg: "bg-blue-50", text: "text-blue-700", iconBg: "bg-blue-100 text-blue-600" },
+  link: { bg: "bg-emerald-50", text: "text-emerald-700", iconBg: "bg-emerald-100 text-emerald-600" },
+  text: { bg: "bg-amber-50", text: "text-amber-700", iconBg: "bg-amber-100 text-amber-600" },
+};
+
 function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function resolveDownloadUrl(raw: string): string {
+  if (!raw) return raw;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith("/objects/")) return `/api/storage${raw}`;
+  if (raw.startsWith("/api/")) return raw;
+  return raw;
+}
+
+function triggerDownload(url: string, filename?: string | null) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  if (filename) a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
 }
 
 export default function ResourceDownloads() {
@@ -77,11 +108,13 @@ export default function ResourceDownloads() {
   const [downloading, setDownloading] = React.useState<number | null>(null);
   const [toast, setToast] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
   const [filter, setFilter] = React.useState<FilterType>("all");
+  const [categoryFilter, setCategoryFilter] = React.useState<CategoryFilter>("all");
+  const [search, setSearch] = React.useState("");
 
   React.useEffect(() => {
     fetch("/api/resources", { credentials: "include" })
       .then((r) => r.json())
-      .then((data) => setResources(data))
+      .then((data) => setResources(Array.isArray(data) ? data : []))
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -120,15 +153,8 @@ export default function ResourceDownloads() {
         return;
       }
 
-      if (resource.category === "link") {
-        window.open(data.downloadUrl, "_blank");
-      } else {
-        const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
-        const fullUrl = data.downloadUrl.startsWith("http")
-          ? data.downloadUrl
-          : `${baseUrl}/api/storage${data.downloadUrl}`;
-        window.open(fullUrl, "_blank");
-      }
+      const finalUrl = resolveDownloadUrl(data.downloadUrl);
+      triggerDownload(finalUrl, resource.category === "link" ? null : resource.fileName);
 
       setResources((prev) =>
         prev.map((r) => (r.id === resource.id ? { ...r, downloadCount: r.downloadCount + 1 } : r)),
@@ -137,8 +163,8 @@ export default function ResourceDownloads() {
       setToast({
         type: "success",
         message: data.creditDeducted > 0
-          ? `下載成功，已扣除 ${data.creditDeducted} 積分`
-          : "下載成功",
+          ? `成功！已扣除 ${data.creditDeducted} 積分`
+          : resource.category === "link" ? "已開啟連結" : "下載開始",
       });
     } catch {
       setToast({ type: "error", message: "下載失敗，請稍後再試" });
@@ -146,6 +172,25 @@ export default function ResourceDownloads() {
       setDownloading(null);
     }
   };
+
+  const filtered = React.useMemo(() => {
+    return resources.filter((r) => {
+      if (filter === "free" && r.creditCost > 0) return false;
+      if (filter === "paid" && r.creditCost === 0) return false;
+      if (categoryFilter !== "all" && r.category !== categoryFilter) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const inTitle = r.title.toLowerCase().includes(q);
+        const inDesc = (r.description || "").toLowerCase().includes(q);
+        if (!inTitle && !inDesc) return false;
+      }
+      return true;
+    });
+  }, [resources, filter, categoryFilter, search]);
+
+  const totalDownloads = resources.reduce((sum, r) => sum + r.downloadCount, 0);
+  const freeCount = resources.filter((r) => r.creditCost === 0).length;
+  const paidCount = resources.filter((r) => r.creditCost > 0).length;
 
   if (loading) {
     return (
@@ -156,149 +201,172 @@ export default function ResourceDownloads() {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="show" className="space-y-8">
-      {toast && (
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          className={`fixed top-6 right-6 z-50 flex items-center gap-2 px-5 py-3 rounded-xl shadow-lg text-sm font-medium ${
-            toast.type === "success" ? "bg-green-50 text-green-700 border border-green-200" : "bg-red-50 text-red-700 border border-red-200"
-          }`}
-        >
-          {toast.type === "success" ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-          {toast.message}
-        </motion.div>
-      )}
-
-      <motion.div variants={itemVariants}>
-        <h1 className="text-3xl font-display font-bold text-foreground">資源下載區</h1>
-        <p className="text-muted-foreground mt-2 text-lg">模板、檔案和工具，幫你快速上手</p>
-        <OptionalServiceNotice />
-        {user && (
-          <div className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 bg-primary/5 rounded-full text-sm text-primary font-medium">
-            <Coins className="w-4 h-4" />
-            目前積分：{user.credits}
-          </div>
-        )}
-      </motion.div>
-
-      <motion.div variants={itemVariants} className="flex items-center gap-2 flex-wrap">
-        {([
-          { key: "all" as FilterType, label: "全部", count: resources.length },
-          { key: "free" as FilterType, label: "免費", count: resources.filter((r) => r.creditCost === 0).length },
-          { key: "paid" as FilterType, label: "付費", count: resources.filter((r) => r.creditCost > 0).length },
-        ]).map((f) => (
-          <button
-            key={f.key}
-            onClick={() => setFilter(f.key)}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all ${
-              filter === f.key
-                ? "bg-primary text-white shadow-sm"
-                : "bg-muted/60 text-muted-foreground hover:bg-muted"
+    <motion.div variants={containerVariants} initial="hidden" animate="show" className="space-y-6">
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className={`fixed top-6 right-6 z-50 flex items-center gap-2 px-5 py-3 rounded-xl shadow-xl text-sm font-medium backdrop-blur ${
+              toast.type === "success"
+                ? "bg-emerald-50/95 text-emerald-700 border border-emerald-200"
+                : "bg-red-50/95 text-red-700 border border-red-200"
             }`}
           >
-            {f.key === "free" && <Gift className="w-3.5 h-3.5" />}
-            {f.key === "paid" && <Coins className="w-3.5 h-3.5" />}
-            {f.key === "all" && <Filter className="w-3.5 h-3.5" />}
-            {f.label}
-            <span className={`text-xs px-1.5 py-0.5 rounded-full ${
-              filter === f.key ? "bg-white/20" : "bg-background"
-            }`}>
-              {f.count}
-            </span>
-          </button>
-        ))}
+            {toast.type === "success" ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            {toast.message}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Hero header */}
+      <motion.div variants={itemVariants} className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 p-8 text-white">
+        <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-white/10 blur-3xl" />
+        <div className="absolute -bottom-20 -left-20 w-72 h-72 rounded-full bg-fuchsia-400/20 blur-3xl" />
+        <div className="relative">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-xs font-medium mb-3">
+            <Sparkles className="w-3.5 h-3.5" />
+            學員專屬資源庫
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-display font-bold">資源下載中心</h1>
+          <p className="text-white/80 mt-2 text-base sm:text-lg">模板、工具與實戰素材，幫你加速建站與創業</p>
+
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <StatPill icon={<Package className="w-4 h-4" />} label="總資源" value={resources.length} />
+            <StatPill icon={<Gift className="w-4 h-4" />} label="免費" value={freeCount} />
+            <StatPill icon={<Coins className="w-4 h-4" />} label="積分兌換" value={paidCount} />
+            <StatPill icon={<TrendingUp className="w-4 h-4" />} label="總下載" value={totalDownloads} />
+          </div>
+
+          {user && (
+            <div className="mt-5 inline-flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur rounded-full text-sm font-medium">
+              <Coins className="w-4 h-4" />
+              你目前的積分：<span className="font-bold">{user.credits}</span>
+            </div>
+          )}
+        </div>
       </motion.div>
 
-      {resources.length === 0 ? (
-        <motion.div variants={itemVariants} className="text-center py-16">
-          <FileDown className="w-12 h-12 text-muted-foreground/40 mx-auto mb-4" />
-          <p className="text-muted-foreground">目前還沒有可下載的資源</p>
+      <motion.div variants={itemVariants}>
+        <OptionalServiceNotice />
+      </motion.div>
+
+      {/* Search + filters */}
+      <motion.div variants={itemVariants} className="bg-white rounded-2xl border border-border p-4 space-y-3 shadow-sm">
+        <div className="relative">
+          <Search className="w-4 h-4 text-muted-foreground absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜尋資源名稱或說明..."
+            className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-muted/40 border border-transparent focus:border-primary/40 focus:bg-white text-sm text-foreground placeholder:text-muted-foreground outline-none transition-all"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs font-semibold text-muted-foreground mr-1">類型</span>
+          <CategoryChip active={categoryFilter === "all"} onClick={() => setCategoryFilter("all")}>
+            全部
+          </CategoryChip>
+          {(["template", "file", "link", "text"] as const).map((c) => {
+            const Icon = categoryIcons[c];
+            const count = resources.filter((r) => r.category === c).length;
+            if (count === 0) return null;
+            return (
+              <CategoryChip key={c} active={categoryFilter === c} onClick={() => setCategoryFilter(c)}>
+                <Icon className="w-3.5 h-3.5" />
+                {categoryLabels[c]}
+                <span className="text-[10px] opacity-70">({count})</span>
+              </CategoryChip>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs font-semibold text-muted-foreground mr-1">付費</span>
+          {([
+            { key: "all" as FilterType, label: "全部" },
+            { key: "free" as FilterType, label: "免費", icon: Gift },
+            { key: "paid" as FilterType, label: "積分", icon: Coins },
+          ]).map((f) => {
+            const Icon = f.icon;
+            return (
+              <CategoryChip key={f.key} active={filter === f.key} onClick={() => setFilter(f.key)}>
+                {Icon && <Icon className="w-3.5 h-3.5" />}
+                {f.label}
+              </CategoryChip>
+            );
+          })}
+        </div>
+      </motion.div>
+
+      {/* List */}
+      {filtered.length === 0 ? (
+        <motion.div variants={itemVariants} className="text-center py-20 bg-white rounded-2xl border border-dashed border-border">
+          <FileDown className="w-14 h-14 text-muted-foreground/30 mx-auto mb-4" />
+          <p className="text-muted-foreground font-medium">
+            {resources.length === 0 ? "目前還沒有可下載的資源" : "找不到符合條件的資源"}
+          </p>
+          {resources.length > 0 && (
+            <button
+              onClick={() => { setSearch(""); setFilter("all"); setCategoryFilter("all"); }}
+              className="mt-3 text-sm text-primary hover:underline"
+            >
+              清除篩選條件
+            </button>
+          )}
         </motion.div>
       ) : (
-        <>
-          {(filter === "all" || filter === "free") && (
-            <ResourceSection
-              title="免費資源"
-              subtitle="免費提供，直接下載使用"
-              icon={<Gift className="w-5 h-5 text-green-600" />}
-              badgeClass="bg-green-50 text-green-700 border-green-200"
-              resources={resources.filter((r) => r.creditCost === 0)}
-              downloading={downloading}
-              user={user}
+        <motion.div variants={itemVariants} className="grid gap-4 sm:grid-cols-2">
+          {filtered.map((r) => (
+            <ResourceCard
+              key={r.id}
+              resource={r}
+              downloading={downloading === r.id}
+              cantAfford={r.creditCost > 0 && user && user.credits < r.creditCost}
               onDownload={handleDownload}
             />
-          )}
-          {(filter === "all" || filter === "paid") && (
-            <ResourceSection
-              title="積分資源"
-              subtitle="使用積分兌換進階資源"
-              icon={<Coins className="w-5 h-5 text-amber-600" />}
-              badgeClass="bg-amber-50 text-amber-700 border-amber-200"
-              resources={resources.filter((r) => r.creditCost > 0)}
-              downloading={downloading}
-              user={user}
-              onDownload={handleDownload}
-            />
-          )}
-          {((filter === "free" && resources.filter((r) => r.creditCost === 0).length === 0) ||
-            (filter === "paid" && resources.filter((r) => r.creditCost > 0).length === 0)) && (
-            <motion.div variants={itemVariants} className="text-center py-16">
-              <FileDown className="w-12 h-12 text-muted-foreground/40 mx-auto mb-4" />
-              <p className="text-muted-foreground">
-                {filter === "free" ? "目前沒有免費資源" : "目前沒有付費資源"}
-              </p>
-            </motion.div>
-          )}
-        </>
+          ))}
+        </motion.div>
       )}
     </motion.div>
   );
 }
 
-function ResourceSection({
-  title,
-  subtitle,
-  icon,
-  badgeClass,
-  resources,
-  downloading,
-  user,
-  onDownload,
-}: {
-  title: string;
-  subtitle: string;
-  icon: React.ReactNode;
-  badgeClass: string;
-  resources: Resource[];
-  downloading: number | null;
-  user: any;
-  onDownload: (r: Resource) => void;
-}) {
-  if (resources.length === 0) return null;
-
+function StatPill({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
   return (
-    <motion.div variants={itemVariants} className="space-y-4">
-      <div className="flex items-center gap-3">
-        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-semibold ${badgeClass}`}>
-          {icon}
-          {title}
-        </div>
-        <span className="text-sm text-muted-foreground">{subtitle}</span>
+    <div className="bg-white/15 backdrop-blur rounded-2xl px-3 py-2.5">
+      <div className="flex items-center gap-1.5 text-white/70 text-xs">
+        {icon}
+        {label}
       </div>
-      <div className="grid gap-4">
-        {resources.map((r) => (
-          <ResourceCard
-            key={r.id}
-            resource={r}
-            downloading={downloading === r.id}
-            cantAfford={r.creditCost > 0 && user && user.credits < r.creditCost}
-            onDownload={onDownload}
-          />
-        ))}
-      </div>
-    </motion.div>
+      <div className="text-xl sm:text-2xl font-display font-bold mt-0.5">{value}</div>
+    </div>
+  );
+}
+
+function CategoryChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
+        active
+          ? "bg-primary text-white shadow-sm"
+          : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -314,11 +382,12 @@ function ResourceCard({
   onDownload: (r: Resource) => void;
 }) {
   const Icon = categoryIcons[r.category] || FileText;
+  const colors = categoryColors[r.category] || categoryColors.file;
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const [unlockedText, setUnlockedText] = React.useState<string | null>(
-    r.category === "text" && r.creditCost === 0 ? r.textContent : null
+    r.category === "text" && r.creditCost === 0 ? r.textContent : null,
   );
   const [unlocking, setUnlocking] = React.useState(false);
 
@@ -346,153 +415,139 @@ function ResourceCard({
   return (
     <motion.div
       variants={itemVariants}
-      className="bg-white rounded-2xl p-6 border border-border hover:shadow-md transition-shadow"
+      whileHover={{ y: -2 }}
+      className="group bg-white rounded-2xl p-5 border border-border hover:border-primary/30 hover:shadow-lg transition-all flex flex-col"
     >
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-          <Icon className="w-6 h-6 text-primary" />
+      <div className="flex items-start gap-3">
+        <div className={`w-11 h-11 rounded-xl ${colors.iconBg} flex items-center justify-center shrink-0`}>
+          <Icon className="w-5 h-5" />
         </div>
-
         <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div>
-              <h3 className="text-lg font-display font-bold text-foreground">{r.title}</h3>
-              {r.description && (
-                <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{r.description}</p>
-              )}
-            </div>
-            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-muted text-xs font-medium text-muted-foreground shrink-0">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-base font-display font-bold text-foreground leading-snug line-clamp-2">{r.title}</h3>
+            <span className={`inline-flex items-center px-2 py-0.5 rounded-md ${colors.bg} ${colors.text} text-[10px] font-semibold shrink-0`}>
               {categoryLabels[r.category] || r.category}
             </span>
           </div>
-
-          <div className="flex items-center gap-4 mt-3 flex-wrap">
-            {r.fileName && r.fileSize && (
-              <span className="text-xs text-muted-foreground">
-                {r.fileName} ({formatFileSize(r.fileSize)})
-              </span>
-            )}
-            {r.category !== "text" && (
-              <span className="text-xs text-muted-foreground">
-                {r.downloadCount} 次下載
-              </span>
-            )}
-            {r.creditCost > 0 ? (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
-                <Coins className="w-3.5 h-3.5" />
-                需要 {r.creditCost} 積分
-              </span>
-            ) : (
-              <span className="text-xs font-medium text-green-600">免費</span>
-            )}
-          </div>
-
-          {r.category === "text" ? (
-            <div className="mt-4 space-y-3">
-              {visibleText ? (
-                <>
-                  <div
-                    className={`relative rounded-xl border border-border bg-muted/30 ${expanded ? "" : "max-h-[200px] overflow-hidden"}`}
-                  >
-                    <pre className="p-4 text-sm text-foreground whitespace-pre-wrap break-words font-mono leading-relaxed">
-                      {visibleText}
-                    </pre>
-                    {!expanded && visibleText.length > 300 && (
-                      <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent" />
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <BeautifulButton
-                      variant="primary"
-                      size="sm"
-                      className="gap-2"
-                      onClick={() => copyText(visibleText)}
-                    >
-                      {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                      {copied ? "已複製！" : "一鍵複製"}
-                    </BeautifulButton>
-                    {visibleText.length > 300 && (
-                      <button
-                        onClick={() => setExpanded(!expanded)}
-                        className="text-sm text-primary hover:underline"
-                      >
-                        {expanded ? "收起" : "展開全部"}
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <BeautifulButton
-                  variant={cantAfford ? "outline" : "primary"}
-                  size="sm"
-                  className="gap-2"
-                  disabled={unlocking || !!cantAfford}
-                  onClick={async () => {
-                    setUnlocking(true);
-                    try {
-                      const res = await fetch(`/api/resources/${r.id}/download`, {
-                        method: "POST",
-                        credentials: "include",
-                      });
-                      const data = await res.json();
-                      if (!res.ok) {
-                        onDownload(r);
-                        return;
-                      }
-                      if (data.textContent) {
-                        setUnlockedText(data.textContent);
-                      }
-                      if (data.creditDeducted > 0) {
-                        queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-                      }
-                    } catch {
-                      onDownload(r);
-                    } finally {
-                      setUnlocking(false);
-                    }
-                  }}
-                >
-                  {unlocking ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Coins className="w-4 h-4" />
-                  )}
-                  {unlocking
-                    ? "解鎖中..."
-                    : cantAfford
-                    ? "積分不足"
-                    : `使用 ${r.creditCost} 積分解鎖`}
-                </BeautifulButton>
-              )}
-            </div>
-          ) : (
-            <div className="mt-4">
-              <BeautifulButton
-                variant={cantAfford ? "outline" : "primary"}
-                size="sm"
-                className="gap-2"
-                disabled={isDownloading || !!cantAfford}
-                onClick={() => onDownload(r)}
-              >
-                {isDownloading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : r.category === "link" ? (
-                  <ExternalLink className="w-4 h-4" />
-                ) : (
-                  <Download className="w-4 h-4" />
-                )}
-                {isDownloading
-                  ? "處理中..."
-                  : cantAfford
-                  ? "積分不足"
-                  : r.category === "link"
-                  ? "前往取得"
-                  : "下載"}
-              </BeautifulButton>
-            </div>
+          {r.description && (
+            <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">{r.description}</p>
           )}
         </div>
       </div>
+
+      <div className="flex items-center gap-3 mt-3 text-xs text-muted-foreground flex-wrap">
+        {r.fileName && r.fileSize ? (
+          <span className="truncate max-w-[150px]" title={r.fileName}>
+            {r.fileName} · {formatFileSize(r.fileSize)}
+          </span>
+        ) : null}
+        {r.category !== "text" && (
+          <span className="inline-flex items-center gap-1">
+            <Download className="w-3 h-3" />
+            {r.downloadCount}
+          </span>
+        )}
+        {r.creditCost > 0 ? (
+          <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+            <Coins className="w-3 h-3" />
+            {r.creditCost} 積分
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
+            <Gift className="w-3 h-3" />
+            免費
+          </span>
+        )}
+      </div>
+
+      {r.category === "text" ? (
+        <div className="mt-4 space-y-3 flex-1">
+          {visibleText ? (
+            <>
+              <div className={`relative rounded-xl border border-border bg-muted/30 ${expanded ? "" : "max-h-[160px] overflow-hidden"}`}>
+                <pre className="p-3 text-xs text-foreground whitespace-pre-wrap break-words font-mono leading-relaxed">
+                  {visibleText}
+                </pre>
+                {!expanded && visibleText.length > 200 && (
+                  <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent" />
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <BeautifulButton variant="primary" size="sm" className="gap-2" onClick={() => copyText(visibleText)}>
+                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  {copied ? "已複製！" : "一鍵複製"}
+                </BeautifulButton>
+                {visibleText.length > 200 && (
+                  <button onClick={() => setExpanded(!expanded)} className="text-xs text-primary hover:underline">
+                    {expanded ? "收起" : "展開全部"}
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <BeautifulButton
+              variant={cantAfford ? "outline" : "primary"}
+              size="sm"
+              className="gap-2 w-full"
+              disabled={unlocking || !!cantAfford}
+              onClick={async () => {
+                setUnlocking(true);
+                try {
+                  const res = await fetch(`/api/resources/${r.id}/download`, {
+                    method: "POST",
+                    credentials: "include",
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    onDownload(r);
+                    return;
+                  }
+                  if (data.textContent) {
+                    setUnlockedText(data.textContent);
+                  }
+                  if (data.creditDeducted > 0) {
+                    queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+                  }
+                } catch {
+                  onDownload(r);
+                } finally {
+                  setUnlocking(false);
+                }
+              }}
+            >
+              {unlocking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Coins className="w-4 h-4" />}
+              {unlocking ? "解鎖中..." : cantAfford ? "積分不足" : `使用 ${r.creditCost} 積分解鎖`}
+            </BeautifulButton>
+          )}
+        </div>
+      ) : (
+        <div className="mt-4 pt-3 border-t border-border/50">
+          <BeautifulButton
+            variant={cantAfford ? "outline" : "primary"}
+            size="sm"
+            className="gap-2 w-full"
+            disabled={isDownloading || !!cantAfford}
+            onClick={() => onDownload(r)}
+          >
+            {isDownloading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : r.category === "link" ? (
+              <ExternalLink className="w-4 h-4" />
+            ) : (
+              <Download className="w-4 h-4" />
+            )}
+            {isDownloading
+              ? "處理中..."
+              : cantAfford
+              ? "積分不足"
+              : r.category === "link"
+              ? "前往取得"
+              : r.creditCost > 0
+              ? `使用 ${r.creditCost} 積分下載`
+              : "立即下載"}
+          </BeautifulButton>
+        </div>
+      )}
     </motion.div>
   );
 }

@@ -93,28 +93,32 @@ export default function AdminResources() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 200 * 1024 * 1024) {
+      alert("檔案大小不可超過 200MB");
+      return;
+    }
     setUploading(true);
     try {
-      const urlRes = await fetch("/api/storage/uploads/request-url", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
-      });
-      const { uploadURL, objectPath } = await urlRes.json();
-
-      await fetch(uploadURL, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-
-      setFormFileUrl(objectPath);
+      const res = await fetch(
+        `/api/storage/bunny/upload?name=${encodeURIComponent(file.name)}`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "上傳失敗");
+        return;
+      }
+      setFormFileUrl(data.url);
       setFormFileName(file.name);
       setFormFileSize(file.size);
     } catch (err) {
       console.error("Upload error:", err);
-      alert("上傳失敗");
+      alert("上傳失敗，請檢查網路連線後再試");
     } finally {
       setUploading(false);
     }
