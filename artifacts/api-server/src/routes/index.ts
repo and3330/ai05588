@@ -22,6 +22,7 @@ import aiUpgradeRouter from "./ai-upgrade";
 import forumRouter from "./forum";
 import pay4uRouter from "./pay4u";
 import ecpayInvoiceRouter from "./ecpay-invoice";
+import erpRouter from "./erp";
 
 const router: IRouter = Router();
 
@@ -48,5 +49,6 @@ router.use(aiUpgradeRouter);
 router.use(forumRouter);
 router.use(pay4uRouter);
 router.use(ecpayInvoiceRouter);
+router.use(erpRouter);
 
 export default router;
