@@ -5,6 +5,7 @@ import {
   ordersTable,
   consultationBookingsTable,
   usersTable,
+  expensesTable,
 } from "@workspace/db/schema";
 import { and, eq, gte, lte, sql, desc, type SQL } from "drizzle-orm";
 
@@ -212,6 +213,52 @@ router.get("/erp/consultations", async (req, res) => {
     res.json({ data: rows, pagination: { limit, offset, total } });
   } catch (err) {
     console.error("ERP /consultations error:", err);
+    res.status(500).json({ error: "查詢失敗" });
+  }
+});
+
+router.get("/erp/expenses", async (req, res) => {
+  try {
+    const from = parseDate(req.query.from);
+    const to = parseDate(req.query.to);
+    const category = typeof req.query.category === "string" ? req.query.category : undefined;
+    const { limit, offset } = parsePagination(req);
+
+    const conds: SQL[] = [];
+    if (from) conds.push(gte(expensesTable.date, from));
+    if (to) conds.push(lte(expensesTable.date, to));
+    if (category)
+      conds.push(
+        eq(expensesTable.category, category as "ad_spend" | "tool_cost" | "service_fee" | "salary" | "other"),
+      );
+    const where = conds.length ? and(...conds) : undefined;
+
+    const rows = await db
+      .select({
+        id: expensesTable.id,
+        category: expensesTable.category,
+        description: expensesTable.description,
+        amount: expensesTable.amount,
+        currency: expensesTable.currency,
+        date: expensesTable.date,
+        note: expensesTable.note,
+        createdAt: expensesTable.createdAt,
+        updatedAt: expensesTable.updatedAt,
+      })
+      .from(expensesTable)
+      .where(where)
+      .orderBy(desc(expensesTable.date))
+      .limit(limit)
+      .offset(offset);
+
+    const [{ total } = { total: 0 }] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(expensesTable)
+      .where(where);
+
+    res.json({ data: rows, pagination: { limit, offset, total } });
+  } catch (err) {
+    console.error("ERP /expenses error:", err);
     res.status(500).json({ error: "查詢失敗" });
   }
 });

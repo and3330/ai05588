@@ -197,3 +197,9 @@ id = "6zOPBmzQEYeSyplzYxOYG"
 uri = "file://attached_assets/銷講逐字腳本_六段式完整版.md"
 type = "text"
 title = "AI 一人公司 — 六段式銷講逐字腳本（完整版）"
+
+[[outputs]]
+id = "tIyGRe7Qx6LY9jvPVAV4b"
+uri = "file://docs/ERP_INTEGRATION_SPEC.md"
+type = "text"
+title = "Nocoding AI 大學 - ERP 對接規格書"
