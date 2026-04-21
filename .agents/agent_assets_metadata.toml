@@ -203,3 +203,9 @@ id = "tIyGRe7Qx6LY9jvPVAV4b"
 uri = "file://docs/ERP_INTEGRATION_SPEC.md"
 type = "text"
 title = "Nocoding AI 大學 - ERP 對接規格書"
+
+[[outputs]]
+id = "bdQE_gbdcd7P64j3h533r"
+uri = "file://docs/MANYCHAT_INTEGRATION_GUIDE.md"
+type = "text"
+title = "ManyChat 串接完整設定文件"
