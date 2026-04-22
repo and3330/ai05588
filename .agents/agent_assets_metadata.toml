@@ -36,6 +36,30 @@ uri = "file://artifacts/seminar-landing/public/images/avatar-9.png"
 type = "image"
 title = "generated_image"
 
+[[generated]]
+id = "mUN_0HTbyhtl_1Db4UCzz"
+uri = "file://attached_assets/richmenu/cell1_media_bg.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "e8v0F2ulgZa1HSzna2tct"
+uri = "file://attached_assets/richmenu/cell2_live_bg.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "JnydkG7O5639d7KHxSjSd"
+uri = "file://attached_assets/richmenu/cell3_support_bg.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "hmmJmOilYzMO-bD5GgRqd"
+uri = "file://attached_assets/richmenu/cell4_course_bg.png"
+type = "image"
+title = "generated_image"
+
 [[outputs]]
 id = "UftQeh2RuoxYCbCfhAZqL"
 uri = "file://exports/Ad1-痛點.png"
@@ -209,3 +233,9 @@ id = "bdQE_gbdcd7P64j3h533r"
 uri = "file://docs/MANYCHAT_INTEGRATION_GUIDE.md"
 type = "text"
 title = "ManyChat 串接完整設定文件"
+
+[[outputs]]
+id = "IhFDK1BGaDUKSjeOB4rz1"
+uri = "file://attached_assets/richmenu/line_richmenu_2x2.png"
+type = "image"
+title = "LINE 圖文選單 2×2 (2500×1686)"
