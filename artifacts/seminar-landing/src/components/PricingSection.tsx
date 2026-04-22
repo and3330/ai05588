@@ -106,14 +106,12 @@ function DirectPurchaseCard() {
       <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-to-r from-primary to-accent text-white text-sm font-bold shadow-lg">
         不想等，直接開始
       </div>
-
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center">
           <Crown className="w-5 h-5 text-white" />
         </div>
         <h3 className="text-xl font-bold text-foreground">直接購買完整課程</h3>
       </div>
-
       <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 text-orange-600 text-xs font-bold mb-2">
         4/3 - 4/25 第二波早鳥優惠價
       </div>
@@ -122,12 +120,11 @@ function DirectPurchaseCard() {
         <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$21,620</span>
       </div>
       <div className="mb-1">
-        <span className="text-4xl font-black text-foreground">NT$ 7,980</span>
+        <span className="text-4xl font-black text-foreground">NT$ 6,888</span>
       </div>
       <p className="text-xs text-muted-foreground mb-6">
         約 HK$1,950 ／ MYR 1,110 ／ SGD 335
       </p>
-
       <ul className="space-y-3 mb-8">
         {[
           "17 堂完整影音課程",
@@ -146,7 +143,6 @@ function DirectPurchaseCard() {
           </li>
         ))}
       </ul>
-
       <a
         href="/checkout"
         onClick={() => tracking.clickCheckout("pricing_direct")}
