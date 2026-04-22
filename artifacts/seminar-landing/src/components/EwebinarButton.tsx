@@ -8,15 +8,44 @@ export function EwebinarFixedBar() {
   const hidden = HIDDEN_PATHS.some((p) => location === p || location.startsWith(p + "/"));
 
   useEffect(() => {
-    const ewRoot = document.getElementById("w1775097737885");
-    if (ewRoot) {
-      ewRoot.style.display = hidden ? "none" : "";
+    function applyHide() {
+      const ewRoot = document.getElementById("w1775097737885");
+      if (ewRoot) {
+        if (hidden) {
+          ewRoot.style.setProperty("display", "none", "important");
+          ewRoot.setAttribute("aria-hidden", "true");
+        } else {
+          ewRoot.style.removeProperty("display");
+          ewRoot.removeAttribute("aria-hidden");
+        }
+      }
+
+      const widgets = document.querySelectorAll(
+        ".ewebinar__FixedBar, .ewebinar__Widget, [class*='ewebinar'], [class*='Ewebinar']"
+      );
+      widgets.forEach((el) => {
+        const node = el as HTMLElement;
+        if (hidden) {
+          node.style.setProperty("display", "none", "important");
+          node.style.setProperty("visibility", "hidden", "important");
+        } else {
+          node.style.removeProperty("display");
+          node.style.removeProperty("visibility");
+        }
+      });
     }
 
-    const fixedBars = document.querySelectorAll(".ewebinar__FixedBar, .ewebinar__Widget");
-    fixedBars.forEach((el) => {
-      (el as HTMLElement).style.display = hidden ? "none" : "";
-    });
+    applyHide();
+
+    if (!hidden) return;
+    const interval = setInterval(applyHide, 300);
+    const observer = new MutationObserver(applyHide);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      clearInterval(interval);
+      observer.disconnect();
+    };
   }, [hidden]);
 
   useEffect(() => {
