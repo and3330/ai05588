@@ -523,7 +523,7 @@ export default function AiUpgrade() {
               </h3>
               <ul className="space-y-4">
                 {[
-                  ["課程費用", "僅 NT$7,980 學會全套"],
+                  ["課程費用", "僅 NT$6,888 學會全套"],
                   ["網站 + Blog", "課程教你用 AI 自己架"],
                   ["SEO 優化", "學會後自己操作"],
                   ["社群經營", "學會後自己操作"],

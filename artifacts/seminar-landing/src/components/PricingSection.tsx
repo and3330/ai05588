@@ -117,7 +117,7 @@ function DirectPurchaseCard() {
       </div>
       <div className="mb-2">
         <span className="text-sm text-muted-foreground line-through mr-2">NT$ 29,600</span>
-        <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$21,620</span>
+        <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$22,712</span>
       </div>
       <div className="mb-1">
         <span className="text-4xl font-black text-foreground">NT$ 6,888</span>
