@@ -10,6 +10,7 @@ import { pay4uPendingOrders } from "./routes/pay4u";
 import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
 import { notifyCoursePurchase } from "./lib/slack";
 import { lineNotifyCoursePurchase } from "./lib/line";
+import { manychatNotifyCoursePurchase } from "./lib/manychat-api";
 import crypto from "crypto";
 
 function verifyPay4uSignature(rawBody: string, signature: string): boolean {
@@ -405,6 +406,15 @@ async function handlePay4uApproved(storeApplyNo: string, orderAmount: number, cu
     gateway: "PAY4U 無卡分期",
     memberLineUserId: landingUser?.lineUserId,
   }).catch((err) => console.error("LINE notification error (PAY4U):", err));
+
+  manychatNotifyCoursePurchase({
+    email,
+    name: customerName,
+    amount: amount * 100,
+    currency: "twd",
+    plan,
+    gateway: "PAY4U 無卡分期",
+  }).catch((err) => console.error("ManyChat notify error (PAY4U):", err));
 
   if (amount > 0) {
     processReferralCommission(userId, amount, "course_purchase", undefined, `購買課程 NT$${amount} (PAY4U: ${storeApplyNo})`).catch((err) =>

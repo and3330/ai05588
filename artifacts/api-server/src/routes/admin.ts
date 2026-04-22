@@ -11,6 +11,7 @@ import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyAdminManualPurchase, lineNotifyCoursePurchase } from "../lib/line";
+import { manychatNotifyCoursePurchase } from "../lib/manychat-api";
 import { syncToGoogleSheets } from "../lib/google-sheets";
 import { detectCountryFromPhone } from "../lib/phone-country";
 
@@ -935,6 +936,15 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
             gateway: purchase.paymentChannel || "admin",
             memberLineUserId: confirmUser?.lineUserId,
           }).catch((err) => console.error("LINE course purchase notification error:", err));
+
+          manychatNotifyCoursePurchase({
+            email: user.email,
+            name: user.name,
+            amount: purchase.amount ?? 0,
+            currency: purchase.currency ?? "twd",
+            plan: "admin_confirm",
+            gateway: purchase.paymentChannel || "admin",
+          }).catch((err) => console.error("ManyChat course purchase notify error:", err));
         }
 
         const [agreement] = await db
@@ -1712,6 +1722,15 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
       amount: purchaseAmount && purchaseAmount > 0 ? purchaseAmount : 0,
       paymentChannel: paymentChannel || "手動開通",
     }).catch((err) => console.error("LINE admin manual purchase notification error:", err));
+
+    manychatNotifyCoursePurchase({
+      email: email.toLowerCase(),
+      name,
+      amount: purchaseAmount && purchaseAmount > 0 ? purchaseAmount : 0,
+      currency: "twd",
+      plan: "admin_confirm",
+      gateway: paymentChannel || "manual",
+    }).catch((err) => console.error("ManyChat admin manual purchase notify error:", err));
 
     res.json({
       success: true,

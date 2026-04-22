@@ -11,6 +11,7 @@ import { pendingPasswordHashes } from "./routes/stripe";
 import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
 import { notifyCoursePurchase, notifyConsultationBooking, notifyCreditTopup } from "./lib/slack";
 import { lineNotifyCoursePurchase, lineNotifyConsultationBooking, lineNotifyCreditTopup } from "./lib/line";
+import { manychatNotifyCoursePurchase, manychatNotifyCreditTopup, manychatNotifyConsultationBooking } from "./lib/manychat-api";
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const stripe = getStripeClient();
@@ -382,6 +383,15 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       memberLineUserId: landingUser?.lineUserId,
     }).catch((err) => console.error("LINE course purchase notification error:", err));
 
+    manychatNotifyCoursePurchase({
+      email: customerEmail,
+      name: customerName,
+      amount: session.amount_total ?? 0,
+      currency: session.currency ?? "twd",
+      plan: session.metadata?.plan || "direct",
+      gateway: "Stripe",
+    }).catch((err) => console.error("ManyChat course purchase notify error:", err));
+
     const amountTWD = Math.round((session.amount_total ?? 0) / 100);
     if (amountTWD > 0) {
       processReferralCommission(userId, amountTWD, "course_purchase", undefined, `購買課程 NT$${amountTWD} (${session.id})`).catch((err) =>
@@ -477,6 +487,15 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
         gateway: "Stripe",
         memberLineUserId: checkoutUser?.lineUserId,
       }).catch((err) => console.error("LINE course purchase notification error:", err));
+
+      manychatNotifyCoursePurchase({
+        email: user.email,
+        name: user.name,
+        amount: session.amount_total ?? 0,
+        currency: session.currency ?? "twd",
+        plan: "direct",
+        gateway: "Stripe",
+      }).catch((err) => console.error("ManyChat course purchase notify error:", err));
     }
   }
 }
@@ -551,6 +570,13 @@ async function handleCreditTopupCompleted(session: Stripe.Checkout.Session) {
         memberLineUserId: topupResult.lineUserId,
       }).catch((err) => console.error("LINE credit topup notification error:", err));
 
+      manychatNotifyCreditTopup({
+        email: topupResult.email,
+        name: topupResult.name,
+        credits,
+        amount: topupAmountDisplay,
+      }).catch((err) => console.error("ManyChat credit topup notify error:", err));
+
       if (topupAmountDisplay > 0) {
         processReferralCommission(userId, topupAmountDisplay, "credit_topup", orderId, `儲值積分 NT$${topupAmountDisplay}`).catch((err) =>
           console.error("Referral commission error (topup):", err),
@@ -610,6 +636,12 @@ async function handleConsultationCompleted(session: Stripe.Checkout.Session) {
           gateway: "Stripe",
           memberLineUserId: consultUser.lineUserId,
         }).catch((err) => console.error("LINE consultation notification error:", err));
+
+        manychatNotifyConsultationBooking({
+          email: consultUser.email,
+          name: consultUser.name,
+          planType: session.metadata?.planType || "unknown",
+        }).catch((err) => console.error("ManyChat consultation notify error:", err));
       }
     }
   } catch (err) {

@@ -9,6 +9,20 @@ import {
 } from "@workspace/db/schema";
 import { eq, desc, sql, and, or } from "drizzle-orm";
 import { getArkChatClient, ARK_CHAT_MODEL } from "../lib/ark-client";
+import {
+  getPageInfo as mcGetPageInfo,
+  getTags as mcGetTags,
+  getCustomFields as mcGetFields,
+  getFlows as mcGetFlows,
+  findSubscriberByEmail as mcFindByEmail,
+  findSubscriberByPhone as mcFindByPhone,
+  addTagByName as mcAddTagByName,
+  setFieldByName as mcSetFieldByName,
+  sendFlow as mcSendFlow,
+  sendText as mcSendText,
+  isManychatEnabled,
+  clearManychatCache,
+} from "../lib/manychat-api";
 
 const router: IRouter = Router();
 
@@ -331,6 +345,89 @@ router.post("/manychat/ask", async (req, res) => {
       reply: "系統忙碌中，請稍後再試，或留下您的問題我們會盡快回覆 🙏",
     });
   }
+});
+
+// ════════════════════════════════════════════════════════════
+// OUTBOUND endpoints — our platform → ManyChat (push direction)
+// Same Bearer auth (MANYCHAT_API_KEY) so they're easy to call from
+// internal admin tools or scripts. They use MANYCHAT_PAGE_TOKEN
+// internally to talk to the ManyChat REST API.
+// ════════════════════════════════════════════════════════════
+
+router.get("/manychat/page/info", async (_req, res) => {
+  if (!isManychatEnabled()) {
+    res.status(503).json({ error: "MANYCHAT_PAGE_TOKEN not configured" });
+    return;
+  }
+  const r = await mcGetPageInfo();
+  res.status(r.status === "success" ? 200 : 502).json(r);
+});
+
+router.get("/manychat/page/resources", async (_req, res) => {
+  const [tags, fields, flows] = await Promise.all([mcGetTags(), mcGetFields(), mcGetFlows()]);
+  res.json({ tags, customFields: fields, flows });
+});
+
+router.post("/manychat/page/cache/clear", (_req, res) => {
+  clearManychatCache();
+  res.json({ ok: true });
+});
+
+router.get("/manychat/subscriber/find", async (req, res) => {
+  const { email, phone } = pickIdentifier(req);
+  if (!email && !phone) {
+    res.status(400).json({ error: "email or phone required" });
+    return;
+  }
+  let sub = email ? await mcFindByEmail(email) : null;
+  if (!sub && phone) sub = await mcFindByPhone(phone);
+  res.json({ found: !!sub, subscriber: sub });
+});
+
+router.post("/manychat/subscriber/tag", async (req, res) => {
+  const subscriberId = String(req.body?.subscriber_id || "");
+  const tagName = String(req.body?.tag_name || "");
+  if (!subscriberId || !tagName) {
+    res.status(400).json({ error: "subscriber_id and tag_name required" });
+    return;
+  }
+  const r = await mcAddTagByName(subscriberId, tagName);
+  res.json(r);
+});
+
+router.post("/manychat/subscriber/field", async (req, res) => {
+  const subscriberId = String(req.body?.subscriber_id || "");
+  const fieldName = String(req.body?.field_name || "");
+  const fieldValue = req.body?.field_value;
+  if (!subscriberId || !fieldName) {
+    res.status(400).json({ error: "subscriber_id and field_name required" });
+    return;
+  }
+  const r = await mcSetFieldByName(subscriberId, fieldName, fieldValue);
+  res.json(r);
+});
+
+router.post("/manychat/send/flow", async (req, res) => {
+  const subscriberId = String(req.body?.subscriber_id || "");
+  const flowNs = String(req.body?.flow_ns || "");
+  if (!subscriberId || !flowNs) {
+    res.status(400).json({ error: "subscriber_id and flow_ns required" });
+    return;
+  }
+  const r = await mcSendFlow(subscriberId, flowNs);
+  res.json(r);
+});
+
+router.post("/manychat/send/text", async (req, res) => {
+  const subscriberId = String(req.body?.subscriber_id || "");
+  const text = String(req.body?.text || "");
+  const messageTag = req.body?.message_tag ? String(req.body.message_tag) : undefined;
+  if (!subscriberId || !text) {
+    res.status(400).json({ error: "subscriber_id and text required" });
+    return;
+  }
+  const r = await mcSendText(subscriberId, text, "fb", messageTag);
+  res.json(r);
 });
 
 export default router;

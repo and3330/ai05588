@@ -10,6 +10,7 @@ import { processReferralCommission, generateUniqueReferralCode, processReferralR
 import { notifyCoursePurchase, notifyConsultationBooking, notifyCreditTopup } from "./lib/slack";
 import { detectCountryFromPhone } from "./lib/phone-country";
 import { lineNotifyCoursePurchase, lineNotifyConsultationBooking, lineNotifyCreditTopup } from "./lib/line";
+import { manychatNotifyCoursePurchase, manychatNotifyCreditTopup, manychatNotifyConsultationBooking } from "./lib/manychat-api";
 import crypto from "crypto";
 
 function verifyWebhookSignature(payload: string, signature: string, timestamp: string): boolean {
@@ -393,6 +394,15 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
     memberLineUserId: awLandingUser?.lineUserId,
   }).catch((err) => console.error("LINE course purchase notification error:", err));
 
+  manychatNotifyCoursePurchase({
+    email: customerEmail,
+    name: customerName,
+    amount: Math.round(intent.amount * 100),
+    currency: intent.currency || "twd",
+    plan: metadata.plan || "direct",
+    gateway: "Airwallex",
+  }).catch((err) => console.error("ManyChat course purchase notify error:", err));
+
   const amountTWD = Math.round(intent.amount);
   if (amountTWD > 0) {
     processReferralCommission(userId, amountTWD, "course_purchase", undefined, `購買課程 NT$${amountTWD} (Airwallex ${intent.id})`).catch((err) =>
@@ -471,6 +481,13 @@ async function handleAirwallexCreditTopup(intent: AirwallexPaymentObject) {
         memberLineUserId: awTopupResult.lineUserId,
       }).catch((err) => console.error("LINE credit topup notification error:", err));
 
+      manychatNotifyCreditTopup({
+        email: awTopupResult.email,
+        name: awTopupResult.name,
+        credits,
+        amount: Math.round(intent.amount),
+      }).catch((err) => console.error("ManyChat credit topup notify error:", err));
+
       const topupAmount = Math.round(intent.amount);
       if (topupAmount > 0) {
         processReferralCommission(userId, topupAmount, "credit_topup", orderId, `儲值積分 NT$${topupAmount} (Airwallex)`).catch((err) =>
@@ -528,6 +545,12 @@ async function handleAirwallexConsultation(intent: AirwallexPaymentObject) {
           gateway: "Airwallex",
           memberLineUserId: awConsultUser.lineUserId,
         }).catch((err) => console.error("LINE consultation notification error:", err));
+
+        manychatNotifyConsultationBooking({
+          email: awConsultUser.email,
+          name: awConsultUser.name,
+          planType: metadata.planType || "unknown",
+        }).catch((err) => console.error("ManyChat consultation notify error:", err));
       }
     }
   } catch (err) {

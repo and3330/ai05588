@@ -8,6 +8,7 @@ import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail, generateUniqueReferralCode } from "./referral";
 import { notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyConsultationBooking } from "../lib/line";
+import { manychatNotifyConsultationBooking } from "../lib/manychat-api";
 import { detectCountryFromPhone } from "../lib/phone-country";
 
 const router: IRouter = Router();
@@ -852,6 +853,12 @@ router.post("/consultation/free", async (req, res) => {
         gateway: "免費",
         memberLineUserId: freeConsultUser.lineUserId,
       }).catch((err) => console.error("LINE free consultation notification error:", err));
+
+      manychatNotifyConsultationBooking({
+        email: freeConsultUser.email,
+        name: freeConsultUser.name,
+        planType: "free_30min",
+      }).catch((err) => console.error("ManyChat free consultation notify error:", err));
     }
 
     res.json({ message: "免費諮詢已送出申請！請等待老師確認後安排時間。", booking });

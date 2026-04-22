@@ -270,8 +270,59 @@ ManyChat 端使用 **Card / Gallery** 元件，內容用 API 回的欄位填入�
 
 ---
 
-## 11. 變更紀錄
+## 11. 反向串接：平台 → ManyChat（已上線）
+
+除了 ManyChat 呼叫我們，**我們也已經串好 ManyChat 官方 API（`api.manychat.com`）**，可以從平台主動推資料到 ManyChat。
+
+### 11.1 Token 設定
+
+- 環境變數：`MANYCHAT_PAGE_TOKEN`（已設定）
+- 來源：ManyChat → Settings → API → Generate API Key
+- 格式：`<pageId>:<hash>`（綁定**單一 Page**，換 Page 要換 Token）
+- 目前綁定的 Page：**國際兒童才藝協會 ICTA**（`@ictaorg`，id=225031131707738）
+  > 如果要改綁 Nocoding AI 大學的 Page，到那個 Page 重拿 Token 覆蓋 `MANYCHAT_PAGE_TOKEN` 即可，**程式不用改**。
+
+### 11.2 自動觸發點（已接好，無需手動）
+
+下列事件發生時，平台會**自動**到 ManyChat 找對應 subscriber（用 email/phone 比對）→ 加標籤 + 設欄位：
+
+| 平台事件 | 觸發來源（webhook） | ManyChat 動作 |
+|---|---|---|
+| 學員買課完成 | Stripe / Airwallex / PAY4U | tag `已購課` + 設欄位 `last_purchase_amount`、`last_purchase_at`、`last_purchase_gateway` |
+| 管理員手動開通 | 後台手動操作 | 同上（gateway 標 `manual`）|
+| 學員儲值積分 | Stripe / Airwallex | tag `已儲值` + `last_topup_credits`、`last_topup_at` |
+| 學員預約諮詢 | Stripe / Airwallex / 免費諮詢 | tag `已預約諮詢` + `last_consultation_plan`、`last_consultation_at` |
+
+**找不到 subscriber 不會出錯**，會 log 一則「skipping」訊息然後跳過。Tags 與 Custom Fields 找不到的話會**自動建立**。
+
+### 11.3 內建管理端點（同樣用 `MANYCHAT_API_KEY` Bearer）
+
+| 端點 | 方法 | 用途 |
+|---|---|---|
+| `/manychat/page/info` | GET | 確認 Token 綁哪個 Page |
+| `/manychat/page/resources` | GET | 列出 Page 所有 tags / custom fields / flows |
+| `/manychat/page/cache/clear` | POST | 重新整理快取（剛在 ManyChat 加新 tag 時用）|
+| `/manychat/subscriber/find?email=` | GET | 在 ManyChat 找 subscriber |
+| `/manychat/subscriber/tag` | POST `{subscriber_id, tag_name}` | 加標籤（不存在會建）|
+| `/manychat/subscriber/field` | POST `{subscriber_id, field_name, field_value}` | 設欄位（不存在會建）|
+| `/manychat/send/flow` | POST `{subscriber_id, flow_ns}` | 觸發指定 flow |
+| `/manychat/send/text` | POST `{subscriber_id, text, message_tag?}` | 直接傳一段文字 |
+
+> `flow_ns` 從 `/manychat/page/resources` 的 `flows` 陣列裡拿。
+
+### 11.4 怎麼把推送變得更主動（選配，要做再開）
+
+如果想在「買課完成」時不只加標籤，而是**直接把人丟進某個 flow**（例如歡迎入群、開課提醒），告訴我 flow 名稱（或 `flow_ns`），我會在程式裡加一行 `sendFlow(subscriberId, flowNs)`。常見幾種：
+
+- 買課完成 → 歡迎入群 flow
+- 諮詢預約 → 通知客服「準備聯絡學員」flow
+- 7 天沒登入 → 學習提醒 flow（需要排程器，另外建）
+
+---
+
+## 12. 變更紀錄
 
 | 版本 | 日期 | 變更 |
 |---|---|---|
 | 1.0.0 | 2026-04-21 | 首版發行：6 個端點（5 查詢 + 1 AI 客服） |
+| 1.1.0 | 2026-04-22 | 反向串接 ManyChat 官方 API：自動 tag + 設欄位（買課/儲值/諮詢），新增 8 個 outbound 管理端點 |
