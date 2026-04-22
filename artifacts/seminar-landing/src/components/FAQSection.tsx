@@ -4,11 +4,27 @@ import { ChevronDown } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 
-const faqs = [
+type FaqMode = "seminar" | "buy";
+
+const seminarOnlyFaqs = [
   {
     q: "說明會是免費的嗎？",
     a: "是的，說明會完全免費，沒有任何隱藏費用。我們會在 50 分鐘內為你拆解 AI 創業家的完整賺錢系統和商業模式。",
   },
+];
+
+const buyOnlyFaqs = [
+  {
+    q: "購買後多久可以開始上課？",
+    a: "完成付款後立即開通，你會收到 Email 通知，馬上就能登入學員後台觀看 17 堂完整影音課程。",
+  },
+  {
+    q: "付款方式有哪些？",
+    a: "支援信用卡（Visa／Master／JCB／American Express）、Apple Pay、Google Pay、PAY4U、ATM 轉帳等多種方式，海外學員也可以順利付款。",
+  },
+];
+
+const faqs = [
   {
     q: "我完全沒有技術背景，可以做到嗎？",
     a: "完全沒問題！這套系統就是為零基礎的人設計的。你不需要會寫程式，只要會打字、會上網，就能跟著打造你的 AI 創業系統。",
@@ -31,7 +47,7 @@ const faqs = [
   },
   {
     q: "加入後可以退費嗎？",
-    a: "由於數位內容的特性，加入後恕不退費。建議先參加免費說明會，充分了解整套系統和商業模式後再決定。",
+    a: "我們提供 7 天不滿意全額退款保障；超過 7 天後，由於數位內容的特性，恕不退費。",
   },
 ];
 
@@ -61,8 +77,9 @@ function FAQItem({ q, a, index }: { q: string; a: string; index: number }) {
   );
 }
 
-export function FAQSection() {
+export function FAQSection({ mode = "seminar" }: { mode?: FaqMode } = {}) {
   const trackRef = useTrackView(() => tracking.viewFaq());
+  const list = mode === "buy" ? [...buyOnlyFaqs, ...faqs] : [...seminarOnlyFaqs, ...faqs];
 
   return (
     <section ref={trackRef} className="py-24 bg-background relative overflow-hidden">
@@ -82,7 +99,7 @@ export function FAQSection() {
         </motion.div>
 
         <div className="max-w-3xl mx-auto space-y-3">
-          {faqs.map((faq, i) => (
+          {list.map((faq, i) => (
             <FAQItem key={i} q={faq.q} a={faq.a} index={i} />
           ))}
         </div>

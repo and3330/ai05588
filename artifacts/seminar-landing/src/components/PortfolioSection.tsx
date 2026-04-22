@@ -211,7 +211,7 @@ export function PortfolioSection() {
         >
           <div className="inline-flex items-center gap-3 px-6 py-3 rounded-2xl bg-card border border-border">
             <MoreHorizontal className="w-5 h-5 text-primary animate-pulse" />
-            <span className="text-muted-foreground">還有更多自動賺錢系統，說明會一次展示給你看！</span>
+            <span className="text-muted-foreground">還有更多自動賺錢系統，課程裡一次展示給你看！</span>
           </div>
           <p className="text-muted-foreground mt-4 text-sm">
             以上作品皆由講師一人使用 AI 獨立完成，不需要任何程式基礎，你也做得到。

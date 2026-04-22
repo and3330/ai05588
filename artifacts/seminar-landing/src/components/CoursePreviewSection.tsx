@@ -39,10 +39,10 @@ export function CoursePreviewSection() {
           viewport={{ once: true, margin: "-100px" }}
           className="text-center mb-16"
         >
-          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">說明會帶你看到<span className="text-primary">完整賺錢藍圖</span></h2>
+          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">課程帶你看到<span className="text-primary">完整賺錢藍圖</span></h2>
           <div className="w-24 h-1.5 bg-gradient-to-r from-accent to-primary mx-auto rounded-full" />
           <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto">
-            50 分鐘，為你拆解 AI 創業家的完整系統，讓你看見從 0 到自動收入的清晰路徑。
+為你拆解 AI 創業家的完整系統，讓你看見從 0 到自動收入的清晰路徑。
           </p>
         </motion.div>
 

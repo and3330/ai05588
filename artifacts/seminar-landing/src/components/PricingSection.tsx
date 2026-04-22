@@ -3,8 +3,12 @@ import { Check, ArrowRight, Crown, Zap, Gift } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 
-export function PricingSection() {
+export type PricingMode = "seminar" | "buy";
+
+export function PricingSection({ mode = "seminar" }: { mode?: PricingMode } = {}) {
   const trackRef = useTrackView(() => tracking.viewPricing());
+
+  const isBuy = mode === "buy";
 
   return (
     <section id="pricing" ref={trackRef} className="py-24 bg-background relative overflow-hidden">
@@ -18,18 +22,30 @@ export function PricingSection() {
           className="text-center mb-16"
         >
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            選擇你的<span className="text-primary">起步方式</span>
+            {isBuy ? (
+              <>立即加入，<span className="text-primary">今天就開始</span></>
+            ) : (
+              <>選擇你的<span className="text-primary">起步方式</span></>
+            )}
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            先聽說明會拿最低價，或直接購買馬上開始
+            {isBuy
+              ? "17 堂完整影音課程 + 全套素材包 + 終身社群存取，一次到位"
+              : "先聽說明會拿最低價，或直接購買馬上開始"}
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-          <SeminarCard />
-          <DirectPurchaseCard />
-        </div>
+        {isBuy ? (
+          <div className="max-w-xl mx-auto">
+            <DirectPurchaseCard featured />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            <SeminarCard />
+            <DirectPurchaseCard />
+          </div>
+        )}
       </div>
     </section>
   );
@@ -94,14 +110,14 @@ function SeminarCard() {
   );
 }
 
-function DirectPurchaseCard() {
+function DirectPurchaseCard({ featured = false }: { featured?: boolean } = {}) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-50px" }}
-      transition={{ delay: 0.15, duration: 0.5 }}
-      className="relative rounded-2xl border-2 border-primary/40 hover:border-primary bg-card p-8 transition-all duration-300 hover:shadow-xl ring-2 ring-primary/20"
+      transition={{ delay: featured ? 0 : 0.15, duration: 0.5 }}
+      className={`relative rounded-2xl border-2 border-primary/40 hover:border-primary bg-card p-8 transition-all duration-300 hover:shadow-xl ring-2 ring-primary/20 ${featured ? "shadow-2xl shadow-primary/20" : ""}`}
     >
       <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-to-r from-primary to-accent text-white text-sm font-bold shadow-lg">
         不想等，直接開始
@@ -145,10 +161,10 @@ function DirectPurchaseCard() {
       </ul>
       <a
         href="/checkout"
-        onClick={() => tracking.clickCheckout("pricing_direct")}
+        onClick={() => tracking.clickCheckout(featured ? "pricing_buy" : "pricing_direct")}
         className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 text-center leading-snug"
       >
-        不聽說明會！我想直接買！
+        {featured ? "立即購買，馬上開始" : "不聽說明會！我想直接買！"}
         <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
       </a>
     </motion.div>

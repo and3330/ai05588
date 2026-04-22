@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { EwebinarFixedBar } from "./components/EwebinarButton";
 
 const Home = lazy(() => import("./pages/Home"));
+const Buy = lazy(() => import("./pages/Buy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Checkout = lazy(() => import("./pages/Checkout"));
@@ -36,6 +37,7 @@ function Router() {
     <Suspense fallback={<PageLoader />}>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/buy" component={Buy} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout" component={Checkout} />
         <Route path="/thank-you" component={ThankYou} />
