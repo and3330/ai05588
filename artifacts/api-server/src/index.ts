@@ -1,9 +1,30 @@
 import app from "./app";
 import { db, pool } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@workspace/db/schema";
+import { eq, and, sql } from "drizzle-orm";
 import { seedLessons } from "./seed-lessons";
 import bcrypt from "bcryptjs";
+
+async function cleanupOrphanedCampaigns() {
+  try {
+    const orphans = await db.select().from(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.status, "sending"));
+    for (const c of orphans) {
+      const sentRow = await db.select({ n: sql<number>`count(*)` }).from(newsletterSendLogsTable)
+        .where(and(eq(newsletterSendLogsTable.campaignId, c.id), eq(newsletterSendLogsTable.status, "sent")));
+      const failedRow = await db.select({ n: sql<number>`count(*)` }).from(newsletterSendLogsTable)
+        .where(and(eq(newsletterSendLogsTable.campaignId, c.id), eq(newsletterSendLogsTable.status, "failed")));
+      await db.update(newsletterCampaignsTable).set({
+        status: "cancelled",
+        totalSent: Number(sentRow[0]?.n ?? 0),
+        totalFailed: Number(failedRow[0]?.n ?? 0),
+        updatedAt: new Date(),
+      }).where(eq(newsletterCampaignsTable.id, c.id));
+      console.log(`Cleanup: campaign ${c.id} marked cancelled (orphaned 'sending' state)`);
+    }
+  } catch (err) {
+    console.error("cleanupOrphanedCampaigns error:", err);
+  }
+}
 
 const ADMIN_EMAIL = "andy@cms-edu.com";
 
@@ -84,6 +105,7 @@ async function startup() {
   await seedTestAccounts();
   await seedLessons();
   await migrateEmbeddingDimension();
+  await cleanupOrphanedCampaigns();
 }
 
 const rawPort = process.env["PORT"];

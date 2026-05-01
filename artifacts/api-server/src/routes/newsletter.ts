@@ -468,9 +468,18 @@ router.post("/newsletter/campaigns/:id/send", requireAdmin, async (req, res) => 
 
     let sent = 0;
     let failed = 0;
+    let cancelled = false;
     const fromStr = `${campaign.fromName} <${campaign.fromEmail}>`;
 
     for (let i = 0; i < subscribers.length; i += BATCH_SIZE) {
+      const [check] = await db.select({ status: newsletterCampaignsTable.status })
+        .from(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.id, id));
+      if (!check || check.status === "cancelled") {
+        cancelled = true;
+        console.log(`Campaign ${id} cancelled mid-flight at batch ${i / BATCH_SIZE}`);
+        break;
+      }
+
       const batch = subscribers.slice(i, i + BATCH_SIZE);
       const results = await Promise.allSettled(
         batch.map(async (sub) => {
@@ -512,19 +521,47 @@ router.post("/newsletter/campaigns/:id/send", requireAdmin, async (req, res) => 
     }
 
     await db.update(newsletterCampaignsTable).set({
-      status: "sent",
+      status: cancelled ? "cancelled" : "sent",
       totalSent: sent,
       totalFailed: failed,
       sentAt: new Date(),
       updatedAt: new Date(),
     }).where(eq(newsletterCampaignsTable.id, id));
 
-    console.log(`Campaign ${id} sent: ${sent} success, ${failed} failed`);
+    console.log(`Campaign ${id} ${cancelled ? "cancelled" : "sent"}: ${sent} success, ${failed} failed`);
   } catch (err) {
     console.error("Send campaign error:", err);
     const id = parseInt(req.params.id);
     await db.update(newsletterCampaignsTable).set({ status: "failed", updatedAt: new Date() })
       .where(eq(newsletterCampaignsTable.id, id));
+  }
+});
+
+router.post("/newsletter/campaigns/:id/cancel", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const [existing] = await db.select().from(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.id, id));
+    if (!existing) { res.status(404).json({ message: "找不到活動" }); return; }
+    if (existing.status !== "sending" && existing.status !== "scheduled") {
+      res.status(400).json({ message: `此活動目前狀態為 ${existing.status}，無法取消` });
+      return;
+    }
+    const sentCount = await db.select({ c: sql<number>`count(*)` }).from(newsletterSendLogsTable)
+      .where(and(eq(newsletterSendLogsTable.campaignId, id), eq(newsletterSendLogsTable.status, "sent")));
+    const failedCount = await db.select({ c: sql<number>`count(*)` }).from(newsletterSendLogsTable)
+      .where(and(eq(newsletterSendLogsTable.campaignId, id), eq(newsletterSendLogsTable.status, "failed")));
+
+    const [updated] = await db.update(newsletterCampaignsTable).set({
+      status: "cancelled",
+      totalSent: Number(sentCount[0]?.c ?? 0),
+      totalFailed: Number(failedCount[0]?.c ?? 0),
+      updatedAt: new Date(),
+    }).where(eq(newsletterCampaignsTable.id, id)).returning();
+
+    res.json({ message: "已取消發送", campaign: updated });
+  } catch (err) {
+    console.error("Cancel campaign error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
   }
 });
 

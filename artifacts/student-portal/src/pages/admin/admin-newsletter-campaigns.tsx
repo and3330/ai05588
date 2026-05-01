@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Plus, Send, Clock, Edit3, Trash2, X, Eye, ChevronDown, ChevronUp, CheckCircle, AlertCircle, Sparkles } from "lucide-react";
+import { ArrowLeft, Loader2, Plus, Send, Clock, Edit3, Trash2, X, Eye, ChevronDown, ChevronUp, CheckCircle, AlertCircle, Sparkles, StopCircle } from "lucide-react";
 
 interface Campaign {
   id: number;
@@ -35,6 +35,7 @@ const statusMap: Record<string, { label: string; color: string }> = {
   sending: { label: "發送中", color: "bg-yellow-100 text-yellow-700" },
   sent: { label: "已發送", color: "bg-green-100 text-green-700" },
   failed: { label: "失敗", color: "bg-red-100 text-red-600" },
+  cancelled: { label: "已取消", color: "bg-gray-200 text-gray-700" },
 };
 
 export default function AdminNewsletterCampaigns() {
@@ -109,6 +110,16 @@ export default function AdminNewsletterCampaigns() {
     if (!confirm("確定要刪除此活動？")) return;
     await fetch(`/api/newsletter/campaigns/${id}`, { method: "DELETE", credentials: "include" });
     fetchCampaigns();
+  };
+
+  const cancelCampaign = async (id: number) => {
+    if (!confirm("確定要取消發送？已寄出的信件無法收回，但會立即停止繼續寄送。")) return;
+    try {
+      const r = await fetch(`/api/newsletter/campaigns/${id}/cancel`, { method: "POST", credentials: "include" });
+      const data = await r.json();
+      alert(data.message || "取消失敗");
+      fetchCampaigns();
+    } catch { alert("取消失敗"); }
   };
 
   const sendCampaign = async (id: number) => {
@@ -231,6 +242,12 @@ export default function AdminNewsletterCampaigns() {
                     {c.status === "scheduled" && c.scheduledAt && (
                       <p className="text-xs text-blue-600 mt-2">排程時間: {new Date(c.scheduledAt).toLocaleString()}</p>
                     )}
+                    {c.status === "sending" && (
+                      <p className="text-xs text-yellow-700 mt-2">發送中… 已寄出 {c.totalSent} / 總計 {c.totalRecipients}（介面顯示會在發送完成後更新）</p>
+                    )}
+                    {c.status === "cancelled" && (
+                      <p className="text-xs text-muted-foreground mt-2">已取消 · 實際寄出 {c.totalSent} / 失敗 {c.totalFailed} / 預計 {c.totalRecipients}</p>
+                    )}
                   </div>
                   <div className="flex gap-1.5 flex-shrink-0">
                     {c.htmlContent && (
@@ -253,7 +270,13 @@ export default function AdminNewsletterCampaigns() {
                         </button>
                       </>
                     )}
-                    {c.status === "sent" && (
+                    {(c.status === "sending" || c.status === "scheduled") && (
+                      <button onClick={() => cancelCampaign(c.id)}
+                        className="p-2 bg-red-600 text-white rounded-lg hover:bg-red-700" title="取消發送">
+                        <StopCircle className="w-4 h-4" />
+                      </button>
+                    )}
+                    {(c.status === "sent" || c.status === "cancelled") && (
                       <button onClick={() => viewLogs(c.id)} className="p-2 border rounded-lg hover:bg-muted" title="發送紀錄">
                         {showLogs === c.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       </button>
