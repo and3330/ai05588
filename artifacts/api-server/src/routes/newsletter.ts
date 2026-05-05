@@ -520,15 +520,25 @@ router.post("/newsletter/campaigns/:id/send", requireAdmin, async (req, res) => 
       if (i + BATCH_SIZE < subscribers.length) await sleep(BATCH_DELAY_MS);
     }
 
+    const sentLogCount = await db.select({ n: sql<number>`count(*)` }).from(newsletterSendLogsTable)
+      .where(and(eq(newsletterSendLogsTable.campaignId, id), eq(newsletterSendLogsTable.status, "sent")));
+    const failedLogCount = await db.select({ n: sql<number>`count(*)` }).from(newsletterSendLogsTable)
+      .where(and(eq(newsletterSendLogsTable.campaignId, id), eq(newsletterSendLogsTable.status, "failed")));
+    const finalSent = Number(sentLogCount[0]?.n ?? sent);
+    const finalFailed = Number(failedLogCount[0]?.n ?? failed);
+
     await db.update(newsletterCampaignsTable).set({
       status: cancelled ? "cancelled" : "sent",
-      totalSent: sent,
-      totalFailed: failed,
+      totalSent: finalSent,
+      totalFailed: finalFailed,
       sentAt: new Date(),
       updatedAt: new Date(),
-    }).where(eq(newsletterCampaignsTable.id, id));
+    }).where(and(
+      eq(newsletterCampaignsTable.id, id),
+      eq(newsletterCampaignsTable.status, "sending"),
+    ));
 
-    console.log(`Campaign ${id} ${cancelled ? "cancelled" : "sent"}: ${sent} success, ${failed} failed`);
+    console.log(`Campaign ${id} ${cancelled ? "cancelled" : "sent"}: ${finalSent} success, ${finalFailed} failed`);
   } catch (err) {
     console.error("Send campaign error:", err);
     const id = parseInt(req.params.id);

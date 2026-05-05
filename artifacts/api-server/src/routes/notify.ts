@@ -1,32 +1,10 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { sendRegistrationThankYouEmail, addContactToAudience } from "../lib/email";
+import { addContactToAudience } from "../lib/email";
 
 const router: IRouter = Router();
 
-const recentRequests = new Map<string, number>();
-const RATE_LIMIT_WINDOW_MS = 60_000;
-const MAX_REQUESTS_PER_EMAIL = 3;
-
-function isRateLimited(email: string): boolean {
-  const now = Date.now();
-  const key = email.toLowerCase();
-
-  for (const [k, ts] of recentRequests) {
-    if (now - ts > RATE_LIMIT_WINDOW_MS) recentRequests.delete(k);
-  }
-
-  const count = Array.from(recentRequests.entries()).filter(
-    ([k]) => k.startsWith(key + ":")
-  ).length;
-
-  if (count >= MAX_REQUESTS_PER_EMAIL) return true;
-
-  recentRequests.set(`${key}:${now}`, now);
-  return false;
-}
-
 router.post("/notify/seminar-registration", async (req: Request, res: Response) => {
-  const { name, email, source, sessionLink } = req.body as {
+  const { name, email } = req.body as {
     name?: string;
     email?: string;
     source?: string;
@@ -44,35 +22,13 @@ router.post("/notify/seminar-registration", async (req: Request, res: Response) 
     return;
   }
 
-  if (isRateLimited(email)) {
-    res.status(429).json({ message: "請求過於頻繁，請稍後再試" });
-    return;
-  }
-
   const userName = name || "朋友";
 
-  const validSessionLink =
-    sessionLink && /^https:\/\/[\w.-]+\.ewebinar\.com\//i.test(sessionLink)
-      ? sessionLink
-      : undefined;
+  addContactToAudience({ email, firstName: userName }).catch((err) =>
+    console.error("Resend contact sync error:", err)
+  );
 
-  try {
-    const thankYouSent = await sendRegistrationThankYouEmail({ to: email, name: userName, sessionLink: validSessionLink });
-
-    addContactToAudience({ email, firstName: userName }).catch((err) =>
-      console.error("Resend contact sync error:", err)
-    );
-
-    if (!thankYouSent) {
-      res.status(502).json({ message: "通知發送失敗" });
-      return;
-    }
-
-    res.json({ success: true });
-  } catch (err) {
-    console.error("Registration notification error:", err);
-    res.status(500).json({ message: "通知發送失敗" });
-  }
+  res.json({ success: true });
 });
 
 export default router;

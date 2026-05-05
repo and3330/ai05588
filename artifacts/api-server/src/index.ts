@@ -18,7 +18,7 @@ async function cleanupOrphanedCampaigns() {
         totalSent: Number(sentRow[0]?.n ?? 0),
         totalFailed: Number(failedRow[0]?.n ?? 0),
         updatedAt: new Date(),
-      }).where(eq(newsletterCampaignsTable.id, c.id));
+      }).where(and(eq(newsletterCampaignsTable.id, c.id), eq(newsletterCampaignsTable.status, "sending")));
       console.log(`Cleanup: campaign ${c.id} marked cancelled (orphaned 'sending' state)`);
     }
   } catch (err) {

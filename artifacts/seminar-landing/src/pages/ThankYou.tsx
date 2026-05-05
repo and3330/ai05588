@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle, ArrowRight, Clock, CalendarCheck, Download, Loader2, MessageCircle, Phone, ExternalLink } from "lucide-react";
+import { CheckCircle, ArrowRight, Clock, CalendarCheck, Download, Loader2, MessageCircle, Phone, Mail } from "lucide-react";
 import { Footer } from "../components/Footer";
 
 interface AttendeeData {
@@ -124,73 +124,32 @@ export default function ThankYou() {
             {displayName ? `${displayName}，報名成功！🎉` : "報名成功！🎉"}
           </h1>
           <p className="text-xl text-muted-foreground mb-10">
-            你已成功預約<span className="text-primary font-bold">「AI 創業家」</span>線上說明會
+            你已成功預約<span className="text-primary font-bold">「AI 一人公司」</span>線上說明會
             {attendee?.email && (
-              <span className="block text-base mt-2">確認信已寄到 <span className="font-medium text-foreground">{attendee.email}</span></span>
+              <span className="block text-base mt-2">確認信即將寄到 <span className="font-medium text-foreground">{attendee.email}</span></span>
             )}
           </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
-            >
-              <CalendarCheck className="w-8 h-8 text-primary mx-auto mb-3" />
-              <h3 className="font-bold text-foreground mb-1">查看信箱</h3>
-              <p className="text-sm text-muted-foreground">說明會連結已寄到你的 Email</p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
-            >
-              <Clock className="w-8 h-8 text-primary mx-auto mb-3" />
-              <h3 className="font-bold text-foreground mb-1">準時參加</h3>
-              <p className="text-sm text-muted-foreground">依照信件中的時間上線觀看</p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5 }}
-              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
-            >
-              <ExternalLink className="w-8 h-8 text-primary mx-auto mb-3" />
-              <h3 className="font-bold text-foreground mb-1">進入說明會</h3>
-              <p className="text-sm text-muted-foreground">也可以直接點下方連結進入</p>
-            </motion.div>
-          </div>
 
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.55 }}
-            className="bg-gradient-to-br from-blue-50 to-primary/5 rounded-2xl p-8 border border-primary/20 mb-10"
+            transition={{ delay: 0.3 }}
+            className="bg-gradient-to-br from-blue-50 to-primary/5 rounded-2xl p-8 border border-primary/20 mb-10 text-left"
           >
-            <h3 className="text-lg font-bold text-foreground mb-3">你的說明會連結</h3>
-            <div className="bg-white rounded-xl p-4 border border-border mb-4">
-              <a
-                href="https://ictaorg.ewebinar.com/webinar/23759"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary hover:text-primary/80 break-all text-sm font-medium underline underline-offset-2"
-              >
-                https://ictaorg.ewebinar.com/webinar/23759
-              </a>
+            <div className="flex items-start gap-3 mb-4">
+              <Mail className="w-6 h-6 text-primary flex-shrink-0 mt-1" />
+              <div>
+                <h3 className="text-lg font-bold text-foreground mb-1">請到信箱查收你的專屬參加連結</h3>
+                <p className="text-sm text-muted-foreground">
+                  系統會寄一封確認信到你的 Email，裡面有<span className="font-bold text-foreground">你專屬的參加連結</span>、上線時間、以及加入行事曆的按鈕。
+                </p>
+              </div>
             </div>
-            <a
-              href="https://ictaorg.ewebinar.com/webinar/23759"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
-            >
-              立即進入說明會
-              <ArrowRight className="w-5 h-5" />
-            </a>
+            <div className="bg-white rounded-xl p-4 border border-border space-y-2 text-sm">
+              <p className="flex items-start gap-2"><CalendarCheck className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" /><span><span className="font-medium text-foreground">建議：</span>把信件加入「主要收件匣」，或將寄件人加入聯絡人，避免進到垃圾信。</span></p>
+              <p className="flex items-start gap-2"><Clock className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" /><span>說明會開始前 24 小時與 1 小時，會再收到提醒信。</span></p>
+              <p className="flex items-start gap-2"><MessageCircle className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" /><span>沒收到信？檢查垃圾信件夾，或用下方 LINE / WhatsApp 聯繫客服。</span></p>
+            </div>
           </motion.div>
 
           <motion.div
@@ -217,29 +176,6 @@ export default function ThankYou() {
             >
               免費下載 Typeless Pro
               <ArrowRight className="w-4 h-4" />
-            </a>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.7 }}
-            className="bg-card rounded-2xl p-8 border border-border/50 shadow-sm mb-8"
-          >
-            <h3 className="text-lg font-bold text-foreground mb-2">
-              錯過說明會？再次報名
-            </h3>
-            <p className="text-muted-foreground mb-4">
-              如果錯過了時間，可以重新選擇一場適合的說明會場次
-            </p>
-            <a
-              href="https://ictaorg.ewebinar.com/webinar/23759"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
-            >
-              重新報名說明會
-              <ArrowRight className="w-5 h-5" />
             </a>
           </motion.div>
 
