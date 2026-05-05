@@ -7,7 +7,22 @@ interface AttendeeData {
   firstName?: string;
   lastName?: string;
   email?: string;
+  sessionLink?: string;
+  joinUrl?: string;
+  attendUrl?: string;
+  attendLink?: string;
+  liveUrl?: string;
+  url?: string;
   [key: string]: unknown;
+}
+
+function pickWebinarLink(data: AttendeeData | null): string | null {
+  if (!data) return null;
+  const candidates = [data.sessionLink, data.joinUrl, data.attendUrl, data.attendLink, data.liveUrl, data.url];
+  for (const c of candidates) {
+    if (typeof c === "string" && /^https:\/\/[\w.-]+\.ewebinar\.com\//i.test(c)) return c;
+  }
+  return null;
 }
 
 async function getAttendeeData(): Promise<AttendeeData | null> {
@@ -33,12 +48,14 @@ async function getAttendeeData(): Promise<AttendeeData | null> {
 
 export default function ThankYou() {
   const [attendee, setAttendee] = useState<AttendeeData | null>(null);
+  const [webinarLink, setWebinarLink] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getAttendeeData()
       .then(async (data) => {
         setAttendee(data);
+        setWebinarLink(pickWebinarLink(data));
         if (sessionStorage.getItem("registration_tracked")) return;
         if (typeof window.fbq === "function") {
           window.fbq("track", "CompleteRegistration", {
@@ -58,11 +75,10 @@ export default function ThankYou() {
         let notifyOk = false;
         if (email) {
           try {
-            const sessionLink = (data as any)?.sessionLink || (data as any)?.joinUrl || (data as any)?.attendUrl || undefined;
             const res = await fetch("/api/notify/seminar-registration", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ name, email, source: "eWebinar 說明會", sessionLink }),
+              body: JSON.stringify({ name, email, source: "eWebinar 說明會" }),
             });
             notifyOk = res.ok;
           } catch {}
@@ -124,33 +140,55 @@ export default function ThankYou() {
             {displayName ? `${displayName}，報名成功！🎉` : "報名成功！🎉"}
           </h1>
           <p className="text-xl text-muted-foreground mb-10">
-            你已成功預約<span className="text-primary font-bold">「AI 一人公司」</span>線上說明會
+            你已成功預約<span className="text-primary font-bold">「AI 創業家」</span>線上說明會
             {attendee?.email && (
               <span className="block text-base mt-2">確認信即將寄到 <span className="font-medium text-foreground">{attendee.email}</span></span>
             )}
           </p>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="bg-gradient-to-br from-blue-50 to-primary/5 rounded-2xl p-8 border border-primary/20 mb-10 text-left"
-          >
-            <div className="flex items-start gap-3 mb-4">
-              <Mail className="w-6 h-6 text-primary flex-shrink-0 mt-1" />
-              <div>
-                <h3 className="text-lg font-bold text-foreground mb-1">請到信箱查收你的專屬參加連結</h3>
-                <p className="text-sm text-muted-foreground">
-                  系統會寄一封確認信到你的 Email，裡面有<span className="font-bold text-foreground">你專屬的參加連結</span>、上線時間、以及加入行事曆的按鈕。
-                </p>
+          {webinarLink ? (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="bg-gradient-to-br from-blue-50 to-primary/5 rounded-2xl p-8 border border-primary/20 mb-10"
+            >
+              <h3 className="text-lg font-bold text-foreground mb-3">你的專屬說明會連結</h3>
+              <div className="bg-white rounded-xl p-4 border border-border mb-4">
+                <a href={webinarLink} target="_blank" rel="noopener noreferrer"
+                  className="text-primary hover:text-primary/80 break-all text-sm font-medium underline underline-offset-2">
+                  {webinarLink}
+                </a>
               </div>
-            </div>
-            <div className="bg-white rounded-xl p-4 border border-border space-y-2 text-sm">
-              <p className="flex items-start gap-2"><CalendarCheck className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" /><span><span className="font-medium text-foreground">建議：</span>把信件加入「主要收件匣」，或將寄件人加入聯絡人，避免進到垃圾信。</span></p>
-              <p className="flex items-start gap-2"><Clock className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" /><span>說明會開始前 24 小時與 1 小時，會再收到提醒信。</span></p>
-              <p className="flex items-start gap-2"><MessageCircle className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" /><span>沒收到信？檢查垃圾信件夾，或用下方 LINE / WhatsApp 聯繫客服。</span></p>
-            </div>
-          </motion.div>
+              <a href={webinarLink} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5">
+                立即進入說明會 <ArrowRight className="w-5 h-5" />
+              </a>
+              <p className="text-xs text-muted-foreground mt-4">這是<span className="font-medium text-foreground">你個人專屬的連結</span>，請勿轉傳給他人。同樣的連結也會寄到你的 Email。</p>
+            </motion.div>
+          ) : (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="bg-gradient-to-br from-blue-50 to-primary/5 rounded-2xl p-8 border border-primary/20 mb-10 text-left"
+            >
+              <div className="flex items-start gap-3 mb-4">
+                <Mail className="w-6 h-6 text-primary flex-shrink-0 mt-1" />
+                <div>
+                  <h3 className="text-lg font-bold text-foreground mb-1">請到信箱查收你的專屬參加連結</h3>
+                  <p className="text-sm text-muted-foreground">
+                    系統會寄一封確認信到你的 Email，裡面有<span className="font-bold text-foreground">你專屬的參加連結</span>、上線時間、以及加入行事曆的按鈕。
+                  </p>
+                </div>
+              </div>
+              <div className="bg-white rounded-xl p-4 border border-border space-y-2 text-sm">
+                <p className="flex items-start gap-2"><CalendarCheck className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" /><span><span className="font-medium text-foreground">建議：</span>把信件加入「主要收件匣」，或將寄件人加入聯絡人，避免進到垃圾信。</span></p>
+                <p className="flex items-start gap-2"><Clock className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" /><span>說明會開始前 24 小時與 1 小時，會再收到提醒信。</span></p>
+                <p className="flex items-start gap-2"><MessageCircle className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" /><span>沒收到信？檢查垃圾信件夾，或用下方 LINE / WhatsApp 聯繫客服。</span></p>
+              </div>
+            </motion.div>
+          )}
 
           <motion.div
             initial={{ opacity: 0, y: 10 }}
