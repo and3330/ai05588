@@ -29,7 +29,7 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-const BATCH_SIZE = 10;
+const BATCH_SIZE = 2;
 const BATCH_DELAY_MS = 1000;
 
 function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)); }
