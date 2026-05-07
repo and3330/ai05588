@@ -30,6 +30,7 @@ export async function validatePartnerCode(rawCode: string | undefined | null, ba
     ))
     .limit(1);
   if (!row) return null;
+  if (row.applicableAmount != null && row.applicableAmount !== basePrice) return null;
 
   const discountType = (row.discountType === "percent" ? "percent" : "fixed") as "percent" | "fixed";
   let discountAmount = 0;

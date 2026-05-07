@@ -10,6 +10,7 @@ export const partnerCodesTable = pgTable("partner_codes", {
   maxUses: integer("max_uses"),
   usedCount: integer("used_count").notNull().default(0),
   expiresAt: timestamp("expires_at"),
+  applicableAmount: integer("applicable_amount"),
   note: text("note"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
