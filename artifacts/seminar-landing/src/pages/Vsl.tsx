@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ShoppingCart, ArrowRight, Play } from "lucide-react";
+import { ShoppingCart, ArrowRight, Play, MessageCircle, Phone } from "lucide-react";
 import { CareerPainPointsSection } from "../components/CareerPainPointsSection";
 import { MarketTruthSection } from "../components/MarketTruthSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
@@ -22,23 +22,35 @@ function VslFloatingBar({ onClick, show }: { onClick: () => void; show: boolean 
       inert={!show ? true : undefined}
     >
       <div className="bg-background/95 backdrop-blur-md border-t border-border shadow-2xl shadow-primary/10">
-        <div className="container mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <div className="hidden sm:block min-w-0">
-            <div className="text-xs text-muted-foreground">說明會限定優惠價</div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-xs text-muted-foreground line-through">NT$ 29,600</span>
-              <span className="text-xl font-black text-foreground">NT$ 6,888</span>
-            </div>
-          </div>
+        <div className="container mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2 sm:gap-3">
+          <a
+            href="https://lin.ee/xTi1XBz"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => tracking.clickCheckout("vsl_floating_bar_line")}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm bg-[#06C755] text-white shadow-md hover:bg-[#05b34d] hover:-translate-y-0.5 transition-all"
+          >
+            <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span>加入 LINE</span>
+          </a>
+          <a
+            href="https://wa.me/85251648207"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => tracking.clickCheckout("vsl_floating_bar_whatsapp")}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm bg-[#25D366] text-white shadow-md hover:bg-[#1da851] hover:-translate-y-0.5 transition-all"
+          >
+            <Phone className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span>加入 WhatsApp</span>
+          </a>
           <button
             type="button"
             onClick={onClick}
-            className="group flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-black text-base bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all"
+            className="group flex-1 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 hover:-translate-y-0.5 transition-all"
           >
-            <ShoppingCart className="w-5 h-5" />
-            <span className="sm:hidden">立即報名 NT$ 6,888</span>
-            <span className="hidden sm:inline">立即報名，馬上開始</span>
-            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+            <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span>立即購買</span>
+            <ArrowRight className="hidden sm:inline w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </button>
         </div>
       </div>
