@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -56,6 +56,13 @@ function Router() {
   );
 }
 
+function ConditionalEwebinarBar() {
+  const [location] = useLocation();
+  const hiddenOn = ["/vsl", "/checkout", "/checkout/success", "/thank-you"];
+  if (hiddenOn.some((p) => location === p || location.startsWith(p + "/"))) return null;
+  return <EwebinarFixedBar />;
+}
+
 function ReferralCapture() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -74,7 +81,7 @@ function App() {
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
           <ReferralCapture />
           <Router />
-          <EwebinarFixedBar />
+          <ConditionalEwebinarBar />
         </WouterRouter>
         <Toaster />
       </TooltipProvider>
