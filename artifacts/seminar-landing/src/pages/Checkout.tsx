@@ -133,6 +133,7 @@ export default function Checkout() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [hasReferralCode, setHasReferralCode] = useState(false);
   const [referralCodeInput, setReferralCodeInput] = useState("");
   const [hasPartnerCode, setHasPartnerCode] = useState(false);
   const [partnerCodeInput, setPartnerCodeInput] = useState("");
@@ -157,7 +158,10 @@ export default function Checkout() {
 
   useEffect(() => {
     const stored = localStorage.getItem("referral_code");
-    if (stored) setReferralCodeInput(stored);
+    if (stored) {
+      setReferralCodeInput(stored);
+      setHasReferralCode(true);
+    }
     fetch(`${apiBase}/airwallex/status`)
       .then((r) => r.json())
       .then((d) => setAirwallexAvailable(d.available))
@@ -650,24 +654,42 @@ export default function Checkout() {
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">付款後即可用此密碼登入學員後台</p>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1.5">
-                    <span className="flex items-center gap-1.5">
-                      <UserPlus className="w-3.5 h-3.5 text-primary" />
-                      推薦碼（選填）
+                <div className="rounded-xl border border-border bg-muted/30 p-3">
+                  <label className="flex items-start gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={hasReferralCode}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setHasReferralCode(checked);
+                        if (!checked) setReferralCodeInput("");
+                      }}
+                      className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer"
+                    />
+                    <span className="flex-1">
+                      <span className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                        <UserPlus className="w-3.5 h-3.5 text-primary" />
+                        我有好友推薦碼
+                      </span>
+                      <span className="block text-xs text-muted-foreground font-normal mt-0.5">輸入好友推薦碼，你跟好友都可額外獲得 200 積分</span>
                     </span>
                   </label>
-                  <input
-                    type="text"
-                    placeholder="如有朋友推薦，請輸入推薦碼"
-                    value={referralCodeInput}
-                    onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider"
-                  />
-                  <p className="text-xs text-primary/80 mt-1.5 flex items-center gap-1">
-                    <Gift className="w-3 h-3" />
-                    輸入推薦碼，你跟好友都可以額外獲得 200 積分！
-                  </p>
+
+                  {hasReferralCode && (
+                    <div className="mt-3 space-y-2">
+                      <input
+                        type="text"
+                        placeholder="請輸入好友推薦碼"
+                        value={referralCodeInput}
+                        onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
+                        className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider"
+                      />
+                      <p className="text-xs text-primary/80 flex items-center gap-1">
+                        <Gift className="w-3 h-3" />
+                        填好後直接結帳，積分將自動入帳
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-xl border border-border bg-muted/30 p-3">
@@ -682,9 +704,12 @@ export default function Checkout() {
                       }}
                       className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer"
                     />
-                    <span className="text-sm font-medium text-foreground">
-                      我有合作推薦碼
-                      <span className="block text-xs text-muted-foreground font-normal mt-0.5">輸入合作碼可獲得專屬折扣</span>
+                    <span className="flex-1">
+                      <span className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5 text-primary" />
+                        我有活動合作碼
+                      </span>
+                      <span className="block text-xs text-muted-foreground font-normal mt-0.5">輸入活動合作碼可獲得專屬折扣</span>
                     </span>
                   </label>
 
@@ -693,7 +718,7 @@ export default function Checkout() {
                       <div className="flex gap-2">
                         <input
                           type="text"
-                          placeholder="輸入合作碼"
+                          placeholder="輸入活動合作碼"
                           value={partnerCodeInput}
                           onChange={(e) => setPartnerCodeInput(e.target.value.toUpperCase())}
                           disabled={!!partnerApplied}
