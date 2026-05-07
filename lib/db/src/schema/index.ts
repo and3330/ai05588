@@ -24,3 +24,4 @@ export * from "./newsletter";
 export * from "./resource-download-logs";
 export * from "./forum";
 export * from "./invoices";
+export * from "./partner-codes";

@@ -24,6 +24,7 @@ import pay4uRouter from "./pay4u";
 import ecpayInvoiceRouter from "./ecpay-invoice";
 import erpRouter from "./erp";
 import manychatRouter from "./manychat";
+import partnerRouter from "./partner";
 
 const router: IRouter = Router();
 
@@ -52,5 +53,6 @@ router.use(pay4uRouter);
 router.use(ecpayInvoiceRouter);
 router.use(erpRouter);
 router.use(manychatRouter);
+router.use(partnerRouter);
 
 export default router;

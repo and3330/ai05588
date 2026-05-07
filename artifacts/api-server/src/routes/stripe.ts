@@ -6,6 +6,7 @@ import { eq, and, sql, desc } from "drizzle-orm";
 import { getStripeClient } from "../stripeClient";
 import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail, generateUniqueReferralCode } from "./referral";
+import { validatePartnerCode, incrementPartnerCodeUsage } from "./partner";
 import { notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyConsultationBooking } from "../lib/line";
 import { manychatNotifyConsultationBooking } from "../lib/manychat-api";
@@ -238,7 +239,10 @@ router.post("/stripe/pre-order", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const amount = isSeminarPlan ? 6888 : 7980;
+  const basePrice = isSeminarPlan ? 6888 : 7980;
+  const partnerCode = (req.body as any)?.partnerCode as string | undefined;
+  const appliedPartner = await validatePartnerCode(partnerCode, basePrice);
+  const amount = appliedPartner?.finalPrice ?? basePrice;
 
   const bcrypt = await import("bcryptjs");
   const passwordHash = await bcrypt.hash(password, 10);
@@ -343,10 +347,17 @@ router.post("/stripe/pre-order", async (req, res) => {
       pendingReferralCodes.delete(purchase.id);
     }, 24 * 60 * 60 * 1000);
 
+    if (appliedPartner) {
+      pendingPartnerCodes.set(purchase.id, appliedPartner.code);
+      try { await incrementPartnerCodeUsage(appliedPartner.code); } catch {}
+    }
+
     res.json({
       preOrderId: purchase.id,
       userId,
       amount,
+      basePrice,
+      partnerDiscount: appliedPartner ? { code: appliedPartner.code, discountAmount: appliedPartner.discountAmount, finalPrice: appliedPartner.finalPrice } : null,
       plan: isSeminarPlan ? "seminar" : "direct",
     });
   } catch (err: any) {
@@ -360,6 +371,7 @@ router.post("/stripe/pre-order", async (req, res) => {
 });
 
 export const pendingReferralCodes = new Map<number, string>();
+export const pendingPartnerCodes = new Map<number, string>();
 
 router.post("/stripe/landing-checkout", async (req, res) => {
   const { email, name, plan, password, referralCode, contractVersion, preOrderId, phone } = req.body as {
@@ -388,7 +400,10 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const amount = isSeminarPlan ? 6888 : 7980;
+  const basePrice = isSeminarPlan ? 6888 : 7980;
+  const partnerCode = (req.body as any)?.partnerCode as string | undefined;
+  const appliedPartner = await validatePartnerCode(partnerCode, basePrice);
+  const amount = appliedPartner?.finalPrice ?? basePrice;
   const planLabel = isSeminarPlan ? "說明會限定優惠" : "直接購買";
 
   if (!password || password.length < 6) {
@@ -438,6 +453,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         amount: String(amount),
         passwordHash,
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
+        ...(appliedPartner ? { partnerCode: appliedPartner.code, partnerDiscount: String(appliedPartner.discountAmount) } : {}),
         ...(contractVersion ? { contractVersion } : {}),
         clientIp: (req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim()) || req.ip || "",
         ...(preOrderId ? { preOrderId: String(preOrderId) } : {}),

@@ -6,6 +6,7 @@ import { airwallexRequest, isAirwallexConfigured, buildHostedCheckoutUrl } from 
 import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail } from "./referral";
 import { pendingPasswordHashes, pendingReferralCodes } from "./stripe";
+import { validatePartnerCode, incrementPartnerCodeUsage } from "./partner";
 import crypto from "crypto";
 
 const router: IRouter = Router();
@@ -50,7 +51,10 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const amount = isSeminarPlan ? 6888 : 7980;
+  const basePrice = isSeminarPlan ? 6888 : 7980;
+  const partnerCode = (req.body as any)?.partnerCode as string | undefined;
+  const appliedPartner = await validatePartnerCode(partnerCode, basePrice);
+  const amount = appliedPartner?.finalPrice ?? basePrice;
 
   const bcrypt = await import("bcryptjs");
   const passwordHash = await bcrypt.hash(password, 10);
@@ -79,11 +83,16 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
         plan: isSeminarPlan ? "seminar" : "direct",
         passwordHash,
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
+        ...(appliedPartner ? { partnerCode: appliedPartner.code, partnerDiscount: String(appliedPartner.discountAmount) } : {}),
         ...(contractVersion ? { contractVersion } : {}),
         clientIp,
         ...(preOrderId ? { preOrderId: String(preOrderId) } : {}),
       },
     })) as { id: string; client_secret: string };
+
+    if (appliedPartner) {
+      try { await incrementPartnerCodeUsage(appliedPartner.code); } catch {}
+    }
 
     if (preOrderId) {
       const [existingUser] = await db

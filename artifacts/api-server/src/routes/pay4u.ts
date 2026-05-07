@@ -4,6 +4,7 @@ import { usersTable, purchasesTable } from "@workspace/db/schema";
 import { eq, and } from "drizzle-orm";
 import { lookupReferralByEmail } from "./referral";
 import { pendingPasswordHashes } from "./stripe";
+import { validatePartnerCode, incrementPartnerCodeUsage } from "./partner";
 import crypto from "crypto";
 
 const router: IRouter = Router();
@@ -77,7 +78,10 @@ router.post("/pay4u/landing-checkout", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const amount = isSeminarPlan ? 6888 : 7980;
+  const basePrice = isSeminarPlan ? 6888 : 7980;
+  const partnerCode = (req.body as any)?.partnerCode as string | undefined;
+  const appliedPartner = await validatePartnerCode(partnerCode, basePrice);
+  const amount = appliedPartner?.finalPrice ?? basePrice;
 
   const bcrypt = await import("bcryptjs");
   const passwordHash = await bcrypt.hash(password, 10);
@@ -140,11 +144,15 @@ router.post("/pay4u/landing-checkout", async (req, res) => {
       amount,
       passwordHash,
       referralCode: finalReferralCode || undefined,
+      partnerCode: appliedPartner?.code,
       contractVersion,
       preOrderId: preOrderId || undefined,
       clientIp: (req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim()) || req.ip || "",
       createdAt: Date.now(),
     });
+    if (appliedPartner) {
+      try { await incrementPartnerCodeUsage(appliedPartner.code); } catch {}
+    }
     setTimeout(() => pay4uPendingOrders.delete(storeApplyNo), 48 * 60 * 60 * 1000);
 
     console.log(`PAY4U order created: ${storeApplyNo}, amount: ${amount}, email: ${email}`);
@@ -198,6 +206,7 @@ export interface Pay4uPendingOrder {
   amount: number;
   passwordHash: string;
   referralCode?: string;
+  partnerCode?: string;
   contractVersion?: string;
   preOrderId?: number;
   clientIp: string;

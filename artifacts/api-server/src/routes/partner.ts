@@ -1,0 +1,77 @@
+import { Router, type IRouter } from "express";
+import { db } from "@workspace/db";
+import { partnerCodesTable } from "@workspace/db/schema";
+import { eq, and, or, isNull, sql, gt } from "drizzle-orm";
+
+const router: IRouter = Router();
+
+const MIN_FINAL_PRICE = 100;
+
+export interface AppliedPartnerCode {
+  code: string;
+  partnerName: string | null;
+  discountType: "percent" | "fixed";
+  discountValue: number;
+  discountAmount: number;
+  finalPrice: number;
+}
+
+export async function validatePartnerCode(rawCode: string | undefined | null, basePrice: number): Promise<AppliedPartnerCode | null> {
+  if (!rawCode) return null;
+  const code = String(rawCode).toUpperCase().trim();
+  if (!code) return null;
+
+  const [row] = await db.select().from(partnerCodesTable)
+    .where(and(
+      eq(partnerCodesTable.code, code),
+      eq(partnerCodesTable.active, true),
+      or(isNull(partnerCodesTable.expiresAt), gt(partnerCodesTable.expiresAt, new Date())),
+      or(isNull(partnerCodesTable.maxUses), sql`${partnerCodesTable.usedCount} < ${partnerCodesTable.maxUses}`),
+    ))
+    .limit(1);
+  if (!row) return null;
+
+  const discountType = (row.discountType === "percent" ? "percent" : "fixed") as "percent" | "fixed";
+  let discountAmount = 0;
+  if (discountType === "percent") {
+    const pct = Math.max(0, Math.min(100, row.discountValue));
+    discountAmount = Math.round((basePrice * pct) / 100);
+  } else {
+    discountAmount = Math.max(0, row.discountValue);
+  }
+  const finalPrice = Math.max(MIN_FINAL_PRICE, basePrice - discountAmount);
+  const actualDiscount = basePrice - finalPrice;
+
+  return {
+    code,
+    partnerName: row.partnerName ?? null,
+    discountType,
+    discountValue: row.discountValue,
+    discountAmount: actualDiscount,
+    finalPrice,
+  };
+}
+
+export async function incrementPartnerCodeUsage(code: string): Promise<void> {
+  if (!code) return;
+  await db.update(partnerCodesTable)
+    .set({ usedCount: sql`${partnerCodesTable.usedCount} + 1`, updatedAt: new Date() })
+    .where(eq(partnerCodesTable.code, code.toUpperCase().trim()));
+}
+
+router.get("/partner/validate/:code", async (req, res) => {
+  const code = req.params.code;
+  const basePrice = parseInt(String(req.query.basePrice ?? "6888"), 10);
+  if (!Number.isFinite(basePrice) || basePrice < MIN_FINAL_PRICE || basePrice > 1_000_000) {
+    res.status(400).json({ valid: false, message: "basePrice 無效" });
+    return;
+  }
+  const applied = await validatePartnerCode(code, basePrice);
+  if (!applied) {
+    res.json({ valid: false, message: "此合作碼無效或已失效" });
+    return;
+  }
+  res.json({ valid: true, ...applied });
+});
+
+export default router;

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText, Globe, Clock } from "lucide-react";
+import { Check, CheckCircle, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText, Globe, Clock } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import { SignaturePad } from "../components/SignaturePad";
 import { tracking } from "../lib/tracking";
@@ -134,6 +134,11 @@ export default function Checkout() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [referralCodeInput, setReferralCodeInput] = useState("");
+  const [hasPartnerCode, setHasPartnerCode] = useState(false);
+  const [partnerCodeInput, setPartnerCodeInput] = useState("");
+  const [partnerApplied, setPartnerApplied] = useState<{ code: string; discountAmount: number; finalPrice: number; partnerName: string | null } | null>(null);
+  const [partnerError, setPartnerError] = useState("");
+  const [partnerValidating, setPartnerValidating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -158,6 +163,50 @@ export default function Checkout() {
       .then((d) => setAirwallexAvailable(d.available))
       .catch(() => {});
   }, []);
+
+  async function applyPartnerCode() {
+    const code = partnerCodeInput.trim().toUpperCase();
+    setPartnerError("");
+    if (!code) {
+      setPartnerError("請輸入合作碼");
+      return;
+    }
+    setPartnerValidating(true);
+    try {
+      const res = await fetch(`${apiBase}/partner/validate/${encodeURIComponent(code)}?basePrice=6888`);
+      const data = await res.json();
+      if (!data.valid) {
+        setPartnerApplied(null);
+        setPartnerError(data.message || "此合作碼無效");
+        return;
+      }
+      setPartnerApplied({
+        code: data.code,
+        discountAmount: data.discountAmount,
+        finalPrice: data.finalPrice,
+        partnerName: data.partnerName ?? null,
+      });
+      setPartnerError("");
+      if (preOrderCreated) {
+        setPreOrderCreated(false);
+        setPreOrderId(null);
+      }
+    } catch {
+      setPartnerError("驗證失敗，請稍後再試");
+    } finally {
+      setPartnerValidating(false);
+    }
+  }
+
+  function clearPartnerCode() {
+    setPartnerApplied(null);
+    setPartnerCodeInput("");
+    setPartnerError("");
+    if (preOrderCreated) {
+      setPreOrderCreated(false);
+      setPreOrderId(null);
+    }
+  }
 
   async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -201,6 +250,8 @@ export default function Checkout() {
         }).catch(() => {});
       }
 
+      const partnerCodeForOrder = hasPartnerCode && partnerApplied ? partnerApplied.code : undefined;
+
       const res = await fetch(`${apiBase}/stripe/pre-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -211,6 +262,7 @@ export default function Checkout() {
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
+          partnerCode: partnerCodeForOrder,
           contractVersion: CONTRACT_VERSION,
           signatureData,
         }),
@@ -265,6 +317,7 @@ export default function Checkout() {
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
           contractVersion: CONTRACT_VERSION,
           preOrderId,
         }),
@@ -318,6 +371,7 @@ export default function Checkout() {
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
           contractVersion: CONTRACT_VERSION,
           preOrderId,
         }),
@@ -372,6 +426,7 @@ export default function Checkout() {
           password,
           plan: "seminar",
           referralCode: effectiveRefCode,
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
           contractVersion: CONTRACT_VERSION,
           preOrderId,
         }),
@@ -502,8 +557,21 @@ export default function Checkout() {
                   <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$22,712</span>
                 </div>
                 <div className="mb-1">
-                  <span className="text-5xl font-black text-foreground">NT$ 6,888</span>
+                  {partnerApplied ? (
+                    <>
+                      <span className="text-2xl font-bold text-muted-foreground line-through mr-2">NT$ 6,888</span>
+                      <span className="text-5xl font-black text-primary">NT$ {partnerApplied.finalPrice.toLocaleString()}</span>
+                    </>
+                  ) : (
+                    <span className="text-5xl font-black text-foreground">NT$ 6,888</span>
+                  )}
                 </div>
+                {partnerApplied && (
+                  <p className="text-sm text-primary font-bold">
+                    🎁 合作碼 {partnerApplied.code} 折抵 NT$ {partnerApplied.discountAmount.toLocaleString()}
+                    {partnerApplied.partnerName && <span className="text-muted-foreground font-normal">（{partnerApplied.partnerName}）</span>}
+                  </p>
+                )}
                 <p className="text-sm text-muted-foreground">說明會限定優惠價</p>
                 <p className="text-xs text-muted-foreground mt-1">
                   約 HK$1,685 ／ MYR 960 ／ SGD 290 ／ USD 220
@@ -600,6 +668,65 @@ export default function Checkout() {
                     <Gift className="w-3 h-3" />
                     輸入推薦碼，你跟好友都可以額外獲得 200 積分！
                   </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-muted/30 p-3">
+                  <label className="flex items-start gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={hasPartnerCode}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setHasPartnerCode(checked);
+                        if (!checked) clearPartnerCode();
+                      }}
+                      className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer"
+                    />
+                    <span className="text-sm font-medium text-foreground">
+                      我有合作推薦碼
+                      <span className="block text-xs text-muted-foreground font-normal mt-0.5">輸入合作碼可獲得專屬折扣</span>
+                    </span>
+                  </label>
+
+                  {hasPartnerCode && (
+                    <div className="mt-3 space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="輸入合作碼"
+                          value={partnerCodeInput}
+                          onChange={(e) => setPartnerCodeInput(e.target.value.toUpperCase())}
+                          disabled={!!partnerApplied}
+                          className="flex-1 px-3 py-2.5 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider disabled:bg-muted disabled:text-muted-foreground"
+                        />
+                        {partnerApplied ? (
+                          <button
+                            type="button"
+                            onClick={clearPartnerCode}
+                            className="px-4 py-2.5 rounded-lg border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                          >
+                            移除
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={applyPartnerCode}
+                            disabled={partnerValidating || !partnerCodeInput.trim()}
+                            className="px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {partnerValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : "套用"}
+                          </button>
+                        )}
+                      </div>
+                      {partnerError && <p className="text-xs text-red-500">{partnerError}</p>}
+                      {partnerApplied && (
+                        <p className="text-xs text-green-600 font-medium flex items-center gap-1">
+                          <CheckCircle className="w-3 h-3" />
+                          已套用合作碼，折抵 NT$ {partnerApplied.discountAmount.toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-2">
