@@ -578,7 +578,14 @@ export default function Checkout() {
                 )}
                 <p className="text-sm text-muted-foreground">說明會限定優惠價</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  約 HK$1,685 ／ MYR 960 ／ SGD 290 ／ USD 220
+                  {(() => {
+                    const twd = partnerApplied ? partnerApplied.finalPrice : 6888;
+                    const hkd = Math.round(twd / 4.09);
+                    const myr = Math.round(twd / 7.18);
+                    const sgd = Math.round(twd / 23.75);
+                    const usd = Math.round(twd / 31.31);
+                    return `約 HK$${hkd.toLocaleString()} ／ MYR ${myr.toLocaleString()} ／ SGD ${sgd.toLocaleString()} ／ USD ${usd.toLocaleString()}`;
+                  })()}
                 </p>
                 <p className="text-xs text-accent font-bold mt-3 animate-pulse">
                   🎁 限時再贈送價值 30 萬的完整變現封包檔案直接下載！
