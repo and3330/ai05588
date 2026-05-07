@@ -10,6 +10,7 @@ const Buy = lazy(() => import("./pages/Buy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Checkout = lazy(() => import("./pages/Checkout"));
+const Vsl = lazy(() => import("./pages/Vsl"));
 const CheckoutSuccess = lazy(() => import("./pages/CheckoutSuccess"));
 const ThankYou = lazy(() => import("./pages/ThankYou"));
 const ScreenCapture = lazy(() => import("./pages/ScreenCapture"));
@@ -40,6 +41,7 @@ function Router() {
         <Route path="/buy" component={Buy} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout" component={Checkout} />
+        <Route path="/vsl" component={Vsl} />
         <Route path="/thank-you" component={ThankYou} />
         <Route path="/services" component={Services} />
         <Route path="/ai-upgrade" component={AiUpgrade} />
