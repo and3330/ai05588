@@ -722,31 +722,35 @@ export default function Checkout() {
 
                   {hasPartnerCode && (
                     <div className="mt-3 space-y-2">
-                      <div className="flex gap-2">
+                      <div className="flex flex-col sm:flex-row gap-2">
                         <input
                           type="text"
                           placeholder="輸入活動合作碼"
                           value={partnerCodeInput}
                           onChange={(e) => setPartnerCodeInput(e.target.value.toUpperCase())}
                           disabled={!!partnerApplied}
-                          className="flex-1 px-3 py-2.5 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider disabled:bg-muted disabled:text-muted-foreground"
+                          className="flex-1 min-w-0 px-3 py-2.5 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider disabled:bg-muted disabled:text-muted-foreground"
                         />
                         {partnerApplied ? (
                           <button
                             type="button"
                             onClick={clearPartnerCode}
-                            className="px-4 py-2.5 rounded-lg border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                            className="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                           >
-                            移除
+                            移除合作碼
                           </button>
                         ) : (
                           <button
                             type="button"
                             onClick={applyPartnerCode}
                             disabled={partnerValidating || !partnerCodeInput.trim()}
-                            className="px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                           >
-                            {partnerValidating ? <Loader2 className="w-4 h-4 animate-spin" /> : "套用"}
+                            {partnerValidating ? (
+                              <><Loader2 className="w-4 h-4 animate-spin" /> 驗證中</>
+                            ) : (
+                              <><CheckCircle className="w-4 h-4" /> 套用合作碼</>
+                            )}
                           </button>
                         )}
                       </div>
