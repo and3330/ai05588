@@ -106,15 +106,15 @@ export function SocialProofToast({ action }: { action: string }) {
   }, [showNext]);
 
   return (
-    <div className="fixed bottom-36 sm:bottom-4 left-3 sm:left-4 z-[9999] pointer-events-none" style={{ maxWidth: "min(320px, calc(100vw - 24px))" }}>
+    <div className="fixed top-3 sm:top-auto sm:bottom-4 left-3 sm:left-4 z-[9999] pointer-events-none" style={{ maxWidth: "min(320px, calc(100vw - 24px))" }}>
       <AnimatePresence>
         {visible && notification && (
           <motion.div
-            initial={{ opacity: 0, y: 40, scale: 0.9 }}
+            initial={{ opacity: 0, y: -20, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ type: "spring", damping: 20, stiffness: 300 }}
-            className="pointer-events-auto bg-white rounded-xl shadow-lg shadow-black/15 border border-gray-100 px-4 py-3 flex items-center gap-3"
+            className="pointer-events-auto bg-white/95 backdrop-blur-sm rounded-xl shadow-lg shadow-black/15 border border-gray-100 px-4 py-3 flex items-center gap-3"
           >
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center shrink-0">
               <span className="text-lg">🎉</span>
