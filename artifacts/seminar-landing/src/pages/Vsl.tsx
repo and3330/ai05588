@@ -4,7 +4,10 @@ import { ShoppingCart, ArrowRight, Play, MessageCircle, Phone } from "lucide-rea
 import { CareerPainPointsSection } from "../components/CareerPainPointsSection";
 import { MarketTruthSection } from "../components/MarketTruthSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
+import { CurriculumSection } from "../components/CurriculumSection";
+import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSection";
 import { InstructorSection } from "../components/InstructorSection";
+import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
 import { GuaranteeSection } from "../components/GuaranteeSection";
 import { Footer } from "../components/Footer";
@@ -138,7 +141,10 @@ export default function Vsl() {
         <CareerPainPointsSection />
         <MarketTruthSection />
         <CoursePreviewSection />
+        <CurriculumSection />
+        <ExclusiveResourcesSection />
         <InstructorSection />
+        <PortfolioSection />
         <TestimonialsSection />
         <GuaranteeSection />
       </main>
