@@ -122,17 +122,47 @@ export default function Vsl() {
             </div>
           </motion.div>
 
-          <div className="text-center mt-8">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.3 }}
+            className="mt-6 mx-auto max-w-3xl"
+          >
+            <div className="relative overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-gradient-to-r from-pink-50 via-rose-50 to-pink-50 p-5 sm:p-6 shadow-lg shadow-pink-500/10">
+              <div className="absolute -top-8 -right-8 w-32 h-32 bg-pink-300/30 rounded-full blur-2xl pointer-events-none" />
+              <div className="absolute -bottom-8 -left-8 w-32 h-32 bg-rose-300/30 rounded-full blur-2xl pointer-events-none" />
+              <div className="relative flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+                <div className="text-4xl sm:text-5xl shrink-0">🌸</div>
+                <div className="flex-1">
+                  <div className="inline-block px-2.5 py-0.5 rounded-full bg-pink-500 text-white text-[11px] font-bold mb-1.5 tracking-wide">
+                    限時 2 週
+                  </div>
+                  <p className="text-base sm:text-lg font-black text-pink-700 leading-tight">
+                    5 月母親節活動限定
+                  </p>
+                  <p className="text-sm sm:text-base text-pink-900/80 mt-1">
+                    輸入優惠碼 <span className="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-white border border-pink-300 font-mono font-bold text-pink-700">AI520</span> 折 <span className="font-bold">NT$ 889</span>
+                  </p>
+                  <p className="text-lg sm:text-xl font-black text-pink-600 mt-1.5">
+                    實付僅 <span className="text-2xl sm:text-3xl">NT$ 5,999</span>
+                    <span className="text-xs sm:text-sm font-normal text-pink-900/60 ml-2 line-through">原 6,888</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+          <div className="text-center mt-6">
             <button
               type="button"
               onClick={scrollToCheckout}
               className="group inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-black text-base sm:text-lg bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
             >
               <ShoppingCart className="w-5 h-5" />
-              看完了，立即報名 NT$ 6,888
+              立即報名（套用 AI520 折 889）
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </button>
-            <p className="text-xs text-muted-foreground mt-3">原價 NT$ 29,600 · 說明會限定 27 折</p>
+            <p className="text-xs text-muted-foreground mt-3">原價 NT$ 29,600 · 說明會限定 27 折 · 母親節再折 889</p>
           </div>
         </div>
       </section>
