@@ -934,8 +934,10 @@ export default function Checkout() {
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
 
-                <button
-                  onClick={handleInstallmentPayment}
+                <a
+                  href="https://lin.ee/xTi1XBz"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-green-500/30 hover:border-green-500 bg-green-500/5 hover:bg-green-500/10 transition-all duration-200 group"
                 >
                   <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center shrink-0">
@@ -943,10 +945,10 @@ export default function Checkout() {
                   </div>
                   <div className="text-left">
                     <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">和潤現金分期（3 期 0 利率）</p>
-                    <p className="text-xs text-muted-foreground">免信用卡，每期約 NT$ 2,296</p>
+                    <p className="text-xs text-muted-foreground">LINE 聯繫客服安排現金分期</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
-                </button>
+                </a>
 
                 <a
                   href="https://lin.ee/xTi1XBz"
