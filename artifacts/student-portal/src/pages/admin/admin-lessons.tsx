@@ -94,10 +94,19 @@ export default function AdminLessons() {
         body: JSON.stringify({ orderedIds: orderedLessons.map((l) => l.id) }),
       });
       if (r.ok) {
-        queryClient.invalidateQueries({ queryKey: getGetAdminLessonsQueryKey() });
+        await queryClient.invalidateQueries({ queryKey: getGetAdminLessonsQueryKey() });
         setReorderMode(false);
+      } else {
+        let msg = `儲存失敗（HTTP ${r.status}）`;
+        try {
+          const data = await r.json();
+          if (data?.message) msg = data.message;
+        } catch {}
+        alert(msg);
       }
-    } catch {}
+    } catch (err) {
+      alert(`儲存失敗：${err instanceof Error ? err.message : "網路錯誤"}`);
+    }
     setSaving(false);
   };
 

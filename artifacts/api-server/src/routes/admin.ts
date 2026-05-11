@@ -130,12 +130,20 @@ router.put("/admin/lessons/reorder", requireAdmin, async (req, res) => {
       return;
     }
 
-    for (let i = 0; i < orderedIds.length; i++) {
-      await db
-        .update(lessonsTable)
-        .set({ lessonNumber: i + 1 })
-        .where(eq(lessonsTable.id, orderedIds[i]));
-    }
+    await db.transaction(async (tx) => {
+      for (let i = 0; i < orderedIds.length; i++) {
+        await tx
+          .update(lessonsTable)
+          .set({ lessonNumber: -(i + 1) })
+          .where(eq(lessonsTable.id, orderedIds[i]));
+      }
+      for (let i = 0; i < orderedIds.length; i++) {
+        await tx
+          .update(lessonsTable)
+          .set({ lessonNumber: i + 1 })
+          .where(eq(lessonsTable.id, orderedIds[i]));
+      }
+    });
 
     const lessons = await db.select().from(lessonsTable).orderBy(asc(lessonsTable.lessonNumber));
     res.json(lessons);
