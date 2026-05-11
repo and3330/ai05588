@@ -320,9 +320,208 @@ ManyChat 端使用 **Card / Gallery** 元件，內容用 API 回的欄位填入�
 
 ---
 
-## 12. 變更紀錄
+## 12. 引流到說明會 Flow（VSL Funnel · 三段式問答）
+
+> **目標**：透過三個有「引導感」的問題，幫顧客自己說出痛點與目標，最後一個選項自然導流到
+> 說明會頁面 **`https://noncodingai.com/vsl`**。
+>
+> **心理設計**：第 1 題挖身份／現況、第 2 題挖痛點與目標、第 3 題拉急迫感。
+> 每題的最後一個選項（「了解更多」「我想知道方法」「立即報名」）都銜接到下一題或最終的 VSL CTA。
+
+### 12.1 完整對話腳本
+
+#### 觸發點
+- 新訂閱者完成 Welcome 收 Email 之後
+- 任意關鍵字觸發：「課程」「賺錢」「AI」「創業」「說明會」「報名」
+- Main Menu 新增按鈕：**[🚀 我想用 AI 創業 / 賺錢]**
+
+---
+
+#### 🎯 問題 1：身份切入
+
+**Send Message**
+```
+嗨！我是 ANDY 老師的 AI 助理 🤖
+
+在我推薦適合你的內容前，可以先讓我了解你嗎？
+
+👉 你目前的狀況比較接近哪一個？
+```
+
+**Quick Reply 按鈕（4 選 1）**
+
+| 按鈕文字 | 設定使用者欄位 | 下一步 |
+|---|---|---|
+| 💼 上班族，想多一份收入 | `vsl_persona = office_worker` | → 問題 2 |
+| 🏪 自己開店／做生意 | `vsl_persona = business_owner` | → 問題 2 |
+| 🎓 學生／剛畢業 | `vsl_persona = student` | → 問題 2 |
+| 🔥 **我已經想學 AI 創業了，直接給我資訊** | `vsl_persona = ready` | → **直接跳到 12.4 VSL CTA** |
+
+> 第 4 個按鈕設「Skip Funnel」標籤 `vsl_intent = high`，直接跳 CTA。
+> 前 3 個進下一題。
+
+---
+
+#### 🎯 問題 2：挖痛點 / 目標
+
+**Send Message**（依 `vsl_persona` 動態化開頭，可選）
+```
+了解！👍
+
+那再請問：阻礙你達成目標最大的原因是什麼？
+
+（選最接近你的那個就好）
+```
+
+**Quick Reply 按鈕（4 選 1）**
+
+| 按鈕文字 | 設定使用者欄位 | 下一步 |
+|---|---|---|
+| 😩 沒技術，看到工具就頭痛 | `vsl_pain = no_tech` | → 問題 3 |
+| ⏰ 沒時間，每天都被工作綁住 | `vsl_pain = no_time` | → 問題 3 |
+| 💸 試過很多方法，都沒賺到錢 | `vsl_pain = no_results` | → 問題 3 |
+| 🚀 **我想知道 AI 怎麼幫我打造賺錢系統** | `vsl_pain = ready` | → **直接跳 12.4 VSL CTA** |
+
+---
+
+#### 🎯 問題 3：拉急迫感 / 直接成交
+
+**Send Message**
+```
+完全理解你說的 💯
+
+老師的「AI 創業家」課程就是專門設計給{{vsl_persona}}：
+✅ 完全不用寫程式
+✅ 17 堂課照著做就能上手
+✅ 直接給你工具包 + 商業範本
+✅ 每期約 NT$ 2,296 起（3 期 0 利率）
+
+🎁 **5 月母親節限定**：輸入優惠碼 `AI520` 折 NT$ 889
+原價 NT$ 6,888 → **只要 NT$ 5,999**
+
+請問你想怎麼開始？
+```
+
+**Quick Reply 按鈕（3 選 1，全部都導向 VSL）**
+
+| 按鈕文字 | 設定使用者欄位 | 下一步動作 |
+|---|---|---|
+| 📺 我想先看免費說明會 | `vsl_cta = watch_video` | → **12.4 VSL CTA** |
+| 💬 想直接問老師 / 客服 | `vsl_cta = contact` | → 推送 LINE 客服連結 + 12.4 VSL CTA |
+| 🔥 **直接報名（已套用 AI520 折 889）** | `vsl_cta = buy_now` | → 直接送 `https://noncodingai.com/vsl#checkout` |
+
+---
+
+### 12.2 ManyChat 設定步驟
+
+#### 步驟 1：建立 4 個 Custom User Field
+
+ManyChat → **Settings** → **Audience & Custom Fields** → **+ New Custom Field**
+
+| Field Name | Type | 說明 |
+|---|---|---|
+| `vsl_persona` | Text | 使用者身份 (office_worker / business_owner / student / ready) |
+| `vsl_pain` | Text | 痛點 (no_tech / no_time / no_results / ready) |
+| `vsl_cta` | Text | 最終選擇 (watch_video / contact / buy_now) |
+| `vsl_funnel_completed` | Boolean | 是否已完成漏斗（避免重問） |
+
+#### 步驟 2：建立 4 個 Tag（用來追蹤受眾）
+
+| Tag 名稱 | 加上時機 |
+|---|---|
+| `VSL_漏斗_進入` | 觸發問題 1 時 |
+| `VSL_漏斗_完成` | 看到 12.4 CTA 時 |
+| `VSL_高意願` | 任一題選了「最後一個快速通道」按鈕 |
+| `VSL_已點擊報名` | 點了「直接報名」按鈕 |
+
+#### 步驟 3：建立 Flow
+
+ManyChat → **Automation** → **+ New Flow** → 命名 `VSL Funnel - 3 Questions`
+
+依序拉 3 個 **Send Message + Quick Reply** 元件，然後 1 個最終 **CTA Card**（見 12.4）。
+每個快速回覆按鈕的 Action：
+1. **Set Custom Field**：對應寫入 `vsl_persona` / `vsl_pain` / `vsl_cta`
+2. **Add Tag**：套用對應標籤
+3. **Send Message**：跳到下一題；或跳到 12.4 CTA
+
+---
+
+### 12.3 平台端輔助：可呼叫的 API（可選）
+
+如果想讓對話再個人化一點，呼叫平台 AI 客服把問題包進去：
+
+```
+POST https://noncodingai.com/api/manychat/ask
+Content-Type: application/json
+Authorization: Bearer <MANYCHAT_API_KEY>
+
+{
+  "email":    "{{student_email}}",
+  "question": "我是{{vsl_persona}}，痛點是{{vsl_pain}}，請給我具體建議"
+}
+```
+
+回傳的 `$.reply` 直接顯示，AI 會根據身份+痛點給出更貼近的回覆。
+**這步驟為選配**，不做也能跑完整個漏斗。
+
+---
+
+### 12.4 最終 VSL CTA（不管走哪條路徑都導向這裡）
+
+**Send Card（Gallery / Single Card 元件）**
+
+| 欄位 | 內容 |
+|---|---|
+| 圖片 | 上傳 VSL 縮圖（建議 1200×628） |
+| 標題 | `🎬 AI 創業家｜用 AI 打造你的第一個賺錢系統` |
+| 副標題 | `ANDY 老師親自講解 · 17 堂課 · 完全不用寫程式` |
+| Button 1（主） | 文字：`▶ 立即觀看說明會`<br>動作：**Open URL** → `https://noncodingai.com/vsl` |
+| Button 2 | 文字：`💬 LINE 聯繫客服`<br>動作：**Open URL** → `https://lin.ee/xTi1XBz` |
+| Button 3（選配） | 文字：`🎁 套用 AI520 直接報名`<br>動作：**Open URL** → `https://noncodingai.com/vsl#checkout` |
+
+> 點完 CTA 卡之後：
+> - **Add Tag** `VSL_漏斗_完成`
+> - **Set Field** `vsl_funnel_completed = true`
+> - 24 小時後若沒成單，可再觸發 follow-up flow（提醒倒數）
+
+---
+
+### 12.5 平台端：如何主動推這個 Flow
+
+如果想在某些事件發生時自動把學員丟進這個漏斗（例如：訂閱了但 24 小時沒買、領了贈品但沒下單），
+告訴系統管理員 flow 的 `flow_ns`（從 `/manychat/page/resources` 拿），
+我就能加一行：
+
+```ts
+await sendFlow(subscriberId, "content20260508121234_xxxxx"); // VSL Funnel flow_ns
+```
+
+接到任何現有 webhook 後就能自動觸發。
+
+---
+
+### 12.6 上線檢查清單
+
+- [ ] 4 個 Custom User Field 已建立
+- [ ] 4 個 Tag 已建立
+- [ ] Flow `VSL Funnel - 3 Questions` 三題 + 最終 CTA 都串好
+- [ ] 每個按鈕都有設 Custom Field + Add Tag
+- [ ] CTA 主按鈕網址正確：`https://noncodingai.com/vsl`
+- [ ] LINE 按鈕網址：`https://lin.ee/xTi1XBz`
+- [ ] 直接報名按鈕：`https://noncodingai.com/vsl#checkout`
+- [ ] 「Test in Preview」實測 4 條路徑：
+  - office_worker → no_tech → watch_video
+  - business_owner → no_results → buy_now
+  - student → no_time → contact
+  - 任何題目選最後一個「快速通道」 → 應跳過後續題目直接看 CTA
+- [ ] CTA 點擊後有正確加 `VSL_漏斗_完成` 標籤
+
+---
+
+## 13. 變更紀錄
 
 | 版本 | 日期 | 變更 |
 |---|---|---|
 | 1.0.0 | 2026-04-21 | 首版發行：6 個端點（5 查詢 + 1 AI 客服） |
 | 1.1.0 | 2026-04-22 | 反向串接 ManyChat 官方 API：自動 tag + 設欄位（買課/儲值/諮詢），新增 8 個 outbound 管理端點 |
+| 1.2.0 | 2026-05-08 | 新增第 12 章「引流到說明會 Flow（VSL Funnel）」三段式問答漏斗，最終導向 `/vsl` 說明會頁面，含 4 個 Custom Field + 4 個 Tag + CTA 卡片設定 |
