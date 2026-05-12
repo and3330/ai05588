@@ -411,10 +411,10 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       ? "說明會限定優惠"
       : "直接購買";
   const stripeProductName = isAiVideoPlan
-    ? "AI 影音實戰：從零打造高質感商業影片｜線上直播課"
+    ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
     : `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`;
   const stripeProductDesc = isAiVideoPlan
-    ? "5/27 (一) 19:00-20:30 線上直播 · 講師：黃宏瑞 · 限額 50 位"
+    ? "10 堂完整 AI 影音實戰課程（直播+錄播）· 講師：黃宏瑞 · AI 大學限定優惠"
     : `完整課程方案（${planLabel}）｜含 6 大素材包 + 終身學員社群`;
   const planMetadata = isAiVideoPlan ? "ai-video" : isSeminarPlan ? "seminar" : "direct";
 

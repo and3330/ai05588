@@ -236,7 +236,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   const planMeta = session.metadata?.plan;
   const productNameForPurchase =
     planMeta === "ai-video"
-      ? "AI 影音實戰：從零打造高質感商業影片｜線上直播課"
+      ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
       : "AI創業家｜用AI打造你的第一個賺錢系統";
 
   if (existingPurchase.length > 0) {
@@ -345,7 +345,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         name: customerName,
         contractVersion: agreement.contractVersion,
         agreedAt: new Date(agreement.agreedAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }),
-        productName: "AI創業家｜用AI打造你的第一個賺錢系統",
+        productName: productNameForPurchase,
         amount: formattedAmount,
         loginUrl,
       }).catch((err) => console.error("Agreement confirmation email error:", err));

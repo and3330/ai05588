@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Play,
-  Calendar,
   Globe,
   Sparkles,
   Zap,
@@ -172,7 +171,7 @@ export default function AiVideoCourse() {
           >
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-4">
               <Play className="w-3.5 h-3.5" />
-              AI 大學限定線上直播課
+              AI 大學｜10 堂完整課程（直播 + 錄播）
             </div>
             <h1 className="text-3xl md:text-5xl font-black mb-3 leading-tight">
               AI 影音實戰：
@@ -211,13 +210,13 @@ export default function AiVideoCourse() {
                 >
                   <Play className="w-12 h-12 sm:w-16 sm:h-16 text-primary/80 mb-3" />
                   <p className="text-base sm:text-lg font-bold">課程預告影片即將上線</p>
-                  <p className="text-xs sm:text-sm text-white/60 mt-1">5/27 (一) 19:00 線上直播</p>
+                  <p className="text-xs sm:text-sm text-white/60 mt-1">10 堂課完整解鎖商業 AI 影音工作流</p>
                 </div>
               )}
             </div>
           </motion.div>
 
-          {/* Schedule + Format */}
+          {/* Course Format */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -225,19 +224,19 @@ export default function AiVideoCourse() {
             className="mt-6 mx-auto max-w-3xl grid grid-cols-1 sm:grid-cols-2 gap-3"
           >
             <div className="flex items-center gap-3 px-5 py-4 rounded-2xl bg-card border-2 border-primary/30">
-              <Calendar className="w-6 h-6 text-primary shrink-0" />
+              <BookOpen className="w-6 h-6 text-primary shrink-0" />
               <div>
-                <p className="text-xs text-muted-foreground">直播時間</p>
-                <p className="text-sm sm:text-base font-bold">5/27 (一) 19:00 - 20:30</p>
-                <p className="text-xs text-muted-foreground">90 分鐘 · 限額 50 位</p>
+                <p className="text-xs text-muted-foreground">課程形式</p>
+                <p className="text-sm sm:text-base font-bold">10 堂完整課程</p>
+                <p className="text-xs text-muted-foreground">直播 + 錄播 · 可重複觀看</p>
               </div>
             </div>
             <div className="flex items-center gap-3 px-5 py-4 rounded-2xl bg-card border-2 border-accent/30">
               <Globe className="w-6 h-6 text-accent shrink-0" />
               <div>
-                <p className="text-xs text-muted-foreground">授課地點</p>
-                <p className="text-sm sm:text-base font-bold">線上直播</p>
-                <p className="text-xs text-muted-foreground">付款後寄送專屬連結</p>
+                <p className="text-xs text-muted-foreground">上課方式</p>
+                <p className="text-sm sm:text-base font-bold">線上學習</p>
+                <p className="text-xs text-muted-foreground">付款後寄送開課通知與專屬連結</p>
               </div>
             </div>
           </motion.div>
@@ -383,16 +382,19 @@ export default function AiVideoCourse() {
         </div>
       </section>
 
-      {/* Limited Seats Banner */}
+      {/* Limited Promo Banner */}
       <section className="py-8">
         <div className="container mx-auto px-4 max-w-4xl">
           <div className="rounded-2xl bg-gradient-to-r from-orange-500/10 via-red-500/10 to-orange-500/10 border-2 border-orange-500/40 p-5 sm:p-6 text-center">
             <div className="inline-flex items-center gap-2 mb-2">
               <Users className="w-5 h-5 text-orange-600" />
-              <p className="text-sm font-bold text-orange-700 dark:text-orange-400">限額 50 位</p>
+              <p className="text-sm font-bold text-orange-700 dark:text-orange-400">AI 大學限定優惠</p>
             </div>
             <p className="text-base sm:text-lg font-bold">
-              本次為限定 50 位名額，請報名後準時出席
+              原價 NT$ 36,900 · 學員專屬優惠價 NT$ 5,980
+            </p>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+              名額有限，售完即恢復原價
             </p>
           </div>
         </div>
@@ -489,7 +491,7 @@ export default function AiVideoCourse() {
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">付款後可登入學員後台查看課程資訊</p>
+                <p className="text-xs text-muted-foreground mt-1">付款後將寄送開課通知與課程觀看連結至此 Email</p>
               </div>
 
               <label className="flex items-start gap-2 cursor-pointer select-none px-3 py-2.5 rounded-xl bg-muted/30">
@@ -577,7 +579,7 @@ export default function AiVideoCourse() {
                   <CreditCard className="w-6 h-6 shrink-0" />
                   <div className="flex-1 text-left">
                     <p className="text-base">① Stripe 信用卡一次付清</p>
-                    <p className="text-xs text-white/80 font-normal">立即跳轉付款，付款後即取得直播連結</p>
+                    <p className="text-xs text-white/80 font-normal">立即跳轉付款，付款後寄送開課通知</p>
                   </div>
                   <ArrowRight className="w-5 h-5 shrink-0" />
                 </button>
