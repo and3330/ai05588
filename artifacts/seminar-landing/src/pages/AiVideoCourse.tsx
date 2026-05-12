@@ -22,6 +22,7 @@ import {
   MessageCircle,
   Users,
   GraduationCap,
+  BookOpen,
 } from "lucide-react";
 import { CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import { Footer } from "../components/Footer";
@@ -51,6 +52,19 @@ const AWARDS = [
   "Bouquet wiz AI MV 冠軍",
   "愛奇藝「與AI共生」短片大賽 三等獎",
   "台北生成藝術節 第三名",
+];
+
+const CURRICULUM = [
+  { num: "01", title: "從零到一！AI 影像體驗與工具介紹", desc: "建立基礎認知，認識業界最高效的 AI 影音工具組合" },
+  { num: "02", title: "黃金三秒的秘密", desc: "廣告分鏡與基礎運鏡，抓住觀眾注意力的關鍵技術" },
+  { num: "03", title: "打造虛擬代言人", desc: "建立品牌人設與動態表現，創造專屬虛擬形象" },
+  { num: "04", title: "商品置入的魔法", desc: "局部重繪與場景替換，無痕完成商品融入畫面" },
+  { num: "05", title: "品牌視覺大改造", desc: "風格轉換與節慶行銷，輕鬆切換多元視覺風格" },
+  { num: "06", title: "轉換的說服之聲", desc: "廣告口白與 CTA 設計，提升轉換率的聲音技術" },
+  { num: "07", title: "產品的視覺震撼", desc: "物理模擬與特效動態，打造高質感商品鏡頭" },
+  { num: "08", title: "牽動消費的節奏", desc: "廣告配樂與聲音商標，建立品牌聽覺記憶" },
+  { num: "09", title: "商用多畫面拼圖", desc: "多工具複合實戰，整合各家 AI 工具的完整流程" },
+  { num: "10", title: "你的第一支 AI 商業短影音", desc: "從構思到成品，產出能立即發布的商業作品" },
 ];
 
 export default function AiVideoCourse() {
@@ -274,6 +288,58 @@ export default function AiVideoCourse() {
                 <p className="text-sm text-muted-foreground leading-relaxed">{h.desc}</p>
               </motion.div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Curriculum */}
+      <section className="py-14 sm:py-20">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <div className="text-center mb-10">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-3">
+              <BookOpen className="w-3.5 h-3.5" />
+              10 堂課完整大綱
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-black mb-2">
+              從工具入門到<span className="text-primary">商業變現</span>
+            </h2>
+            <p className="text-sm text-muted-foreground">每堂課都對應一個可實際商用的場景</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {CURRICULUM.map((c, i) => (
+              <motion.div
+                key={c.num}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-50px" }}
+                transition={{ duration: 0.4, delay: (i % 2) * 0.1 }}
+                className="group relative flex gap-4 p-5 rounded-2xl bg-card border border-border hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 transition-all"
+              >
+                <div className="shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white font-black text-base shadow-lg shadow-primary/20">
+                    {c.num}
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-bold text-primary mb-1">第 {parseInt(c.num, 10)} 堂</div>
+                  <h3 className="text-base sm:text-lg font-bold leading-snug mb-1.5">{c.title}</h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{c.desc}</p>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="text-center mt-10">
+            <button
+              type="button"
+              onClick={scrollToForm}
+              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-black text-sm sm:text-base bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+            >
+              <ShoppingCart className="w-5 h-5" />
+              立即報名 NT$ 5,980
+              <ArrowRight className="w-5 h-5" />
+            </button>
           </div>
         </div>
       </section>
