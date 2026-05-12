@@ -400,11 +400,23 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const basePrice = isSeminarPlan ? 6888 : 7980;
+  const isAiVideoPlan = plan === "ai-video";
+  const basePrice = isAiVideoPlan ? 5980 : isSeminarPlan ? 6888 : 7980;
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice);
   const amount = appliedPartner?.finalPrice ?? basePrice;
-  const planLabel = isSeminarPlan ? "說明會限定優惠" : "直接購買";
+  const planLabel = isAiVideoPlan
+    ? "AI 影音實戰直播課"
+    : isSeminarPlan
+      ? "說明會限定優惠"
+      : "直接購買";
+  const stripeProductName = isAiVideoPlan
+    ? "AI 影音實戰：從零打造高質感商業影片｜線上直播課"
+    : `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`;
+  const stripeProductDesc = isAiVideoPlan
+    ? "5/27 (一) 19:00-20:30 線上直播 · 講師：黃宏瑞 · 限額 50 位"
+    : `完整課程方案（${planLabel}）｜含 6 大素材包 + 終身學員社群`;
+  const planMetadata = isAiVideoPlan ? "ai-video" : isSeminarPlan ? "seminar" : "direct";
 
   if (!password || password.length < 6) {
     res.status(400).json({ message: "密碼至少需要 6 個字元" });
@@ -433,8 +445,8 @@ router.post("/stripe/landing-checkout", async (req, res) => {
           price_data: {
             currency: "twd",
             product_data: {
-              name: `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`,
-              description: `完整課程方案（${planLabel}）｜含 6 大素材包 + 終身學員社群`,
+              name: stripeProductName,
+              description: stripeProductDesc,
             },
             unit_amount: amount * 100,
           },
@@ -443,13 +455,13 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       ],
       mode: "payment",
       success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/checkout`,
+      cancel_url: isAiVideoPlan ? `${baseUrl}/course/ai-video` : `${baseUrl}/checkout`,
       metadata: {
         type: "landing_purchase",
         customerName: name,
         customerEmail: email,
         customerPhone: phone.trim(),
-        plan: isSeminarPlan ? "seminar" : "direct",
+        plan: planMetadata,
         amount: String(amount),
         passwordHash,
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),

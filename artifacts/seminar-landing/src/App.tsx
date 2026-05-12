@@ -18,6 +18,7 @@ const Article = lazy(() => import("./pages/Article"));
 const Services = lazy(() => import("./pages/Services"));
 const AiUpgrade = lazy(() => import("./pages/AiUpgrade"));
 const ReplitCredits = lazy(() => import("./pages/ReplitCredits"));
+const AiVideoCourse = lazy(() => import("./pages/AiVideoCourse"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -50,6 +51,7 @@ function Router() {
         <Route path="/capture" component={ScreenCapture} />
         <Route path="/articles/:slug" component={Article} />
         <Route path="/replit-credits" component={ReplitCredits} />
+        <Route path="/course/ai-video" component={AiVideoCourse} />
         <Route component={NotFound} />
       </Switch>
     </Suspense>
@@ -58,7 +60,7 @@ function Router() {
 
 function ConditionalEwebinarBar() {
   const [location] = useLocation();
-  const hiddenOn = ["/vsl", "/checkout", "/checkout/success", "/thank-you"];
+  const hiddenOn = ["/vsl", "/checkout", "/checkout/success", "/thank-you", "/course"];
   if (hiddenOn.some((p) => location === p || location.startsWith(p + "/"))) return null;
   return <EwebinarFixedBar />;
 }

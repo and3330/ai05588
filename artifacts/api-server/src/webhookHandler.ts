@@ -233,6 +233,12 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   const stripeAmount = session.amount_total ?? 0;
   const stripeFeeAmount = Math.round(stripeAmount * 0.06);
 
+  const planMeta = session.metadata?.plan;
+  const productNameForPurchase =
+    planMeta === "ai-video"
+      ? "AI 影音實戰：從零打造高質感商業影片｜線上直播課"
+      : "AI創業家｜用AI打造你的第一個賺錢系統";
+
   if (existingPurchase.length > 0) {
     await db
       .update(purchasesTable)
@@ -252,7 +258,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       userId,
       stripeCheckoutSessionId: session.id,
       stripePaymentIntentId: session.payment_intent as string,
-      productName: "AI創業家｜用AI打造你的第一個賺錢系統",
+      productName: productNameForPurchase,
       amount: stripeAmount,
       currency: session.currency ?? "twd",
       status: "completed",

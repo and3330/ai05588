@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /checkout
+Disallow: /checkout/success
+Disallow: /thank-you
+Disallow: /capture
+
+Sitemap: https://noncodingai.com/sitemap.xml
