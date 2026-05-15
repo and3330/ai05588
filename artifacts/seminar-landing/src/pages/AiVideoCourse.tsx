@@ -114,6 +114,59 @@ export default function AiVideoCourse() {
     setShowPaymentModal(true);
   }
 
+  async function handleEcpayInstallmentPay(months: 3 | 6) {
+    setShowPaymentModal(false);
+    setError("");
+    setLoading(true);
+    try {
+      const fullPhone = `${countryCode}${phone.trim().replace(/^0+/, "")}`;
+      const res = await fetch("/api/ecpay/installment-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone,
+          password,
+          plan: "ai-video",
+          installment: months,
+          contractVersion: CONTRACT_VERSION,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立綠界分期付款失敗");
+        setLoading(false);
+        return;
+      }
+      if (typeof window.fbq === "function") {
+        window.fbq("track", "AddPaymentInfo", {
+          content_name: "AI 影音實戰 10 堂課",
+          currency: "TWD",
+          value: 5980,
+        });
+      }
+      const { apiUrl, params } = data as { apiUrl: string; params: Record<string, string> };
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = apiUrl;
+      form.acceptCharset = "UTF-8";
+      form.style.display = "none";
+      for (const [k, v] of Object.entries(params)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = k;
+        input.value = String(v ?? "");
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+    } catch {
+      setError("網路錯誤，請稍後再試");
+      setLoading(false);
+    }
+  }
+
   async function handleStripePay() {
     setShowPaymentModal(false);
     setError("");
@@ -599,15 +652,28 @@ export default function AiVideoCourse() {
 
                 <button
                   type="button"
-                  onClick={goToLine}
-                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all"
+                  onClick={() => handleEcpayInstallmentPay(3)}
+                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-blue-500/40 hover:border-blue-500 hover:bg-blue-500/5 transition-all"
                 >
-                  <CreditCard className="w-6 h-6 text-primary shrink-0" />
+                  <CreditCard className="w-6 h-6 text-blue-600 shrink-0" />
                   <div className="flex-1 text-left">
-                    <p className="text-base font-bold">③ 綠界信用卡分期</p>
-                    <p className="text-xs text-muted-foreground font-normal">透過 LINE 客服協助申請</p>
+                    <p className="text-base font-bold">③ 綠界信用卡分 3 期</p>
+                    <p className="text-xs text-muted-foreground font-normal">線上即時刷卡，分 3 期付款</p>
                   </div>
-                  <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
+                  <ArrowRight className="w-5 h-5 text-blue-600 shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleEcpayInstallmentPay(6)}
+                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-indigo-500/40 hover:border-indigo-500 hover:bg-indigo-500/5 transition-all"
+                >
+                  <CreditCard className="w-6 h-6 text-indigo-600 shrink-0" />
+                  <div className="flex-1 text-left">
+                    <p className="text-base font-bold">④ 綠界信用卡分 6 期</p>
+                    <p className="text-xs text-muted-foreground font-normal">線上即時刷卡，分 6 期付款</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-indigo-600 shrink-0" />
                 </button>
 
                 <button
@@ -617,7 +683,7 @@ export default function AiVideoCourse() {
                 >
                   <Sparkles className="w-6 h-6 text-primary shrink-0" />
                   <div className="flex-1 text-left">
-                    <p className="text-base font-bold">④ 其他支付方式</p>
+                    <p className="text-base font-bold">⑤ 其他支付方式</p>
                     <p className="text-xs text-muted-foreground font-normal">微信、支付寶等請洽 LINE 客服</p>
                   </div>
                   <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />

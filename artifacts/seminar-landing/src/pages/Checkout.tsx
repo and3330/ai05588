@@ -412,6 +412,74 @@ export default function Checkout() {
     }
   }
 
+  async function handleEcpayInstallmentPayment(months: 3 | 6) {
+    setShowPaymentModal(false);
+    setLoading(true);
+    try {
+      const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
+      const fullPhone = `${countryCode}${phone.trim().replace(/^0+/, '')}`;
+
+      const res = await fetch(`${apiBase}/ecpay/installment-checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone,
+          password,
+          plan: "seminar",
+          installment: months,
+          referralCode: effectiveRefCode,
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
+          contractVersion: CONTRACT_VERSION,
+          preOrderId,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立綠界分期付款失敗");
+        setLoading(false);
+        return;
+      }
+
+      if (typeof window.fbq === "function") {
+        window.fbq("track", "AddPaymentInfo", {
+          content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
+          currency: "TWD",
+          value: 6888,
+        });
+      }
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "add_payment_info", {
+          currency: "TWD",
+          value: 6888,
+          payment_type: `ecpay_installment_${months}`,
+          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
+        });
+      }
+
+      const { apiUrl, params } = data as { apiUrl: string; params: Record<string, string> };
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = apiUrl;
+      form.acceptCharset = "UTF-8";
+      form.style.display = "none";
+      for (const [k, v] of Object.entries(params)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = k;
+        input.value = String(v ?? "");
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+    } catch {
+      setError("網路錯誤，請稍後再試");
+      setLoading(false);
+    }
+  }
+
   async function handleInstallmentPayment() {
     setShowPaymentModal(false);
     setLoading(true);
@@ -950,21 +1018,33 @@ export default function Checkout() {
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </a>
 
-                <a
-                  href="https://lin.ee/xTi1XBz"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  onClick={() => handleEcpayInstallmentPayment(3)}
                   className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-blue-500/30 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 transition-all duration-200 group"
                 >
                   <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shrink-0">
                     <CreditCard className="w-6 h-6 text-white" />
                   </div>
                   <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">綠界信用卡分期（3 期 0 利率）</p>
-                    <p className="text-xs text-muted-foreground">LINE 聯繫客服安排刷卡分期</p>
+                    <p className="font-bold text-foreground group-hover:text-blue-600 transition-colors">綠界信用卡分 3 期</p>
+                    <p className="text-xs text-muted-foreground">線上即時刷卡，分 3 期付款</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-blue-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
-                </a>
+                </button>
+
+                <button
+                  onClick={() => handleEcpayInstallmentPayment(6)}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-indigo-500/30 hover:border-indigo-500 bg-indigo-500/5 hover:bg-indigo-500/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-500 flex items-center justify-center shrink-0">
+                    <CreditCard className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-indigo-600 transition-colors">綠界信用卡分 6 期</p>
+                    <p className="text-xs text-muted-foreground">線上即時刷卡，分 6 期付款</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-indigo-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </button>
 
                 <a
                   href="https://lin.ee/xTi1XBz"
