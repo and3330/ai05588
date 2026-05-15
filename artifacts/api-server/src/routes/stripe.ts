@@ -379,44 +379,71 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   };
 
   if (!email || !name) {
-    res.status(400).json({ message: "請填寫姓名和 Email" });
+    res.status(400).json({ message: "請填寫姓名和 Email / Please enter name and email" });
     return;
   }
 
-  if (!phone || !phone.trim()) {
+  const isGlobalStarter = plan === "global-starter";
+  const isGlobalFull = plan === "global-full";
+  const isGlobal = isGlobalStarter || isGlobalFull;
+
+  if (!isGlobal && (!phone || !phone.trim())) {
     res.status(400).json({ message: "請填寫手機號碼" });
     return;
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
-    res.status(400).json({ message: "請填寫有效的 Email" });
+    res.status(400).json({ message: "請填寫有效的 Email / Please enter a valid email" });
     return;
   }
 
-  if (!contractVersion || !VALID_CONTRACT_VERSIONS.includes(contractVersion)) {
+  if (!isGlobal && (!contractVersion || !VALID_CONTRACT_VERSIONS.includes(contractVersion))) {
     res.status(400).json({ message: "請先閱讀並同意購課合約書" });
     return;
   }
 
   const isSeminarPlan = plan === "seminar";
   const isAiVideoPlan = plan === "ai-video";
-  const basePrice = isAiVideoPlan ? 5980 : isSeminarPlan ? 6888 : 7980;
-  const partnerCode = (req.body as any)?.partnerCode as string | undefined;
-  const appliedPartner = await validatePartnerCode(partnerCode, basePrice);
+
+  let basePrice: number;
+  let stripeProductName: string;
+  let stripeProductDesc: string;
+  let planMetadata: string;
+  let currency: "twd" | "usd" = "twd";
+  let appliedPartner: Awaited<ReturnType<typeof validatePartnerCode>> | null = null;
+
+  if (isGlobalStarter) {
+    basePrice = 99;
+    currency = "usd";
+    stripeProductName = "Nocoding AI University — Starter Plan";
+    stripeProductDesc = "Lessons 1-12 + community + template library + 100 credits";
+    planMetadata = "global-starter";
+  } else if (isGlobalFull) {
+    basePrice = 200;
+    currency = "usd";
+    stripeProductName = "Nocoding AI University — Full Plan";
+    stripeProductDesc = "Full course (all lessons) + community + template library + 500 credits + 1-on-1 mentorship";
+    planMetadata = "global-full";
+  } else {
+    basePrice = isAiVideoPlan ? 5980 : isSeminarPlan ? 6888 : 7980;
+    const partnerCode = (req.body as any)?.partnerCode as string | undefined;
+    appliedPartner = await validatePartnerCode(partnerCode, basePrice);
+    const planLabel = isAiVideoPlan
+      ? "AI 影音實戰直播課"
+      : isSeminarPlan
+        ? "說明會限定優惠"
+        : "直接購買";
+    stripeProductName = isAiVideoPlan
+      ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
+      : `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`;
+    stripeProductDesc = isAiVideoPlan
+      ? "10 堂完整 AI 影音實戰課程（直播+錄播）· 講師：黃宏瑞 · AI 大學限定優惠"
+      : `完整課程方案（${planLabel}）｜含 6 大素材包 + 終身學員社群`;
+    planMetadata = isAiVideoPlan ? "ai-video" : isSeminarPlan ? "seminar" : "direct";
+  }
+
   const amount = appliedPartner?.finalPrice ?? basePrice;
-  const planLabel = isAiVideoPlan
-    ? "AI 影音實戰直播課"
-    : isSeminarPlan
-      ? "說明會限定優惠"
-      : "直接購買";
-  const stripeProductName = isAiVideoPlan
-    ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
-    : `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`;
-  const stripeProductDesc = isAiVideoPlan
-    ? "10 堂完整 AI 影音實戰課程（直播+錄播）· 講師：黃宏瑞 · AI 大學限定優惠"
-    : `完整課程方案（${planLabel}）｜含 6 大素材包 + 終身學員社群`;
-  const planMetadata = isAiVideoPlan ? "ai-video" : isSeminarPlan ? "seminar" : "direct";
 
   if (!password || password.length < 6) {
     res.status(400).json({ message: "密碼至少需要 6 個字元" });
@@ -437,13 +464,19 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       if (tracked) finalReferralCode = tracked;
     }
 
+    const cancelUrl = isGlobal
+      ? `${baseUrl}/global`
+      : isAiVideoPlan
+        ? `${baseUrl}/course/ai-video`
+        : `${baseUrl}/checkout`;
+
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
       customer_email: email,
       line_items: [
         {
           price_data: {
-            currency: "twd",
+            currency,
             product_data: {
               name: stripeProductName,
               description: stripeProductDesc,
@@ -455,15 +488,18 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       ],
       mode: "payment",
       success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: isAiVideoPlan ? `${baseUrl}/course/ai-video` : `${baseUrl}/checkout`,
+      cancel_url: cancelUrl,
       metadata: {
         type: "landing_purchase",
         customerName: name,
         customerEmail: email,
-        customerPhone: phone.trim(),
+        customerPhone: phone?.trim() || "",
         plan: planMetadata,
         amount: String(amount),
         passwordHash,
+        region: isGlobal ? "global" : "tw",
+        ...(isGlobalStarter ? { tier: "starter" } : {}),
+        ...(isGlobalFull ? { tier: "full" } : {}),
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
         ...(appliedPartner ? { partnerCode: appliedPartner.code, partnerDiscount: String(appliedPartner.discountAmount) } : {}),
         ...(contractVersion ? { contractVersion } : {}),
@@ -711,15 +747,32 @@ router.get("/stripe/landing-purchase-info", async (req, res) => {
       return;
     }
 
+    const planMeta = session.metadata?.plan || "";
+    const isGlobal = planMeta === "global-starter" || planMeta === "global-full";
+    const sessionCurrency = (session.currency || "twd").toUpperCase();
+    const productName = isGlobal
+      ? planMeta === "global-starter"
+        ? "Nocoding AI University — Starter Plan"
+        : "Nocoding AI University — Full Plan"
+      : planMeta === "ai-video"
+        ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
+        : "AI創業家｜用AI打造你的第一個賺錢系統";
+    const amount =
+      session.amount_total != null
+        ? isGlobal
+          ? (session.amount_total / 100).toFixed(2)
+          : String(session.amount_total)
+        : session.metadata?.amount || "";
+
     res.json({
       status: session.payment_status,
       email: session.metadata?.customerEmail || session.customer_email || "",
       name: session.metadata?.customerName || "",
-      amount: session.metadata?.amount || "",
-      currency: "TWD",
+      amount,
+      currency: sessionCurrency,
       sessionId: session.id,
-      plan: session.metadata?.plan || "",
-      productName: "AI創業家｜用AI打造你的第一個賺錢系統",
+      plan: planMeta,
+      productName,
     });
   } catch (err) {
     console.error("Landing purchase info error:", err);
@@ -755,9 +808,74 @@ const CONSULTATION_PLANS: Record<string, { name: string; amount: number; descrip
   },
 };
 
+router.post("/stripe/upgrade-to-full", async (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ message: "Not logged in" });
+    return;
+  }
+
+  try {
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.session.userId)).limit(1);
+    if (!user) {
+      res.status(401).json({ message: "User not found" });
+      return;
+    }
+    if (user.courseTier !== "starter") {
+      res.status(400).json({ message: "Only Starter members can upgrade to Full." });
+      return;
+    }
+
+    const stripe = getStripe();
+    const baseUrl = getBaseUrl();
+    const studentPortalBase = `${baseUrl}/student-portal`;
+    const upgradeAmount = 101;
+
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ["card"],
+      customer_email: user.email,
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: "Nocoding AI University — Upgrade to Full Plan",
+              description: "Unlock all lessons, mentorship, +400 credits",
+            },
+            unit_amount: upgradeAmount * 100,
+          },
+          quantity: 1,
+        },
+      ],
+      mode: "payment",
+      success_url: `${studentPortalBase}/upgrade/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${studentPortalBase}/upgrade`,
+      metadata: {
+        type: "tier_upgrade",
+        userId: String(user.id),
+        customerEmail: user.email,
+        customerName: user.name,
+        amount: String(upgradeAmount),
+        fromTier: "starter",
+        toTier: "full",
+      },
+    });
+
+    res.json({ url: session.url });
+  } catch (err) {
+    console.error("Upgrade-to-full checkout error:", err);
+    res.status(500).json({ message: "Failed to create upgrade payment link" });
+  }
+});
+
 router.post("/stripe/consultation-checkout", async (req, res) => {
   if (!req.session.userId) {
     res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  const [tierUser] = await db.select({ courseTier: usersTable.courseTier }).from(usersTable).where(eq(usersTable.id, req.session.userId)).limit(1);
+  if (tierUser?.courseTier === "starter") {
+    res.status(403).json({ message: "Mentorship/consultation is only available for Full plan members. Please upgrade to Full to book." });
     return;
   }
 
@@ -827,6 +945,12 @@ router.post("/stripe/consultation-checkout", async (req, res) => {
 router.post("/consultation/free", async (req, res) => {
   if (!req.session.userId) {
     res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  const [tierUserFree] = await db.select({ courseTier: usersTable.courseTier }).from(usersTable).where(eq(usersTable.id, req.session.userId)).limit(1);
+  if (tierUserFree?.courseTier === "starter") {
+    res.status(403).json({ message: "Free consultation is only available for Full plan members. Please upgrade to Full." });
     return;
   }
 

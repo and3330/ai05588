@@ -6,8 +6,20 @@ import {
   lessonSlidesTable,
   lessonProgressTable,
   assignmentsTable,
+  usersTable,
 } from "@workspace/db/schema";
 import { eq, asc, and } from "drizzle-orm";
+
+async function getUserCourseTier(userId: number): Promise<"none" | "starter" | "full"> {
+  const [u] = await db.select({ courseTier: usersTable.courseTier }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  return (u?.courseTier as any) || "none";
+}
+
+function lessonAccessibleForTier(tierRequired: "starter" | "full", userTier: "none" | "starter" | "full"): boolean {
+  if (userTier === "full") return true;
+  if (userTier === "starter") return tierRequired === "starter";
+  return false;
+}
 
 const router: IRouter = Router();
 
@@ -70,6 +82,7 @@ router.get("/lessons", async (req, res) => {
         duration: lessonsTable.duration,
         unlocked: lessonsTable.unlocked,
         requireAssignment: lessonsTable.requireAssignment,
+        tierRequired: lessonsTable.tierRequired,
         aiToolId: lessonsTable.aiToolId,
         releaseDate: lessonsTable.releaseDate,
         vimeoUrl: lessonsTable.vimeoUrl,
@@ -80,19 +93,21 @@ router.get("/lessons", async (req, res) => {
       .orderBy(asc(lessonsTable.lessonNumber));
 
     const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
+    const userTier = await getUserCourseTier(req.session.userId);
     const now = new Date();
 
     const enriched = lessons.map((lesson) => {
       const completed = completedSet.has(lesson.id);
       const submitted = submittedSet.has(lesson.id);
+      const tierLocked = !lessonAccessibleForTier(lesson.tierRequired as any, userTier);
 
       const released = !lesson.releaseDate || lesson.releaseDate <= now;
       if (!released) {
-        return { ...lesson, completed, submitted, unlocked: false, releaseDate: lesson.releaseDate?.toISOString() || null };
+        return { ...lesson, completed, submitted, unlocked: false, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
       }
 
-      const userUnlocked = isLessonUnlocked(lesson, lessons, completedSet, submittedSet);
-      return { ...lesson, completed, submitted, unlocked: userUnlocked, releaseDate: lesson.releaseDate?.toISOString() || null };
+      const userUnlocked = !tierLocked && isLessonUnlocked(lesson, lessons, completedSet, submittedSet);
+      return { ...lesson, completed, submitted, unlocked: userUnlocked, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
     });
 
     res.json(enriched);
@@ -116,6 +131,7 @@ router.get("/lessons/:slug", async (req, res) => {
         lessonNumber: lessonsTable.lessonNumber,
         unlocked: lessonsTable.unlocked,
         requireAssignment: lessonsTable.requireAssignment,
+        tierRequired: lessonsTable.tierRequired,
         releaseDate: lessonsTable.releaseDate,
       })
       .from(lessonsTable)
@@ -125,6 +141,12 @@ router.get("/lessons/:slug", async (req, res) => {
 
     if (!lesson) {
       res.status(404).json({ message: "找不到此課程" });
+      return;
+    }
+
+    const userTier = await getUserCourseTier(req.session.userId);
+    if (!lessonAccessibleForTier(lesson.tierRequired as any, userTier)) {
+      res.status(403).json({ message: "此課程需升級至完整版才能觀看 / Upgrade to Full to access this lesson", code: "TIER_LOCKED" });
       return;
     }
 

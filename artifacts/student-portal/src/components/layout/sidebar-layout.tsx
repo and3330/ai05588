@@ -138,6 +138,8 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     );
   }
 
+  const isStarterTier = (user as any).courseTier === "starter";
+
   const studentGroups: NavGroup[] = [
     {
       title: "學習中心",
@@ -146,7 +148,9 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         { href: "/dashboard", label: "我的課程", icon: BookOpen },
         { href: "/results", label: "我的成果", icon: Award },
         { href: "/tools", label: "AI 課程工具", icon: Wand2 },
-        { href: "/consultation", label: "一對一預約", icon: CalendarCheck },
+        ...(isStarterTier
+          ? [{ href: "/upgrade", label: "Upgrade to Full", icon: Award }]
+          : [{ href: "/consultation", label: "一對一預約", icon: CalendarCheck }]),
         { href: "/forum", label: "社群討論區", icon: MessageCircle },
         { href: "/faq", label: "常見問答", icon: HelpCircle },
       ],

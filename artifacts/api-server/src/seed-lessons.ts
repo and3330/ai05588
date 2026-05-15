@@ -178,11 +178,13 @@ export async function seedLessons() {
 
     for (const lesson of LESSONS) {
       const existing = existingByNum.get(lesson.lessonNumber);
+      const tierRequired: "starter" | "full" =
+        lesson.lessonNumber <= 12 ? "starter" : "full";
 
       if (!existing) {
         const [row] = await db
           .insert(lessonsTable)
-          .values(lesson)
+          .values({ ...lesson, tierRequired })
           .returning({ id: lessonsTable.id });
 
         if (lesson.lessonNumber === 1) {
@@ -196,6 +198,12 @@ export async function seedLessons() {
           );
         }
         inserted++;
+      } else if (existing.tierRequired !== tierRequired) {
+        await db
+          .update(lessonsTable)
+          .set({ tierRequired })
+          .where(eq(lessonsTable.id, existing.id));
+        updated++;
       }
     }
 

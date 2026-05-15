@@ -30,12 +30,22 @@ export const AuthUserRole = {
   admin: "admin",
 } as const;
 
+export type AuthUserCourseTier =
+  (typeof AuthUserCourseTier)[keyof typeof AuthUserCourseTier];
+
+export const AuthUserCourseTier = {
+  none: "none",
+  starter: "starter",
+  full: "full",
+} as const;
+
 export interface AuthUser {
   id: number;
   name: string;
   email: string;
   role: AuthUserRole;
   credits: number;
+  courseTier: AuthUserCourseTier;
 }
 
 export interface ErrorResponse {

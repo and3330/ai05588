@@ -1019,12 +1019,16 @@ components:
           enum: [student, sub_admin, admin]
         credits:
           type: number
+        courseTier:
+          type: string
+          enum: [none, starter, full]
       required:
         - id
         - name
         - email
         - role
         - credits
+        - courseTier
     ErrorResponse:
       type: object
       properties:

@@ -5,7 +5,7 @@ import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consu
 import { eq, and, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
-import { sendWelcomeEmail, sendAdminPurchaseNotification, addContactToAudience, sendAgreementConfirmationEmail } from "./lib/email";
+import { sendWelcomeEmail, sendAdminPurchaseNotification, addContactToAudience, sendAgreementConfirmationEmail, sendGlobalWelcomeEmail, sendUpgradeConfirmationEmail } from "./lib/email";
 import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
 import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
@@ -56,6 +56,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.type === "landing_purchase") {
           await handleLandingPurchaseCompleted(session);
+        } else if (session.metadata?.type === "tier_upgrade") {
+          await handleTierUpgradeCompleted(session);
         } else if (session.metadata?.type === "consultation") {
           await handleConsultationCompleted(session);
         } else if (session.metadata?.orderId && session.metadata?.credits) {
@@ -95,9 +97,13 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     return;
   }
 
+  const region = (session.metadata?.region as "tw" | "global" | undefined) || "tw";
+  const isGlobal = region === "global";
+  const purchaseTier = (session.metadata?.tier as "starter" | "full" | undefined) || (isGlobal ? "full" : "full");
   const customerEmail = session.metadata?.customerEmail || session.customer_email || "";
-  const customerName = session.metadata?.customerName || "學員";
+  const customerName = session.metadata?.customerName || (isGlobal ? "Student" : "學員");
   const customerPhone = session.metadata?.customerPhone || "";
+  const purchaseBonusCredits = isGlobal && purchaseTier === "starter" ? 100 : 500;
 
   if (!customerEmail) {
     console.error("Landing purchase missing email, session:", session.id);
@@ -120,24 +126,69 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     userId = existing[0].id;
     const isPreOrderUser = existing[0].credits === 0 && !!preOrderId;
     if (isPreOrderUser) {
-      const PURCHASE_BONUS_CREDITS = 500;
+      const PURCHASE_BONUS_CREDITS = purchaseBonusCredits;
       await db
         .update(usersTable)
-        .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`, isActive: true })
+        .set({
+          credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`,
+          isActive: true,
+          ...(isGlobal ? { courseTier: purchaseTier } : { courseTier: "full" as const }),
+        })
         .where(eq(usersTable.id, userId));
       await db.insert(creditTransactionsTable).values({
         userId,
         amount: PURCHASE_BONUS_CREDITS,
         type: "topup",
-        description: "購買課程贈送 500 點積分",
+        description: isGlobal
+          ? `Course purchase bonus: ${PURCHASE_BONUS_CREDITS} credits`
+          : `購買課程贈送 ${PURCHASE_BONUS_CREDITS} 點積分`,
       });
       isNewUser = true;
-      console.log(`Pre-order user activated: ${userId}, awarded ${PURCHASE_BONUS_CREDITS} credits, isActive=true`);
+      console.log(`Pre-order user activated: ${userId}, awarded ${PURCHASE_BONUS_CREDITS} credits, tier=${isGlobal ? purchaseTier : "full"}`);
 
       addContactToAudience({ email: customerEmail, firstName: customerName }).catch((err) =>
         console.error("Resend contact sync error (pre-order activation):", err)
       );
     } else {
+      // Existing user purchasing — set/upgrade tier
+      if (isGlobal) {
+        const currentTier = existing[0].courseTier as "none" | "starter" | "full";
+        const newTier =
+          purchaseTier === "full" ? "full" : currentTier === "full" ? "full" : "starter";
+        if (newTier !== currentTier) {
+          await db.update(usersTable).set({ courseTier: newTier }).where(eq(usersTable.id, userId));
+          console.log(`Existing user tier updated: ${userId} ${currentTier} → ${newTier}`);
+        }
+      } else if (existing[0].courseTier !== "full") {
+        await db.update(usersTable).set({ courseTier: "full" }).where(eq(usersTable.id, userId));
+      }
+
+      // Idempotently award purchase bonus credits for this checkout session.
+      const PURCHASE_BONUS_CREDITS = purchaseBonusCredits;
+      const alreadyPaid = await db
+        .select({ id: purchasesTable.id, status: purchasesTable.status })
+        .from(purchasesTable)
+        .where(eq(purchasesTable.stripeCheckoutSessionId, session.id))
+        .limit(1);
+      const isReplay = alreadyPaid.length > 0 && alreadyPaid[0].status === "completed";
+      if (!isReplay) {
+        await db
+          .update(usersTable)
+          .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}` })
+          .where(eq(usersTable.id, userId));
+        await db.insert(creditTransactionsTable).values({
+          userId,
+          amount: PURCHASE_BONUS_CREDITS,
+          type: "topup",
+          description: isGlobal
+            ? `Course purchase bonus: ${PURCHASE_BONUS_CREDITS} credits`
+            : `購買課程贈送 ${PURCHASE_BONUS_CREDITS} 點積分`,
+        });
+        console.log(
+          `Existing user ${userId} awarded ${PURCHASE_BONUS_CREDITS} purchase credits (session ${session.id})`,
+        );
+      }
+
       console.log(`Existing user found for landing purchase: ${userId}`);
     }
 
@@ -172,7 +223,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       passwordHash = await bcrypt.hash(tempPassword, 10);
     }
 
-    const PURCHASE_BONUS_CREDITS = 500;
+    const PURCHASE_BONUS_CREDITS = purchaseBonusCredits;
 
     let referrerId: number | null = null;
     const metaRefCode = session.metadata?.referralCode;
@@ -199,6 +250,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         referralCode: newReferralCode,
         referredBy: referrerId,
         isActive: true,
+        courseTier: isGlobal ? purchaseTier : "full",
       })
       .returning();
 
@@ -212,7 +264,9 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       userId: newUser.id,
       amount: PURCHASE_BONUS_CREDITS,
       type: "topup",
-      description: "購買課程贈送 500 點積分",
+      description: isGlobal
+        ? `Course purchase bonus: ${PURCHASE_BONUS_CREDITS} credits`
+        : `購買課程贈送 ${PURCHASE_BONUS_CREDITS} 點積分`,
     });
 
     userId = newUser.id;
@@ -235,9 +289,13 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
 
   const planMeta = session.metadata?.plan;
   const productNameForPurchase =
-    planMeta === "ai-video"
-      ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
-      : "AI創業家｜用AI打造你的第一個賺錢系統";
+    planMeta === "global-starter"
+      ? "Nocoding AI University — Starter Plan"
+      : planMeta === "global-full"
+        ? "Nocoding AI University — Full Plan"
+        : planMeta === "ai-video"
+          ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
+          : "AI創業家｜用AI打造你的第一個賺錢系統";
 
   if (existingPurchase.length > 0) {
     await db
@@ -250,6 +308,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         paymentChannel: "stripe",
         channelFeeRate: "6%",
         channelFeeAmount: stripeFeeAmount,
+        ...(isGlobal ? { tier: purchaseTier, region: "global" as const } : { tier: "full" as const, region: "tw" as const }),
         updatedAt: new Date(),
       })
       .where(eq(purchasesTable.stripeCheckoutSessionId, session.id));
@@ -266,11 +325,13 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       paymentChannel: "stripe",
       channelFeeRate: "6%",
       channelFeeAmount: stripeFeeAmount,
+      tier: isGlobal ? purchaseTier : "full",
+      region: isGlobal ? "global" : "tw",
     });
   }
 
   const contractVersion = session.metadata?.contractVersion;
-  if (contractVersion && !preOrderId) {
+  if (!isGlobal && contractVersion && !preOrderId) {
     try {
       const existingAgreement = await db
         .select({ id: purchaseAgreementsTable.id })
@@ -303,7 +364,16 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   const loginUrl = `${baseUrl}/student-portal/login`;
 
   if (isNewUser) {
-    if (tempPassword) {
+    if (isGlobal) {
+      await sendGlobalWelcomeEmail({
+        to: customerEmail,
+        name: customerName,
+        loginUrl,
+        tier: purchaseTier,
+        password: tempPassword || undefined,
+        userSetPassword: !tempPassword,
+      }).catch((err) => console.error("Global welcome email error:", err));
+    } else if (tempPassword) {
       await sendWelcomeEmail({
         to: customerEmail,
         name: customerName,
@@ -320,6 +390,31 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     }
   } else {
     console.log(`User already exists (${customerEmail}), purchase recorded. No password email needed.`);
+  }
+
+  if (isGlobal) {
+    // Skip TW-specific agreement email + LINE/ManyChat for global purchases.
+    // Slack admin notification + Resend audience are still useful.
+    if (existingPurchase.length === 0 || existingPurchase[0].status !== "completed") {
+      sendAdminPurchaseNotification({
+        customerName,
+        customerEmail,
+        amount: stripeAmount,
+        currency: session.currency ?? "usd",
+        plan: planMeta || "global",
+        sessionId: session.id,
+      }).catch((err) => console.error("Admin purchase notification error (global):", err));
+
+      notifyCoursePurchase({
+        customerName,
+        customerEmail,
+        amount: stripeAmount,
+        currency: session.currency ?? "usd",
+        plan: planMeta || "global",
+        gateway: "stripe",
+      }).catch((err) => console.error("Slack course purchase notification error (global):", err));
+    }
+    return;
   }
 
   try {
@@ -405,6 +500,127 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       );
     }
   }
+}
+
+async function handleTierUpgradeCompleted(session: Stripe.Checkout.Session) {
+  console.log(`Tier upgrade completed: ${session.id}, payment_status: ${session.payment_status}`);
+  if (session.payment_status !== "paid") {
+    console.warn(`Tier upgrade ${session.id} not yet paid, skipping`);
+    return;
+  }
+
+  const userIdStr = session.metadata?.userId;
+  if (!userIdStr) {
+    console.error("Tier upgrade missing userId metadata, session:", session.id);
+    return;
+  }
+  const userId = parseInt(userIdStr, 10);
+  if (!Number.isFinite(userId)) {
+    console.error("Tier upgrade invalid userId:", userIdStr);
+    return;
+  }
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user) {
+    console.error(`Tier upgrade user not found: ${userId}`);
+    return;
+  }
+
+  const existingPurchase = await db
+    .select()
+    .from(purchasesTable)
+    .where(eq(purchasesTable.stripeCheckoutSessionId, session.id))
+    .limit(1);
+  if (existingPurchase.length > 0 && existingPurchase[0].status === "completed") {
+    console.log(`Tier upgrade ${session.id} already processed`);
+    return;
+  }
+
+  const UPGRADE_BONUS_CREDITS = 400;
+  const stripeAmount = session.amount_total ?? 0;
+  const stripeFeeAmount = Math.round(stripeAmount * 0.06);
+
+  if (user.courseTier !== "full") {
+    await db
+      .update(usersTable)
+      .set({
+        courseTier: "full",
+        credits: sql`${usersTable.credits} + ${UPGRADE_BONUS_CREDITS}`,
+      })
+      .where(eq(usersTable.id, userId));
+
+    await db.insert(creditTransactionsTable).values({
+      userId,
+      amount: UPGRADE_BONUS_CREDITS,
+      type: "topup",
+      description: `Upgrade to Full Plan bonus: ${UPGRADE_BONUS_CREDITS} credits`,
+    });
+  } else {
+    console.log(`User ${userId} already on Full tier, skipping credit/tier mutation`);
+  }
+
+  if (existingPurchase.length > 0) {
+    await db
+      .update(purchasesTable)
+      .set({
+        status: "completed",
+        stripePaymentIntentId: session.payment_intent as string,
+        amount: stripeAmount,
+        currency: session.currency ?? "usd",
+        paymentChannel: "stripe",
+        channelFeeRate: "6%",
+        channelFeeAmount: stripeFeeAmount,
+        tier: "upgrade" as const,
+        region: "global" as const,
+        updatedAt: new Date(),
+      })
+      .where(eq(purchasesTable.stripeCheckoutSessionId, session.id));
+  } else {
+    await db.insert(purchasesTable).values({
+      userId,
+      stripeCheckoutSessionId: session.id,
+      stripePaymentIntentId: session.payment_intent as string,
+      productName: "Nocoding AI University — Upgrade to Full Plan",
+      amount: stripeAmount,
+      currency: session.currency ?? "usd",
+      status: "completed",
+      paymentGateway: "stripe",
+      paymentChannel: "stripe",
+      channelFeeRate: "6%",
+      channelFeeAmount: stripeFeeAmount,
+      tier: "upgrade" as const,
+      region: "global",
+    });
+  }
+
+  const baseUrl = getBaseUrl();
+  const loginUrl = `${baseUrl}/student-portal/dashboard`;
+  const upgradeAmount = parseInt(session.metadata?.amount || "101", 10);
+
+  sendUpgradeConfirmationEmail({
+    to: user.email,
+    name: user.name,
+    loginUrl,
+    amount: upgradeAmount,
+  }).catch((err) => console.error("Upgrade confirmation email error:", err));
+
+  sendAdminPurchaseNotification({
+    customerName: user.name,
+    customerEmail: user.email,
+    amount: stripeAmount,
+    currency: session.currency ?? "usd",
+    plan: "tier-upgrade",
+    sessionId: session.id,
+  }).catch((err) => console.error("Admin upgrade notification error:", err));
+
+  notifyCoursePurchase({
+    customerName: user.name,
+    customerEmail: user.email,
+    amount: stripeAmount,
+    currency: session.currency ?? "usd",
+    plan: "tier-upgrade",
+    gateway: "stripe",
+  }).catch((err) => console.error("Slack tier-upgrade notify error:", err));
 }
 
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {

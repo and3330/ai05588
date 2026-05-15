@@ -931,3 +931,178 @@ export async function sendHkInvoiceEmail(options: {
   }
   return result;
 }
+
+export async function sendGlobalWelcomeEmail(options: {
+  to: string;
+  name: string;
+  loginUrl: string;
+  tier: "starter" | "full";
+  password?: string;
+  userSetPassword?: boolean;
+}): Promise<boolean> {
+  const isFull = options.tier === "full";
+  const tierLabel = isFull ? "Full Plan" : "Starter Plan";
+  const credits = isFull ? 500 : 100;
+
+  const credentialsBlock = options.userSetPassword
+    ? `
+            <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">Login Email</p>
+              <p style="margin: 0 0 16px; color: #111827; font-weight: bold;">${options.to}</p>
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">Password</p>
+              <p style="margin: 0; color: #111827; font-weight: bold;">The password you set during purchase</p>
+            </div>
+    `
+    : options.password
+    ? `
+            <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">Login Email</p>
+              <p style="margin: 0 0 16px; color: #111827; font-weight: bold;">${options.to}</p>
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">Initial Password</p>
+              <p style="margin: 0; color: #111827; font-weight: bold;">${options.password}</p>
+            </div>
+            <p style="color: #ef4444; font-size: 13px; margin: 12px 0;">Please change your password immediately after logging in.</p>
+    `
+    : `
+            <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
+              <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">Login Email</p>
+              <p style="margin: 0; color: #111827; font-weight: bold;">${options.to}</p>
+            </div>
+    `;
+
+  const starterUpsell = isFull
+    ? ""
+    : `
+          <div style="background: #fffbeb; border: 2px solid #fcd34d; border-radius: 12px; padding: 20px; margin: 24px 0;">
+            <p style="margin: 0 0 8px; font-weight: bold; color: #b45309; font-size: 16px;">⭐ Want the full experience?</p>
+            <p style="margin: 0 0 12px; color: #78350f;">Upgrade to the Full Plan for just <strong>$101 more</strong> and unlock all advanced lessons, 1-on-1 mentorship, and 400 extra credits.</p>
+            <p style="margin: 0;"><a href="${options.loginUrl.replace("/login", "/upgrade")}" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">Upgrade to Full →</a></p>
+          </div>
+    `;
+
+  const tierFeatures = isFull
+    ? `
+          <ul style="padding-left: 20px; line-height: 1.9; color: #374151;">
+            <li>All course lessons (full curriculum)</li>
+            <li>500 AI credits to start</li>
+            <li>Template library + private community</li>
+            <li>1-on-1 mentorship sessions</li>
+            <li>Lifetime access &amp; future updates</li>
+          </ul>
+    `
+    : `
+          <ul style="padding-left: 20px; line-height: 1.9; color: #374151;">
+            <li>Lessons 1 to 12 (foundation curriculum)</li>
+            <li>100 AI credits to start</li>
+            <li>Template library + private community</li>
+            <li>Lifetime access &amp; future updates</li>
+          </ul>
+    `;
+
+  const htmlBody = `
+        <div style="font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 1.7;">
+
+          <p style="font-size: 16px;">Hi ${options.name},</p>
+
+          <p>Welcome to <strong>Nocoding AI University</strong> — your <strong>${tierLabel}</strong> is now active.</p>
+
+          <p>You just made an important decision: not because you bought a course, but because you chose to take action. In the AI era, starting is more important than perfection.</p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 12px;">What's included in your ${tierLabel}</h3>
+          ${tierFeatures}
+
+          <p style="margin-top: 16px; color: #6b7280;">${credits} AI credits have already been added to your account. Use them to power tools and assignments inside the portal.</p>
+
+          ${starterUpsell}
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 12px;">Step 1 — Create a free Replit account</h3>
+          <p>Replit is the platform we use throughout the course so you can build websites and tools without writing code.</p>
+          <p><a href="https://replit.com/refer/coolmagicshow" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">Sign up for Replit →</a></p>
+
+          <h3 style="color: #111827; font-size: 17px; margin: 24px 0 12px;">Step 2 — Install Typeless (optional, recommended)</h3>
+          <p>Typeless turns your voice into clean prompts and notes — no typing required.</p>
+          <p><a href="https://www.typeless.com/?via=anting" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">Get Typeless →</a></p>
+
+          <h3 style="color: #111827; font-size: 17px; margin: 24px 0 12px;">Step 3 — Join the student community</h3>
+          <p>Learning is faster with company. Connect with other students and ask questions any time.</p>
+          <p>
+            <a href="https://chat.whatsapp.com/Hpgyal1696G9mMUXuaBZRR" style="color: #7c3aed; font-weight: bold; text-decoration: underline;">Join WhatsApp community</a>
+          </p>
+
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+
+          <h3 style="color: #111827; font-size: 17px; margin: 0 0 12px;">Log in to your student portal</h3>
+          ${credentialsBlock}
+          <p>
+            <a href="${options.loginUrl}" style="display: inline-block; background: #7c3aed; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold;">Open Student Portal</a>
+          </p>
+
+          <p style="margin-top: 24px;">Start with Lesson 1 and follow the assignments — every lesson ends with a concrete result you can show.</p>
+
+          <p style="margin-top: 28px;">See you inside,<br/>Andy Cheng<br/>Founder, Nocoding AI University</p>
+
+          ${FOOTER_BILINGUAL}
+        </div>
+  `;
+
+  const result = await sendEmail({
+    to: options.to,
+    subject: `Welcome to Nocoding AI University — Your ${tierLabel} Is Active`,
+    html: htmlBody,
+  });
+
+  if (result) {
+    console.log("Global welcome email sent to:", options.to);
+  }
+  return result;
+}
+
+export async function sendUpgradeConfirmationEmail(options: {
+  to: string;
+  name: string;
+  loginUrl: string;
+  amount: number;
+}): Promise<boolean> {
+  const htmlBody = `
+        <div style="font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 1.7;">
+          <p style="font-size: 16px;">Hi ${options.name},</p>
+          <p>Great news — your account has been upgraded to the <strong>Full Plan</strong>. 🎉</p>
+
+          <div style="background: #f5f3ff; border: 2px solid #ddd6fe; border-radius: 12px; padding: 20px; margin: 24px 0;">
+            <p style="margin: 0 0 8px; color: #6b7280; font-size: 14px;">Upgrade payment</p>
+            <p style="margin: 0; color: #111827; font-weight: bold; font-size: 18px;">USD $${options.amount}.00</p>
+          </div>
+
+          <h3 style="color: #111827; font-size: 17px; margin: 24px 0 12px;">What's now unlocked</h3>
+          <ul style="padding-left: 20px; line-height: 1.9; color: #374151;">
+            <li>All advanced lessons (the full curriculum)</li>
+            <li>+400 AI credits added to your balance</li>
+            <li>1-on-1 mentorship sessions</li>
+            <li>Free 30-minute consultation booking</li>
+          </ul>
+
+          <p style="margin-top: 24px;">
+            <a href="${options.loginUrl}" style="display: inline-block; background: #7c3aed; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold;">Continue Learning</a>
+          </p>
+
+          <p style="margin-top: 28px;">Welcome to the Full Plan,<br/>Andy Cheng<br/>Founder, Nocoding AI University</p>
+
+          ${FOOTER_BILINGUAL}
+        </div>
+  `;
+
+  const result = await sendEmail({
+    to: options.to,
+    subject: "You're now on the Full Plan — Nocoding AI University",
+    html: htmlBody,
+  });
+
+  if (result) {
+    console.log("Upgrade confirmation email sent to:", options.to);
+  }
+  return result;
+}

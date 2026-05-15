@@ -14,6 +14,10 @@ interface PurchaseInfo {
   productName: string;
 }
 
+function isGlobalPlan(plan?: string) {
+  return plan === "global-starter" || plan === "global-full";
+}
+
 export default function CheckoutSuccess() {
   const [info, setInfo] = useState<PurchaseInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,18 +76,19 @@ export default function CheckoutSuccess() {
 
     const amount = parseFloat(info.amount) || 0;
     const productName = info.productName || "AI創業家｜用AI打造你的第一個賺錢系統";
+    const trackingCurrency = (info.currency || "TWD").toUpperCase();
 
     if (typeof window.fbq === "function") {
       window.fbq("track", "Purchase", {
         content_name: productName,
-        currency: "TWD",
+        currency: trackingCurrency,
         value: amount,
       });
     }
     if (typeof window.gtag === "function") {
       window.gtag("event", "purchase", {
         transaction_id: info.sessionId,
-        currency: "TWD",
+        currency: trackingCurrency,
         value: amount,
         items: [{ item_name: productName, price: amount }],
       });
@@ -101,9 +106,115 @@ export default function CheckoutSuccess() {
     );
   }
 
-  const ewebinarPixelUrl = info
+  const isGlobal = isGlobalPlan(info?.plan);
+  const isStarter = info?.plan === "global-starter";
+
+  const ewebinarPixelUrl = info && !isGlobal
     ? `https://api.ewebinar.com/v1/conversion/pixel/989?webinarId=23759&email=${encodeURIComponent(info.email)}&amount=${encodeURIComponent(info.amount)}&currency=${encodeURIComponent(info.currency)}&orderId=${encodeURIComponent(info.sessionId)}&productId=nocoding-ai-course&productName=${encodeURIComponent(info.productName)}`
     : null;
+
+  if (isGlobal) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <div className="flex-1 flex items-center justify-center px-4 py-16">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="max-w-2xl w-full text-center"
+          >
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.2, type: "spring", stiffness: 200, damping: 15 }}
+              className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-8"
+            >
+              <CheckCircle className="w-10 h-10 text-green-600" />
+            </motion.div>
+
+            <h1 className="text-4xl sm:text-5xl font-black text-foreground mb-4">
+              {info?.name ? `${info.name}, ` : ""}Payment successful!
+            </h1>
+            <p className="text-xl text-muted-foreground mb-2">
+              You're now enrolled in{" "}
+              <span className="text-primary font-bold">
+                Nocoding AI University {isStarter ? "Starter" : "Full"}
+              </span>
+            </p>
+            {info?.email && (
+              <p className="text-base text-muted-foreground mb-10">
+                A welcome email with login details has been sent to{" "}
+                <span className="font-medium text-foreground">{info.email}</span>
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+              <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm">
+                <BookOpen className="w-8 h-8 text-primary mx-auto mb-3" />
+                <h3 className="font-bold text-foreground mb-1">Sign in to the portal</h3>
+                <p className="text-sm text-muted-foreground">Use the password from your welcome email</p>
+              </div>
+              <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm">
+                <PartyPopper className="w-8 h-8 text-primary mx-auto mb-3" />
+                <h3 className="font-bold text-foreground mb-1">Start learning</h3>
+                <p className="text-sm text-muted-foreground">
+                  {isStarter ? "Lessons 1-12 are unlocked" : "All 17 lessons unlocked"}
+                </p>
+              </div>
+              <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm">
+                <Download className="w-8 h-8 text-primary mx-auto mb-3" />
+                <h3 className="font-bold text-foreground mb-1">
+                  {isStarter ? `${100} credits added` : `${500} credits added`}
+                </h3>
+                <p className="text-sm text-muted-foreground">Use them on built-in AI tools</p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-4 justify-center mb-10">
+              <a
+                href="/student-portal/login"
+                className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+              >
+                Open student portal
+                <ArrowRight className="w-5 h-5" />
+              </a>
+            </div>
+
+            {isStarter && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.6 }}
+                className="bg-gradient-to-br from-primary/5 to-accent/5 rounded-2xl p-8 border border-primary/20 mb-8 text-left"
+              >
+                <h3 className="text-lg font-bold text-foreground mb-2">
+                  Want the advanced lessons + 1:1 mentorship?
+                </h3>
+                <p className="text-muted-foreground mb-4">
+                  Upgrade to Full anytime for just <span className="font-bold text-foreground">$101 more</span> — unlocks lessons 13-17, 1:1 consultation, and 400 extra credits.
+                </p>
+                <a
+                  href="/student-portal/upgrade"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+                >
+                  Upgrade to Full
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+              </motion.div>
+            )}
+
+            <a
+              href="/global"
+              className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm"
+            >
+              ← Back to home
+            </a>
+          </motion.div>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -136,38 +247,21 @@ export default function CheckoutSuccess() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
-            >
+            <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm">
               <BookOpen className="w-8 h-8 text-primary mx-auto mb-3" />
               <h3 className="font-bold text-foreground mb-1">登入學員後台</h3>
               <p className="text-sm text-muted-foreground">用你剛剛設定的密碼登入</p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
-            >
+            </div>
+            <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm">
               <PartyPopper className="w-8 h-8 text-primary mx-auto mb-3" />
               <h3 className="font-bold text-foreground mb-1">開始學習</h3>
               <p className="text-sm text-muted-foreground">17 堂課程等你來挑戰</p>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5 }}
-              className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm"
-            >
+            </div>
+            <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm">
               <Download className="w-8 h-8 text-primary mx-auto mb-3" />
               <h3 className="font-bold text-foreground mb-1">下載工具</h3>
               <p className="text-sm text-muted-foreground">先裝好 Typeless Pro</p>
-            </motion.div>
+            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-10">
@@ -180,12 +274,7 @@ export default function CheckoutSuccess() {
             </a>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6 }}
-            className="bg-gradient-to-br from-primary/5 to-accent/5 rounded-2xl p-8 border border-primary/20 mb-8"
-          >
+          <div className="bg-gradient-to-br from-primary/5 to-accent/5 rounded-2xl p-8 border border-primary/20 mb-8">
             <div className="flex items-center justify-center gap-2 mb-3">
               <Download className="w-5 h-5 text-primary" />
               <h3 className="text-lg font-bold text-foreground">推薦你先裝好這個工具！</h3>
@@ -193,9 +282,7 @@ export default function CheckoutSuccess() {
             <p className="text-muted-foreground mb-2">
               <span className="font-bold text-foreground">Typeless Pro</span> — 不用打字，用語音直接輸入。不管你要用 AI 還是日常打字，都不用再手打了。
             </p>
-            <p className="text-primary font-bold mb-4">
-              想用但不會打字，也想學 AI 嗎？就下載它吧！
-            </p>
+            <p className="text-primary font-bold mb-4">想用但不會打字，也想學 AI 嗎？就下載它吧！</p>
             <a
               href="https://www.typeless.com/?via=anting"
               target="_blank"
@@ -205,20 +292,11 @@ export default function CheckoutSuccess() {
               免費下載 Typeless Pro
               <ArrowRight className="w-4 h-4" />
             </a>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.7 }}
-            className="bg-card rounded-2xl p-8 border border-border/50 shadow-sm mb-8"
-          >
-            <h3 className="text-lg font-bold text-foreground mb-2">
-              參加免費說明會
-            </h3>
-            <p className="text-muted-foreground mb-4">
-              報名說明會，了解更多課程內容與 AI 創業家的完整架構
-            </p>
+          <div className="bg-card rounded-2xl p-8 border border-border/50 shadow-sm mb-8">
+            <h3 className="text-lg font-bold text-foreground mb-2">參加免費說明會</h3>
+            <p className="text-muted-foreground mb-4">報名說明會，了解更多課程內容與 AI 創業家的完整架構</p>
             <a
               href="https://ictaorg.ewebinar.com/webinar/23759"
               target="_blank"
@@ -228,17 +306,10 @@ export default function CheckoutSuccess() {
               立即參加說明會
               <ArrowRight className="w-5 h-5" />
             </a>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.8 }}
-            className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm mb-8"
-          >
-            <p className="text-muted-foreground mb-3">
-              還有問題嗎？可以直接問官方
-            </p>
+          <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm mb-8">
+            <p className="text-muted-foreground mb-3">還有問題嗎？可以直接問官方</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <a
                 href="https://lin.ee/xTi1XBz"
@@ -259,7 +330,7 @@ export default function CheckoutSuccess() {
                 WhatsApp 詢問
               </a>
             </div>
-          </motion.div>
+          </div>
 
           <a
             href="/"

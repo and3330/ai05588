@@ -92,6 +92,7 @@ router.post("/auth/register", async (req, res) => {
           email: user.email,
           role: user.role,
           credits: user.credits,
+          courseTier: user.courseTier ?? "none",
         });
         res.status(201).json(data);
       });
@@ -153,6 +154,7 @@ router.post("/auth/login", async (req, res) => {
           email: user.email,
           role: user.role,
           credits: user.credits,
+          courseTier: user.courseTier ?? "none",
         });
         res.json(data);
       });
@@ -340,6 +342,7 @@ router.get("/auth/me", async (req, res) => {
       email: user.email,
       role: user.role,
       credits: user.credits,
+      courseTier: user.courseTier ?? "none",
     });
 
     res.json(data);

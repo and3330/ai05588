@@ -41,6 +41,7 @@ export const LoginResponse = zod.object({
   email: zod.string(),
   role: zod.enum(["student", "sub_admin", "admin"]),
   credits: zod.number(),
+  courseTier: zod.enum(["none", "starter", "full"]),
 });
 
 /**
@@ -59,6 +60,7 @@ export const GetMeResponse = zod.object({
   email: zod.string(),
   role: zod.enum(["student", "sub_admin", "admin"]),
   credits: zod.number(),
+  courseTier: zod.enum(["none", "starter", "full"]),
 });
 
 /**

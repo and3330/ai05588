@@ -49,6 +49,8 @@ import CreditHistory from "./pages/credit-history";
 import ReferralPage from "./pages/referral";
 import CheckoutSuccess from "./pages/checkout-success";
 import CheckoutCancel from "./pages/checkout-cancel";
+import UpgradePage from "./pages/upgrade";
+import UpgradeSuccess from "./pages/upgrade-success";
 import FaqPage from "./pages/faq";
 import Forum from "./pages/forum";
 import ForumPost from "./pages/forum-post";
@@ -258,6 +260,12 @@ function Router() {
       </Route>
       <Route path="/checkout/cancel">
         <ProtectedRoute component={CheckoutCancel} />
+      </Route>
+      <Route path="/upgrade/success">
+        <ProtectedRoute component={UpgradeSuccess} />
+      </Route>
+      <Route path="/upgrade">
+        <ProtectedRoute component={UpgradePage} />
       </Route>
       
       <Route path="/">

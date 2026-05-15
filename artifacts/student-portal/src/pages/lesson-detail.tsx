@@ -79,7 +79,9 @@ export default function LessonDetail() {
   const slug = params.slug ?? "";
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
-  const { data: lesson, isLoading, isError } = useGetLessonBySlug(slug);
+  const { data: lesson, isLoading, isError, error } = useGetLessonBySlug(slug);
+  const tierLocked = (error as any)?.code === "TIER_LOCKED" ||
+    (typeof (error as any)?.message === "string" && /TIER_LOCKED|Upgrade to Full/i.test((error as any).message));
   const { data: allLessons } = useGetLessons();
   const [showAssignmentReminder, setShowAssignmentReminder] = React.useState(false);
   const [justCompleted, setJustCompleted] = React.useState(false);
@@ -116,6 +118,32 @@ export default function LessonDetail() {
     return (
       <div className="flex items-center justify-center py-32">
         <Loader2 className="w-10 h-10 text-primary animate-spin" />
+      </div>
+    );
+  }
+
+  if (tierLocked) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center mx-auto mb-5">
+          <Star className="w-8 h-8 text-white" />
+        </div>
+        <h1 className="text-3xl font-black mb-3">This lesson requires the Full Plan</h1>
+        <p className="text-muted-foreground mb-6">
+          You're on the Starter Plan. Upgrade for just $101 more to unlock every advanced lesson, mentorship, and 400 extra credits.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Link href="/upgrade">
+            <BeautifulButton variant="primary" size="lg">
+              Upgrade to Full — $101 <ArrowRight className="w-4 h-4 ml-1" />
+            </BeautifulButton>
+          </Link>
+          <Link href="/dashboard">
+            <BeautifulButton variant="outline" size="lg">
+              Back to courses
+            </BeautifulButton>
+          </Link>
+        </div>
       </div>
     );
   }

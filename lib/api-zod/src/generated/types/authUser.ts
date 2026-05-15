@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AuthUserCourseTier } from "./authUserCourseTier";
 import type { AuthUserRole } from "./authUserRole";
 
 export interface AuthUser {
@@ -13,4 +14,5 @@ export interface AuthUser {
   email: string;
   role: AuthUserRole;
   credits: number;
+  courseTier: AuthUserCourseTier;
 }

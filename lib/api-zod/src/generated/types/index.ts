@@ -29,6 +29,7 @@ export * from "./arkVideoStatusResponseStatus";
 export * from "./assignmentResponse";
 export * from "./assignmentResponseStatus";
 export * from "./authUser";
+export * from "./authUserCourseTier";
 export * from "./authUserRole";
 export * from "./checkoutRequest";
 export * from "./checkoutResponse";
