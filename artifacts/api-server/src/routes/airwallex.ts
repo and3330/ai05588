@@ -431,17 +431,21 @@ router.get("/airwallex/landing-purchase-info", async (req, res) => {
       .where(eq(usersTable.id, purchase.userId))
       .limit(1);
 
-    const amountTWD = (purchase.amount ?? 0) / 100;
+    const amountMajor = (purchase.amount ?? 0) / 100;
+    const productName = purchase.productName || COURSE_PRODUCT_NAME;
+    const isGlobalStarter = productName.includes("Starter Plan");
+    const isGlobalFull = productName.includes("Full Plan");
+    const plan = isGlobalStarter ? "global-starter" : isGlobalFull ? "global-full" : "";
 
     res.json({
       status: purchase.status === "completed" ? "paid" : purchase.status,
       email: user?.email || "",
       name: user?.name || "",
-      amount: String(amountTWD),
+      amount: String(amountMajor),
       currency: (purchase.currency || "TWD").toUpperCase(),
       sessionId: `airwallex:${intentId}`,
-      plan: "",
-      productName: purchase.productName || COURSE_PRODUCT_NAME,
+      plan,
+      productName,
     });
   } catch (err) {
     console.error("Airwallex landing purchase info error:", err);
