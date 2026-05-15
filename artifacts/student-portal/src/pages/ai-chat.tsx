@@ -124,7 +124,35 @@ function renderMarkdown(text: string): React.ReactNode {
   return <>{elements}</>;
 }
 
+function StarterUpgradeWall() {
+  return (
+    <div className="min-h-screen flex items-center justify-center px-6 py-20">
+      <div className="max-w-xl w-full bg-card border border-amber-200 rounded-3xl p-10 text-center shadow-xl">
+        <div className="text-5xl mb-4">🤖</div>
+        <h1 className="text-2xl font-bold text-foreground mb-3">AI Assistant is Full-only</h1>
+        <p className="text-muted-foreground mb-6">
+          Upgrade to the Full plan ($101) to chat with the AI assistant, unlock advanced lessons (13–17), get a free mentor session, and earn 400 extra credits.
+        </p>
+        <a
+          href="/upgrade"
+          className="inline-block px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold hover:shadow-lg transition-all"
+        >
+          Upgrade to Full
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function AiChat() {
+  const { data: meUser } = useGetMe();
+  if ((meUser as { courseTier?: string } | undefined)?.courseTier === "starter") {
+    return <StarterUpgradeWall />;
+  }
+  return <AiChatInner />;
+}
+
+function AiChatInner() {
   const queryClient = useQueryClient();
   const [activeConvId, setActiveConvId] = React.useState<number | null>(null);
   const [isNewChat, setIsNewChat] = React.useState(false);

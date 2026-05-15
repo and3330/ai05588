@@ -267,6 +267,19 @@ router.post("/lessons/:id/complete", async (req, res) => {
       return;
     }
 
+    const userTier = await getUserCourseTier(req.session.userId);
+    const lessonTierRequired = ((lesson as { tierRequired?: string }).tierRequired ||
+      (await db.select({ t: lessonsTable.tierRequired }).from(lessonsTable).where(eq(lessonsTable.id, lessonId)).limit(1))[0]?.t ||
+      "starter") as "starter" | "full";
+    if (!lessonAccessibleForTier(lessonTierRequired, userTier)) {
+      res.status(403).json({
+        message: "This lesson is only available on the Full plan.",
+        code: "TIER_LOCKED",
+        requiresUpgrade: true,
+      });
+      return;
+    }
+
     const now = new Date();
     if (lesson.releaseDate && lesson.releaseDate > now) {
       res.status(403).json({ message: "此課程尚未開放" });
