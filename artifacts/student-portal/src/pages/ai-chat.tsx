@@ -12,6 +12,7 @@ import {
   getListOpenaiConversationsQueryKey,
   getGetOpenaiConversationQueryKey,
   getGetMeQueryKey,
+  useGetMe,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
