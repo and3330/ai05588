@@ -77,7 +77,7 @@ function PricingCard({
 }
 
 export default function Global() {
-  const { t, lang } = useLang();
+  const { t } = useLang();
 
   const benefits = [
     { icon: BookOpen, title: t("benefitNonCoder"), text: t("benefitNonCoderText") },
@@ -337,9 +337,6 @@ export default function Global() {
       <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
         {t("footer")}
       </footer>
-
-      {/* hidden marker for lang debugging */}
-      <span className="sr-only" data-lang={lang} />
     </div>
   );
 }
