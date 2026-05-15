@@ -70,6 +70,7 @@ router.get("/openai/conversations", async (req, res) => {
     res.status(401).json({ message: "未登入" });
     return;
   }
+  if (await blockStarter(req, res)) return;
   try {
     const rows = await db
       .select()
@@ -128,6 +129,7 @@ router.get("/openai/conversations/:id", async (req, res) => {
     res.status(401).json({ message: "未登入" });
     return;
   }
+  if (await blockStarter(req, res)) return;
   const id = Number(req.params.id);
   if (Number.isNaN(id)) {
     res.status(400).json({ message: "無效的對話 ID" });
@@ -199,6 +201,7 @@ router.get("/openai/conversations/:id/messages", async (req, res) => {
     res.status(401).json({ message: "未登入" });
     return;
   }
+  if (await blockStarter(req, res)) return;
   const id = Number(req.params.id);
   if (Number.isNaN(id)) {
     res.status(400).json({ message: "無效的對話 ID" });
