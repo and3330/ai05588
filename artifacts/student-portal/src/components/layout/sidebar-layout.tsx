@@ -138,7 +138,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     );
   }
 
-  const isStarterTier = (user as any).courseTier === "starter";
+  const isStarterTier = user.courseTier === "starter";
 
   const studentGroups: NavGroup[] = [
     {

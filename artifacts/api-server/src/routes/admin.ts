@@ -495,10 +495,13 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           ecpayInvoiceDate: purchasesTable.ecpayInvoiceDate,
           ecpayInvoicedAt: purchasesTable.ecpayInvoicedAt,
           customerIdentifier: purchasesTable.customerIdentifier,
+          tier: purchasesTable.tier,
+          region: purchasesTable.region,
           userId: purchasesTable.userId,
           userName: usersTable.name,
           userEmail: usersTable.email,
           userPhone: usersTable.phone,
+          userCourseTier: usersTable.courseTier,
         })
         .from(purchasesTable)
         .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
@@ -528,6 +531,9 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         amount: originalAmount,
         amountTWD: amountInTWD,
         currency: cur,
+        tier: p.tier ?? null,
+        region: p.region ?? null,
+        userCourseTier: p.userCourseTier ?? null,
         status: p.status === "completed" ? "paid" : p.status,
         paymentMethod: p.paymentGateway === "airwallex" ? "Airwallex" : "Stripe",
         paymentGateway: p.paymentGateway || "stripe",
@@ -1527,6 +1533,7 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
         isActive: usersTable.isActive,
         phone: usersTable.phone,
         country: usersTable.country,
+        courseTier: usersTable.courseTier,
         createdAt: usersTable.createdAt,
       })
       .from(usersTable)

@@ -80,8 +80,11 @@ export default function LessonDetail() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { data: lesson, isLoading, isError, error } = useGetLessonBySlug(slug);
-  const tierLocked = (error as any)?.code === "TIER_LOCKED" ||
-    (typeof (error as any)?.message === "string" && /TIER_LOCKED|Upgrade to Full/i.test((error as any).message));
+  const errorPayload =
+    (error as { response?: { data?: { code?: string; requiresUpgrade?: boolean; message?: string } } } | null)
+      ?.response?.data ?? null;
+  const tierLocked =
+    errorPayload?.code === "TIER_LOCKED" || errorPayload?.requiresUpgrade === true;
   const { data: allLessons } = useGetLessons();
   const [showAssignmentReminder, setShowAssignmentReminder] = React.useState(false);
   const [justCompleted, setJustCompleted] = React.useState(false);

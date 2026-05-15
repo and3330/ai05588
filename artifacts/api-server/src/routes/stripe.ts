@@ -875,7 +875,11 @@ router.post("/stripe/consultation-checkout", async (req, res) => {
 
   const [tierUser] = await db.select({ courseTier: usersTable.courseTier }).from(usersTable).where(eq(usersTable.id, req.session.userId)).limit(1);
   if (tierUser?.courseTier === "starter") {
-    res.status(403).json({ message: "Mentorship/consultation is only available for Full plan members. Please upgrade to Full to book." });
+    res.status(403).json({
+      message: "Mentorship/consultation is only available for Full plan members. Please upgrade to Full to book.",
+      code: "TIER_LOCKED",
+      requiresUpgrade: true,
+    });
     return;
   }
 
@@ -950,7 +954,11 @@ router.post("/consultation/free", async (req, res) => {
 
   const [tierUserFree] = await db.select({ courseTier: usersTable.courseTier }).from(usersTable).where(eq(usersTable.id, req.session.userId)).limit(1);
   if (tierUserFree?.courseTier === "starter") {
-    res.status(403).json({ message: "Free consultation is only available for Full plan members. Please upgrade to Full." });
+    res.status(403).json({
+      message: "Free consultation is only available for Full plan members. Please upgrade to Full.",
+      code: "TIER_LOCKED",
+      requiresUpgrade: true,
+    });
     return;
   }
 
