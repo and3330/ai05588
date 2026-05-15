@@ -183,6 +183,117 @@ const translations = {
   faq5Q: { en: "What payment methods do you accept?", zh: "支援哪些付款方式？" },
   faq5A: { en: "All major credit and debit cards, plus Alipay and WeChat Pay. Processed securely by Stripe and Airwallex in USD.", zh: "支援主流信用卡 / 借记卡，以及支付宝、微信支付，由 Stripe 与 Airwallex 安全处理，结算币别为美元。" },
 
+  // ============ Vsl-mirror section titles ============
+  // Hero (Vsl-mirror)
+  vslHeroBadge: { en: "Full seminar replay", zh: "完整说明会影片" },
+  vslHeroTitle1: { en: "AI Entrepreneur — ", zh: "AI 创业家｜" },
+  vslHeroTitleHl: { en: "build your first money-making system with AI", zh: "用 AI 打造你的第一个赚钱系统" },
+  vslHeroSubtitle: { en: "Watch the full seminar first, then sign up below to get started.", zh: "先看完这支说明会影片，再于下方填写报名表单立即开始" },
+  vslHeroCta: { en: "Enroll now", zh: "立即报名" },
+  vslHeroNote: { en: "USD pricing · Lifetime access · Instant onboarding", zh: "美元定价 · 终身访问 · 即买即用" },
+
+  // Career pain points (Vsl-mirror)
+  cpTitle1: { en: "Different roles, ", zh: "不同身份，" },
+  cpTitleHl: { en: "the same solution", zh: "同一个解法" },
+  cpSubtitle: { en: "No matter what you do today, this course gives you the fastest path to monetization.", zh: "不管你现在的职业是什么，这套课程都能帮你找到最快的赚钱路径。" },
+  cpColRole: { en: "Role", zh: "职业" },
+  cpColPain: { en: "Biggest pain", zh: "最大痛点" },
+  cpColSolution: { en: "What this course does for you", zh: "这套课程帮你做什么" },
+  cpColMoney: { en: "Fastest way to earn", zh: "最快赚钱方式" },
+  cpMobilePain: { en: "Pain: ", zh: "痛点：" },
+  cpMobileSolution: { en: "Course helps you: ", zh: "课程帮你：" },
+
+  // Market truth (Vsl-mirror)
+  mtBadge: { en: "Market truth", zh: "市场真相" },
+  mtTitle1: { en: "There are tons of AI teachers — ", zh: "教 AI 的人一大堆，" },
+  mtTitleHl: { en: "but how many can actually get you paid?", zh: "但能带你赚到钱的有几个？" },
+  mtSubtitle: { en: "AI courses break into three layers. Most stop at tools. The few that take you all the way to revenue are rare.", zh: "市场上的 AI 课程分三层。大部分只教你用工具，真正能带你走到变现的，屈指可数。" },
+  mtYourCourseHere: { en: "Your course is here ↓", zh: "你的课程在这里 ↓" },
+  mtClosingTitle: { en: "Stay on layer 1, or jump straight to layer 3?", zh: "你要继续待在第一层，还是直接跳到第三层？" },
+  mtClosingSub: { en: "The choice is yours.", zh: "选择权在你手上。" },
+
+  // Course preview (Vsl-mirror)
+  cpvTitle1: { en: "The course shows you ", zh: "课程带你看到" },
+  cpvTitleHl: { en: "the complete revenue blueprint", zh: "完整赚钱蓝图" },
+  cpvSubtitle: { en: "We unpack the entire AI Entrepreneur system so you can see the clear path from zero to automated income.", zh: "为你拆解 AI 创业家的完整系统，让你看见从 0 到自动收入的清晰路径。" },
+
+  // Curriculum (Vsl-mirror)
+  curTitle1: { en: "17 lessons to build your ", zh: "17 堂课，打造你的" },
+  curTitleHl: { en: "automated revenue system", zh: "自动赚钱系统" },
+  curSubtitle: { en: "17 lessons · 4 phases — from awakening to automation, the full AI Entrepreneur build.", zh: "17 单元 · 4 大阶段 · 从觉醒到自动赚钱，带你完成「AI 创业家」的完整布局。" },
+  curClosingTitle: { en: "The full AI Entrepreneur loop", zh: "完整 AI 创业商业闭环" },
+  curClosingSub: { en: "Traffic → Conversion → Repeat → Scale → Automate", zh: "流量 → 成交 → 回购 → 放大 → 自动运作" },
+
+  // Phase labels
+  phase1Label: { en: "Phase 1 · Awakening & Positioning", zh: "第一阶段｜觉醒与定位" },
+  phase1Badge: { en: "Lessons 1-3", zh: "第 1-3 单元" },
+  phase2Label: { en: "Phase 2 · Build the Site", zh: "第二阶段｜动手建站" },
+  phase2Badge: { en: "Lessons 4-8", zh: "第 4-8 单元" },
+  phase2Milestone: { en: "Milestone: a full revenue-ready website is live", zh: "里程碑：可以收钱的完整官网上线" },
+  phase3Label: { en: "Phase 3 · Traffic & Conversion", zh: "第三阶段｜流量与成交" },
+  phase3Badge: { en: "Lessons 9-12", zh: "第 9-12 单元" },
+  phase3Warning: { en: "Stuck? Lesson 12 fixes the traffic-but-no-sales problem.", zh: "卡点：有流量但不成交？第 12 单元解决" },
+  phase3Milestone: { en: "Milestone: traffic comes in, orders close automatically", zh: "里程碑：流量进来，订单自动成交" },
+  phase4Label: { en: "Phase 4 · Automation & Loop", zh: "第四阶段｜自动化与闭环" },
+  phase4Badge: { en: "Lessons 13-17", zh: "第 13-17 单元" },
+
+  // Exclusive resources (Vsl-mirror)
+  exBadge: { en: "What you can't get elsewhere", zh: "你在别处得不到的" },
+  exTitle1: { en: "Not just techniques — ", zh: "不只教你技术，还给你" },
+  exTitleHl: { en: "a full resource stack", zh: "一整套资源" },
+  exSubtitle: { en: "Other courses give you videos. We give you the platform, the traffic, and the chance to teach. That's the real difference.", zh: "别人只给你课程影片。我们直接给你平台、流量、和成为讲师的机会 —— 这才是真正的差异。" },
+  exBonusHeading1: { en: "Enroll and also get the ", zh: "报名再送，" },
+  exBonusHeadingHl: { en: "complete revenue toolkit", zh: "全套赚钱工具包" },
+
+  // Instructor (Vsl-mirror)
+  insBadge: { en: "Your AI entrepreneurship coach", zh: "你的 AI 创业教练" },
+  insName: { en: "ANDY", zh: "ANDY 小安老师" },
+  insSubName: { en: "Andy Cheng", zh: "Andy Cheng" },
+  insBio: { en: "15 years of entrepreneurial experience across education, F&B, cleaning, marketing and e-commerce. Shareholder in 10+ companies and still expanding. Beyond teaching the tools, Andy brings real multi-industry experience — helping you see the business fundamentals, avoid traps, and build your own AI revenue system.", zh: "15 年创业历程，从教育、餐饮、清洁、行销到电商，涉足多元产业，持有 10+ 家企业股东身份，持续拓展商业版图。不只是教你工具，更以真实的多产业创业经验，带你看懂商业本质、避开创业陷阱，用 AI 打造属于你自己的赚钱系统。" },
+  insQuote: { en: "I'm not just an AI teacher — I make money with AI. Every system in the portfolio above is one I built and run on autopilot.", zh: "我不是只会教 AI 的老师 —— 我自己就是用 AI 在赚钱。前面那些作品集，每一套系统都是我亲手用 AI 打造、正在自动运转的事业。" },
+
+  // Portfolio (Vsl-mirror)
+  pfBadge: { en: "Instructor's AI portfolio", zh: "讲师的 AI 作品集" },
+  pfTitle1: { en: "These systems were ", zh: "这些系统，都是" },
+  pfTitleHl: { en: "built solo with AI", zh: "一个人用 AI 打造的" },
+  pfSubtitle: { en: "No engineers, no designers — every one of these is making money on autopilot. You can do this too.", zh: "不请工程师、不请设计师 —— 每一套系统都在自动赚钱。你也可以做到。" },
+  pfMore: { en: "More automated revenue systems are revealed inside the course!", zh: "还有更多自动赚钱系统，课程里一次展示给你看！" },
+  pfClosing: { en: "Every project above was built solo by the instructor using AI — no coding required. You can do this too.", zh: "以上作品皆由讲师一人使用 AI 独立完成，不需要任何程式基础，你也做得到。" },
+  pfNotPublic: { en: "Not public", zh: "未开放" },
+  pfStudentPlatform: { en: "Student platform", zh: "学员平台" },
+
+  // Testimonials (Vsl-mirror)
+  tsTitle: { en: "What students say", zh: "学员怎么说？" },
+
+  // Guarantee (Vsl-mirror)
+  grTitle1: { en: "Our ", zh: "我们的" },
+  grTitleHl: { en: "guarantee promise", zh: "保证承诺" },
+  grHeading1: { en: "Didn't get it? ", zh: "学不会？" },
+  grHeadingHl: { en: "Re-take free!", zh: "免费重来！" },
+  grBody1: { en: "If you complete every lesson and still can't ship your AI system, we'll let you ", zh: "如果你认真学习完所有课程，仍然无法打造出你的 AI 系统，我们承诺让你" },
+  grBodyBold: { en: "re-learn for free", zh: "免费重新学习" },
+  grBody2: { en: " until you really get it.", zh: "，直到你真正学会为止。" },
+  grStep1: { en: "Finish every lesson", zh: "认真学完" },
+  grStep1Desc: { en: "Complete all the course content", zh: "完成所有课程内容" },
+  grStep2: { en: "Couldn't ship", zh: "做不出来" },
+  grStep2Desc: { en: "Your system isn't live yet", zh: "系统未能成功上线" },
+  grStep3: { en: "Re-learn for free", zh: "免费重修" },
+  grStep3Desc: { en: "Take the course again, no questions asked", zh: "无条件重新学习" },
+  grFooter: { en: "We have absolute confidence in our teaching quality — that's our promise to you.", zh: "我们对教学品质有绝对信心，这是我们给你的承诺。" },
+
+  // Pricing strip
+  pricingStripTitle1: { en: "Pick your plan and ", zh: "选择方案，" },
+  pricingStripTitleHl: { en: "start today", zh: "今天就开始" },
+
+  // Footer (Vsl-mirror)
+  footerBrandPrefix: { en: "Nocoding ", zh: "Nocoding " },
+  footerBrandSuffix: { en: " University", zh: " 大学" },
+  footerTerms: { en: "Terms", zh: "服务条款" },
+  footerPrivacy: { en: "Privacy", zh: "隐私权政策" },
+  footerStudentPortal: { en: "Student portal", zh: "学员后台" },
+  footerCopyright: { en: "All rights reserved", zh: "版权所有" },
+  footerTagline: { en: "Empowering every idea with AI", zh: "用 AI 赋能每一个创意" },
+
   // Final CTA
   finalCtaTitle: { en: "Ready to build?", zh: "准备好开始了吗？" },
   finalCtaSubtitle: { en: "Pick a plan and get instant access to the portal.", zh: "选一个方案，立即开通学员后台。" },
