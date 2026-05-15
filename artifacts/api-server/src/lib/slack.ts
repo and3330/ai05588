@@ -56,7 +56,18 @@ export async function notifyCoursePurchase(opts: {
     const amountDisplay = cur === "TWD"
       ? `NT$ ${(opts.amount / 100).toLocaleString()}`
       : `${cur} ${(opts.amount / 100).toFixed(2)}`;
-    const planLabel = opts.plan === "seminar" ? "說明會限定優惠" : "直接購買";
+    const planLabel =
+      opts.plan === "global-starter"
+        ? "[GLOBAL] Starter ($99 USD)"
+        : opts.plan === "global-full"
+          ? "[GLOBAL] Full ($200 USD)"
+          : opts.plan === "global-upgrade" || opts.plan === "tier_upgrade"
+            ? "[GLOBAL] Upgrade Starter→Full ($101 USD)"
+            : opts.plan === "global"
+              ? "[GLOBAL]"
+              : opts.plan === "seminar"
+                ? "說明會限定優惠"
+                : "直接購買";
     const gatewayLabel = opts.gateway === "airwallex" ? "Airwallex" : opts.gateway === "stripe" ? "Stripe" : opts.gateway;
 
     await client.chat.postMessage({

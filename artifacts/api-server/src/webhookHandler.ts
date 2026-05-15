@@ -396,12 +396,13 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     // Skip TW-specific agreement email + LINE/ManyChat for global purchases.
     // Slack admin notification + Resend audience are still useful.
     if (existingPurchase.length === 0 || existingPurchase[0].status !== "completed") {
+      const globalPlanLabel = purchaseTier === "starter" ? "global-starter" : "global-full";
       sendAdminPurchaseNotification({
         customerName,
         customerEmail,
         amount: stripeAmount,
         currency: session.currency ?? "usd",
-        plan: planMeta || "global",
+        plan: globalPlanLabel,
         sessionId: session.id,
       }).catch((err) => console.error("Admin purchase notification error (global):", err));
 
@@ -410,7 +411,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         customerEmail,
         amount: stripeAmount,
         currency: session.currency ?? "usd",
-        plan: planMeta || "global",
+        plan: globalPlanLabel,
         gateway: "stripe",
       }).catch((err) => console.error("Slack course purchase notification error (global):", err));
     }
@@ -609,7 +610,7 @@ async function handleTierUpgradeCompleted(session: Stripe.Checkout.Session) {
     customerEmail: user.email,
     amount: stripeAmount,
     currency: session.currency ?? "usd",
-    plan: "tier-upgrade",
+    plan: "global-upgrade",
     sessionId: session.id,
   }).catch((err) => console.error("Admin upgrade notification error:", err));
 
@@ -618,7 +619,7 @@ async function handleTierUpgradeCompleted(session: Stripe.Checkout.Session) {
     customerEmail: user.email,
     amount: stripeAmount,
     currency: session.currency ?? "usd",
-    plan: "tier-upgrade",
+    plan: "global-upgrade",
     gateway: "stripe",
   }).catch((err) => console.error("Slack tier-upgrade notify error:", err));
 }
