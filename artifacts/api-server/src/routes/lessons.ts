@@ -104,13 +104,16 @@ router.get("/lessons", async (req, res) => {
         userTier,
       );
 
+      const stripContent = <T extends { vimeoUrl: string | null; googleSlidesUrl: string | null; gammaUrl: string | null }>(l: T) =>
+        tierLocked ? { ...l, vimeoUrl: null, googleSlidesUrl: null, gammaUrl: null } : l;
+
       const released = !lesson.releaseDate || lesson.releaseDate <= now;
       if (!released) {
-        return { ...lesson, completed, submitted, unlocked: false, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
+        return { ...stripContent(lesson), completed, submitted, unlocked: false, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
       }
 
       const userUnlocked = !tierLocked && isLessonUnlocked(lesson, lessons, completedSet, submittedSet);
-      return { ...lesson, completed, submitted, unlocked: userUnlocked, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
+      return { ...stripContent(lesson), completed, submitted, unlocked: userUnlocked, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
     });
 
     res.json(enriched);
