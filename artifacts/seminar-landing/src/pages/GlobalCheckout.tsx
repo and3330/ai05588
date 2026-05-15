@@ -1,45 +1,27 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { Loader2, ShieldCheck, ArrowLeft, Check, Eye, EyeOff, Crown, Sparkles } from "lucide-react";
+import { Loader2, ShieldCheck, ArrowLeft, Check, Eye, EyeOff, Crown, Sparkles, CreditCard, Smartphone } from "lucide-react";
+import { useLang } from "../lib/i18n";
+import { LanguageToggle } from "../components/LanguageToggle";
 
-const PLANS = {
-  starter: {
-    label: "Starter Plan",
-    price: 99,
-    features: [
-      "Lessons 1 - 12",
-      "Private community",
-      "Template library",
-      "100 AI credits",
-    ],
-  },
-  full: {
-    label: "Full Plan",
-    price: 200,
-    features: [
-      "All lessons",
-      "Private community",
-      "Template library",
-      "500 AI credits",
-      "1-on-1 mentorship",
-      "Free strategy call",
-    ],
-  },
-};
+type PlanKey = "starter" | "full";
+type PayMethod = "stripe_card" | "stripe_alipay" | "stripe_wechat" | "airwallex";
 
 function getApiBase() {
   return import.meta.env.VITE_API_BASE_URL || "/api";
 }
 
 export default function GlobalCheckout() {
+  const { t, lang } = useLang();
   const params = new URLSearchParams(window.location.search);
-  const planParam = params.get("plan") === "starter" ? "starter" : "full";
-  const [plan, setPlan] = useState<"starter" | "full">(planParam);
+  const planParam: PlanKey = params.get("plan") === "starter" ? "starter" : "full";
+  const [plan, setPlan] = useState<PlanKey>(planParam);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [method, setMethod] = useState<PayMethod>("stripe_card");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,49 +30,74 @@ export default function GlobalCheckout() {
     if (np === "starter" || np === "full") setPlan(np);
   }, []);
 
-  const planInfo = PLANS[plan];
+  const PLAN_PRICES: Record<PlanKey, number> = { starter: 99, full: 200 };
+  const planPrice = PLAN_PRICES[plan];
+  const planLabel = plan === "starter" ? t("starter") : t("full");
+  const planFeatures = plan === "starter"
+    ? [t("starter1"), t("starter2"), t("starter3"), t("starter4"), t("starter5")]
+    : [t("full1"), t("full2"), t("full3"), t("full4"), t("full5"), t("full6"), t("full7")];
+
+  const methods: { id: PayMethod; icon: React.ComponentType<{ className?: string }>; label: string; desc: string }[] = [
+    { id: "stripe_card",   icon: CreditCard, label: t("payCard"),      desc: t("payCardDesc") },
+    { id: "stripe_alipay", icon: Smartphone, label: t("payAlipay"),    desc: t("payAlipayDesc") },
+    { id: "stripe_wechat", icon: Smartphone, label: t("payWechat"),    desc: t("payWechatDesc") },
+    { id: "airwallex",     icon: ShieldCheck,label: t("payAirwallex"), desc: t("payAirwallexDesc") },
+  ];
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     if (!name.trim() || !email.trim()) {
-      setError("Please enter your name and email.");
+      setError(t("errEmailName"));
       return;
     }
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError(t("errPassword"));
       return;
     }
 
     setLoading(true);
     try {
       const apiBase = getApiBase();
-      const res = await fetch(`${apiBase}/stripe/landing-checkout`, {
+      const planCode = plan === "starter" ? "global-starter" : "global-full";
+      const useAirwallex = method === "airwallex";
+      const endpoint = useAirwallex
+        ? `${apiBase}/airwallex/landing-checkout-global`
+        : `${apiBase}/stripe/landing-checkout`;
+
+      const body: Record<string, unknown> = {
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        plan: planCode,
+      };
+      if (!useAirwallex) {
+        body.preferredPaymentMethod =
+          method === "stripe_alipay" ? "alipay" :
+          method === "stripe_wechat" ? "wechat_pay" : "card";
+      }
+
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          password,
-          plan: plan === "starter" ? "global-starter" : "global-full",
-        }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.message || "Could not start checkout.");
+        setError(data.message || t("errCheckout"));
         setLoading(false);
         return;
       }
       if (data.url) {
         window.location.href = data.url;
       } else {
-        setError("No checkout URL returned. Please try again.");
+        setError(t("errNoUrl"));
         setLoading(false);
       }
     } catch (err) {
       console.error(err);
-      setError("Network error. Please try again.");
+      setError(t("errNetwork"));
       setLoading(false);
     }
   }
@@ -98,13 +105,17 @@ export default function GlobalCheckout() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <Link href="/global">
-            <a className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-              <ArrowLeft className="w-4 h-4" /> Back to plans
-            </a>
+        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
+          <Link
+            href="/global"
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="w-4 h-4" /> {t("backToPlans")}
           </Link>
-          <span className="text-sm font-medium text-muted-foreground">Secure checkout</span>
+          <div className="flex items-center gap-3">
+            <LanguageToggle />
+            <span className="text-sm font-medium text-muted-foreground hidden sm:inline">{t("secureCheckout")}</span>
+          </div>
         </div>
       </header>
 
@@ -114,10 +125,8 @@ export default function GlobalCheckout() {
           animate={{ opacity: 1, y: 0 }}
           className="md:col-span-3 rounded-2xl border border-border bg-card p-6 md:p-8"
         >
-          <h1 className="text-2xl font-black mb-1">Create your account</h1>
-          <p className="text-sm text-muted-foreground mb-6">
-            We'll create your student account and take you to Stripe to complete payment.
-          </p>
+          <h1 className="text-2xl font-black mb-1">{t("checkoutTitle")}</h1>
+          <p className="text-sm text-muted-foreground mb-6">{t("checkoutSubtitle")}</p>
 
           <div className="grid grid-cols-2 gap-3 mb-6">
             {(["starter", "full"] as const).map((p) => (
@@ -131,40 +140,40 @@ export default function GlobalCheckout() {
               >
                 <div className="flex items-center gap-2 font-bold mb-1">
                   {p === "full" && <Crown className="w-4 h-4 text-primary" />}
-                  {PLANS[p].label}
+                  {p === "starter" ? t("starter") : t("full")}
                 </div>
-                <div className="text-2xl font-black">${PLANS[p].price}</div>
-                <div className="text-xs text-muted-foreground">USD · one-time</div>
+                <div className="text-2xl font-black">${PLAN_PRICES[p]}</div>
+                <div className="text-xs text-muted-foreground">{lang === "en" ? "USD · one-time" : "美元 · 一次性"}</div>
               </button>
             ))}
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1.5">Full name</label>
+              <label className="block text-sm font-medium mb-1.5">{t("fullName")}</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full px-4 py-3 rounded-lg border border-border bg-background focus:outline-none focus:border-primary"
-                placeholder="Your name"
+                placeholder={t("fullNamePlaceholder")}
                 required
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1.5">Email</label>
+              <label className="block text-sm font-medium mb-1.5">{t("email")}</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-4 py-3 rounded-lg border border-border bg-background focus:outline-none focus:border-primary"
-                placeholder="you@example.com"
+                placeholder={t("emailPlaceholder")}
                 required
               />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1.5">
-                Create a password <span className="text-muted-foreground font-normal">(min 6 chars)</span>
+                {t("password")} <span className="text-muted-foreground font-normal">{t("passwordHint")}</span>
               </label>
               <div className="relative">
                 <input
@@ -180,13 +189,36 @@ export default function GlobalCheckout() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <p className="text-xs text-muted-foreground mt-1.5">
-                You'll use this to log in to your student portal.
-              </p>
+              <p className="text-xs text-muted-foreground mt-1.5">{t("passwordHelper")}</p>
+            </div>
+
+            <div className="pt-2">
+              <label className="block text-sm font-medium mb-2">{t("paymentMethodLabel")}</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {methods.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMethod(m.id)}
+                    className={`rounded-xl border-2 p-3 text-left flex items-start gap-2.5 transition-all ${
+                      method === m.id
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover:border-primary/40"
+                    }`}
+                  >
+                    <m.icon className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm leading-tight">{m.label}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">{m.desc}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {error && (
@@ -200,38 +232,38 @@ export default function GlobalCheckout() {
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" /> Redirecting to Stripe…
+                  <Loader2 className="w-5 h-5 animate-spin" /> {t("redirecting")}
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-5 h-5" /> Pay ${planInfo.price} & Get Access
+                  <Sparkles className="w-5 h-5" /> {t("payButton")} · ${planPrice}
                 </>
               )}
             </button>
 
             <p className="text-xs text-muted-foreground text-center flex items-center justify-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" /> Secured by Stripe · No charges until you confirm
+              <ShieldCheck className="w-3.5 h-3.5" /> {t("securedBy")}
             </p>
           </form>
         </motion.div>
 
         <div className="md:col-span-2">
           <div className="rounded-2xl border border-border bg-card p-6 sticky top-6">
-            <div className="text-sm text-muted-foreground mb-1">Order summary</div>
+            <div className="text-sm text-muted-foreground mb-1">{t("orderSummary")}</div>
             <div className="flex items-baseline justify-between mb-4">
-              <h2 className="text-xl font-black">{planInfo.label}</h2>
-              <div className="text-2xl font-black">${planInfo.price}</div>
+              <h2 className="text-xl font-black">{planLabel}</h2>
+              <div className="text-2xl font-black">${planPrice}</div>
             </div>
             <ul className="space-y-2 text-sm border-t border-border pt-4">
-              {planInfo.features.map((f) => (
+              {planFeatures.map((f) => (
                 <li key={f} className="flex gap-2">
                   <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" /> {f}
                 </li>
               ))}
             </ul>
             <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between">
-              <span className="font-bold">Total today</span>
-              <span className="text-2xl font-black">${planInfo.price} <span className="text-sm font-medium text-muted-foreground">USD</span></span>
+              <span className="font-bold">{t("totalToday")}</span>
+              <span className="text-2xl font-black">${planPrice} <span className="text-sm font-medium text-muted-foreground">USD</span></span>
             </div>
           </div>
         </div>

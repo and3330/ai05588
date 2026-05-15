@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { EwebinarFixedBar } from "./components/EwebinarButton";
+import { LangProvider } from "./lib/i18n";
 
 const Home = lazy(() => import("./pages/Home"));
 const Buy = lazy(() => import("./pages/Buy"));
@@ -84,12 +85,14 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <ReferralCapture />
-          <Router />
-          <ConditionalEwebinarBar />
-        </WouterRouter>
-        <Toaster />
+        <LangProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <ReferralCapture />
+            <Router />
+            <ConditionalEwebinarBar />
+          </WouterRouter>
+          <Toaster />
+        </LangProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

@@ -315,6 +315,90 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
   }
 });
 
+router.post("/airwallex/landing-checkout-global", async (req, res) => {
+  if (!isAirwallexConfigured()) {
+    res.status(503).json({ message: "Airwallex is not currently available" });
+    return;
+  }
+
+  const { email, name, plan, password } = req.body as {
+    email?: string; name?: string; plan?: string; password?: string;
+  };
+
+  if (!email || !name) {
+    res.status(400).json({ message: "Please enter your name and email" });
+    return;
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    res.status(400).json({ message: "Please enter a valid email" });
+    return;
+  }
+
+  if (!password || password.length < 6) {
+    res.status(400).json({ message: "Password must be at least 6 characters" });
+    return;
+  }
+
+  const isStarter = plan === "global-starter";
+  const isFull = plan === "global-full";
+  if (!isStarter && !isFull) {
+    res.status(400).json({ message: "Invalid plan" });
+    return;
+  }
+
+  const amount = isStarter ? 99 : 200;
+  const planMetadata = isStarter ? "global-starter" : "global-full";
+  const tier = isStarter ? "starter" : "full";
+
+  const bcrypt = await import("bcryptjs");
+  const passwordHash = await bcrypt.hash(password, 10);
+  const clientIp = req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim() || req.ip || "";
+
+  try {
+    const baseUrl = getBaseUrl();
+    const requestId = crypto.randomUUID();
+
+    const paymentIntent = (await airwallexRequest("POST", "/api/v1/pa/payment_intents/create", {
+      request_id: requestId,
+      amount,
+      currency: "USD",
+      merchant_order_id: `GLOBAL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
+      metadata: {
+        type: "landing_purchase",
+        customerName: name,
+        customerEmail: email,
+        plan: planMetadata,
+        region: "global",
+        tier,
+        passwordHash,
+        clientIp,
+      },
+    })) as { id: string; client_secret: string };
+
+    pendingPasswordHashes.set(`airwallex_${paymentIntent.id}`, passwordHash);
+    setTimeout(() => pendingPasswordHashes.delete(`airwallex_${paymentIntent.id}`), 2 * 60 * 60 * 1000);
+
+    const successUrl = `${baseUrl}/checkout/success?airwallex=1`;
+    const failUrl = `${baseUrl}/global/checkout?plan=${tier}`;
+    const redirectUrl = buildHostedCheckoutUrl({
+      intentId: paymentIntent.id,
+      clientSecret: paymentIntent.client_secret,
+      currency: "USD",
+      successUrl,
+      failUrl,
+      customerEmail: email,
+      customerName: name,
+    });
+
+    res.json({ url: redirectUrl });
+  } catch (err) {
+    console.error("Airwallex global checkout error:", err);
+    res.status(500).json({ message: "Failed to create payment link" });
+  }
+});
+
 router.get("/airwallex/landing-purchase-info", async (req, res) => {
   const intentId = req.query.intent_id as string;
   if (!intentId) {

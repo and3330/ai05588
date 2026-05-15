@@ -374,7 +374,8 @@ export const pendingReferralCodes = new Map<number, string>();
 export const pendingPartnerCodes = new Map<number, string>();
 
 router.post("/stripe/landing-checkout", async (req, res) => {
-  const { email, name, plan, password, referralCode, contractVersion, preOrderId, phone } = req.body as {
+  const { email, name, plan, password, referralCode, contractVersion, preOrderId, phone, preferredPaymentMethod } = req.body as {
+    preferredPaymentMethod?: "card" | "alipay" | "wechat_pay";
     email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string; preOrderId?: number; phone?: string;
   };
 
@@ -471,7 +472,16 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         : `${baseUrl}/checkout`;
 
     const session = await stripe.checkout.sessions.create({
-      payment_method_types: ["card"],
+      payment_method_types: isGlobal
+        ? (preferredPaymentMethod === "alipay"
+            ? ["alipay"]
+            : preferredPaymentMethod === "wechat_pay"
+              ? ["wechat_pay"]
+              : ["card"])
+        : ["card"],
+      ...(isGlobal && (preferredPaymentMethod === "wechat_pay" || !preferredPaymentMethod)
+        ? { payment_method_options: { wechat_pay: { client: "web" as const } } }
+        : {}),
       customer_email: email,
       line_items: [
         {
@@ -830,7 +840,8 @@ router.post("/stripe/upgrade-to-full", async (req, res) => {
     const upgradeAmount = 101;
 
     const session = await stripe.checkout.sessions.create({
-      payment_method_types: ["card"],
+      payment_method_types: ["card", "alipay", "wechat_pay"],
+      payment_method_options: { wechat_pay: { client: "web" as const } },
       customer_email: user.email,
       line_items: [
         {

@@ -3,7 +3,7 @@ import { db } from "@workspace/db";
 import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consultationBookingsTable, purchaseAgreementsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
-import { sendWelcomeEmail, sendAdminPurchaseNotification, addContactToAudience, sendAgreementConfirmationEmail } from "./lib/email";
+import { sendWelcomeEmail, sendGlobalWelcomeEmail, sendAdminPurchaseNotification, addContactToAudience, sendAgreementConfirmationEmail } from "./lib/email";
 import { getBaseUrl } from "./lib/base-url";
 import { pendingPasswordHashes } from "./routes/stripe";
 import { processReferralCommission, generateUniqueReferralCode, processReferralReward } from "./routes/referral";
@@ -112,16 +112,19 @@ interface AirwallexPaymentObject {
 
 async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
   const metadata = intent.metadata || {};
+  const isGlobal = metadata.region === "global";
+  const purchaseTier: "starter" | "full" = (metadata.tier === "starter" ? "starter" : "full");
   const customerEmail = metadata.customerEmail || "";
-  const customerName = metadata.customerName || "學員";
+  const customerName = metadata.customerName || (isGlobal ? "Student" : "學員");
   const customerPhone = metadata.customerPhone || "";
+  const purchaseBonusCredits = isGlobal && purchaseTier === "starter" ? 100 : 500;
 
   if (!customerEmail) {
     console.error("Airwallex landing purchase missing email, intent:", intent.id);
     return;
   }
 
-  console.log(`Airwallex landing purchase: ${intent.id}, email: ${customerEmail}`);
+  console.log(`Airwallex landing purchase: ${intent.id}, email: ${customerEmail}, global=${isGlobal}, tier=${purchaseTier}`);
 
   const existing = await db
     .select()
@@ -139,22 +142,51 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
     const isPreOrderUser = existing[0].credits === 0 && !!preOrderId;
 
     if (isPreOrderUser) {
-      const PURCHASE_BONUS_CREDITS = 500;
+      const PURCHASE_BONUS_CREDITS = purchaseBonusCredits;
       await db
         .update(usersTable)
-        .set({ credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`, isActive: true })
+        .set({
+          credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`,
+          isActive: true,
+          ...(isGlobal ? { courseTier: purchaseTier } : { courseTier: "full" as const }),
+        })
         .where(eq(usersTable.id, userId));
       await db.insert(creditTransactionsTable).values({
         userId,
         amount: PURCHASE_BONUS_CREDITS,
         type: "topup",
-        description: "購買課程贈送 500 點積分",
+        description: isGlobal
+          ? `Course purchase bonus: ${PURCHASE_BONUS_CREDITS} credits`
+          : `購買課程贈送 ${PURCHASE_BONUS_CREDITS} 點積分`,
       });
       isNewUser = true;
 
       addContactToAudience({ email: customerEmail, firstName: customerName }).catch((err) =>
         console.error("Resend contact sync error (airwallex pre-order):", err),
       );
+    } else if (isGlobal) {
+      const currentTier = (existing[0].courseTier as "none" | "starter" | "full" | null) || "none";
+      const newTier = purchaseTier === "full" ? "full" : currentTier === "full" ? "full" : "starter";
+      if (newTier !== currentTier) {
+        await db.update(usersTable).set({ courseTier: newTier }).where(eq(usersTable.id, userId));
+      }
+      const alreadyPaid = await db
+        .select({ id: purchasesTable.id, status: purchasesTable.status })
+        .from(purchasesTable)
+        .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id))
+        .limit(1);
+      const isReplay = alreadyPaid.length > 0 && alreadyPaid[0].status === "completed";
+      if (!isReplay) {
+        await db.update(usersTable)
+          .set({ credits: sql`${usersTable.credits} + ${purchaseBonusCredits}` })
+          .where(eq(usersTable.id, userId));
+        await db.insert(creditTransactionsTable).values({
+          userId,
+          amount: purchaseBonusCredits,
+          type: "topup",
+          description: `Course purchase bonus: ${purchaseBonusCredits} credits`,
+        });
+      }
     }
 
     const metaRefCode = metadata.referralCode;
@@ -187,7 +219,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       passwordHash = await bcrypt.hash(tempPassword, 10);
     }
 
-    const PURCHASE_BONUS_CREDITS = 500;
+    const PURCHASE_BONUS_CREDITS = purchaseBonusCredits;
 
     let referrerId: number | null = null;
     const metaRefCode = metadata.referralCode;
@@ -202,7 +234,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
 
     const newReferralCode = await generateUniqueReferralCode();
 
-    const detectedCountry = detectCountryFromPhone(customerPhone);
+    const detectedCountry = isGlobal ? null : detectCountryFromPhone(customerPhone);
 
     const [newUser] = await db
       .insert(usersTable)
@@ -217,6 +249,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
         referralCode: newReferralCode,
         referredBy: referrerId,
         isActive: true,
+        ...(isGlobal ? { courseTier: purchaseTier } : { courseTier: "full" as const }),
       })
       .returning();
 
@@ -230,7 +263,9 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       userId: newUser.id,
       amount: PURCHASE_BONUS_CREDITS,
       type: "topup",
-      description: "購買課程贈送 500 點積分",
+      description: isGlobal
+        ? `Course purchase bonus: ${PURCHASE_BONUS_CREDITS} credits`
+        : `購買課程贈送 ${PURCHASE_BONUS_CREDITS} 點積分`,
     });
 
     userId = newUser.id;
@@ -285,7 +320,11 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       paymentChannel: "airwallex",
       channelFeeRate: "10NTD+3.6%",
       channelFeeAmount: awFeeAmount,
-      productName: "AI創業家｜用AI打造你的第一個賺錢系統",
+      productName: isGlobal
+        ? (purchaseTier === "starter"
+            ? "Nocoding AI University — Starter Plan"
+            : "Nocoding AI University — Full Plan")
+        : "AI創業家｜用AI打造你的第一個賺錢系統",
       amount: awAmount,
       currency: intent.currency || "twd",
       status: "completed",
@@ -311,7 +350,16 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
   const loginUrl = `${baseUrl}/student-portal/login`;
 
   if (isNewUser) {
-    if (tempPassword) {
+    if (isGlobal) {
+      await sendGlobalWelcomeEmail({
+        to: customerEmail,
+        name: customerName,
+        loginUrl,
+        tier: purchaseTier,
+        password: tempPassword || undefined,
+        userSetPassword: !tempPassword,
+      }).catch((err) => console.error("Global welcome email error (airwallex):", err));
+    } else if (tempPassword) {
       await sendWelcomeEmail({
         to: customerEmail,
         name: customerName,
@@ -326,6 +374,29 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
         userSetPassword: true,
       });
     }
+  }
+
+  if (isGlobal) {
+    // Skip TW-specific agreement email + LINE/ManyChat for global purchases.
+    const globalPlanLabel = purchaseTier === "starter" ? "global-starter" : "global-full";
+    sendAdminPurchaseNotification({
+      customerName,
+      customerEmail,
+      amount: Math.round(intent.amount * 100),
+      currency: intent.currency || "usd",
+      plan: globalPlanLabel,
+      sessionId: `airwallex:${intent.id}`,
+    }).catch((err) => console.error("Admin purchase notification error (airwallex global):", err));
+
+    notifyCoursePurchase({
+      customerName,
+      customerEmail,
+      amount: Math.round(intent.amount * 100),
+      currency: intent.currency || "usd",
+      plan: globalPlanLabel,
+      gateway: "airwallex",
+    }).catch((err) => console.error("Slack course purchase notification error (airwallex global):", err));
+    return;
   }
 
   try {

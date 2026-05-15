@@ -1,0 +1,225 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+
+export type Lang = "en" | "zh";
+
+const STORAGE_KEY = "global_lang";
+
+function detectInitialLang(): Lang {
+  if (typeof window === "undefined") return "en";
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("lang");
+    if (q === "en" || q === "zh") return q;
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === "en" || saved === "zh") return saved;
+    const nav = navigator.language.toLowerCase();
+    if (nav.startsWith("zh")) return "zh";
+  } catch {}
+  return "en";
+}
+
+interface LangContextValue {
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  t: <K extends keyof Translations>(key: K) => string;
+}
+
+const LangContext = createContext<LangContextValue | null>(null);
+
+export function LangProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(() => detectInitialLang());
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, lang);
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    } catch {}
+  }, [lang]);
+
+  const setLang = (l: Lang) => setLangState(l);
+
+  const t = <K extends keyof Translations>(key: K): string => {
+    const entry = translations[key];
+    return entry?.[lang] ?? entry?.en ?? String(key);
+  };
+
+  return <LangContext.Provider value={{ lang, setLang, t }}>{children}</LangContext.Provider>;
+}
+
+export function useLang() {
+  const ctx = useContext(LangContext);
+  if (!ctx) throw new Error("useLang must be used within LangProvider");
+  return ctx;
+}
+
+type Bilingual = { en: string; zh: string };
+
+const translations = {
+  // Header / nav
+  brand: { en: "Nocoding AI University", zh: "Nocoding AI 大学" },
+  studentLogin: { en: "Student Login", zh: "学员登录" },
+  langToggle: { en: "中文", zh: "English" },
+
+  // Hero
+  heroBadge: { en: "Available worldwide", zh: "面向全球开放" },
+  heroTitle1: { en: "Build your first ", zh: "用 " },
+  heroTitleHighlight: { en: "AI-powered business", zh: "AI 打造你的第一个赚钱事业" },
+  heroTitle2: { en: " — without writing code.", zh: " — 完全不用写程式。" },
+  heroSubtitle: {
+    en: "Join thousands of students who've launched real products, websites, and revenue using AI tools and templates. Two simple plans. One global community. Lifetime access.",
+    zh: "加入数千位学员的行列，用 AI 工具与模板做出真实可上线的产品、网站与营收。两种方案，一个全球社群，终身访问。",
+  },
+  heroCtaPrimary: { en: "See plans & enroll", zh: "查看方案立即报名" },
+  heroCtaSecondary: { en: "Watch the intro", zh: "观看介绍影片" },
+
+  // Benefits
+  benefitNonCoder: { en: "Built for non-coders", zh: "为零基础设计" },
+  benefitNonCoderText: { en: "Step-by-step lessons. No prior tech experience needed.", zh: "循序渐进的课程，完全不需要技术背景。" },
+  benefitTools: { en: "Real AI tools included", zh: "实战 AI 工具与模板" },
+  benefitToolsText: { en: "Templates, prompts, and 100+ credits to start building today.", zh: "提示词、模板，加上初始积分，让你今天就能开始动手做。" },
+  benefitCommunity: { en: "Active community", zh: "活跃的社群" },
+  benefitCommunityText: { en: "Get answers fast from peers and mentors who've been there.", zh: "向走过同样路的同学与导师，快速取得答案。" },
+
+  // Pain points
+  painTitle: { en: "Stuck building \"someday\"?", zh: "你是不是一直卡在「以后再说」？" },
+  painSubtitle: { en: "If you've felt any of these, you're in the right place.", zh: "以下情境如果你有共鸣，那你来对地方了。" },
+  pain1: { en: "You have ideas but freeze when it's time to ship", zh: "脑中很多想法，但真要开始就卡住" },
+  pain1Text: { en: "Tutorials, courses, half-built side projects — yet nothing live.", zh: "看了一堆教学、买了好几堂课、做了一半的副业，结果都没上线。" },
+  pain2: { en: "Coding feels like a wall you can't get over", zh: "写程式像翻不过去的墙" },
+  pain2Text: { en: "Every time you try, syntax errors and unfamiliar tools push you back.", zh: "每次想试，都被语法错误与陌生工具劝退。" },
+  pain3: { en: "You're paying for tools you don't really use", zh: "订阅了一堆工具，但都没真的用起来" },
+  pain3Text: { en: "ChatGPT, Notion AI, Midjourney… subscribed, never shipped.", zh: "ChatGPT、Notion AI、Midjourney…订了一堆，却没产出任何成品。" },
+  pain4: { en: "Time keeps passing, results don't", zh: "时间一直过，但成果没在累积" },
+  pain4Text: { en: "Months turn into a year. The same goals. No traction.", zh: "几个月变成一年，目标一样,毫无进展。" },
+
+  // Why now / Truth
+  truthTitle: { en: "Why this works now (and didn't 2 years ago)", zh: "为什么现在做得到，两年前还做不到" },
+  truthBody: {
+    en: "AI has fundamentally changed what one non-technical person can ship. With the right system, you can launch a real product in weeks — not the years it used to take. We teach the exact stack and workflow that lets students with zero coding background go from idea to live website, working AI tool, and first paying customer.",
+    zh: "AI 彻底改变了一个非技术人能做出什么。只要有正确的方法，你可以在几周内把一个真实产品上线 —— 而不是过去那种动辄好几年的开发流程。我们教的是一整套实战工具栈与工作流，让零基础的学员从构想 → 上线网站 → 可用 AI 工具 → 第一位付费客户。",
+  },
+
+  // Curriculum
+  curriculumTitle: { en: "What you'll learn", zh: "你将会学到的内容" },
+  curriculumSubtitle: { en: "Lessons designed in order — each one ships something real.", zh: "课程依序设计，每一堂都让你做出实际成品。" },
+  c1: { en: "AI foundations & the no-code mindset", zh: "AI 基础与无代码思维" },
+  c2: { en: "Picking your first product idea", zh: "挑选你的第一个产品方向" },
+  c3: { en: "Building a landing page in a day", zh: "一天内做出落地页" },
+  c4: { en: "Using AI to write copy that converts", zh: "用 AI 写出能转换的销售文案" },
+  c5: { en: "Designing visuals & branding without a designer", zh: "不用设计师也能做出品牌视觉" },
+  c6: { en: "Connecting payments & getting your first sale", zh: "串接金流，拿下第一笔订单" },
+  c7: { en: "Automations that save you hours every week", zh: "每周帮你省下数小时的自动化" },
+  c8: { en: "Email + community: keep customers coming back", zh: "Email 与社群：让客户持续回流" },
+  c9: { en: "Customer support without burning out", zh: "不会烧光自己的客服系统" },
+  c10: { en: "Analytics: knowing what's actually working", zh: "数据分析：分清真正有用的事" },
+  c11: { en: "Scaling: from one product to a small portfolio", zh: "从一个产品扩展为小型产品组合" },
+  c12: { en: "Shipping consistently — your action plan", zh: "稳定出货 —— 你的行动计画" },
+  c13: { en: "Advanced AI workflows for solo builders", zh: "进阶 AI 工作流（限 Full）" },
+  c14: { en: "Productizing AI agents", zh: "将 AI Agent 包装成产品（限 Full）" },
+  c15: { en: "Paid acquisition fundamentals", zh: "付费流量基础（限 Full）" },
+  c16: { en: "Mentorship sessions: 1-on-1 strategy", zh: "1 对 1 导师诊断（限 Full）" },
+  c17: { en: "Case studies & playbooks from grads", zh: "学员案例与剧本拆解（限 Full）" },
+  fullOnly: { en: "Full only", zh: "限 Full 方案" },
+
+  // Outcomes / proof
+  outcomesTitle: { en: "Real outcomes from past students", zh: "过去学员的真实成果" },
+  outcomesSubtitle: { en: "These weren't engineers. They started exactly where you are.", zh: "他们都不是工程师，他们就是从你现在的起点开始的。" },
+  outcome1: { en: "Launched a paid SaaS in 6 weeks", zh: "6 周内上线一个付费 SaaS" },
+  outcome2: { en: "First $1K month from a one-page site", zh: "用一页式网站做出首个 $1K 月营收" },
+  outcome3: { en: "Built an internal AI tool that replaced a $40K hire", zh: "做出取代年薪 $40K 招募的内部 AI 工具" },
+  outcome4: { en: "Quit consulting, runs 3 small AI products", zh: "辞去顾问工作，经营 3 个小型 AI 产品" },
+
+  // Testimonials
+  testimonialsTitle: { en: "What students say", zh: "学员怎么说" },
+  testimonial1Quote: { en: "I'd been stuck for over a year. In 30 days I had a real product live and my first three customers.", zh: "我卡了一年多，结果 30 天内就上线了真实产品，并且拿到前三位客户。" },
+  testimonial1Author: { en: "Maya — solo founder", zh: "Maya — 独立创业者" },
+  testimonial2Quote: { en: "I'm not technical. I now ship a small AI tool every weekend and one already pays my rent.", zh: "我没有技术背景，现在每个周末都能做出一个小型 AI 工具，其中一个已经付得起我的房租。" },
+  testimonial2Author: { en: "Ravi — designer turned builder", zh: "Ravi — 从设计师转为产品建造者" },
+  testimonial3Quote: { en: "The mentorship calls saved me months. They told me exactly what to cut.", zh: "导师 1 对 1 让我少走好几个月弯路，他们直接告诉我哪些事该砍掉。" },
+  testimonial3Author: { en: "Jordan — Full member", zh: "Jordan — Full 学员" },
+
+  // Instructor
+  instructorTitle: { en: "Who's teaching", zh: "谁在教你" },
+  instructorBio: {
+    en: "I'm a builder who's launched and grown multiple AI-first products solo. I teach the exact system I use every day — no hype, no fluff, just what ships. You get my full curriculum, my templates, and (on Full) my eyes on your specific situation.",
+    zh: "我是一位独立产品建造者，曾以一人之力推出并经营多个 AI-first 产品。我教的是我每天真正在用的系统 —— 不夸大、不灌水、只讲能上线的事。你会拿到我完整的课程、模板，以及（Full 方案）我亲自看你具体情况给出建议。",
+  },
+
+  // Pricing
+  pricingTitle: { en: "Choose your plan", zh: "选择你的方案" },
+  pricingSubtitle: { en: "Start with Starter and upgrade anytime — pay only the $101 difference.", zh: "可以先从 Starter 开始,日后随时升级 —— 只需补差价 $101。" },
+  starter: { en: "Starter", zh: "Starter 方案" },
+  starterTagline: { en: "Foundations + community", zh: "基础课程 + 社群" },
+  full: { en: "Full", zh: "Full 方案" },
+  fullTagline: { en: "Everything + 1-on-1 mentorship", zh: "完整课程 + 1 对 1 导师" },
+  bestValue: { en: "Best value", zh: "最受欢迎" },
+  perOneTime: { en: "USD · one-time", zh: "美元 · 一次性付款" },
+  starterCta: { en: "Start with Starter", zh: "选 Starter" },
+  fullCta: { en: "Get Full Access", zh: "选 Full" },
+  starter1: { en: "Lessons 1 - 12 (foundation curriculum)", zh: "第 1-12 堂（基础课程）" },
+  starter2: { en: "Private student community", zh: "学员私密社群" },
+  starter3: { en: "Template library access", zh: "模板素材库" },
+  starter4: { en: "100 AI credits to start", zh: "100 点 AI 积分" },
+  starter5: { en: "Lifetime access & future updates", zh: "终身访问 + 后续更新" },
+  full1: { en: "All lessons (full curriculum)", zh: "全部课程内容" },
+  full2: { en: "Private student community", zh: "学员私密社群" },
+  full3: { en: "Template library access", zh: "模板素材库" },
+  full4: { en: "500 AI credits to start", zh: "500 点 AI 积分" },
+  full5: { en: "1-on-1 mentorship sessions", zh: "1 对 1 导师诊断" },
+  full6: { en: "Free 30-min strategy consultation", zh: "免费 30 分钟策略咨询" },
+  full7: { en: "Lifetime access & future updates", zh: "终身访问 + 后续更新" },
+  paymentNote: { en: "Secure checkout · USD · Card / Alipay / WeChat Pay · Instant access after payment", zh: "安全结帐 · 美元 · 信用卡 / 支付宝 / 微信支付 · 付款后立即开通" },
+
+  // FAQ
+  faqTitle: { en: "Frequently asked questions", zh: "常见问题" },
+  faq1Q: { en: "What's the difference between Starter and Full?", zh: "Starter 和 Full 差在哪？" },
+  faq1A: { en: "Starter unlocks the foundation lessons (1-12), the community, the template library, and 100 AI credits. Full includes the entire curriculum, 500 credits, and 1-on-1 mentorship + free strategy consultation.", zh: "Starter 开通 1-12 堂基础课、学员社群、模板库与 100 点 AI 积分。Full 则是全部课程内容、500 点积分、1 对 1 导师 + 免费策略咨询。" },
+  faq2Q: { en: "Can I upgrade later?", zh: "我可以之后再升级吗？" },
+  faq2A: { en: "Yes. From inside the student portal you can upgrade Starter to Full anytime by paying the $101 difference. You'll get +400 credits and instant access to all advanced lessons and mentorship.", zh: "可以。在学员后台随时可将 Starter 升级到 Full，只需补差价 $101。升级后立即获得 +400 积分以及全部进阶课程与导师诊断。" },
+  faq3Q: { en: "How long do I have access?", zh: "我可以使用多久？" },
+  faq3A: { en: "Lifetime access. You also get all future updates to the curriculum at no extra cost.", zh: "终身访问，并免费获得所有后续课程更新。" },
+  faq4Q: { en: "Do I need any coding experience?", zh: "需要会写程式吗？" },
+  faq4A: { en: "No. The course is built specifically for non-coders. We use AI tools, templates, and visual builders to ship real products.", zh: "完全不用。本课程专为非技术背景的人设计，使用 AI 工具、模板与视觉化工具来打造真实产品。" },
+  faq5Q: { en: "What payment methods do you accept?", zh: "支援哪些付款方式？" },
+  faq5A: { en: "All major credit and debit cards, plus Alipay and WeChat Pay. Processed securely by Stripe and Airwallex in USD.", zh: "支援主流信用卡 / 借记卡，以及支付宝、微信支付，由 Stripe 与 Airwallex 安全处理，结算币别为美元。" },
+
+  // Final CTA
+  finalCtaTitle: { en: "Ready to build?", zh: "准备好开始了吗？" },
+  finalCtaSubtitle: { en: "Pick a plan and get instant access to the portal.", zh: "选一个方案，立即开通学员后台。" },
+  finalCtaButton: { en: "Get Full Access — $200", zh: "立即取得 Full 方案 — $200" },
+  footer: { en: "© Nocoding AI University. All rights reserved.", zh: "© Nocoding AI University. 保留所有权利。" },
+
+  // Checkout page
+  backToPlans: { en: "Back to plans", zh: "返回方案" },
+  secureCheckout: { en: "Secure checkout", zh: "安全结帐" },
+  checkoutTitle: { en: "Create your account", zh: "建立你的帐号" },
+  checkoutSubtitle: { en: "We'll create your student account and take you to a secure payment page.", zh: "我们会建立你的学员帐号，并带你到安全的付款页完成购买。" },
+  fullName: { en: "Full name", zh: "姓名" },
+  fullNamePlaceholder: { en: "Your name", zh: "你的姓名" },
+  email: { en: "Email", zh: "Email" },
+  emailPlaceholder: { en: "you@example.com", zh: "you@example.com" },
+  password: { en: "Create a password", zh: "建立密码" },
+  passwordHint: { en: "(min 6 chars)", zh: "（至少 6 个字符）" },
+  passwordHelper: { en: "You'll use this to log in to your student portal.", zh: "你之后会用这组密码登入学员后台。" },
+  paymentMethodLabel: { en: "Payment method", zh: "付款方式" },
+  payCard: { en: "Card (Stripe)", zh: "信用卡（Stripe）" },
+  payCardDesc: { en: "Visa, Mastercard, AmEx · USD", zh: "Visa / Mastercard / AmEx · 美元" },
+  payAlipay: { en: "Alipay (Stripe)", zh: "支付宝（Stripe）" },
+  payAlipayDesc: { en: "Pay via Alipay app · USD", zh: "用支付宝 App 完成付款 · 美元" },
+  payWechat: { en: "WeChat Pay (Stripe)", zh: "微信支付（Stripe）" },
+  payWechatDesc: { en: "Scan QR with WeChat · USD", zh: "用微信扫码完成付款 · 美元" },
+  payAirwallex: { en: "Card / Alipay / WeChat (Airwallex)", zh: "卡 / 支付宝 / 微信（Airwallex）" },
+  payAirwallexDesc: { en: "Alternative checkout · USD · all methods", zh: "备用结帐 · 美元 · 全部付款方式" },
+  redirecting: { en: "Redirecting…", zh: "正在跳转…" },
+  payButton: { en: "Pay & Get Access", zh: "立即付款并开通" },
+  securedBy: { en: "Secured by Stripe & Airwallex · No charges until you confirm", zh: "由 Stripe 与 Airwallex 安全保护 · 你确认前不会扣款" },
+  orderSummary: { en: "Order summary", zh: "订单摘要" },
+  totalToday: { en: "Total today", zh: "本次应付" },
+  errEmailName: { en: "Please enter your name and email.", zh: "请输入姓名与 Email。" },
+  errPassword: { en: "Password must be at least 6 characters.", zh: "密码至少 6 个字符。" },
+  errCheckout: { en: "Could not start checkout.", zh: "无法启动结帐流程。" },
+  errNoUrl: { en: "No checkout URL returned. Please try again.", zh: "未取得付款连结，请重试。" },
+  errNetwork: { en: "Network error. Please try again.", zh: "网络错误，请重试。" },
+} as const;
+
+type Translations = typeof translations;
