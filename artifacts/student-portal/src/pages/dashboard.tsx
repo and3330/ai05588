@@ -192,9 +192,18 @@ export default function Dashboard() {
             {lessons?.map((lesson, idx) => {
               const prevLesson = idx > 0 ? lessons[idx - 1] : null;
               const prevRequiresAssignment = prevLesson?.requireAssignment ?? false;
+              const tierLocked = (lesson as { tierLocked?: boolean }).tierLocked === true;
               return (
                 <motion.div key={lesson.id} variants={itemVariants}>
-                  {lesson.unlocked ? (
+                  {tierLocked ? (
+                    <Link href="/upgrade">
+                      <LessonCard
+                        lesson={lesson}
+                        prevRequiresAssignment={prevRequiresAssignment}
+                        tierLocked
+                      />
+                    </Link>
+                  ) : lesson.unlocked ? (
                     <Link href={`/lessons/${lesson.slug}`}>
                       <LessonCard lesson={lesson} prevRequiresAssignment={prevRequiresAssignment} />
                     </Link>
@@ -214,6 +223,7 @@ export default function Dashboard() {
 function LessonCard({
   lesson,
   prevRequiresAssignment,
+  tierLocked = false,
 }: {
   lesson: {
     lessonNumber: number;
@@ -226,6 +236,7 @@ function LessonCard({
     requireAssignment?: boolean;
   };
   prevRequiresAssignment: boolean;
+  tierLocked?: boolean;
 }) {
   return (
     <div
@@ -291,10 +302,15 @@ function LessonCard({
             開始學習
             <ArrowRight className="w-4 h-4 ml-1 transform group-hover:translate-x-1 transition-transform" />
           </span>
+        ) : tierLocked ? (
+          <span className="text-sm font-bold text-amber-600 flex items-center">
+            Upgrade to Full
+            <ArrowRight className="w-4 h-4 ml-1" />
+          </span>
         ) : (
           <span className="text-sm font-medium text-muted-foreground">
-            {(lesson as any).releaseDate && new Date((lesson as any).releaseDate) > new Date()
-              ? `${new Date((lesson as any).releaseDate).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })} 開放`
+            {(lesson as { releaseDate?: string }).releaseDate && new Date((lesson as { releaseDate?: string }).releaseDate!) > new Date()
+              ? `${new Date((lesson as { releaseDate?: string }).releaseDate!).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })} 開放`
               : prevRequiresAssignment ? "完成上一堂課並提交作業" : "完成上一堂課解鎖"}
           </span>
         )}

@@ -160,7 +160,9 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       emoji: "🤖",
       items: [
         { href: "/ai-tools", label: "AI 創作工具", icon: Wand2 },
-        { href: "/ai-chat", label: "AI 助教", icon: Bot },
+        ...(isStarterTier
+          ? []
+          : [{ href: "/ai-chat", label: "AI 助教", icon: Bot }]),
         { href: "/shared-tools", label: "AI 助手共享池", icon: Users },
       ],
     },

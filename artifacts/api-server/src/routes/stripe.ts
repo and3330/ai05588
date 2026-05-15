@@ -757,12 +757,11 @@ router.get("/stripe/landing-purchase-info", async (req, res) => {
       : planMeta === "ai-video"
         ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
         : "AI創業家｜用AI打造你的第一個賺錢系統";
-    const amount =
-      session.amount_total != null
-        ? isGlobal
-          ? (session.amount_total / 100).toFixed(2)
-          : String(session.amount_total)
-        : session.metadata?.amount || "";
+    const amount = isGlobal
+      ? session.amount_total != null
+        ? (session.amount_total / 100).toFixed(2)
+        : session.metadata?.amount || ""
+      : session.metadata?.amount || "";
 
     res.json({
       status: session.payment_status,

@@ -36,6 +36,7 @@ interface User {
   phone: string | null;
   country: string | null;
   createdAt: string;
+  courseTier?: string | null;
 }
 
 const roleLabels: Record<string, string> = {
@@ -1069,6 +1070,7 @@ export default function AdminUsers() {
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">姓名</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Email</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">角色</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">方案</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">狀態</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">地區</th>
                   <th className="text-right px-4 py-3 font-medium text-muted-foreground">積分</th>
@@ -1131,6 +1133,15 @@ export default function AdminUsers() {
                       <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium ${roleColors[u.role] ?? "bg-gray-100 text-gray-600"}`}>
                         {roleLabels[u.role] ?? u.role}
                       </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {u.courseTier === "full" ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">Full</span>
+                      ) : u.courseTier === "starter" ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-700">Starter</span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {u.role === "admin" ? (

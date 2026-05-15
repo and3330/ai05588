@@ -83,11 +83,29 @@ router.get("/openai/conversations", async (req, res) => {
   }
 });
 
+async function blockStarter(req: import("express").Request, res: import("express").Response): Promise<boolean> {
+  const [u] = await db
+    .select({ courseTier: usersTable.courseTier })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.session.userId!))
+    .limit(1);
+  if (u?.courseTier === "starter") {
+    res.status(403).json({
+      message: "AI 助教 / AI assistant is only available for Full plan members. Please upgrade to Full.",
+      code: "TIER_LOCKED",
+      requiresUpgrade: true,
+    });
+    return true;
+  }
+  return false;
+}
+
 router.post("/openai/conversations", async (req, res) => {
   if (!req.session.userId) {
     res.status(401).json({ message: "未登入" });
     return;
   }
+  if (await blockStarter(req, res)) return;
   const parsed = CreateOpenaiConversationBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: "請提供對話標題" });
@@ -221,6 +239,7 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
     res.status(401).json({ message: "未登入" });
     return;
   }
+  if (await blockStarter(req, res)) return;
   const id = Number(req.params.id);
   if (Number.isNaN(id)) {
     res.status(400).json({ message: "無效的對話 ID" });

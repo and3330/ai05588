@@ -1223,6 +1223,7 @@ export default function AdminOrders() {
                 {col("orderNumber") && <th className="text-left px-3 py-3 font-semibold text-foreground">訂單編號</th>}
                 {col("student") && <th className="text-left px-3 py-3 font-semibold text-foreground">學員</th>}
                 {col("product") && <th className="text-left px-3 py-3 font-semibold text-foreground">商品</th>}
+                <th className="text-left px-3 py-3 font-semibold text-foreground">方案/地區</th>
                 {col("amount") && <th className="text-right px-3 py-3 font-semibold text-foreground">金額</th>}
                 {col("channel") && <th className="text-left px-3 py-3 font-semibold text-foreground">通路</th>}
                 {col("fee") && <th className="text-right px-3 py-3 font-semibold text-foreground">手續費</th>}
@@ -1319,6 +1320,23 @@ export default function AdminOrders() {
                     </td>
                     )}
                     {col("product") && <td className="px-3 py-3 text-foreground">{order.productName}</td>}
+                    <td className="px-3 py-3">
+                      <div className="flex flex-col gap-0.5">
+                        {(() => {
+                          const t = (order as { tier?: string | null }).tier;
+                          if (t === "full") return <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-700 w-fit">Full</span>;
+                          if (t === "starter") return <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-100 text-sky-700 w-fit">Starter</span>;
+                          if (t === "upgrade") return <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-100 text-purple-700 w-fit">Upgrade</span>;
+                          return null;
+                        })()}
+                        {(() => {
+                          const r = (order as { region?: string | null }).region;
+                          if (!r) return null;
+                          return <span className="text-[10px] text-muted-foreground">{r === "global" ? "🌐 Global" : r === "tw" ? "🇹🇼 TW" : r}</span>;
+                        })()}
+                        <span className="text-[10px] text-muted-foreground font-mono">{(order.currency || "TWD").toUpperCase()}</span>
+                      </div>
+                    </td>
                     {col("amount") && (
                     <td className="px-3 py-3 text-right font-bold text-foreground">
                       <span>{formatAmount(order.amount, order.currency)}</span>
