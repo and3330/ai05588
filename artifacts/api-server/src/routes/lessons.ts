@@ -11,7 +11,8 @@ import {
 import { eq, asc, and } from "drizzle-orm";
 
 async function getUserCourseTier(userId: number): Promise<"none" | "starter" | "full"> {
-  const [u] = await db.select({ courseTier: usersTable.courseTier }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  const [u] = await db.select({ courseTier: usersTable.courseTier, role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (u?.role === "admin" || u?.role === "sub_admin") return "full";
   return (u?.courseTier as "none" | "starter" | "full" | undefined) || "none";
 }
 
