@@ -469,6 +469,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           userName: usersTable.name,
           userEmail: usersTable.email,
           userPhone: usersTable.phone,
+          userCourseTier: usersTable.courseTier,
         })
         .from(ordersTable)
         .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
@@ -3399,6 +3400,53 @@ router.put("/admin/users/:id/role", requireAdmin, async (req: Request, res: Resp
     res.json({ message: `已將用戶角色變更為 ${role === "sub_admin" ? "子管理員" : "學員"}` });
   } catch (err) {
     console.error("Role change error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.put("/admin/users/:id/course-tier", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const { courseTier } = req.body as { courseTier?: string };
+
+    if (!courseTier || !["none", "starter", "full"].includes(courseTier)) {
+      res.status(400).json({ message: "課程身分只能設為 none / starter / full" });
+      return;
+    }
+
+    const [target] = await db
+      .select({ id: usersTable.id, role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (!target) {
+      res.status(404).json({ message: "找不到該用戶" });
+      return;
+    }
+
+    const callerRole = await getCallerRole(req);
+    const guardMsg = subAdminTargetGuard(target.role, callerRole || "");
+    if (guardMsg) {
+      res.status(403).json({ message: guardMsg });
+      return;
+    }
+
+    const [updated] = await db
+      .update(usersTable)
+      .set({ courseTier: courseTier as "none" | "starter" | "full" })
+      .where(eq(usersTable.id, userId))
+      .returning({ id: usersTable.id, courseTier: usersTable.courseTier });
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到該用戶" });
+      return;
+    }
+
+    const label = courseTier === "full" ? "Full（完整版）" : courseTier === "starter" ? "Starter（入門版）" : "未開通";
+    res.json({ message: `已將課程身分變更為 ${label}`, courseTier: updated.courseTier });
+  } catch (err) {
+    console.error("Update course tier error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

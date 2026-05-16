@@ -641,6 +641,8 @@ export default function AdminUsers() {
   const [togglingId, setTogglingId] = React.useState<number | null>(null);
   const [countryEditId, setCountryEditId] = React.useState<number | null>(null);
   const [savingCountry, setSavingCountry] = React.useState<number | null>(null);
+  const [tierEditId, setTierEditId] = React.useState<number | null>(null);
+  const [savingTier, setSavingTier] = React.useState<number | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [batchLoading, setBatchLoading] = React.useState(false);
   const [resetLinkSendingId, setResetLinkSendingId] = React.useState<number | null>(null);
@@ -725,6 +727,31 @@ export default function AdminUsers() {
       alert("網路錯誤");
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const updateCourseTier = async (userId: number, courseTier: string) => {
+    setSavingTier(userId);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/course-tier`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ courseTier }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setUsers((prev) =>
+          prev.map((u) => (u.id === userId ? { ...u, courseTier } : u))
+        );
+        setTierEditId(null);
+      } else {
+        alert(data.message || "更新失敗");
+      }
+    } catch {
+      alert("網路錯誤");
+    } finally {
+      setSavingTier(null);
     }
   };
 
@@ -1135,12 +1162,36 @@ export default function AdminUsers() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      {u.courseTier === "full" ? (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">Full</span>
-                      ) : u.courseTier === "starter" ? (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-700">Starter</span>
-                      ) : (
+                      {u.role === "admin" ? (
                         <span className="text-xs text-muted-foreground">—</span>
+                      ) : tierEditId === u.id ? (
+                        <select
+                          autoFocus
+                          defaultValue={u.courseTier || "none"}
+                          disabled={savingTier === u.id}
+                          onChange={(e) => updateCourseTier(u.id, e.target.value)}
+                          onBlur={() => setTierEditId(null)}
+                          className="text-xs border border-primary/30 rounded-lg px-2 py-1 bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 min-w-[100px]"
+                        >
+                          <option value="none">未開通</option>
+                          <option value="starter">Starter</option>
+                          <option value="full">Full</option>
+                        </select>
+                      ) : (
+                        <button
+                          onClick={() => setTierEditId(u.id)}
+                          title="點擊變更課程身分"
+                          className="group inline-flex items-center gap-1"
+                        >
+                          {u.courseTier === "full" ? (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 group-hover:bg-amber-200 transition-colors">Full</span>
+                          ) : u.courseTier === "starter" ? (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-700 group-hover:bg-sky-200 transition-colors">Starter</span>
+                          ) : (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500 group-hover:bg-gray-200 transition-colors">未開通</span>
+                          )}
+                          <Pencil className="w-3 h-3 text-muted-foreground/40 group-hover:text-primary transition-colors" />
+                        </button>
                       )}
                     </td>
                     <td className="px-4 py-3 text-center">

@@ -33,6 +33,7 @@ interface Order {
   userName: string | null;
   userEmail: string | null;
   userPhone: string | null;
+  userCourseTier?: string | null;
   source?: "order" | "purchase";
 }
 
@@ -129,7 +130,10 @@ function EditOrderModal({
   const [amount, setAmount] = React.useState(order.amount);
   const [paymentChannel, setPaymentChannel] = React.useState(order.paymentChannel || "");
   const [invoiceRequired, setInvoiceRequired] = React.useState(order.invoiceRequired || false);
+  const [courseTier, setCourseTier] = React.useState<string>(order.userCourseTier || "none");
+  const initialTier = React.useRef<string>(order.userCourseTier || "none");
   const [saving, setSaving] = React.useState(false);
+  const [tierMsg, setTierMsg] = React.useState<string | null>(null);
 
   const settlement = React.useMemo(() => {
     const amt = amount;
@@ -153,7 +157,24 @@ function EditOrderModal({
 
   async function handleSave() {
     setSaving(true);
+    setTierMsg(null);
     try {
+      if (courseTier !== initialTier.current && order.userId) {
+        const tierRes = await fetch(`/api/admin/users/${order.userId}/course-tier`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ courseTier }),
+        });
+        if (!tierRes.ok) {
+          const data = await tierRes.json().catch(() => ({}));
+          setTierMsg(data.message || "課程身分更新失敗");
+          setSaving(false);
+          return;
+        }
+        initialTier.current = courseTier;
+      }
+
       const endpoint = isPurchase
         ? `/api/admin/purchases/${order.id}`
         : `/api/admin/orders/${order.id}`;
@@ -175,10 +196,13 @@ function EditOrderModal({
         credentials: "include",
         body: JSON.stringify(body),
       });
-      if (res.ok) {
-        onSaved();
-        onClose();
+      if (!res.ok) {
+        setSaving(false);
+        return;
       }
+
+      onSaved();
+      onClose();
     } catch (err) {
       console.error(err);
     }
@@ -284,6 +308,34 @@ function EditOrderModal({
             />
           </div>
         )}
+
+        {order.userId ? (
+          <div className="border-t border-border pt-4">
+            <label className="block text-sm font-medium text-foreground mb-1.5">
+              用戶課程身分
+              <span className="ml-2 text-xs font-normal text-muted-foreground">
+                （控制學員可看到的課程內容）
+              </span>
+            </label>
+            <select
+              value={courseTier}
+              onChange={(e) => setCourseTier(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+            >
+              <option value="none">未開通（無法觀看課程）</option>
+              <option value="starter">Starter（入門版）</option>
+              <option value="full">Full（完整版）</option>
+            </select>
+            {courseTier !== initialTier.current && (
+              <div className="mt-1.5 text-xs text-amber-700">
+                將同步更新 {order.userName || order.userEmail} 的課程身分
+              </div>
+            )}
+            {tierMsg && (
+              <div className="mt-1.5 text-xs text-red-600">{tierMsg}</div>
+            )}
+          </div>
+        ) : null}
 
         <div className="flex gap-3 pt-2">
           <button
