@@ -1340,6 +1340,13 @@ export default function AdminOrders() {
                       >
                         <div className="font-medium text-foreground group-hover:text-primary transition-colors">{order.userName || "—"}</div>
                         <div className="text-xs text-muted-foreground">{order.userEmail}</div>
+                        {(() => {
+                          const t = order.userCourseTier;
+                          if (t === "full") return <span className="mt-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-700">身分：Full</span>;
+                          if (t === "starter") return <span className="mt-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-100 text-sky-700">身分：Starter</span>;
+                          if (t === "none") return <span className="mt-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-500">身分：未開通</span>;
+                          return null;
+                        })()}
                       </button>
                       {memberDetailId === `${order.source}-${order.id}` && (
                         <div className="absolute z-30 mt-1 bg-white rounded-xl shadow-xl border border-border p-4 w-72 animate-in fade-in zoom-in-95 duration-150">
