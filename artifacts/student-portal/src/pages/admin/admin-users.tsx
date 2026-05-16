@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2, Pencil } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2, Pencil, Sparkles } from "lucide-react";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "未設定", flag: "" },
@@ -643,6 +643,7 @@ export default function AdminUsers() {
   const [savingCountry, setSavingCountry] = React.useState<number | null>(null);
   const [tierEditId, setTierEditId] = React.useState<number | null>(null);
   const [savingTier, setSavingTier] = React.useState<number | null>(null);
+  const [bulkGranting, setBulkGranting] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [batchLoading, setBatchLoading] = React.useState(false);
   const [resetLinkSendingId, setResetLinkSendingId] = React.useState<number | null>(null);
@@ -727,6 +728,29 @@ export default function AdminUsers() {
       alert("網路錯誤");
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const bulkGrantFullTier = async () => {
+    if (!isAdmin) return;
+    if (!confirm("確定要將所有「未開通」的學員一次設為 Full（完整版）嗎？\n\n此操作會立即生效，所有現有學員都能觀看完整課程。")) return;
+    setBulkGranting(true);
+    try {
+      const res = await fetch(`/api/admin/users/bulk-grant-full-tier`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        alert(data.message || "已完成");
+        fetchUsers();
+      } else {
+        alert(data.message || "操作失敗");
+      }
+    } catch {
+      alert("網路錯誤");
+    } finally {
+      setBulkGranting(false);
     }
   };
 
@@ -950,6 +974,26 @@ export default function AdminUsers() {
           <p className="text-muted-foreground mt-1">查看和管理所有註冊學員</p>
         </div>
         <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button
+              onClick={bulkGrantFullTier}
+              disabled={bulkGranting}
+              title="將所有「未開通」學員一次設為 Full"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-white text-sm font-medium hover:bg-amber-600 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {bulkGranting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="hidden sm:inline">處理中...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span className="hidden sm:inline">一鍵全部設為 Full</span>
+                </>
+              )}
+            </button>
+          )}
           {isAdmin && (
             <button
               onClick={syncToGoogleSheets}

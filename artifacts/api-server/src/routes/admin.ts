@@ -3404,6 +3404,20 @@ router.put("/admin/users/:id/role", requireAdmin, async (req: Request, res: Resp
   }
 });
 
+router.post("/admin/users/bulk-grant-full-tier", requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    const updated = await db
+      .update(usersTable)
+      .set({ courseTier: "full" })
+      .where(and(eq(usersTable.role, "student"), eq(usersTable.courseTier, "none")))
+      .returning({ id: usersTable.id });
+    res.json({ message: `已將 ${updated.length} 位學員設為 Full（完整版）`, count: updated.length });
+  } catch (err) {
+    console.error("Bulk grant tier error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.put("/admin/users/:id/course-tier", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
     const userId = parseInt(req.params.id);
