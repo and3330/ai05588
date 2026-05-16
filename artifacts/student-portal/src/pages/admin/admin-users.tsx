@@ -635,6 +635,7 @@ export default function AdminUsers() {
   const [error, setError] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState("all");
+  const [statusFilter, setStatusFilter] = React.useState<"all" | "active" | "inactive">("all");
   const [showAddModal, setShowAddModal] = React.useState(false);
   const [creditUser, setCreditUser] = React.useState<User | null>(null);
   const [referralUser, setReferralUser] = React.useState<User | null>(null);
@@ -855,9 +856,13 @@ export default function AdminUsers() {
         u.name.toLowerCase().includes(search.toLowerCase()) ||
         u.email.toLowerCase().includes(search.toLowerCase());
       const matchRole = roleFilter === "all" || u.role === roleFilter;
-      return matchSearch && matchRole;
+      const matchStatus =
+        statusFilter === "all" ||
+        (statusFilter === "active" && u.isActive) ||
+        (statusFilter === "inactive" && !u.isActive);
+      return matchSearch && matchRole && matchStatus;
     });
-  }, [users, search, roleFilter]);
+  }, [users, search, roleFilter, statusFilter]);
 
   const selectableUsers = React.useMemo(
     () => filteredUsers.filter((u) => u.role !== "admin"),
@@ -1092,6 +1097,18 @@ export default function AdminUsers() {
             <option value="student">學員</option>
             <option value="sub_admin">子管理員</option>
             <option value="admin">管理員</option>
+          </select>
+        </div>
+        <div className="relative">
+          <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
+            className="pl-10 pr-8 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
+          >
+            <option value="all">全部狀態</option>
+            <option value="active">已啟用</option>
+            <option value="inactive">未啟用</option>
           </select>
         </div>
       </div>
