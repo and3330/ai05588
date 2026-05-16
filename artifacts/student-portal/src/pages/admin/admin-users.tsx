@@ -884,6 +884,35 @@ export default function AdminUsers() {
   const allSelected = selectableUsers.length > 0 && selectedIds.size === selectableUsers.length;
   const someSelected = selectedIds.size > 0 && selectedIds.size < selectableUsers.length;
 
+  const batchSetCourseTier = async (courseTier: string) => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    const label = courseTier === "full" ? "Full（完整版）" : courseTier === "starter" ? "Starter（入門版）" : "未開通";
+    if (!confirm(`確定要將 ${ids.length} 位學員的課程身分批量設為「${label}」嗎？`)) return;
+
+    setBatchLoading(true);
+    try {
+      const res = await fetch(`/api/admin/users/batch-course-tier`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ userIds: ids, courseTier }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "批量操作失敗");
+        return;
+      }
+      alert(data.message || "已完成");
+      setSelectedIds(new Set());
+      fetchUsers();
+    } catch {
+      alert("網路錯誤");
+    } finally {
+      setBatchLoading(false);
+    }
+  };
+
   const batchSetActive = async (isActive: boolean) => {
     const action = isActive ? "啟用" : "停用";
     const ids = Array.from(selectedIds);
@@ -1076,8 +1105,23 @@ export default function AdminUsers() {
         </div>
 
         {selectedIds.size > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {batchLoading && <Loader2 className="w-4 h-4 animate-spin text-primary" />}
+            <select
+              disabled={batchLoading}
+              defaultValue=""
+              onChange={(e) => {
+                const val = e.target.value;
+                e.target.value = "";
+                if (val) batchSetCourseTier(val);
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <option value="" disabled>批量設定身分…</option>
+              <option value="full">設為 Full（完整版）</option>
+              <option value="starter">設為 Starter（入門版）</option>
+              <option value="none">設為 未開通</option>
+            </select>
             <button
               onClick={() => batchSetActive(true)}
               disabled={batchLoading}

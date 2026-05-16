@@ -3404,6 +3404,54 @@ router.put("/admin/users/:id/role", requireAdmin, async (req: Request, res: Resp
   }
 });
 
+router.put("/admin/users/batch-course-tier", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const { userIds, courseTier } = req.body as { userIds?: number[]; courseTier?: string };
+
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      res.status(400).json({ message: "請選擇至少一位用戶" });
+      return;
+    }
+    if (!courseTier || !["none", "starter", "full"].includes(courseTier)) {
+      res.status(400).json({ message: "課程身分只能設為 none / starter / full" });
+      return;
+    }
+
+    const callerRole = await getCallerRole(req);
+    const excludedRoles = callerRole === "sub_admin"
+      ? [sql`${usersTable.role} != 'student'`]
+      : [eq(usersTable.role, "admin")];
+
+    const excludedUsers = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(and(inArray(usersTable.id, userIds), ...excludedRoles));
+
+    const excludedIds = new Set(excludedUsers.map((u) => u.id));
+    const validIds = userIds.filter((id) => !excludedIds.has(id));
+
+    if (validIds.length === 0) {
+      res.status(400).json({ message: "沒有可操作的用戶（管理員帳號無法批量操作）" });
+      return;
+    }
+
+    await db
+      .update(usersTable)
+      .set({ courseTier: courseTier as "none" | "starter" | "full" })
+      .where(inArray(usersTable.id, validIds));
+
+    const label = courseTier === "full" ? "Full（完整版）" : courseTier === "starter" ? "Starter（入門版）" : "未開通";
+    res.json({
+      updated: validIds.length,
+      skipped: excludedIds.size,
+      message: `已將 ${validIds.length} 位用戶的課程身分設為 ${label}${excludedIds.size > 0 ? `（${excludedIds.size} 位管理員已略過）` : ""}`,
+    });
+  } catch (err) {
+    console.error("Admin batch course tier error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.post("/admin/users/bulk-grant-full-tier", requireAdmin, async (_req: Request, res: Response) => {
   try {
     const updated = await db
