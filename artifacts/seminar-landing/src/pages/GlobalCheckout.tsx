@@ -6,9 +6,9 @@ import { useLang } from "../lib/i18n";
 import { LanguageToggle } from "../components/LanguageToggle";
 
 type PlanKey = "starter" | "full";
-type PayMethod = "stripe_card" | "airwallex";
+type PayMethod = "stripe_card" | "airwallex" | "alipay_contact" | "wechat_contact";
 
-const WHATSAPP_URL = "https://wa.me/85251648207?text=" + encodeURIComponent("您好，我想用支付寶 / 微信支付購買 AI 大學課程");
+const WHATSAPP_NUMBER = "85251648207";
 
 function getApiBase() {
   return import.meta.env.VITE_API_BASE_URL || "/api";
@@ -40,14 +40,13 @@ export default function GlobalCheckout() {
     : [t("full1"), t("full2"), t("full3"), t("full4"), t("full5"), t("full6"), t("full7")];
 
   const methods: { id: PayMethod; icon: React.ComponentType<{ className?: string }>; label: string; desc: string }[] = [
-    { id: "stripe_card",   icon: CreditCard, label: t("payCard"),      desc: t("payCardDesc") },
-    { id: "airwallex",     icon: ShieldCheck,label: t("payAirwallex"), desc: t("payAirwallexDesc") },
+    { id: "stripe_card",     icon: CreditCard, label: t("payCard"),      desc: t("payCardDesc") },
+    { id: "airwallex",       icon: ShieldCheck,label: t("payAirwallex"), desc: t("payAirwallexDesc") },
+    { id: "alipay_contact",  icon: Smartphone, label: t("payAlipay"),    desc: t("payContactDesc") },
+    { id: "wechat_contact",  icon: Smartphone, label: t("payWechat"),    desc: t("payContactDesc") },
   ];
 
-  const contactMethods: { icon: React.ComponentType<{ className?: string }>; label: string; desc: string }[] = [
-    { icon: Smartphone, label: t("payAlipay"), desc: t("payAlipayDesc") },
-    { icon: Smartphone, label: t("payWechat"), desc: t("payWechatDesc") },
-  ];
+  const [showContactModal, setShowContactModal] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,6 +57,11 @@ export default function GlobalCheckout() {
     }
     if (password.length < 6) {
       setError(t("errPassword"));
+      return;
+    }
+
+    if (method === "alipay_contact" || method === "wechat_contact") {
+      setShowContactModal(true);
       return;
     }
 
@@ -221,21 +225,6 @@ export default function GlobalCheckout() {
                     </div>
                   </button>
                 ))}
-                {contactMethods.map((m) => (
-                  <a
-                    key={m.label}
-                    href={WHATSAPP_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-xl border-2 border-border hover:border-primary/40 p-3 text-left flex items-start gap-2.5 transition-all"
-                  >
-                    <m.icon className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                    <div className="min-w-0">
-                      <div className="font-bold text-sm leading-tight">{m.label}</div>
-                      <div className="text-xs text-muted-foreground mt-0.5">{t("payContactWhatsApp")}</div>
-                    </div>
-                  </a>
-                ))}
               </div>
             </div>
 
@@ -286,6 +275,40 @@ export default function GlobalCheckout() {
           </div>
         </div>
       </div>
+
+      {showContactModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setShowContactModal(false)}>
+          <div className="bg-card rounded-2xl border border-border max-w-md w-full p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                <Smartphone className="w-5 h-5 text-primary" />
+              </div>
+              <h3 className="text-lg font-black">{t("contactModalTitle")}</h3>
+            </div>
+            <p className="text-sm text-muted-foreground mb-5 leading-relaxed">{t("contactModalDesc")}</p>
+            <div className="flex flex-col gap-2.5">
+              <a
+                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                  (method === "alipay_contact" ? "支付寶" : "微信") +
+                  ` 付款 | ${planLabel} $${planPrice} USD | 姓名：${name.trim()} | Email：${email.trim()}`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full bg-gradient-to-r from-primary to-accent text-white font-bold py-3 rounded-xl text-center hover:shadow-lg transition-all"
+              >
+                {t("contactModalCta")}
+              </a>
+              <button
+                type="button"
+                onClick={() => setShowContactModal(false)}
+                className="w-full border border-border font-medium py-3 rounded-xl hover:bg-muted/40 transition-all"
+              >
+                {t("contactModalCancel")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
