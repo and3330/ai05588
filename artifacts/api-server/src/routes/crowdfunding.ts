@@ -1,5 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
-import { eq, and, inArray, count, or } from "drizzle-orm";
+import { eq, and, inArray, count, isNull, like, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   crowdfundingCampaignsTable,
@@ -385,6 +385,45 @@ router.delete("/admin/crowdfunding/plans/:id", requireAdmin, async (req, res) =>
   } catch (err) {
     console.error("Admin delete plan error:", err);
     res.status(500).json({ message: "刪除方案失敗" });
+  }
+});
+
+// Consistency check: list paid AI-video orders/purchases that are missing
+// a crowdfunding_plan_code. Useful for backfilling legacy rows after the
+// migration. Matches by product_name heuristics (AI 影音 / ai-video).
+router.get("/admin/crowdfunding/missing-plan-code", requireAdmin, async (_req, res) => {
+  try {
+    const productLike = sql`(${ordersTable.productName} ILIKE ${"%AI 影音%"} OR ${ordersTable.productName} ILIKE ${"%ai-video%"})`;
+    const orphanOrders = await db
+      .select({
+        id: ordersTable.id,
+        orderNumber: ordersTable.orderNumber,
+        productName: ordersTable.productName,
+        amount: ordersTable.amount,
+        createdAt: ordersTable.createdAt,
+      })
+      .from(ordersTable)
+      .where(and(eq(ordersTable.status, "paid"), isNull(ordersTable.crowdfundingPlanCode), productLike));
+
+    const purchaseLike = sql`(${purchasesTable.productName} ILIKE ${"%AI 影音%"} OR ${purchasesTable.productName} ILIKE ${"%ai-video%"})`;
+    const orphanPurchases = await db
+      .select({
+        id: purchasesTable.id,
+        productName: purchasesTable.productName,
+        amount: purchasesTable.amount,
+        createdAt: purchasesTable.createdAt,
+      })
+      .from(purchasesTable)
+      .where(and(eq(purchasesTable.status, "completed"), isNull(purchasesTable.crowdfundingPlanCode), purchaseLike));
+
+    res.json({
+      orders: orphanOrders,
+      purchases: orphanPurchases,
+      totalMissing: orphanOrders.length + orphanPurchases.length,
+    });
+  } catch (err) {
+    console.error("Missing plan-code check error:", err);
+    res.status(500).json({ message: "查詢失敗" });
   }
 });
 
