@@ -103,6 +103,31 @@ type Stats = {
   percent: number;
 };
 
+function useCountUp(target: number, durationMs = 1500) {
+  const [value, setValue] = useState(0);
+  useEffect(() => {
+    if (target <= 0) {
+      setValue(0);
+      return;
+    }
+    const start = value;
+    const delta = target - start;
+    if (delta === 0) return;
+    const startTs = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startTs) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setValue(Math.round(start + delta * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, durationMs]);
+  return value;
+}
+
 function useCountdown(deadlineIso: string | undefined) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -136,16 +161,29 @@ export default function AiVideoCourse() {
         value: 5980,
       });
     }
-    fetch("/api/crowdfunding/ai-video")
-      .then((r) => r.json())
-      .then((data) => {
-        setCampaign(data.campaign);
-        setPlans(data.plans || []);
-        setStats(data.stats);
-        if (data.plans?.[0]) setSelectedCode(data.plans[0].code);
-      })
-      .catch(() => {})
-      .finally(() => setLoadingData(false));
+    let cancelled = false;
+    const load = (initial: boolean) =>
+      fetch("/api/crowdfunding/ai-video")
+        .then((r) => r.json())
+        .then((data) => {
+          if (cancelled) return;
+          if (initial) {
+            setCampaign(data.campaign);
+            setPlans(data.plans || []);
+            if (data.plans?.[0]) setSelectedCode(data.plans[0].code);
+          }
+          setStats(data.stats);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (initial && !cancelled) setLoadingData(false);
+        });
+    load(true);
+    const poll = setInterval(() => load(false), 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+    };
   }, []);
 
   const countdown = useCountdown(campaign?.deadline);
@@ -156,6 +194,8 @@ export default function AiVideoCourse() {
     : 0;
   const percent = stats?.percent ?? 0;
   const progressWidth = Math.min(100, percent);
+  const animatedCount = useCountUp(stats?.currentCount ?? 0, 1800);
+  const animatedPercent = useCountUp(percent, 1800);
 
   function goCheckout(planCode?: string) {
     const code = planCode || selectedCode || "ai-video-single";
@@ -169,9 +209,9 @@ export default function AiVideoCourse() {
         <div className="flex items-center justify-between text-sm mb-2">
           <span className="font-bold inline-flex items-center gap-1.5">
             <Flame className="w-4 h-4 text-orange-500" />
-            達標人數 {stats?.currentCount ?? "—"} <span className="text-muted-foreground font-normal">/ {campaign?.targetCount ?? 100} 人</span>
+            達標人數 <span className="tabular-nums">{animatedCount}</span> <span className="text-muted-foreground font-normal">/ {campaign?.targetCount ?? 100} 人</span>
           </span>
-          <span className="font-black text-primary">{percent}%</span>
+          <span className="font-black text-primary tabular-nums">{animatedPercent}%</span>
         </div>
         <div className="h-2.5 rounded-full bg-muted overflow-hidden">
           <motion.div
