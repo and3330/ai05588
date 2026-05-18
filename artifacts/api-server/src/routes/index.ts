@@ -26,6 +26,7 @@ import ecpayRouter from "./ecpay";
 import erpRouter from "./erp";
 import manychatRouter from "./manychat";
 import partnerRouter from "./partner";
+import crowdfundingRouter from "./crowdfunding";
 
 const router: IRouter = Router();
 
@@ -56,5 +57,6 @@ router.use(ecpayRouter);
 router.use(erpRouter);
 router.use(manychatRouter);
 router.use(partnerRouter);
+router.use(crowdfundingRouter);
 
 export default router;

@@ -1,0 +1,517 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "wouter";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowLeft,
+  ShieldCheck,
+  Loader2,
+  Eye,
+  EyeOff,
+  CreditCard,
+  Banknote,
+  X,
+  MessageCircle,
+  Sparkles,
+  ShoppingCart,
+  ArrowRight,
+  Check,
+} from "lucide-react";
+import { CONTRACT_VERSION } from "../components/PurchaseAgreement";
+
+const LINE_URL = "https://lin.ee/xTi1XBz";
+
+const COUNTRY_CODES = [
+  { code: "+886", label: "🇹🇼 +886" },
+  { code: "+852", label: "🇭🇰 +852" },
+  { code: "+60", label: "🇲🇾 +60" },
+  { code: "+65", label: "🇸🇬 +65" },
+  { code: "+86", label: "🇨🇳 +86" },
+  { code: "+853", label: "🇲🇴 +853" },
+  { code: "+1", label: "🇺🇸 +1" },
+  { code: "+81", label: "🇯🇵 +81" },
+];
+
+type Plan = {
+  id: number;
+  code: string;
+  title: string;
+  description: string | null;
+  price: number;
+  badge: string | null;
+  features: string[];
+};
+
+type Campaign = {
+  slug: string;
+  title: string;
+  originalPrice: number;
+  deadline: string;
+};
+
+export default function CourseCheckout() {
+  const [, navigate] = useLocation();
+  const params = new URLSearchParams(window.location.search);
+  const initialPlan = params.get("plan") || "ai-video-single";
+
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [selectedCode, setSelectedCode] = useState<string>(initialPlan);
+  const [loadingCampaign, setLoadingCampaign] = useState(true);
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [countryCode, setCountryCode] = useState("+886");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/crowdfunding/ai-video")
+      .then((r) => r.json())
+      .then((data) => {
+        setCampaign(data.campaign);
+        setPlans(data.plans || []);
+        if (!data.plans?.find((p: Plan) => p.code === selectedCode) && data.plans?.[0]) {
+          setSelectedCode(data.plans[0].code);
+        }
+      })
+      .catch(() => setError("無法載入課程資料"))
+      .finally(() => setLoadingCampaign(false));
+  }, []);
+
+  const selectedPlan = plans.find((p) => p.code === selectedCode) || plans[0];
+
+  function validateForm(): string | null {
+    if (!name.trim() || !email.trim() || !phone.trim() || !password) {
+      return "請填寫所有欄位";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "請填寫有效的 Email";
+    if (password.length < 6) return "密碼至少需要 6 個字元";
+    if (!agreed) return "請先勾選同意購課條款";
+    return null;
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    const err = validateForm();
+    if (err) {
+      setError(err);
+      return;
+    }
+    setShowPaymentModal(true);
+  }
+
+  const fullPhone = () => `${countryCode}${phone.trim().replace(/^0+/, "")}`;
+
+  async function handleStripePay() {
+    if (!selectedPlan) return;
+    setShowPaymentModal(false);
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/stripe/landing-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone(),
+          password,
+          plan: selectedPlan.code,
+          contractVersion: CONTRACT_VERSION,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立付款連結失敗");
+        setLoading(false);
+        return;
+      }
+      if (data.url) window.location.href = data.url;
+    } catch {
+      setError("網路錯誤，請稍後再試");
+      setLoading(false);
+    }
+  }
+
+  async function handleEcpayInstallmentPay(months: 3 | 6) {
+    if (!selectedPlan) return;
+    setShowPaymentModal(false);
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/ecpay/installment-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone(),
+          password,
+          plan: selectedPlan.code,
+          installment: months,
+          contractVersion: CONTRACT_VERSION,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立分期付款失敗");
+        setLoading(false);
+        return;
+      }
+      const { apiUrl, params: postParams } = data as { apiUrl: string; params: Record<string, string> };
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = apiUrl;
+      form.acceptCharset = "UTF-8";
+      form.style.display = "none";
+      for (const [k, v] of Object.entries(postParams)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = k;
+        input.value = String(v ?? "");
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+    } catch {
+      setError("網路錯誤，請稍後再試");
+      setLoading(false);
+    }
+  }
+
+  function goToLine() {
+    setShowPaymentModal(false);
+    window.open(LINE_URL, "_blank", "noopener,noreferrer");
+  }
+
+  if (loadingCampaign) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!campaign || plans.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-center px-6">
+        <div>
+          <p className="text-lg font-bold mb-2">找不到課程方案</p>
+          <button onClick={() => navigate("/course/ai-video")} className="text-primary underline">
+            返回課程頁
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border">
+        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
+          <Link href="/course/ai-video" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="w-4 h-4" /> 回課程頁
+          </Link>
+          <span className="text-sm font-medium text-muted-foreground hidden sm:inline-flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-primary" /> 加密安全結帳
+          </span>
+        </div>
+      </header>
+
+      <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10 grid md:grid-cols-5 gap-6 md:gap-8">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="md:col-span-3 rounded-2xl border border-border bg-card p-5 sm:p-7"
+        >
+          <h1 className="text-2xl font-black mb-1">完成你的報名</h1>
+          <p className="text-sm text-muted-foreground mb-6">選擇方案 → 填寫資料 → 選擇付款方式</p>
+
+          {/* Plan picker */}
+          <div className="space-y-2.5 mb-6">
+            <label className="block text-sm font-medium mb-1">選擇方案</label>
+            {plans.map((p) => {
+              const selected = p.code === selectedCode;
+              const savings = campaign.originalPrice - p.price;
+              return (
+                <button
+                  key={p.code}
+                  type="button"
+                  onClick={() => setSelectedCode(p.code)}
+                  className={`w-full text-left rounded-xl border-2 p-4 transition-all ${
+                    selected ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <span className="font-black text-base">{p.title}</span>
+                        {p.badge && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500">
+                            {p.badge}
+                          </span>
+                        )}
+                      </div>
+                      {p.description && (
+                        <p className="text-xs text-muted-foreground">{p.description}</p>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-xs text-muted-foreground line-through">NT$ {campaign.originalPrice.toLocaleString()}</div>
+                      <div className="text-xl font-black text-primary">NT$ {p.price.toLocaleString()}</div>
+                      {savings > 0 && (
+                        <div className="text-[10px] text-red-500 font-bold">省 NT$ {savings.toLocaleString()}</div>
+                      )}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1.5">姓名</label>
+              <input
+                type="text"
+                placeholder="例：王小明"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1.5">Email</label>
+              <input
+                type="email"
+                placeholder="例：you@email.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1.5">手機號碼</label>
+              <div className="flex gap-2">
+                <select
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  className="px-3 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm shrink-0 w-[110px]"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>{c.label}</option>
+                  ))}
+                </select>
+                <input
+                  type="tel"
+                  placeholder="例：912345678"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="flex-1 px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                  required
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1.5">設定登入密碼</label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="至少 6 個字元"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-3 pr-12 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                  required
+                  minLength={6}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">付款後將寄送開課通知與課程觀看連結</p>
+            </div>
+
+            <label className="flex items-start gap-2 cursor-pointer select-none px-3 py-2.5 rounded-xl bg-muted/30">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer shrink-0"
+              />
+              <span className="text-xs text-muted-foreground">
+                我已閱讀並同意
+                <a href="/terms" target="_blank" className="text-primary underline mx-1">服務條款</a>與
+                <a href="/privacy" target="_blank" className="text-primary underline mx-1">隱私政策</a>，並了解本課程為線上直播，付款後恕不退費。
+              </span>
+            </label>
+
+            {error && (
+              <div className="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-sm text-red-600">{error}</div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-black text-base bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  <ShoppingCart className="w-5 h-5" />
+                  下一步 · 選擇付款方式
+                </>
+              )}
+            </button>
+          </form>
+        </motion.div>
+
+        {/* Order summary */}
+        <div className="md:col-span-2">
+          <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 sticky top-6">
+            <div className="text-xs text-muted-foreground mb-1">訂單摘要</div>
+            <h2 className="text-lg font-black mb-3">{selectedPlan?.title || "—"}</h2>
+
+            <div className="space-y-1.5 pb-4 border-b border-border">
+              <div className="flex items-baseline justify-between text-sm">
+                <span className="text-muted-foreground">原價</span>
+                <span className="line-through text-muted-foreground">NT$ {campaign.originalPrice.toLocaleString()}</span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm font-bold">募資優惠價</span>
+                <span className="text-3xl font-black text-primary">NT$ {selectedPlan?.price.toLocaleString()}</span>
+              </div>
+              {selectedPlan && campaign.originalPrice > selectedPlan.price && (
+                <div className="inline-block mt-1 px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 text-xs font-bold">
+                  省 NT$ {(campaign.originalPrice - selectedPlan.price).toLocaleString()} ・約 {Math.round((selectedPlan.price / campaign.originalPrice) * 10)} 折
+                </div>
+              )}
+            </div>
+
+            {selectedPlan && selectedPlan.features.length > 0 && (
+              <ul className="space-y-2 text-sm pt-4">
+                {selectedPlan.features.map((f) => (
+                  <li key={f} className="flex gap-2">
+                    <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" /> {f}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between">
+              <span className="font-bold">應付總額</span>
+              <span className="text-2xl font-black">NT$ {selectedPlan?.price.toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Payment Modal */}
+      <AnimatePresence>
+        {showPaymentModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
+            onClick={() => setShowPaymentModal(false)}
+          >
+            <motion.div
+              initial={{ y: 30, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 30, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-md bg-background rounded-t-3xl sm:rounded-3xl border border-border shadow-2xl max-h-[92vh] overflow-y-auto"
+            >
+              <div className="sticky top-0 bg-background/95 backdrop-blur border-b border-border px-5 py-4 flex items-center justify-between">
+                <h3 className="text-lg font-black">選擇付款方式</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentModal(false)}
+                  className="w-8 h-8 rounded-full hover:bg-muted flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3">
+                <button
+                  type="button"
+                  onClick={handleStripePay}
+                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-primary to-accent text-white font-bold hover:shadow-lg hover:shadow-primary/30 transition-all"
+                >
+                  <CreditCard className="w-6 h-6 shrink-0" />
+                  <div className="flex-1 text-left">
+                    <p className="text-base">① Stripe 信用卡一次付清</p>
+                    <p className="text-xs text-white/80 font-normal">立即跳轉付款，付款後寄送開課通知</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goToLine}
+                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all"
+                >
+                  <Banknote className="w-6 h-6 text-primary shrink-0" />
+                  <div className="flex-1 text-left">
+                    <p className="text-base font-bold">② 和潤現金分期</p>
+                    <p className="text-xs text-muted-foreground font-normal">透過 LINE 客服協助申請</p>
+                  </div>
+                  <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEcpayInstallmentPay(3)}
+                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-blue-500/40 hover:border-blue-500 hover:bg-blue-500/5 transition-all"
+                >
+                  <CreditCard className="w-6 h-6 text-blue-600 shrink-0" />
+                  <div className="flex-1 text-left">
+                    <p className="text-base font-bold">③ 綠界信用卡分 3 期</p>
+                    <p className="text-xs text-muted-foreground font-normal">線上即時刷卡，分 3 期付款</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-blue-600 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEcpayInstallmentPay(6)}
+                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-indigo-500/40 hover:border-indigo-500 hover:bg-indigo-500/5 transition-all"
+                >
+                  <CreditCard className="w-6 h-6 text-indigo-600 shrink-0" />
+                  <div className="flex-1 text-left">
+                    <p className="text-base font-bold">④ 綠界信用卡分 6 期</p>
+                    <p className="text-xs text-muted-foreground font-normal">線上即時刷卡，分 6 期付款</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-indigo-600 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goToLine}
+                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all"
+                >
+                  <Sparkles className="w-6 h-6 text-primary shrink-0" />
+                  <div className="flex-1 text-left">
+                    <p className="text-base font-bold">⑤ 其他支付方式</p>
+                    <p className="text-xs text-muted-foreground font-normal">微信、支付寶等請洽 LINE 客服</p>
+                  </div>
+                  <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

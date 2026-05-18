@@ -400,7 +400,25 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const isAiVideoPlan = plan === "ai-video";
+  const isAiVideoLegacyPlan = plan === "ai-video";
+  const isCrowdfundingPlan = !!plan && plan.startsWith("ai-video-");
+
+  let cfPlanRow: { code: string; title: string; description: string | null; price: number } | null = null;
+  if (isCrowdfundingPlan) {
+    const { db: dbCf } = await import("@workspace/db");
+    const { crowdfundingPlansTable } = await import("@workspace/db/schema");
+    const rows = await dbCf
+      .select()
+      .from(crowdfundingPlansTable)
+      .where(eq(crowdfundingPlansTable.code, plan!))
+      .limit(1);
+    cfPlanRow = rows[0] || null;
+    if (!cfPlanRow) {
+      res.status(400).json({ message: "找不到此募資方案" });
+      return;
+    }
+  }
+  const isAiVideoPlan = isAiVideoLegacyPlan || isCrowdfundingPlan;
 
   let basePrice: number;
   let stripeProductName: string;
@@ -422,7 +440,9 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     stripeProductDesc = "Full course (all lessons) + community + template library + 500 credits + 1-on-1 mentorship";
     planMetadata = "global-full";
   } else {
-    basePrice = isAiVideoPlan ? 5980 : isSeminarPlan ? 6888 : 7980;
+    basePrice = isCrowdfundingPlan
+      ? cfPlanRow!.price
+      : isAiVideoLegacyPlan ? 5980 : isSeminarPlan ? 6888 : 7980;
     const partnerCode = (req.body as any)?.partnerCode as string | undefined;
     appliedPartner = await validatePartnerCode(partnerCode, basePrice);
     const planLabel = isAiVideoPlan
@@ -430,13 +450,17 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       : isSeminarPlan
         ? "說明會限定優惠"
         : "直接購買";
-    stripeProductName = isAiVideoPlan
-      ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
-      : `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`;
-    stripeProductDesc = isAiVideoPlan
-      ? "10 堂完整 AI 影音實戰課程（直播+錄播）· 講師：黃宏瑞 · AI 大學限定優惠"
-      : `完整課程方案（${planLabel}）｜含 6 大素材包 + 終身學員社群`;
-    planMetadata = isAiVideoPlan ? "ai-video" : isSeminarPlan ? "seminar" : "direct";
+    stripeProductName = isCrowdfundingPlan
+      ? `AI 影音實戰 · ${cfPlanRow!.title}`
+      : isAiVideoLegacyPlan
+        ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
+        : `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`;
+    stripeProductDesc = isCrowdfundingPlan
+      ? (cfPlanRow!.description || "AI 影音實戰募資優惠")
+      : isAiVideoLegacyPlan
+        ? "10 堂完整 AI 影音實戰課程（直播+錄播）· 講師：黃宏瑞 · AI 大學限定優惠"
+        : `完整課程方案（${planLabel}）｜含 6 大素材包 + 終身學員社群`;
+    planMetadata = isCrowdfundingPlan ? cfPlanRow!.code : isAiVideoLegacyPlan ? "ai-video" : isSeminarPlan ? "seminar" : "direct";
   }
 
   const amount = appliedPartner?.finalPrice ?? basePrice;
@@ -462,9 +486,11 @@ router.post("/stripe/landing-checkout", async (req, res) => {
 
     const cancelUrl = isGlobal
       ? `${baseUrl}/global`
-      : isAiVideoPlan
-        ? `${baseUrl}/course/ai-video`
-        : `${baseUrl}/checkout`;
+      : isCrowdfundingPlan
+        ? `${baseUrl}/course/ai-video/checkout?plan=${encodeURIComponent(cfPlanRow!.code)}`
+        : isAiVideoLegacyPlan
+          ? `${baseUrl}/course/ai-video`
+          : `${baseUrl}/checkout`;
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: isGlobal

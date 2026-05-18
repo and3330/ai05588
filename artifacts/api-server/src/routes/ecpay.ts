@@ -231,12 +231,28 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       return;
     }
 
-    const planKey: "seminar" | "ai-video" = plan === "ai-video" ? "ai-video" : "seminar";
-    const productName =
-      planKey === "ai-video"
+    const isCfPlan = !!plan && plan.startsWith("ai-video-");
+    let cfRow: { code: string; title: string; price: number } | null = null;
+    if (isCfPlan) {
+      const { crowdfundingPlansTable } = await import("@workspace/db/schema");
+      const rows = await db
+        .select()
+        .from(crowdfundingPlansTable)
+        .where(eq(crowdfundingPlansTable.code, plan!))
+        .limit(1);
+      cfRow = rows[0] || null;
+      if (!cfRow) {
+        res.status(400).json({ message: "找不到此募資方案" });
+        return;
+      }
+    }
+    const planKey: "seminar" | "ai-video" = plan === "ai-video" || isCfPlan ? "ai-video" : "seminar";
+    const productName = isCfPlan
+      ? `AI 影音實戰 · ${cfRow!.title}`
+      : planKey === "ai-video"
         ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
         : "AI創業家｜用AI打造你的第一個賺錢系統";
-    const basePrice = planKey === "ai-video" ? 5980 : 6888;
+    const basePrice = isCfPlan ? cfRow!.price : planKey === "ai-video" ? 5980 : 6888;
 
     const appliedPartner = await validatePartnerCode(partnerCode, basePrice);
     const amount = appliedPartner?.finalPrice ?? basePrice;
