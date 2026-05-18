@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Play,
   Globe,
@@ -19,6 +19,9 @@ import {
   Clock,
   Flame,
   Check,
+  Info,
+  X,
+  ExternalLink,
 } from "lucide-react";
 import { Footer } from "../components/Footer";
 
@@ -36,6 +39,30 @@ const AWARDS = [
   "愛奇藝「與AI共生」短片大賽 三等獎",
   "台北生成藝術節 第三名",
 ];
+
+const PLAN_ORDER = ["ai-video-single", "ai-video-gift", "ai-video-double"];
+
+const PLAN_OVERRIDES: Record<
+  string,
+  { title: string; desc: string; badge?: string; vibecoding?: boolean }
+> = {
+  "ai-video-single": {
+    title: "單套課程",
+    desc: "AI 影音實戰課程 10 小時",
+    badge: "最熱門",
+  },
+  "ai-video-gift": {
+    title: "加碼套餐",
+    desc: "AI 影音實戰課程 10 小時 ＋ AI 影音素材包",
+    badge: "限量加贈",
+  },
+  "ai-video-double": {
+    title: "課程 ＋ AI 創業家 Vibecoding 課程",
+    desc: "AI 影音實戰課程 10 小時 ＋ AI 影音素材包 ＋ AI 創業家完整內容",
+    badge: "最超值",
+    vibecoding: true,
+  },
+};
 
 const CURRICULUM = [
   { num: "01", title: "從零到一！AI 影像體驗與工具介紹", desc: "建立基礎認知，認識業界最高效的 AI 影音工具組合" },
@@ -99,6 +126,7 @@ export default function AiVideoCourse() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [loadingData, setLoadingData] = useState(true);
+  const [showVibeModal, setShowVibeModal] = useState(false);
 
   useEffect(() => {
     if (typeof window.fbq === "function") {
@@ -158,35 +186,69 @@ export default function AiVideoCourse() {
       {/* Plans */}
       <div className="p-5 sm:p-6 space-y-2.5 border-b border-border">
         <p className="text-xs font-bold text-muted-foreground mb-1">選擇募資方案</p>
-        {plans.map((p) => {
-          const selected = p.code === selectedCode;
-          return (
-            <button
-              key={p.code}
-              type="button"
-              onClick={() => setSelectedCode(p.code)}
-              className={`w-full text-left rounded-xl border-2 p-3 transition-all ${
-                selected ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-bold text-sm leading-tight">{p.title}</span>
-                    {p.badge && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/10 text-red-500">
-                        {p.badge}
-                      </span>
-                    )}
+        {[...plans]
+          .sort((a, b) => {
+            const ai = PLAN_ORDER.indexOf(a.code);
+            const bi = PLAN_ORDER.indexOf(b.code);
+            return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+          })
+          .map((p) => {
+            const selected = p.code === selectedCode;
+            const ov = PLAN_OVERRIDES[p.code];
+            const title = ov?.title ?? p.title;
+            const desc = ov?.desc ?? p.description ?? "";
+            const badge = ov?.badge ?? p.badge;
+            return (
+              <button
+                key={p.code}
+                type="button"
+                onClick={() => setSelectedCode(p.code)}
+                className={`w-full text-left rounded-xl border-2 p-3 transition-all ${
+                  selected ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2 mb-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-bold text-sm leading-tight">{title}</span>
+                      {badge && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/10 text-red-500">
+                          {badge}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-base font-black text-primary">${p.price.toLocaleString()}</div>
                   </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <div className="text-base font-black text-primary">${p.price.toLocaleString()}</div>
-                </div>
-              </div>
-            </button>
-          );
-        })}
+                {desc && (
+                  <p className="text-[11px] text-muted-foreground leading-snug">{desc}</p>
+                )}
+                {ov?.vibecoding && (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowVibeModal(true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setShowVibeModal(true);
+                      }
+                    }}
+                    className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                  >
+                    <Info className="w-3 h-3" />
+                    什麼是 AI 創業家 Vibecoding 課程？
+                  </span>
+                )}
+              </button>
+            );
+          })}
       </div>
 
       {/* Price summary */}
@@ -506,6 +568,92 @@ export default function AiVideoCourse() {
         </button>
       </div>
       <div className="lg:hidden h-20" />
+
+      {/* Vibecoding info modal */}
+      <AnimatePresence>
+        {showVibeModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            onClick={() => setShowVibeModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-lg rounded-2xl bg-card border-2 border-primary/30 shadow-2xl shadow-primary/20 overflow-hidden"
+            >
+              <button
+                type="button"
+                onClick={() => setShowVibeModal(false)}
+                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-muted/60 hover:bg-muted flex items-center justify-center transition-colors z-10"
+                aria-label="關閉"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <div className="p-6 sm:p-8">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-3">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  加碼贈送
+                </div>
+                <h3 className="text-xl sm:text-2xl font-black mb-3">
+                  AI 創業家 Vibecoding 課程
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+                  用 AI 打造你的第一個賺錢系統。從產品發想、無代碼建站、自動化行銷到金流串接，完整教你如何把一個想法，用 AI 變成可以實際營運、產生收入的事業。
+                </p>
+                <ul className="space-y-2 mb-5">
+                  {[
+                    "從零到上線：用 AI 完整打造一個商業系統",
+                    "Vibecoding 工作流：自然語言 + AI 工具的開發模式",
+                    "無代碼建站、金流、客服、行銷一條龍",
+                    "AI 創業家完整課程內容，搭配影音實戰一次到位",
+                  ].map((t) => (
+                    <li key={t} className="flex gap-2 text-sm">
+                      <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <span>{t}</span>
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  href="/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"
+                >
+                  了解更多 AI 創業家課程
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+              <div className="p-4 sm:p-5 border-t border-border bg-muted/20 flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowVibeModal(false)}
+                  className="flex-1 px-4 py-2.5 rounded-xl font-bold text-sm border-2 border-border hover:border-primary/40 transition-all"
+                >
+                  關閉
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCode("ai-video-double");
+                    setShowVibeModal(false);
+                    goCheckout("ai-video-double");
+                  }}
+                  className="flex-1 px-4 py-2.5 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg inline-flex items-center justify-center gap-1.5"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  選擇此方案
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
