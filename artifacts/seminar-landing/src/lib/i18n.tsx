@@ -321,6 +321,7 @@ const translations = {
   payWechatDesc: { en: "Scan QR with WeChat · USD", zh: "用微信扫码完成付款 · 美元" },
   payAirwallex: { en: "Card / Alipay / WeChat (Airwallex)", zh: "卡 / 支付宝 / 微信（Airwallex）" },
   payAirwallexDesc: { en: "Alternative checkout · USD · all methods", zh: "备用结帐 · 美元 · 全部付款方式" },
+  payContactWhatsApp: { en: "Contact us on WhatsApp to pay", zh: "联系 WhatsApp 客服代付" },
   redirecting: { en: "Redirecting…", zh: "正在跳转…" },
   payButton: { en: "Pay & Get Access", zh: "立即付款并开通" },
   securedBy: { en: "Secured by Stripe & Airwallex · No charges until you confirm", zh: "由 Stripe 与 Airwallex 安全保护 · 你确认前不会扣款" },

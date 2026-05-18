@@ -6,7 +6,9 @@ import { useLang } from "../lib/i18n";
 import { LanguageToggle } from "../components/LanguageToggle";
 
 type PlanKey = "starter" | "full";
-type PayMethod = "stripe_card" | "stripe_alipay" | "stripe_wechat" | "airwallex";
+type PayMethod = "stripe_card" | "airwallex";
+
+const WHATSAPP_URL = "https://wa.me/85251648207?text=" + encodeURIComponent("您好，我想用支付寶 / 微信支付購買 AI 大學課程");
 
 function getApiBase() {
   return import.meta.env.VITE_API_BASE_URL || "/api";
@@ -39,9 +41,12 @@ export default function GlobalCheckout() {
 
   const methods: { id: PayMethod; icon: React.ComponentType<{ className?: string }>; label: string; desc: string }[] = [
     { id: "stripe_card",   icon: CreditCard, label: t("payCard"),      desc: t("payCardDesc") },
-    { id: "stripe_alipay", icon: Smartphone, label: t("payAlipay"),    desc: t("payAlipayDesc") },
-    { id: "stripe_wechat", icon: Smartphone, label: t("payWechat"),    desc: t("payWechatDesc") },
     { id: "airwallex",     icon: ShieldCheck,label: t("payAirwallex"), desc: t("payAirwallexDesc") },
+  ];
+
+  const contactMethods: { icon: React.ComponentType<{ className?: string }>; label: string; desc: string }[] = [
+    { icon: Smartphone, label: t("payAlipay"), desc: t("payAlipayDesc") },
+    { icon: Smartphone, label: t("payWechat"), desc: t("payWechatDesc") },
   ];
 
   async function handleSubmit(e: React.FormEvent) {
@@ -72,9 +77,7 @@ export default function GlobalCheckout() {
         plan: planCode,
       };
       if (!useAirwallex) {
-        body.preferredPaymentMethod =
-          method === "stripe_alipay" ? "alipay" :
-          method === "stripe_wechat" ? "wechat_pay" : "card";
+        body.preferredPaymentMethod = "card";
       }
 
       const res = await fetch(endpoint, {
@@ -217,6 +220,21 @@ export default function GlobalCheckout() {
                       <div className="text-xs text-muted-foreground mt-0.5">{m.desc}</div>
                     </div>
                   </button>
+                ))}
+                {contactMethods.map((m) => (
+                  <a
+                    key={m.label}
+                    href={WHATSAPP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-xl border-2 border-border hover:border-primary/40 p-3 text-left flex items-start gap-2.5 transition-all"
+                  >
+                    <m.icon className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm leading-tight">{m.label}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">{t("payContactWhatsApp")}</div>
+                    </div>
+                  </a>
                 ))}
               </div>
             </div>
