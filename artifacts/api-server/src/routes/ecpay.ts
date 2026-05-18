@@ -637,6 +637,26 @@ async function handleEcpayInstallmentSuccess(
     });
   }
 
+  // ----- Grant course access (TW purchases always get "full" tier) -----
+  try {
+    const [currentUser] = await db
+      .select({ courseTier: usersTable.courseTier })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    if (currentUser && currentUser.courseTier !== "full") {
+      await db
+        .update(usersTable)
+        .set({ courseTier: "full" })
+        .where(eq(usersTable.id, userId));
+      console.log(
+        `ECPay ${merchantTradeNo}: courseTier upgraded to "full" for userId=${userId}`,
+      );
+    }
+  } catch (err) {
+    console.error(`ECPay ${merchantTradeNo}: failed to upgrade courseTier`, err);
+  }
+
   // ----- Agreement -----
   if (contractVersion && !preOrderId) {
     try {
