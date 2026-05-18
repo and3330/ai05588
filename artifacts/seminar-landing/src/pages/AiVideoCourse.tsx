@@ -384,6 +384,20 @@ export default function AiVideoCourse() {
     </div>
   );
 
+  const vibePlan = plans.find((p) => PLAN_OVERRIDES[p.code]?.vibecoding);
+  const vibeFeatures =
+    vibePlan && vibePlan.features.length > 0
+      ? vibePlan.features
+      : [
+          "從零到上線：用 AI 完整打造一個商業系統",
+          "Vibecoding 工作流：自然語言 + AI 工具的開發模式",
+          "無代碼建站、金流、客服、行銷一條龍",
+          "AI 創業家完整課程內容，搭配影音實戰一次到位",
+        ];
+  const vibeDesc =
+    (vibePlan?.description && vibePlan.description.trim()) ||
+    "用 AI 打造你的第一個賺錢系統。從產品發想、無代碼建站、自動化行銷到金流串接，完整教你如何把一個想法，用 AI 變成可以實際營運、產生收入的事業。";
+
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30 relative">
       {/* Background gradient + blur for the whole hero+content area */}
@@ -644,15 +658,10 @@ export default function AiVideoCourse() {
                   AI 創業家 Vibecoding 課程
                 </h3>
                 <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-                  用 AI 打造你的第一個賺錢系統。從產品發想、無代碼建站、自動化行銷到金流串接，完整教你如何把一個想法，用 AI 變成可以實際營運、產生收入的事業。
+                  {vibeDesc}
                 </p>
                 <ul className="space-y-2 mb-5">
-                  {[
-                    "從零到上線：用 AI 完整打造一個商業系統",
-                    "Vibecoding 工作流：自然語言 + AI 工具的開發模式",
-                    "無代碼建站、金流、客服、行銷一條龍",
-                    "AI 創業家完整課程內容，搭配影音實戰一次到位",
-                  ].map((t) => (
+                  {vibeFeatures.map((t) => (
                     <li key={t} className="flex gap-2 text-sm">
                       <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                       <span>{t}</span>

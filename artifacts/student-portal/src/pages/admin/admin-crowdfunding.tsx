@@ -39,6 +39,7 @@ function toLocalInput(iso: string): string {
 }
 
 function CampaignEditor({ campaign, onSaved }: { campaign: Campaign; onSaved: () => void }) {
+  const hasPaidOrders = campaign.realCount > 0;
   const [title, setTitle] = React.useState(campaign.title);
   const [subtitle, setSubtitle] = React.useState(campaign.subtitle || "");
   const [targetCount, setTargetCount] = React.useState(campaign.targetCount);
@@ -101,6 +102,15 @@ function CampaignEditor({ campaign, onSaved }: { campaign: Campaign; onSaved: ()
           </div>
         </div>
       </div>
+
+      {hasPaidOrders && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 flex gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            此活動已有 <b>{campaign.realCount}</b> 筆已付款訂單。每筆訂單已保存當時的方案代碼、商品名稱與金額快照，所以你修改活動或方案資料不會影響歷史訂單；但若調整「起始人數」或「目標人數」，前台進度條會立刻反映。
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
