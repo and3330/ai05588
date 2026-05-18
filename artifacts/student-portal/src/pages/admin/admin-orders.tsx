@@ -29,6 +29,7 @@ interface Order {
   ecpayInvoiceDate?: string | null;
   ecpayInvoicedAt?: string | null;
   customerIdentifier?: string | null;
+  crowdfundingPlanCode?: string | null;
   userId: number;
   userName: string | null;
   userEmail: string | null;
@@ -1378,7 +1379,16 @@ export default function AdminOrders() {
                       )}
                     </td>
                     )}
-                    {col("product") && <td className="px-3 py-3 text-foreground">{order.productName}</td>}
+                    {col("product") && (
+                      <td className="px-3 py-3 text-foreground">
+                        <div>{order.productName}</div>
+                        {order.crowdfundingPlanCode && (
+                          <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                            {order.crowdfundingPlanCode}
+                          </div>
+                        )}
+                      </td>
+                    )}
                     <td className="px-3 py-3">
                       <div className="flex flex-col gap-0.5">
                         {(() => {

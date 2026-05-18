@@ -149,6 +149,7 @@ interface EcpayPendingOrder {
   name: string;
   phone: string;
   plan: "seminar" | "ai-video";
+  cfPlanCode?: string;
   productName: string;
   amount: number;
   installment: Installment;
@@ -318,6 +319,7 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       passwordHash,
       referralCode: finalReferralCode || undefined,
       partnerCode: appliedPartner?.code,
+      cfPlanCode: isCfPlan ? cfRow!.code : undefined,
       contractVersion,
       preOrderId: preOrderId || undefined,
       clientIp:
@@ -478,6 +480,7 @@ async function handleEcpayInstallmentSuccess(
     name: customerName,
     phone,
     plan,
+    cfPlanCode,
     productName,
     amount,
     installment,
@@ -613,6 +616,8 @@ async function handleEcpayInstallmentSuccess(
         paymentChannel: channelLabel,
         channelFeeRate: installment === 3 ? "2.65%" : "3.65%",
         channelFeeAmount: Math.round(amountInCents * (installment === 3 ? 0.0265 : 0.0365)),
+        crowdfundingPlanCode: cfPlanCode || null,
+        productName,
         updatedAt: new Date(),
       })
       .where(eq(purchasesTable.stripeCheckoutSessionId, merchantTradeNo));
@@ -628,6 +633,7 @@ async function handleEcpayInstallmentSuccess(
       paymentChannel: channelLabel,
       channelFeeRate: installment === 3 ? "2.65%" : "3.65%",
       channelFeeAmount: Math.round(amountInCents * (installment === 3 ? 0.0265 : 0.0365)),
+      crowdfundingPlanCode: cfPlanCode || null,
     });
   }
 

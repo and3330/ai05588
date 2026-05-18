@@ -312,6 +312,7 @@ router.post("/stripe/pre-order", async (req, res) => {
       await db.update(usersTable).set(phoneUpdate).where(eq(usersTable.id, userId));
     }
 
+    const isCfPlanPre = !!plan && plan.startsWith("ai-video-");
     const [purchase] = await db
       .insert(purchasesTable)
       .values({
@@ -321,6 +322,7 @@ router.post("/stripe/pre-order", async (req, res) => {
         currency: "twd",
         status: "pending",
         paymentGateway: "stripe",
+        crowdfundingPlanCode: isCfPlanPre ? plan : null,
       })
       .returning();
 
@@ -549,7 +551,12 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       if (existingUser) {
         const updated = await db
           .update(purchasesTable)
-          .set({ stripeCheckoutSessionId: session.id, updatedAt: new Date() })
+          .set({
+            stripeCheckoutSessionId: session.id,
+            productName: stripeProductName,
+            ...(isCrowdfundingPlan ? { crowdfundingPlanCode: cfPlanRow!.code } : {}),
+            updatedAt: new Date(),
+          })
           .where(and(eq(purchasesTable.id, preOrderId), eq(purchasesTable.userId, existingUser.id), eq(purchasesTable.status, "pending")))
           .returning({ id: purchasesTable.id });
 

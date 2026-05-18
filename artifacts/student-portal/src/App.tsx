@@ -11,6 +11,7 @@ import AdminLessons from "./pages/admin/admin-lessons";
 import AdminLessonNew from "./pages/admin/admin-lesson-new";
 import AdminLessonEdit from "./pages/admin/admin-lesson-edit";
 import AdminOrders from "./pages/admin/admin-orders";
+import AdminCrowdfunding from "./pages/admin/admin-crowdfunding";
 import AdminAssignments from "./pages/admin/admin-assignments";
 import AdminAiTools from "./pages/admin/admin-ai-tools";
 import AdminAllTools from "./pages/admin/admin-all-tools";
@@ -174,6 +175,9 @@ function Router() {
       </Route>
       <Route path="/admin/orders">
         <ProtectedRoute component={AdminOrders} />
+      </Route>
+      <Route path="/admin/crowdfunding">
+        <ProtectedRoute component={AdminCrowdfunding} />
       </Route>
       <Route path="/admin/assignments">
         <ProtectedRoute component={AdminAssignments} />

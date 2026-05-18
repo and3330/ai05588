@@ -235,9 +235,9 @@ export default function AiVideoCourse() {
           .map((p) => {
             const selected = p.code === selectedCode;
             const ov = PLAN_OVERRIDES[p.code];
-            const title = ov?.title ?? p.title;
-            const desc = ov?.desc ?? p.description ?? "";
-            const badge = ov?.badge ?? p.badge;
+            const title = p.title || ov?.title || "";
+            const desc = (p.description && p.description.trim()) || ov?.desc || "";
+            const badge = p.badge || ov?.badge;
             return (
               <button
                 key={p.code}
