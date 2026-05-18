@@ -283,14 +283,17 @@ export default function AiVideoCourse() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-primary/30">
-      {/* Hero / Top */}
-      <section className="relative pt-8 pb-10 sm:pt-12 sm:pb-14 bg-gradient-to-b from-primary/5 via-background to-background overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px] relative">
-          <div className="grid lg:grid-cols-[1fr_380px] gap-8 lg:gap-10 items-start">
-            {/* Left: Hero content + video */}
-            <div>
+    <div className="min-h-screen bg-background text-foreground selection:bg-primary/30 relative">
+      {/* Background gradient + blur for the whole hero+content area */}
+      <div className="absolute inset-x-0 top-0 h-[900px] bg-gradient-to-b from-primary/5 via-background to-background pointer-events-none" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
+
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px] relative">
+        <div className="grid lg:grid-cols-[1fr_380px] gap-8 lg:gap-10 items-start pt-8 sm:pt-12 pb-14">
+          {/* Left column: hero + all main content */}
+          <main className="min-w-0">
+            {/* Hero */}
+            <section className="pb-6 sm:pb-8">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -362,18 +365,8 @@ export default function AiVideoCourse() {
                   </div>
                 </div>
               </motion.div>
-            </div>
+            </section>
 
-            {/* Right: Sidebar (desktop sticky / mobile inline) */}
-            <aside className="lg:sticky lg:top-6">{sidebar}</aside>
-          </div>
-        </div>
-      </section>
-
-      {/* Main content + Sidebar continues sticky */}
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px]">
-        <div className="grid lg:grid-cols-[1fr_380px] gap-8 lg:gap-10 pt-2 pb-14">
-          <main className="min-w-0">
             {/* Highlights */}
             <section className="py-10">
               <div className="mb-6">
