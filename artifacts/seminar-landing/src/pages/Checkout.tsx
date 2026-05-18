@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, CheckCircle, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText, Globe, Clock } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
-import { SignaturePad } from "../components/SignaturePad";
 import { tracking } from "../lib/tracking";
 import { SocialProofToast } from "../components/SocialProofToast";
 
@@ -145,7 +144,6 @@ export default function Checkout() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
   const [agreedToContract, setAgreedToContract] = useState(false);
-  const [signatureData, setSignatureData] = useState<string | null>(null);
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
   const [preOrderCreated, setPreOrderCreated] = useState(false);
   const [airwallexAvailable, setAirwallexAvailable] = useState(false);
@@ -231,11 +229,6 @@ export default function Checkout() {
       return;
     }
 
-    if (!signatureData) {
-      setError("請在合約上簽名");
-      return;
-    }
-
     if (preOrderCreated) {
       setShowPaymentModal(true);
       return;
@@ -267,7 +260,6 @@ export default function Checkout() {
           referralCode: effectiveRefCode,
           partnerCode: partnerCodeForOrder,
           contractVersion: CONTRACT_VERSION,
-          signatureData,
         }),
       });
 
@@ -861,15 +853,13 @@ export default function Checkout() {
                   </label>
                 </div>
 
-                <SignaturePad onSignatureChange={setSignatureData} />
-
                 {error && (
                   <p className="text-red-500 text-sm text-center">{error}</p>
                 )}
 
                 <button
                   type="submit"
-                  disabled={loading || !agreedToContract || !signatureData}
+                  disabled={loading || !agreedToContract}
                   className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 text-lg"
                 >
                   {loading ? (

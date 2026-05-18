@@ -223,12 +223,7 @@ router.post("/stripe/pre-order", async (req, res) => {
     return;
   }
 
-  if (!signatureData) {
-    res.status(400).json({ message: "請在合約上簽名" });
-    return;
-  }
-
-  if (!/^data:image\/(png|jpeg|webp);base64,/.test(signatureData)) {
+  if (signatureData && !/^data:image\/(png|jpeg|webp);base64,/.test(signatureData)) {
     res.status(400).json({ message: "簽名格式無效" });
     return;
   }
