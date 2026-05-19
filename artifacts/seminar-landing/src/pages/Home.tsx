@@ -18,7 +18,6 @@ import {
 import { Navbar } from "../components/Navbar";
 import { TargetAudienceSection } from "../components/TargetAudienceSection";
 import { CareerPainPointsSection } from "../components/CareerPainPointsSection";
-import { NoPersonaSection } from "../components/NoPersonaSection";
 import { MarketTruthSection } from "../components/MarketTruthSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
 import { InstructorSection } from "../components/InstructorSection";
@@ -426,7 +425,6 @@ export default function Home() {
                 <div className="-mx-3 sm:-mx-6 lg:mx-0 [&_section]:!py-10 sm:[&_section]:!py-14 [&_section]:!min-h-0">
                   <TargetAudienceSection />
                   <CareerPainPointsSection />
-                  <NoPersonaSection />
                   <MarketTruthSection />
                   <CoursePreviewSection />
                   <InstructorSection />
