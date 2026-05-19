@@ -14,7 +14,6 @@ import { StudentOutcomesSection } from "../components/StudentOutcomesSection";
 import { CurriculumSection } from "../components/CurriculumSection";
 import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSection";
 import { PricingSection } from "../components/PricingSection";
-import { GuaranteeSection } from "../components/GuaranteeSection";
 import { BuyCtaSection } from "../components/BuyCtaSection";
 import { FAQSection } from "../components/FAQSection";
 import { LineCtaSection } from "../components/LineCtaSection";
@@ -64,7 +63,6 @@ export default function Buy() {
         <ExclusiveResourcesSection />
         <TestimonialsSection />
         <PricingSection mode="buy" />
-        <GuaranteeSection />
         <BuyCtaSection />
         <FAQSection mode="buy" />
         <LineCtaSection />

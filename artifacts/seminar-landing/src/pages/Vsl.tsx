@@ -9,7 +9,6 @@ import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSecti
 import { InstructorSection } from "../components/InstructorSection";
 import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
-import { GuaranteeSection } from "../components/GuaranteeSection";
 import { Footer } from "../components/Footer";
 import { tracking } from "../lib/tracking";
 
@@ -176,7 +175,6 @@ export default function Vsl() {
         <InstructorSection />
         <PortfolioSection />
         <TestimonialsSection />
-        <GuaranteeSection />
       </main>
 
       <div ref={checkoutRef} className="scroll-mt-4 border-t border-border bg-gradient-to-b from-muted/30 to-background">
