@@ -553,52 +553,116 @@ export default function AiVideoCourse() {
 
             {/* Instructor */}
             <section className="py-10">
-              <div className="mb-5">
-                <p className="text-sm font-bold text-primary mb-1">講師介紹</p>
-                <h2 className="text-2xl sm:text-3xl font-black">黃宏瑞 老師</h2>
+              <div className="mb-6 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-500/40 text-yellow-700 dark:text-yellow-300 text-xs font-black mb-3">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  講師介紹
+                </div>
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black leading-tight">
+                  <span className="bg-gradient-to-r from-yellow-500 via-orange-500 to-red-500 bg-clip-text text-transparent">
+                    萬中選一
+                  </span>
+                  <br className="sm:hidden" />
+                  <span className="sm:ml-2">亞洲區最強</span>
+                  <br />
+                  <span className="text-primary">AI 影音實戰教練</span>
+                </h2>
               </div>
-              <div className="rounded-3xl bg-gradient-to-br from-primary/5 via-card to-accent/5 border-2 border-primary/20 p-6 sm:p-8">
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-                  <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-full overflow-hidden shrink-0 shadow-xl ring-4 ring-primary/20">
-                    <img
-                      src="https://ictapro.b-cdn.net/2024_01%20(1).jpg"
-                      alt="黃宏瑞 老師"
-                      className="w-full h-full object-cover"
-                    />
+
+              <div className="relative rounded-3xl bg-gradient-to-br from-primary/10 via-card to-accent/10 border-2 border-primary/30 p-5 sm:p-8 shadow-2xl shadow-primary/10 overflow-hidden">
+                {/* Decorative glow */}
+                <div className="absolute -top-20 -right-20 w-60 h-60 rounded-full bg-gradient-to-br from-yellow-500/20 to-orange-500/10 blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-20 -left-20 w-60 h-60 rounded-full bg-gradient-to-br from-primary/20 to-accent/10 blur-3xl pointer-events-none" />
+
+                <div className="relative grid grid-cols-1 sm:grid-cols-[260px_1fr] lg:grid-cols-[300px_1fr] gap-6 sm:gap-8 items-start">
+                  {/* Portrait card — full image visible */}
+                  <div className="mx-auto sm:mx-0 w-full max-w-[300px]">
+                    <div className="relative rounded-2xl bg-gradient-to-br from-primary/20 via-accent/10 to-primary/10 border-2 border-primary/30 shadow-xl overflow-hidden aspect-[3/4]">
+                      <img
+                        src="https://ictapro.b-cdn.net/2024_01%20(1).jpg"
+                        alt="黃宏瑞 老師"
+                        className="absolute inset-0 w-full h-full object-contain"
+                      />
+                      {/* Floating award badge */}
+                      <div className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-yellow-500 text-white text-[11px] font-black shadow-lg">
+                        <Award className="w-3.5 h-3.5" />
+                        亞洲 TOP 10
+                      </div>
+                    </div>
+                    <div className="mt-3 text-center">
+                      <h3 className="text-2xl font-black">黃宏瑞</h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Hong-Rui Huang
+                      </p>
+                    </div>
                   </div>
+
+                  {/* Right side — credentials & achievements */}
                   <div className="flex-1 text-center sm:text-left">
-                    <h3 className="text-xl font-black mb-2">黃宏瑞</h3>
-                    <p className="text-sm text-muted-foreground mb-4">
-                      日本東京大學碩士 · 幻詠資訊 AI 內容負責人
-                      <br />
-                      AI 影音競賽獲獎常客 · 資深 AI 導入顧問
-                    </p>
-                    <div className="mb-4 rounded-2xl bg-gradient-to-r from-yellow-500/15 via-orange-500/15 to-yellow-500/15 border-2 border-yellow-500/40 p-4 text-left">
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow-500/20 text-yellow-700 dark:text-yellow-300 text-[11px] font-black mb-2">
+                    {/* Top honor card */}
+                    <div className="mb-5 rounded-2xl bg-gradient-to-br from-yellow-500/15 via-orange-500/15 to-red-500/10 border-2 border-yellow-500/50 p-5 shadow-lg shadow-yellow-500/10 text-left">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-yellow-500 to-orange-500 text-white text-[11px] font-black mb-3 shadow-md">
                         <Award className="w-3.5 h-3.5" />
                         最高榮譽
                       </div>
-                      <p className="text-sm sm:text-base font-black leading-snug">
+                      <p className="text-base sm:text-lg font-black leading-snug mb-1">
                         愛奇藝萬人 AI 影音生成大賽
-                        <br className="sm:hidden" />
-                        <span className="text-primary">　評選為亞洲區前十強商用影音教練</span>
                       </p>
-                      <p className="text-xs text-muted-foreground mt-1.5">
-                        全亞洲萬人參賽，受邀擔任商用影音教練席位
+                      <p className="text-lg sm:text-xl font-black leading-snug bg-gradient-to-r from-yellow-600 via-orange-600 to-red-600 bg-clip-text text-transparent">
+                        評選為亞洲區前十強商用影音教練
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
+                        全亞洲萬名參賽者中脫穎而出，受邀擔任商用影音教練席位
                       </p>
                     </div>
-                    <p className="text-sm font-bold flex items-center justify-center sm:justify-start gap-2 mb-2">
-                      <Award className="w-4 h-4 text-yellow-500" />
-                      其他獲獎紀錄
-                    </p>
-                    <ul className="space-y-1.5">
-                      {AWARDS.map((a) => (
-                        <li key={a} className="flex items-start gap-2 text-sm">
-                          <CheckCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                          <span>{a}</span>
-                        </li>
-                      ))}
-                    </ul>
+
+                    {/* Stats / quick credentials */}
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-5">
+                      <div className="rounded-xl bg-card border-2 border-primary/20 p-3 text-center">
+                        <div className="text-xl sm:text-2xl font-black text-primary leading-none">TOP 10</div>
+                        <div className="text-[10px] sm:text-xs text-muted-foreground mt-1 font-bold">亞洲區排名</div>
+                      </div>
+                      <div className="rounded-xl bg-card border-2 border-primary/20 p-3 text-center">
+                        <div className="text-xl sm:text-2xl font-black text-primary leading-none">4+</div>
+                        <div className="text-[10px] sm:text-xs text-muted-foreground mt-1 font-bold">AI 影音大獎</div>
+                      </div>
+                      <div className="rounded-xl bg-card border-2 border-primary/20 p-3 text-center">
+                        <div className="text-xl sm:text-2xl font-black text-primary leading-none">東大</div>
+                        <div className="text-[10px] sm:text-xs text-muted-foreground mt-1 font-bold">日本碩士</div>
+                      </div>
+                    </div>
+
+                    {/* Credentials tags */}
+                    <div className="flex flex-wrap gap-2 mb-5 justify-center sm:justify-start">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/30 text-xs font-bold text-primary">
+                        <CheckCircle className="w-3 h-3" />
+                        日本東京大學碩士
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/30 text-xs font-bold text-primary">
+                        <CheckCircle className="w-3 h-3" />
+                        幻詠資訊 AI 內容負責人
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/30 text-xs font-bold text-primary">
+                        <CheckCircle className="w-3 h-3" />
+                        資深 AI 導入顧問
+                      </span>
+                    </div>
+
+                    {/* Other awards */}
+                    <div className="rounded-xl bg-muted/40 border border-border p-4 text-left">
+                      <p className="text-sm font-black flex items-center gap-2 mb-3">
+                        <Award className="w-4 h-4 text-yellow-500" />
+                        其他獲獎紀錄
+                      </p>
+                      <ul className="space-y-2">
+                        {AWARDS.map((a) => (
+                          <li key={a} className="flex items-start gap-2 text-sm">
+                            <CheckCircle className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                            <span className="font-medium">{a}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
                 </div>
               </div>
