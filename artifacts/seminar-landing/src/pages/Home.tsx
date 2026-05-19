@@ -446,9 +446,9 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Right column: sticky sidebar (stays visible throughout the whole page) */}
+              {/* Right column: sticky sidebar with its own internal scroll so all info stays reachable */}
               <aside className="hidden lg:block">
-                <div className="sticky top-6">
+                <div className="sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto pr-1 [scrollbar-width:thin]">
                   <CourseSidebar selectedCode={selectedCode} onSelect={setSelectedCode} />
                 </div>
               </aside>
