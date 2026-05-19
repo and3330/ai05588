@@ -40,26 +40,26 @@ const AWARDS = [
   "台北生成藝術節 第三名",
 ];
 
-const PLAN_ORDER = ["ai-video-single", "ai-video-gift", "ai-video-double"];
+const PLAN_ORDER = ["ai-video-single", "ai-video-bundle", "ai-video-startup"];
 
 const PLAN_OVERRIDES: Record<
   string,
   { title: string; desc: string; badge?: string; vibecoding?: boolean }
 > = {
   "ai-video-single": {
-    title: "單套課程",
+    title: "單堂課程",
     desc: "AI 影音實戰課程 10 小時",
-    badge: "最熱門",
+    badge: "募資優惠價",
   },
-  "ai-video-gift": {
-    title: "加碼套餐",
-    desc: "AI 影音實戰課程 10 小時 ＋ AI 影音素材包",
+  "ai-video-bundle": {
+    title: "加碼優惠包",
+    desc: "AI 影音實戰課 ＋ 商用 SKILL 包下載（價值 NT$3,000）",
     badge: "限量加贈",
   },
-  "ai-video-double": {
-    title: "課程 ＋ AI 創業家 Vibecoding 課程",
-    desc: "AI 影音實戰課程 10 小時 ＋ AI 影音素材包 ＋ AI 創業家完整內容",
-    badge: "最超值",
+  "ai-video-startup": {
+    title: "AI 創業套餐",
+    desc: "AI 影音實戰 ＋ AI 創業家 Vibecoding 雙課程合購",
+    badge: "最划算",
     vibecoding: true,
   },
 };
@@ -692,9 +692,9 @@ export default function AiVideoCourse() {
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedCode("ai-video-double");
+                    setSelectedCode("ai-video-startup");
                     setShowVibeModal(false);
-                    goCheckout("ai-video-double");
+                    goCheckout("ai-video-startup");
                   }}
                   className="flex-1 px-4 py-2.5 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg inline-flex items-center justify-center gap-1.5"
                 >
