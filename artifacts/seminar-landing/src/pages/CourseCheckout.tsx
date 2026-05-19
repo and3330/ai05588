@@ -224,6 +224,16 @@ export default function CourseCheckout() {
         </div>
       </header>
 
+      <div className="max-w-5xl mx-auto px-4 pt-6 sm:pt-8">
+        <div className="rounded-2xl overflow-hidden border border-border shadow-lg">
+          <img
+            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8804_02_30.png"
+            alt="AI 影音實戰課程結帳橫幅"
+            className="w-full h-auto block"
+          />
+        </div>
+      </div>
+
       <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10 grid md:grid-cols-5 gap-6 md:gap-8">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
