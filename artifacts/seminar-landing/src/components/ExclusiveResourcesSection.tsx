@@ -64,35 +64,20 @@ export function ExclusiveResourcesSection() {
           <div className="w-24 h-1.5 bg-gradient-to-r from-accent to-primary mx-auto rounded-full mt-8" />
         </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-16">
-          {coreAdvantages.map((item, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ delay: i * 0.15, duration: 0.5 }}
-              className={`relative rounded-2xl border-2 p-8 text-center transition-all duration-300 hover:-translate-y-2 ${
-                item.color === "accent"
-                  ? "border-accent/30 hover:border-accent/60 bg-gradient-to-br from-accent/5 to-accent/10 hover:shadow-xl hover:shadow-accent/10"
-                  : "border-primary/30 hover:border-primary/60 bg-gradient-to-br from-primary/5 to-primary/10 hover:shadow-xl hover:shadow-primary/10"
-              }`}
-            >
-              <div className={`w-16 h-16 rounded-2xl mx-auto mb-6 flex items-center justify-center ${
-                item.color === "accent" ? "bg-accent/20" : "bg-primary/20"
-              }`}>
-                <item.icon className={`w-8 h-8 ${item.color === "accent" ? "text-accent" : "text-primary"}`} />
-              </div>
-              <div className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold mb-4 ${
-                item.color === "accent" ? "bg-accent/10 text-accent" : "bg-primary/10 text-primary"
-              }`}>
-                {item.highlight}
-              </div>
-              <h3 className="text-xl font-bold text-foreground mb-3">{item.title}</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
-            </motion.div>
-          ))}
-        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-50px" }}
+          transition={{ duration: 0.6 }}
+          className="max-w-4xl mx-auto mb-16"
+        >
+          <img
+            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8820%E6%97%A5%20%E4%B8%8A%E5%8D%8803_00_11.png"
+            alt="專屬會員平台與講師機會"
+            className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
+            loading="lazy"
+          />
+        </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
