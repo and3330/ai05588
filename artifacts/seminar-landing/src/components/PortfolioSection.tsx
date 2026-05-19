@@ -149,7 +149,9 @@ export function PortfolioSection() {
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 max-w-6xl mx-auto">
+        <div className="relative -mx-4 sm:-mx-6 lg:-mx-8">
+        <div className="overflow-x-auto snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8 [scrollbar-width:thin] pb-4 cursor-grab active:cursor-grabbing">
+        <div className="flex gap-5 px-4 sm:px-6 lg:px-8 w-max">
           {projects.map((project, i) => (
             <motion.div
               key={i}
@@ -157,7 +159,7 @@ export function PortfolioSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }}
               transition={{ delay: i * 0.05, duration: 0.4 }}
-              className={`group bg-card border border-border rounded-2xl overflow-hidden ${project.borderColor} hover:shadow-lg transition-all duration-300 hover:-translate-y-1`}
+              className={`group snap-start shrink-0 w-[260px] sm:w-[280px] md:w-[300px] bg-card border border-border rounded-2xl overflow-hidden ${project.borderColor} hover:shadow-lg transition-all duration-300 hover:-translate-y-1`}
             >
               <div className={`relative w-full aspect-[16/10] bg-gradient-to-br ${project.color} flex items-center justify-center overflow-hidden`}>
                 {project.image ? (
@@ -201,6 +203,9 @@ export function PortfolioSection() {
               </div>
             </motion.div>
           ))}
+        </div>
+        </div>
+          <p className="text-center text-xs text-muted-foreground mt-2">← 左右滑動查看更多作品 →</p>
         </div>
 
         <motion.div
