@@ -32,6 +32,15 @@ export default function GlobalCheckout() {
     if (np === "starter" || np === "full") setPlan(np);
   }, []);
 
+  useEffect(() => {
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "ViewContent", {
+        content_name: "Nocoding AI Global Checkout",
+        content_category: "global_checkout",
+      });
+    }
+  }, []);
+
   const PLAN_PRICES: Record<PlanKey, number> = { starter: 99, full: 200 };
   const planPrice = PLAN_PRICES[plan];
   const planLabel = plan === "starter" ? t("starter") : t("full");
@@ -66,6 +75,13 @@ export default function GlobalCheckout() {
     }
 
     setLoading(true);
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "InitiateCheckout", {
+        content_name: `Nocoding AI Global - ${planLabel}`,
+        currency: "USD",
+        value: planPrice,
+      });
+    }
     try {
       const apiBase = getApiBase();
       const planCode = plan === "starter" ? "global-starter" : "global-full";

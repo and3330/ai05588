@@ -440,31 +440,6 @@ export default function Home() {
       <Footer />
       <SocialProofToast action="報名說明會" />
 
-      {/* Mobile floating CTA */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-md border-t border-border shadow-2xl shadow-primary/10">
-        <div className="container mx-auto px-3 py-2.5 flex items-center gap-2">
-          <div className="flex-1 min-w-0">
-            <p className="text-[10px] text-muted-foreground leading-none">主課程優惠價</p>
-            <p className="text-base font-black text-primary leading-tight tabular-nums">
-              NT$ {selected.price > 0 ? selected.price.toLocaleString() : "免費"}
-              {selected.originalPrice && (
-                <span className="ml-1.5 text-[10px] text-muted-foreground line-through font-normal">
-                  {selected.originalPrice.toLocaleString()}
-                </span>
-              )}
-            </p>
-          </div>
-          <a
-            href={selected.href}
-            onClick={() => tracking.clickCheckout("home_mobile_floating")}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-black text-xs bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25"
-          >
-            <ShoppingCart className="w-4 h-4" />
-            立即查看
-            <ArrowRight className="w-4 h-4" />
-          </a>
-        </div>
-      </div>
     </div>
   );
 }

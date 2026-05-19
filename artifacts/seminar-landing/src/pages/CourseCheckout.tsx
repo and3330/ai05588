@@ -81,6 +81,15 @@ export default function CourseCheckout() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
 
   useEffect(() => {
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "ViewContent", {
+        content_name: "AI 影音實戰 結帳頁",
+        content_category: "ai_video_checkout",
+      });
+    }
+  }, []);
+
+  useEffect(() => {
     fetch("/api/crowdfunding/ai-video")
       .then((r) => r.json())
       .then((data) => {
@@ -165,6 +174,13 @@ export default function CourseCheckout() {
       setError(err);
       return;
     }
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "InitiateCheckout", {
+        content_name: selectedPlan?.title || "AI 影音實戰",
+        currency: "TWD",
+        value: finalPrice,
+      });
+    }
     setShowPaymentModal(true);
   }
 
@@ -175,6 +191,14 @@ export default function CourseCheckout() {
     setShowPaymentModal(false);
     setLoading(true);
     setError("");
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "AddPaymentInfo", {
+        content_name: selectedPlan.title,
+        currency: "TWD",
+        value: finalPrice,
+        payment_method: "stripe",
+      });
+    }
     try {
       const res = await fetch("/api/stripe/landing-checkout", {
         method: "POST",
@@ -207,6 +231,14 @@ export default function CourseCheckout() {
     setShowPaymentModal(false);
     setLoading(true);
     setError("");
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "AddPaymentInfo", {
+        content_name: selectedPlan.title,
+        currency: "TWD",
+        value: finalPrice,
+        payment_method: `ecpay_installment_${months}`,
+      });
+    }
     try {
       const res = await fetch("/api/ecpay/installment-checkout", {
         method: "POST",

@@ -813,6 +813,15 @@ export default function Global() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "ViewContent", {
+        content_name: "Nocoding AI Global Landing",
+        content_category: "global_landing",
+      });
+    }
+  }, []);
+
   function scrollToPricing() {
     pricingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
