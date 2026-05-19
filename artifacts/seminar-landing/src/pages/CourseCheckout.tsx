@@ -15,8 +15,12 @@ import {
   ShoppingCart,
   ArrowRight,
   Check,
+  CheckCircle,
+  Gift,
+  FileText,
+  ScrollText,
 } from "lucide-react";
-import { CONTRACT_VERSION } from "../components/PurchaseAgreement";
+import { CONTRACT_VERSION, PurchaseAgreementContent } from "../components/PurchaseAgreement";
 
 const LINE_URL = "https://lin.ee/xTi1XBz";
 
@@ -65,6 +69,13 @@ export default function CourseCheckout() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [agreedToContract, setAgreedToContract] = useState(false);
+  const [showContractModal, setShowContractModal] = useState(false);
+  const [hasPartnerCode, setHasPartnerCode] = useState(false);
+  const [partnerCodeInput, setPartnerCodeInput] = useState("");
+  const [partnerApplied, setPartnerApplied] = useState<{ code: string; discountAmount: number; finalPrice: number; partnerName: string | null } | null>(null);
+  const [partnerError, setPartnerError] = useState("");
+  const [partnerValidating, setPartnerValidating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -84,6 +95,8 @@ export default function CourseCheckout() {
   }, []);
 
   const selectedPlan = plans.find((p) => p.code === selectedCode) || plans[0];
+  const basePrice = selectedPlan?.price ?? 0;
+  const finalPrice = partnerApplied ? partnerApplied.finalPrice : basePrice;
 
   function validateForm(): string | null {
     if (!name.trim() || !email.trim() || !phone.trim() || !password) {
@@ -91,9 +104,58 @@ export default function CourseCheckout() {
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "請填寫有效的 Email";
     if (password.length < 6) return "密碼至少需要 6 個字元";
-    if (!agreed) return "請先勾選同意購課條款";
+    if (!agreed) return "請先勾選同意服務條款";
+    if (!agreedToContract) return "請先閱讀並同意購課合約書";
     return null;
   }
+
+  async function applyPartnerCode() {
+    const code = partnerCodeInput.trim().toUpperCase();
+    setPartnerError("");
+    if (!code) {
+      setPartnerError("請輸入合作碼");
+      return;
+    }
+    if (!basePrice) {
+      setPartnerError("請先選擇方案");
+      return;
+    }
+    setPartnerValidating(true);
+    try {
+      const res = await fetch(`/api/partner/validate/${encodeURIComponent(code)}?basePrice=${basePrice}`);
+      const data = await res.json();
+      if (!data.valid) {
+        setPartnerApplied(null);
+        setPartnerError(data.message || "此合作碼無效");
+        return;
+      }
+      setPartnerApplied({
+        code: data.code,
+        discountAmount: data.discountAmount,
+        finalPrice: data.finalPrice,
+        partnerName: data.partnerName ?? null,
+      });
+      setPartnerError("");
+    } catch {
+      setPartnerError("驗證失敗，請稍後再試");
+    } finally {
+      setPartnerValidating(false);
+    }
+  }
+
+  function clearPartnerCode() {
+    setPartnerApplied(null);
+    setPartnerCodeInput("");
+    setPartnerError("");
+  }
+
+  // Re-validate partner code when plan changes (price may have changed)
+  useEffect(() => {
+    if (partnerApplied) {
+      setPartnerApplied(null);
+      setPartnerError("方案已變更，請重新套用合作碼");
+    }
+  }, [selectedCode]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -124,6 +186,7 @@ export default function CourseCheckout() {
           password,
           plan: selectedPlan.code,
           contractVersion: CONTRACT_VERSION,
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
         }),
       });
       const data = await res.json();
@@ -156,6 +219,7 @@ export default function CourseCheckout() {
           plan: selectedPlan.code,
           installment: months,
           contractVersion: CONTRACT_VERSION,
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
         }),
       });
       const data = await res.json();
@@ -353,6 +417,75 @@ export default function CourseCheckout() {
               <p className="text-xs text-muted-foreground mt-1">付款後將寄送開課通知與課程觀看連結</p>
             </div>
 
+            {/* Partner / coupon code */}
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
+              <label className="flex items-start gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={hasPartnerCode}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setHasPartnerCode(checked);
+                    if (!checked) clearPartnerCode();
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer shrink-0"
+                />
+                <span className="flex-1">
+                  <span className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                    <Gift className="w-3.5 h-3.5 text-primary" />
+                    我有合作折扣碼
+                  </span>
+                  <span className="block text-xs text-muted-foreground font-normal mt-0.5">輸入合作夥伴提供的折扣碼，可享專屬折扣</span>
+                </span>
+              </label>
+
+              {hasPartnerCode && (
+                <div className="mt-3 space-y-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      placeholder="輸入折扣碼"
+                      value={partnerCodeInput}
+                      onChange={(e) => setPartnerCodeInput(e.target.value.toUpperCase())}
+                      disabled={!!partnerApplied}
+                      className="flex-1 min-w-0 px-3 py-2.5 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider disabled:bg-muted disabled:text-muted-foreground"
+                    />
+                    {partnerApplied ? (
+                      <button
+                        type="button"
+                        onClick={clearPartnerCode}
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                      >
+                        移除折扣碼
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={applyPartnerCode}
+                        disabled={partnerValidating || !partnerCodeInput.trim()}
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+                      >
+                        {partnerValidating ? (
+                          <><Loader2 className="w-4 h-4 animate-spin" /> 驗證中</>
+                        ) : (
+                          <><CheckCircle className="w-4 h-4" /> 套用折扣碼</>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                  {partnerError && <p className="text-xs text-red-500">{partnerError}</p>}
+                  {partnerApplied && (
+                    <p className="text-xs text-green-600 font-medium flex items-center gap-1">
+                      <CheckCircle className="w-3 h-3" />
+                      已套用折扣碼 {partnerApplied.code}，折抵 NT$ {partnerApplied.discountAmount.toLocaleString()}
+                      {partnerApplied.partnerName && <span className="text-muted-foreground font-normal">（{partnerApplied.partnerName}）</span>}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Terms agreement */}
             <label className="flex items-start gap-2 cursor-pointer select-none px-3 py-2.5 rounded-xl bg-muted/30">
               <input
                 type="checkbox"
@@ -363,9 +496,40 @@ export default function CourseCheckout() {
               <span className="text-xs text-muted-foreground">
                 我已閱讀並同意
                 <a href="/terms" target="_blank" className="text-primary underline mx-1">服務條款</a>與
-                <a href="/privacy" target="_blank" className="text-primary underline mx-1">隱私政策</a>，並了解本課程為線上直播，付款後恕不退費。
+                <a href="/privacy" target="_blank" className="text-primary underline mx-1">隱私政策</a>，並了解本課程為線上數位課程，購買後恕不退費。
               </span>
             </label>
+
+            {/* Course purchase contract */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowContractModal(true)}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-primary/30 text-primary hover:bg-primary/5 transition-colors text-sm font-medium"
+              >
+                <ScrollText className="w-4 h-4" />
+                查看購課合約書
+              </button>
+              <label className="flex items-start gap-2.5 cursor-pointer select-none px-3 py-2.5 rounded-xl bg-muted/30">
+                <input
+                  type="checkbox"
+                  checked={agreedToContract}
+                  onChange={(e) => setAgreedToContract(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer shrink-0 accent-primary"
+                />
+                <span className="text-xs text-muted-foreground leading-relaxed">
+                  我已閱讀並同意
+                  <button
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); setShowContractModal(true); }}
+                    className="text-primary underline underline-offset-2 hover:text-primary/80 mx-1"
+                  >
+                    購買課程合約書
+                  </button>
+                  （合約版本 {CONTRACT_VERSION}）
+                </span>
+              </label>
+            </div>
 
             {error && (
               <div className="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-sm text-red-600">{error}</div>
@@ -401,11 +565,24 @@ export default function CourseCheckout() {
               </div>
               <div className="flex items-baseline justify-between">
                 <span className="text-sm font-bold">募資優惠價</span>
-                <span className="text-3xl font-black text-primary">NT$ {selectedPlan?.price.toLocaleString()}</span>
+                <span className={`font-black text-primary ${partnerApplied ? "text-lg line-through opacity-60" : "text-3xl"}`}>NT$ {selectedPlan?.price.toLocaleString()}</span>
               </div>
+              {partnerApplied && (
+                <div className="flex items-baseline justify-between pt-1">
+                  <span className="text-sm font-bold text-green-600 flex items-center gap-1">
+                    <Gift className="w-3.5 h-3.5" /> 折扣後
+                  </span>
+                  <span className="text-3xl font-black text-green-600">NT$ {finalPrice.toLocaleString()}</span>
+                </div>
+              )}
               {selectedPlan && campaign.originalPrice > selectedPlan.price && (
                 <div className="inline-block mt-1 px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 text-xs font-bold">
                   省 NT$ {(campaign.originalPrice - selectedPlan.price).toLocaleString()} ・約 {Math.round((selectedPlan.price / campaign.originalPrice) * 10)} 折
+                </div>
+              )}
+              {partnerApplied && (
+                <div className="mt-1 text-xs text-green-600 font-medium">
+                  合作碼 {partnerApplied.code} 再折 NT$ {partnerApplied.discountAmount.toLocaleString()}
                 </div>
               )}
             </div>
@@ -422,7 +599,7 @@ export default function CourseCheckout() {
 
             <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between">
               <span className="font-bold">應付總額</span>
-              <span className="text-2xl font-black">NT$ {selectedPlan?.price.toLocaleString()}</span>
+              <span className="text-2xl font-black">NT$ {finalPrice.toLocaleString()}</span>
             </div>
           </div>
         </div>
@@ -516,6 +693,65 @@ export default function CourseCheckout() {
                     <p className="text-xs text-muted-foreground font-normal">微信、支付寶等請洽 LINE 客服</p>
                   </div>
                   <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Contract Modal */}
+      <AnimatePresence>
+        {showContractModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+            onClick={() => setShowContractModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
+              className="bg-card rounded-2xl border border-border shadow-2xl max-w-lg w-full relative max-h-[85vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-6 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-primary" />
+                  <h3 className="text-lg font-bold text-foreground">購課合約書</h3>
+                </div>
+                <button
+                  onClick={() => setShowContractModal(false)}
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto p-6 flex-1">
+                <PurchaseAgreementContent />
+              </div>
+
+              <div className="p-6 border-t border-border space-y-3">
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={agreedToContract}
+                    onChange={(e) => setAgreedToContract(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer accent-primary"
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    我已閱讀並同意上述購課合約書
+                  </span>
+                </label>
+                <button
+                  onClick={() => setShowContractModal(false)}
+                  className="w-full px-4 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-primary to-accent text-white hover:opacity-90 transition-opacity"
+                >
+                  確認
                 </button>
               </div>
             </motion.div>
