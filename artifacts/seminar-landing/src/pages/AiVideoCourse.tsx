@@ -609,9 +609,7 @@ export default function AiVideoCourse() {
                       </p>
                       <p className="text-lg sm:text-xl font-black leading-snug bg-gradient-to-r from-yellow-600 via-orange-600 to-red-600 bg-clip-text text-transparent">評選為亞洲區前十強商用影音選手
 </p>
-                      <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-                        全亞洲萬名參賽者中脫穎而出，受邀擔任商用影音教練席位
-                      </p>
+                      <p className="text-xs text-muted-foreground mt-2 leading-relaxed">全亞洲萬名參賽者中脫穎而出，被亞洲區眾多企業邀請擔任商用影音教練</p>
                     </div>
 
                     {/* Stats / quick credentials */}
