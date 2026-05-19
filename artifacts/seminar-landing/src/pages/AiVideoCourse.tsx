@@ -829,7 +829,15 @@ export default function AiVideoCourse() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+              {/* Category 1: 商戰廣告（MP4） */}
+              <div className="mb-4 flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-[11px] font-black">
+                  <Sparkles className="w-3 h-3" />
+                  商戰廣告 · 商用短片
+                </span>
+                <div className="flex-1 h-px bg-gradient-to-r from-primary/30 to-transparent" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 mb-8">
                 {[
                   {
                     src: "https://ictapro.b-cdn.net/demo%20.mp4",
@@ -868,6 +876,107 @@ export default function AiVideoCourse() {
                     </div>
                   </motion.div>
                 ))}
+              </div>
+
+              {/* Category 2: 長動畫 / 電影級作品（YouTube 橫式） */}
+              <div className="mb-4 flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-yellow-500/15 border border-yellow-500/40 text-yellow-700 dark:text-yellow-300 text-[11px] font-black">
+                  <Award className="w-3 h-3" />
+                  比賽得獎作品 · 長動畫電影
+                </span>
+                <div className="flex-1 h-px bg-gradient-to-r from-yellow-500/30 to-transparent" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 mb-8">
+                {[
+                  {
+                    id: "uY5PunTzxqg",
+                    title: "AI 長動畫作品 ①",
+                    desc: "完整劇情、角色一致、電影級分鏡的長篇 AI 動畫",
+                  },
+                  {
+                    id: "RDgZTObYW78",
+                    title: "AI 長動畫作品 ②",
+                    desc: "從腳本到成片全 AI 工作流產出的動畫電影",
+                  },
+                ].map((v) => (
+                  <motion.div
+                    key={v.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: "-50px" }}
+                    transition={{ duration: 0.5 }}
+                    className="rounded-2xl overflow-hidden border-2 border-yellow-500/30 bg-black shadow-xl shadow-yellow-500/10 hover:border-yellow-500/60 transition-colors"
+                  >
+                    <div className="relative aspect-video bg-black">
+                      <iframe
+                        src={`https://www.youtube.com/embed/${v.id}?rel=0`}
+                        title={v.title}
+                        loading="lazy"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                        className="absolute inset-0 w-full h-full"
+                      />
+                    </div>
+                    <div className="p-4 bg-card">
+                      <h3 className="text-sm font-black mb-1 flex items-center gap-1.5">
+                        <Award className="w-3.5 h-3.5 text-yellow-500" />
+                        {v.title}
+                      </h3>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{v.desc}</p>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+
+              {/* Category 3: 短影音 / Shorts（YouTube 直式 9:16） */}
+              <div className="mb-4 flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/15 border border-accent/40 text-accent text-[11px] font-black">
+                  <Play className="w-3 h-3" />
+                  AI 短影音 · Shorts 直式
+                </span>
+                <div className="flex-1 h-px bg-gradient-to-r from-accent/30 to-transparent" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-[280px_1fr] gap-4 sm:gap-6 items-start">
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-50px" }}
+                  transition={{ duration: 0.5 }}
+                  className="rounded-2xl overflow-hidden border-2 border-accent/30 bg-black shadow-xl shadow-accent/10 hover:border-accent/60 transition-colors mx-auto sm:mx-0 w-full max-w-[280px]"
+                >
+                  <div className="relative aspect-[9/16] bg-black">
+                    <iframe
+                      src="https://www.youtube.com/embed/7pVE42ylSLo?rel=0"
+                      title="AI 短影音作品"
+                      loading="lazy"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                      className="absolute inset-0 w-full h-full"
+                    />
+                  </div>
+                </motion.div>
+
+                <div className="rounded-2xl bg-gradient-to-br from-accent/10 via-card to-primary/10 border-2 border-accent/20 p-5 sm:p-6">
+                  <h3 className="text-base sm:text-lg font-black mb-2 flex items-center gap-2">
+                    <Play className="w-4 h-4 text-accent" />
+                    AI 直式短影音作品
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                    主打 IG Reels / TikTok / YouTube Shorts 等直式平台。學會這套工作流，你能用 AI 一天產出十則以上的高品質短影音，是電商、自媒體、品牌經營者的最強武器。
+                  </p>
+                  <ul className="space-y-2 text-sm">
+                    {[
+                      "9:16 直式構圖，平台演算法最愛",
+                      "節奏、字卡、音效全 AI 自動生成",
+                      "從腳本到成片只需 30 分鐘",
+                    ].map((t) => (
+                      <li key={t} className="flex items-start gap-2">
+                        <CheckCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                        <span className="font-medium">{t}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </section>
 
