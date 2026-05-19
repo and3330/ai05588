@@ -580,8 +580,8 @@ export default function AiVideoCourse() {
       {/* Background gradient + blur for the whole hero+content area */}
       <div className="absolute inset-x-0 top-0 h-[900px] bg-gradient-to-b from-primary/5 via-background to-background pointer-events-none" />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px] relative">
-        <div className="grid lg:grid-cols-[1fr_380px] gap-8 lg:gap-10 items-start pt-8 sm:pt-12 pb-14">
+      <div className="container mx-auto px-3 sm:px-6 lg:px-8 max-w-[1400px] relative">
+        <div className="grid lg:grid-cols-[1fr_380px] gap-6 lg:gap-10 items-start pt-5 sm:pt-12 pb-14">
           {/* Left column: hero + all main content */}
           <main className="min-w-0">
             {/* Hero */}
@@ -592,18 +592,18 @@ export default function AiVideoCourse() {
                 transition={{ duration: 0.6 }}
                 className="mb-6"
               >
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-4">
-                  <Play className="w-3.5 h-3.5" />
+                <div className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[11px] sm:text-xs font-bold mb-3 sm:mb-4">
+                  <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   AI 大學｜募資限定 · 10 堂完整課程
                 </div>
-                <h1 className="text-3xl md:text-5xl font-black mb-3 leading-tight">
+                <h1 className="text-[26px] leading-[1.15] sm:text-3xl md:text-5xl font-black mb-3 sm:leading-tight">
                   AI 影音實戰：
                   <br className="md:hidden" />
                   <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
                     從零打造高質感商業影片
                   </span>
                 </h1>
-                <p className="text-base sm:text-lg text-muted-foreground">
+                <p className="text-sm sm:text-lg text-muted-foreground leading-relaxed">
                   AI 產圖已經不夠看，如何讓人物「聽話」動起來，甚至保持長相一致？業界最高效的商用 AI 影音工作流，一次學會。
                 </p>
               </motion.div>
@@ -640,29 +640,85 @@ export default function AiVideoCourse() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: 0.25 }}
-                className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3"
+                className="mt-4 sm:mt-5 grid grid-cols-2 gap-2 sm:gap-3"
               >
-                <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-card border-2 border-primary/30">
-                  <BookOpen className="w-5 h-5 text-primary shrink-0" />
-                  <div>
-                    <p className="text-xs text-muted-foreground">課程形式</p>
-                    <p className="text-sm font-bold">10 堂完整課程</p>
+                <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-card border-2 border-primary/30">
+                  <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] sm:text-xs text-muted-foreground">課程形式</p>
+                    <p className="text-xs sm:text-sm font-bold truncate">10 堂完整課程</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-card border-2 border-accent/30">
-                  <Globe className="w-5 h-5 text-accent shrink-0" />
-                  <div>
-                    <p className="text-xs text-muted-foreground">上課方式</p>
-                    <p className="text-sm font-bold">線上直播 + 錄播</p>
+                <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-card border-2 border-accent/30">
+                  <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-accent shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] sm:text-xs text-muted-foreground">上課方式</p>
+                    <p className="text-xs sm:text-sm font-bold truncate">線上直播 + 錄播</p>
                   </div>
                 </div>
+              </motion.div>
+
+              {/* Mobile-only compact pricing & countdown card */}
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.3 }}
+                className="lg:hidden mt-4 rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-4 shadow-xl shadow-primary/10"
+              >
+                <div className="flex items-end justify-between gap-3 mb-3">
+                  <div>
+                    <p className="text-[10px] font-bold text-muted-foreground">募資優惠價</p>
+                    <div className="flex items-baseline gap-1.5 mt-0.5">
+                      <span className="text-2xl font-black text-primary leading-none">
+                        NT$ {selectedPlan ? selectedPlan.price.toLocaleString() : "—"}
+                      </span>
+                      {effectiveOriginal > 0 && selectedPlan && (
+                        <span className="text-xs line-through text-muted-foreground">
+                          {effectiveOriginal.toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {savings > 0 && (
+                    <span className="px-2 py-1 rounded-md bg-red-500/15 text-red-500 text-[11px] font-black whitespace-nowrap">
+                      省 NT$ {savings.toLocaleString()}
+                    </span>
+                  )}
+                </div>
+                {campaign && !countdown.ended && (
+                  <div className="grid grid-cols-4 gap-1.5 mb-3">
+                    {[
+                      { v: countdown.d, l: "天" },
+                      { v: countdown.h, l: "時" },
+                      { v: countdown.m, l: "分" },
+                      { v: countdown.s, l: "秒" },
+                    ].map((u, i) => (
+                      <div key={i} className="rounded-lg bg-background/60 backdrop-blur py-1.5 text-center">
+                        <div className="text-base font-black text-primary tabular-nums leading-none">
+                          {String(u.v).padStart(2, "0")}
+                        </div>
+                        <div className="text-[9px] text-muted-foreground mt-0.5">{u.l}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  disabled={loadingData || !selectedPlan}
+                  onClick={() => goCheckout()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 disabled:opacity-50"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  立即查看方案 / 結帳
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </motion.div>
             </section>
 
             {/* Highlights — 4 大殺手級價值主張 */}
-            <section className="py-10">
-              <div className="mb-7 text-center sm:text-left">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-orange-500/15 via-red-500/15 to-orange-500/15 border border-orange-500/40 text-orange-700 dark:text-orange-300 text-xs font-black mb-3">
+            <section className="py-7 sm:py-10">
+              <div className="mb-5 sm:mb-7 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-orange-500/15 via-red-500/15 to-orange-500/15 border border-orange-500/40 text-orange-700 dark:text-orange-300 text-[11px] sm:text-xs font-black mb-3">
                   <Flame className="w-3.5 h-3.5" />
                   別人不會教你的 4 大殺手級技術
                 </div>
@@ -744,7 +800,7 @@ export default function AiVideoCourse() {
             </section>
 
             {/* Curriculum */}
-            <section className="py-10">
+            <section className="py-7 sm:py-10">
               <div className="mb-6">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-2">
                   <BookOpen className="w-3.5 h-3.5" /> 10 堂課完整大綱
@@ -765,7 +821,7 @@ export default function AiVideoCourse() {
             </section>
 
             {/* Instructor */}
-            <section className="py-10">
+            <section className="py-7 sm:py-10">
               <div className="mb-6 text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-500/40 text-yellow-700 dark:text-yellow-300 text-xs font-black mb-3">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -910,7 +966,7 @@ export default function AiVideoCourse() {
             </section>
 
             {/* Instructor portfolio */}
-            <section className="py-10">
+            <section className="py-7 sm:py-10">
               <div className="mb-6 text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-primary/15 to-accent/15 border border-primary/30 text-primary text-xs font-black mb-3">
                   <Play className="w-3.5 h-3.5" />
@@ -1089,7 +1145,7 @@ export default function AiVideoCourse() {
             </section>
 
             {/* Comparison table — 為什麼選擇我們 */}
-            <section className="py-10">
+            <section className="py-7 sm:py-10">
               <div className="mb-7 text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-primary/15 to-accent/15 border border-primary/30 text-primary text-xs font-black mb-3">
                   <CheckCircle className="w-3.5 h-3.5" />
@@ -1128,56 +1184,63 @@ export default function AiVideoCourse() {
                     </tr>
                   </thead>
                   <tbody>
-                    {[
-                      {
-                        label: "教學內容深度",
-                        a: { text: "片段、零散、不成系統", bad: true },
-                        b: { text: "基礎工具操作為主", neutral: true },
-                        c: { text: "10 堂完整商用實戰系統", good: true },
-                      },
-                      {
-                        label: "人物一致性技術",
-                        a: { text: "無法解決", bad: true },
-                        b: { text: "鮮少有人教", bad: true },
-                        c: { text: "獨家深度綁定黑科技", good: true },
-                      },
-                      {
-                        label: "講師等級",
-                        a: { text: "資訊來源不明", bad: true },
-                        b: { text: "多為入門 KOL", neutral: true },
-                        c: { text: "亞洲 TOP 10 + 東大碩士", good: true },
-                      },
-                      {
-                        label: "商業變現指導",
-                        a: { text: "完全沒有", bad: true },
-                        b: { text: "教做不教賣", neutral: true },
-                        c: { text: "報價、交付、接案完整 SOP", good: true },
-                      },
-                      {
-                        label: "即時答疑",
-                        a: { text: "靠自己 Google", bad: true },
-                        b: { text: "錄播無互動", bad: true },
-                        c: { text: "直播 + 專屬陪跑社群", good: true },
-                      },
-                      {
-                        label: "工具更新",
-                        a: { text: "資訊嚴重落後", bad: true },
-                        b: { text: "錄完就過時", bad: true },
-                        c: { text: "直播課同步最新工具", good: true },
-                      },
-                      {
-                        label: "學會時間",
-                        a: { text: "6-12 個月（多數放棄）", bad: true },
-                        b: { text: "2-3 個月（卡關常見）", neutral: true },
-                        c: { text: "10 堂課 · 邊上邊變現", good: true },
-                      },
-                      {
-                        label: "綜合成本",
-                        a: { text: "時間成本 > $50,000", bad: true },
-                        b: { text: "課程 + 試錯 > $30,000", neutral: true },
-                        c: { text: "募資價一次解決所有問題", good: true },
-                      },
-                    ].map((row, i) => (
+                    {(
+                      [
+                        {
+                          label: "教學內容深度",
+                          a: { text: "片段、零散、不成系統", kind: "bad" },
+                          b: { text: "基礎工具操作為主", kind: "neutral" },
+                          c: { text: "10 堂完整商用實戰系統", kind: "good" },
+                        },
+                        {
+                          label: "人物一致性技術",
+                          a: { text: "無法解決", kind: "bad" },
+                          b: { text: "鮮少有人教", kind: "bad" },
+                          c: { text: "獨家深度綁定黑科技", kind: "good" },
+                        },
+                        {
+                          label: "講師等級",
+                          a: { text: "資訊來源不明", kind: "bad" },
+                          b: { text: "多為入門 KOL", kind: "neutral" },
+                          c: { text: "亞洲 TOP 10 + 東大碩士", kind: "good" },
+                        },
+                        {
+                          label: "商業變現指導",
+                          a: { text: "完全沒有", kind: "bad" },
+                          b: { text: "教做不教賣", kind: "neutral" },
+                          c: { text: "報價、交付、接案完整 SOP", kind: "good" },
+                        },
+                        {
+                          label: "即時答疑",
+                          a: { text: "靠自己 Google", kind: "bad" },
+                          b: { text: "錄播無互動", kind: "bad" },
+                          c: { text: "直播 + 專屬陪跑社群", kind: "good" },
+                        },
+                        {
+                          label: "工具更新",
+                          a: { text: "資訊嚴重落後", kind: "bad" },
+                          b: { text: "錄完就過時", kind: "bad" },
+                          c: { text: "直播課同步最新工具", kind: "good" },
+                        },
+                        {
+                          label: "學會時間",
+                          a: { text: "6-12 個月（多數放棄）", kind: "bad" },
+                          b: { text: "2-3 個月（卡關常見）", kind: "neutral" },
+                          c: { text: "10 堂課 · 邊上邊變現", kind: "good" },
+                        },
+                        {
+                          label: "綜合成本",
+                          a: { text: "時間成本 > $50,000", kind: "bad" },
+                          b: { text: "課程 + 試錯 > $30,000", kind: "neutral" },
+                          c: { text: "募資價一次解決所有問題", kind: "good" },
+                        },
+                      ] as {
+                        label: string;
+                        a: { text: string; kind: "good" | "bad" | "neutral" };
+                        b: { text: string; kind: "good" | "bad" | "neutral" };
+                        c: { text: string; kind: "good" | "bad" | "neutral" };
+                      }[]
+                    ).map((row, i) => (
                       <tr key={row.label} className={i % 2 === 0 ? "bg-card" : "bg-muted/20"}>
                         <td className="p-4 font-black text-sm border-t border-border">
                           {row.label}
@@ -1193,9 +1256,9 @@ export default function AiVideoCourse() {
                               }`}
                             >
                               <div className="flex flex-col items-center gap-1.5">
-                                {cell.good ? (
+                                {cell.kind === "good" ? (
                                   <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0" />
-                                ) : cell.bad ? (
+                                ) : cell.kind === "bad" ? (
                                   <X className="w-5 h-5 text-red-400 shrink-0" />
                                 ) : (
                                   <Info className="w-5 h-5 text-orange-400 shrink-0" />
@@ -1204,8 +1267,6 @@ export default function AiVideoCourse() {
                                   className={`text-xs leading-snug ${
                                     isHighlight
                                       ? "font-black text-foreground"
-                                      : cell.bad
-                                      ? "text-muted-foreground"
                                       : "text-muted-foreground"
                                   }`}
                                 >
@@ -1312,7 +1373,7 @@ export default function AiVideoCourse() {
             </section>
 
             {/* Testimonials — 學員真實見證 */}
-            <section className="py-10">
+            <section className="py-7 sm:py-10">
               <div className="mb-6 text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500/15 to-teal-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-black mb-3">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -1462,7 +1523,7 @@ export default function AiVideoCourse() {
             </section>
 
             {/* FAQ */}
-            <section className="py-10">
+            <section className="py-7 sm:py-10">
               <div className="mb-6 text-center sm:text-left">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-black mb-3">
                   <HelpCircle className="w-3.5 h-3.5" />
@@ -1514,7 +1575,10 @@ export default function AiVideoCourse() {
       </div>
       <Footer />
       {/* Mobile bottom buy bar */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur border-t border-border p-3 flex items-center gap-3">
+      <div
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur border-t border-border px-3 pt-3 flex items-center gap-3"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+      >
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between text-[11px] mb-1">
             <span className="font-bold inline-flex items-center gap-1 truncate">
@@ -1543,7 +1607,7 @@ export default function AiVideoCourse() {
           選擇方案
         </button>
       </div>
-      <div className="lg:hidden h-20" />
+      <div className="lg:hidden h-24" style={{ height: "calc(5rem + env(safe-area-inset-bottom))" }} />
       {/* Vibecoding info modal */}
       <AnimatePresence>
         {showVibeModal && (
