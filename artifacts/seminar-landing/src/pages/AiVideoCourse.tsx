@@ -525,28 +525,12 @@ export default function AiVideoCourse() {
                 <p className="text-sm text-muted-foreground mt-1">每堂課都對應一個可實際商用的場景</p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {CURRICULUM.map((c, i) => (
-                  <motion.div
-                    key={c.num}
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: "-50px" }}
-                    transition={{ duration: 0.4, delay: (i % 2) * 0.1 }}
-                    className="flex gap-3 p-4 rounded-xl bg-card border border-border hover:border-primary/40 transition-all"
-                  >
-                    <div className="shrink-0">
-                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white font-black text-sm">
-                        {c.num}
-                      </div>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[10px] font-bold text-primary mb-0.5">第 {parseInt(c.num, 10)} 堂</div>
-                      <h3 className="text-sm font-bold leading-snug mb-1">{c.title}</h3>
-                      <p className="text-xs text-muted-foreground leading-relaxed">{c.desc}</p>
-                    </div>
-                  </motion.div>
-                ))}
+              <div className="rounded-2xl overflow-hidden border border-border shadow-lg">
+                <img
+                  src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8803_53_01.png"
+                  alt="AI 影音實戰課程大綱"
+                  className="w-full h-auto block"
+                />
               </div>
             </section>
 
