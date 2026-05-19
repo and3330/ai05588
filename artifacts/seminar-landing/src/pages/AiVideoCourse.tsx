@@ -739,6 +739,25 @@ export default function AiVideoCourse() {
                       <p className="text-lg sm:text-xl font-black leading-snug bg-gradient-to-r from-yellow-600 via-orange-600 to-red-600 bg-clip-text text-transparent">評選為亞洲區前十強商用影音選手
 </p>
                       <p className="text-xs text-muted-foreground mt-2 leading-relaxed">全亞洲萬名參賽者中脫穎而出，被亞洲區眾多企業邀請擔任商用影音教練</p>
+
+                      {/* Award certificate proof */}
+                      <a
+                        href="https://ictapro.b-cdn.net/2025%20IQIYI.png"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-4 group block rounded-xl overflow-hidden border-2 border-yellow-500/40 bg-white shadow-md hover:shadow-xl hover:border-yellow-500/70 transition-all relative"
+                      >
+                        <img
+                          src="https://ictapro.b-cdn.net/2025%20IQIYI.png"
+                          alt="2025 愛奇藝 AI 影音生成大賽 得獎證明"
+                          className="w-full h-auto block group-hover:scale-[1.02] transition-transform duration-300"
+                          loading="lazy"
+                        />
+                        <div className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/70 backdrop-blur text-white text-[10px] font-bold">
+                          <ExternalLink className="w-3 h-3" />
+                          官方證明
+                        </div>
+                      </a>
                     </div>
 
                     {/* Stats / quick credentials */}
