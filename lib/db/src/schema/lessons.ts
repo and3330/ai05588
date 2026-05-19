@@ -1,23 +1,30 @@
-import { pgTable, text, serial, integer, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 
-export const lessonsTable = pgTable("lessons", {
-  id: serial("id").primaryKey(),
-  courseId: integer("course_id"),
-  slug: text("slug").notNull().unique(),
-  lessonNumber: integer("lesson_number").notNull(),
-  title: text("title").notNull(),
-  summary: text("summary").notNull(),
-  duration: text("duration").notNull(),
-  unlocked: boolean("unlocked").notNull().default(false),
-  requireAssignment: boolean("require_assignment").notNull().default(false),
-  tierRequired: text("tier_required", { enum: ["starter", "full"] }).notNull().default("full"),
-  aiToolId: text("ai_tool_id"),
-  releaseDate: timestamp("release_date"),
-  vimeoUrl: text("vimeo_url"),
-  googleSlidesUrl: text("google_slides_url"),
-  gammaUrl: text("gamma_url"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const lessonsTable = pgTable(
+  "lessons",
+  {
+    id: serial("id").primaryKey(),
+    courseId: integer("course_id"),
+    slug: text("slug").notNull(),
+    lessonNumber: integer("lesson_number").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    duration: text("duration").notNull(),
+    unlocked: boolean("unlocked").notNull().default(false),
+    requireAssignment: boolean("require_assignment").notNull().default(false),
+    tierRequired: text("tier_required", { enum: ["starter", "full"] }).notNull().default("full"),
+    aiToolId: text("ai_tool_id"),
+    releaseDate: timestamp("release_date"),
+    vimeoUrl: text("vimeo_url"),
+    googleSlidesUrl: text("google_slides_url"),
+    gammaUrl: text("gamma_url"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    courseSlugUniq: uniqueIndex("lessons_course_slug_uniq").on(table.courseId, table.slug),
+    courseLessonNumberUniq: uniqueIndex("lessons_course_lesson_number_uniq").on(table.courseId, table.lessonNumber),
+  }),
+);
 
 export const lessonContentsTable = pgTable("lesson_contents", {
   id: serial("id").primaryKey(),
