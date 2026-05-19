@@ -126,7 +126,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
 
   if (existing.length > 0) {
     userId = existing[0].id;
-    const isPreOrderUser = existing[0].credits === 0 && !!preOrderId;
+    const isPreOrderUser = existing[0].credits === 0 && (!!preOrderId || !existing[0].isActive);
     if (isPreOrderUser) {
       const PURCHASE_BONUS_CREDITS = purchaseBonusCredits;
       await db

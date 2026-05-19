@@ -564,6 +564,48 @@ router.post("/stripe/landing-checkout", async (req, res) => {
           console.warn(`Pre-order ${preOrderId} not found or not owned by user ${existingUser.id}`);
         }
       }
+    } else if (isGlobal) {
+      try {
+        const [existingUser] = await db
+          .select({ id: usersTable.id })
+          .from(usersTable)
+          .where(eq(usersTable.email, email))
+          .limit(1);
+
+        let pendingUserId: number;
+        if (existingUser) {
+          pendingUserId = existingUser.id;
+        } else {
+          const newReferralCode = await generateUniqueReferralCode();
+          const [newUser] = await db
+            .insert(usersTable)
+            .values({
+              name,
+              email,
+              passwordHash,
+              role: "student",
+              credits: 0,
+              referralCode: newReferralCode,
+              isActive: false,
+            })
+            .returning({ id: usersTable.id });
+          pendingUserId = newUser.id;
+        }
+
+        await db.insert(purchasesTable).values({
+          userId: pendingUserId,
+          stripeCheckoutSessionId: session.id,
+          productName: stripeProductName,
+          amount: amount * 100,
+          currency: "usd",
+          status: "pending",
+          paymentGateway: "stripe",
+          tier: isGlobalStarter ? "starter" : "full",
+          region: "global",
+        });
+      } catch (preErr) {
+        console.error("Stripe global pre-pending insert failed:", preErr);
+      }
     }
 
     pendingPasswordHashes.set(session.id, passwordHash);

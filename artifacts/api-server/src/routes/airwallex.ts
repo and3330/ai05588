@@ -380,6 +380,51 @@ router.post("/airwallex/landing-checkout-global", async (req, res) => {
     pendingPasswordHashes.set(`airwallex_${paymentIntent.id}`, passwordHash);
     setTimeout(() => pendingPasswordHashes.delete(`airwallex_${paymentIntent.id}`), 2 * 60 * 60 * 1000);
 
+    try {
+      const existingUser = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.email, email))
+        .limit(1);
+
+      let pendingUserId: number;
+      if (existingUser.length > 0) {
+        pendingUserId = existingUser[0].id;
+      } else {
+        const { generateUniqueReferralCode } = await import("./referral");
+        const newReferralCode = await generateUniqueReferralCode();
+        const [newUser] = await db
+          .insert(usersTable)
+          .values({
+            name,
+            email,
+            passwordHash,
+            role: "student",
+            credits: 0,
+            referralCode: newReferralCode,
+            isActive: false,
+          })
+          .returning({ id: usersTable.id });
+        pendingUserId = newUser.id;
+      }
+
+      await db.insert(purchasesTable).values({
+        userId: pendingUserId,
+        airwallexPaymentIntentId: paymentIntent.id,
+        productName: isStarter
+          ? "Nocoding AI University — Starter Plan"
+          : "Nocoding AI University — Full Plan",
+        amount: amount * 100,
+        currency: "usd",
+        status: "pending",
+        paymentGateway: "airwallex",
+        tier,
+        region: "global",
+      });
+    } catch (preErr) {
+      console.error("Airwallex global pre-pending insert failed:", preErr);
+    }
+
     const successUrl = `${baseUrl}/checkout/success?airwallex=1`;
     const failUrl = `${baseUrl}/global/checkout?plan=${tier}`;
     const redirectUrl = buildHostedCheckoutUrl({

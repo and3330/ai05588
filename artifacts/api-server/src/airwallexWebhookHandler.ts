@@ -141,7 +141,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
 
   if (existing.length > 0) {
     userId = existing[0].id;
-    const isPreOrderUser = existing[0].credits === 0 && !!preOrderId;
+    const isPreOrderUser = existing[0].credits === 0 && (!!preOrderId || !existing[0].isActive);
 
     if (isPreOrderUser) {
       const PURCHASE_BONUS_CREDITS = purchaseBonusCredits;
@@ -289,13 +289,11 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
     return;
   }
 
-  const existingPurchase = preOrderId
-    ? await db
-        .select()
-        .from(purchasesTable)
-        .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id))
-        .limit(1)
-    : [];
+  const existingPurchase = await db
+    .select()
+    .from(purchasesTable)
+    .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id))
+    .limit(1);
 
   const awAmount = Math.round(intent.amount * 100);
   const awFeeAmount = Math.round(10 * 100 + awAmount * 0.036);
