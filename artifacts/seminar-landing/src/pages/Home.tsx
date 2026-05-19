@@ -30,7 +30,7 @@ import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSecti
 import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
 import { LineCtaSection } from "../components/LineCtaSection";
-import { MobilePurchaseCta } from "../components/MobilePurchaseCta";
+import { MobilePurchaseCta, MOBILE_PURCHASE_BOTTOM_ID } from "../components/MobilePurchaseCta";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { tracking } from "../lib/tracking";
@@ -387,14 +387,7 @@ export default function Home() {
                 <div className="-mx-3 sm:-mx-6 lg:mx-0 [&_section]:!py-10 sm:[&_section]:!py-14 [&_section]:!min-h-0">
                   <TargetAudienceSection />
                   <CareerPainPointsSection />
-                  <MobilePurchaseCta
-                    source="home_mobile_mid_painpoints"
-                    heading="看完痛點覺得有共鳴？直接購買也行"
-                    price={PLANS[0].price}
-                    originalPrice={PLANS[0].originalPrice}
-                    badge={PLANS[0].badge}
-                    href={PLANS[0].href}
-                  />
+                  <MobilePurchaseCta source="home_mobile_mid_painpoints" />
                   <MarketTruthSection />
                   <CoursePreviewSection />
                   <InstructorSection />
@@ -402,21 +395,17 @@ export default function Home() {
                   <PortfolioSection />
                   <StudentOutcomesSection />
                   <CurriculumSection />
-                  <MobilePurchaseCta
-                    source="home_mobile_mid_curriculum"
-                    heading="課綱看完心動了？直接購買也行"
-                    price={PLANS[0].price}
-                    originalPrice={PLANS[0].originalPrice}
-                    badge={PLANS[0].badge}
-                    href={PLANS[0].href}
-                  />
+                  <MobilePurchaseCta source="home_mobile_mid_curriculum" />
                   <ExclusiveResourcesSection />
                   <TestimonialsSection />
                   <RegisterSection />
                   <FAQSection />
                   <LineCtaSection />
                   <MobilePurchaseCta
+                    id={MOBILE_PURCHASE_BOTTOM_ID}
                     source="home_mobile_bottom"
+                    isFinal
+                    heading="不想聽免費講座？那就直接購買吧"
                     price={PLANS[0].price}
                     originalPrice={PLANS[0].originalPrice}
                     badge={PLANS[0].badge}
