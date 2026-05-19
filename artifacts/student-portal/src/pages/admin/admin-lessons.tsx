@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { motion } from "framer-motion";
 import {
   Plus,
@@ -38,7 +38,8 @@ interface Course {
 export default function AdminLessons() {
   const { data: lessons, isLoading } = useGetAdminLessons();
   const queryClient = useQueryClient();
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const search = useSearch();
   const [deletingId, setDeletingId] = React.useState<number | null>(null);
   const [reorderMode, setReorderMode] = React.useState(false);
   const [orderedLessons, setOrderedLessons] = React.useState<any[]>([]);
@@ -48,11 +49,10 @@ export default function AdminLessons() {
   const [courses, setCourses] = React.useState<Course[]>([]);
 
   const selectedCourseId = React.useMemo(() => {
-    const qs = location.includes("?") ? location.split("?")[1] : "";
-    const params = new URLSearchParams(qs);
+    const params = new URLSearchParams(search);
     const v = params.get("courseId");
     return v ? parseInt(v, 10) : null;
-  }, [location]);
+  }, [search]);
 
   React.useEffect(() => {
     fetch("/api/admin/courses", { credentials: "include" })
