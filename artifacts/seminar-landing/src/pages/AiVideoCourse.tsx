@@ -131,15 +131,17 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
     ),
   },
   {
-    q: "如何登入 / 註冊會員？",
+    q: "如何登入學員後台？",
     a: (
       <div className="space-y-2">
-        <p>請至 <span className="font-bold">Nocoding AI 大學</span> 官網右上角點擊「登入」：</p>
+        <p>
+          完成購買後，系統會<span className="font-bold text-primary">自動以您結帳時填寫的 Email 開通學員後台資格</span>，不需要另外註冊。
+        </p>
         <ul className="list-disc list-inside space-y-1 text-sm">
-          <li><span className="font-bold">註冊：</span>點擊「快速註冊」→ 依指示完成即可</li>
-          <li><span className="font-bold">登入：</span>輸入信箱與密碼，或使用第三方快速登入</li>
+          <li>請至網站右上角點擊「登入」</li>
+          <li>輸入購買時使用的 Email 即可登入學員後台，開始觀看課程</li>
         </ul>
-        <p className="text-sm text-muted-foreground">忘記密碼可從登入頁面下方的「忘記密碼」重設。</p>
+        <p className="text-sm text-muted-foreground">如登入遇到問題，可透過 LINE 客服協助。</p>
       </div>
     ),
   },
