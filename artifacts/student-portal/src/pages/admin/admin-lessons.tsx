@@ -14,6 +14,8 @@ import {
   GripVertical,
   Save,
   X,
+  ArrowLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   useGetAdminLessons,
@@ -22,20 +24,61 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 
+interface Course {
+  id: number;
+  slug: string;
+  title: string;
+  subtitle?: string | null;
+  coverImageUrl?: string | null;
+  isActive: boolean;
+  comingSoon: boolean;
+  sortOrder: number;
+}
+
 export default function AdminLessons() {
   const { data: lessons, isLoading } = useGetAdminLessons();
   const queryClient = useQueryClient();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const [deletingId, setDeletingId] = React.useState<number | null>(null);
   const [reorderMode, setReorderMode] = React.useState(false);
   const [orderedLessons, setOrderedLessons] = React.useState<any[]>([]);
   const [saving, setSaving] = React.useState(false);
   const [dragIdx, setDragIdx] = React.useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = React.useState<number | null>(null);
+  const [courses, setCourses] = React.useState<Course[]>([]);
+
+  const selectedCourseId = React.useMemo(() => {
+    const qs = location.includes("?") ? location.split("?")[1] : "";
+    const params = new URLSearchParams(qs);
+    const v = params.get("courseId");
+    return v ? parseInt(v, 10) : null;
+  }, [location]);
 
   React.useEffect(() => {
-    if (lessons) setOrderedLessons([...lessons]);
-  }, [lessons]);
+    fetch("/api/admin/courses", { credentials: "include" })
+      .then((r) => r.json())
+      .then((data) => setCourses(Array.isArray(data) ? data : []))
+      .catch(console.error);
+  }, []);
+
+  const courseLessons = React.useMemo(() => {
+    if (!lessons) return [];
+    if (selectedCourseId === null) return [];
+    return lessons.filter((l: any) => l.courseId === selectedCourseId);
+  }, [lessons, selectedCourseId]);
+
+  React.useEffect(() => {
+    setOrderedLessons([...courseLessons]);
+  }, [courseLessons.length, selectedCourseId]);
+
+  React.useEffect(() => {
+    setReorderMode(false);
+  }, [selectedCourseId]);
+
+  const selectedCourse = React.useMemo(
+    () => courses.find((c) => c.id === selectedCourseId) || null,
+    [courses, selectedCourseId],
+  );
 
   const deleteMutation = useDeleteAdminLesson({
     mutation: {
@@ -55,16 +98,12 @@ export default function AdminLessons() {
     deleteMutation.mutate({ id });
   };
 
-  const handleDragStart = (idx: number) => {
-    setDragIdx(idx);
-  };
-
+  const handleDragStart = (idx: number) => setDragIdx(idx);
   const handleDragOver = (e: React.DragEvent, idx: number) => {
     e.preventDefault();
     if (dragIdx === null || dragIdx === idx) return;
     setDragOverIdx(idx);
   };
-
   const handleDrop = (idx: number) => {
     if (dragIdx === null || dragIdx === idx) {
       setDragIdx(null);
@@ -78,7 +117,6 @@ export default function AdminLessons() {
     setDragIdx(null);
     setDragOverIdx(null);
   };
-
   const handleDragEnd = () => {
     setDragIdx(null);
     setDragOverIdx(null);
@@ -111,23 +149,127 @@ export default function AdminLessons() {
   };
 
   const handleCancelReorder = () => {
-    if (lessons) setOrderedLessons([...lessons]);
+    setOrderedLessons([...courseLessons]);
     setReorderMode(false);
   };
 
   const hasChanges = React.useMemo(() => {
-    if (!lessons) return false;
-    return orderedLessons.some((l, i) => l.id !== lessons[i]?.id);
-  }, [orderedLessons, lessons]);
+    return orderedLessons.some((l, i) => l.id !== courseLessons[i]?.id);
+  }, [orderedLessons, courseLessons]);
 
-  const displayLessons = reorderMode ? orderedLessons : (lessons || []);
+  const displayLessons = reorderMode ? orderedLessons : courseLessons;
 
+  // === 課程卡片列表（首頁） ===
+  if (selectedCourseId === null) {
+    const courseStats = courses.map((c) => {
+      const courseLessons = (lessons || []).filter((l: any) => l.courseId === c.id);
+      const released = courseLessons.filter((l: any) => l.unlocked).length;
+      return { course: c, total: courseLessons.length, released };
+    });
+    const orphanLessons = (lessons || []).filter((l: any) => !l.courseId);
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <h1 className="text-2xl font-display font-bold text-foreground flex items-center gap-2">
+            <BookOpen className="w-6 h-6 text-primary" />
+            課程管理
+          </h1>
+        </div>
+
+        {isLoading ? (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="w-8 h-8 text-primary animate-spin" />
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {courseStats.map(({ course, total, released }) => (
+                <button
+                  key={course.id}
+                  onClick={() => setLocation(`/admin/lessons?courseId=${course.id}`)}
+                  className="text-left bg-card rounded-2xl p-6 border border-border/50 shadow-sm hover:shadow-lg hover:border-primary/40 transition-all group"
+                >
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 group-hover:bg-primary/15 transition-colors">
+                        <BookOpen className="w-6 h-6" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-foreground truncate">{course.title}</h3>
+                        <p className="text-xs text-muted-foreground font-mono mt-0.5">{course.slug}</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all shrink-0 mt-3" />
+                  </div>
+                  {course.subtitle && (
+                    <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{course.subtitle}</p>
+                  )}
+                  <div className="flex items-center gap-4 text-sm">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-foreground tabular-nums">{total}</span>
+                      <span className="text-muted-foreground">堂課</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Unlock className="w-3.5 h-3.5 text-green-500" />
+                      <span className="text-green-600 tabular-nums font-medium">{released}</span>
+                      <span className="text-muted-foreground">已開放</span>
+                    </div>
+                    {course.comingSoon && (
+                      <span className="ml-auto inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-700">
+                        即將上線
+                      </span>
+                    )}
+                    {!course.isActive && (
+                      <span className="ml-auto inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600">
+                        已停用
+                      </span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {orphanLessons.length > 0 && (
+              <button
+                onClick={() => setLocation(`/admin/lessons?courseId=0`)}
+                className="w-full text-left bg-amber-50 border border-amber-200 rounded-2xl p-5 hover:bg-amber-100 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-amber-900">未分類課程</h3>
+                    <p className="text-sm text-amber-700 mt-0.5">
+                      有 {orphanLessons.length} 堂課尚未指派所屬課程系列，建議盡快歸類
+                    </p>
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-amber-600 shrink-0" />
+                </div>
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // === 課程詳細列表（點進去後） ===
   return (
     <div className="space-y-6">
+      <button
+        onClick={() => setLocation("/admin/lessons")}
+        className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors text-sm font-medium"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        返回課程列表
+      </button>
+
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-display font-bold text-foreground flex items-center gap-2">
           <BookOpen className="w-6 h-6 text-primary" />
-          課程管理
+          {selectedCourse?.title ?? (selectedCourseId === 0 ? "未分類課程" : `課程 #${selectedCourseId}`)}
+          <span className="text-sm font-normal text-muted-foreground">
+            （{courseLessons.length} 堂）
+          </span>
         </h1>
         <div className="flex items-center gap-2">
           {reorderMode ? (
@@ -151,7 +293,7 @@ export default function AdminLessons() {
             </>
           ) : (
             <>
-              {(lessons?.length ?? 0) > 1 && (
+              {courseLessons.length > 1 && (
                 <button
                   onClick={() => setReorderMode(true)}
                   className="inline-flex items-center gap-2 px-4 py-2.5 border border-primary/30 text-primary rounded-xl font-medium hover:bg-primary/5 transition-colors text-sm"
@@ -185,7 +327,7 @@ export default function AdminLessons() {
       ) : !displayLessons?.length ? (
         <div className="text-center py-20">
           <BookOpen className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground">目前還沒有課程，點擊「新建課程」開始建立。</p>
+          <p className="text-muted-foreground">這門課還沒有任何單元，點擊「新建課程」開始建立。</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -222,12 +364,8 @@ export default function AdminLessons() {
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-bold text-foreground truncate">
-                      {lesson.title}
-                    </h3>
-                    {lesson.vimeoUrl && (
-                      <Video className="w-4 h-4 text-blue-500 shrink-0" />
-                    )}
+                    <h3 className="font-bold text-foreground truncate">{lesson.title}</h3>
+                    {lesson.vimeoUrl && <Video className="w-4 h-4 text-blue-500 shrink-0" />}
                   </div>
                   <div className="flex items-center gap-3 text-sm text-muted-foreground flex-wrap">
                     <span className="truncate">{lesson.slug}</span>
