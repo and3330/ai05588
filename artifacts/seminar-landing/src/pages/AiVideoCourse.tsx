@@ -1175,7 +1175,7 @@ export default function AiVideoCourse() {
                         一般網路課程
                       </th>
                       <th className="p-4 text-center bg-gradient-to-br from-primary to-accent text-white relative w-[26%]">
-                        <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-yellow-400 text-black text-[10px] font-black shadow-md whitespace-nowrap">
+                        <div className="inline-block px-2 py-0.5 mb-1.5 rounded-full bg-yellow-400 text-black text-[10px] font-black shadow-md whitespace-nowrap">
                           ★ 最推薦
                         </div>
                         <div className="text-xs opacity-90 mb-1 font-bold">方案三</div>
