@@ -1576,7 +1576,94 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
       .from(usersTable)
       .orderBy(desc(usersTable.createdAt));
 
-    res.json(users);
+    // ---- Per-course enrollments + progress ----
+    const courses = await db
+      .select({ id: coursesTable.id, slug: coursesTable.slug, title: coursesTable.title })
+      .from(coursesTable)
+      .where(eq(coursesTable.isActive, true));
+    const courseById = new Map(courses.map((c) => [c.id, c]));
+
+    const lessons = await db
+      .select({ id: lessonsTable.id, courseId: lessonsTable.courseId })
+      .from(lessonsTable);
+    const lessonsByCourse = new Map<number, number[]>();
+    const lessonToCourse = new Map<number, number>();
+    for (const l of lessons) {
+      if (l.courseId == null) continue;
+      const arr = lessonsByCourse.get(l.courseId) ?? [];
+      arr.push(l.id);
+      lessonsByCourse.set(l.courseId, arr);
+      lessonToCourse.set(l.id, l.courseId);
+    }
+
+    const enrollments = await db
+      .select({
+        userId: courseEnrollmentsTable.userId,
+        courseId: courseEnrollmentsTable.courseId,
+        source: courseEnrollmentsTable.source,
+        createdAt: courseEnrollmentsTable.createdAt,
+      })
+      .from(courseEnrollmentsTable);
+    const enrollmentsByUser = new Map<number, Array<typeof enrollments[number]>>();
+    for (const e of enrollments) {
+      const arr = enrollmentsByUser.get(e.userId) ?? [];
+      arr.push(e);
+      enrollmentsByUser.set(e.userId, arr);
+    }
+
+    const progress = await db
+      .select({ userId: lessonProgressTable.userId, lessonId: lessonProgressTable.lessonId })
+      .from(lessonProgressTable);
+    // userId -> courseId -> completedCount
+    const completedByUserCourse = new Map<number, Map<number, number>>();
+    for (const p of progress) {
+      const cid = lessonToCourse.get(p.lessonId);
+      if (cid == null) continue;
+      const userMap = completedByUserCourse.get(p.userId) ?? new Map<number, number>();
+      userMap.set(cid, (userMap.get(cid) ?? 0) + 1);
+      completedByUserCourse.set(p.userId, userMap);
+    }
+
+    const adminUserIds = new Set(
+      users.filter((u) => u.role === "admin" || u.role === "sub_admin").map((u) => u.id),
+    );
+
+    const payload = users.map((u) => {
+      // Admins/sub-admins have implicit access to all active courses for display.
+      const isAdminLike = adminUserIds.has(u.id);
+      const userEnrollments = enrollmentsByUser.get(u.id) ?? [];
+      const userCompleted = completedByUserCourse.get(u.id) ?? new Map<number, number>();
+
+      const courseRows = isAdminLike
+        ? courses.map((c) => ({
+            courseId: c.id,
+            slug: c.slug,
+            title: c.title,
+            totalLessons: lessonsByCourse.get(c.id)?.length ?? 0,
+            completedLessons: userCompleted.get(c.id) ?? 0,
+            source: "admin_role",
+            enrolledAt: null as string | null,
+          }))
+        : userEnrollments
+            .map((e) => {
+              const c = courseById.get(e.courseId);
+              if (!c) return null;
+              return {
+                courseId: c.id,
+                slug: c.slug,
+                title: c.title,
+                totalLessons: lessonsByCourse.get(c.id)?.length ?? 0,
+                completedLessons: userCompleted.get(c.id) ?? 0,
+                source: e.source ?? null,
+                enrolledAt: e.createdAt ? new Date(e.createdAt).toISOString() : null,
+              };
+            })
+            .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      return { ...u, courses: courseRows };
+    });
+
+    res.json(payload);
   } catch (err) {
     console.error("Admin get users error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
