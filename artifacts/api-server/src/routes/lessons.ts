@@ -7,8 +7,10 @@ import {
   lessonProgressTable,
   assignmentsTable,
   usersTable,
+  coursesTable,
 } from "@workspace/db/schema";
 import { eq, asc, and } from "drizzle-orm";
+import { getUserEnrolledCourseSlugs } from "../lib/courseAccess";
 
 async function getUserCourseTier(userId: number): Promise<"none" | "starter" | "full"> {
   const [u] = await db.select({ courseTier: usersTable.courseTier, role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
@@ -73,9 +75,28 @@ router.get("/lessons", async (req, res) => {
   }
 
   try {
-    const lessons = await db
+    const courseSlugQuery = typeof req.query.courseSlug === "string" ? req.query.courseSlug : null;
+
+    // Determine the course filter, if any.
+    let courseFilterId: number | null = null;
+    let courseSlugForAccess: string | null = courseSlugQuery;
+    if (courseSlugQuery) {
+      const [c] = await db
+        .select({ id: coursesTable.id })
+        .from(coursesTable)
+        .where(eq(coursesTable.slug, courseSlugQuery))
+        .limit(1);
+      if (!c) {
+        res.status(404).json({ message: "找不到此課程" });
+        return;
+      }
+      courseFilterId = c.id;
+    }
+
+    const baseQuery = db
       .select({
         id: lessonsTable.id,
+        courseId: lessonsTable.courseId,
         slug: lessonsTable.slug,
         lessonNumber: lessonsTable.lessonNumber,
         title: lessonsTable.title,
@@ -90,12 +111,25 @@ router.get("/lessons", async (req, res) => {
         googleSlidesUrl: lessonsTable.googleSlidesUrl,
         gammaUrl: lessonsTable.gammaUrl,
       })
-      .from(lessonsTable)
-      .orderBy(asc(lessonsTable.lessonNumber));
+      .from(lessonsTable);
+
+    const lessons = courseFilterId
+      ? await baseQuery
+          .where(eq(lessonsTable.courseId, courseFilterId))
+          .orderBy(asc(lessonsTable.lessonNumber))
+      : await baseQuery.orderBy(asc(lessonsTable.lessonNumber));
 
     const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
     const userTier = await getUserCourseTier(req.session.userId);
+    const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
     const now = new Date();
+
+    // If filtering by course and user isn't enrolled, return empty (frontend
+    // shows "尚未購買此課程" via the /courses endpoint instead).
+    if (courseSlugForAccess && !enrolledSlugs.has(courseSlugForAccess)) {
+      res.json([]);
+      return;
+    }
 
     const enriched = lessons.map((lesson) => {
       const completed = completedSet.has(lesson.id);
@@ -131,28 +165,60 @@ router.get("/lessons/:slug", async (req, res) => {
   }
 
   try {
-    const allLessons = await db
+    const [target] = await db
       .select({
         id: lessonsTable.id,
+        courseId: lessonsTable.courseId,
         slug: lessonsTable.slug,
         lessonNumber: lessonsTable.lessonNumber,
-        unlocked: lessonsTable.unlocked,
         requireAssignment: lessonsTable.requireAssignment,
         tierRequired: lessonsTable.tierRequired,
         releaseDate: lessonsTable.releaseDate,
       })
       .from(lessonsTable)
-      .orderBy(asc(lessonsTable.lessonNumber));
+      .where(eq(lessonsTable.slug, req.params.slug))
+      .limit(1);
 
-    const lesson = allLessons.find((l) => l.slug === req.params.slug);
-
-    if (!lesson) {
+    if (!target) {
       res.status(404).json({ message: "找不到此課程" });
       return;
     }
 
+    // Course-scoped sibling lessons for ordering / unlock logic.
+    const siblings = target.courseId
+      ? await db
+          .select({
+            id: lessonsTable.id,
+            slug: lessonsTable.slug,
+            lessonNumber: lessonsTable.lessonNumber,
+            requireAssignment: lessonsTable.requireAssignment,
+            releaseDate: lessonsTable.releaseDate,
+          })
+          .from(lessonsTable)
+          .where(eq(lessonsTable.courseId, target.courseId))
+          .orderBy(asc(lessonsTable.lessonNumber))
+      : [target];
+
+    // Course enrollment gate.
+    if (target.courseId) {
+      const [course] = await db
+        .select({ slug: coursesTable.slug })
+        .from(coursesTable)
+        .where(eq(coursesTable.id, target.courseId))
+        .limit(1);
+      const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
+      if (course && !enrolledSlugs.has(course.slug)) {
+        res.status(403).json({
+          message: "您尚未購買此課程",
+          code: "NOT_ENROLLED",
+          courseSlug: course.slug,
+        });
+        return;
+      }
+    }
+
     const userTier = await getUserCourseTier(req.session.userId);
-    if (!lessonAccessibleForTier(lesson.tierRequired as "starter" | "full", userTier)) {
+    if (!lessonAccessibleForTier(target.tierRequired as "starter" | "full", userTier)) {
       res.status(403).json({
         message: "此課程需升級至完整版才能觀看 / Upgrade to Full to access this lesson",
         code: "TIER_LOCKED",
@@ -162,19 +228,19 @@ router.get("/lessons/:slug", async (req, res) => {
     }
 
     const now = new Date();
-    const released = !lesson.releaseDate || lesson.releaseDate <= now;
+    const released = !target.releaseDate || target.releaseDate <= now;
 
     if (!released) {
-      const dateStr = lesson.releaseDate!.toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "long", day: "numeric" });
+      const dateStr = target.releaseDate!.toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "long", day: "numeric" });
       res.status(403).json({ message: `此課程將於 ${dateStr} 開放` });
       return;
     }
 
     const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
-    const userUnlocked = isLessonUnlocked(lesson, allLessons, completedSet, submittedSet);
+    const userUnlocked = isLessonUnlocked(target, siblings, completedSet, submittedSet);
 
     if (!userUnlocked) {
-      const prevLesson = allLessons.find((l) => l.lessonNumber === lesson.lessonNumber - 1);
+      const prevLesson = siblings.find((l) => l.lessonNumber === target.lessonNumber - 1);
       const msg = prevLesson?.requireAssignment
         ? "請先完成上一堂課程並提交作業"
         : "請先完成上一堂課程";
@@ -185,7 +251,7 @@ router.get("/lessons/:slug", async (req, res) => {
     const [fullLesson] = await db
       .select()
       .from(lessonsTable)
-      .where(eq(lessonsTable.id, lesson.id))
+      .where(eq(lessonsTable.id, target.id))
       .limit(1);
 
     const contents = await db
@@ -198,7 +264,7 @@ router.get("/lessons/:slug", async (req, res) => {
         icon: lessonContentsTable.icon,
       })
       .from(lessonContentsTable)
-      .where(eq(lessonContentsTable.lessonId, lesson.id))
+      .where(eq(lessonContentsTable.lessonId, target.id))
       .orderBy(asc(lessonContentsTable.orderIndex));
 
     const slides = await db
@@ -209,10 +275,10 @@ router.get("/lessons/:slug", async (req, res) => {
         caption: lessonSlidesTable.caption,
       })
       .from(lessonSlidesTable)
-      .where(eq(lessonSlidesTable.lessonId, lesson.id))
+      .where(eq(lessonSlidesTable.lessonId, target.id))
       .orderBy(asc(lessonSlidesTable.orderIndex));
 
-    const completed = completedSet.has(lesson.id);
+    const completed = completedSet.has(target.id);
 
     res.json({
       id: fullLesson.id,
@@ -223,7 +289,7 @@ router.get("/lessons/:slug", async (req, res) => {
       duration: fullLesson.duration,
       unlocked: true,
       completed,
-      submitted: submittedSet.has(lesson.id),
+      submitted: submittedSet.has(target.id),
       requireAssignment: fullLesson.requireAssignment,
       aiToolId: fullLesson.aiToolId,
       vimeoUrl: fullLesson.vimeoUrl,
@@ -251,28 +317,51 @@ router.post("/lessons/:id/complete", async (req, res) => {
   }
 
   try {
-    const allLessons = await db
+    const [target] = await db
       .select({
         id: lessonsTable.id,
+        courseId: lessonsTable.courseId,
         lessonNumber: lessonsTable.lessonNumber,
-        unlocked: lessonsTable.unlocked,
         requireAssignment: lessonsTable.requireAssignment,
         releaseDate: lessonsTable.releaseDate,
+        tierRequired: lessonsTable.tierRequired,
       })
       .from(lessonsTable)
-      .orderBy(asc(lessonsTable.lessonNumber));
-
-    const lesson = allLessons.find((l) => l.id === lessonId);
-    if (!lesson) {
+      .where(eq(lessonsTable.id, lessonId))
+      .limit(1);
+    if (!target) {
       res.status(404).json({ message: "找不到此課程" });
       return;
     }
 
+    const siblings = target.courseId
+      ? await db
+          .select({
+            id: lessonsTable.id,
+            lessonNumber: lessonsTable.lessonNumber,
+            requireAssignment: lessonsTable.requireAssignment,
+            releaseDate: lessonsTable.releaseDate,
+          })
+          .from(lessonsTable)
+          .where(eq(lessonsTable.courseId, target.courseId))
+          .orderBy(asc(lessonsTable.lessonNumber))
+      : [target];
+
+    if (target.courseId) {
+      const [course] = await db
+        .select({ slug: coursesTable.slug })
+        .from(coursesTable)
+        .where(eq(coursesTable.id, target.courseId))
+        .limit(1);
+      const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
+      if (course && !enrolledSlugs.has(course.slug)) {
+        res.status(403).json({ message: "您尚未購買此課程", code: "NOT_ENROLLED" });
+        return;
+      }
+    }
+
     const userTier = await getUserCourseTier(req.session.userId);
-    const lessonTierRequired = ((lesson as { tierRequired?: string }).tierRequired ||
-      (await db.select({ t: lessonsTable.tierRequired }).from(lessonsTable).where(eq(lessonsTable.id, lessonId)).limit(1))[0]?.t ||
-      "starter") as "starter" | "full";
-    if (!lessonAccessibleForTier(lessonTierRequired, userTier)) {
+    if (!lessonAccessibleForTier(target.tierRequired as "starter" | "full", userTier)) {
       res.status(403).json({
         message: "This lesson is only available on the Full plan.",
         code: "TIER_LOCKED",
@@ -282,13 +371,13 @@ router.post("/lessons/:id/complete", async (req, res) => {
     }
 
     const now = new Date();
-    if (lesson.releaseDate && lesson.releaseDate > now) {
+    if (target.releaseDate && target.releaseDate > now) {
       res.status(403).json({ message: "此課程尚未開放" });
       return;
     }
 
     const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
-    const userUnlocked = isLessonUnlocked(lesson, allLessons, completedSet, submittedSet);
+    const userUnlocked = isLessonUnlocked(target, siblings, completedSet, submittedSet);
 
     if (!userUnlocked) {
       res.status(403).json({ message: "此課程尚未解鎖，無法標記完成" });

@@ -657,6 +657,14 @@ async function handleEcpayInstallmentSuccess(
     console.error(`ECPay ${merchantTradeNo}: failed to upgrade courseTier`, err);
   }
 
+  // ----- Grant per-course enrollments based on crowdfunding plan -----
+  try {
+    const { grantCoursesByPlanCode } = await import("../lib/courseAccess");
+    await grantCoursesByPlanCode(userId, cfPlanCode || null, `ecpay:${merchantTradeNo}`);
+  } catch (err) {
+    console.error(`ECPay ${merchantTradeNo}: failed to grant course enrollments`, err);
+  }
+
   // ----- Agreement -----
   if (contractVersion && !preOrderId) {
     try {

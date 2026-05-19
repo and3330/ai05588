@@ -2,8 +2,9 @@ import { pgTable, text, serial, integer, timestamp, boolean } from "drizzle-orm/
 
 export const lessonsTable = pgTable("lessons", {
   id: serial("id").primaryKey(),
+  courseId: integer("course_id"),
   slug: text("slug").notNull().unique(),
-  lessonNumber: integer("lesson_number").notNull().unique(),
+  lessonNumber: integer("lesson_number").notNull(),
   title: text("title").notNull(),
   summary: text("summary").notNull(),
   duration: text("duration").notNull(),

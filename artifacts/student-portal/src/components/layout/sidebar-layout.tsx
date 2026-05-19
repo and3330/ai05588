@@ -145,7 +145,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       title: "學習中心",
       emoji: "📚",
       items: [
-        { href: "/dashboard", label: "我的課程", icon: BookOpen },
+        { href: "/my-courses", label: "我的課程", icon: BookOpen },
         { href: "/results", label: "我的成果", icon: Award },
         { href: "/tools", label: "AI 課程工具", icon: Wand2 },
         ...(isStarterTier
@@ -206,6 +206,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           title: "教學管理",
           emoji: "📚",
           items: [
+            { href: "/admin/courses", label: "課程系列", icon: BookOpen },
             { href: "/admin/lessons", label: "課程管理", icon: ShieldCheck },
             { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
             { href: "/admin/progress", label: "學習進度", icon: BarChart3 },

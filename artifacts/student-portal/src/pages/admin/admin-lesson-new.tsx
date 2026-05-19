@@ -17,6 +17,7 @@ export default function AdminLessonNew() {
   const queryClient = useQueryClient();
 
   const [form, setForm] = React.useState({
+    courseId: "" as number | "",
     slug: "",
     lessonNumber: 1,
     title: "",
@@ -32,11 +33,20 @@ export default function AdminLessonNew() {
 
   const [error, setError] = React.useState("");
   const [customTools, setCustomTools] = React.useState<CustomTool[]>([]);
+  const [courses, setCourses] = React.useState<{ id: number; slug: string; title: string }[]>([]);
 
   React.useEffect(() => {
     fetch("/api/admin/custom-tools", { credentials: "include" })
       .then((r) => r.json())
       .then((data) => setCustomTools(data))
+      .catch(console.error);
+    fetch("/api/admin/courses", { credentials: "include" })
+      .then((r) => r.json())
+      .then((data) => {
+        setCourses(data);
+        if (data.length > 0)
+          setForm((f) => (f.courseId === "" ? { ...f, courseId: data[0].id } : f));
+      })
       .catch(console.error);
   }, []);
 
@@ -63,6 +73,7 @@ export default function AdminLessonNew() {
 
     createMutation.mutate({
       data: {
+        courseId: form.courseId === "" ? null : Number(form.courseId),
         slug: form.slug,
         lessonNumber: form.lessonNumber,
         title: form.title,
@@ -96,6 +107,26 @@ export default function AdminLessonNew() {
       )}
 
       <form onSubmit={handleSubmit} className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm space-y-5">
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+            所屬課程系列 <span className="text-destructive">*</span>
+          </label>
+          <select
+            value={form.courseId}
+            onChange={(e) =>
+              setForm({ ...form, courseId: e.target.value === "" ? "" : Number(e.target.value) })
+            }
+            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+          >
+            <option value="">未指派</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}（{c.slug}）
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1.5">

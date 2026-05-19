@@ -240,6 +240,7 @@ export default function AdminLessonEdit() {
   });
 
   const [form, setForm] = React.useState({
+    courseId: "" as number | "",
     slug: "",
     lessonNumber: 1,
     title: "",
@@ -253,6 +254,15 @@ export default function AdminLessonEdit() {
     googleSlidesUrl: "",
     gammaUrl: "",
   });
+
+  const [courses, setCourses] = React.useState<{ id: number; slug: string; title: string }[]>([]);
+
+  React.useEffect(() => {
+    fetch("/api/admin/courses", { credentials: "include" })
+      .then((r) => r.json())
+      .then(setCourses)
+      .catch(console.error);
+  }, []);
 
   const [contentForm, setContentForm] = React.useState({
     type: "subtitle" as "subtitle" | "keypoint" | "image",
@@ -284,6 +294,7 @@ export default function AdminLessonEdit() {
         releaseDateLocal = local.toISOString().slice(0, 16);
       }
       setForm({
+        courseId: ((lesson as { courseId?: number | null }).courseId ?? "") as number | "",
         slug: lesson.slug,
         lessonNumber: lesson.lessonNumber,
         title: lesson.title,
@@ -354,6 +365,7 @@ export default function AdminLessonEdit() {
     updateMutation.mutate({
       id: lessonId,
       data: {
+        courseId: form.courseId === "" ? null : Number(form.courseId),
         slug: form.slug,
         lessonNumber: form.lessonNumber,
         title: form.title,
@@ -503,6 +515,24 @@ export default function AdminLessonEdit() {
 
       <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm space-y-5">
         <h2 className="text-lg font-bold text-foreground">基本資訊</h2>
+
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5">所屬課程系列</label>
+          <select
+            value={form.courseId}
+            onChange={(e) =>
+              setForm({ ...form, courseId: e.target.value === "" ? "" : Number(e.target.value) })
+            }
+            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+          >
+            <option value="">未指派</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}（{c.slug}）
+              </option>
+            ))}
+          </select>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>

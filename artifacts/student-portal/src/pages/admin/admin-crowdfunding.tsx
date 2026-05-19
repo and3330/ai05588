@@ -12,6 +12,7 @@ interface Plan {
   originalPrice: number | null;
   badge: string | null;
   features: string[];
+  grantsCourseCodes?: string[] | null;
   sortOrder: number;
   isActive: boolean;
   paidCount: number;
@@ -214,6 +215,16 @@ function PlanModal({
   );
   const [badge, setBadge] = React.useState(plan?.badge || "");
   const [features, setFeatures] = React.useState((plan?.features || []).join("\n"));
+  const [grantsCourseCodes, setGrantsCourseCodes] = React.useState<string[]>(
+    Array.isArray(plan?.grantsCourseCodes) ? (plan!.grantsCourseCodes as string[]) : [],
+  );
+  const [availableCourses, setAvailableCourses] = React.useState<{ id: number; slug: string; title: string }[]>([]);
+  React.useEffect(() => {
+    fetch("/api/admin/courses", { credentials: "include" })
+      .then((r) => r.json())
+      .then(setAvailableCourses)
+      .catch(() => {});
+  }, []);
   const [sortOrder, setSortOrder] = React.useState(plan?.sortOrder ?? 0);
   const [isActive, setIsActive] = React.useState(plan?.isActive ?? true);
   const [saving, setSaving] = React.useState(false);
@@ -236,6 +247,7 @@ function PlanModal({
         originalPrice: originalPrice === "" ? null : Number(originalPrice),
         badge: badge || null,
         features: featuresArr,
+        grantsCourseCodes,
         sortOrder: Number(sortOrder),
         isActive,
       };
@@ -360,6 +372,35 @@ function PlanModal({
               rows={4}
               className="w-full px-3 py-2 rounded-xl border border-border text-sm font-mono"
             />
+          </div>
+          <div className="col-span-2">
+            <label className="block text-sm font-medium mb-1">
+              開通課程 <span className="text-xs text-muted-foreground font-normal">— 購買後自動開通的課程系列（可多選）</span>
+            </label>
+            <div className="space-y-1.5 border border-border rounded-xl px-3 py-2.5 bg-muted/20">
+              {availableCourses.length === 0 ? (
+                <p className="text-xs text-muted-foreground">尚無課程系列</p>
+              ) : (
+                availableCourses.map((c) => (
+                  <label key={c.id} className="flex items-center gap-2 cursor-pointer text-sm">
+                    <input
+                      type="checkbox"
+                      checked={grantsCourseCodes.includes(c.slug)}
+                      onChange={(e) =>
+                        setGrantsCourseCodes((prev) =>
+                          e.target.checked ? [...prev, c.slug] : prev.filter((s) => s !== c.slug),
+                        )
+                      }
+                      className="w-4 h-4"
+                    />
+                    <span>
+                      {c.title}{" "}
+                      <span className="text-xs text-muted-foreground font-mono">({c.slug})</span>
+                    </span>
+                  </label>
+                ))
+              )}
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">排序</label>

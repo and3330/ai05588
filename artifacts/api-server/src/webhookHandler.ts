@@ -330,6 +330,27 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     });
   }
 
+  // ----- Grant per-course enrollments -----
+  try {
+    const { grantCoursesByPlanCode, grantCoursesToUser } = await import("./lib/courseAccess");
+    const [purchaseRow] = await db
+      .select({ cfPlanCode: purchasesTable.crowdfundingPlanCode })
+      .from(purchasesTable)
+      .where(eq(purchasesTable.stripeCheckoutSessionId, session.id))
+      .limit(1);
+    const cfPlanCode = purchaseRow?.cfPlanCode || null;
+    if (cfPlanCode) {
+      await grantCoursesByPlanCode(userId, cfPlanCode, `stripe:${session.id}`);
+    } else if (planMeta === "ai-video") {
+      await grantCoursesToUser(userId, ["ai-video"], `stripe:${session.id}`);
+    } else {
+      // AI 創業家 / global Nocoding AI University → vibecoding course
+      await grantCoursesToUser(userId, ["vibecoding"], `stripe:${session.id}`);
+    }
+  } catch (err) {
+    console.error(`Stripe ${session.id}: failed to grant course enrollments`, err);
+  }
+
   const contractVersion = session.metadata?.contractVersion;
   if (!isGlobal && contractVersion && !preOrderId) {
     try {

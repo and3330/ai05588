@@ -1,0 +1,267 @@
+import React from "react";
+import { Link, useParams } from "wouter";
+import { motion } from "framer-motion";
+import {
+  PlayCircle,
+  Clock,
+  ArrowRight,
+  ArrowLeft,
+  Lock,
+  BookOpen,
+  Loader2,
+  CheckCircle2,
+  Sparkles,
+} from "lucide-react";
+
+interface Lesson {
+  id: number;
+  slug: string;
+  lessonNumber: number;
+  title: string;
+  summary: string;
+  duration: string;
+  unlocked: boolean;
+  completed: boolean;
+  submitted?: boolean;
+  requireAssignment?: boolean;
+  tierLocked?: boolean;
+  releaseDate?: string | null;
+}
+
+interface CourseMeta {
+  id: number;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  comingSoon: boolean;
+  comingSoonMessage: string | null;
+  enrolled: boolean;
+}
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.06 } },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 24 } },
+};
+
+export default function CourseDetail() {
+  const params = useParams<{ slug: string }>();
+  const slug = params.slug;
+
+  const [course, setCourse] = React.useState<CourseMeta | null>(null);
+  const [lessons, setLessons] = React.useState<Lesson[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [err, setErr] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!slug) return;
+    setLoading(true);
+    setErr(null);
+    Promise.all([
+      fetch(`/api/courses/${slug}`, { credentials: "include" }).then(async (r) => {
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "找不到課程");
+        return r.json();
+      }),
+      fetch(`/api/lessons?courseSlug=${encodeURIComponent(slug)}`, { credentials: "include" }).then(async (r) => {
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "讀取失敗");
+        return r.json();
+      }),
+    ])
+      .then(([c, ls]) => {
+        setCourse(c);
+        setLessons(ls);
+      })
+      .catch((e) => setErr(e.message || "讀取失敗"))
+      .finally(() => setLoading(false));
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      </div>
+    );
+  }
+  if (err || !course) {
+    return (
+      <div className="space-y-4">
+        <Link href="/my-courses">
+          <a className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary">
+            <ArrowLeft className="w-4 h-4" /> 返回我的課程
+          </a>
+        </Link>
+        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm">{err || "找不到課程"}</div>
+      </div>
+    );
+  }
+
+  const completedCount = lessons.filter((l) => l.completed).length;
+  const totalCount = lessons.length;
+  const isEmpty = totalCount === 0;
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <Link href="/my-courses">
+          <a className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary text-sm">
+            <ArrowLeft className="w-4 h-4" /> 我的課程
+          </a>
+        </Link>
+      </div>
+
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="glass-panel p-8 sm:p-10 rounded-[2rem] relative overflow-hidden"
+      >
+        <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-primary/20 to-secondary/20 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
+        <div className="relative z-10">
+          <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">
+            {course.title}
+          </h1>
+          {course.subtitle && (
+            <p className="mt-3 text-lg text-muted-foreground">{course.subtitle}</p>
+          )}
+          {course.description && (
+            <p className="mt-4 text-muted-foreground max-w-2xl">{course.description}</p>
+          )}
+        </div>
+      </motion.div>
+
+      {course.comingSoon && isEmpty && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex gap-4 items-start">
+          <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+            <Sparkles className="w-5 h-5 text-amber-600" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-amber-900">課程準備中</h3>
+            <p className="text-sm text-amber-800 mt-1">
+              {course.comingSoonMessage || "課程內容正在製作中，上線後您會自動取得觀看權限。"}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {!isEmpty && (
+        <div>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-display font-bold flex items-center gap-2">
+              <BookOpen className="w-6 h-6 text-primary" />
+              課程內容
+            </h2>
+            <span className="px-4 py-1.5 rounded-full bg-primary/10 text-primary font-medium text-sm">
+              已完成 {completedCount}/{totalCount} 堂
+            </span>
+          </div>
+
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            animate="show"
+            className="grid grid-cols-1 md:grid-cols-2 gap-6"
+          >
+            {lessons.map((lesson, idx) => {
+              const prevLesson = idx > 0 ? lessons[idx - 1] : null;
+              const prevRequiresAssignment = prevLesson?.requireAssignment ?? false;
+              return (
+                <motion.div key={lesson.id} variants={itemVariants}>
+                  {lesson.unlocked ? (
+                    <Link href={`/lessons/${lesson.slug}`}>
+                      <a>
+                        <LessonCard lesson={lesson} prevRequiresAssignment={prevRequiresAssignment} />
+                      </a>
+                    </Link>
+                  ) : (
+                    <LessonCard lesson={lesson} prevRequiresAssignment={prevRequiresAssignment} />
+                  )}
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LessonCard({
+  lesson,
+  prevRequiresAssignment,
+}: {
+  lesson: Lesson;
+  prevRequiresAssignment: boolean;
+}) {
+  return (
+    <div
+      className={`group h-full bg-card rounded-[1.5rem] p-6 shadow-lg shadow-black/[0.03] border transition-all duration-300 relative overflow-hidden flex flex-col ${
+        lesson.completed
+          ? "border-green-500/30 hover:shadow-xl hover:border-green-500/50 hover:-translate-y-1 cursor-pointer"
+          : lesson.unlocked
+            ? "border-border/50 hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 cursor-pointer"
+            : "border-border/50 opacity-70"
+      }`}
+    >
+      <div className="absolute top-6 right-6">
+        {lesson.completed ? (
+          <div className="w-8 h-8 rounded-full bg-green-500/15 flex items-center justify-center text-green-600">
+            <CheckCircle2 className="w-4 h-4" />
+          </div>
+        ) : lesson.unlocked ? (
+          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+            <PlayCircle className="w-4 h-4" />
+          </div>
+        ) : (
+          <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
+            <Lock className="w-4 h-4" />
+          </div>
+        )}
+      </div>
+
+      <div className="mb-4">
+        <span className={`inline-block px-3 py-1 text-xs font-bold rounded-lg mb-3 ${
+          lesson.completed ? "bg-green-500/10 text-green-600" : "bg-secondary/10 text-secondary"
+        }`}>
+          第 {lesson.lessonNumber} 堂
+        </span>
+        <h3 className="text-xl font-bold font-display text-foreground pr-10">{lesson.title}</h3>
+      </div>
+
+      <p className="text-muted-foreground text-sm flex-1 leading-relaxed">{lesson.summary}</p>
+
+      <div className="mt-6 pt-6 border-t border-border/50 flex items-center justify-between">
+        <div className="flex items-center text-sm text-muted-foreground font-medium">
+          <Clock className="w-4 h-4 mr-1.5 opacity-70" />
+          {lesson.duration}
+        </div>
+
+        {lesson.completed && lesson.requireAssignment && !lesson.submitted ? (
+          <span className="text-amber-600 font-bold text-sm flex items-center">
+            尚未交作業
+            <ArrowRight className="w-4 h-4 ml-1" />
+          </span>
+        ) : lesson.completed ? (
+          <span className="text-green-600 font-bold text-sm flex items-center">
+            已完成
+            <ArrowRight className="w-4 h-4 ml-1" />
+          </span>
+        ) : lesson.unlocked ? (
+          <span className="text-primary font-bold text-sm flex items-center group/btn hover:text-secondary transition-colors">
+            開始學習
+            <ArrowRight className="w-4 h-4 ml-1 transform group-hover:translate-x-1 transition-transform" />
+          </span>
+        ) : (
+          <span className="text-sm font-medium text-muted-foreground">
+            {lesson.releaseDate && new Date(lesson.releaseDate) > new Date()
+              ? `${new Date(lesson.releaseDate).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })} 開放`
+              : prevRequiresAssignment ? "完成上一堂課並提交作業" : "完成上一堂課解鎖"}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

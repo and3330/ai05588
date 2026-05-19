@@ -2,6 +2,9 @@ import { Switch, Route, Router as WouterRouter, Redirect, useParams } from "wout
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Login from "./pages/login";
 import Dashboard from "./pages/dashboard";
+import MyCourses from "./pages/my-courses";
+import CourseDetail from "./pages/course-detail";
+import AdminCourses from "./pages/admin/admin-courses";
 import Settings from "./pages/settings";
 import LessonDetail from "./pages/lesson-detail";
 import AssignmentPage from "./pages/assignment";
@@ -110,6 +113,12 @@ function Router() {
       <Route path="/dashboard">
         <ProtectedRoute component={Dashboard} />
       </Route>
+      <Route path="/my-courses">
+        <ProtectedRoute component={MyCourses} />
+      </Route>
+      <Route path="/courses/:slug">
+        <ProtectedRoute component={CourseDetail} />
+      </Route>
       <Route path="/lessons/:slug">
         <ProtectedRoute component={LessonDetail} />
       </Route>
@@ -172,6 +181,9 @@ function Router() {
       </Route>
       <Route path="/admin/lessons">
         <ProtectedRoute component={AdminLessons} />
+      </Route>
+      <Route path="/admin/courses">
+        <ProtectedRoute component={AdminCourses} />
       </Route>
       <Route path="/admin/orders">
         <ProtectedRoute component={AdminOrders} />
@@ -273,7 +285,7 @@ function Router() {
       </Route>
       
       <Route path="/">
-        <Redirect to="/dashboard" />
+        <Redirect to="/my-courses" />
       </Route>
       
       <Route component={NotFound} />

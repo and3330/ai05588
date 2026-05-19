@@ -4,6 +4,7 @@ import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@
 import { eq, and, sql } from "drizzle-orm";
 import { seedLessons } from "./seed-lessons";
 import { seedCrowdfunding } from "./seed-crowdfunding";
+import { seedCourses } from "./seed-courses";
 import bcrypt from "bcryptjs";
 
 async function cleanupOrphanedCampaigns() {
@@ -105,6 +106,7 @@ async function startup() {
   await ensureAdmin();
   await seedTestAccounts();
   await seedLessons();
+  await seedCourses();
   await seedCrowdfunding();
   await migrateEmbeddingDimension();
   await cleanupOrphanedCampaigns();

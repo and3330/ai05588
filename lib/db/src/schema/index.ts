@@ -26,3 +26,4 @@ export * from "./forum";
 export * from "./invoices";
 export * from "./partner-codes";
 export * from "./crowdfunding";
+export * from "./courses";

@@ -331,6 +331,26 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
     });
   }
 
+  // ----- Grant per-course enrollments -----
+  try {
+    const { grantCoursesByPlanCode, grantCoursesToUser } = await import("./lib/courseAccess");
+    const [purchaseRow] = await db
+      .select({ cfPlanCode: purchasesTable.crowdfundingPlanCode })
+      .from(purchasesTable)
+      .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id))
+      .limit(1);
+    const cfPlanCode = purchaseRow?.cfPlanCode || null;
+    if (cfPlanCode) {
+      await grantCoursesByPlanCode(userId, cfPlanCode, `airwallex:${intent.id}`);
+    } else if (metadata.plan === "ai-video") {
+      await grantCoursesToUser(userId, ["ai-video"], `airwallex:${intent.id}`);
+    } else {
+      await grantCoursesToUser(userId, ["vibecoding"], `airwallex:${intent.id}`);
+    }
+  } catch (err) {
+    console.error(`Airwallex ${intent.id}: failed to grant course enrollments`, err);
+  }
+
   const contractVersion = metadata.contractVersion;
   if (contractVersion && !preOrderId) {
     try {

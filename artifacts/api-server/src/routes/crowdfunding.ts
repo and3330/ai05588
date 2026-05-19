@@ -245,6 +245,7 @@ router.post("/admin/crowdfunding/campaigns/:id/plans", requireAdmin, async (req,
     originalPrice?: number | null;
     badge?: string | null;
     features?: string[];
+    grantsCourseCodes?: string[];
     sortOrder?: number;
     isActive?: boolean;
   };
@@ -291,6 +292,7 @@ router.post("/admin/crowdfunding/campaigns/:id/plans", requireAdmin, async (req,
             : null,
         badge: body.badge ?? null,
         features: Array.isArray(body.features) ? body.features : [],
+        grantsCourseCodes: Array.isArray(body.grantsCourseCodes) ? body.grantsCourseCodes : [],
         sortOrder: typeof body.sortOrder === "number" ? body.sortOrder : 0,
         isActive: body.isActive !== false,
       })
@@ -315,6 +317,7 @@ router.put("/admin/crowdfunding/plans/:id", requireAdmin, async (req, res) => {
     originalPrice: number | null;
     badge: string | null;
     features: string[];
+    grantsCourseCodes: string[];
     sortOrder: number;
     isActive: boolean;
   }>;
@@ -347,6 +350,7 @@ router.put("/admin/crowdfunding/plans/:id", requireAdmin, async (req, res) => {
   }
   if (body.badge !== undefined) patch.badge = body.badge;
   if (Array.isArray(body.features)) patch.features = body.features;
+  if (Array.isArray(body.grantsCourseCodes)) patch.grantsCourseCodes = body.grantsCourseCodes;
   if (body.sortOrder !== undefined) {
     if (typeof body.sortOrder !== "number" || !Number.isFinite(body.sortOrder) || !Number.isInteger(body.sortOrder)) {
       res.status(400).json({ message: "排序必須為整數" }); return;

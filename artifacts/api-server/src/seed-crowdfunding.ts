@@ -23,6 +23,7 @@ const AI_VIDEO_PLANS = [
     originalPrice: 26900,
     badge: "募資優惠價",
     sortOrder: 1,
+    grantsCourseCodes: ["ai-video"],
     features: [
       "10 堂完整課程（直播+錄播）",
       "終身學員社群",
@@ -38,6 +39,7 @@ const AI_VIDEO_PLANS = [
     originalPrice: 29900,
     badge: "限量加贈",
     sortOrder: 2,
+    grantsCourseCodes: ["ai-video"],
     features: [
       "10 堂完整課程",
       "商用 SKILL 包下載（價值 NT$3,000）",
@@ -53,6 +55,7 @@ const AI_VIDEO_PLANS = [
     originalPrice: 52700,
     badge: "最划算",
     sortOrder: 3,
+    grantsCourseCodes: ["ai-video", "vibecoding"],
     features: [
       "AI 影音實戰（10 堂課，原價 NT$26,900）",
       "AI 創業家 Vibecoding（原價 NT$25,800）",
@@ -118,6 +121,7 @@ export async function seedCrowdfunding() {
             originalPrice: plan.originalPrice,
             badge: plan.badge,
             features: plan.features,
+            grantsCourseCodes: plan.grantsCourseCodes,
             sortOrder: plan.sortOrder,
             isActive: true,
             updatedAt: new Date(),
