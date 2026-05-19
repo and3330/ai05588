@@ -3,6 +3,13 @@ import { Quote } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 
+type Testimonial = {
+  name: string;
+  role: string;
+  image: string;
+  quote: string;
+};
+
 const testimonials = [
   {
     name: "陳先生",
@@ -76,35 +83,53 @@ export function TestimonialsSection() {
           <div className="w-24 h-1.5 bg-primary mx-auto rounded-full" />
         </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-          {testimonials.map((testi, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ delay: (i % 3) * 0.1 }}
-              className="bg-card border border-border rounded-3xl p-8 relative hover:-translate-y-2 transition-transform duration-300"
-            >
-              <Quote className="absolute top-6 right-6 w-10 h-10 text-primary/10" />
-              <div className="flex items-center gap-4 mb-6">
-                <img 
-                  src={`${import.meta.env.BASE_URL}${testi.image}`} 
-                  alt={testi.name} 
-                  className="w-16 h-16 rounded-full border-2 border-primary/20 object-cover"
-                />
-                <div>
-                  <h4 className="text-lg font-bold text-foreground">{testi.name}</h4>
-                  <p className="text-sm text-muted-foreground">{testi.role}</p>
-                </div>
-              </div>
-              <p className="text-muted-foreground leading-relaxed">
-                "{testi.quote}"
-              </p>
-            </motion.div>
-          ))}
+        <div className="relative overflow-hidden group">
+          {/* Fade edges */}
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-16 sm:w-24 bg-gradient-to-r from-background to-transparent z-10" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-16 sm:w-24 bg-gradient-to-l from-background to-transparent z-10" />
+
+          <div className="flex gap-6 w-max animate-testimonials-marquee group-hover:[animation-play-state:paused]">
+            {[...testimonials, ...testimonials].map((testi, i) => (
+              <TestimonialCard key={i} testi={testi} />
+            ))}
+          </div>
         </div>
       </div>
+
+      <style>{`
+        @keyframes testimonials-marquee {
+          from { transform: translateX(0); }
+          to { transform: translateX(-50%); }
+        }
+        .animate-testimonials-marquee {
+          animation: testimonials-marquee 60s linear infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .animate-testimonials-marquee { animation: none; }
+        }
+      `}</style>
     </section>
+  );
+}
+
+function TestimonialCard({ testi }: { testi: Testimonial }) {
+  return (
+    <div className="bg-card border border-border rounded-3xl p-6 sm:p-7 relative shrink-0 w-[300px] sm:w-[360px] hover:-translate-y-1 transition-transform duration-300">
+      <Quote className="absolute top-5 right-5 w-8 h-8 text-primary/10" />
+      <div className="flex items-center gap-3 mb-4">
+        <img
+          src={`${import.meta.env.BASE_URL}${testi.image}`}
+          alt={testi.name}
+          className="w-12 h-12 rounded-full border-2 border-primary/20 object-cover"
+        />
+        <div>
+          <h4 className="text-base font-bold text-foreground">{testi.name}</h4>
+          <p className="text-xs text-muted-foreground">{testi.role}</p>
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground leading-relaxed">
+        "{testi.quote}"
+      </p>
+    </div>
   );
 }
