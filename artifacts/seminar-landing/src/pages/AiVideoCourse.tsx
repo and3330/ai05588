@@ -1087,6 +1087,229 @@ export default function AiVideoCourse() {
               </div>
             </section>
 
+            {/* Comparison table — 為什麼選擇我們 */}
+            <section className="py-10">
+              <div className="mb-7 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-primary/15 to-accent/15 border border-primary/30 text-primary text-xs font-black mb-3">
+                  <CheckCircle className="w-3.5 h-3.5" />
+                  三種學習方式深度比較
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black leading-tight">
+                  為什麼<span className="text-primary">不該自學</span>，<br className="sm:hidden" />
+                  也<span className="text-primary">不該買一般網路課</span>？
+                </h2>
+                <p className="text-sm sm:text-base text-muted-foreground mt-2 leading-relaxed">
+                  花 5 分鐘看完這張表，你會明白省下的時間與走過的彎路有多值錢
+                </p>
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden md:block rounded-2xl overflow-hidden border-2 border-primary/30 shadow-2xl shadow-primary/10 bg-card">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-muted/40">
+                      <th className="text-left p-4 font-bold text-muted-foreground w-[26%]">比較項目</th>
+                      <th className="p-4 font-bold text-center text-muted-foreground w-[24%]">
+                        <div className="text-xs opacity-70 mb-1">方案一</div>
+                        自學 / YouTube
+                      </th>
+                      <th className="p-4 font-bold text-center text-muted-foreground w-[24%]">
+                        <div className="text-xs opacity-70 mb-1">方案二</div>
+                        一般網路課程
+                      </th>
+                      <th className="p-4 text-center bg-gradient-to-br from-primary to-accent text-white relative w-[26%]">
+                        <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-yellow-400 text-black text-[10px] font-black shadow-md whitespace-nowrap">
+                          ★ 最推薦
+                        </div>
+                        <div className="text-xs opacity-90 mb-1 font-bold">方案三</div>
+                        <div className="font-black">AI 影音實戰直播課</div>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      {
+                        label: "教學內容深度",
+                        a: { text: "片段、零散、不成系統", bad: true },
+                        b: { text: "基礎工具操作為主", neutral: true },
+                        c: { text: "10 堂完整商用實戰系統", good: true },
+                      },
+                      {
+                        label: "人物一致性技術",
+                        a: { text: "無法解決", bad: true },
+                        b: { text: "鮮少有人教", bad: true },
+                        c: { text: "獨家深度綁定黑科技", good: true },
+                      },
+                      {
+                        label: "講師等級",
+                        a: { text: "資訊來源不明", bad: true },
+                        b: { text: "多為入門 KOL", neutral: true },
+                        c: { text: "亞洲 TOP 10 + 東大碩士", good: true },
+                      },
+                      {
+                        label: "商業變現指導",
+                        a: { text: "完全沒有", bad: true },
+                        b: { text: "教做不教賣", neutral: true },
+                        c: { text: "報價、交付、接案完整 SOP", good: true },
+                      },
+                      {
+                        label: "即時答疑",
+                        a: { text: "靠自己 Google", bad: true },
+                        b: { text: "錄播無互動", bad: true },
+                        c: { text: "直播 + 專屬陪跑社群", good: true },
+                      },
+                      {
+                        label: "工具更新",
+                        a: { text: "資訊嚴重落後", bad: true },
+                        b: { text: "錄完就過時", bad: true },
+                        c: { text: "直播課同步最新工具", good: true },
+                      },
+                      {
+                        label: "學會時間",
+                        a: { text: "6-12 個月（多數放棄）", bad: true },
+                        b: { text: "2-3 個月（卡關常見）", neutral: true },
+                        c: { text: "10 堂課 · 邊上邊變現", good: true },
+                      },
+                      {
+                        label: "綜合成本",
+                        a: { text: "時間成本 > $50,000", bad: true },
+                        b: { text: "課程 + 試錯 > $30,000", neutral: true },
+                        c: { text: "募資價一次解決所有問題", good: true },
+                      },
+                    ].map((row, i) => (
+                      <tr key={row.label} className={i % 2 === 0 ? "bg-card" : "bg-muted/20"}>
+                        <td className="p-4 font-black text-sm border-t border-border">
+                          {row.label}
+                        </td>
+                        {(["a", "b", "c"] as const).map((col) => {
+                          const cell = row[col];
+                          const isHighlight = col === "c";
+                          return (
+                            <td
+                              key={col}
+                              className={`p-4 text-center align-middle border-t border-border ${
+                                isHighlight ? "bg-primary/5" : ""
+                              }`}
+                            >
+                              <div className="flex flex-col items-center gap-1.5">
+                                {cell.good ? (
+                                  <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0" />
+                                ) : cell.bad ? (
+                                  <X className="w-5 h-5 text-red-400 shrink-0" />
+                                ) : (
+                                  <Info className="w-5 h-5 text-orange-400 shrink-0" />
+                                )}
+                                <span
+                                  className={`text-xs leading-snug ${
+                                    isHighlight
+                                      ? "font-black text-foreground"
+                                      : cell.bad
+                                      ? "text-muted-foreground"
+                                      : "text-muted-foreground"
+                                  }`}
+                                >
+                                  {cell.text}
+                                </span>
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile — stacked cards */}
+              <div className="md:hidden space-y-4">
+                {[
+                  {
+                    name: "自學 / YouTube",
+                    badge: "方案一",
+                    style: "border-red-400/30 bg-red-500/5",
+                    headerColor: "text-red-600 dark:text-red-400",
+                    items: [
+                      { ok: false, text: "片段、零散、不成系統" },
+                      { ok: false, text: "無法解決人物一致性" },
+                      { ok: false, text: "完全沒有商業指導" },
+                      { ok: false, text: "時間成本 > $50,000" },
+                    ],
+                  },
+                  {
+                    name: "一般網路課程",
+                    badge: "方案二",
+                    style: "border-orange-400/30 bg-orange-500/5",
+                    headerColor: "text-orange-600 dark:text-orange-400",
+                    items: [
+                      { ok: false, text: "基礎工具操作為主" },
+                      { ok: false, text: "錄播課無法互動答疑" },
+                      { ok: false, text: "教做不教賣" },
+                      { ok: false, text: "錄完就過時" },
+                    ],
+                  },
+                  {
+                    name: "AI 影音實戰直播課",
+                    badge: "★ 最推薦",
+                    style: "border-primary/50 bg-gradient-to-br from-primary/10 to-accent/10 shadow-lg shadow-primary/10",
+                    headerColor: "text-primary",
+                    items: [
+                      { ok: true, text: "10 堂完整商用實戰系統" },
+                      { ok: true, text: "獨家人物一致性黑科技" },
+                      { ok: true, text: "亞洲 TOP 10 + 東大碩士親授" },
+                      { ok: true, text: "報價、交付、接案完整 SOP" },
+                      { ok: true, text: "直播 + 專屬陪跑社群" },
+                      { ok: true, text: "邊上邊變現，10 堂課搞定" },
+                    ],
+                  },
+                ].map((col) => (
+                  <div
+                    key={col.name}
+                    className={`rounded-2xl border-2 ${col.style} p-4`}
+                  >
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className={`text-base font-black ${col.headerColor}`}>
+                        {col.name}
+                      </h3>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-background/60 border border-border">
+                        {col.badge}
+                      </span>
+                    </div>
+                    <ul className="space-y-2">
+                      {col.items.map((item) => (
+                        <li key={item.text} className="flex items-start gap-2 text-sm">
+                          {item.ok ? (
+                            <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                          ) : (
+                            <X className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                          )}
+                          <span className={item.ok ? "font-bold" : "text-muted-foreground"}>
+                            {item.text}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+
+              {/* Bottom CTA */}
+              <div className="mt-6 rounded-2xl bg-gradient-to-r from-primary/10 via-accent/10 to-primary/10 border-2 border-primary/30 p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
+                <div className="flex-1 text-center sm:text-left">
+                  <p className="text-sm sm:text-base font-black">
+                    與其花半年時間自己摸索，不如<span className="text-primary">花一杯咖啡的錢</span>跟亞洲 TOP 10 直接學
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => goCheckout()}
+                  className="shrink-0 px-5 py-2.5 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/20 hover:shadow-xl hover:scale-[1.02] transition-all inline-flex items-center gap-1.5"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  立即加入
+                </button>
+              </div>
+            </section>
+
             {/* FAQ */}
             <section className="py-10">
               <div className="mb-6 text-center sm:text-left">
