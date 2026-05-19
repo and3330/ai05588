@@ -35,7 +35,7 @@ import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { tracking } from "../lib/tracking";
 
-const VIMEO_ID = "1177363888";
+const VIMEO_ID = "1193729748";
 
 const HIGHLIGHTS: {
   icon: typeof Sparkles;
