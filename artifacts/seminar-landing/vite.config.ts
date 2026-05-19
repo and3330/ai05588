@@ -1,8 +1,154 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
+import fs from "fs";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
+
+interface RouteMeta {
+  path: string;
+  title: string;
+  description: string;
+  ogImage?: string;
+}
+
+const SITE_URL = "https://noncodingai.com";
+const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.jpg`;
+
+const ROUTE_META: RouteMeta[] = [
+  {
+    path: "/course/ai-video",
+    title: "AI 影音實戰｜從零打造高質感商業影片 — Nocoding AI 大學",
+    description:
+      "用 AI 製作專業級商業影片！從腳本、配音、剪輯到上字幕，一條龍學會用 AI 工具產出高轉換率的廣告影片、社群短片與品牌故事。ANDY 小安老師手把手帶你實作。",
+    ogImage: `${SITE_URL}/og-ai-video.jpg`,
+  },
+  {
+    path: "/course/ai-video/checkout",
+    title: "AI 影音實戰 — 立即報名｜Nocoding AI 大學",
+    description: "完成報名，立即開始學習用 AI 製作高質感商業影片。",
+    ogImage: `${SITE_URL}/og-ai-video.jpg`,
+  },
+  {
+    path: "/global",
+    title: "Nocoding AI Global｜AI Business Builder — 國際版",
+    description:
+      "Build your AI-powered income system without writing code. Join the global Nocoding AI University and learn to launch a profitable online business in 90 minutes.",
+  },
+  {
+    path: "/vsl",
+    title: "免費觀看｜AI 創業家完整介紹影片 — Nocoding AI 大學",
+    description:
+      "立即觀看完整介紹影片，了解 ANDY 小安老師如何用 AI 90 分鐘打造自動賺錢系統，從零建立你的 AI 創業之路。",
+  },
+  {
+    path: "/services",
+    title: "服務項目｜AI 顧問與企業培訓 — Nocoding AI 大學",
+    description: "提供企業 AI 導入顧問、客製化培訓、品牌 AI 系統建置。讓你的團隊用 AI 提升 10 倍效率。",
+  },
+  {
+    path: "/ai-upgrade",
+    title: "AI 升級方案｜為你的事業裝上 AI 引擎 — Nocoding AI 大學",
+    description: "幫你的網站、行銷、客服全面升級為 AI 驅動。一次完成自動化系統建置，立刻看到成效。",
+  },
+  {
+    path: "/buy",
+    title: "立即購買｜AI 創業家完整課程 — Nocoding AI 大學",
+    description: "17 堂課從零建立 AI 自動賺錢系統，立即解鎖完整課程，今天就開始你的 AI 創業之路。",
+  },
+  {
+    path: "/thank-you",
+    title: "感謝你的報名｜Nocoding AI 大學",
+    description: "報名完成！我們將盡快與你聯絡，期待在課程中見到你。",
+  },
+  {
+    path: "/terms",
+    title: "服務條款｜Nocoding AI 大學",
+    description: "Nocoding AI 大學服務條款與使用規範。",
+  },
+  {
+    path: "/privacy",
+    title: "隱私權政策｜Nocoding AI 大學",
+    description: "Nocoding AI 大學隱私權保護政策與個人資料處理說明。",
+  },
+];
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function injectMeta(html: string, meta: RouteMeta): string {
+  const title = escapeHtmlAttr(meta.title);
+  const description = escapeHtmlAttr(meta.description);
+  const ogImage = escapeHtmlAttr(meta.ogImage ?? DEFAULT_OG_IMAGE);
+  const url = escapeHtmlAttr(`${SITE_URL}${meta.path}`);
+
+  let out = html;
+  out = out.replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`);
+  out = out.replace(
+    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+    `<meta name="description" content="${description}" />`,
+  );
+  out = out.replace(
+    /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
+    `<meta property="og:title" content="${title}" />`,
+  );
+  out = out.replace(
+    /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
+    `<meta property="og:description" content="${description}" />`,
+  );
+  out = out.replace(
+    /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/,
+    `<meta property="og:image" content="${ogImage}" />`,
+  );
+  out = out.replace(
+    /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:title" content="${title}" />`,
+  );
+  out = out.replace(
+    /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:description" content="${description}" />`,
+  );
+  out = out.replace(
+    /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/,
+    `<meta name="twitter:image" content="${ogImage}" />`,
+  );
+  if (/<meta\s+property="og:url"/.test(out)) {
+    out = out.replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
+      `<meta property="og:url" content="${url}" />`,
+    );
+  } else {
+    out = out.replace(
+      /<meta\s+property="og:title"/,
+      `<meta property="og:url" content="${url}" />\n    <meta property="og:title"`,
+    );
+  }
+  return out;
+}
+
+function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
+  return {
+    name: "prerender-route-meta",
+    apply: "build",
+    closeBundle() {
+      const indexPath = path.join(outDirAbs, "index.html");
+      if (!fs.existsSync(indexPath)) return;
+      const indexHtml = fs.readFileSync(indexPath, "utf-8");
+      for (const meta of ROUTE_META) {
+        const routeDir = path.join(outDirAbs, ...meta.path.split("/").filter(Boolean));
+        fs.mkdirSync(routeDir, { recursive: true });
+        const target = path.join(routeDir, "index.html");
+        fs.writeFileSync(target, injectMeta(indexHtml, meta), "utf-8");
+      }
+      console.log(`[prerender-route-meta] wrote ${ROUTE_META.length} per-route HTML files`);
+    },
+  };
+}
 
 const rawPort = process.env.PORT || "3000";
 const port = Number(rawPort);
