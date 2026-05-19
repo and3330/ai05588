@@ -46,26 +46,20 @@ export function CoursePreviewSection() {
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto">
-          {topics.map((topic, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, x: i % 2 === 0 ? -30 : 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ delay: 0.1 * i, duration: 0.5 }}
-              className="flex gap-6 p-8 rounded-2xl bg-card/50 border border-border hover:bg-card hover:border-primary/30 transition-all duration-300"
-            >
-              <div className="shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center border border-border">
-                <topic.icon className="w-8 h-8 text-primary" />
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-foreground mb-2">{topic.title}</h3>
-                <p className="text-muted-foreground leading-relaxed">{topic.desc}</p>
-              </div>
-            </motion.div>
-          ))}
-        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-50px" }}
+          transition={{ duration: 0.6 }}
+          className="max-w-4xl mx-auto"
+        >
+          <img
+            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8820%E6%97%A5%20%E4%B8%8A%E5%8D%8803_17_56.png"
+            alt="AI 創業家完整賺錢系統拆解"
+            className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
+            loading="lazy"
+          />
+        </motion.div>
       </div>
     </section>
   );
