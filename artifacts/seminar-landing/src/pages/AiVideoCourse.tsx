@@ -573,9 +573,23 @@ export default function AiVideoCourse() {
                       <br />
                       AI 影音競賽獲獎常客 · 資深 AI 導入顧問
                     </p>
+                    <div className="mb-4 rounded-2xl bg-gradient-to-r from-yellow-500/15 via-orange-500/15 to-yellow-500/15 border-2 border-yellow-500/40 p-4 text-left">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow-500/20 text-yellow-700 dark:text-yellow-300 text-[11px] font-black mb-2">
+                        <Award className="w-3.5 h-3.5" />
+                        最高榮譽
+                      </div>
+                      <p className="text-sm sm:text-base font-black leading-snug">
+                        愛奇藝萬人 AI 影音生成大賽
+                        <br className="sm:hidden" />
+                        <span className="text-primary">　評選為亞洲區前十強商用影音教練</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1.5">
+                        全亞洲萬人參賽，受邀擔任商用影音教練席位
+                      </p>
+                    </div>
                     <p className="text-sm font-bold flex items-center justify-center sm:justify-start gap-2 mb-2">
                       <Award className="w-4 h-4 text-yellow-500" />
-                      獲獎紀錄
+                      其他獲獎紀錄
                     </p>
                     <ul className="space-y-1.5">
                       {AWARDS.map((a) => (
