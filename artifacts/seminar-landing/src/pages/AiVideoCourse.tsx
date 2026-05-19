@@ -949,7 +949,7 @@ export default function AiVideoCourse() {
           className="px-5 py-3 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg disabled:opacity-50 inline-flex items-center gap-1.5"
         >
           <ShoppingCart className="w-4 h-4" />
-          直接購買
+          選擇方案
         </button>
       </div>
       <div className="lg:hidden h-20" />
