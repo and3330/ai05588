@@ -118,15 +118,15 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
     ),
   },
   {
-    q: "如何加入陪跑群？",
+    q: "如何加入國際交流陪跑群？",
     a: (
       <div className="space-y-2">
-        <p>完成購買後，您會收到一封課程開通通知信。請依照下列步驟：</p>
-        <ol className="list-decimal list-inside space-y-1 text-sm">
-          <li>點擊信件中的 LINE 連結，加入官方好友</li>
-          <li>於 LINE 提供您的訂單編號與購買截圖</li>
-          <li>審核完成後，我們會立即將您拉進專屬陪跑群</li>
-        </ol>
+        <p>
+          完成購買後，<span className="font-bold text-primary">直接登入學員後台</span>即可一鍵加入「國際交流陪跑群」，不需審核、不用額外提供資料。
+        </p>
+        <p className="text-sm text-muted-foreground">
+          路徑：登入學員後台 → 進入「AI 影音實戰」課程頁 → 點擊「加入國際交流陪跑群」按鈕即可。
+        </p>
       </div>
     ),
   },
