@@ -85,7 +85,12 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
     q: "這是線上課程嗎？有觀看次數限制嗎？",
     a: (
       <div className="space-y-2">
-        <p>是 100% 線上課程，<span className="font-bold text-primary">沒有觀看期限、也沒有次數限制</span>，可以無限次反覆複習。</p>
+        <p>
+          是 100% 線上課程，提供 <span className="font-bold text-primary">一年觀看期間</span>，期間內可不限次數反覆複習。
+        </p>
+        <p>
+          另外 <span className="font-bold text-primary">國際交流陪跑社群的文字互動服務為永久提供</span>，即使課程觀看期結束，也能持續在群內與老師、同學交流請益。
+        </p>
         <p>
           購買後登入 <span className="font-bold">Nocoding AI 大學「我的課程」</span>，就能隨時開始學習。
         </p>
