@@ -308,9 +308,9 @@ export default function Home() {
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.6, delay: 0.15 }}
-                    className="rounded-2xl overflow-hidden shadow-2xl shadow-primary/20 border-4 border-primary/40 ring-4 ring-primary/10 bg-black"
+                    className="rounded-2xl overflow-hidden shadow-2xl shadow-primary/20 border-4 border-primary/40 ring-4 ring-primary/10 bg-black mx-auto w-full max-w-[360px]"
                   >
-                    <div style={{ padding: "56.25% 0 0 0", position: "relative" }}>
+                    <div style={{ padding: "177.78% 0 0 0", position: "relative" }}>
                       <iframe
                         src={`https://player.vimeo.com/video/${VIMEO_ID}?badge=0&autopause=0&playsinline=1&dnt=1`}
                         allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write"
