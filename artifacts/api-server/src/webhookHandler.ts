@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { getStripeClient } from "./stripeClient";
 import { db } from "@workspace/db";
-import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consultationBookingsTable, purchaseAgreementsTable } from "@workspace/db/schema";
+import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consultationBookingsTable, purchaseAgreementsTable, coursesTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
@@ -929,7 +929,13 @@ async function handleCrossCourseUpsellCompleted(session: Stripe.Checkout.Session
 
   const stripeAmount = session.amount_total ?? 0;
   const stripeFeeAmount = Math.round(stripeAmount * 0.06);
-  const productName = `學員加購課程：${courseSlug}`;
+  const [courseRow] = await db
+    .select({ title: coursesTable.title })
+    .from(coursesTable)
+    .where(eq(coursesTable.slug, courseSlug))
+    .limit(1);
+  const courseTitle = courseRow?.title ?? courseSlug;
+  const productName = `學員加購課程：${courseTitle}`;
 
   if (!alreadyCompleted) {
     if (existingPurchase.length > 0) {
