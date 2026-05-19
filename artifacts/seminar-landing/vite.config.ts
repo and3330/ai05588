@@ -160,6 +160,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     runtimeErrorOverlay(),
+    prerenderRouteMetaPlugin(path.resolve(import.meta.dirname, "dist/public")),
     ...(process.env.NODE_ENV !== "production" &&
     process.env.REPL_ID !== undefined
       ? [
