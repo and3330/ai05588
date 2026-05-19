@@ -1261,7 +1261,7 @@ export default function AdminUsers() {
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">姓名</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Email</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">角色</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">方案</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground" title="僅適用於 AI 創業家課程的身份別">AI 創業家方案</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">已開通課程／進度</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">狀態</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">地區</th>

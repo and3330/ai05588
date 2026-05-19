@@ -965,8 +965,9 @@ async function handleCrossCourseUpsellCompleted(session: Stripe.Checkout.Session
         paymentChannel: "stripe",
         channelFeeRate: "6%",
         channelFeeAmount: stripeFeeAmount,
-        tier: "full" as const,
-        region: "tw" as const,
+        // tier 與 region 僅為「AI 創業家」課程的身份別概念，加購其他課程不套用
+        tier: null,
+        region: null,
       });
     }
   } else {
