@@ -12,7 +12,7 @@ import {
   Layout, Settings, Package,
   Award, Star, Terminal, DollarSign, Rocket, Instagram,
   ExternalLink, Lock, Gamepad2, MessageCircle, Radio, Compass, Film, MoreHorizontal,
-  Quote,
+  Quote, Phone,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useLang } from "../lib/i18n";
@@ -20,8 +20,8 @@ import { LanguageToggle } from "../components/LanguageToggle";
 
 const BASE = import.meta.env.BASE_URL;
 
-function FloatingBar({ show }: { show: boolean }) {
-  const { t } = useLang();
+function FloatingBar({ show, onSelectPlan }: { show: boolean; onSelectPlan: () => void }) {
+  const { lang } = useLang();
   return (
     <div
       className={`fixed bottom-0 left-0 right-0 z-40 transition-transform duration-300 ${show ? "translate-y-0 pointer-events-auto" : "translate-y-full pointer-events-none"}`}
@@ -31,14 +31,24 @@ function FloatingBar({ show }: { show: boolean }) {
     >
       <div className="bg-background/95 backdrop-blur-md border-t border-border shadow-2xl shadow-primary/10">
         <div className="container mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2 sm:gap-3">
-          <Link
-            href="/global/checkout?plan=full"
+          <a
+            href="https://wa.me/85251648207"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm bg-[#25D366] text-white shadow-md hover:bg-[#1da851] hover:-translate-y-0.5 transition-all"
+          >
+            <Phone className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <span>{lang === "en" ? "Join WhatsApp" : "加入 WhatsApp"}</span>
+          </a>
+          <button
+            type="button"
+            onClick={onSelectPlan}
             className="group flex-1 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 hover:-translate-y-0.5 transition-all"
           >
             <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-            <span>{t("vslHeroCta")} — Full $200</span>
+            <span>{lang === "en" ? "Choose plan" : "选择方案"}</span>
             <ArrowRight className="hidden sm:inline w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
+          </button>
         </div>
       </div>
     </div>
@@ -790,7 +800,7 @@ function GlobalFooter() {
 // ===================== Page =====================
 
 export default function Global() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [showBar, setShowBar] = useState(false);
   const pricingRef = useRef<HTMLDivElement>(null);
 
@@ -835,7 +845,7 @@ export default function Global() {
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }} className="rounded-2xl overflow-hidden shadow-2xl shadow-blue-500/30 border-4 border-blue-500 ring-4 ring-blue-500/20 bg-black mx-auto max-w-5xl">
             <div style={{ padding: "56.25% 0 0 0", position: "relative" }}>
               <iframe
-                src="https://player.vimeo.com/video/1177322691?badge=0&autopause=0&player_id=0&app_id=58479&playsinline=1&dnt=1"
+                src="https://player.vimeo.com/video/1193560749?badge=0&autopause=0&player_id=0&app_id=58479&playsinline=1&dnt=1"
                 allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write"
                 allowFullScreen
                 style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
@@ -843,6 +853,17 @@ export default function Global() {
               />
             </div>
           </motion.div>
+
+          <div className="flex justify-center mt-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted/60 border border-border text-xs text-muted-foreground">
+              <Globe className="w-3.5 h-3.5 text-primary" />
+              <span>
+                {lang === "en"
+                  ? "Seminar spoken in Traditional Chinese · Simplified Chinese & English subtitles available"
+                  : "说明会以繁体中文进行，提供简体中文与英文字幕"}
+              </span>
+            </div>
+          </div>
 
           <div className="text-center mt-6">
             <button
@@ -876,7 +897,7 @@ export default function Global() {
       </div>
 
       <GlobalFooter />
-      <FloatingBar show={showBar} />
+      <FloatingBar show={showBar} onSelectPlan={scrollToPricing} />
     </div>
   );
 }
