@@ -48,66 +48,20 @@ export function StudentOutcomesSection() {
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
 
-        <div className="max-w-6xl mx-auto space-y-8">
-          {rows.map((row, ri) => (
-            <motion.div
-              key={ri}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ delay: ri * 0.1, duration: 0.5 }}
-              className="bg-card border border-border rounded-2xl overflow-hidden"
-            >
-              <div className="px-6 py-4 bg-muted/50 border-b border-border">
-                <h3 className="text-lg font-bold text-foreground">{row.dimension}</h3>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border">
-                <div className="p-6">
-                  <div className="flex items-center gap-2 mb-5">
-                    <div className="w-3 h-3 rounded-full bg-muted-foreground/30" />
-                    <span className="text-sm font-bold text-muted-foreground">一般 AI 課程</span>
-                  </div>
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    {row.before.map((cell, ci) => (
-                      <div key={ci} className="rounded-xl bg-muted/50 border border-border/50 p-3">
-                        <div className="flex items-center gap-1.5 mb-2">
-                          {(() => {
-                            const Icon = dimensions[ci].icon;
-                            return <Icon className="w-3.5 h-3.5 text-muted-foreground/50" />;
-                          })()}
-                          <span className="text-[11px] text-muted-foreground/60">{dimensions[ci].label}</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-snug">{cell}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="p-6 bg-primary/[0.02]">
-                  <div className="flex items-center gap-2 mb-5">
-                    <div className="w-3 h-3 rounded-full bg-primary" />
-                    <span className="text-sm font-bold text-primary">Nocoding AI 大學</span>
-                  </div>
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    {row.after.map((cell, ci) => (
-                      <div key={ci} className="rounded-xl bg-primary/5 border border-primary/15 p-3">
-                        <div className="flex items-center gap-1.5 mb-2">
-                          {(() => {
-                            const Icon = dimensions[ci].icon;
-                            return <Icon className="w-3.5 h-3.5 text-primary/60" />;
-                          })()}
-                          <span className="text-[11px] text-primary/70">{dimensions[ci].label}</span>
-                        </div>
-                        <p className="text-sm text-foreground font-medium leading-snug">{cell}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-50px" }}
+          transition={{ duration: 0.6 }}
+          className="max-w-4xl mx-auto"
+        >
+          <img
+            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8820%E6%97%A5%20%E4%B8%8A%E5%8D%8802_57_55.png"
+            alt="一般 AI 課程 vs Nocoding AI 大學 學習成果對比"
+            className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
+            loading="lazy"
+          />
+        </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
