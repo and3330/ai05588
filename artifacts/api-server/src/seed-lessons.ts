@@ -1,6 +1,6 @@
 import { db } from "@workspace/db";
-import { lessonsTable, lessonContentsTable } from "@workspace/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { lessonsTable, lessonContentsTable, coursesTable } from "@workspace/db/schema";
+import { eq, sql, isNull } from "drizzle-orm";
 
 const LESSONS = [
   {
@@ -211,6 +211,23 @@ export async function seedLessons() {
       console.log(`Seed: inserted ${inserted}, updated ${updated} lessons`);
     } else {
       console.log(`Seed: all ${LESSONS.length} lessons up to date`);
+    }
+
+    const [vibe] = await db
+      .select({ id: coursesTable.id })
+      .from(coursesTable)
+      .where(eq(coursesTable.slug, "vibecoding"))
+      .limit(1);
+
+    if (vibe) {
+      const backfilled = await db
+        .update(lessonsTable)
+        .set({ courseId: vibe.id })
+        .where(isNull(lessonsTable.courseId))
+        .returning({ id: lessonsTable.id });
+      if (backfilled.length > 0) {
+        console.log(`Seed: backfilled courseId=vibecoding on ${backfilled.length} unassigned lessons`);
+      }
     }
   } catch (err) {
     console.error("seedLessons error:", err);
