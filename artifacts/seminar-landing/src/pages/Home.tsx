@@ -329,43 +329,6 @@ export default function Home() {
                     </div>
                   </motion.div>
 
-                  {/* Mobile-only mini pricing card */}
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.3 }}
-                    className="lg:hidden mt-4 rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-4 shadow-xl shadow-primary/10"
-                  >
-                    <div className="flex items-end justify-between gap-3 mb-3">
-                      <div>
-                        <p className="text-[10px] font-bold text-muted-foreground">主課程優惠價</p>
-                        <div className="flex items-baseline gap-1.5 mt-0.5">
-                          <span className="text-2xl font-black text-primary leading-none">
-                            NT$ {PLANS[0].price.toLocaleString()}
-                          </span>
-                          {PLANS[0].originalPrice && (
-                            <span className="text-xs line-through text-muted-foreground">
-                              {PLANS[0].originalPrice.toLocaleString()}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      {PLANS[0].badge && (
-                        <span className="px-2 py-1 rounded-md bg-red-500/15 text-red-500 text-[11px] font-black whitespace-nowrap">
-                          {PLANS[0].badge}
-                        </span>
-                      )}
-                    </div>
-                    <a
-                      href={PLANS[0].href}
-                      onClick={() => tracking.clickCheckout("home_mobile_mini")}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25"
-                    >
-                      <ShoppingCart className="w-4 h-4" />
-                      立即查看方案 / 結帳
-                      <ArrowRight className="w-4 h-4" />
-                    </a>
-                  </motion.div>
                 </section>
 
                 {/* Highlights */}
@@ -435,6 +398,48 @@ export default function Home() {
                   <RegisterSection />
                   <FAQSection />
                   <LineCtaSection />
+
+                  {/* Mobile-only mini pricing card — placed at the very bottom for users who don't want to wait for the seminar */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: "-50px" }}
+                    transition={{ duration: 0.5 }}
+                    className="lg:hidden mx-3 sm:mx-6 mt-6 mb-8 rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-4 shadow-xl shadow-primary/10"
+                  >
+                    <p className="text-center text-sm font-bold text-muted-foreground mb-3">
+                      不想等說明會？
+                    </p>
+                    <div className="flex items-end justify-between gap-3 mb-3">
+                      <div>
+                        <p className="text-[10px] font-bold text-muted-foreground">主課程優惠價</p>
+                        <div className="flex items-baseline gap-1.5 mt-0.5">
+                          <span className="text-2xl font-black text-primary leading-none">
+                            NT$ {PLANS[0].price.toLocaleString()}
+                          </span>
+                          {PLANS[0].originalPrice && (
+                            <span className="text-xs line-through text-muted-foreground">
+                              {PLANS[0].originalPrice.toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {PLANS[0].badge && (
+                        <span className="px-2 py-1 rounded-md bg-red-500/15 text-red-500 text-[11px] font-black whitespace-nowrap">
+                          {PLANS[0].badge}
+                        </span>
+                      )}
+                    </div>
+                    <a
+                      href={PLANS[0].href}
+                      onClick={() => tracking.clickCheckout("home_mobile_bottom")}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25"
+                    >
+                      <ShoppingCart className="w-4 h-4" />
+                      直接查看方案購買
+                      <ArrowRight className="w-4 h-4" />
+                    </a>
+                  </motion.div>
                 </div>
               </div>
 
