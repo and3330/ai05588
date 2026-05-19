@@ -27,7 +27,6 @@ import { TestimonialsSection } from "../components/TestimonialsSection";
 import { StudentOutcomesSection } from "../components/StudentOutcomesSection";
 import { CurriculumSection } from "../components/CurriculumSection";
 import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSection";
-import { ComparisonSection } from "../components/ComparisonSection";
 import { GuaranteeSection } from "../components/GuaranteeSection";
 import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
@@ -434,7 +433,6 @@ export default function Home() {
                   <CurriculumSection />
                   <ExclusiveResourcesSection />
                   <TestimonialsSection />
-                  <ComparisonSection />
                   <GuaranteeSection />
                   <RegisterSection />
                   <FAQSection />

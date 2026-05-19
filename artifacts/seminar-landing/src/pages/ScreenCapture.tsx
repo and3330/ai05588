@@ -10,7 +10,6 @@ import { TestimonialsSection } from "../components/TestimonialsSection";
 import { StudentOutcomesSection } from "../components/StudentOutcomesSection";
 import { CurriculumSection } from "../components/CurriculumSection";
 import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSection";
-import { ComparisonSection } from "../components/ComparisonSection";
 import { PricingSection } from "../components/PricingSection";
 import { GuaranteeSection } from "../components/GuaranteeSection";
 import { RegisterSection } from "../components/RegisterSection";
@@ -175,7 +174,6 @@ export default function ScreenCapture() {
           <CurriculumSection />
           <ExclusiveResourcesSection />
           <TestimonialsSection />
-          <ComparisonSection />
           <PricingSection />
           <GuaranteeSection />
           <RegisterSection />

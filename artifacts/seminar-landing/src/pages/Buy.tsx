@@ -13,7 +13,6 @@ import { TestimonialsSection } from "../components/TestimonialsSection";
 import { StudentOutcomesSection } from "../components/StudentOutcomesSection";
 import { CurriculumSection } from "../components/CurriculumSection";
 import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSection";
-import { ComparisonSection } from "../components/ComparisonSection";
 import { PricingSection } from "../components/PricingSection";
 import { GuaranteeSection } from "../components/GuaranteeSection";
 import { BuyCtaSection } from "../components/BuyCtaSection";
@@ -64,7 +63,6 @@ export default function Buy() {
         <CurriculumSection />
         <ExclusiveResourcesSection />
         <TestimonialsSection />
-        <ComparisonSection />
         <PricingSection mode="buy" />
         <GuaranteeSection />
         <BuyCtaSection />
