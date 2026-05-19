@@ -1,6 +1,6 @@
 import { db } from "@workspace/db";
 import { crowdfundingCampaignsTable, crowdfundingPlansTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 
 const AI_VIDEO_CAMPAIGN = {
   slug: "ai-video",
@@ -17,10 +17,11 @@ const AI_VIDEO_CAMPAIGN = {
 const AI_VIDEO_PLANS = [
   {
     code: "ai-video-single",
-    title: "單套課程・募資優惠價",
+    title: "單堂課程",
     description: "一個人輕鬆入手，掌握 AI 影音實戰",
     price: 5980,
-    badge: "最熱門",
+    originalPrice: 26900,
+    badge: "募資優惠價",
     sortOrder: 1,
     features: [
       "10 堂完整課程（直播+錄播）",
@@ -30,30 +31,32 @@ const AI_VIDEO_PLANS = [
     ],
   },
   {
-    code: "ai-video-double",
-    title: "雙人團購・最划算",
-    description: "揪好友一起學，每人省更多",
-    price: 9980,
-    badge: "省 NT$1,980",
+    code: "ai-video-bundle",
+    title: "加碼優惠包",
+    description: "AI 影音實戰課 ＋ 商用 SKILL 包下載（價值 NT$3,000）",
+    price: 6888,
+    originalPrice: 29900,
+    badge: "限量加贈",
     sortOrder: 2,
     features: [
-      "2 套完整課程（可分享給朋友）",
-      "2 個獨立帳號",
+      "10 堂完整課程",
+      "商用 SKILL 包下載（價值 NT$3,000）",
+      "AI 影音工具完整指南",
       "終身學員社群",
-      "平均每人僅 NT$4,990",
     ],
   },
   {
-    code: "ai-video-gift",
-    title: "課程＋AI 素材包・加碼贈",
-    description: "加贈獨家 AI 素材包與範本庫",
-    price: 6888,
-    badge: "限量加贈",
+    code: "ai-video-startup",
+    title: "AI 創業套餐",
+    description: "AI 影音實戰 ＋ AI 創業家 Vibecoding 雙課程合購",
+    price: 9980,
+    originalPrice: 52700,
+    badge: "最划算",
     sortOrder: 3,
     features: [
-      "10 堂完整課程",
-      "獨家 AI 素材包（價值 NT$2,000）",
-      "商用範本庫",
+      "AI 影音實戰（10 堂課，原價 NT$26,900）",
+      "AI 創業家 Vibecoding（原價 NT$25,800）",
+      "兩套課程終身觀看",
       "終身學員社群",
     ],
   },
@@ -70,6 +73,17 @@ export async function seedCrowdfunding() {
     let campaignId: number;
     if (existing.length > 0) {
       campaignId = existing[0].id;
+      // Refresh campaign-level meta (idempotent)
+      await db
+        .update(crowdfundingCampaignsTable)
+        .set({
+          title: AI_VIDEO_CAMPAIGN.title,
+          subtitle: AI_VIDEO_CAMPAIGN.subtitle,
+          originalPrice: AI_VIDEO_CAMPAIGN.originalPrice,
+          productMatch: AI_VIDEO_CAMPAIGN.productMatch,
+          updatedAt: new Date(),
+        })
+        .where(eq(crowdfundingCampaignsTable.id, campaignId));
     } else {
       const [inserted] = await db
         .insert(crowdfundingCampaignsTable)
@@ -79,6 +93,7 @@ export async function seedCrowdfunding() {
       console.log(`[seed-crowdfunding] Created campaign "${AI_VIDEO_CAMPAIGN.slug}" (id=${campaignId})`);
     }
 
+    // Upsert each plan (insert if missing, update content otherwise)
     for (const plan of AI_VIDEO_PLANS) {
       const existingPlan = await db
         .select({ id: crowdfundingPlansTable.id })
@@ -89,10 +104,40 @@ export async function seedCrowdfunding() {
         await db.insert(crowdfundingPlansTable).values({
           campaignId,
           ...plan,
+          isActive: true,
         });
         console.log(`[seed-crowdfunding] Created plan "${plan.code}"`);
+      } else {
+        await db
+          .update(crowdfundingPlansTable)
+          .set({
+            campaignId,
+            title: plan.title,
+            description: plan.description,
+            price: plan.price,
+            originalPrice: plan.originalPrice,
+            badge: plan.badge,
+            features: plan.features,
+            sortOrder: plan.sortOrder,
+            isActive: true,
+            updatedAt: new Date(),
+          })
+          .where(eq(crowdfundingPlansTable.id, existingPlan[0].id));
       }
     }
+
+    // Deactivate any other plans on this campaign that are no longer in the
+    // canonical list. Soft (isActive=false) so order history stays valid.
+    const canonicalCodes = AI_VIDEO_PLANS.map((p) => p.code);
+    await db
+      .update(crowdfundingPlansTable)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(
+        and(
+          eq(crowdfundingPlansTable.campaignId, campaignId),
+          notInArray(crowdfundingPlansTable.code, canonicalCodes),
+        ),
+      );
   } catch (err) {
     console.error("[seed-crowdfunding] failed:", err);
   }

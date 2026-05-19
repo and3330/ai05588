@@ -83,6 +83,7 @@ type Plan = {
   title: string;
   description: string | null;
   price: number;
+  originalPrice: number | null;
   badge: string | null;
   features: string[];
 };
@@ -188,9 +189,11 @@ export default function AiVideoCourse() {
 
   const countdown = useCountdown(campaign?.deadline);
   const selectedPlan = plans.find((p) => p.code === selectedCode) || plans[0];
-  const savings = campaign && selectedPlan ? campaign.originalPrice - selectedPlan.price : 0;
-  const discountTenths = campaign && selectedPlan && campaign.originalPrice > 0
-    ? Math.round((selectedPlan.price / campaign.originalPrice) * 100) / 10
+  const effectiveOriginal =
+    selectedPlan?.originalPrice ?? campaign?.originalPrice ?? 0;
+  const savings = selectedPlan ? effectiveOriginal - selectedPlan.price : 0;
+  const discountTenths = selectedPlan && effectiveOriginal > 0
+    ? Math.round((selectedPlan.price / effectiveOriginal) * 100) / 10
     : 0;
   const percent = stats?.percent ?? 0;
   const progressWidth = Math.min(100, percent);
@@ -298,7 +301,7 @@ export default function AiVideoCourse() {
             <div className="rounded-lg bg-muted/40 p-2.5">
               <div className="text-[10px] text-muted-foreground">原價</div>
               <div className="text-sm font-bold line-through text-muted-foreground">
-                NT$ {campaign.originalPrice.toLocaleString()}
+                NT$ {effectiveOriginal.toLocaleString()}
               </div>
             </div>
             <div className="rounded-lg bg-primary/10 p-2.5">

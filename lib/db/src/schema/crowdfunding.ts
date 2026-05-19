@@ -25,6 +25,7 @@ export const crowdfundingPlansTable = pgTable("crowdfunding_plans", {
   title: text("title").notNull(),
   description: text("description"),
   price: real("price").notNull(),
+  originalPrice: real("original_price"),
   badge: text("badge"),
   features: jsonb("features").$type<string[]>().notNull().default([]),
   sortOrder: integer("sort_order").notNull().default(0),

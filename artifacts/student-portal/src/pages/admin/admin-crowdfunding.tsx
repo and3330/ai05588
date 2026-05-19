@@ -9,6 +9,7 @@ interface Plan {
   title: string;
   description: string | null;
   price: number;
+  originalPrice: number | null;
   badge: string | null;
   features: string[];
   sortOrder: number;
@@ -208,6 +209,9 @@ function PlanModal({
   const [title, setTitle] = React.useState(plan?.title || "");
   const [description, setDescription] = React.useState(plan?.description || "");
   const [price, setPrice] = React.useState(plan?.price ?? 0);
+  const [originalPrice, setOriginalPrice] = React.useState<number | "">(
+    plan?.originalPrice ?? "",
+  );
   const [badge, setBadge] = React.useState(plan?.badge || "");
   const [features, setFeatures] = React.useState((plan?.features || []).join("\n"));
   const [sortOrder, setSortOrder] = React.useState(plan?.sortOrder ?? 0);
@@ -229,6 +233,7 @@ function PlanModal({
         title,
         description: description || null,
         price: Number(price),
+        originalPrice: originalPrice === "" ? null : Number(originalPrice),
         badge: badge || null,
         features: featuresArr,
         sortOrder: Number(sortOrder),
@@ -312,6 +317,18 @@ function PlanModal({
               type="number"
               value={price}
               onChange={(e) => setPrice(Number(e.target.value))}
+              className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              原價 (NT$) <span className="text-xs text-muted-foreground font-normal">— 空白則套用活動原價</span>
+            </label>
+            <input
+              type="number"
+              value={originalPrice}
+              onChange={(e) => setOriginalPrice(e.target.value === "" ? "" : Number(e.target.value))}
+              placeholder="例如：29900"
               className="w-full px-3 py-2 rounded-xl border border-border text-sm"
             />
           </div>

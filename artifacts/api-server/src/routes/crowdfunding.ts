@@ -109,6 +109,7 @@ router.get("/crowdfunding/:slug", async (req, res) => {
         title: p.title,
         description: p.description,
         price: p.price,
+        originalPrice: p.originalPrice ?? null,
         badge: p.badge,
         features: p.features || [],
         sortOrder: p.sortOrder,
@@ -241,6 +242,7 @@ router.post("/admin/crowdfunding/campaigns/:id/plans", requireAdmin, async (req,
     title?: string;
     description?: string | null;
     price?: number;
+    originalPrice?: number | null;
     badge?: string | null;
     features?: string[];
     sortOrder?: number;
@@ -283,6 +285,10 @@ router.post("/admin/crowdfunding/campaigns/:id/plans", requireAdmin, async (req,
         title: body.title,
         description: body.description ?? null,
         price: body.price,
+        originalPrice:
+          typeof body.originalPrice === "number" && Number.isFinite(body.originalPrice)
+            ? body.originalPrice
+            : null,
         badge: body.badge ?? null,
         features: Array.isArray(body.features) ? body.features : [],
         sortOrder: typeof body.sortOrder === "number" ? body.sortOrder : 0,
@@ -306,6 +312,7 @@ router.put("/admin/crowdfunding/plans/:id", requireAdmin, async (req, res) => {
     title: string;
     description: string | null;
     price: number;
+    originalPrice: number | null;
     badge: string | null;
     features: string[];
     sortOrder: number;
@@ -323,6 +330,20 @@ router.put("/admin/crowdfunding/plans/:id", requireAdmin, async (req, res) => {
       res.status(400).json({ message: "價格必須為非負整數" }); return;
     }
     patch.price = body.price;
+  }
+  if (body.originalPrice !== undefined) {
+    if (body.originalPrice === null) {
+      patch.originalPrice = null;
+    } else if (
+      typeof body.originalPrice !== "number" ||
+      !Number.isFinite(body.originalPrice) ||
+      !Number.isInteger(body.originalPrice) ||
+      body.originalPrice < 0
+    ) {
+      res.status(400).json({ message: "原價必須為非負整數" }); return;
+    } else {
+      patch.originalPrice = body.originalPrice;
+    }
   }
   if (body.badge !== undefined) patch.badge = body.badge;
   if (Array.isArray(body.features)) patch.features = body.features;
