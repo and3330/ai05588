@@ -559,8 +559,12 @@ export default function AiVideoCourse() {
               </div>
               <div className="rounded-3xl bg-gradient-to-br from-primary/5 via-card to-accent/5 border-2 border-primary/20 p-6 sm:p-8">
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0 shadow-xl">
-                    <GraduationCap className="w-12 h-12 text-white" />
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden shrink-0 shadow-xl ring-4 ring-primary/20">
+                    <img
+                      src="https://ictapro.b-cdn.net/2024_01%20(1).jpg"
+                      alt="黃宏瑞 老師"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                   <div className="flex-1 text-center sm:text-left">
                     <h3 className="text-xl font-black mb-2">黃宏瑞</h3>
