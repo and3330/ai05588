@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, crowdfundingPlansTable, crowdfundingCampaignsTable } from "@workspace/db/schema";
 import OpenAI from "openai";
 import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -2379,7 +2379,7 @@ router.get("/admin/finance/expenses", requireAdminOrSubAdmin, async (_req, res) 
 
 router.post("/admin/finance/expenses", requireAdmin, async (req, res) => {
   try {
-    const { category, description, amount, currency, date, note } = req.body;
+    const { category, description, amount, currency, date, note, projectCode } = req.body;
     if (!category || !description || !amount || !date) {
       res.status(400).json({ message: "缺少必填欄位" });
       return;
@@ -2393,6 +2393,7 @@ router.post("/admin/finance/expenses", requireAdmin, async (req, res) => {
         currency: currency || "TWD",
         date: new Date(date),
         note: note || null,
+        projectCode: projectCode && projectCode !== "" ? projectCode : null,
       })
       .returning();
     res.json(expense);
@@ -2405,7 +2406,7 @@ router.post("/admin/finance/expenses", requireAdmin, async (req, res) => {
 router.put("/admin/finance/expenses/:id", requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    const { category, description, amount, currency, date, note } = req.body;
+    const { category, description, amount, currency, date, note, projectCode } = req.body;
     const [updated] = await db
       .update(expensesTable)
       .set({
@@ -2415,6 +2416,7 @@ router.put("/admin/finance/expenses/:id", requireAdmin, async (req, res) => {
         ...(currency && { currency }),
         ...(date && { date: new Date(date) }),
         note: note ?? null,
+        ...(projectCode !== undefined && { projectCode: projectCode && projectCode !== "" ? projectCode : null }),
         updatedAt: new Date(),
       })
       .where(eq(expensesTable.id, id))
@@ -2689,6 +2691,255 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) =
     });
   } catch (err) {
     console.error("Admin finance summary error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+// ============================================================================
+// Per-course revenue & P&L
+// ============================================================================
+
+const UNKNOWN_PROJECT = "unknown";
+const SHARED_PROJECT = "shared";
+
+async function buildPlanToProjectMap(): Promise<{
+  planToProject: Map<string, string>;
+  projects: Array<{ code: string; label: string }>;
+}> {
+  const plans = await db
+    .select({
+      planCode: crowdfundingPlansTable.code,
+      campaignSlug: crowdfundingCampaignsTable.slug,
+      campaignTitle: crowdfundingCampaignsTable.title,
+    })
+    .from(crowdfundingPlansTable)
+    .innerJoin(
+      crowdfundingCampaignsTable,
+      eq(crowdfundingPlansTable.campaignId, crowdfundingCampaignsTable.id),
+    );
+  const planToProject = new Map<string, string>();
+  const projectMap = new Map<string, string>();
+  for (const p of plans) {
+    planToProject.set(p.planCode, p.campaignSlug);
+    if (!projectMap.has(p.campaignSlug)) {
+      projectMap.set(p.campaignSlug, p.campaignTitle);
+    }
+  }
+  const projects = Array.from(projectMap.entries()).map(([code, label]) => ({ code, label }));
+  projects.push({ code: SHARED_PROJECT, label: "公共 / 未分攤" });
+  return { planToProject, projects };
+}
+
+function resolveProject(planCode: string | null | undefined, planToProject: Map<string, string>): string {
+  if (!planCode) return UNKNOWN_PROJECT;
+  return planToProject.get(planCode) ?? UNKNOWN_PROJECT;
+}
+
+router.get("/admin/finance/projects", requireAdminOrSubAdmin, async (_req, res) => {
+  try {
+    const { projects } = await buildPlanToProjectMap();
+    res.json(projects);
+  } catch (err) {
+    console.error("Admin get projects error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (_req, res) => {
+  try {
+    const { planToProject, projects } = await buildPlanToProjectMap();
+    const projectLabels = new Map<string, string>();
+    for (const p of projects) projectLabels.set(p.code, p.label);
+    projectLabels.set(UNKNOWN_PROJECT, "未分類 (無 plan code)");
+
+    const purchases = await db
+      .select({
+        amount: purchasesTable.amount,
+        currency: purchasesTable.currency,
+        status: purchasesTable.status,
+        createdAt: purchasesTable.createdAt,
+        planCode: purchasesTable.crowdfundingPlanCode,
+      })
+      .from(purchasesTable)
+      .where(eq(purchasesTable.status, "completed"));
+
+    const now = new Date();
+    const d7 = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const d30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    type Bucket = {
+      project: string;
+      label: string;
+      orderCount: number;
+      revenue: number;
+      revenue7d: number;
+      revenue30d: number;
+      count7d: number;
+      count30d: number;
+    };
+    const buckets = new Map<string, Bucket>();
+    const getBucket = (proj: string): Bucket => {
+      let b = buckets.get(proj);
+      if (!b) {
+        b = {
+          project: proj,
+          label: projectLabels.get(proj) || proj,
+          orderCount: 0,
+          revenue: 0,
+          revenue7d: 0,
+          revenue30d: 0,
+          count7d: 0,
+          count30d: 0,
+        };
+        buckets.set(proj, b);
+      }
+      return b;
+    };
+
+    for (const p of purchases) {
+      const proj = resolveProject(p.planCode, planToProject);
+      const b = getBucket(proj);
+      const isTwd = !p.currency || p.currency.toUpperCase() === "TWD";
+      const amt = isTwd ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
+      b.orderCount += 1;
+      b.revenue += amt;
+      const created = new Date(p.createdAt);
+      if (created >= d30) {
+        b.revenue30d += amt;
+        b.count30d += 1;
+      }
+      if (created >= d7) {
+        b.revenue7d += amt;
+        b.count7d += 1;
+      }
+    }
+
+    const rows = Array.from(buckets.values())
+      .map((b) => ({
+        ...b,
+        avgOrderValue: b.orderCount > 0 ? b.revenue / b.orderCount : 0,
+      }))
+      .sort((a, b) => b.revenue - a.revenue);
+
+    res.json({
+      projects: rows,
+      totalRevenue: rows.reduce((s, r) => s + r.revenue, 0),
+      totalOrders: rows.reduce((s, r) => s + r.orderCount, 0),
+    });
+  } catch (err) {
+    console.error("Admin course stats error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const allocateShared = req.query.allocateShared !== "false"; // default true
+    const { planToProject, projects } = await buildPlanToProjectMap();
+    const projectLabels = new Map<string, string>();
+    for (const p of projects) projectLabels.set(p.code, p.label);
+    projectLabels.set(UNKNOWN_PROJECT, "未分類 (無 plan code)");
+
+    const [purchases, expenses] = await Promise.all([
+      db
+        .select({
+          amount: purchasesTable.amount,
+          currency: purchasesTable.currency,
+          status: purchasesTable.status,
+          planCode: purchasesTable.crowdfundingPlanCode,
+        })
+        .from(purchasesTable)
+        .where(eq(purchasesTable.status, "completed")),
+      db.select().from(expensesTable),
+    ]);
+
+    const STRIPE_FEE_RATE = 0.06;
+
+    type PnL = {
+      project: string;
+      label: string;
+      orderCount: number;
+      revenue: number;
+      channelFees: number;
+      directExpense: number;
+      allocatedShared: number;
+      totalCost: number;
+      netProfit: number;
+    };
+    const buckets = new Map<string, PnL>();
+    const ensure = (proj: string): PnL => {
+      let b = buckets.get(proj);
+      if (!b) {
+        b = {
+          project: proj,
+          label: projectLabels.get(proj) || proj,
+          orderCount: 0,
+          revenue: 0,
+          channelFees: 0,
+          directExpense: 0,
+          allocatedShared: 0,
+          totalCost: 0,
+          netProfit: 0,
+        };
+        buckets.set(proj, b);
+      }
+      return b;
+    };
+
+    for (const p of purchases) {
+      const proj = resolveProject(p.planCode, planToProject);
+      const b = ensure(proj);
+      const isTwd = !p.currency || p.currency.toUpperCase() === "TWD";
+      const amt = isTwd ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
+      b.orderCount += 1;
+      b.revenue += amt;
+      b.channelFees += amt * STRIPE_FEE_RATE;
+    }
+
+    let sharedExpense = 0;
+    for (const e of expenses) {
+      const code = e.projectCode;
+      if (!code || code === SHARED_PROJECT) {
+        sharedExpense += e.amount;
+      } else {
+        const b = ensure(code);
+        b.directExpense += e.amount;
+      }
+    }
+
+    const totalRevenue = Array.from(buckets.values()).reduce((s, b) => s + b.revenue, 0);
+    // Only allocate when (1) caller wants it AND (2) there is revenue to allocate against.
+    // Otherwise the shared cost stays unallocated and is deducted at the totals level.
+    const canAllocate = allocateShared && totalRevenue > 0;
+    if (canAllocate) {
+      for (const b of buckets.values()) {
+        b.allocatedShared = sharedExpense * (b.revenue / totalRevenue);
+      }
+    }
+
+    for (const b of buckets.values()) {
+      b.totalCost = b.channelFees + b.directExpense + b.allocatedShared;
+      b.netProfit = b.revenue - b.totalCost;
+    }
+
+    const rows = Array.from(buckets.values()).sort((a, b) => b.revenue - a.revenue);
+    const unallocatedShared = canAllocate ? 0 : sharedExpense;
+
+    res.json({
+      projects: rows,
+      sharedExpense,
+      sharedAllocated: canAllocate,
+      unallocatedShared,
+      totals: {
+        revenue: totalRevenue,
+        channelFees: rows.reduce((s, b) => s + b.channelFees, 0),
+        directExpense: rows.reduce((s, b) => s + b.directExpense, 0),
+        sharedExpense,
+        netProfit: rows.reduce((s, b) => s + b.netProfit, 0) - unallocatedShared,
+      },
+    });
+  } catch (err) {
+    console.error("Admin project pnl error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

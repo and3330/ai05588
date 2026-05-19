@@ -26,6 +26,56 @@ interface Expense {
   currency: string;
   date: string;
   note: string | null;
+  projectCode: string | null;
+}
+
+interface ProjectInfo {
+  code: string;
+  label: string;
+}
+
+interface CourseStatsRow {
+  project: string;
+  label: string;
+  orderCount: number;
+  revenue: number;
+  revenue7d: number;
+  revenue30d: number;
+  count7d: number;
+  count30d: number;
+  avgOrderValue: number;
+}
+
+interface CourseStats {
+  projects: CourseStatsRow[];
+  totalRevenue: number;
+  totalOrders: number;
+}
+
+interface PnLRow {
+  project: string;
+  label: string;
+  orderCount: number;
+  revenue: number;
+  channelFees: number;
+  directExpense: number;
+  allocatedShared: number;
+  totalCost: number;
+  netProfit: number;
+}
+
+interface ProjectPnL {
+  projects: PnLRow[];
+  sharedExpense: number;
+  sharedAllocated: boolean;
+  unallocatedShared?: number;
+  totals: {
+    revenue: number;
+    channelFees: number;
+    directExpense: number;
+    sharedExpense: number;
+    netProfit: number;
+  };
 }
 
 interface IncomeRecord {
@@ -149,7 +199,7 @@ interface AdRoasData {
   roi: number;
 }
 
-type Tab = "overview" | "daily" | "expenses" | "income" | "ad-roas";
+type Tab = "overview" | "daily" | "expenses" | "income" | "ad-roas" | "course-pnl";
 
 export default function AdminFinance() {
   const [tab, setTab] = React.useState<Tab>("overview");
@@ -160,6 +210,10 @@ export default function AdminFinance() {
   const [dailyDays, setDailyDays] = React.useState(30);
   const [adRoas, setAdRoas] = React.useState<AdRoasData | null>(null);
   const [adRoasDays, setAdRoasDays] = React.useState(30);
+  const [projects, setProjects] = React.useState<ProjectInfo[]>([]);
+  const [courseStats, setCourseStats] = React.useState<CourseStats | null>(null);
+  const [projectPnl, setProjectPnl] = React.useState<ProjectPnL | null>(null);
+  const [allocateShared, setAllocateShared] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
 
   const [showExpenseForm, setShowExpenseForm] = React.useState(false);
@@ -186,24 +240,37 @@ export default function AdminFinance() {
     }
   }, []);
 
+  const fetchProjectPnl = React.useCallback(async (alloc: boolean) => {
+    try {
+      const res = await fetch(`${API}/api/admin/finance/project-pnl?allocateShared=${alloc}`, { credentials: "include" });
+      if (res.ok) setProjectPnl(await res.json());
+    } catch (err) {
+      console.error("Failed to fetch project pnl:", err);
+    }
+  }, []);
+
   const fetchAll = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [sRes, eRes, iRes] = await Promise.all([
+      const [sRes, eRes, iRes, pRes, csRes] = await Promise.all([
         fetch(`${API}/api/admin/finance/summary`, { credentials: "include" }),
         fetch(`${API}/api/admin/finance/expenses`, { credentials: "include" }),
         fetch(`${API}/api/admin/finance/income`, { credentials: "include" }),
+        fetch(`${API}/api/admin/finance/projects`, { credentials: "include" }),
+        fetch(`${API}/api/admin/finance/course-stats`, { credentials: "include" }),
       ]);
       if (sRes.ok) setSummary(await sRes.json());
       if (eRes.ok) setExpenses(await eRes.json());
       if (iRes.ok) setIncome(await iRes.json());
-      await Promise.all([fetchDailyOrders(dailyDays), fetchAdRoas(adRoasDays)]);
+      if (pRes.ok) setProjects(await pRes.json());
+      if (csRes.ok) setCourseStats(await csRes.json());
+      await Promise.all([fetchDailyOrders(dailyDays), fetchAdRoas(adRoasDays), fetchProjectPnl(allocateShared)]);
     } catch (err) {
       console.error("Failed to fetch finance data:", err);
     } finally {
       setLoading(false);
     }
-  }, [fetchDailyOrders, dailyDays, fetchAdRoas, adRoasDays]);
+  }, [fetchDailyOrders, dailyDays, fetchAdRoas, adRoasDays, fetchProjectPnl, allocateShared]);
 
   React.useEffect(() => {
     fetchAll();
@@ -290,7 +357,7 @@ export default function AdminFinance() {
       </motion.div>
 
       <div className="flex gap-2 border-b border-border pb-0 overflow-x-auto">
-        {(["overview", "daily", "ad-roas", "expenses", "income"] as Tab[]).map((t) => (
+        {(["overview", "course-pnl", "daily", "ad-roas", "expenses", "income"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -300,12 +367,23 @@ export default function AdminFinance() {
                 : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
             }`}
           >
-            {t === "overview" ? "總覽" : t === "daily" ? "每日訂單" : t === "ad-roas" ? "廣告 ROAS" : t === "expenses" ? "支出記錄" : "收入記錄"}
+            {t === "overview" ? "總覽" : t === "course-pnl" ? "按課程損益" : t === "daily" ? "每日訂單" : t === "ad-roas" ? "廣告 ROAS" : t === "expenses" ? "支出記錄" : "收入記錄"}
           </button>
         ))}
       </div>
 
       {tab === "overview" && summary && <OverviewTab summary={summary} />}
+      {tab === "course-pnl" && (
+        <CoursePnlTab
+          stats={courseStats}
+          pnl={projectPnl}
+          allocateShared={allocateShared}
+          onToggleAllocate={(v) => {
+            setAllocateShared(v);
+            fetchProjectPnl(v);
+          }}
+        />
+      )}
       {tab === "ad-roas" && adRoas && (
         <AdRoasTab
           data={adRoas}
@@ -329,6 +407,7 @@ export default function AdminFinance() {
       {tab === "expenses" && (
         <ExpensesTab
           expenses={expenses}
+          projects={projects}
           onAdd={() => {
             setEditingExpense(null);
             setShowExpenseForm(true);
@@ -375,6 +454,16 @@ export default function AdminFinance() {
               },
               { name: "description", label: "說明", type: "text", defaultValue: editingExpense?.description || "" },
               { name: "amount", label: "金額 (NT$)", type: "number", defaultValue: editingExpense?.amount?.toString() || "" },
+              {
+                name: "projectCode",
+                label: "歸屬課程（用於計算每課程損益）",
+                type: "select",
+                options: [
+                  { value: "", label: "未指定（視為公共成本）" },
+                  ...projects.map((p) => ({ value: p.code, label: p.label })),
+                ],
+                defaultValue: editingExpense?.projectCode || "",
+              },
               { name: "date", label: "日期", type: "date", defaultValue: editingExpense ? toInputDate(editingExpense.date) : new Date().toISOString().split("T")[0] },
               { name: "note", label: "備註", type: "text", defaultValue: editingExpense?.note || "" },
             ]}
@@ -1045,15 +1134,21 @@ function StatCard({
 
 function ExpensesTab({
   expenses,
+  projects,
   onAdd,
   onEdit,
   onDelete,
 }: {
   expenses: Expense[];
+  projects: ProjectInfo[];
   onAdd: () => void;
   onEdit: (e: Expense) => void;
   onDelete: (id: number) => void;
 }) {
+  const projectLabel = (code: string | null) => {
+    if (!code) return "—";
+    return projects.find((p) => p.code === code)?.label || code;
+  };
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
       <div className="flex items-center justify-between">
@@ -1080,6 +1175,7 @@ function ExpensesTab({
                 <tr className="border-b border-border/50 bg-muted/30">
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">日期</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">類別</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">歸屬課程</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">說明</th>
                   <th className="text-right px-4 py-3 font-medium text-muted-foreground">金額</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">備註</th>
@@ -1093,6 +1189,11 @@ function ExpensesTab({
                     <td className="px-4 py-3">
                       <span className="px-2 py-1 rounded-lg bg-red-100 text-red-700 text-xs font-medium">
                         {EXPENSE_CATEGORIES[e.category] || e.category}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-1 rounded-lg text-xs font-medium ${e.projectCode ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-500"}`}>
+                        {projectLabel(e.projectCode)}
                       </span>
                     </td>
                     <td className="px-4 py-3">{e.description}</td>
@@ -1201,6 +1302,205 @@ function IncomeTab({
           </div>
         </div>
       )}
+    </motion.div>
+  );
+}
+
+function CoursePnlTab({
+  stats,
+  pnl,
+  allocateShared,
+  onToggleAllocate,
+}: {
+  stats: CourseStats | null;
+  pnl: ProjectPnL | null;
+  allocateShared: boolean;
+  onToggleAllocate: (v: boolean) => void;
+}) {
+  if (!stats || !pnl) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-900">
+        <p className="font-medium mb-1">💡 計算方式說明</p>
+        <ul className="space-y-1 text-xs list-disc pl-5">
+          <li><strong>營收</strong>：依訂單的方案代碼（plan code）對應到所屬募資專案分組</li>
+          <li><strong>金流手續費</strong>：營收 × 6%（預設費率）</li>
+          <li><strong>直接支出</strong>：支出記錄中標註「歸屬課程」的部分</li>
+          <li><strong>公共成本分攤</strong>：未標註課程的支出，依各課程營收比例分攤</li>
+          <li><strong>淨利</strong> = 營收 − 手續費 − 直接支出 − 分攤的公共成本</li>
+        </ul>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div className="p-4 rounded-xl bg-blue-50 border border-blue-200">
+          <p className="text-sm text-blue-700 mb-1">總營收</p>
+          <p className="text-2xl font-bold text-blue-700">{formatCurrency(Math.round(pnl.totals.revenue))}</p>
+          <p className="text-xs text-blue-600 mt-1">{stats.totalOrders} 筆訂單</p>
+        </div>
+        <div className="p-4 rounded-xl bg-orange-50 border border-orange-200">
+          <p className="text-sm text-orange-700 mb-1">金流手續費</p>
+          <p className="text-2xl font-bold text-orange-700">{formatCurrency(Math.round(pnl.totals.channelFees))}</p>
+        </div>
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200">
+          <p className="text-sm text-red-700 mb-1">公共成本</p>
+          <p className="text-2xl font-bold text-red-700">{formatCurrency(Math.round(pnl.sharedExpense))}</p>
+          <p className="text-xs text-red-600 mt-1">未標註課程的支出</p>
+        </div>
+        <div className="p-4 rounded-xl bg-violet-50 border border-violet-200">
+          <p className="text-sm text-violet-700 mb-1">總淨利</p>
+          <p className={`text-2xl font-bold ${pnl.totals.netProfit >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+            {formatCurrency(Math.round(pnl.totals.netProfit))}
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-card rounded-2xl border border-border/50 overflow-hidden shadow-sm">
+        <div className="px-6 py-4 border-b border-border/50 bg-muted/30 flex items-center justify-between flex-wrap gap-3">
+          <h3 className="text-lg font-bold font-display text-foreground flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-primary" />
+            各課程損益明細
+          </h3>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allocateShared}
+              onChange={(e) => onToggleAllocate(e.target.checked)}
+              className="w-4 h-4 accent-primary"
+            />
+            <span>依營收比例分攤公共成本</span>
+          </label>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border/50 bg-muted/20">
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">課程</th>
+                <th className="text-center px-4 py-3 font-medium text-muted-foreground">訂單數</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">營收</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">手續費</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">直接支出</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">分攤公共</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">淨利</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">淨利率</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pnl.projects.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="text-center text-muted-foreground py-10">
+                    尚無資料。請先在募資後台建立方案，並有訂單成立。
+                  </td>
+                </tr>
+              ) : (
+                pnl.projects.map((row) => {
+                  const margin = row.revenue > 0 ? (row.netProfit / row.revenue) * 100 : 0;
+                  return (
+                    <tr key={row.project} className="border-b border-border/30 hover:bg-muted/20 transition-colors">
+                      <td className="px-4 py-3 font-medium">{row.label}</td>
+                      <td className="px-4 py-3 text-center">{row.orderCount}</td>
+                      <td className="px-4 py-3 text-right font-bold text-green-600">{formatCurrency(Math.round(row.revenue))}</td>
+                      <td className="px-4 py-3 text-right text-orange-600">−{formatCurrency(Math.round(row.channelFees))}</td>
+                      <td className="px-4 py-3 text-right text-red-600">{row.directExpense > 0 ? `−${formatCurrency(Math.round(row.directExpense))}` : "—"}</td>
+                      <td className="px-4 py-3 text-right text-red-500">{row.allocatedShared > 0 ? `−${formatCurrency(Math.round(row.allocatedShared))}` : "—"}</td>
+                      <td className={`px-4 py-3 text-right font-bold ${row.netProfit >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                        {formatCurrency(Math.round(row.netProfit))}
+                      </td>
+                      <td className={`px-4 py-3 text-right text-sm ${margin >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                        {row.revenue > 0 ? `${margin.toFixed(1)}%` : "—"}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+              {!pnl.sharedAllocated && pnl.sharedExpense > 0 && (
+                <tr className="bg-amber-50/50 border-b border-border/30">
+                  <td className="px-4 py-3 font-medium text-amber-800">
+                    公共未分攤
+                    {allocateShared && pnl.totals.revenue === 0 && (
+                      <span className="text-xs text-amber-600 ml-2">（無營收可分攤）</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center">—</td>
+                  <td className="px-4 py-3 text-right">—</td>
+                  <td className="px-4 py-3 text-right">—</td>
+                  <td className="px-4 py-3 text-right text-red-600">−{formatCurrency(Math.round(pnl.sharedExpense))}</td>
+                  <td className="px-4 py-3 text-right">—</td>
+                  <td className="px-4 py-3 text-right font-bold text-red-700">−{formatCurrency(Math.round(pnl.sharedExpense))}</td>
+                  <td className="px-4 py-3 text-right">—</td>
+                </tr>
+              )}
+            </tbody>
+            <tfoot>
+              <tr className="bg-muted/40 font-bold border-t-2 border-border">
+                <td className="px-4 py-3">合計</td>
+                <td className="px-4 py-3 text-center">{stats.totalOrders}</td>
+                <td className="px-4 py-3 text-right text-green-700">{formatCurrency(Math.round(pnl.totals.revenue))}</td>
+                <td className="px-4 py-3 text-right text-orange-700">−{formatCurrency(Math.round(pnl.totals.channelFees))}</td>
+                <td className="px-4 py-3 text-right text-red-700">−{formatCurrency(Math.round(pnl.totals.directExpense))}</td>
+                <td className="px-4 py-3 text-right text-red-600">{pnl.sharedAllocated ? `−${formatCurrency(Math.round(pnl.sharedExpense))}` : "—"}</td>
+                <td className={`px-4 py-3 text-right ${pnl.totals.netProfit >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                  {formatCurrency(Math.round(pnl.totals.netProfit))}
+                </td>
+                <td className="px-4 py-3 text-right">—</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div className="bg-card rounded-2xl border border-border/50 overflow-hidden shadow-sm">
+        <div className="px-6 py-4 border-b border-border/50 bg-muted/30">
+          <h3 className="text-lg font-bold font-display text-foreground flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-primary" />
+            各課程營收趨勢
+          </h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border/50 bg-muted/20">
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">課程</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">近 7 天</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">近 30 天</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">累計</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">平均客單</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.projects.map((row) => (
+                <tr key={row.project} className="border-b border-border/30 hover:bg-muted/20">
+                  <td className="px-4 py-3 font-medium">{row.label}</td>
+                  <td className="px-4 py-3 text-right">
+                    {row.count7d > 0 ? (
+                      <>
+                        <span className="font-bold text-green-600">{formatCurrency(Math.round(row.revenue7d))}</span>
+                        <span className="text-xs text-muted-foreground ml-2">({row.count7d} 筆)</span>
+                      </>
+                    ) : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {row.count30d > 0 ? (
+                      <>
+                        <span className="font-bold text-green-600">{formatCurrency(Math.round(row.revenue30d))}</span>
+                        <span className="text-xs text-muted-foreground ml-2">({row.count30d} 筆)</span>
+                      </>
+                    ) : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right font-bold text-blue-700">{formatCurrency(Math.round(row.revenue))}</td>
+                  <td className="px-4 py-3 text-right text-muted-foreground">{row.avgOrderValue > 0 ? formatCurrency(Math.round(row.avgOrderValue)) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </motion.div>
   );
 }

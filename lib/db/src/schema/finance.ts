@@ -12,6 +12,7 @@ export const expensesTable = pgTable("expenses", {
   currency: text("currency").notNull().default("TWD"),
   date: timestamp("date").notNull(),
   note: text("note"),
+  projectCode: text("project_code"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
