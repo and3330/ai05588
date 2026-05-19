@@ -845,6 +845,82 @@ const CONSULTATION_PLANS: Record<string, { name: string; amount: number; descrip
   },
 };
 
+// Cross-course upsell: student already owns one course, wants to add the other at $99 USD.
+router.post("/stripe/cross-course-upsell", async (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  const { courseSlug } = (req.body || {}) as { courseSlug?: string };
+  if (!courseSlug || typeof courseSlug !== "string") {
+    res.status(400).json({ message: "缺少 courseSlug" });
+    return;
+  }
+  try {
+    const { getUserEnrolledCourseSlugs } = await import("../lib/courseAccess");
+    const { coursesTable } = await import("@workspace/db/schema");
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.session.userId)).limit(1);
+    if (!user) {
+      res.status(401).json({ message: "找不到使用者" });
+      return;
+    }
+    const [course] = await db.select().from(coursesTable).where(eq(coursesTable.slug, courseSlug)).limit(1);
+    if (!course || !course.isActive) {
+      res.status(404).json({ message: "找不到此課程" });
+      return;
+    }
+    const enrolled = await getUserEnrolledCourseSlugs(user.id);
+    if (enrolled.has(courseSlug)) {
+      res.status(400).json({ message: "您已擁有此課程" });
+      return;
+    }
+    if (enrolled.size === 0) {
+      res.status(403).json({ message: "學員加購優惠僅限既有學員，請先購買任一門課程" });
+      return;
+    }
+
+    const stripe = getStripe();
+    const baseUrl = getBaseUrl();
+    const studentPortalBase = `${baseUrl}/student-portal`;
+    const upsellAmountUsd = 99;
+
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ["card", "alipay", "wechat_pay"],
+      payment_method_options: { wechat_pay: { client: "web" as const } },
+      customer_email: user.email,
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: `學員加購：${course.title}`,
+              description: "既有學員專屬加購價，立即開通課程權限",
+            },
+            unit_amount: upsellAmountUsd * 100,
+          },
+          quantity: 1,
+        },
+      ],
+      mode: "payment",
+      success_url: `${studentPortalBase}/my-courses?upsell=success&slug=${encodeURIComponent(courseSlug)}`,
+      cancel_url: `${studentPortalBase}/my-courses?upsell=cancel`,
+      metadata: {
+        type: "cross_course_upsell",
+        userId: String(user.id),
+        customerEmail: user.email,
+        customerName: user.name,
+        courseSlug,
+        amountUsd: String(upsellAmountUsd),
+      },
+    });
+
+    res.json({ url: session.url });
+  } catch (err) {
+    console.error("Cross-course upsell checkout error:", err);
+    res.status(500).json({ message: "建立付款連結失敗" });
+  }
+});
+
 router.post("/stripe/upgrade-to-full", async (req, res) => {
   if (!req.session.userId) {
     res.status(401).json({ message: "Not logged in" });

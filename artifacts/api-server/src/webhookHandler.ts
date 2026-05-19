@@ -60,6 +60,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
           await handleTierUpgradeCompleted(session);
         } else if (session.metadata?.type === "consultation") {
           await handleConsultationCompleted(session);
+        } else if (session.metadata?.type === "cross_course_upsell") {
+          await handleCrossCourseUpsellCompleted(session);
         } else if (session.metadata?.orderId && session.metadata?.credits) {
           await handleCreditTopupCompleted(session);
         } else {
@@ -891,6 +893,109 @@ async function handleConsultationCompleted(session: Stripe.Checkout.Session) {
   } catch (err) {
     console.error("Error updating consultation booking:", err);
   }
+}
+
+async function handleCrossCourseUpsellCompleted(session: Stripe.Checkout.Session) {
+  console.log(`Cross-course upsell completed: ${session.id}, payment_status: ${session.payment_status}`);
+  if (session.payment_status !== "paid") {
+    console.warn(`Cross-course upsell ${session.id} not yet paid, skipping`);
+    return;
+  }
+
+  const userIdStr = session.metadata?.userId;
+  const courseSlug = session.metadata?.courseSlug;
+  if (!userIdStr || !courseSlug) {
+    console.error("Cross-course upsell missing metadata", session.id);
+    return;
+  }
+  const userId = parseInt(userIdStr, 10);
+  if (!Number.isFinite(userId)) {
+    console.error("Cross-course upsell invalid userId:", userIdStr);
+    return;
+  }
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user) {
+    console.error(`Cross-course upsell user not found: ${userId}`);
+    return;
+  }
+
+  const existingPurchase = await db
+    .select()
+    .from(purchasesTable)
+    .where(eq(purchasesTable.stripeCheckoutSessionId, session.id))
+    .limit(1);
+  const alreadyCompleted = existingPurchase.length > 0 && existingPurchase[0].status === "completed";
+
+  const stripeAmount = session.amount_total ?? 0;
+  const stripeFeeAmount = Math.round(stripeAmount * 0.06);
+  const productName = `學員加購課程：${courseSlug}`;
+
+  if (!alreadyCompleted) {
+    if (existingPurchase.length > 0) {
+      await db
+        .update(purchasesTable)
+        .set({
+          status: "completed",
+          stripePaymentIntentId: session.payment_intent as string,
+          amount: stripeAmount,
+          currency: session.currency ?? "usd",
+          paymentChannel: "stripe",
+          channelFeeRate: "6%",
+          channelFeeAmount: stripeFeeAmount,
+          updatedAt: new Date(),
+        })
+        .where(eq(purchasesTable.stripeCheckoutSessionId, session.id));
+    } else {
+      await db.insert(purchasesTable).values({
+        userId,
+        stripeCheckoutSessionId: session.id,
+        stripePaymentIntentId: session.payment_intent as string,
+        productName,
+        amount: stripeAmount,
+        currency: session.currency ?? "usd",
+        status: "completed",
+        paymentGateway: "stripe",
+        paymentChannel: "stripe",
+        channelFeeRate: "6%",
+        channelFeeAmount: stripeFeeAmount,
+        tier: "full" as const,
+        region: "tw" as const,
+      });
+    }
+  } else {
+    console.log(`Cross-course upsell ${session.id} purchase row already completed; verifying enrollment`);
+  }
+
+  // Always (re)attempt enrollment grant — idempotent via unique index.
+  // Ensures retries recover from prior transient grant failures even when purchase already completed.
+  try {
+    const { grantCoursesToUser } = await import("./lib/courseAccess");
+    await grantCoursesToUser(userId, [courseSlug], `stripe_upsell:${session.id}`);
+    console.log(`Cross-course upsell granted: user=${userId} course=${courseSlug}`);
+  } catch (err) {
+    console.error(`Cross-course upsell ${session.id}: failed to grant enrollment`, err);
+  }
+
+  if (alreadyCompleted) return;
+
+  sendAdminPurchaseNotification({
+    customerName: user.name,
+    customerEmail: user.email,
+    amount: stripeAmount,
+    currency: session.currency ?? "usd",
+    plan: `cross-course-upsell:${courseSlug}`,
+    sessionId: session.id,
+  }).catch((err) => console.error("Admin upsell notification error:", err));
+
+  notifyCoursePurchase({
+    customerName: user.name,
+    customerEmail: user.email,
+    amount: stripeAmount,
+    currency: session.currency ?? "usd",
+    plan: `cross-course-upsell:${courseSlug}`,
+    gateway: "stripe",
+  }).catch((err) => console.error("Slack upsell notification error:", err));
 }
 
 async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
