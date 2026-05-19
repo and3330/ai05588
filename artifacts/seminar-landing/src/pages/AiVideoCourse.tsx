@@ -22,6 +22,8 @@ import {
   Info,
   X,
   ExternalLink,
+  ChevronDown,
+  HelpCircle,
 } from "lucide-react";
 import { Footer } from "../components/Footer";
 
@@ -38,6 +40,133 @@ const AWARDS = [
   "Bouquet wiz AI MV 冠軍",
   "愛奇藝「與AI共生」短片大賽 三等獎",
   "台北生成藝術節 第三名",
+];
+
+const FAQS: { q: string; a: React.ReactNode }[] = [
+  {
+    q: "哪些人適合這堂課？",
+    a: (
+      <div className="space-y-3">
+        <p>
+          <span className="font-bold text-primary">▸ AI 新手（從未接觸過 AI 影音）：</span>
+          專為零基礎設計的入門課程。不需要會剪片、不需要懂攝影，從最簡單的工具開始，幾分鐘就能產出第一支 AI 影片。
+        </p>
+        <p>
+          <span className="font-bold text-primary">▸ 想提升商用品質（用過 AI 但成果普通）：</span>
+          帶你從「會用」進階到「能變現」，學會品牌一致性、人物綁定、運鏡分鏡，做出真正能放到客戶眼前的商用級影片。
+        </p>
+        <p>
+          <span className="font-bold text-primary">▸ 想加速進階（每天都在生成內容）：</span>
+          加入專屬陪跑社群，跟著亞洲 TOP 10 教練與一群實戰夥伴一起共學、共成長，少走一年彎路。
+        </p>
+      </div>
+    ),
+  },
+  {
+    q: "上課前需要準備什麼？",
+    a: (
+      <div className="space-y-3">
+        <p className="font-bold">▸ 需要的裝置與工具</p>
+        <ul className="list-disc list-inside space-y-1 text-sm">
+          <li>可以上網看影片的裝置（電腦、筆電、手機、平板皆可）</li>
+          <li>
+            課程中會帶到的主流 AI 影音工具：ChatGPT / Midjourney / Kling / Sora / Runway / Veo 等
+          </li>
+          <li>多數工具皆有免費版本可以跟著操作；部分進階單元會用到付費工具，學完後再自行評估是否升級即可</li>
+        </ul>
+        <p className="font-bold mt-3">▸ 需要的背景知識</p>
+        <p className="text-sm">
+          沒有任何門檻。只要你在工作或生活中有想用 AI 產出影片的需求，無論是行銷、品牌、創業者、自由工作者都很適合，跟著課程一步步操作就會。
+        </p>
+      </div>
+    ),
+  },
+  {
+    q: "這是線上課程嗎？有觀看次數限制嗎？",
+    a: (
+      <div className="space-y-2">
+        <p>是 100% 線上課程，<span className="font-bold text-primary">沒有觀看期限、也沒有次數限制</span>，可以無限次反覆複習。</p>
+        <p>
+          購買後登入 <span className="font-bold">Nocoding AI 大學「我的課程」</span>，就能隨時開始學習。
+        </p>
+        <p className="text-sm text-muted-foreground">（預購期間加碼贈送 4 堂直播陪跑課程，名額有限。）</p>
+      </div>
+    ),
+  },
+  {
+    q: "什麼時候可以開始上課？",
+    a: (
+      <div className="space-y-2">
+        <p>
+          錄製課程已陸續上線，<span className="font-bold text-primary">購買完成後即可立即登入觀看</span>。
+        </p>
+        <p>
+          請至網站右上角點擊 <span className="font-bold">「我的課程」</span> → 進入「AI 影音實戰」即可開始學習。
+        </p>
+        <p className="text-sm text-muted-foreground">
+          加碼直播課程與陪跑活動的時間，會在專屬陪跑群中另行公告。
+        </p>
+      </div>
+    ),
+  },
+  {
+    q: "課程內容有問題，該怎麼發問？",
+    a: (
+      <p>
+        歡迎加入 <span className="font-bold text-primary">專屬陪跑群</span>，可以直接向黃宏瑞老師與其他同學提問、討論作品、即時獲得解答，學習效果遠勝獨自摸索。
+      </p>
+    ),
+  },
+  {
+    q: "如何加入陪跑群？",
+    a: (
+      <div className="space-y-2">
+        <p>完成購買後，您會收到一封課程開通通知信。請依照下列步驟：</p>
+        <ol className="list-decimal list-inside space-y-1 text-sm">
+          <li>點擊信件中的 LINE 連結，加入官方好友</li>
+          <li>於 LINE 提供您的訂單編號與購買截圖</li>
+          <li>審核完成後，我們會立即將您拉進專屬陪跑群</li>
+        </ol>
+      </div>
+    ),
+  },
+  {
+    q: "如何登入 / 註冊會員？",
+    a: (
+      <div className="space-y-2">
+        <p>請至 <span className="font-bold">Nocoding AI 大學</span> 官網右上角點擊「登入」：</p>
+        <ul className="list-disc list-inside space-y-1 text-sm">
+          <li><span className="font-bold">註冊：</span>點擊「快速註冊」→ 依指示完成即可</li>
+          <li><span className="font-bold">登入：</span>輸入信箱與密碼，或使用第三方快速登入</li>
+        </ul>
+        <p className="text-sm text-muted-foreground">忘記密碼可從登入頁面下方的「忘記密碼」重設。</p>
+      </div>
+    ),
+  },
+  {
+    q: "退款政策是什麼？",
+    a: (
+      <div className="space-y-2">
+        <p>退款須於 <span className="font-bold">購買或開課日起 14 天內</span> 提出：</p>
+        <ul className="list-disc list-inside space-y-1 text-sm">
+          <li>7 日內可全額退費</li>
+          <li>第 8–14 日退還 30%</li>
+          <li>逾期恕不受理</li>
+        </ul>
+        <p className="text-sm">
+          申請時請透過官方 LINE 客服聯繫，並提供「課程名稱」、「會員帳號 / Email」、「退款理由」，我們會盡快為您處理。
+        </p>
+      </div>
+    ),
+  },
+  {
+    q: "以上都沒解決我的問題怎麼辦？",
+    a: (
+      <p>
+        歡迎透過 <a href="https://lin.ee/xTi1XBz" target="_blank" rel="noopener noreferrer" className="text-primary font-bold underline">官方 LINE 客服</a> 聯繫我們，請務必提供「課程名稱」、「會員帳號 / Email」與「問題詳述」，方便我們快速為您服務。
+      </p>
+    ),
+  },
 ];
 
 const PLAN_ORDER = ["ai-video-single", "ai-video-bundle", "ai-video-startup"];
@@ -656,6 +785,40 @@ export default function AiVideoCourse() {
                   alt="AI 影音實戰課程說明"
                   className="w-full h-auto block"
                 />
+              </div>
+            </section>
+
+            {/* FAQ */}
+            <section className="py-10">
+              <div className="mb-6 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-black mb-3">
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  常見問題
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-black">
+                  購買前的<span className="text-primary">常見疑問</span>
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">沒看到你的問題？歡迎透過 LINE 客服直接詢問</p>
+              </div>
+
+              <div className="space-y-2.5">
+                {FAQS.map((f, i) => (
+                  <details
+                    key={f.q}
+                    className="group rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all overflow-hidden"
+                  >
+                    <summary className="cursor-pointer list-none flex items-start gap-3 p-4 sm:p-5 select-none">
+                      <span className="shrink-0 w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-accent text-white text-xs font-black flex items-center justify-center mt-0.5">
+                        {i + 1}
+                      </span>
+                      <span className="flex-1 text-sm sm:text-base font-bold leading-snug pt-1">{f.q}</span>
+                      <ChevronDown className="w-5 h-5 text-muted-foreground shrink-0 mt-1 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="px-4 sm:px-5 pb-5 pl-14 sm:pl-[60px] text-sm leading-relaxed text-muted-foreground">
+                      {f.a}
+                    </div>
+                  </details>
+                ))}
               </div>
             </section>
 
