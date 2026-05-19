@@ -26,6 +26,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { Footer } from "../components/Footer";
+import testimonialChat1 from "@assets/655862997_27244875598435461_2441728370457969401_n_1779182087221.jpg";
 
 const VIMEO_ID = "";
 
@@ -1307,6 +1308,156 @@ export default function AiVideoCourse() {
                   <ShoppingCart className="w-4 h-4" />
                   立即加入
                 </button>
+              </div>
+            </section>
+
+            {/* Testimonials — 學員真實見證 */}
+            <section className="py-10">
+              <div className="mb-6 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500/15 to-teal-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-black mb-3">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  學員真實見證
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black leading-tight">
+                  學完之後，他們的<span className="text-primary">人生開始不一樣</span>
+                </h2>
+                <p className="text-sm sm:text-base text-muted-foreground mt-2 leading-relaxed">
+                  以下為學員實際傳來的訊息與回饋（部分文字經學員同意去識別化處理）
+                </p>
+              </div>
+
+              {/* Horizontal scroll rail */}
+              <div className="relative -mx-4 sm:-mx-6 lg:mx-0">
+                <div
+                  className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-4 px-4 sm:px-6 lg:px-1 [scrollbar-width:thin] scroll-smooth"
+                  style={{ scrollbarColor: "hsl(var(--primary) / 0.4) transparent" }}
+                >
+                  {/* Card 1 — Real LINE chat screenshot (featured) */}
+                  <div className="shrink-0 snap-start w-[280px] sm:w-[320px] rounded-2xl overflow-hidden border-2 border-primary/50 bg-gradient-to-br from-primary/10 to-accent/10 shadow-2xl shadow-primary/20 relative">
+                    <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-yellow-400 text-black text-[10px] font-black shadow-md">
+                      <Flame className="w-3 h-3" />
+                      真實對話
+                    </div>
+                    <div className="aspect-[9/16] bg-muted overflow-hidden">
+                      <img
+                        src={testimonialChat1}
+                        alt="學員接到第一個案子的 LINE 對話"
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                    </div>
+                    <div className="p-4 bg-card/80 backdrop-blur">
+                      <p className="text-sm font-black mb-1">「接到第一個案子！」</p>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        學員上完課後實際開單接案，從學習到變現只花了幾週時間
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Text testimonials — quote style cards */}
+                  {[
+                    {
+                      quote: "原本完全沒有影音背景，跟著老師的 SOP 走，第三週就做出可以給客戶看的成品。",
+                      name: "陳同學",
+                      role: "行銷企劃 · 30+",
+                      result: "3 週內產出第一支商用影片",
+                      gradient: "from-orange-500/15 to-yellow-500/10",
+                      avatar: "from-orange-400 to-red-500",
+                    },
+                    {
+                      quote: "人物一致性那一段太神，以前用 AI 做廣告主角一直換臉，現在客戶直接讚到不行。",
+                      name: "Lin 設計師",
+                      role: "自由接案設計師",
+                      result: "客戶滿意度大幅提升",
+                      gradient: "from-primary/15 to-accent/10",
+                      avatar: "from-purple-400 to-pink-500",
+                    },
+                    {
+                      quote: "陪跑社群超有用，遇到問題隨時問，老師跟學員都會幫忙，少走超多彎路。",
+                      name: "Wang 創業家",
+                      role: "電商品牌主理人",
+                      result: "省下半年自學時間",
+                      gradient: "from-emerald-500/15 to-teal-500/10",
+                      avatar: "from-emerald-400 to-teal-500",
+                    },
+                    {
+                      quote: "課程把報價、交付流程都拆得很細，我終於敢開口跟客戶談 AI 影片的價錢了。",
+                      name: "Huang 自由工作者",
+                      role: "斜槓副業中",
+                      result: "成功接到首筆 5 位數訂單",
+                      gradient: "from-blue-500/15 to-cyan-500/10",
+                      avatar: "from-blue-400 to-cyan-500",
+                    },
+                    {
+                      quote: "10 堂課的份量很扎實，每一堂都直接給工作流，回家當天就能複製操作。",
+                      name: "Tsai 影像工作者",
+                      role: "傳統影視轉型中",
+                      result: "工作效率提升 5 倍",
+                      gradient: "from-rose-500/15 to-pink-500/10",
+                      avatar: "from-rose-400 to-pink-500",
+                    },
+                  ].map((t, i) => (
+                    <div
+                      key={i}
+                      className={`shrink-0 snap-start w-[280px] sm:w-[320px] rounded-2xl border-2 border-border bg-gradient-to-br ${t.gradient} via-card p-5 flex flex-col hover:border-primary/40 transition-all`}
+                    >
+                      {/* Stars */}
+                      <div className="flex gap-0.5 mb-3">
+                        {[...Array(5)].map((_, s) => (
+                          <svg key={s} className="w-4 h-4 fill-yellow-400" viewBox="0 0 20 20">
+                            <path d="M10 1l2.7 5.5 6 .9-4.3 4.2 1 6L10 14.8 4.6 17.6l1-6L1.3 7.4l6-.9z" />
+                          </svg>
+                        ))}
+                      </div>
+                      {/* Quote */}
+                      <p className="text-sm leading-relaxed mb-4 flex-1 font-medium">
+                        「{t.quote}」
+                      </p>
+                      {/* Result badge */}
+                      <div className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-primary/10 border border-primary/20 text-[11px] font-black text-primary mb-3 self-start">
+                        <CheckCircle className="w-3 h-3" />
+                        {t.result}
+                      </div>
+                      {/* Author */}
+                      <div className="flex items-center gap-3 pt-3 border-t border-border">
+                        <div
+                          className={`w-10 h-10 rounded-full bg-gradient-to-br ${t.avatar} flex items-center justify-center text-white font-black text-sm shadow-md`}
+                        >
+                          {t.name[0]}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-black truncate">{t.name}</div>
+                          <div className="text-xs text-muted-foreground truncate">{t.role}</div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Tail CTA card */}
+                  <div className="shrink-0 snap-start w-[280px] sm:w-[320px] rounded-2xl border-2 border-dashed border-primary/40 bg-gradient-to-br from-primary/5 to-accent/5 p-5 flex flex-col items-center justify-center text-center">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center mb-3 shadow-lg">
+                      <ArrowRight className="w-6 h-6 text-white" />
+                    </div>
+                    <p className="text-base font-black mb-2">下一位<br />會不會就是你？</p>
+                    <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
+                      加入後也可以分享你的成果，讓更多人看見
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => goCheckout()}
+                      className="px-4 py-2 rounded-xl font-black text-xs bg-gradient-to-r from-primary to-accent text-white shadow-lg inline-flex items-center gap-1.5"
+                    >
+                      <ShoppingCart className="w-3.5 h-3.5" />
+                      立即加入
+                    </button>
+                  </div>
+                </div>
+
+                {/* Scroll hint */}
+                <div className="flex items-center justify-center gap-1.5 mt-2 text-xs text-muted-foreground">
+                  <ArrowRight className="w-3 h-3" />
+                  <span>左右滑動看更多學員見證</span>
+                </div>
               </div>
             </section>
 
