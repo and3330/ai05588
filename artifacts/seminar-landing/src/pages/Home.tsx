@@ -259,7 +259,7 @@ export default function Home() {
       <Navbar />
       <main ref={mainRef}>
         {/* ===== Hero + Sidebar (ai-video template) ===== */}
-        <div className="relative">
+        <div className="relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-[900px] bg-gradient-to-b from-primary/5 via-background to-background pointer-events-none" />
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
           <div className="container mx-auto px-3 sm:px-6 lg:px-8 max-w-[1400px] relative">
