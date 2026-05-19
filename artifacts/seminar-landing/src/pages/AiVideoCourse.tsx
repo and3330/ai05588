@@ -406,7 +406,6 @@ export default function AiVideoCourse() {
       {/* Background gradient + blur for the whole hero+content area */}
       <div className="absolute inset-x-0 top-0 h-[900px] bg-gradient-to-b from-primary/5 via-background to-background pointer-events-none" />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
-
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1400px] relative">
         <div className="grid lg:grid-cols-[1fr_380px] gap-8 lg:gap-10 items-start pt-8 sm:pt-12 pb-14">
           {/* Left column: hero + all main content */}
@@ -608,9 +607,8 @@ export default function AiVideoCourse() {
                       <p className="text-base sm:text-lg font-black leading-snug mb-1">
                         愛奇藝萬人 AI 影音生成大賽
                       </p>
-                      <p className="text-lg sm:text-xl font-black leading-snug bg-gradient-to-r from-yellow-600 via-orange-600 to-red-600 bg-clip-text text-transparent">
-                        評選為亞洲區前十強商用影音教練
-                      </p>
+                      <p className="text-lg sm:text-xl font-black leading-snug bg-gradient-to-r from-yellow-600 via-orange-600 to-red-600 bg-clip-text text-transparent">評選為亞洲區前十強商用影音選手
+</p>
                       <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
                         全亞洲萬名參賽者中脫穎而出，受邀擔任商用影音教練席位
                       </p>
@@ -685,9 +683,7 @@ export default function AiVideoCourse() {
           <aside className="hidden lg:block lg:sticky lg:top-6 lg:self-start">{sidebar}</aside>
         </div>
       </div>
-
       <Footer />
-
       {/* Mobile bottom buy bar */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur border-t border-border p-3 flex items-center gap-3">
         <div className="flex-1 min-w-0">
@@ -707,7 +703,6 @@ export default function AiVideoCourse() {
         </button>
       </div>
       <div className="lg:hidden h-20" />
-
       {/* Vibecoding info modal */}
       <AnimatePresence>
         {showVibeModal && (
