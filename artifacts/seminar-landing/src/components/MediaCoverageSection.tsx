@@ -38,32 +38,37 @@ export function MediaCoverageSection() {
           </h2>
         </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
-          {mediaItems.map((item, i) => (
-            <motion.a
-              key={i}
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.12 }}
-              className="group bg-card rounded-2xl border border-border/50 shadow-lg shadow-black/[0.03] overflow-hidden hover:border-primary/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
-            >
-              <div className="aspect-[4/3] overflow-hidden">
-                <img
-                  src={item.image}
-                  alt={`${item.name}報導`}
-                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                />
-              </div>
-              <div className="p-5 flex items-center justify-between">
-                <span className="text-lg font-bold text-foreground">{item.name}</span>
-                <ExternalLink className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
-              </div>
-            </motion.a>
-          ))}
+        <div className="relative -mx-4 sm:-mx-6 lg:-mx-8">
+          <div className="overflow-x-auto snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8 [scrollbar-width:thin] pb-4">
+            <div className="flex gap-5 px-4 sm:px-6 lg:px-8 w-max">
+              {mediaItems.map((item, i) => (
+                <motion.a
+                  key={i}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.08 }}
+                  className="group snap-start shrink-0 w-[280px] sm:w-[340px] md:w-[380px] bg-card rounded-2xl border border-border/50 shadow-lg shadow-black/[0.03] overflow-hidden hover:border-primary/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+                >
+                  <div className="aspect-[4/3] overflow-hidden">
+                    <img
+                      src={item.image}
+                      alt={`${item.name}報導`}
+                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                    />
+                  </div>
+                  <div className="p-5 flex items-center justify-between">
+                    <span className="text-lg font-bold text-foreground">{item.name}</span>
+                    <ExternalLink className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                  </div>
+                </motion.a>
+              ))}
+            </div>
+          </div>
+          <p className="text-center text-xs text-muted-foreground mt-2">← 左右滑動查看更多報導 →</p>
         </div>
       </div>
     </section>
