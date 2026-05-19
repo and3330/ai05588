@@ -559,7 +559,7 @@ export default function AiVideoCourse() {
               </div>
               <div className="rounded-3xl bg-gradient-to-br from-primary/5 via-card to-accent/5 border-2 border-primary/20 p-6 sm:p-8">
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden shrink-0 shadow-xl ring-4 ring-primary/20">
+                  <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-full overflow-hidden shrink-0 shadow-xl ring-4 ring-primary/20">
                     <img
                       src="https://ictapro.b-cdn.net/2024_01%20(1).jpg"
                       alt="黃宏瑞 老師"
