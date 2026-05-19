@@ -610,7 +610,7 @@ export default function Checkout() {
                   ))}
                 </div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 text-orange-600 text-xs font-bold mb-3">
-                  4/3 - 4/25 第二波早鳥優惠價
+                  前 1000 名學員優惠
                 </div>
                 <div className="inline-flex items-center px-5 py-2 rounded-full bg-red-500 text-white text-2xl font-black shadow-lg mb-3">
                   27折
