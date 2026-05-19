@@ -52,7 +52,7 @@ export function RegisterSection() {
             <div className="text-center pt-4 border-t border-border/50">
               <p className="text-sm text-muted-foreground mb-3">不想等說明會？</p>
               <a 
-                href="#pricing"
+                href="/checkout"
                 className="group relative inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-medium text-sm text-muted-foreground bg-card border border-border hover:border-primary/50 hover:text-foreground transition-all duration-300"
               >
                 <ShoppingCart className="w-4 h-4" />
