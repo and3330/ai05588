@@ -3843,6 +3843,100 @@ router.put("/admin/users/batch-course-tier", requireAdminOrSubAdmin, async (req:
   }
 });
 
+router.post("/admin/users/batch-grant-courses", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const { userIds, courseSlugs, mode } = req.body as {
+      userIds?: number[];
+      courseSlugs?: string[];
+      mode?: "grant" | "revoke";
+    };
+
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      res.status(400).json({ message: "請選擇至少一位用戶" });
+      return;
+    }
+    if (!Array.isArray(courseSlugs) || courseSlugs.length === 0) {
+      res.status(400).json({ message: "請選擇至少一個課程" });
+      return;
+    }
+    const op = mode === "revoke" ? "revoke" : "grant";
+
+    const callerRole = await getCallerRole(req);
+    const excludedRoles = callerRole === "sub_admin"
+      ? [sql`${usersTable.role} != 'student'`]
+      : [eq(usersTable.role, "admin")];
+
+    const excludedUsers = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(and(inArray(usersTable.id, userIds), ...excludedRoles));
+
+    const excludedIds = new Set(excludedUsers.map((u) => u.id));
+    const validIds = userIds.filter((id) => !excludedIds.has(id));
+
+    if (validIds.length === 0) {
+      res.status(400).json({ message: "沒有可操作的用戶（管理員帳號無法批量操作）" });
+      return;
+    }
+
+    const courses = await db
+      .select({ id: coursesTable.id, slug: coursesTable.slug, title: coursesTable.title })
+      .from(coursesTable)
+      .where(inArray(coursesTable.slug, courseSlugs));
+
+    if (courses.length === 0) {
+      res.status(400).json({ message: "找不到指定的課程" });
+      return;
+    }
+
+    let affected = 0;
+    if (op === "grant") {
+      const rows = validIds.flatMap((userId) =>
+        courses.map((c) => ({
+          userId,
+          courseId: c.id,
+          tier: "full" as const,
+          source: "admin_batch_grant",
+        })),
+      );
+      const inserted = await db
+        .insert(courseEnrollmentsTable)
+        .values(rows)
+        .onConflictDoNothing({
+          target: [courseEnrollmentsTable.userId, courseEnrollmentsTable.courseId],
+        })
+        .returning({ id: courseEnrollmentsTable.id });
+      affected = inserted.length;
+    } else {
+      const deleted = await db
+        .delete(courseEnrollmentsTable)
+        .where(
+          and(
+            inArray(courseEnrollmentsTable.userId, validIds),
+            inArray(
+              courseEnrollmentsTable.courseId,
+              courses.map((c) => c.id),
+            ),
+          ),
+        )
+        .returning({ id: courseEnrollmentsTable.id });
+      affected = deleted.length;
+    }
+
+    const titles = courses.map((c) => c.title).join("、");
+    const verb = op === "grant" ? "開通" : "取消";
+    res.json({
+      affected,
+      users: validIds.length,
+      skipped: excludedIds.size,
+      message: `已為 ${validIds.length} 位學員${verb}「${titles}」（新增/移除 ${affected} 筆紀錄${excludedIds.size > 0 ? `，${excludedIds.size} 位管理員已略過` : ""}）`,
+    });
+  } catch (err) {
+    console.error("Admin batch grant courses error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.post("/admin/users/bulk-grant-full-tier", requireAdmin, async (_req: Request, res: Response) => {
   try {
     const updated = await db

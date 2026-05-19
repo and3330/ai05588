@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2, Pencil, Sparkles } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2, Pencil, Sparkles, BookOpen, Lock } from "lucide-react";
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "未設定", flag: "" },
@@ -706,6 +706,8 @@ export default function AdminUsers() {
   const [bulkGranting, setBulkGranting] = React.useState(false);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [batchLoading, setBatchLoading] = React.useState(false);
+  const [coursesList, setCoursesList] = React.useState<{ id: number; slug: string; title: string }[]>([]);
+  const [grantCoursesModalOpen, setGrantCoursesModalOpen] = React.useState<false | "grant" | "revoke">(false);
   const [resetLinkSendingId, setResetLinkSendingId] = React.useState<number | null>(null);
   const [syncing, setSyncing] = React.useState(false);
   const [syncResult, setSyncResult] = React.useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -907,6 +909,45 @@ export default function AdminUsers() {
     if (authLoading || !hasAccess) return;
     fetchUsers();
   }, [authLoading, hasAccess, fetchUsers]);
+
+  React.useEffect(() => {
+    if (authLoading || !hasAccess) return;
+    fetch("/api/admin/courses", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setCoursesList(Array.isArray(data) ? data : []))
+      .catch(() => setCoursesList([]));
+  }, [authLoading, hasAccess]);
+
+  const batchGrantCourses = async (courseSlugs: string[], mode: "grant" | "revoke") => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0 || courseSlugs.length === 0) return;
+    const verb = mode === "grant" ? "開通" : "取消";
+    const titles = coursesList.filter((c) => courseSlugs.includes(c.slug)).map((c) => c.title).join("、");
+    if (!confirm(`確定要為 ${ids.length} 位學員${verb}「${titles}」嗎？`)) return;
+
+    setBatchLoading(true);
+    try {
+      const res = await fetch(`/api/admin/users/batch-grant-courses`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ userIds: ids, courseSlugs, mode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.message || "批量操作失敗");
+        return;
+      }
+      alert(data.message || "已完成");
+      setSelectedIds(new Set());
+      setGrantCoursesModalOpen(false);
+      fetchUsers();
+    } catch {
+      alert("網路錯誤");
+    } finally {
+      setBatchLoading(false);
+    }
+  };
 
   const filteredUsers = React.useMemo(() => {
     return users.filter((u) => {
@@ -1198,6 +1239,22 @@ export default function AdminUsers() {
               <option value="starter">設為 Starter（入門版）</option>
               <option value="none">設為 未開通</option>
             </select>
+            <button
+              onClick={() => setGrantCoursesModalOpen("grant")}
+              disabled={batchLoading || coursesList.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 transition-colors disabled:opacity-50"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              批量開通課程
+            </button>
+            <button
+              onClick={() => setGrantCoursesModalOpen("revoke")}
+              disabled={batchLoading || coursesList.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors disabled:opacity-50"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              批量取消課程
+            </button>
             <button
               onClick={() => batchSetActive(true)}
               disabled={batchLoading}
@@ -1674,6 +1731,118 @@ export default function AdminUsers() {
         onUpdated={fetchUsers}
         user={referralUser}
       />
+      <BatchGrantCoursesModal
+        open={grantCoursesModalOpen}
+        onClose={() => setGrantCoursesModalOpen(false)}
+        courses={coursesList}
+        selectedCount={selectedIds.size}
+        loading={batchLoading}
+        onConfirm={(slugs, mode) => batchGrantCourses(slugs, mode)}
+      />
+    </div>
+  );
+}
+
+function BatchGrantCoursesModal({
+  open,
+  onClose,
+  courses,
+  selectedCount,
+  loading,
+  onConfirm,
+}: {
+  open: false | "grant" | "revoke";
+  onClose: () => void;
+  courses: { id: number; slug: string; title: string }[];
+  selectedCount: number;
+  loading: boolean;
+  onConfirm: (slugs: string[], mode: "grant" | "revoke") => void;
+}) {
+  const [picked, setPicked] = React.useState<Set<string>>(new Set());
+
+  React.useEffect(() => {
+    if (open) setPicked(new Set());
+  }, [open]);
+
+  if (!open) return null;
+  const mode = open;
+  const verb = mode === "grant" ? "開通" : "取消";
+  const isGrant = mode === "grant";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-bold flex items-center gap-2">
+            {isGrant ? <BookOpen className="w-5 h-5 text-violet-600" /> : <Lock className="w-5 h-5 text-rose-600" />}
+            批量{verb}課程
+          </h3>
+          <button onClick={onClose} className="p-1 hover:bg-muted rounded">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          將為已選的 <span className="font-bold text-foreground">{selectedCount}</span> 位學員{verb}下列課程（管理員帳號會自動略過）：
+        </p>
+        <div className="space-y-2 max-h-72 overflow-y-auto border border-border rounded-xl p-2">
+          {courses.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-6">尚無可選課程</p>
+          ) : (
+            courses.map((c) => {
+              const checked = picked.has(c.slug);
+              return (
+                <label
+                  key={c.slug}
+                  className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer border transition-colors ${
+                    checked
+                      ? isGrant
+                        ? "border-violet-300 bg-violet-50"
+                        : "border-rose-300 bg-rose-50"
+                      : "border-transparent hover:bg-muted/50"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => {
+                      setPicked((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(c.slug)) next.delete(c.slug);
+                        else next.add(c.slug);
+                        return next;
+                      });
+                    }}
+                    className="w-4 h-4"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium text-sm">{c.title}</div>
+                    <div className="text-xs text-muted-foreground font-mono">{c.slug}</div>
+                  </div>
+                </label>
+              );
+            })
+          )}
+        </div>
+        <div className="flex gap-3 pt-2">
+          <button
+            onClick={onClose}
+            disabled={loading}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted/50 disabled:opacity-50"
+          >
+            取消
+          </button>
+          <button
+            onClick={() => onConfirm(Array.from(picked), mode)}
+            disabled={loading || picked.size === 0 || selectedCount === 0}
+            className={`flex-1 px-4 py-2.5 rounded-xl text-white text-sm font-bold disabled:opacity-50 inline-flex items-center justify-center gap-2 ${
+              mode === "grant" ? "bg-violet-600 hover:bg-violet-700" : "bg-rose-600 hover:bg-rose-700"
+            }`}
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            確認{verb}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
