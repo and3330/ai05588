@@ -93,7 +93,7 @@ export function CurriculumSection() {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
-          className="text-center mb-16"
+          className="text-center mb-10"
         >
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
             17 堂課，打造你的<span className="text-primary">自動賺錢系統</span>
@@ -104,86 +104,20 @@ export function CurriculumSection() {
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
 
-        <div className="max-w-3xl mx-auto space-y-10">
-          {phases.map((phase, pi) => (
-            <motion.div
-              key={pi}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ duration: 0.5 }}
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div className={`h-8 w-1.5 rounded-full bg-gradient-to-b ${phase.color}`} />
-                <h3 className="text-lg font-bold text-foreground">{phase.label}</h3>
-                <span className="text-xs text-muted-foreground bg-muted/60 px-2.5 py-0.5 rounded-full font-medium">{phase.badge}</span>
-              </div>
-
-              <div className="space-y-3">
-                {phase.lessons.map((lesson) => {
-                  const Icon = lesson.icon;
-                  const isHot = "hot" in lesson && lesson.hot;
-                  return (
-                    <div
-                      key={lesson.num}
-                      className={`group flex items-center gap-4 px-5 py-4 rounded-xl border transition-all duration-300 hover:-translate-x-1 ${isHot ? "bg-gradient-to-r from-primary/5 to-accent/5 border-primary/40 hover:border-primary" : "bg-card border-border hover:border-primary/30"}`}
-                    >
-                      <div className={`w-9 h-9 rounded-lg bg-gradient-to-br ${phase.color} flex items-center justify-center shrink-0`}>
-                        <span className="text-xs font-black text-white">{String(lesson.num).padStart(2, "0")}</span>
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-sm font-bold text-foreground">{lesson.title}</h4>
-                          {isHot && <span className="text-xs">🔥</span>}
-                          {dates[lesson.num] && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded-full whitespace-nowrap">
-                              <CalendarDays className="w-3 h-3" />
-                              {formatDate(dates[lesson.num]!)}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">{lesson.desc}</p>
-                      </div>
-
-                      <div className="hidden sm:block shrink-0 text-right">
-                        <span className="text-[11px] text-muted-foreground">🎯 {lesson.result}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {"warning" in phase && phase.warning && (
-                <div className="mt-3 mx-2 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-orange-500/5 border border-orange-500/20 text-orange-400 text-xs">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  <span>{phase.warning}</span>
-                </div>
-              )}
-
-              {"milestone" in phase && phase.milestone && (
-                <div className="mt-3 mx-2 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-emerald-600 text-xs font-medium">
-                  <span>🏁</span>
-                  <span>{phase.milestone}</span>
-                </div>
-              )}
-            </motion.div>
-          ))}
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="mt-12 rounded-2xl p-8 text-center bg-gradient-to-r from-primary/5 to-accent/5 border border-primary/20"
-          >
-            <h3 className="text-xl font-bold text-foreground mb-2 bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-              完整 AI 創業商業閉環
-            </h3>
-            <p className="text-sm text-muted-foreground tracking-wider">
-              流量 → 成交 → 回購 → 放大 → 自動運作
-            </p>
-          </motion.div>
-        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-50px" }}
+          transition={{ duration: 0.6 }}
+          className="max-w-4xl mx-auto"
+        >
+          <img
+            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8808_08_46.png"
+            alt="17 堂課完整課程地圖"
+            className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
+            loading="lazy"
+          />
+        </motion.div>
       </div>
     </section>
   );
