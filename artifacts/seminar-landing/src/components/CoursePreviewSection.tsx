@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { BookOpen, MonitorPlay, Bot, Trophy, Headphones } from "lucide-react";
+import { ZoomableImage } from "./ZoomableImage";
 
 const topics = [
   {
@@ -53,11 +54,10 @@ export function CoursePreviewSection() {
           transition={{ duration: 0.6 }}
           className="max-w-4xl mx-auto"
         >
-          <img
+          <ZoomableImage
             src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8820%E6%97%A5%20%E4%B8%8A%E5%8D%8803_17_56.png"
             alt="AI 創業家完整賺錢系統拆解"
             className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
-            loading="lazy"
           />
         </motion.div>
       </div>

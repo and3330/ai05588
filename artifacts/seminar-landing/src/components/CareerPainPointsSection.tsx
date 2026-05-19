@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { ZoomableImage } from "./ZoomableImage";
 import {
   Briefcase, Palette, Building2, GraduationCap,
   UtensilsCrossed, Home, Sparkles, ShoppingBag,
@@ -116,11 +117,10 @@ export function CareerPainPointsSection() {
           transition={{ duration: 0.6 }}
           className="max-w-4xl mx-auto"
         >
-          <img
+          <ZoomableImage
             src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8808_27_56.png"
             alt="不同職業的痛點與課程解法"
             className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
-            loading="lazy"
           />
         </motion.div>
       </div>

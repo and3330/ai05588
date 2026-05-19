@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
+import { ZoomableImage } from "./ZoomableImage";
 
 export function RegisterSection() {
   const trackRef = useTrackView(() => tracking.viewContent("register"));
@@ -18,11 +19,10 @@ export function RegisterSection() {
           transition={{ duration: 0.6 }}
           className="max-w-4xl mx-auto"
         >
-          <img
+          <ZoomableImage
             src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8820%E6%97%A5%20%E4%B8%8A%E5%8D%8803_06_06.png"
             alt="名額倒數中，立即免費報名"
             className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
-            loading="lazy"
           />
         </motion.div>
       </div>

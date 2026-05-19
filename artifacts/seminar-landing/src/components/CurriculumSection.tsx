@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { ZoomableImage } from "./ZoomableImage";
 import {
   Lightbulb, Target, Heart,
   FileText, Cpu, Globe, Users, CreditCard,
@@ -111,11 +112,10 @@ export function CurriculumSection() {
           transition={{ duration: 0.6 }}
           className="max-w-4xl mx-auto"
         >
-          <img
+          <ZoomableImage
             src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8808_08_46.png"
             alt="17 堂課完整課程地圖"
             className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
-            loading="lazy"
           />
         </motion.div>
       </div>
