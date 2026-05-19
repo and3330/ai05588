@@ -648,6 +648,17 @@ export default function AiVideoCourse() {
               </div>
             </section>
 
+            {/* Bonus image */}
+            <section className="py-6">
+              <div className="rounded-2xl overflow-hidden border border-border shadow-lg">
+                <img
+                  src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8803_50_16.png"
+                  alt="AI 影音實戰課程說明"
+                  className="w-full h-auto block"
+                />
+              </div>
+            </section>
+
             {/* Funding banner */}
             <section className="py-6">
               <div className="rounded-2xl bg-gradient-to-r from-orange-500/10 via-red-500/10 to-orange-500/10 border-2 border-orange-500/40 p-5 text-center">
