@@ -22,7 +22,6 @@ import { FAQSection } from "../components/FAQSection";
 import { LineCtaSection } from "../components/LineCtaSection";
 import { Footer } from "../components/Footer";
 import { tracking } from "../lib/tracking";
-import { PhilosophySection } from "../components/PhilosophySection";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { BuyFloatingBar } from "../components/BuyFloatingBar";
 
@@ -57,7 +56,6 @@ export default function Buy() {
         <TargetAudienceSection />
         <CareerPainPointsSection />
         <NoPersonaSection />
-        <PhilosophySection />
         <VimeoSection />
         <MarketTruthSection />
         <CoursePreviewSection />

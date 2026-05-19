@@ -34,7 +34,6 @@ import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
 import { LineCtaSection } from "../components/LineCtaSection";
 import { Footer } from "../components/Footer";
-import { PhilosophySection } from "../components/PhilosophySection";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { tracking } from "../lib/tracking";
 
@@ -428,7 +427,6 @@ export default function Home() {
                   <TargetAudienceSection />
                   <CareerPainPointsSection />
                   <NoPersonaSection />
-                  <PhilosophySection />
                   <MarketTruthSection />
                   <CoursePreviewSection />
                   <InstructorSection />
