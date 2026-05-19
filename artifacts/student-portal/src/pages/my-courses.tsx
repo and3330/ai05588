@@ -426,7 +426,7 @@ function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => v
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        className="bg-card rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl"
+        className="bg-card rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div
