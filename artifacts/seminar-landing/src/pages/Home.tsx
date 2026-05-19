@@ -399,8 +399,6 @@ export default function Home() {
                   <ExclusiveResourcesSection />
                   <TestimonialsSection />
                   <RegisterSection />
-                  <FAQSection />
-                  <LineCtaSection />
                   <MobilePurchaseCta
                     id={MOBILE_PURCHASE_BOTTOM_ID}
                     source="home_mobile_bottom"
@@ -411,6 +409,8 @@ export default function Home() {
                     badge={PLANS[0].badge}
                     href={PLANS[0].href}
                   />
+                  <FAQSection />
+                  <LineCtaSection />
                 </div>
               </div>
 
