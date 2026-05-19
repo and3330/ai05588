@@ -422,9 +422,31 @@ export default function Home() {
                     ))}
                   </div>
                 </section>
+
+                {/* ===== Remaining sections, kept inside the left column so the sidebar stays beside them ===== */}
+                <div className="-mx-3 sm:-mx-6 lg:mx-0 [&_section]:!py-10 sm:[&_section]:!py-14 [&_section]:!min-h-0">
+                  <TargetAudienceSection />
+                  <CareerPainPointsSection />
+                  <NoPersonaSection />
+                  <PhilosophySection />
+                  <MarketTruthSection />
+                  <CoursePreviewSection />
+                  <InstructorSection />
+                  <MediaCoverageSection />
+                  <PortfolioSection />
+                  <StudentOutcomesSection />
+                  <CurriculumSection />
+                  <ExclusiveResourcesSection />
+                  <TestimonialsSection />
+                  <ComparisonSection />
+                  <GuaranteeSection />
+                  <RegisterSection />
+                  <FAQSection />
+                  <LineCtaSection />
+                </div>
               </div>
 
-              {/* Right column: sticky sidebar */}
+              {/* Right column: sticky sidebar (stays visible throughout the whole page) */}
               <aside className="hidden lg:block">
                 <div className="sticky top-6">
                   <CourseSidebar selectedCode={selectedCode} onSelect={setSelectedCode} />
@@ -433,26 +455,6 @@ export default function Home() {
             </div>
           </div>
         </div>
-
-        {/* ===== Full-width sections (reuse existing components) ===== */}
-        <TargetAudienceSection />
-        <CareerPainPointsSection />
-        <NoPersonaSection />
-        <PhilosophySection />
-        <MarketTruthSection />
-        <CoursePreviewSection />
-        <InstructorSection />
-        <MediaCoverageSection />
-        <PortfolioSection />
-        <StudentOutcomesSection />
-        <CurriculumSection />
-        <ExclusiveResourcesSection />
-        <TestimonialsSection />
-        <ComparisonSection />
-        <GuaranteeSection />
-        <RegisterSection />
-        <FAQSection />
-        <LineCtaSection />
       </main>
       <Footer />
       <SocialProofToast action="報名說明會" />
