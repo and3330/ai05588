@@ -109,80 +109,20 @@ export function CareerPainPointsSection() {
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
 
-        <div className="hidden md:block max-w-5xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-50px" }}
-            className="rounded-2xl border border-border overflow-hidden bg-card"
-          >
-            <div className="grid grid-cols-[140px_1fr_1fr_160px] bg-gradient-to-r from-primary/10 to-accent/10 border-b border-border">
-              <div className="px-4 py-3 text-sm font-bold text-foreground">職業</div>
-              <div className="px-4 py-3 text-sm font-bold text-foreground">最大痛點</div>
-              <div className="px-4 py-3 text-sm font-bold text-foreground">這套課程幫你做什麼</div>
-              <div className="px-4 py-3 text-sm font-bold text-foreground">最快賺錢方式</div>
-            </div>
-            {careers.map((row, i) => {
-              const Icon = row.icon;
-              return (
-                <div
-                  key={i}
-                  className={`grid grid-cols-[140px_1fr_1fr_160px] border-b border-border/50 last:border-b-0 hover:bg-primary/5 transition-colors ${i % 2 === 0 ? "bg-card" : "bg-muted/20"}`}
-                >
-                  <div className="px-4 py-3.5 flex items-center gap-2">
-                    <Icon className="w-4 h-4 text-primary shrink-0" />
-                    <span className="text-sm font-semibold text-foreground">{row.career}</span>
-                  </div>
-                  <div className="px-4 py-3.5 text-sm text-red-500/80">{row.pain}</div>
-                  <div className="px-4 py-3.5 text-sm text-muted-foreground">{row.solution}</div>
-                  <div className="px-4 py-3.5">
-                    <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded-full">
-                      {row.money}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </motion.div>
-        </div>
-
-        <div className="md:hidden space-y-4 max-w-lg mx-auto">
-          {careers.map((row, i) => {
-            const Icon = row.icon;
-            return (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-30px" }}
-                transition={{ delay: i * 0.05 }}
-                className="bg-card border border-border rounded-xl p-5 hover:border-primary/30 transition-all"
-              >
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <Icon className="w-4 h-4 text-primary" />
-                  </div>
-                  <h4 className="text-base font-bold text-foreground">{row.career}</h4>
-                </div>
-                <div className="space-y-2 text-sm">
-                  <div>
-                    <span className="text-muted-foreground">痛點：</span>
-                    <span className="text-red-500/80">{row.pain}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">課程幫你：</span>
-                    <span className="text-foreground">{row.solution}</span>
-                  </div>
-                  <div className="pt-1">
-                    <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded-full">
-                      💰 {row.money}
-                    </span>
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-50px" }}
+          transition={{ duration: 0.6 }}
+          className="max-w-4xl mx-auto"
+        >
+          <img
+            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8808_27_56.png"
+            alt="不同職業的痛點與課程解法"
+            className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
+            loading="lazy"
+          />
+        </motion.div>
       </div>
     </section>
   );
