@@ -68,9 +68,21 @@ function AddUserModal({
   const [referralCode, setReferralCode] = React.useState("");
   const [paymentChannel, setPaymentChannel] = React.useState("");
   const [invoiceRequired, setInvoiceRequired] = React.useState(false);
+  const [planCode, setPlanCode] = React.useState("");
+  const [planOptions, setPlanOptions] = React.useState<Array<{ code: string; title: string; campaignTitle: string | null }>>([]);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    fetch(`/api/admin/crowdfunding/plans-list`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => { if (alive && Array.isArray(data)) setPlanOptions(data); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [open]);
 
   const channelOptions = [
     { value: "", label: "未指定" },
@@ -111,6 +123,7 @@ function AddUserModal({
       setReferralCode("");
       setPaymentChannel("");
       setInvoiceRequired(false);
+      setPlanCode("");
       setError(null);
       setSuccess(false);
     }
@@ -137,6 +150,7 @@ function AddUserModal({
           referralCode: referralCode.trim() || undefined,
           paymentChannel: paymentChannel || undefined,
           invoiceRequired,
+          crowdfundingPlanCode: planCode || undefined,
         }),
       });
 
@@ -224,6 +238,25 @@ function AddUserModal({
                 placeholder="含國碼，例如 +886912345678"
                 className="w-full px-4 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">
+                購買的課程方案
+              </label>
+              <select
+                value={planCode}
+                onChange={(e) => setPlanCode(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              >
+                <option value="">未指定（不歸屬特定課程）</option>
+                {planOptions.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.campaignTitle ? `${p.campaignTitle} · ` : ""}{p.title}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground mt-1">用於按課程營收與損益統計；產品名稱會自動帶入方案標題</p>
             </div>
 
             <div>

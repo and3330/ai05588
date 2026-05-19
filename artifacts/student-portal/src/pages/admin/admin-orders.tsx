@@ -133,8 +133,19 @@ function EditOrderModal({
   const [invoiceRequired, setInvoiceRequired] = React.useState(order.invoiceRequired || false);
   const [courseTier, setCourseTier] = React.useState<string>(order.userCourseTier || "none");
   const initialTier = React.useRef<string>(order.userCourseTier || "none");
+  const [planCode, setPlanCode] = React.useState<string>(order.crowdfundingPlanCode || "");
+  const [planOptions, setPlanOptions] = React.useState<Array<{ code: string; title: string; campaignTitle: string | null }>>([]);
   const [saving, setSaving] = React.useState(false);
   const [tierMsg, setTierMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let alive = true;
+    fetch(`/api/admin/crowdfunding/plans-list`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => { if (alive && Array.isArray(data)) setPlanOptions(data); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   const settlement = React.useMemo(() => {
     const amt = amount;
@@ -190,6 +201,9 @@ function EditOrderModal({
         body.status = status;
         body.note = note;
         if (amount !== order.amount) body.amount = amount;
+      }
+      if (planCode !== (order.crowdfundingPlanCode || "")) {
+        body.crowdfundingPlanCode = planCode || null;
       }
       const res = await fetch(endpoint, {
         method: "PUT",
@@ -309,6 +323,27 @@ function EditOrderModal({
             />
           </div>
         )}
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">
+            歸屬課程方案
+            <span className="ml-2 text-xs font-normal text-muted-foreground">
+              （用於按課程營收與損益統計）
+            </span>
+          </label>
+          <select
+            value={planCode}
+            onChange={(e) => setPlanCode(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          >
+            <option value="">未指定</option>
+            {planOptions.map((p) => (
+              <option key={p.code} value={p.code}>
+                {p.campaignTitle ? `${p.campaignTitle} · ` : ""}{p.title} ({p.code})
+              </option>
+            ))}
+          </select>
+        </div>
 
         {order.userId ? (
           <div className="border-t border-border pt-4">

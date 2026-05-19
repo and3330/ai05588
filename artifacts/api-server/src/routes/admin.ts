@@ -702,14 +702,40 @@ router.get("/admin/orders/region-stats", requireAdminOrSubAdmin, async (_req, re
   }
 });
 
+router.get("/admin/crowdfunding/plans-list", requireAdminOrSubAdmin, async (_req, res) => {
+  try {
+    const rows = await db
+      .select({
+        code: crowdfundingPlansTable.code,
+        title: crowdfundingPlansTable.title,
+        campaignId: crowdfundingPlansTable.campaignId,
+        campaignTitle: crowdfundingCampaignsTable.title,
+        campaignSlug: crowdfundingCampaignsTable.slug,
+      })
+      .from(crowdfundingPlansTable)
+      .leftJoin(
+        crowdfundingCampaignsTable,
+        eq(crowdfundingPlansTable.campaignId, crowdfundingCampaignsTable.id),
+      );
+    res.json(rows);
+  } catch (err) {
+    console.error("Admin list plans error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { status, note, amount } = req.body;
+    const { status, note, amount, crowdfundingPlanCode } = req.body;
 
     const updateFields: Record<string, any> = { status, note, updatedAt: new Date() };
     if (amount !== undefined && typeof amount === "number" && amount >= 0) {
       updateFields.amount = amount;
+    }
+    if (crowdfundingPlanCode !== undefined) {
+      updateFields.crowdfundingPlanCode =
+        crowdfundingPlanCode === "" || crowdfundingPlanCode === null ? null : String(crowdfundingPlanCode);
     }
 
     const [updated] = await db
@@ -831,7 +857,7 @@ router.put("/admin/purchases/batch", requireAdminOrSubAdmin, async (req, res) =>
 router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { status, paymentChannel, invoiceRequired, amount } = req.body;
+    const { status, paymentChannel, invoiceRequired, amount, crowdfundingPlanCode } = req.body;
 
     const validStatuses = ["pending", "completed", "failed", "refunded"];
     if (status && !validStatuses.includes(status)) {
@@ -860,6 +886,11 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
 
     if (amount !== undefined && typeof amount === "number" && amount >= 0) {
       updateFields.amount = Math.round(amount * 100);
+    }
+
+    if (crowdfundingPlanCode !== undefined) {
+      updateFields.crowdfundingPlanCode =
+        crowdfundingPlanCode === "" || crowdfundingPlanCode === null ? null : String(crowdfundingPlanCode);
     }
 
     const effectiveAmount = updateFields.amount !== undefined ? updateFields.amount : purchase.amount;
@@ -1602,7 +1633,7 @@ function calculateSettlement(amount: number, channel: string | undefined, invoic
 }
 
 router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
-  const { name, email, phone, sendEmail, purchaseAmount, referralCode, paymentChannel, invoiceRequired } = req.body as {
+  const { name, email, phone, sendEmail, purchaseAmount, referralCode, paymentChannel, invoiceRequired, crowdfundingPlanCode } = req.body as {
     name?: string;
     email?: string;
     phone?: string;
@@ -1611,6 +1642,7 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
     referralCode?: string;
     paymentChannel?: string;
     invoiceRequired?: boolean;
+    crowdfundingPlanCode?: string;
   };
 
   if (!name || !email) {
@@ -1681,9 +1713,24 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
 
     const settlement = calculateSettlement(realAmount, paymentChannel, !!invoiceRequired);
 
+    let resolvedPlanCode: string | null = null;
+    let resolvedProductName = "AI創業家｜用AI打造你的第一個賺錢系統";
+    if (crowdfundingPlanCode && crowdfundingPlanCode.trim()) {
+      const code = crowdfundingPlanCode.trim();
+      const [plan] = await db
+        .select({ code: crowdfundingPlansTable.code, title: crowdfundingPlansTable.title })
+        .from(crowdfundingPlansTable)
+        .where(eq(crowdfundingPlansTable.code, code))
+        .limit(1);
+      if (plan) {
+        resolvedPlanCode = plan.code;
+        resolvedProductName = plan.title;
+      }
+    }
+
     await db.insert(purchasesTable).values({
       userId: newUser.id,
-      productName: "AI創業家｜用AI打造你的第一個賺錢系統",
+      productName: resolvedProductName,
       amount: realAmount,
       currency: "twd",
       status: "completed",
@@ -1693,6 +1740,7 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
       invoiceRequired: !!invoiceRequired,
       taxAmount: settlement.taxAmount,
       netAmount: settlement.netAmount,
+      crowdfundingPlanCode: resolvedPlanCode,
     });
 
     await db.insert(creditTransactionsTable).values({
