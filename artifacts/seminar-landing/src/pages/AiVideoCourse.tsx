@@ -29,11 +29,51 @@ import { Footer } from "../components/Footer";
 
 const VIMEO_ID = "";
 
-const HIGHLIGHTS = [
-  { icon: Sparkles, title: "實例拆解", desc: "揭秘商用 AI 影片的成功案例與工作流" },
-  { icon: Zap, title: "極簡流程", desc: "拒絕複雜，只教最快、最精準的製作步驟" },
-  { icon: Layers, title: "強大黑科技", desc: "突破難關，實現「人物一致性」深度綁定" },
-  { icon: ImageIcon, title: "風格進化", desc: "從寫實到動漫，隨心轉換多元風格" },
+const HIGHLIGHTS: {
+  icon: typeof Sparkles;
+  metric: string;
+  metricLabel: string;
+  title: string;
+  desc: string;
+  tag: string;
+  gradient: string;
+}[] = [
+  {
+    icon: Zap,
+    metric: "30",
+    metricLabel: "分鐘",
+    tag: "從腳本到成片",
+    title: "極簡工作流，速度比同行快 10 倍",
+    desc: "拒絕複雜！直接複製老師打磨上百次的「黃金 SOP」，30 分鐘就能產出一支可上架的商用 AI 影片。",
+    gradient: "from-orange-500/20 to-yellow-500/10",
+  },
+  {
+    icon: Layers,
+    metric: "100%",
+    metricLabel: "角色一致",
+    tag: "業界最痛的技術門檻",
+    title: "獨家黑科技：人物一致性深度綁定",
+    desc: "別人做 AI 影片人臉每幀都變？老師教你用獨家綁定法，讓主角從頭到尾都是同一個人，廣告、長片都能用。",
+    gradient: "from-primary/20 to-accent/10",
+  },
+  {
+    icon: ImageIcon,
+    metric: "8+",
+    metricLabel: "影音風格",
+    tag: "一套課程吃下所有風格",
+    title: "寫實、動漫、電影級分鏡隨心切換",
+    desc: "從電影級寫實廣告、日系動漫、3D 動畫到爆款 Shorts，全部都能產，接案範圍直接擴大 8 倍。",
+    gradient: "from-purple-500/20 to-pink-500/10",
+  },
+  {
+    icon: Sparkles,
+    metric: "NT$ 0",
+    metricLabel: "額外成本",
+    tag: "馬上能變現的真本事",
+    title: "拆解真實商用案例 + 完整變現工作流",
+    desc: "老師親自拆解愛奇藝得獎作品與企業內訓案例，包含報價、交付、客戶溝通完整流程，學完即可開單接案。",
+    gradient: "from-emerald-500/20 to-teal-500/10",
+  },
 ];
 
 const AWARDS = [
@@ -618,31 +658,87 @@ export default function AiVideoCourse() {
               </motion.div>
             </section>
 
-            {/* Highlights */}
+            {/* Highlights — 4 大殺手級價值主張 */}
             <section className="py-10">
-              <div className="mb-6">
-                <p className="text-sm font-bold text-primary mb-1">課程精華搶先看</p>
-                <h2 className="text-2xl sm:text-3xl font-black">
-                  不只理論，更是<span className="text-primary">能直接變現</span>的影音技術
+              <div className="mb-7 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-orange-500/15 via-red-500/15 to-orange-500/15 border border-orange-500/40 text-orange-700 dark:text-orange-300 text-xs font-black mb-3">
+                  <Flame className="w-3.5 h-3.5" />
+                  別人不會教你的 4 大殺手級技術
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black leading-tight">
+                  上完這堂課，你能做到
+                  <br className="sm:hidden" />
+                  <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
+                    {" "}市面 90% 創作者做不到的事
+                  </span>
                 </h2>
+                <p className="text-sm sm:text-base text-muted-foreground mt-2 leading-relaxed">
+                  不教你「會用 AI」，而是教你「靠 AI 賺錢」—— 每個技術都對應一個立即能變現的真實商業場景
+                </p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {HIGHLIGHTS.map((h) => (
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                {HIGHLIGHTS.map((h, i) => (
                   <motion.div
                     key={h.title}
-                    initial={{ opacity: 0, y: 20 }}
+                    initial={{ opacity: 0, y: 24 }}
                     whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.5 }}
-                    className="p-5 rounded-2xl bg-card border border-border hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 transition-all"
+                    viewport={{ once: true, margin: "-50px" }}
+                    transition={{ duration: 0.5, delay: i * 0.08 }}
+                    className={`group relative p-5 sm:p-6 rounded-2xl bg-gradient-to-br ${h.gradient} via-card border-2 border-border hover:border-primary/50 hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-1 transition-all overflow-hidden`}
                   >
-                    <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center mb-3">
-                      <h.icon className="w-5 h-5 text-primary" />
+                    {/* Number badge */}
+                    <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-card border-2 border-primary/30 flex items-center justify-center text-xs font-black text-primary opacity-60 group-hover:opacity-100 transition-opacity">
+                      0{i + 1}
                     </div>
-                    <h3 className="text-base font-bold mb-1">{h.title}</h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">{h.desc}</p>
+
+                    {/* Icon + big metric */}
+                    <div className="flex items-end gap-3 mb-4">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/20 shrink-0">
+                        <h.icon className="w-6 h-6 text-white" />
+                      </div>
+                      <div className="leading-none">
+                        <div className="text-3xl sm:text-4xl font-black bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                          {h.metric}
+                        </div>
+                        <div className="text-[11px] font-bold text-muted-foreground mt-1">
+                          {h.metricLabel}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Tag */}
+                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20 text-[10px] font-black text-primary mb-2">
+                      <CheckCircle className="w-2.5 h-2.5" />
+                      {h.tag}
+                    </div>
+
+                    <h3 className="text-base sm:text-lg font-black leading-snug mb-2">
+                      {h.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {h.desc}
+                    </p>
                   </motion.div>
                 ))}
+              </div>
+
+              {/* Bottom CTA strip */}
+              <div className="mt-6 rounded-2xl bg-gradient-to-r from-primary/10 via-accent/10 to-primary/10 border-2 border-primary/30 p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
+                <div className="flex-1 text-center sm:text-left">
+                  <p className="text-sm sm:text-base font-black">
+                    這 4 大技術，市面隨便一堂單獨開都要 <span className="text-primary">$10,000+</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">募資期間一次打包，加贈陪跑社群 + 老師親評</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => goCheckout()}
+                  className="shrink-0 px-5 py-2.5 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/20 hover:shadow-xl hover:scale-[1.02] transition-all inline-flex items-center gap-1.5"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  立即鎖定優惠
+                </button>
               </div>
             </section>
 
