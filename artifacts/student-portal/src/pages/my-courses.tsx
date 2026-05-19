@@ -11,7 +11,12 @@ import {
   Coins,
   Clock,
   X,
+  CreditCard,
+  ShieldCheck,
+  MessageCircle,
 } from "lucide-react";
+
+const LINE_URL = "https://lin.ee/xTi1XBz";
 import { useGetMe } from "@workspace/api-client-react";
 
 interface CourseCard {
@@ -368,15 +373,27 @@ function CardInner({
 }
 
 function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => void }) {
-  const [submitting, setSubmitting] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState<null | "stripe" | "airwallex">(null);
   const [err, setErr] = React.useState<string | null>(null);
+  const [airwallexAvailable, setAirwallexAvailable] = React.useState(false);
   const colorClass = COVER_COLOR[course.slug] || "from-blue-500 via-cyan-500 to-teal-500";
 
-  const handleCheckout = async () => {
-    setSubmitting(true);
+  React.useEffect(() => {
+    fetch("/api/airwallex/status", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setAirwallexAvailable(!!d?.available))
+      .catch(() => setAirwallexAvailable(false));
+  }, []);
+
+  const startCheckout = async (gateway: "stripe" | "airwallex") => {
+    setSubmitting(gateway);
     setErr(null);
     try {
-      const r = await fetch("/api/stripe/cross-course-upsell", {
+      const endpoint =
+        gateway === "stripe"
+          ? "/api/stripe/cross-course-upsell"
+          : "/api/airwallex/cross-course-upsell";
+      const r = await fetch(endpoint, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -389,8 +406,12 @@ function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => v
       window.location.href = data.url;
     } catch (e: any) {
       setErr(e.message || "建立付款連結失敗");
-      setSubmitting(false);
+      setSubmitting(null);
     }
+  };
+
+  const goToLine = () => {
+    window.open(LINE_URL, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -470,30 +491,68 @@ function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => v
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="space-y-2.5">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
+              選擇付款方式
+            </p>
+
             <button
-              onClick={onClose}
-              disabled={submitting}
-              className="px-5 py-3 rounded-xl border border-border hover:border-primary/30 text-foreground text-sm font-bold transition-all disabled:opacity-50"
+              onClick={() => startCheckout("stripe")}
+              disabled={submitting !== null}
+              className="w-full flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-primary to-accent text-white font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all disabled:opacity-60 disabled:hover:translate-y-0"
             >
-              暫不加購
-            </button>
-            <button
-              onClick={handleCheckout}
-              disabled={submitting}
-              className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white text-sm font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all disabled:opacity-60 disabled:hover:translate-y-0"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> 前往結帳中…
-                </>
+              <CreditCard className="w-6 h-6 shrink-0" />
+              <div className="flex-1 text-left">
+                <p className="text-sm">Stripe 信用卡</p>
+                <p className="text-xs text-white/85 font-normal">支援 Visa / Mastercard / JCB / Amex 等國際卡</p>
+              </div>
+              {submitting === "stripe" ? (
+                <Loader2 className="w-5 h-5 animate-spin shrink-0" />
               ) : (
-                <>
-                  立即加購並開通 <ArrowRight className="w-4 h-4" />
-                </>
+                <ArrowRight className="w-5 h-5 shrink-0" />
               )}
             </button>
+
+            {airwallexAvailable && (
+              <button
+                onClick={() => startCheckout("airwallex")}
+                disabled={submitting !== null}
+                className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all disabled:opacity-60"
+              >
+                <ShieldCheck className="w-6 h-6 text-primary shrink-0" />
+                <div className="flex-1 text-left">
+                  <p className="text-sm font-bold">Airwallex 信用卡</p>
+                  <p className="text-xs text-muted-foreground font-normal">適用台灣本地信用卡，發票走 Airwallex</p>
+                </div>
+                {submitting === "airwallex" ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-primary shrink-0" />
+                ) : (
+                  <ArrowRight className="w-5 h-5 text-primary shrink-0" />
+                )}
+              </button>
+            )}
+
+            <button
+              onClick={goToLine}
+              disabled={submitting !== null}
+              className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all disabled:opacity-60"
+            >
+              <MessageCircle className="w-6 h-6 text-[#06C755] shrink-0" />
+              <div className="flex-1 text-left">
+                <p className="text-sm font-bold">其他付款方式</p>
+                <p className="text-xs text-muted-foreground font-normal">分期、匯款等，請洽 LINE 客服</p>
+              </div>
+              <ArrowRight className="w-5 h-5 text-[#06C755] shrink-0" />
+            </button>
           </div>
+
+          <button
+            onClick={onClose}
+            disabled={submitting !== null}
+            className="w-full text-center text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+          >
+            暫不加購
+          </button>
         </div>
       </motion.div>
     </motion.div>

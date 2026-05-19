@@ -399,6 +399,84 @@ router.post("/airwallex/landing-checkout-global", async (req, res) => {
   }
 });
 
+// Cross-course upsell via Airwallex: logged-in student adds another course at $99 USD.
+router.post("/airwallex/cross-course-upsell", async (req, res) => {
+  if (!isAirwallexConfigured()) {
+    res.status(503).json({ message: "Airwallex 目前未啟用" });
+    return;
+  }
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  const { courseSlug } = (req.body || {}) as { courseSlug?: string };
+  if (!courseSlug || typeof courseSlug !== "string") {
+    res.status(400).json({ message: "缺少 courseSlug" });
+    return;
+  }
+
+  try {
+    const { getUserEnrolledCourseSlugs } = await import("../lib/courseAccess");
+    const { coursesTable } = await import("@workspace/db/schema");
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.session.userId)).limit(1);
+    if (!user) {
+      res.status(401).json({ message: "找不到使用者" });
+      return;
+    }
+    const [course] = await db.select().from(coursesTable).where(eq(coursesTable.slug, courseSlug)).limit(1);
+    if (!course || !course.isActive) {
+      res.status(404).json({ message: "找不到此課程" });
+      return;
+    }
+    const enrolled = await getUserEnrolledCourseSlugs(user.id);
+    if (enrolled.has(courseSlug)) {
+      res.status(400).json({ message: "您已擁有此課程" });
+      return;
+    }
+    if (enrolled.size === 0) {
+      res.status(403).json({ message: "學員加購優惠僅限既有學員，請先購買任一門課程" });
+      return;
+    }
+
+    const baseUrl = getBaseUrl();
+    const studentPortalBase = `${baseUrl}/student-portal`;
+    const upsellAmountUsd = 99;
+    const requestId = crypto.randomUUID();
+
+    const paymentIntent = (await airwallexRequest("POST", "/api/v1/pa/payment_intents/create", {
+      request_id: requestId,
+      amount: upsellAmountUsd,
+      currency: "USD",
+      merchant_order_id: `UPSELL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
+      metadata: {
+        type: "cross_course_upsell",
+        userId: String(user.id),
+        customerName: user.name,
+        customerEmail: user.email,
+        courseSlug,
+        amountUsd: String(upsellAmountUsd),
+      },
+    })) as { id: string; client_secret: string };
+
+    const successUrl = `${studentPortalBase}/my-courses?upsell=success&slug=${encodeURIComponent(courseSlug)}`;
+    const failUrl = `${studentPortalBase}/my-courses?upsell=cancel`;
+    const redirectUrl = buildHostedCheckoutUrl({
+      intentId: paymentIntent.id,
+      clientSecret: paymentIntent.client_secret,
+      currency: "USD",
+      successUrl,
+      failUrl,
+      customerEmail: user.email,
+      customerName: user.name,
+    });
+
+    res.json({ url: redirectUrl });
+  } catch (err) {
+    console.error("Airwallex cross-course upsell error:", err);
+    res.status(500).json({ message: "建立付款連結失敗" });
+  }
+});
+
 router.get("/airwallex/landing-purchase-info", async (req, res) => {
   const intentId = req.query.intent_id as string;
   if (!intentId) {

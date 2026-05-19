@@ -885,8 +885,7 @@ router.post("/stripe/cross-course-upsell", async (req, res) => {
     const upsellAmountUsd = 99;
 
     const session = await stripe.checkout.sessions.create({
-      payment_method_types: ["card", "alipay", "wechat_pay"],
-      payment_method_options: { wechat_pay: { client: "web" as const } },
+      payment_method_types: ["card"],
       customer_email: user.email,
       line_items: [
         {

@@ -85,6 +85,8 @@ export async function handleAirwallexWebhook(req: Request, res: Response) {
         await handleAirwallexCreditTopup(intent);
       } else if (metadata.type === "consultation") {
         await handleAirwallexConsultation(intent);
+      } else if (metadata.type === "cross_course_upsell") {
+        await handleAirwallexCrossCourseUpsell(intent);
       } else {
         console.log(`Unknown Airwallex payment type: ${metadata.type}`);
       }
@@ -588,6 +590,127 @@ async function handleAirwallexCreditTopup(intent: AirwallexPaymentObject) {
     }
   } catch (err) {
     console.error("Error fulfilling airwallex credit topup:", err);
+  }
+}
+
+async function handleAirwallexCrossCourseUpsell(intent: AirwallexPaymentObject) {
+  const metadata = intent.metadata || {};
+  const userIdStr = metadata.userId;
+  const courseSlug = metadata.courseSlug;
+  if (!userIdStr || !courseSlug) {
+    console.error("Airwallex cross-course upsell missing metadata:", intent.id);
+    return;
+  }
+  const userId = parseInt(userIdStr, 10);
+  if (!Number.isFinite(userId)) {
+    console.error("Airwallex cross-course upsell invalid userId:", userIdStr);
+    return;
+  }
+
+  console.log(`Airwallex cross-course upsell: user=${userId}, course=${courseSlug}, intent=${intent.id}`);
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!user) {
+    console.error(`Airwallex upsell user not found: ${userId}`);
+    return;
+  }
+
+  const { coursesTable } = await import("@workspace/db/schema");
+  const [courseRow] = await db
+    .select({ title: coursesTable.title })
+    .from(coursesTable)
+    .where(eq(coursesTable.slug, courseSlug))
+    .limit(1);
+  const courseTitle = courseRow?.title ?? courseSlug;
+  const productName = `學員加購課程：${courseTitle}`;
+
+  const existingPurchase = await db
+    .select()
+    .from(purchasesTable)
+    .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id))
+    .limit(1);
+  const alreadyCompleted = existingPurchase.length > 0 && existingPurchase[0].status === "completed";
+
+  const awAmount = Math.round(intent.amount * 100);
+  // Upsell 為 USD 收款；Airwallex 國際卡費率約 3.6%（不適用 TWD 才有的 10 NTD 固定費）
+  const awFeeAmount = Math.round(awAmount * 0.036);
+
+  if (!alreadyCompleted) {
+    if (existingPurchase.length > 0) {
+      await db
+        .update(purchasesTable)
+        .set({
+          status: "completed",
+          amount: awAmount,
+          currency: intent.currency || "usd",
+          paymentGateway: "airwallex",
+          paymentChannel: "airwallex",
+          channelFeeRate: "3.6%",
+          channelFeeAmount: awFeeAmount,
+          updatedAt: new Date(),
+        })
+        .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id));
+    } else {
+      await db.insert(purchasesTable).values({
+        userId,
+        airwallexPaymentIntentId: intent.id,
+        productName,
+        amount: awAmount,
+        currency: intent.currency || "usd",
+        status: "completed",
+        paymentGateway: "airwallex",
+        paymentChannel: "airwallex",
+        channelFeeRate: "3.6%",
+        channelFeeAmount: awFeeAmount,
+        // tier 與 region 僅為「AI 創業家」課程的身份別概念，加購其他課程不套用
+        tier: null,
+        region: null,
+      });
+    }
+  } else {
+    console.log(`Airwallex upsell ${intent.id} already completed; verifying enrollment`);
+  }
+
+  // Idempotent enrollment grant (recovers from prior transient failures even on replay).
+  try {
+    const { grantCoursesToUser } = await import("./lib/courseAccess");
+    await grantCoursesToUser(userId, [courseSlug], `airwallex_upsell:${intent.id}`);
+    console.log(`Airwallex upsell granted: user=${userId} course=${courseSlug}`);
+  } catch (err) {
+    console.error(`Airwallex upsell ${intent.id}: failed to grant enrollment`, err);
+  }
+
+  if (alreadyCompleted) return;
+
+  sendAdminPurchaseNotification({
+    customerName: user.name,
+    customerEmail: user.email,
+    amount: awAmount,
+    currency: intent.currency || "usd",
+    plan: `cross-course-upsell:${courseSlug}`,
+    sessionId: `airwallex:${intent.id}`,
+  }).catch((err) => console.error("Admin upsell notification error (airwallex):", err));
+
+  notifyCoursePurchase({
+    customerName: user.name,
+    customerEmail: user.email,
+    amount: awAmount,
+    currency: intent.currency || "usd",
+    plan: `cross-course-upsell:${courseSlug}`,
+    gateway: "airwallex",
+  }).catch((err) => console.error("Slack upsell notification error (airwallex):", err));
+
+  // Referral commission — USD → approx TWD for the TWD-based commission ledger.
+  const amountUsd = intent.amount;
+  const amountTwdApprox = Math.round(amountUsd * 32);
+  if (amountTwdApprox > 0) {
+    processReferralCommission(
+      userId,
+      amountTwdApprox,
+      "course_purchase",
+      undefined,
+      `學員加購課程 ${courseSlug} US$${amountUsd} (~NT$${amountTwdApprox}) (Airwallex ${intent.id})`,
+    ).catch((err) => console.error("Referral commission error (airwallex upsell):", err));
   }
 }
 
