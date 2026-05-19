@@ -149,14 +149,11 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
     q: "退款政策是什麼？",
     a: (
       <div className="space-y-2">
-        <p>退款須於 <span className="font-bold">購買或開課日起 14 天內</span> 提出：</p>
-        <ul className="list-disc list-inside space-y-1 text-sm">
-          <li>7 日內可全額退費</li>
-          <li>第 8–14 日退還 30%</li>
-          <li>逾期恕不受理</li>
-        </ul>
-        <p className="text-sm">
-          申請時請透過官方 LINE 客服聯繫，並提供「課程名稱」、「會員帳號 / Email」、「退款理由」，我們會盡快為您處理。
+        <p>
+          依據數位內容服務性質，本課程屬於<span className="font-bold text-primary">線上數位課程，購買後恕不退款</span>，敬請於下單前確認方案內容與適用對象。
+        </p>
+        <p className="text-sm text-muted-foreground">
+          若對課程內容有任何疑問，歡迎在購買前透過官方 LINE 客服詢問，我們會協助您評估是否適合。
         </p>
       </div>
     ),
