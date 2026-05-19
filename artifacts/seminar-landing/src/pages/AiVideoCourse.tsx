@@ -937,9 +937,21 @@ export default function AiVideoCourse() {
       {/* Mobile bottom buy bar */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur border-t border-border p-3 flex items-center gap-3">
         <div className="flex-1 min-w-0">
-          <div className="text-[10px] text-muted-foreground">募資優惠價</div>
-          <div className="text-lg font-black text-primary leading-tight">
-            NT$ {selectedPlan?.price.toLocaleString() ?? "—"}
+          <div className="flex items-center justify-between text-[11px] mb-1">
+            <span className="font-bold inline-flex items-center gap-1 truncate">
+              <Flame className="w-3 h-3 text-orange-500 shrink-0" />
+              <span className="tabular-nums">{animatedCount}</span>
+              <span className="text-muted-foreground font-normal">/ {campaign?.targetCount ?? 100} 人</span>
+            </span>
+            <span className="font-black text-primary tabular-nums shrink-0 ml-2">{animatedPercent}%</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${progressWidth}%` }}
+              transition={{ duration: 1.2, ease: "easeOut" }}
+              className="h-full bg-gradient-to-r from-primary via-accent to-primary rounded-full"
+            />
           </div>
         </div>
         <button
