@@ -781,6 +781,65 @@ export default function AiVideoCourse() {
               </div>
             </section>
 
+            {/* Instructor portfolio */}
+            <section className="py-10">
+              <div className="mb-6 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-primary/15 to-accent/15 border border-primary/30 text-primary text-xs font-black mb-3">
+                  <Play className="w-3.5 h-3.5" />
+                  老師實戰作品集
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-black leading-tight">
+                  AI 一鍵生成<span className="text-primary">大型分鏡</span>
+                  <br className="sm:hidden" />
+                  <span className="sm:ml-2">快速產出高品質商戰影片</span>
+                </h2>
+                <p className="text-sm text-muted-foreground mt-2">
+                  以下作品 100% 由 AI 影音工作流產出，從分鏡、運鏡到後製一氣呵成
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                {[
+                  {
+                    src: "https://ictapro.b-cdn.net/demo%20.mp4",
+                    title: "商戰廣告作品 ①",
+                    desc: "AI 自動生成大型分鏡，電影級運鏡與光影",
+                  },
+                  {
+                    src: "https://ictapro.b-cdn.net/demo2.mp4",
+                    title: "商戰廣告作品 ②",
+                    desc: "人物動態一致、敘事節奏完整的商用短片",
+                  },
+                ].map((v) => (
+                  <motion.div
+                    key={v.src}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: "-50px" }}
+                    transition={{ duration: 0.5 }}
+                    className="rounded-2xl overflow-hidden border-2 border-primary/20 bg-black shadow-xl shadow-primary/10 hover:border-primary/40 transition-colors"
+                  >
+                    <div className="relative aspect-video bg-black">
+                      <video
+                        src={v.src}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="p-4 bg-card">
+                      <h3 className="text-sm font-black mb-1 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-primary" />
+                        {v.title}
+                      </h3>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{v.desc}</p>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </section>
+
             {/* Bonus image */}
             <section className="py-6">
               <div className="rounded-2xl overflow-hidden border border-border shadow-lg">
