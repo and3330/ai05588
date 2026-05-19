@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, crowdfundingPlansTable, crowdfundingCampaignsTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, crowdfundingPlansTable, crowdfundingCampaignsTable, coursesTable, courseEnrollmentsTable } from "@workspace/db/schema";
 import OpenAI from "openai";
 import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";

@@ -26,6 +26,16 @@ const COUNTRY_OPTIONS = [
   { value: "巴西", label: "巴西", flag: "🇧🇷" },
 ];
 
+interface UserCourse {
+  courseId: number;
+  slug: string;
+  title: string;
+  totalLessons: number;
+  completedLessons: number;
+  source: string | null;
+  enrolledAt: string | null;
+}
+
 interface User {
   id: number;
   name: string;
@@ -37,6 +47,22 @@ interface User {
   country: string | null;
   createdAt: string;
   courseTier?: string | null;
+  courses?: UserCourse[];
+}
+
+const SOURCE_LABEL: Record<string, string> = {
+  admin_role: "管理員",
+  admin_manual_grant: "後台手動開通",
+  stripe_upsell: "學員加購",
+};
+
+function describeSource(source: string | null | undefined): string {
+  if (!source) return "未知來源";
+  if (source.startsWith("stripe_upsell:")) return "學員加購 $99";
+  if (source.startsWith("stripe:")) return "Stripe 購買";
+  if (source.startsWith("airwallex:")) return "Airwallex 購買";
+  if (source.startsWith("ecpay:")) return "綠界購買";
+  return SOURCE_LABEL[source] ?? source;
 }
 
 const roleLabels: Record<string, string> = {
@@ -1236,6 +1262,7 @@ export default function AdminUsers() {
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Email</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">角色</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">方案</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">已開通課程／進度</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">狀態</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">地區</th>
                   <th className="text-right px-4 py-3 font-medium text-muted-foreground">積分</th>
@@ -1331,6 +1358,9 @@ export default function AdminUsers() {
                           <Pencil className="w-3 h-3 text-muted-foreground/40 group-hover:text-primary transition-colors" />
                         </button>
                       )}
+                    </td>
+                    <td className="px-4 py-3 align-top">
+                      <UserCoursesCell courses={u.courses ?? []} />
                     </td>
                     <td className="px-4 py-3 text-center">
                       {u.role === "admin" ? (
@@ -1644,6 +1674,49 @@ export default function AdminUsers() {
         onUpdated={fetchUsers}
         user={referralUser}
       />
+    </div>
+  );
+}
+
+function UserCoursesCell({ courses }: { courses: UserCourse[] }) {
+  if (!courses || courses.length === 0) {
+    return <span className="text-xs text-muted-foreground">未開通任何課程</span>;
+  }
+
+  const COURSE_COLOR: Record<string, string> = {
+    vibecoding: "bg-violet-100 text-violet-700 border-violet-200",
+    "ai-video": "bg-orange-100 text-orange-700 border-orange-200",
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5 min-w-[180px]">
+      {courses.map((c) => {
+        const pct = c.totalLessons > 0 ? Math.round((c.completedLessons / c.totalLessons) * 100) : 0;
+        const done = c.totalLessons > 0 && c.completedLessons >= c.totalLessons;
+        const color = COURSE_COLOR[c.slug] ?? "bg-blue-100 text-blue-700 border-blue-200";
+        const sourceLabel = describeSource(c.source);
+        return (
+          <div key={c.courseId} className="text-xs" title={`來源：${sourceLabel}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className={`inline-block px-2 py-0.5 rounded-full font-medium border ${color}`}>
+                {c.title}
+              </span>
+              <span className={`font-bold tabular-nums ${done ? "text-green-600" : "text-foreground"}`}>
+                {c.completedLessons}/{c.totalLessons}
+                {done && " ✓"}
+              </span>
+            </div>
+            {c.totalLessons > 0 && (
+              <div className="h-1 bg-muted rounded-full overflow-hidden mt-1">
+                <div
+                  className={`h-full transition-all ${done ? "bg-green-500" : "bg-primary"}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

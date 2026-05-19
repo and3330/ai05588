@@ -996,6 +996,19 @@ async function handleCrossCourseUpsellCompleted(session: Stripe.Checkout.Session
     plan: `cross-course-upsell:${courseSlug}`,
     gateway: "stripe",
   }).catch((err) => console.error("Slack upsell notification error:", err));
+
+  // Referral commission — convert USD → approx TWD for the TWD-based commission ledger.
+  const amountUsd = stripeAmount / 100;
+  const amountTwdApprox = Math.round(amountUsd * 32);
+  if (amountTwdApprox > 0) {
+    processReferralCommission(
+      userId,
+      amountTwdApprox,
+      "course_purchase",
+      undefined,
+      `學員加購課程 ${courseSlug} US$${amountUsd} (~NT$${amountTwdApprox}) (${session.id})`,
+    ).catch((err) => console.error("Referral commission error (upsell):", err));
+  }
 }
 
 async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
