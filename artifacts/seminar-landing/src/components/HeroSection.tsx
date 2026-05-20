@@ -7,7 +7,7 @@ export function HeroSection() {
     <section className="relative min-h-[95vh] flex flex-col items-center justify-center overflow-hidden pt-20">
       <div className="absolute inset-0 z-0">
         <img 
-          src={`${import.meta.env.BASE_URL}images/hero-bg.png`} 
+          src={`${import.meta.env.BASE_URL}images/hero-bg.jpg`} 
           alt="Abstract Background" 
           className="w-full h-full object-cover opacity-15"
         />
@@ -23,7 +23,7 @@ export function HeroSection() {
         >
           <div className="relative rounded-2xl overflow-hidden shadow-2xl shadow-primary/20 border border-border/50">
             <img
-              src={`${import.meta.env.BASE_URL}images/hero-banner.png`}
+              src={`${import.meta.env.BASE_URL}images/hero-banner.jpg`}
               alt="AI 創業家 — 用 AI 打造你的第一個賺錢系統"
               className="w-full h-auto object-cover"
             />

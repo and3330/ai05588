@@ -43,7 +43,7 @@ const projects: Array<{
     borderColor: "hover:border-blue-500/50",
     iconColor: "text-blue-400",
     tagColor: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-    image: "images/portfolio-3.png",
+    image: "images/portfolio-3.jpg",
     url: "https://cmsedu-life.com",
   },
   {
@@ -65,7 +65,7 @@ const projects: Array<{
     borderColor: "hover:border-orange-500/50",
     iconColor: "text-orange-400",
     tagColor: "bg-orange-500/10 text-orange-400 border-orange-500/20",
-    image: "images/portfolio-5.png",
+    image: "images/portfolio-5.jpg",
     url: "https://cmai-marker.com",
   },
   {

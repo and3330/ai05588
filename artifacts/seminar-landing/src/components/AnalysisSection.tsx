@@ -82,7 +82,7 @@ export function AnalysisSection() {
           >
             <div className="absolute inset-0 bg-gradient-to-tr from-primary/30 to-accent/30 rounded-3xl blur-3xl opacity-50" />
             <img 
-              src={`${import.meta.env.BASE_URL}images/ai-concept.png`}
+              src={`${import.meta.env.BASE_URL}images/ai-concept.jpg`}
               alt="AI Entrepreneur Concept"
               className="relative z-10 w-full h-auto rounded-3xl border border-white/10 shadow-2xl"
             />
