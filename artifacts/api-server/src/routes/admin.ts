@@ -2038,6 +2038,50 @@ router.post("/admin/users/:id/send-reset-link", requireAdminOrSubAdmin, async (r
   }
 });
 
+router.put("/admin/users/:id/password", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const { newPassword } = req.body as { newPassword?: string };
+
+    if (!newPassword || typeof newPassword !== "string" || newPassword.length < 6) {
+      res.status(400).json({ message: "新密碼長度至少 6 個字元" });
+      return;
+    }
+
+    const [user] = await db
+      .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+
+    if (!user) {
+      res.status(404).json({ message: "使用者不存在" });
+      return;
+    }
+
+    const callerRole = await getCallerRole(req);
+    if (callerRole) {
+      const guardMsg = subAdminTargetGuard(user.role, callerRole);
+      if (guardMsg) {
+        res.status(403).json({ message: guardMsg });
+        return;
+      }
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+
+    await db
+      .update(usersTable)
+      .set({ passwordHash, resetToken: null, resetTokenExpiresAt: null })
+      .where(eq(usersTable.id, user.id));
+
+    res.json({ message: `已成功更新 ${user.email} 的密碼` });
+  } catch (err) {
+    console.error("Admin set password error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.put("/admin/users/batch-active", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
     const { userIds, isActive } = req.body as { userIds: number[]; isActive: boolean };

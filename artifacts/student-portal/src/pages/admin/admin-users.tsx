@@ -560,6 +560,162 @@ function CreditAdjustModal({
   );
 }
 
+function SetPasswordModal({
+  open,
+  onClose,
+  user,
+}: {
+  open: boolean;
+  onClose: () => void;
+  user: User | null;
+}) {
+  const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [success, setSuccess] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      setPassword("");
+      setConfirmPassword("");
+      setShowPassword(false);
+      setError("");
+      setSuccess(false);
+    }
+  }, [open]);
+
+  if (!open || !user) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password.length < 6) {
+      setError("密碼至少需要 6 個字元");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("兩次輸入的密碼不一致");
+      return;
+    }
+    setSubmitting(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}/password`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ newPassword: password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "更新失敗");
+      setSuccess(true);
+      setTimeout(() => onClose(), 1500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "更新密碼失敗");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-bold text-foreground">直接設定密碼</h3>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-3 rounded-xl bg-muted/50 border border-border">
+          <p className="text-sm text-muted-foreground">
+            學員：<span className="font-medium text-foreground">{user.name}</span>
+          </p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Email：<span className="font-medium text-foreground">{user.email}</span>
+          </p>
+        </div>
+
+        {success ? (
+          <div className="flex flex-col items-center py-6 gap-3">
+            <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
+              <Check className="w-6 h-6 text-green-600" />
+            </div>
+            <p className="text-green-700 font-medium">密碼已更新</p>
+            <p className="text-xs text-muted-foreground">請告知學員新的登入密碼</p>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              提醒：此操作會立即覆蓋學員密碼，請務必親自把新密碼告知學員。
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">新密碼</label>
+              <input
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="至少 6 個字元"
+                autoComplete="new-password"
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">確認新密碼</label>
+              <input
+                type={showPassword ? "text" : "password"}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="再次輸入新密碼"
+                autoComplete="new-password"
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+                className="rounded border-border"
+              />
+              顯示密碼
+            </label>
+
+            {error && (
+              <div className="text-sm text-red-600 bg-red-50 px-4 py-2.5 rounded-xl">{error}</div>
+            )}
+
+            <div className="flex gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || !password || !confirmPassword}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    處理中...
+                  </>
+                ) : (
+                  "確認更新"
+                )}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function BindReferralModal({
   open,
   onClose,
@@ -698,6 +854,7 @@ export default function AdminUsers() {
   const [showAddModal, setShowAddModal] = React.useState(false);
   const [creditUser, setCreditUser] = React.useState<User | null>(null);
   const [referralUser, setReferralUser] = React.useState<User | null>(null);
+  const [passwordUser, setPasswordUser] = React.useState<User | null>(null);
   const [togglingId, setTogglingId] = React.useState<number | null>(null);
   const [countryEditId, setCountryEditId] = React.useState<number | null>(null);
   const [savingCountry, setSavingCountry] = React.useState<number | null>(null);
@@ -1517,6 +1674,13 @@ export default function AdminUsers() {
                           )}
                           重設密碼
                         </button>
+                        <button
+                          onClick={() => setPasswordUser(u)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          設定密碼
+                        </button>
                         {isAdmin && u.role !== "admin" && (
                           <button
                             onClick={() => toggleRole(u)}
@@ -1684,6 +1848,13 @@ export default function AdminUsers() {
                     {resetLinkSendingId === u.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
                     重設密碼
                   </button>
+                  <button
+                    onClick={() => setPasswordUser(u)}
+                    className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    設定密碼
+                  </button>
                   {isAdmin && u.role !== "admin" && (
                     <button
                       onClick={() => toggleRole(u)}
@@ -1730,6 +1901,11 @@ export default function AdminUsers() {
         onClose={() => setReferralUser(null)}
         onUpdated={fetchUsers}
         user={referralUser}
+      />
+      <SetPasswordModal
+        open={!!passwordUser}
+        onClose={() => setPasswordUser(null)}
+        user={passwordUser}
       />
       <BatchGrantCoursesModal
         open={grantCoursesModalOpen}
