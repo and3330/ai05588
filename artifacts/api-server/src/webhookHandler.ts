@@ -965,6 +965,9 @@ async function handleCrossCourseUpsellCompleted(session: Stripe.Checkout.Session
         paymentChannel: "stripe",
         channelFeeRate: "6%",
         channelFeeAmount: stripeFeeAmount,
+        // courseSlug 對應 crowdfunding_campaigns.slug，讓課程損益（project-pnl）
+        // 能把加購訂單歸到正確的課程專案。
+        crowdfundingPlanCode: courseSlug,
         // tier 與 region 僅為「AI 創業家」課程的身份別概念，加購其他課程不套用
         tier: null,
         region: null,

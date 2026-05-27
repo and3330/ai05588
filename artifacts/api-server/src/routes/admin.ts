@@ -2902,6 +2902,9 @@ async function buildPlanToProjectMap(): Promise<{
     planToProject.set(p.planCode, p.campaignSlug);
     if (!projectMap.has(p.campaignSlug)) {
       projectMap.set(p.campaignSlug, p.campaignTitle);
+      // 讓 plan_code 直接等於 campaign slug 的訂單（例如跨課程加購記錄）
+      // 也能歸到正確專案。
+      planToProject.set(p.campaignSlug, p.campaignSlug);
     }
   }
   const projects = Array.from(projectMap.entries()).map(([code, label]) => ({ code, label }));
