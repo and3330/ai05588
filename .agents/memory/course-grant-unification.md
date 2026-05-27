@@ -1,15 +1,17 @@
 ---
 name: Course grant unification
-description: Single entrypoint for course enrollment grant/revoke with structured source tracking and full audit trail.
+description: Single entrypoint for course enrollment grant/revoke with atomic audit trail.
 ---
 
-All course enrollment changes must go through `grantCourse` / `revokeCourse` in `artifacts/api-server/src/lib/courseAccess.ts`. The legacy `grantCoursesToUser` / `revokeCoursesFromUser` / `grantCoursesByPlanCode` helpers still exist but are thin wrappers that delegate to the unified API.
+All course enrollment changes must go through `grantCourse` / `revokeCourse` in api-server. Legacy helpers are thin wrappers; webhook callsites' free-form `source` strings are auto-parsed to the enum.
 
-**Why:** Before this, every webhook (Stripe / Airwallex / ECPay / Pay4U) wrote enrollments with its own free-form `source` string (`"stripe:cs_xxx"`, `"airwallex_upsell:..."`, etc). There was no audit trail of revokes, no way to tell who/what granted a course, and no way to attribute an enrollment back to a specific order. Source strings were also inconsistent — admin tools couldn't filter by channel.
+**Why:** Each payment channel previously wrote enrollments with its own ad-hoc `source` string and there was no atomic audit. Without a single entrypoint, revokes were not auditable, channel attribution was inconsistent, and admins could not link an order to the enrollments it produced.
 
 **How to apply:**
-- New code must call `grantCourse({ userId, courseSlug, source, reason?, grantSource?, actorId?, tier? })` and never insert into `course_enrollments` directly.
-- `grantCourse` always writes a row to `course_enrollment_events` even when the enrollment already exists (audit-on-attempt). Filter via `payload.newEnrollment` to distinguish real grants from idempotent retries.
-- For new payment channels: add the prefix to `parseGrantSource()` AND the `COURSE_GRANT_SOURCES` enum in `lib/db/src/schema/courses.ts`. Unknown prefixes fall through to `system_backfill` but preserve the raw string in `grant_reason`.
-- To trace which order produced an enrollment, embed the gateway id in `grant_reason` (the webhook callsites already pass `"stripe:<sessionId>"` style which preserves the id). `/admin/orders/:id/enrollments` matches with `LIKE '%<token>%'` scoped to the order's userId — safe because gateway IDs are high-entropy.
-- `course_enrollment_events.course_id` is `ON DELETE SET NULL` and `course_slug` is snapshotted as a string so the audit log survives course deletion.
+- Never insert into the enrollment table directly. Call `grantCourse({ userId, courseSlug, source, reason?, grantSource?, actorId?, tier? })`.
+- The enrollment write + audit-event write run inside a single DB transaction; on failure both roll back. Callers must be prepared for `grantCourse` / `revokeCourse` to throw — do not silently swallow.
+- An event row is written on every attempt, even idempotent no-ops, so re-grants and failed revokes are still visible. `payload.newEnrollment` / `payload.removed` distinguishes real state changes.
+- For new payment channels: extend both the enum (`COURSE_GRANT_SOURCES`) and the prefix parser. Unknown prefixes default to `system_backfill` but preserve the original string in `grant_reason`.
+- To attribute an enrollment back to an order, embed the gateway id (Stripe session, Airwallex intent) in `grant_reason`. The admin order list joins forward by substring match scoped to userId — safe because gateway IDs are high-entropy.
+- `course_enrollment_events.course_id` is `ON DELETE SET NULL` with `course_slug` snapshotted as text, so the audit survives course deletion.
+- Backfill priority for legacy rows with no `source`: parse prefix → fall back to inferring `grantSource` from the user's `purchases.paymentChannel` → only then `system_backfill`.

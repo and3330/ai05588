@@ -111,48 +111,51 @@ export async function grantCourse(input: GrantCourseInput): Promise<{ inserted: 
     input.reason,
   );
 
+  // Enrollment + audit event must be atomic — either both land or neither
+  // does. Throws are rolled back by drizzle's transaction wrapper. We only
+  // catch outside the tx so a failure to record audit also reverts the
+  // enrollment, preserving the "every grant has an event" invariant.
   let inserted = false;
   try {
-    const ret = await db
-      .insert(courseEnrollmentsTable)
-      .values({
+    inserted = await db.transaction(async (tx) => {
+      const ret = await tx
+        .insert(courseEnrollmentsTable)
+        .values({
+          userId,
+          courseId: c.id,
+          tier,
+          source,
+          grantSource,
+          grantReason,
+          grantedByActorId: actorId ?? null,
+        })
+        .onConflictDoNothing({
+          target: [courseEnrollmentsTable.userId, courseEnrollmentsTable.courseId],
+        })
+        .returning({ id: courseEnrollmentsTable.id });
+      const didInsert = ret.length > 0;
+
+      await tx.insert(courseEnrollmentEventsTable).values({
         userId,
         courseId: c.id,
-        tier,
-        source,
+        courseSlug: c.slug,
+        eventType: "grant",
         grantSource,
         grantReason,
-        grantedByActorId: actorId ?? null,
-      })
-      .onConflictDoNothing({
-        target: [courseEnrollmentsTable.userId, courseEnrollmentsTable.courseId],
-      })
-      .returning({ id: courseEnrollmentsTable.id });
-    inserted = ret.length > 0;
-  } catch (err) {
-    console.error(`[courseAccess] grantCourse failed user=${userId} slug=${courseSlug}`, err);
-    return { inserted: false };
-  }
+        tier,
+        actorUserId: actorId ?? null,
+        payload: {
+          courseTitle: c.title,
+          rawSource: source,
+          newEnrollment: didInsert,
+        },
+      });
 
-  // Always log the attempt for audit, even if enrollment already existed.
-  try {
-    await db.insert(courseEnrollmentEventsTable).values({
-      userId,
-      courseId: c.id,
-      courseSlug: c.slug,
-      eventType: "grant",
-      grantSource,
-      grantReason,
-      tier,
-      actorUserId: actorId ?? null,
-      payload: {
-        courseTitle: c.title,
-        rawSource: source,
-        newEnrollment: inserted,
-      },
+      return didInsert;
     });
   } catch (err) {
-    console.error(`[courseAccess] enrollment event insert failed`, err);
+    console.error(`[courseAccess] grantCourse tx failed user=${userId} slug=${courseSlug}`, err);
+    throw err;
   }
 
   if (inserted) {
@@ -198,35 +201,40 @@ export async function revokeCourse(input: RevokeCourseInput): Promise<{ removed:
     input.reason,
   );
 
-  const deleted = await db
-    .delete(courseEnrollmentsTable)
-    .where(
-      and(
-        eq(courseEnrollmentsTable.userId, userId),
-        eq(courseEnrollmentsTable.courseId, c.id),
-      ),
-    )
-    .returning({ id: courseEnrollmentsTable.id });
-
-  const removed = deleted.length > 0;
-
+  let removed = false;
   try {
-    await db.insert(courseEnrollmentEventsTable).values({
-      userId,
-      courseId: c.id,
-      courseSlug: c.slug,
-      eventType: "revoke",
-      grantSource,
-      grantReason,
-      actorUserId: actorId ?? null,
-      payload: {
-        courseTitle: c.title,
-        rawSource: source,
-        removed,
-      },
+    removed = await db.transaction(async (tx) => {
+      const deleted = await tx
+        .delete(courseEnrollmentsTable)
+        .where(
+          and(
+            eq(courseEnrollmentsTable.userId, userId),
+            eq(courseEnrollmentsTable.courseId, c.id),
+          ),
+        )
+        .returning({ id: courseEnrollmentsTable.id });
+      const didRemove = deleted.length > 0;
+
+      await tx.insert(courseEnrollmentEventsTable).values({
+        userId,
+        courseId: c.id,
+        courseSlug: c.slug,
+        eventType: "revoke",
+        grantSource,
+        grantReason,
+        actorUserId: actorId ?? null,
+        payload: {
+          courseTitle: c.title,
+          rawSource: source,
+          removed: didRemove,
+        },
+      });
+
+      return didRemove;
     });
   } catch (err) {
-    console.error(`[courseAccess] revoke event insert failed`, err);
+    console.error(`[courseAccess] revokeCourse tx failed user=${userId} slug=${courseSlug}`, err);
+    throw err;
   }
 
   if (removed) {

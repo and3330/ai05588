@@ -527,7 +527,80 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       bank_transfer: "銀行轉帳",
     };
 
+    // Compute grant status per purchase: look up enrollment_events whose
+    // grant_reason contains this purchase's gateway id (Stripe session or
+    // Airwallex payment intent). For matched users we surface latest grant
+    // and (if any) latest revoke timestamps.
+    const purchaseUserIds = Array.from(
+      new Set(purchases.map((p) => p.userId).filter((id): id is number => id != null)),
+    );
+    type GrantRow = {
+      userId: number;
+      slug: string;
+      grantReason: string | null;
+      eventType: "grant" | "revoke";
+      createdAt: Date | null;
+    };
+    const grantEvents: GrantRow[] = purchaseUserIds.length
+      ? ((await db
+          .select({
+            userId: courseEnrollmentEventsTable.userId,
+            slug: courseEnrollmentEventsTable.courseSlug,
+            grantReason: courseEnrollmentEventsTable.grantReason,
+            eventType: courseEnrollmentEventsTable.eventType,
+            createdAt: courseEnrollmentEventsTable.createdAt,
+          })
+          .from(courseEnrollmentEventsTable)
+          .where(inArray(courseEnrollmentEventsTable.userId, purchaseUserIds))) as GrantRow[])
+      : [];
+    function grantStatusFor(p: typeof purchases[number]):
+      | { state: "granted"; grantedAt: string; courseSlugs: string[]; revokedAt: string | null }
+      | { state: "revoked"; revokedAt: string; courseSlugs: string[] }
+      | { state: "none" } {
+      const tokens = [p.stripeCheckoutSessionId, p.airwallexPaymentIntentId].filter(
+        (t): t is string => !!t,
+      );
+      if (!tokens.length || p.userId == null) return { state: "none" };
+      const matches = grantEvents.filter(
+        (e) =>
+          e.userId === p.userId &&
+          e.grantReason &&
+          tokens.some((t) => e.grantReason!.includes(t)),
+      );
+      if (!matches.length) return { state: "none" };
+      const grants = matches.filter((m) => m.eventType === "grant");
+      const revokes = matches.filter((m) => m.eventType === "revoke");
+      const courseSlugs = Array.from(
+        new Set(matches.map((m) => m.slug).filter((s): s is string => !!s)),
+      );
+      if (grants.length) {
+        const latestGrant = grants.reduce((acc, m) =>
+          (m.createdAt?.getTime() ?? 0) > (acc.createdAt?.getTime() ?? 0) ? m : acc,
+        );
+        const latestRevoke = revokes.length
+          ? revokes.reduce((acc, m) =>
+              (m.createdAt?.getTime() ?? 0) > (acc.createdAt?.getTime() ?? 0) ? m : acc,
+            )
+          : null;
+        return {
+          state: "granted",
+          grantedAt: (latestGrant.createdAt ?? new Date()).toISOString(),
+          revokedAt: latestRevoke?.createdAt?.toISOString() ?? null,
+          courseSlugs,
+        };
+      }
+      const latestRevoke = revokes.reduce((acc, m) =>
+        (m.createdAt?.getTime() ?? 0) > (acc.createdAt?.getTime() ?? 0) ? m : acc,
+      );
+      return {
+        state: "revoked",
+        revokedAt: (latestRevoke.createdAt ?? new Date()).toISOString(),
+        courseSlugs,
+      };
+    }
+
     const purchaseRows = purchases.map((p) => {
+      const grantStatus = grantStatusFor(p);
       const cur = (p.currency || "twd").toUpperCase();
       const originalAmount = p.amount / 100;
       const amountInTWD = cur === "TWD" ? originalAmount : toTWD(originalAmount, cur);
@@ -565,6 +638,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         userEmail: p.userEmail,
         userPhone: p.userPhone,
         source: "purchase" as const,
+        grantStatus,
       };
     });
 
@@ -572,6 +646,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       ...o,
       currency: "TWD",
       source: "order" as const,
+      grantStatus: { state: "none" as const },
     }));
 
     const combined = [...orderRows, ...purchaseRows].sort(
@@ -4536,10 +4611,42 @@ router.post(
         .from(coursesTable);
       const courseById = new Map(courses.map((c) => [c.id, c]));
 
+      // Build a userId -> [paymentChannel] map from purchases so we can infer
+      // grant_source for legacy enrollments whose `source` is empty/ambiguous.
+      const purchaseChannels = await db
+        .select({
+          userId: purchasesTable.userId,
+          paymentChannel: purchasesTable.paymentChannel,
+          paymentGateway: purchasesTable.paymentGateway,
+        })
+        .from(purchasesTable);
+      const channelByUser = new Map<number, string>();
+      for (const p of purchaseChannels) {
+        if (channelByUser.has(p.userId)) continue;
+        const ch = (p.paymentChannel || p.paymentGateway || "").toLowerCase();
+        if (!ch) continue;
+        if (ch === "stripe") channelByUser.set(p.userId, "stripe");
+        else if (ch === "airwallex" || ch === "lwallet") channelByUser.set(p.userId, "airwallex");
+        else if (ch === "pay4u") channelByUser.set(p.userId, "pay4u");
+        else if (ch.includes("ecpay")) channelByUser.set(p.userId, "ecpay");
+      }
+
       let backfilledRows = 0;
+      let inferredFromPurchase = 0;
       for (const e of existingEnrolls) {
         if (e.grantSource) continue;
-        const { grantSource, grantReason } = parseGrantSource(e.source);
+        const parsed = parseGrantSource(e.source);
+        let { grantSource, grantReason } = parsed;
+        // When parser fell back to system_backfill (i.e. source was empty or
+        // unknown), try to infer from this user's purchase history.
+        if (grantSource === "system_backfill" && !e.source) {
+          const inferred = channelByUser.get(e.userId);
+          if (inferred) {
+            grantSource = inferred as typeof grantSource;
+            grantReason = `inferred:${inferred}`;
+            inferredFromPurchase += 1;
+          }
+        }
         await db
           .update(courseEnrollmentsTable)
           .set({
@@ -4587,9 +4694,10 @@ router.post(
 
       res.json({
         backfilledRows,
+        inferredFromPurchase,
         seededEvents,
         totalEnrollments: existingEnrolls.length,
-        message: `已回填 ${backfilledRows} 筆來源欄位，補入 ${seededEvents} 筆歷史事件`,
+        message: `已回填 ${backfilledRows} 筆來源欄位（其中 ${inferredFromPurchase} 筆由付款通路推斷），補入 ${seededEvents} 筆歷史事件`,
       });
     } catch (err) {
       console.error("Admin backfill enrollment tracking error:", err);

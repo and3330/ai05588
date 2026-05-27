@@ -36,6 +36,40 @@ interface Order {
   userPhone: string | null;
   userCourseTier?: string | null;
   source?: "order" | "purchase";
+  grantStatus?:
+    | { state: "granted"; grantedAt: string; revokedAt: string | null; courseSlugs: string[] }
+    | { state: "revoked"; revokedAt: string; courseSlugs: string[] }
+    | { state: "none" };
+}
+
+function GrantStatusBadge({ grantStatus }: { grantStatus: Order["grantStatus"] }) {
+  if (!grantStatus || grantStatus.state === "none") {
+    return (
+      <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">
+        未發課
+      </span>
+    );
+  }
+  if (grantStatus.state === "granted") {
+    const date = new Date(grantStatus.grantedAt).toLocaleDateString("zh-TW");
+    return (
+      <span
+        className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-violet-100 text-violet-700"
+        title={`課程：${grantStatus.courseSlugs.join("、") || "-"}`}
+      >
+        已發課 · {date}
+      </span>
+    );
+  }
+  const date = new Date(grantStatus.revokedAt).toLocaleDateString("zh-TW");
+  return (
+    <span
+      className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-700"
+      title={`課程：${grantStatus.courseSlugs.join("、") || "-"}`}
+    >
+      已收回 · {date}
+    </span>
+  );
 }
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -569,7 +603,7 @@ function BatchModal({
   );
 }
 
-type ColumnKey = "type" | "orderNumber" | "student" | "product" | "amount" | "channel" | "fee" | "invoice" | "net" | "status" | "time";
+type ColumnKey = "type" | "orderNumber" | "student" | "product" | "amount" | "channel" | "fee" | "invoice" | "net" | "status" | "grant" | "time";
 
 const ALL_COLUMNS: { key: ColumnKey; label: string }[] = [
   { key: "type", label: "類型" },
@@ -582,10 +616,11 @@ const ALL_COLUMNS: { key: ColumnKey; label: string }[] = [
   { key: "invoice", label: "發票" },
   { key: "net", label: "淨收入" },
   { key: "status", label: "狀態" },
+  { key: "grant", label: "發課狀態" },
   { key: "time", label: "時間" },
 ];
 
-const DEFAULT_VISIBLE: ColumnKey[] = ["type", "orderNumber", "student", "amount", "status", "time"];
+const DEFAULT_VISIBLE: ColumnKey[] = ["type", "orderNumber", "student", "amount", "status", "grant", "time"];
 
 const STORAGE_KEY = "admin-orders-visible-columns";
 
@@ -1384,6 +1419,7 @@ export default function AdminOrders() {
                 {col("invoice") && <th className="text-center px-3 py-3 font-semibold text-foreground">發票</th>}
                 {col("net") && <th className="text-right px-3 py-3 font-semibold text-foreground">淨收入</th>}
                 {col("status") && <th className="text-center px-3 py-3 font-semibold text-foreground">狀態</th>}
+                {col("grant") && <th className="text-center px-3 py-3 font-semibold text-foreground">發課狀態</th>}
                 {col("time") && <th className="text-left px-3 py-3 font-semibold text-foreground">時間</th>}
                 <th className="text-center px-3 py-3 font-semibold text-foreground">操作</th>
               </tr>
@@ -1578,6 +1614,15 @@ export default function AdminOrders() {
                       <span className={`inline-block px-2.5 py-1 rounded-lg text-xs font-medium ${statusColors[order.status] || "bg-gray-100 text-gray-600"}`}>
                         {statusLabels[order.status] || order.status}
                       </span>
+                    </td>
+                    )}
+                    {col("grant") && (
+                    <td className="px-3 py-3 text-center">
+                      {isPurchase ? (
+                        <GrantStatusBadge grantStatus={order.grantStatus} />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </td>
                     )}
                     {col("time") && (
