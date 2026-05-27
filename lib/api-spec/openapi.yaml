@@ -1721,8 +1721,10 @@ components:
       properties:
         prompt:
           type: string
-        referenceImage:
-          type: string
+        referenceImages:
+          type: array
+          items:
+            type: string
         referenceVideoUrl:
           type: string
         generateAudio:

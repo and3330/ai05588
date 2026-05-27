@@ -441,7 +441,7 @@ export const ArkVideoRequestAspectRatio = {
 
 export interface ArkVideoRequest {
   prompt: string;
-  referenceImage?: string;
+  referenceImages?: string[];
   referenceVideoUrl?: string;
   generateAudio?: boolean;
   resolution: ArkVideoRequestResolution;

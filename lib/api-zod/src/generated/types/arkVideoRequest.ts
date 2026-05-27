@@ -10,7 +10,7 @@ import type { ArkVideoRequestResolution } from "./arkVideoRequestResolution";
 
 export interface ArkVideoRequest {
   prompt: string;
-  referenceImage?: string;
+  referenceImages?: string[];
   referenceVideoUrl?: string;
   generateAudio?: boolean;
   resolution: ArkVideoRequestResolution;

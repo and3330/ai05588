@@ -650,7 +650,7 @@ export const generateArkVideoBodyDurationSecondsMax = 12;
 
 export const GenerateArkVideoBody = zod.object({
   prompt: zod.string(),
-  referenceImage: zod.string().optional(),
+  referenceImages: zod.array(zod.string()).optional(),
   referenceVideoUrl: zod.string().optional(),
   generateAudio: zod.boolean().optional(),
   resolution: zod.enum(["720p"]),

@@ -56,13 +56,15 @@ router.post("/ark/videos", async (req, res) => {
 
     const {
       prompt,
-      referenceImage,
+      referenceImages,
       referenceVideoUrl,
       generateAudio,
       resolution,
       durationSeconds,
       aspectRatio,
     } = parsed.data;
+
+    const refImages = referenceImages ?? [];
 
     const rate = CREDITS_PER_SECOND[resolution] ?? 8;
     const creditsNeeded = Math.ceil(rate * durationSeconds * 10) / 10;
@@ -100,7 +102,8 @@ router.post("/ark/videos", async (req, res) => {
           params: {
             resolution,
             durationSeconds,
-            hasReferenceImage: !!referenceImage,
+            hasReferenceImage: refImages.length > 0,
+            referenceImageCount: refImages.length,
             hasReferenceVideo: !!referenceVideoUrl,
             generateAudio: generateAudio !== false,
           },
@@ -135,10 +138,10 @@ router.post("/ark/videos", async (req, res) => {
         role?: string;
       }> = [{ type: "text", text: prompt }];
 
-      if (referenceImage) {
+      for (const img of refImages) {
         contentItems.push({
           type: "image_url",
-          image_url: { url: referenceImage },
+          image_url: { url: img },
           role: "reference_image",
         });
       }

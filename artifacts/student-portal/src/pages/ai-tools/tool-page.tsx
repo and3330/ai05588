@@ -97,7 +97,7 @@ const toolConfigs: Record<string, ToolConfig> = {
     description: "輸入文字描述（可選上傳圖片），選擇解析度和時長，AI 會為您生成精彩影片。",
     toolType: "text-image-to-video",
     showImageUpload: true,
-    multipleImages: false,
+    multipleImages: true,
     showImageCount: false,
     showResolution: true,
     showDuration: true,
@@ -275,7 +275,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
       videoMutation.mutate({
         data: {
           prompt: prompt.trim(),
-          referenceImage: uploadedImages[0] || undefined,
+          referenceImages: uploadedImages.length > 0 ? uploadedImages : undefined,
           referenceVideoUrl: trimmedVideoUrl || undefined,
           generateAudio,
           resolution,
