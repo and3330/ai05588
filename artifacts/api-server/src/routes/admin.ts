@@ -2,6 +2,7 @@ import { Router, type Request, type Response, type NextFunction, type IRouter } 
 import { db, pool } from "@workspace/db";
 import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
 import { grantCoursesToUser, revokeCoursesFromUser, parseGrantSource } from "../lib/courseAccess";
+import type { CourseGrantSource } from "@workspace/db/schema";
 import { recordUserEvent } from "../lib/userEvents";
 import OpenAI from "openai";
 import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
@@ -483,6 +484,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         .select({
           id: purchasesTable.id,
           stripeCheckoutSessionId: purchasesTable.stripeCheckoutSessionId,
+          airwallexPaymentIntentId: purchasesTable.airwallexPaymentIntentId,
           productName: purchasesTable.productName,
           amount: purchasesTable.amount,
           currency: purchasesTable.currency,
@@ -568,33 +570,41 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           tokens.some((t) => e.grantReason!.includes(t)),
       );
       if (!matches.length) return { state: "none" };
-      const grants = matches.filter((m) => m.eventType === "grant");
-      const revokes = matches.filter((m) => m.eventType === "revoke");
       const courseSlugs = Array.from(
         new Set(matches.map((m) => m.slug).filter((s): s is string => !!s)),
       );
-      if (grants.length) {
-        const latestGrant = grants.reduce((acc, m) =>
+      // Status is decided per course by the LATEST event for that course;
+      // overall state = granted if any course is currently held, else revoked
+      // (since at least one revoke happened) or none (no events at all).
+      const byCourse = new Map<string, GrantRow>();
+      for (const m of matches) {
+        const key = m.slug ?? "";
+        const prev = byCourse.get(key);
+        if (!prev || (m.createdAt?.getTime() ?? 0) > (prev.createdAt?.getTime() ?? 0)) {
+          byCourse.set(key, m);
+        }
+      }
+      const latestPerCourse = Array.from(byCourse.values());
+      const latestGrants = latestPerCourse.filter((m) => m.eventType === "grant");
+      const latestRevokes = latestPerCourse.filter((m) => m.eventType === "revoke");
+      const pickLatest = (rows: GrantRow[]) =>
+        rows.reduce((acc, m) =>
           (m.createdAt?.getTime() ?? 0) > (acc.createdAt?.getTime() ?? 0) ? m : acc,
         );
-        const latestRevoke = revokes.length
-          ? revokes.reduce((acc, m) =>
-              (m.createdAt?.getTime() ?? 0) > (acc.createdAt?.getTime() ?? 0) ? m : acc,
-            )
-          : null;
+      if (latestGrants.length > 0) {
+        const grant = pickLatest(latestGrants);
+        const revoke = latestRevokes.length ? pickLatest(latestRevokes) : null;
         return {
           state: "granted",
-          grantedAt: (latestGrant.createdAt ?? new Date()).toISOString(),
-          revokedAt: latestRevoke?.createdAt?.toISOString() ?? null,
+          grantedAt: (grant.createdAt ?? new Date()).toISOString(),
+          revokedAt: revoke?.createdAt?.toISOString() ?? null,
           courseSlugs,
         };
       }
-      const latestRevoke = revokes.reduce((acc, m) =>
-        (m.createdAt?.getTime() ?? 0) > (acc.createdAt?.getTime() ?? 0) ? m : acc,
-      );
+      const revoke = pickLatest(latestRevokes);
       return {
         state: "revoked",
-        revokedAt: (latestRevoke.createdAt ?? new Date()).toISOString(),
+        revokedAt: (revoke.createdAt ?? new Date()).toISOString(),
         courseSlugs,
       };
     }
@@ -4631,65 +4641,100 @@ router.post(
         else if (ch.includes("ecpay")) channelByUser.set(p.userId, "ecpay");
       }
 
-      let backfilledRows = 0;
+      // Per-enrollment resolution: compute the final {grantSource, grantReason}
+      // ONCE per enrollment, then use the same value for both the row update and
+      // any backfill event. This keeps timeline and current-state consistent.
+      const resolvedByEnrollment = new Map<
+        number,
+        { grantSource: CourseGrantSource; grantReason: string }
+      >();
       let inferredFromPurchase = 0;
       for (const e of existingEnrolls) {
-        if (e.grantSource) continue;
         const parsed = parseGrantSource(e.source);
-        let { grantSource, grantReason } = parsed;
-        // When parser fell back to system_backfill (i.e. source was empty or
-        // unknown), try to infer from this user's purchase history.
+        let grantSource = parsed.grantSource;
+        let grantReason = parsed.grantReason;
         if (grantSource === "system_backfill" && !e.source) {
           const inferred = channelByUser.get(e.userId);
           if (inferred) {
-            grantSource = inferred as typeof grantSource;
+            grantSource = inferred as CourseGrantSource;
             grantReason = `inferred:${inferred}`;
             inferredFromPurchase += 1;
           }
         }
-        await db
-          .update(courseEnrollmentsTable)
-          .set({
+        // If the row already has grantSource (re-run), trust the stored value.
+        if (e.grantSource) {
+          resolvedByEnrollment.set(e.id, {
+            grantSource: e.grantSource as CourseGrantSource,
+            grantReason: grantReason || e.source || e.grantSource,
+          });
+        } else {
+          resolvedByEnrollment.set(e.id, {
             grantSource,
             grantReason: grantReason || e.source || "system_backfill",
-          })
+          });
+        }
+      }
+
+      // Idempotent row update — only touches rows that haven't been backfilled yet.
+      let backfilledRows = 0;
+      for (const e of existingEnrolls) {
+        if (e.grantSource) continue;
+        const r = resolvedByEnrollment.get(e.id)!;
+        await db
+          .update(courseEnrollmentsTable)
+          .set({ grantSource: r.grantSource, grantReason: r.grantReason })
           .where(eq(courseEnrollmentsTable.id, e.id));
         backfilledRows += 1;
       }
 
-      // Seed events only if the events table is empty (idempotent guard).
-      const [{ count }] = await db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(courseEnrollmentEventsTable);
+      // Per-enrollment idempotent event seeding: skip any enrollment that already
+      // has a backfilled grant event (matched by payload.backfilled = true plus
+      // the synthetic createdAt). We dedupe by (userId, courseId, createdAt)
+      // which is unique per legacy enrollment.
+      const existingBackfillEvents = await db
+        .select({
+          userId: courseEnrollmentEventsTable.userId,
+          courseId: courseEnrollmentEventsTable.courseId,
+          createdAt: courseEnrollmentEventsTable.createdAt,
+        })
+        .from(courseEnrollmentEventsTable)
+        .where(sql`(${courseEnrollmentEventsTable.payload}->>'backfilled')::boolean = true`);
+      const seededKeys = new Set(
+        existingBackfillEvents.map(
+          (r) => `${r.userId}:${r.courseId ?? "null"}:${r.createdAt?.getTime() ?? 0}`,
+        ),
+      );
+
+      const seedRows: Array<typeof courseEnrollmentEventsTable.$inferInsert> = [];
+      for (const e of existingEnrolls) {
+        const createdAt = e.createdAt ?? new Date();
+        const key = `${e.userId}:${e.courseId}:${createdAt.getTime()}`;
+        if (seededKeys.has(key)) continue;
+        const c = courseById.get(e.courseId);
+        const r = resolvedByEnrollment.get(e.id)!;
+        seedRows.push({
+          userId: e.userId,
+          courseId: e.courseId,
+          courseSlug: c?.slug ?? null,
+          eventType: "grant",
+          grantSource: r.grantSource,
+          grantReason: r.grantReason,
+          tier: e.tier,
+          actorUserId: null,
+          payload: { courseTitle: c?.title ?? null, rawSource: e.source, backfilled: true },
+          createdAt,
+        });
+      }
 
       let seededEvents = 0;
-      if ((count ?? 0) === 0 && existingEnrolls.length > 0) {
-        const rows: Array<typeof courseEnrollmentEventsTable.$inferInsert> = [];
-        for (const e of existingEnrolls) {
-          const c = courseById.get(e.courseId);
-          const { grantSource, grantReason } = parseGrantSource(e.source);
-          rows.push({
-            userId: e.userId,
-            courseId: e.courseId,
-            courseSlug: c?.slug ?? null,
-            eventType: "grant",
-            grantSource,
-            grantReason: grantReason || e.source || "system_backfill",
-            tier: e.tier,
-            actorUserId: null,
-            payload: { courseTitle: c?.title ?? null, rawSource: e.source, backfilled: true },
-            createdAt: e.createdAt ?? new Date(),
-          });
-        }
-        const BATCH = 500;
-        for (let i = 0; i < rows.length; i += BATCH) {
-          const chunk = rows.slice(i, i + BATCH);
-          const ret = await db
-            .insert(courseEnrollmentEventsTable)
-            .values(chunk)
-            .returning({ id: courseEnrollmentEventsTable.id });
-          seededEvents += ret.length;
-        }
+      const BATCH = 500;
+      for (let i = 0; i < seedRows.length; i += BATCH) {
+        const chunk = seedRows.slice(i, i + BATCH);
+        const ret = await db
+          .insert(courseEnrollmentEventsTable)
+          .values(chunk)
+          .returning({ id: courseEnrollmentEventsTable.id });
+        seededEvents += ret.length;
       }
 
       res.json({
