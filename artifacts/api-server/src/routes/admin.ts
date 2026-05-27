@@ -4817,12 +4817,12 @@ router.get(
           .select({
             id: courseEnrollmentsTable.id,
             userId: courseEnrollmentsTable.userId,
-            slug: coursesTable.slug,
-            title: coursesTable.title,
+            courseSlug: coursesTable.slug,
+            courseTitle: coursesTable.title,
             tier: courseEnrollmentsTable.tier,
             grantSource: courseEnrollmentsTable.grantSource,
             grantReason: courseEnrollmentsTable.grantReason,
-            createdAt: courseEnrollmentsTable.createdAt,
+            enrolledAt: courseEnrollmentsTable.createdAt,
           })
           .from(courseEnrollmentsTable)
           .innerJoin(coursesTable, eq(courseEnrollmentsTable.courseId, coursesTable.id))
@@ -4833,7 +4833,15 @@ router.get(
             ),
           ),
         db
-          .select()
+          .select({
+            id: courseEnrollmentEventsTable.id,
+            eventType: courseEnrollmentEventsTable.eventType,
+            courseSlug: courseEnrollmentEventsTable.courseSlug,
+            grantSource: courseEnrollmentEventsTable.grantSource,
+            grantReason: courseEnrollmentEventsTable.grantReason,
+            actorUserId: courseEnrollmentEventsTable.actorUserId,
+            createdAt: courseEnrollmentEventsTable.createdAt,
+          })
           .from(courseEnrollmentEventsTable)
           .where(
             and(
@@ -4844,7 +4852,23 @@ router.get(
           .orderBy(desc(courseEnrollmentEventsTable.createdAt)),
       ]);
 
-      res.json({ enrollments, events });
+      // Resolve actor names for any events that have an actorUserId.
+      const actorIds = Array.from(
+        new Set(events.map((e) => e.actorUserId).filter((x): x is number => !!x)),
+      );
+      const actors = actorIds.length
+        ? await db
+            .select({ id: usersTable.id, name: usersTable.name })
+            .from(usersTable)
+            .where(inArray(usersTable.id, actorIds))
+        : [];
+      const actorById = new Map(actors.map((a) => [a.id, a]));
+      const eventsWithActor = events.map((e) => ({
+        ...e,
+        actor: e.actorUserId ? actorById.get(e.actorUserId) ?? null : null,
+      }));
+
+      res.json({ enrollments, events: eventsWithActor });
     } catch (err) {
       console.error("Admin order enrollments error:", err);
       res.status(500).json({ message: "伺服器錯誤" });
