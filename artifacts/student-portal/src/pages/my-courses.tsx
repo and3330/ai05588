@@ -59,8 +59,8 @@ export default function MyCourses() {
   const credits = user?.credits ?? 0;
   const isLowCredits = credits < 10;
 
-  const handleLockedClick = () => {
-    window.location.href = SEMINAR_URL;
+  const handleLockedClick = (course: CourseCard) => {
+    window.location.href = course.landingUrl || SEMINAR_URL;
   };
 
   return (
@@ -131,7 +131,7 @@ export default function MyCourses() {
               <CourseTile
                 key={c.id}
                 course={c}
-                onLockedClick={handleLockedClick}
+                onLockedClick={() => handleLockedClick(c)}
               />
             ))}
           </div>
