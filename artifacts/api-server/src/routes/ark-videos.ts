@@ -180,8 +180,37 @@ router.post("/ark/videos", async (req, res) => {
       if (!arkResponse.ok) {
         const errText = await arkResponse.text();
         console.error("ARK Video API error:", arkResponse.status, errText);
-        await refundVideoCredits(userId, creditsNeeded, generationId, resolution, "ARK API 呼叫失敗");
-        res.status(500).json({ message: "AI 影片生成失敗，請稍後再試" });
+
+        let friendlyMessage = "AI 影片生成失敗，請稍後再試";
+        let logMessage = "ARK API 呼叫失敗";
+        try {
+          const errJson = JSON.parse(errText) as {
+            error?: { code?: string; message?: string };
+          };
+          const code = errJson.error?.code ?? "";
+          logMessage = code || logMessage;
+
+          if (code.includes("SensitiveContentDetected.PrivacyInformation")) {
+            friendlyMessage =
+              "參考圖被偵測到含有真實人物的臉，基於 Seedance 隱私規範無法用來生成影片。請改用插畫、動漫、物品或風景照當參考圖。積分已退回。";
+          } else if (code.includes("SensitiveContent")) {
+            friendlyMessage =
+              "您的文字描述或參考圖被 Seedance 內容審查擋下了，請修改後再試。積分已退回。";
+          } else if (code.includes("InputImage") || code.includes("InputVideo")) {
+            friendlyMessage =
+              "參考圖或參考影片不符合規格（可能太大、格式不支援或網址無法存取），請更換後再試。積分已退回。";
+          } else if (code.includes("RateLimit") || code.includes("Throttling")) {
+            friendlyMessage =
+              "目前生成的人太多，伺服器忙碌中，請過 1–2 分鐘再試一次。積分已退回。";
+          } else if (errJson.error?.message) {
+            friendlyMessage = `生成失敗：${errJson.error.message}（積分已退回）`;
+          }
+        } catch {
+          // not JSON, fall back to default messages
+        }
+
+        await refundVideoCredits(userId, creditsNeeded, generationId, resolution, logMessage);
+        res.status(400).json({ message: friendlyMessage });
         return;
       }
 
