@@ -624,14 +624,12 @@ export default function AiVideoCourse() {
                       title="AI 影音實戰課程預告"
                     />
                   ) : (
-                    <div
+                    <img
+                      src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8804_02_30.png"
+                      alt="AI 影音實戰課程預告"
                       style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
-                      className="flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white text-center px-6"
-                    >
-                      <Play className="w-12 h-12 sm:w-16 sm:h-16 text-primary/80 mb-3" />
-                      <p className="text-base sm:text-lg font-bold">課程預告影片即將上線</p>
-                      <p className="text-xs sm:text-sm text-white/60 mt-1">10 堂課完整解鎖商業 AI 影音工作流</p>
-                    </div>
+                      className="object-cover"
+                    />
                   )}
                 </div>
               </motion.div>
