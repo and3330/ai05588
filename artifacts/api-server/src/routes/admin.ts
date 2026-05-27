@@ -2881,6 +2881,13 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) =
 const UNKNOWN_PROJECT = "unknown";
 const SHARED_PROJECT = "shared";
 
+// 即使 crowdfunding_campaigns 沒有 vibecoding 主課的紀錄，也要把它列為一個專案，
+// 否則 232 筆「AI 創業家」訂單（plan_code 為空）會全部跑去未分類。
+const BUILTIN_PROJECTS: Array<{ code: string; label: string }> = [
+  { code: "vibecoding", label: "AI 創業家｜Vibecoding" },
+  { code: "ai-video", label: "AI 影音實戰" },
+];
+
 async function buildPlanToProjectMap(): Promise<{
   planToProject: Map<string, string>;
   projects: Array<{ code: string; label: string }>;
@@ -2898,6 +2905,10 @@ async function buildPlanToProjectMap(): Promise<{
     );
   const planToProject = new Map<string, string>();
   const projectMap = new Map<string, string>();
+  for (const builtin of BUILTIN_PROJECTS) {
+    projectMap.set(builtin.code, builtin.label);
+    planToProject.set(builtin.code, builtin.code);
+  }
   for (const p of plans) {
     planToProject.set(p.planCode, p.campaignSlug);
     if (!projectMap.has(p.campaignSlug)) {
@@ -2912,9 +2923,47 @@ async function buildPlanToProjectMap(): Promise<{
   return { planToProject, projects };
 }
 
-function resolveProject(planCode: string | null | undefined, planToProject: Map<string, string>): string {
-  if (!planCode) return UNKNOWN_PROJECT;
-  return planToProject.get(planCode) ?? UNKNOWN_PROJECT;
+// 從商品名稱猜出專案——當 plan_code 為空時的 fallback。
+// 涵蓋目前所有歷史訂單的命名規則：
+//   - "AI 影音實戰..." / "ai-video" / "商業影片" → ai-video
+//   - "AI創業家" / "Nocoding AI 大學" / "賺錢系統" → vibecoding
+function inferProjectFromName(productName: string | null | undefined): string | null {
+  if (!productName) return null;
+  const n = productName.toLowerCase();
+  if (
+    n.includes("ai-video") ||
+    n.includes("ai 影音") ||
+    n.includes("商業影片") ||
+    productName.includes("AI 影音") ||
+    productName.includes("影音實戰")
+  ) {
+    return "ai-video";
+  }
+  if (
+    n.includes("vibecoding") ||
+    n.includes("nocoding") ||
+    productName.includes("AI創業家") ||
+    productName.includes("AI 創業家") ||
+    productName.includes("賺錢系統") ||
+    productName.includes("創業套餐")
+  ) {
+    return "vibecoding";
+  }
+  return null;
+}
+
+function resolveProject(
+  planCode: string | null | undefined,
+  planToProject: Map<string, string>,
+  productName?: string | null,
+): string {
+  if (planCode) {
+    const hit = planToProject.get(planCode);
+    if (hit) return hit;
+  }
+  const guessed = inferProjectFromName(productName);
+  if (guessed) return guessed;
+  return UNKNOWN_PROJECT;
 }
 
 router.get("/admin/finance/projects", requireAdminOrSubAdmin, async (_req, res) => {
@@ -2941,6 +2990,7 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (_req, r
         status: purchasesTable.status,
         createdAt: purchasesTable.createdAt,
         planCode: purchasesTable.crowdfundingPlanCode,
+        productName: purchasesTable.productName,
       })
       .from(purchasesTable)
       .where(eq(purchasesTable.status, "completed"));
@@ -2979,7 +3029,7 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (_req, r
     };
 
     for (const p of purchases) {
-      const proj = resolveProject(p.planCode, planToProject);
+      const proj = resolveProject(p.planCode, planToProject, p.productName);
       const b = getBucket(proj);
       const isTwd = !p.currency || p.currency.toUpperCase() === "TWD";
       const amt = isTwd ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
@@ -3029,6 +3079,7 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
           currency: purchasesTable.currency,
           status: purchasesTable.status,
           planCode: purchasesTable.crowdfundingPlanCode,
+          productName: purchasesTable.productName,
         })
         .from(purchasesTable)
         .where(eq(purchasesTable.status, "completed")),
@@ -3069,7 +3120,7 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
     };
 
     for (const p of purchases) {
-      const proj = resolveProject(p.planCode, planToProject);
+      const proj = resolveProject(p.planCode, planToProject, p.productName);
       const b = ensure(proj);
       const isTwd = !p.currency || p.currency.toUpperCase() === "TWD";
       const amt = isTwd ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
