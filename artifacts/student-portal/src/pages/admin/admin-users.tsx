@@ -70,7 +70,29 @@ interface UserCourse {
   totalLessons: number;
   completedLessons: number;
   source: string | null;
+  grantSource?: string | null;
+  grantReason?: string | null;
+  grantedByActorId?: number | null;
   enrolledAt: string | null;
+}
+
+const GRANT_SOURCE_LABEL: Record<string, string> = {
+  stripe: "Stripe",
+  stripe_upsell: "Stripe 加購",
+  ecpay: "綠界",
+  airwallex: "Airwallex",
+  airwallex_upsell: "Airwallex 加購",
+  pay4u: "Pay4U",
+  admin_manual: "後台手動",
+  admin_batch: "後台批次",
+  seminar_walkin: "說明會現場",
+  import: "資料匯入",
+  system_backfill: "系統回填",
+};
+
+function labelGrantSource(s: string | null | undefined): string {
+  if (!s) return "未知";
+  return GRANT_SOURCE_LABEL[s] ?? s;
 }
 
 interface User {
@@ -2359,8 +2381,23 @@ interface TimelineResponse {
     slug: string;
     title: string;
     source: string | null;
+    grantSource: string | null;
+    grantReason: string | null;
+    grantedByActorId: number | null;
     tier: string;
     createdAt: string;
+    actor: { id: number; name: string; email: string } | null;
+  }>;
+  enrollmentEvents?: Array<{
+    id: number;
+    courseSlug: string | null;
+    eventType: "grant" | "revoke";
+    grantSource: string;
+    grantReason: string | null;
+    tier: string | null;
+    payload: Record<string, unknown> | null;
+    createdAt: string;
+    actor: { id: number; name: string; email: string } | null;
   }>;
 }
 
@@ -2521,18 +2558,18 @@ function UserDetailDrawer({
     }
   };
 
-  // Merge events + notes into a single timeline (notes shown inline).
-  const timelineItems = React.useMemo(() => {
-    if (!data) return [] as Array<
-      | { kind: "event"; id: number; createdAt: string; eventType: string; payload: Record<string, unknown>; actor: { name: string } | null }
-      | { kind: "note"; id: number; createdAt: string; body: string; author: { name: string } | null }
-    >;
-    const items: Array<
-      | { kind: "event"; id: number; createdAt: string; eventType: string; payload: Record<string, unknown>; actor: { name: string } | null }
-      | { kind: "note"; id: number; createdAt: string; body: string; author: { name: string } | null }
-    > = [];
+  // Merge events + notes + enrollment events into a single timeline.
+  type TimelineItem =
+    | { kind: "event"; id: number; createdAt: string; eventType: string; payload: Record<string, unknown>; actor: { name: string } | null }
+    | { kind: "note"; id: number; createdAt: string; body: string; author: { name: string } | null }
+    | { kind: "enroll"; id: number; createdAt: string; eventType: "grant" | "revoke"; courseSlug: string | null; grantSource: string; grantReason: string | null; payload: Record<string, unknown> | null; actor: { name: string } | null };
+  const timelineItems = React.useMemo<TimelineItem[]>(() => {
+    if (!data) return [];
+    const items: TimelineItem[] = [];
     for (const e of data.events) {
-      if (e.eventType === "note_added") continue; // shown via note item itself
+      // Skip note + course grant/revoke (course events covered by enrollmentEvents).
+      if (e.eventType === "note_added") continue;
+      if (e.eventType === "course_granted" || e.eventType === "course_revoked") continue;
       items.push({
         kind: "event",
         id: e.id,
@@ -2549,6 +2586,19 @@ function UserDetailDrawer({
         createdAt: n.createdAt,
         body: n.body,
         author: n.author,
+      });
+    }
+    for (const ev of data.enrollmentEvents ?? []) {
+      items.push({
+        kind: "enroll",
+        id: ev.id,
+        createdAt: ev.createdAt,
+        eventType: ev.eventType,
+        courseSlug: ev.courseSlug,
+        grantSource: ev.grantSource,
+        grantReason: ev.grantReason,
+        payload: ev.payload,
+        actor: ev.actor,
       });
     }
     items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -2709,6 +2759,27 @@ function UserDetailDrawer({
                           {formatEventDetail(item.eventType, item.payload) && (
                             <p className="text-sm text-foreground">{formatEventDetail(item.eventType, item.payload)}</p>
                           )}
+                        </div>
+                      ) : item.kind === "enroll" ? (
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${item.eventType === "grant" ? "bg-violet-100 text-violet-700" : "bg-rose-100 text-rose-700"}`}>
+                              {item.eventType === "grant" ? "開通課程" : "收回課程"}
+                            </span>
+                            <span className="inline-block px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-700">
+                              {labelGrantSource(item.grantSource)}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(item.createdAt).toLocaleString("zh-TW")}
+                            </span>
+                            {item.actor && (
+                              <span className="text-xs text-muted-foreground">· {item.actor.name}</span>
+                            )}
+                          </div>
+                          <p className="text-sm text-foreground">
+                            {(item.payload && typeof item.payload.courseTitle === "string" ? item.payload.courseTitle : null) || item.courseSlug || "（課程已刪除）"}
+                            {item.grantReason ? <span className="text-xs text-muted-foreground ml-1">（{item.grantReason}）</span> : null}
+                          </p>
                         </div>
                       ) : (
                         <div className="space-y-0.5">

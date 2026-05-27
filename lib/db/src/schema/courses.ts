@@ -1,5 +1,20 @@
-import { pgTable, text, serial, integer, timestamp, boolean, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, boolean, uniqueIndex, jsonb, index } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
+
+export const COURSE_GRANT_SOURCES = [
+  "stripe",
+  "ecpay",
+  "airwallex",
+  "pay4u",
+  "admin_manual",
+  "seminar_walkin",
+  "system_backfill",
+  "import",
+] as const;
+export type CourseGrantSource = (typeof COURSE_GRANT_SOURCES)[number];
+
+export const COURSE_ENROLLMENT_EVENT_TYPES = ["grant", "revoke"] as const;
+export type CourseEnrollmentEventType = (typeof COURSE_ENROLLMENT_EVENT_TYPES)[number];
 
 export const coursesTable = pgTable("courses", {
   id: serial("id").primaryKey(),
@@ -29,6 +44,11 @@ export const courseEnrollmentsTable = pgTable(
       .references(() => coursesTable.id, { onDelete: "cascade" }),
     tier: text("tier", { enum: ["starter", "full"] }).notNull().default("full"),
     source: text("source"),
+    grantSource: text("grant_source", { enum: COURSE_GRANT_SOURCES }),
+    grantReason: text("grant_reason"),
+    grantedByActorId: integer("granted_by_actor_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => ({
@@ -36,5 +56,29 @@ export const courseEnrollmentsTable = pgTable(
   }),
 );
 
+export const courseEnrollmentEventsTable = pgTable(
+  "course_enrollment_events",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    courseId: integer("course_id").references(() => coursesTable.id, { onDelete: "set null" }),
+    courseSlug: text("course_slug"),
+    eventType: text("event_type", { enum: COURSE_ENROLLMENT_EVENT_TYPES }).notNull(),
+    grantSource: text("grant_source", { enum: COURSE_GRANT_SOURCES }),
+    grantReason: text("grant_reason"),
+    tier: text("tier"),
+    actorUserId: integer("actor_user_id").references(() => usersTable.id, { onDelete: "set null" }),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    userIdx: index("course_enrollment_events_user_idx").on(t.userId, t.createdAt),
+    reasonIdx: index("course_enrollment_events_reason_idx").on(t.grantReason),
+  }),
+);
+
 export type Course = typeof coursesTable.$inferSelect;
 export type CourseEnrollment = typeof courseEnrollmentsTable.$inferSelect;
+export type CourseEnrollmentEvent = typeof courseEnrollmentEventsTable.$inferSelect;

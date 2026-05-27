@@ -1,0 +1,1 @@
+- [Course grant unification](course-grant-unification.md) — single grantCourse/revokeCourse entrypoint in api-server/src/lib/courseAccess.ts; legacy prefix-style `source` strings auto-parsed to enum; always emits an event for audit-on-attempt.

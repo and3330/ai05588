@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, userEventsTable, userNotesTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
-import { grantCoursesToUser, revokeCoursesFromUser } from "../lib/courseAccess";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
+import { grantCoursesToUser, revokeCoursesFromUser, parseGrantSource } from "../lib/courseAccess";
 import { recordUserEvent } from "../lib/userEvents";
 import OpenAI from "openai";
 import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
@@ -1639,6 +1639,9 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
         userId: courseEnrollmentsTable.userId,
         courseId: courseEnrollmentsTable.courseId,
         source: courseEnrollmentsTable.source,
+        grantSource: courseEnrollmentsTable.grantSource,
+        grantReason: courseEnrollmentsTable.grantReason,
+        grantedByActorId: courseEnrollmentsTable.grantedByActorId,
         createdAt: courseEnrollmentsTable.createdAt,
       })
       .from(courseEnrollmentsTable);
@@ -1693,6 +1696,9 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
                 totalLessons: lessonsByCourse.get(c.id)?.length ?? 0,
                 completedLessons: userCompleted.get(c.id) ?? 0,
                 source: e.source ?? null,
+                grantSource: e.grantSource ?? null,
+                grantReason: e.grantReason ?? null,
+                grantedByActorId: e.grantedByActorId ?? null,
                 enrolledAt: e.createdAt ? new Date(e.createdAt).toISOString() : null,
               };
             })
@@ -4281,7 +4287,7 @@ router.get(
         return;
       }
 
-      const [events, notes, purchases, enrollments] = await Promise.all([
+      const [events, notes, purchases, enrollments, enrollmentEvents] = await Promise.all([
         db
           .select()
           .from(userEventsTable)
@@ -4302,6 +4308,8 @@ router.get(
             paymentChannel: purchasesTable.paymentChannel,
             productName: purchasesTable.productName,
             planCode: purchasesTable.planCode,
+            stripeCheckoutSessionId: purchasesTable.stripeCheckoutSessionId,
+            airwallexPaymentIntentId: purchasesTable.airwallexPaymentIntentId,
             createdAt: purchasesTable.createdAt,
           })
           .from(purchasesTable)
@@ -4314,12 +4322,21 @@ router.get(
             slug: coursesTable.slug,
             title: coursesTable.title,
             source: courseEnrollmentsTable.source,
+            grantSource: courseEnrollmentsTable.grantSource,
+            grantReason: courseEnrollmentsTable.grantReason,
+            grantedByActorId: courseEnrollmentsTable.grantedByActorId,
             tier: courseEnrollmentsTable.tier,
             createdAt: courseEnrollmentsTable.createdAt,
           })
           .from(courseEnrollmentsTable)
           .innerJoin(coursesTable, eq(courseEnrollmentsTable.courseId, coursesTable.id))
           .where(eq(courseEnrollmentsTable.userId, userId)),
+        db
+          .select()
+          .from(courseEnrollmentEventsTable)
+          .where(eq(courseEnrollmentEventsTable.userId, userId))
+          .orderBy(desc(courseEnrollmentEventsTable.createdAt))
+          .limit(500),
       ]);
 
       // Resolve actor names for events that have an actor.
@@ -4329,7 +4346,19 @@ router.get(
       const noteAuthorIds = Array.from(
         new Set(notes.map((n) => n.authorId).filter((id): id is number => id != null)),
       );
-      const allActorIds = Array.from(new Set([...actorIds, ...noteAuthorIds]));
+      const enrollActorIds = Array.from(
+        new Set(
+          enrollmentEvents
+            .map((e) => e.actorUserId)
+            .filter((id): id is number => id != null)
+            .concat(
+              enrollments
+                .map((e) => e.grantedByActorId)
+                .filter((id): id is number => id != null),
+            ),
+        ),
+      );
+      const allActorIds = Array.from(new Set([...actorIds, ...noteAuthorIds, ...enrollActorIds]));
       const actors = allActorIds.length
         ? await db
             .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
@@ -4349,7 +4378,14 @@ router.get(
           author: n.authorId ? actorById.get(n.authorId) ?? null : null,
         })),
         purchases,
-        enrollments,
+        enrollments: enrollments.map((e) => ({
+          ...e,
+          actor: e.grantedByActorId ? actorById.get(e.grantedByActorId) ?? null : null,
+        })),
+        enrollmentEvents: enrollmentEvents.map((e) => ({
+          ...e,
+          actor: e.actorUserId ? actorById.get(e.actorUserId) ?? null : null,
+        })),
       });
     } catch (err) {
       console.error("Admin get user timeline error:", err);
@@ -4469,6 +4505,195 @@ router.post(
       res.json({ inserted, message: `已匯入 ${inserted} 筆歷史事件` });
     } catch (err) {
       console.error("Admin backfill events error:", err);
+      res.status(500).json({ message: "伺服器錯誤" });
+    }
+  },
+);
+
+// ---- Backfill grant_source/grant_reason on existing course_enrollments rows
+//      + seed one `grant` row in course_enrollment_events per existing enrollment.
+//      Idempotent: only touches rows where grant_source is NULL, and only seeds
+//      events when the events table is empty (so re-running does nothing).
+router.post(
+  "/admin/users/backfill-enrollment-tracking",
+  requireAdmin,
+  async (_req: Request, res: Response) => {
+    try {
+      const existingEnrolls = await db
+        .select({
+          id: courseEnrollmentsTable.id,
+          userId: courseEnrollmentsTable.userId,
+          courseId: courseEnrollmentsTable.courseId,
+          source: courseEnrollmentsTable.source,
+          tier: courseEnrollmentsTable.tier,
+          grantSource: courseEnrollmentsTable.grantSource,
+          createdAt: courseEnrollmentsTable.createdAt,
+        })
+        .from(courseEnrollmentsTable);
+
+      const courses = await db
+        .select({ id: coursesTable.id, slug: coursesTable.slug, title: coursesTable.title })
+        .from(coursesTable);
+      const courseById = new Map(courses.map((c) => [c.id, c]));
+
+      let backfilledRows = 0;
+      for (const e of existingEnrolls) {
+        if (e.grantSource) continue;
+        const { grantSource, grantReason } = parseGrantSource(e.source);
+        await db
+          .update(courseEnrollmentsTable)
+          .set({
+            grantSource,
+            grantReason: grantReason || e.source || "system_backfill",
+          })
+          .where(eq(courseEnrollmentsTable.id, e.id));
+        backfilledRows += 1;
+      }
+
+      // Seed events only if the events table is empty (idempotent guard).
+      const [{ count }] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(courseEnrollmentEventsTable);
+
+      let seededEvents = 0;
+      if ((count ?? 0) === 0 && existingEnrolls.length > 0) {
+        const rows: Array<typeof courseEnrollmentEventsTable.$inferInsert> = [];
+        for (const e of existingEnrolls) {
+          const c = courseById.get(e.courseId);
+          const { grantSource, grantReason } = parseGrantSource(e.source);
+          rows.push({
+            userId: e.userId,
+            courseId: e.courseId,
+            courseSlug: c?.slug ?? null,
+            eventType: "grant",
+            grantSource,
+            grantReason: grantReason || e.source || "system_backfill",
+            tier: e.tier,
+            actorUserId: null,
+            payload: { courseTitle: c?.title ?? null, rawSource: e.source, backfilled: true },
+            createdAt: e.createdAt ?? new Date(),
+          });
+        }
+        const BATCH = 500;
+        for (let i = 0; i < rows.length; i += BATCH) {
+          const chunk = rows.slice(i, i + BATCH);
+          const ret = await db
+            .insert(courseEnrollmentEventsTable)
+            .values(chunk)
+            .returning({ id: courseEnrollmentEventsTable.id });
+          seededEvents += ret.length;
+        }
+      }
+
+      res.json({
+        backfilledRows,
+        seededEvents,
+        totalEnrollments: existingEnrolls.length,
+        message: `已回填 ${backfilledRows} 筆來源欄位，補入 ${seededEvents} 筆歷史事件`,
+      });
+    } catch (err) {
+      console.error("Admin backfill enrollment tracking error:", err);
+      res.status(500).json({ message: "伺服器錯誤" });
+    }
+  },
+);
+
+// ---- For a given order/purchase, return the course enrollments + events that
+//      were created from it (matched via grant_reason containing the gateway id).
+router.get(
+  "/admin/orders/:id/enrollments",
+  requireAdminOrSubAdmin,
+  async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const source = String((req.query.source as string) || "purchase");
+      if (!Number.isFinite(id)) {
+        res.status(400).json({ message: "參數錯誤" });
+        return;
+      }
+
+      // Build the list of gateway identifiers we'd expect to see in grant_reason.
+      const tokens: string[] = [];
+      let userId: number | null = null;
+
+      if (source === "purchase") {
+        const [p] = await db
+          .select({
+            id: purchasesTable.id,
+            userId: purchasesTable.userId,
+            stripeCheckoutSessionId: purchasesTable.stripeCheckoutSessionId,
+            airwallexPaymentIntentId: purchasesTable.airwallexPaymentIntentId,
+          })
+          .from(purchasesTable)
+          .where(eq(purchasesTable.id, id))
+          .limit(1);
+        if (!p) {
+          res.status(404).json({ message: "找不到此訂單" });
+          return;
+        }
+        userId = p.userId;
+        if (p.stripeCheckoutSessionId) tokens.push(p.stripeCheckoutSessionId);
+        if (p.airwallexPaymentIntentId) tokens.push(p.airwallexPaymentIntentId);
+      } else {
+        const [o] = await db
+          .select({ id: ordersTable.id, userId: ordersTable.userId })
+          .from(ordersTable)
+          .where(eq(ordersTable.id, id))
+          .limit(1);
+        if (!o) {
+          res.status(404).json({ message: "找不到此訂單" });
+          return;
+        }
+        userId = o.userId;
+      }
+
+      if (!userId || tokens.length === 0) {
+        res.json({ enrollments: [], events: [] });
+        return;
+      }
+
+      const likeClauses = tokens.map((t) =>
+        sql`${courseEnrollmentsTable.grantReason} LIKE ${"%" + t + "%"}`,
+      );
+      const eventLikeClauses = tokens.map((t) =>
+        sql`${courseEnrollmentEventsTable.grantReason} LIKE ${"%" + t + "%"}`,
+      );
+
+      const [enrollments, events] = await Promise.all([
+        db
+          .select({
+            id: courseEnrollmentsTable.id,
+            userId: courseEnrollmentsTable.userId,
+            slug: coursesTable.slug,
+            title: coursesTable.title,
+            tier: courseEnrollmentsTable.tier,
+            grantSource: courseEnrollmentsTable.grantSource,
+            grantReason: courseEnrollmentsTable.grantReason,
+            createdAt: courseEnrollmentsTable.createdAt,
+          })
+          .from(courseEnrollmentsTable)
+          .innerJoin(coursesTable, eq(courseEnrollmentsTable.courseId, coursesTable.id))
+          .where(
+            and(
+              eq(courseEnrollmentsTable.userId, userId),
+              sql.join(likeClauses, sql` OR `),
+            ),
+          ),
+        db
+          .select()
+          .from(courseEnrollmentEventsTable)
+          .where(
+            and(
+              eq(courseEnrollmentEventsTable.userId, userId),
+              sql.join(eventLikeClauses, sql` OR `),
+            ),
+          )
+          .orderBy(desc(courseEnrollmentEventsTable.createdAt)),
+      ]);
+
+      res.json({ enrollments, events });
+    } catch (err) {
+      console.error("Admin order enrollments error:", err);
       res.status(500).json({ message: "伺服器錯誤" });
     }
   },
