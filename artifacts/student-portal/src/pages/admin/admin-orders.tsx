@@ -29,7 +29,7 @@ interface Order {
   ecpayInvoiceDate?: string | null;
   ecpayInvoicedAt?: string | null;
   customerIdentifier?: string | null;
-  crowdfundingPlanCode?: string | null;
+  planCode?: string | null;
   userId: number;
   userName: string | null;
   userEmail: string | null;
@@ -165,7 +165,7 @@ function EditOrderModal({
   const [invoiceRequired, setInvoiceRequired] = React.useState(order.invoiceRequired || false);
   const [courseTier, setCourseTier] = React.useState<string>(order.userCourseTier || "none");
   const initialTier = React.useRef<string>(order.userCourseTier || "none");
-  const [planCode, setPlanCode] = React.useState<string>(order.crowdfundingPlanCode || "");
+  const [planCode, setPlanCode] = React.useState<string>(order.planCode || "");
   const [productName, setProductName] = React.useState<string>(order.productName || "");
   const [planOptions, setPlanOptions] = React.useState<Array<{ code: string; title: string; campaignTitle: string | null }>>([]);
   const [saving, setSaving] = React.useState(false);
@@ -173,7 +173,7 @@ function EditOrderModal({
 
   React.useEffect(() => {
     let alive = true;
-    fetch(`/api/admin/crowdfunding/plans-list`, { credentials: "include" })
+    fetch(`/api/admin/products/plans-list`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => { if (alive && Array.isArray(data)) setPlanOptions(data); })
       .catch(() => {});
@@ -235,8 +235,8 @@ function EditOrderModal({
         body.note = note;
         if (amount !== order.amount) body.amount = amount;
       }
-      if (planCode !== (order.crowdfundingPlanCode || "")) {
-        body.crowdfundingPlanCode = planCode || null;
+      if (planCode !== (order.planCode || "")) {
+        body.planCode = planCode || null;
       }
       if (isPurchase && productName.trim() && productName.trim() !== (order.productName || "")) {
         body.productName = productName.trim();
@@ -974,7 +974,7 @@ export default function AdminOrders() {
       o.userEmail?.toLowerCase().includes(search.toLowerCase()) ||
       o.productName.toLowerCase().includes(search.toLowerCase());
     const matchStatus = statusFilter === "all" || o.status === statusFilter;
-    const resolved = inferCourse(o.productName, o.crowdfundingPlanCode);
+    const resolved = inferCourse(o.productName, o.planCode);
     const matchCourse =
       courseFilter === "all" ||
       (courseFilter === "unknown" ? resolved === null : resolved === courseFilter);
@@ -1484,7 +1484,7 @@ export default function AdminOrders() {
                       <td className="px-3 py-3 text-foreground">
                         <div>{order.productName}</div>
                         {(() => {
-                          const resolved = inferCourse(order.productName, order.crowdfundingPlanCode);
+                          const resolved = inferCourse(order.productName, order.planCode);
                           if (!resolved) return null;
                           const badge = COURSE_BADGE[resolved];
                           return (
@@ -1493,9 +1493,9 @@ export default function AdminOrders() {
                             </div>
                           );
                         })()}
-                        {order.crowdfundingPlanCode && (
+                        {order.planCode && (
                           <div className="mt-1 ml-1 inline-flex items-center gap-1 text-[10px] font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">
-                            {order.crowdfundingPlanCode}
+                            {order.planCode}
                           </div>
                         )}
                       </td>

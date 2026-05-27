@@ -235,11 +235,11 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
     const isCfPlan = !!plan && plan.startsWith("ai-video-");
     let cfRow: { code: string; title: string; price: number } | null = null;
     if (isCfPlan) {
-      const { crowdfundingPlansTable } = await import("@workspace/db/schema");
+      const { productPlansTable } = await import("@workspace/db/schema");
       const rows = await db
         .select()
-        .from(crowdfundingPlansTable)
-        .where(eq(crowdfundingPlansTable.code, plan!))
+        .from(productPlansTable)
+        .where(eq(productPlansTable.code, plan!))
         .limit(1);
       cfRow = rows[0] || null;
       if (!cfRow) {
@@ -616,7 +616,7 @@ async function handleEcpayInstallmentSuccess(
         paymentChannel: channelLabel,
         channelFeeRate: installment === 3 ? "2.65%" : "3.65%",
         channelFeeAmount: Math.round(amountInCents * (installment === 3 ? 0.0265 : 0.0365)),
-        crowdfundingPlanCode: cfPlanCode || null,
+        planCode: cfPlanCode || null,
         productName,
         updatedAt: new Date(),
       })
@@ -633,7 +633,7 @@ async function handleEcpayInstallmentSuccess(
       paymentChannel: channelLabel,
       channelFeeRate: installment === 3 ? "2.65%" : "3.65%",
       channelFeeAmount: Math.round(amountInCents * (installment === 3 ? 0.0265 : 0.0365)),
-      crowdfundingPlanCode: cfPlanCode || null,
+      planCode: cfPlanCode || null,
     });
   }
 
@@ -658,7 +658,7 @@ async function handleEcpayInstallmentSuccess(
   }
 
   // ----- Grant per-course enrollments -----
-  // Priority: crowdfunding plan code → standalone plan key fallback.
+  // Priority: product plan code → standalone plan key fallback.
   // For existing 創業家 users buying ai-video, this matches by email (already done
   // above in user lookup) and idempotently adds the ai-video enrollment to their
   // current account — no duplicate account, no duplicate enrollment.

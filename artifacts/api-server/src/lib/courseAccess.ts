@@ -3,7 +3,7 @@ import {
   coursesTable,
   courseEnrollmentsTable,
   usersTable,
-  crowdfundingPlansTable,
+  productPlansTable,
 } from "@workspace/db/schema";
 import { eq, inArray, and } from "drizzle-orm";
 import { recordUserEvent } from "./userEvents";
@@ -109,7 +109,7 @@ export async function revokeCoursesFromUser(
 }
 
 /**
- * Grant course access derived from a crowdfunding plan code.
+ * Grant course access derived from a product plan code.
  * Looks up the plan's grants_course_codes array.
  */
 export async function grantCoursesByPlanCode(
@@ -120,9 +120,9 @@ export async function grantCoursesByPlanCode(
 ): Promise<void> {
   if (!planCode) return;
   const [plan] = await db
-    .select({ grantsCourseCodes: crowdfundingPlansTable.grantsCourseCodes })
-    .from(crowdfundingPlansTable)
-    .where(eq(crowdfundingPlansTable.code, planCode))
+    .select({ grantsCourseCodes: productPlansTable.grantsCourseCodes })
+    .from(productPlansTable)
+    .where(eq(productPlansTable.code, planCode))
     .limit(1);
   if (!plan) {
     console.warn(`[courseAccess] plan code "${planCode}" not found`);

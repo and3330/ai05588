@@ -335,7 +335,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
   try {
     const { grantCoursesByPlanCode, grantCoursesToUser } = await import("./lib/courseAccess");
     const [purchaseRow] = await db
-      .select({ cfPlanCode: purchasesTable.crowdfundingPlanCode })
+      .select({ cfPlanCode: purchasesTable.planCode })
       .from(purchasesTable)
       .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id))
       .limit(1);

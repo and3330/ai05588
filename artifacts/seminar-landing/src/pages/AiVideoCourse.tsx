@@ -338,7 +338,7 @@ export default function AiVideoCourse() {
     }
     let cancelled = false;
     const load = (initial: boolean) =>
-      fetch("/api/crowdfunding/ai-video")
+      fetch("/api/products/ai-video")
         .then((r) => r.json())
         .then((data) => {
           if (cancelled) return;

@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, crowdfundingPlansTable, crowdfundingCampaignsTable, coursesTable, courseEnrollmentsTable, userEventsTable, userNotesTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, userEventsTable, userNotesTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
 import { grantCoursesToUser, revokeCoursesFromUser } from "../lib/courseAccess";
 import { recordUserEvent } from "../lib/userEvents";
 import OpenAI from "openai";
@@ -465,7 +465,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           status: ordersTable.status,
           paymentMethod: ordersTable.paymentMethod,
           paymentGateway: ordersTable.paymentGateway,
-          crowdfundingPlanCode: ordersTable.crowdfundingPlanCode,
+          planCode: ordersTable.planCode,
           note: ordersTable.note,
           createdAt: ordersTable.createdAt,
           updatedAt: ordersTable.updatedAt,
@@ -501,7 +501,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           ecpayInvoiceDate: purchasesTable.ecpayInvoiceDate,
           ecpayInvoicedAt: purchasesTable.ecpayInvoicedAt,
           customerIdentifier: purchasesTable.customerIdentifier,
-          crowdfundingPlanCode: purchasesTable.crowdfundingPlanCode,
+          planCode: purchasesTable.planCode,
           tier: purchasesTable.tier,
           region: purchasesTable.region,
           userId: purchasesTable.userId,
@@ -559,7 +559,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         ecpayInvoiceDate: p.ecpayInvoiceDate || null,
         ecpayInvoicedAt: p.ecpayInvoicedAt || null,
         customerIdentifier: p.customerIdentifier || null,
-        crowdfundingPlanCode: p.crowdfundingPlanCode || null,
+        planCode: p.planCode || null,
         userId: p.userId,
         userName: p.userName,
         userEmail: p.userEmail,
@@ -704,40 +704,18 @@ router.get("/admin/orders/region-stats", requireAdminOrSubAdmin, async (_req, re
   }
 });
 
-router.get("/admin/crowdfunding/plans-list", requireAdminOrSubAdmin, async (_req, res) => {
-  try {
-    const rows = await db
-      .select({
-        code: crowdfundingPlansTable.code,
-        title: crowdfundingPlansTable.title,
-        campaignId: crowdfundingPlansTable.campaignId,
-        campaignTitle: crowdfundingCampaignsTable.title,
-        campaignSlug: crowdfundingCampaignsTable.slug,
-      })
-      .from(crowdfundingPlansTable)
-      .leftJoin(
-        crowdfundingCampaignsTable,
-        eq(crowdfundingPlansTable.campaignId, crowdfundingCampaignsTable.id),
-      );
-    res.json(rows);
-  } catch (err) {
-    console.error("Admin list plans error:", err);
-    res.status(500).json({ message: "伺服器錯誤" });
-  }
-});
-
 router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { status, note, amount, crowdfundingPlanCode } = req.body;
+    const { status, note, amount, planCode } = req.body;
 
     const updateFields: Record<string, any> = { status, note, updatedAt: new Date() };
     if (amount !== undefined && typeof amount === "number" && amount >= 0) {
       updateFields.amount = amount;
     }
-    if (crowdfundingPlanCode !== undefined) {
-      updateFields.crowdfundingPlanCode =
-        crowdfundingPlanCode === "" || crowdfundingPlanCode === null ? null : String(crowdfundingPlanCode);
+    if (planCode !== undefined) {
+      updateFields.planCode =
+        planCode === "" || planCode === null ? null : String(planCode);
     }
 
     const [updated] = await db
@@ -859,7 +837,7 @@ router.put("/admin/purchases/batch", requireAdminOrSubAdmin, async (req, res) =>
 router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { status, paymentChannel, invoiceRequired, amount, crowdfundingPlanCode, productName } = req.body;
+    const { status, paymentChannel, invoiceRequired, amount, planCode, productName } = req.body;
 
     const validStatuses = ["pending", "completed", "failed", "refunded"];
     if (status && !validStatuses.includes(status)) {
@@ -890,9 +868,9 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
       updateFields.amount = Math.round(amount * 100);
     }
 
-    if (crowdfundingPlanCode !== undefined) {
-      updateFields.crowdfundingPlanCode =
-        crowdfundingPlanCode === "" || crowdfundingPlanCode === null ? null : String(crowdfundingPlanCode);
+    if (planCode !== undefined) {
+      updateFields.planCode =
+        planCode === "" || planCode === null ? null : String(planCode);
     }
 
     if (productName !== undefined && typeof productName === "string") {
@@ -973,7 +951,7 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
             amount: purchase.amount,
             currency: purchase.currency,
             productName: updated.productName ?? purchase.productName,
-            crowdfundingPlanCode: updated.crowdfundingPlanCode ?? purchase.crowdfundingPlanCode,
+            planCode: updated.planCode ?? purchase.planCode,
             paymentChannel: updated.paymentChannel ?? purchase.paymentChannel,
             previousStatus: purchase.status,
             source: "admin_manual",
@@ -1073,9 +1051,9 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
     // 發課邏輯本身為 idempotent（onConflictDoNothing），重複保存不會發生副作用。
     // 涵蓋兩種常見情境：（1）本次手動指定方案代碼；（2）原本就有方案代碼，這次只改狀態成「已完成」。
     const effectivePlanCode =
-      updateFields.crowdfundingPlanCode !== undefined
-        ? updateFields.crowdfundingPlanCode
-        : purchase.crowdfundingPlanCode;
+      updateFields.planCode !== undefined
+        ? updateFields.planCode
+        : purchase.planCode;
     if (updated && effectivePlanCode) {
       try {
         const { grantCoursesByPlanCode } = await import("../lib/courseAccess");
@@ -1780,7 +1758,7 @@ function calculateSettlement(amount: number, channel: string | undefined, invoic
 }
 
 router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
-  const { name, email, phone, sendEmail, purchaseAmount, referralCode, paymentChannel, invoiceRequired, crowdfundingPlanCode } = req.body as {
+  const { name, email, phone, sendEmail, purchaseAmount, referralCode, paymentChannel, invoiceRequired, planCode } = req.body as {
     name?: string;
     email?: string;
     phone?: string;
@@ -1789,7 +1767,7 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
     referralCode?: string;
     paymentChannel?: string;
     invoiceRequired?: boolean;
-    crowdfundingPlanCode?: string;
+    planCode?: string;
   };
 
   if (!name || !email) {
@@ -1862,12 +1840,12 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
 
     let resolvedPlanCode: string | null = null;
     let resolvedProductName = "AI創業家｜用AI打造你的第一個賺錢系統";
-    if (crowdfundingPlanCode && crowdfundingPlanCode.trim()) {
-      const code = crowdfundingPlanCode.trim();
+    if (planCode && planCode.trim()) {
+      const code = planCode.trim();
       const [plan] = await db
-        .select({ code: crowdfundingPlansTable.code, title: crowdfundingPlansTable.title })
-        .from(crowdfundingPlansTable)
-        .where(eq(crowdfundingPlansTable.code, code))
+        .select({ code: productPlansTable.code, title: productPlansTable.title })
+        .from(productPlansTable)
+        .where(eq(productPlansTable.code, code))
         .limit(1);
       if (plan) {
         resolvedPlanCode = plan.code;
@@ -1887,7 +1865,7 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
       invoiceRequired: !!invoiceRequired,
       taxAmount: settlement.taxAmount,
       netAmount: settlement.netAmount,
-      crowdfundingPlanCode: resolvedPlanCode,
+      planCode: resolvedPlanCode,
     });
 
     await db.insert(creditTransactionsTable).values({
@@ -2941,7 +2919,7 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) =
 const UNKNOWN_PROJECT = "unknown";
 const SHARED_PROJECT = "shared";
 
-// 即使 crowdfunding_campaigns 沒有 vibecoding 主課的紀錄，也要把它列為一個專案，
+// 即使 products 沒有 vibecoding 主課的紀錄，也要把它列為一個專案，
 // 否則 232 筆「AI 創業家」訂單（plan_code 為空）會全部跑去未分類。
 const BUILTIN_PROJECTS: Array<{ code: string; label: string }> = [
   { code: "vibecoding", label: "AI 創業家｜Vibecoding" },
@@ -2954,14 +2932,14 @@ async function buildPlanToProjectMap(): Promise<{
 }> {
   const plans = await db
     .select({
-      planCode: crowdfundingPlansTable.code,
-      campaignSlug: crowdfundingCampaignsTable.slug,
-      campaignTitle: crowdfundingCampaignsTable.title,
+      planCode: productPlansTable.code,
+      campaignSlug: productsTable.slug,
+      campaignTitle: productsTable.title,
     })
-    .from(crowdfundingPlansTable)
+    .from(productPlansTable)
     .innerJoin(
-      crowdfundingCampaignsTable,
-      eq(crowdfundingPlansTable.campaignId, crowdfundingCampaignsTable.id),
+      productsTable,
+      eq(productPlansTable.productId, productsTable.id),
     );
   const planToProject = new Map<string, string>();
   const projectMap = new Map<string, string>();
@@ -3049,7 +3027,7 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (_req, r
         currency: purchasesTable.currency,
         status: purchasesTable.status,
         createdAt: purchasesTable.createdAt,
-        planCode: purchasesTable.crowdfundingPlanCode,
+        planCode: purchasesTable.planCode,
         productName: purchasesTable.productName,
       })
       .from(purchasesTable)
@@ -3138,7 +3116,7 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
           amount: purchasesTable.amount,
           currency: purchasesTable.currency,
           status: purchasesTable.status,
-          planCode: purchasesTable.crowdfundingPlanCode,
+          planCode: purchasesTable.planCode,
           productName: purchasesTable.productName,
         })
         .from(purchasesTable)
@@ -4323,7 +4301,7 @@ router.get(
             status: purchasesTable.status,
             paymentChannel: purchasesTable.paymentChannel,
             productName: purchasesTable.productName,
-            crowdfundingPlanCode: purchasesTable.crowdfundingPlanCode,
+            planCode: purchasesTable.planCode,
             createdAt: purchasesTable.createdAt,
           })
           .from(purchasesTable)
@@ -4420,7 +4398,7 @@ router.post(
           status: purchasesTable.status,
           paymentChannel: purchasesTable.paymentChannel,
           productName: purchasesTable.productName,
-          crowdfundingPlanCode: purchasesTable.crowdfundingPlanCode,
+          planCode: purchasesTable.planCode,
           createdAt: purchasesTable.createdAt,
           updatedAt: purchasesTable.updatedAt,
         })
@@ -4465,7 +4443,7 @@ router.post(
               amount: p.amount,
               currency: p.currency,
               productName: p.productName,
-              crowdfundingPlanCode: p.crowdfundingPlanCode,
+              planCode: p.planCode,
               paymentChannel: p.paymentChannel,
               source: "backfill",
             },

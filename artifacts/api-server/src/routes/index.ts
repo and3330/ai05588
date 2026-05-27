@@ -27,7 +27,8 @@ import erpRouter from "./erp";
 import manychatRouter from "./manychat";
 import partnerRouter from "./partner";
 import adminPromoCodesRouter from "./admin-promo-codes";
-import crowdfundingRouter from "./crowdfunding";
+import productsRouter from "./products";
+import salesPagesRouter from "./sales-pages";
 import coursesRouter from "./courses";
 
 const router: IRouter = Router();
@@ -60,7 +61,8 @@ router.use(erpRouter);
 router.use(manychatRouter);
 router.use(partnerRouter);
 router.use(adminPromoCodesRouter);
-router.use(crowdfundingRouter);
+router.use(productsRouter);
+router.use(salesPagesRouter);
 router.use(coursesRouter);
 
 export default router;

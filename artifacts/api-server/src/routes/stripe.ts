@@ -322,7 +322,7 @@ router.post("/stripe/pre-order", async (req, res) => {
         currency: "twd",
         status: "pending",
         paymentGateway: "stripe",
-        crowdfundingPlanCode: isCfPlanPre ? plan : null,
+        planCode: isCfPlanPre ? plan : null,
       })
       .returning();
 
@@ -408,11 +408,11 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   let cfPlanRow: { code: string; title: string; description: string | null; price: number } | null = null;
   if (isCrowdfundingPlan) {
     const { db: dbCf } = await import("@workspace/db");
-    const { crowdfundingPlansTable } = await import("@workspace/db/schema");
+    const { productPlansTable } = await import("@workspace/db/schema");
     const rows = await dbCf
       .select()
-      .from(crowdfundingPlansTable)
-      .where(eq(crowdfundingPlansTable.code, plan!))
+      .from(productPlansTable)
+      .where(eq(productPlansTable.code, plan!))
       .limit(1);
     cfPlanRow = rows[0] || null;
     if (!cfPlanRow) {
@@ -554,7 +554,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
           .set({
             stripeCheckoutSessionId: session.id,
             productName: stripeProductName,
-            ...(isCrowdfundingPlan ? { crowdfundingPlanCode: cfPlanRow!.code } : {}),
+            ...(isCrowdfundingPlan ? { planCode: cfPlanRow!.code } : {}),
             updatedAt: new Date(),
           })
           .where(and(eq(purchasesTable.id, preOrderId), eq(purchasesTable.userId, existingUser.id), eq(purchasesTable.status, "pending")))

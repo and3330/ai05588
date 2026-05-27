@@ -141,7 +141,7 @@ function AddUserModal({
   React.useEffect(() => {
     if (!open) return;
     let alive = true;
-    fetch(`/api/admin/crowdfunding/plans-list`, { credentials: "include" })
+    fetch(`/api/admin/products/plans-list`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => { if (alive && Array.isArray(data)) setPlanOptions(data); })
       .catch(() => {});
@@ -214,7 +214,7 @@ function AddUserModal({
           referralCode: referralCode.trim() || undefined,
           paymentChannel: paymentChannel || undefined,
           invoiceRequired,
-          crowdfundingPlanCode: planCode || undefined,
+          planCode: planCode || undefined,
         }),
       });
 
@@ -2351,7 +2351,7 @@ interface TimelineResponse {
     status: string;
     paymentChannel: string | null;
     productName: string | null;
-    crowdfundingPlanCode: string | null;
+    planCode: string | null;
     createdAt: string;
   }>;
   enrollments: Array<{
@@ -2400,7 +2400,7 @@ function formatEventDetail(eventType: string, p: Record<string, unknown>): strin
     case "purchase_failed": {
       const amt = typeof p.amount === "number" ? `$${(p.amount / 100).toLocaleString()}` : "";
       const cur = typeof p.currency === "string" ? p.currency.toUpperCase() : "";
-      const name = (p.productName as string) || (p.crowdfundingPlanCode as string) || "";
+      const name = (p.productName as string) || (p.planCode as string) || "";
       return [amt && cur ? `${amt} ${cur}` : amt, name].filter(Boolean).join(" · ");
     }
     case "lifecycle_changed": {
@@ -2740,7 +2740,7 @@ function UserDetailDrawer({
                   {data.purchases.map((p) => (
                     <div key={p.id} className="px-3 py-2 text-xs flex items-center justify-between">
                       <div className="min-w-0">
-                        <div className="font-medium truncate">{p.productName || p.crowdfundingPlanCode || `#${p.id}`}</div>
+                        <div className="font-medium truncate">{p.productName || p.planCode || `#${p.id}`}</div>
                         <div className="text-muted-foreground">{new Date(p.createdAt).toLocaleDateString("zh-TW")} · {p.paymentChannel ?? "—"}</div>
                       </div>
                       <div className="text-right">

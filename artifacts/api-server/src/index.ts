@@ -3,7 +3,7 @@ import { db, pool } from "@workspace/db";
 import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { seedLessons } from "./seed-lessons";
-import { seedCrowdfunding } from "./seed-crowdfunding";
+import { seedProducts } from "./seed-products";
 import { seedCourses } from "./seed-courses";
 import bcrypt from "bcryptjs";
 
@@ -107,7 +107,7 @@ async function startup() {
   await seedTestAccounts();
   await seedLessons();
   await seedCourses();
-  await seedCrowdfunding();
+  await seedProducts();
   await migrateEmbeddingDimension();
   await cleanupOrphanedCampaigns();
 }

@@ -1,10 +1,11 @@
-import { pgTable, text, serial, integer, timestamp, boolean, real, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, boolean, real, jsonb, index } from "drizzle-orm/pg-core";
 
-export const crowdfundingCampaignsTable = pgTable("crowdfunding_campaigns", {
+export const productsTable = pgTable("products", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   title: text("title").notNull(),
   subtitle: text("subtitle"),
+  brandColor: text("brand_color"),
   targetCount: integer("target_count").notNull().default(100),
   baseCount: integer("base_count").notNull().default(0),
   deadline: timestamp("deadline").notNull(),
@@ -16,11 +17,11 @@ export const crowdfundingCampaignsTable = pgTable("crowdfunding_campaigns", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-export const crowdfundingPlansTable = pgTable("crowdfunding_plans", {
+export const productPlansTable = pgTable("product_plans", {
   id: serial("id").primaryKey(),
-  campaignId: integer("campaign_id")
+  productId: integer("product_id")
     .notNull()
-    .references(() => crowdfundingCampaignsTable.id, { onDelete: "cascade" }),
+    .references(() => productsTable.id, { onDelete: "cascade" }),
   code: text("code").notNull().unique(),
   title: text("title").notNull(),
   description: text("description"),
@@ -35,5 +36,24 @@ export const crowdfundingPlansTable = pgTable("crowdfunding_plans", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-export type CrowdfundingCampaign = typeof crowdfundingCampaignsTable.$inferSelect;
-export type CrowdfundingPlan = typeof crowdfundingPlansTable.$inferSelect;
+export const salesPagesTable = pgTable(
+  "sales_pages",
+  {
+    id: serial("id").primaryKey(),
+    path: text("path").notNull().unique(),
+    label: text("label").notNull(),
+    productId: integer("product_id").references(() => productsTable.id, { onDelete: "set null" }),
+    defaultPlanCode: text("default_plan_code"),
+    notes: text("notes"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pathIdx: index("sales_pages_path_idx").on(t.path),
+  }),
+);
+
+export type Product = typeof productsTable.$inferSelect;
+export type ProductPlan = typeof productPlansTable.$inferSelect;
+export type SalesPage = typeof salesPagesTable.$inferSelect;

@@ -29,7 +29,7 @@ export const purchasesTable = pgTable("purchases", {
   ecpayInvoiceRandomNumber: text("ecpay_invoice_random_number"),
   ecpayInvoicedAt: timestamp("ecpay_invoiced_at"),
   customerIdentifier: text("customer_identifier"),
-  crowdfundingPlanCode: text("crowdfunding_plan_code"),
+  planCode: text("plan_code"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   invoiceSentAt: timestamp("invoice_sent_at"),
