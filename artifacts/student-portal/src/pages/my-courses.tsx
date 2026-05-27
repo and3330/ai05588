@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "wouter";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   BookOpen,
   Loader2,
@@ -10,14 +10,11 @@ import {
   Sparkles,
   Coins,
   Clock,
-  X,
-  CreditCard,
-  ShieldCheck,
-  MessageCircle,
 } from "lucide-react";
 
-const LINE_URL = "https://lin.ee/xTi1XBz";
 import { useGetMe } from "@workspace/api-client-react";
+
+const SEMINAR_URL = "/";
 
 interface CourseCard {
   id: number;
@@ -34,11 +31,6 @@ interface CourseCard {
   completedLessons: number;
 }
 
-const LANDING_FALLBACK: Record<string, string> = {
-  vibecoding: "/course/vibecoding",
-  "ai-video": "/course/ai-video",
-};
-
 const COVER_COLOR: Record<string, string> = {
   vibecoding: "from-violet-500 via-fuchsia-500 to-pink-500",
   "ai-video": "from-orange-500 via-rose-500 to-red-500",
@@ -49,10 +41,8 @@ export default function MyCourses() {
   const [courses, setCourses] = React.useState<CourseCard[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [err, setErr] = React.useState<string | null>(null);
-  const [upsellCourse, setUpsellCourse] = React.useState<CourseCard | null>(null);
-  const [upsellSuccess, setUpsellSuccess] = React.useState<string | null>(null);
 
-  const loadCourses = React.useCallback(() => {
+  React.useEffect(() => {
     fetch("/api/courses", { credentials: "include" })
       .then(async (r) => {
         if (!r.ok) {
@@ -66,40 +56,11 @@ export default function MyCourses() {
       .finally(() => setLoading(false));
   }, []);
 
-  React.useEffect(() => {
-    loadCourses();
-  }, [loadCourses]);
-
-  // Handle Stripe return ?upsell=success&slug=xxx
-  React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("upsell") === "success") {
-      const slug = params.get("slug") || "";
-      setUpsellSuccess(slug);
-      // Clear query string
-      const url = new URL(window.location.href);
-      url.searchParams.delete("upsell");
-      url.searchParams.delete("slug");
-      window.history.replaceState({}, "", url.toString());
-      // Refresh courses to show newly enrolled course
-      loadCourses();
-    }
-  }, [loadCourses]);
-
   const credits = user?.credits ?? 0;
   const isLowCredits = credits < 10;
 
-  // User qualifies for upsell if they already own at least one course.
-  const hasAnyEnrollment = courses.some((c) => c.enrolled);
-
-  const handleLockedClick = (course: CourseCard) => {
-    if (hasAnyEnrollment) {
-      setUpsellCourse(course);
-    } else {
-      // Not a current student — send them to landing page to buy normally.
-      const href = course.landingUrl || LANDING_FALLBACK[course.slug] || "/";
-      window.location.href = href;
-    }
+  const handleLockedClick = () => {
+    window.location.href = SEMINAR_URL;
   };
 
   return (
@@ -119,29 +80,6 @@ export default function MyCourses() {
           </p>
         </div>
       </motion.div>
-
-      {upsellSuccess && (
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border border-green-300 bg-green-50 p-5 flex items-start gap-3"
-        >
-          <CheckCircle2 className="w-6 h-6 text-green-600 flex-shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="font-bold text-green-900">加購成功！課程已開通</p>
-            <p className="text-sm text-green-800 mt-1">
-              您新加購的課程已加入「我的課程」，可立即開始學習。
-            </p>
-          </div>
-          <button
-            onClick={() => setUpsellSuccess(null)}
-            className="text-green-700 hover:text-green-900 p-1"
-            aria-label="關閉"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </motion.div>
-      )}
 
       <motion.div
         initial={{ opacity: 0, y: -10 }}
@@ -193,22 +131,12 @@ export default function MyCourses() {
               <CourseTile
                 key={c.id}
                 course={c}
-                onLockedClick={() => handleLockedClick(c)}
-                canUpsell={hasAnyEnrollment}
+                onLockedClick={handleLockedClick}
               />
             ))}
           </div>
         )}
       </div>
-
-      <AnimatePresence>
-        {upsellCourse && (
-          <UpsellModal
-            course={upsellCourse}
-            onClose={() => setUpsellCourse(null)}
-          />
-        )}
-      </AnimatePresence>
     </div>
   );
 }
@@ -216,11 +144,9 @@ export default function MyCourses() {
 function CourseTile({
   course,
   onLockedClick,
-  canUpsell,
 }: {
   course: CourseCard;
   onLockedClick: () => void;
-  canUpsell: boolean;
 }) {
   const colorClass = COVER_COLOR[course.slug] || "from-blue-500 via-cyan-500 to-teal-500";
   const progressPct =
@@ -240,7 +166,6 @@ function CourseTile({
           colorClass={colorClass}
           progressPct={0}
           notPurchased
-          showUpsellBadge={canUpsell}
         />
       </button>
     );
@@ -260,13 +185,11 @@ function CardInner({
   colorClass,
   progressPct,
   notPurchased = false,
-  showUpsellBadge = false,
 }: {
   course: CourseCard;
   colorClass: string;
   progressPct: number;
   notPurchased?: boolean;
-  showUpsellBadge?: boolean;
 }) {
   return (
     <>
@@ -287,11 +210,6 @@ function CardInner({
               <Lock className="w-3.5 h-3.5" />
               尚未購買
             </div>
-          </div>
-        )}
-        {notPurchased && showUpsellBadge && (
-          <div className="absolute top-3 right-3 bg-gradient-to-r from-primary to-accent text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-lg">
-            學員加購 $99
           </div>
         )}
         {course.comingSoon && !notPurchased && (
@@ -328,7 +246,7 @@ function CardInner({
               )}
             </span>
             <span className="text-primary font-bold text-sm inline-flex items-center group-hover:translate-x-1 transition-transform">
-              {showUpsellBadge ? "立即加購" : "了解詳情"} <ArrowRight className="w-4 h-4 ml-1" />
+              了解詳情 <ArrowRight className="w-4 h-4 ml-1" />
             </span>
           </div>
         ) : course.comingSoon && course.totalLessons === 0 ? (
@@ -369,192 +287,5 @@ function CardInner({
         )}
       </div>
     </>
-  );
-}
-
-function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => void }) {
-  const [submitting, setSubmitting] = React.useState<null | "stripe" | "airwallex">(null);
-  const [err, setErr] = React.useState<string | null>(null);
-  const [airwallexAvailable, setAirwallexAvailable] = React.useState(false);
-  const colorClass = COVER_COLOR[course.slug] || "from-blue-500 via-cyan-500 to-teal-500";
-
-  React.useEffect(() => {
-    fetch("/api/airwallex/status", { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => setAirwallexAvailable(!!d?.available))
-      .catch(() => setAirwallexAvailable(false));
-  }, []);
-
-  const startCheckout = async (gateway: "stripe" | "airwallex") => {
-    setSubmitting(gateway);
-    setErr(null);
-    try {
-      const endpoint =
-        gateway === "stripe"
-          ? "/api/stripe/cross-course-upsell"
-          : "/api/airwallex/cross-course-upsell";
-      const r = await fetch(endpoint, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ courseSlug: course.slug }),
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok || !data.url) {
-        throw new Error(data.message || "建立付款連結失敗");
-      }
-      window.location.href = data.url;
-    } catch (e: any) {
-      setErr(e.message || "建立付款連結失敗");
-      setSubmitting(null);
-    }
-  };
-
-  const goToLine = () => {
-    window.open(LINE_URL, "_blank", "noopener,noreferrer");
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        className="bg-card rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div
-          className={`relative aspect-[16/8] bg-gradient-to-br ${colorClass} flex items-center justify-center`}
-          style={
-            course.coverImageUrl
-              ? { backgroundImage: `url(${course.coverImageUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-              : undefined
-          }
-        >
-          {!course.coverImageUrl && <BookOpen className="w-16 h-16 text-white/80" />}
-          <button
-            onClick={onClose}
-            className="absolute top-3 right-3 bg-white/90 hover:bg-white rounded-full p-2 transition-colors"
-            aria-label="關閉"
-          >
-            <X className="w-4 h-4 text-foreground" />
-          </button>
-          <div className="absolute bottom-3 left-3 bg-gradient-to-r from-primary to-accent text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
-            學員專屬加購
-          </div>
-        </div>
-
-        <div className="p-6 sm:p-8 space-y-5">
-          <div>
-            <h3 className="text-2xl font-display font-bold text-foreground">{course.title}</h3>
-            {course.subtitle && (
-              <p className="text-sm text-muted-foreground mt-1">{course.subtitle}</p>
-            )}
-          </div>
-
-          {course.description && (
-            <p className="text-sm text-muted-foreground leading-relaxed line-clamp-4">
-              {course.description}
-            </p>
-          )}
-
-          {course.totalLessons > 0 && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Clock className="w-4 h-4" />
-              共 {course.totalLessons} 堂課程
-            </div>
-          )}
-
-          <div className="bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-5">
-            <p className="text-xs font-bold text-primary uppercase tracking-wide">
-              學員加購優惠價
-            </p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-4xl font-display font-bold text-foreground">$99</span>
-              <span className="text-lg font-bold text-muted-foreground">USD</span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-2">
-              一次付款，永久開通課程權限。完成付款後立即可學。
-            </p>
-          </div>
-
-          {err && (
-            <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-sm">
-              {err}
-            </div>
-          )}
-
-          <div className="space-y-2.5">
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
-              選擇付款方式
-            </p>
-
-            <button
-              onClick={() => startCheckout("stripe")}
-              disabled={submitting !== null}
-              className="w-full flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-primary to-accent text-white font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all disabled:opacity-60 disabled:hover:translate-y-0"
-            >
-              <CreditCard className="w-6 h-6 shrink-0" />
-              <div className="flex-1 text-left">
-                <p className="text-sm">Stripe 信用卡</p>
-                <p className="text-xs text-white/85 font-normal">支援 Visa / Mastercard / JCB / Amex 等國際卡</p>
-              </div>
-              {submitting === "stripe" ? (
-                <Loader2 className="w-5 h-5 animate-spin shrink-0" />
-              ) : (
-                <ArrowRight className="w-5 h-5 shrink-0" />
-              )}
-            </button>
-
-            {airwallexAvailable && (
-              <button
-                onClick={() => startCheckout("airwallex")}
-                disabled={submitting !== null}
-                className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all disabled:opacity-60"
-              >
-                <ShieldCheck className="w-6 h-6 text-primary shrink-0" />
-                <div className="flex-1 text-left">
-                  <p className="text-sm font-bold">Airwallex 信用卡</p>
-                  <p className="text-xs text-muted-foreground font-normal">適用台灣本地信用卡，發票走 Airwallex</p>
-                </div>
-                {submitting === "airwallex" ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-primary shrink-0" />
-                ) : (
-                  <ArrowRight className="w-5 h-5 text-primary shrink-0" />
-                )}
-              </button>
-            )}
-
-            <button
-              onClick={goToLine}
-              disabled={submitting !== null}
-              className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all disabled:opacity-60"
-            >
-              <MessageCircle className="w-6 h-6 text-[#06C755] shrink-0" />
-              <div className="flex-1 text-left">
-                <p className="text-sm font-bold">其他付款方式</p>
-                <p className="text-xs text-muted-foreground font-normal">分期、匯款等，請洽 LINE 客服</p>
-              </div>
-              <ArrowRight className="w-5 h-5 text-[#06C755] shrink-0" />
-            </button>
-          </div>
-
-          <button
-            onClick={onClose}
-            disabled={submitting !== null}
-            className="w-full text-center text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-          >
-            暫不加購
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
   );
 }
