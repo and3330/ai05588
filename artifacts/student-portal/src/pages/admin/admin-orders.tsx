@@ -944,6 +944,54 @@ export default function AdminOrders() {
   const [visibleColumns, setVisibleColumns] = React.useState<Set<ColumnKey>>(loadVisibleColumns);
   const [regionStats, setRegionStats] = React.useState<RegionStats | null>(null);
   const [regionOpen, setRegionOpen] = React.useState(false);
+  const [enrollmentsOpenId, setEnrollmentsOpenId] = React.useState<number | null>(null);
+  const [enrollmentsData, setEnrollmentsData] = React.useState<Record<number, {
+    loading: boolean;
+    error: string | null;
+    enrollments: Array<{ id: number; courseSlug: string | null; courseTitle: string | null; grantSource: string | null; grantReason: string | null; tier: string | null; enrolledAt: string | null }>;
+    events: Array<{ id: number; eventType: string; grantSource: string | null; grantReason: string | null; courseSlug: string | null; createdAt: string; actor: { name: string } | null }>;
+  }>>({});
+
+  const loadEnrollments = React.useCallback(async (purchaseId: number) => {
+    setEnrollmentsData((prev) => ({
+      ...prev,
+      [purchaseId]: { loading: true, error: null, enrollments: [], events: [] },
+    }));
+    try {
+      const res = await fetch(`/api/admin/orders/${purchaseId}/enrollments`, { credentials: "include" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setEnrollmentsData((prev) => ({
+        ...prev,
+        [purchaseId]: {
+          loading: false,
+          error: null,
+          enrollments: data.enrollments ?? [],
+          events: data.events ?? [],
+        },
+      }));
+    } catch (err) {
+      setEnrollmentsData((prev) => ({
+        ...prev,
+        [purchaseId]: {
+          loading: false,
+          error: err instanceof Error ? err.message : "讀取失敗",
+          enrollments: [],
+          events: [],
+        },
+      }));
+    }
+  }, []);
+
+  const toggleEnrollments = React.useCallback((purchaseId: number) => {
+    setEnrollmentsOpenId((cur) => {
+      if (cur === purchaseId) return null;
+      if (!enrollmentsData[purchaseId]) {
+        void loadEnrollments(purchaseId);
+      }
+      return purchaseId;
+    });
+  }, [enrollmentsData, loadEnrollments]);
 
   const toggleColumn = React.useCallback((key: ColumnKey) => {
     setVisibleColumns((prev) => {
@@ -1428,7 +1476,8 @@ export default function AdminOrders() {
               {filteredOrders.map((order) => {
                 const isPurchase = order.source === "purchase";
                 return (
-                  <tr key={`${order.source}-${order.id}`} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
+                  <React.Fragment key={`${order.source}-${order.id}`}>
+                  <tr className="border-b border-border/50 hover:bg-muted/20 transition-colors">
                     <td className="px-3 py-3 text-center">
                       {isPurchase ? (
                         <button onClick={() => toggleSelect(order.id)} className="text-muted-foreground hover:text-foreground">
@@ -1619,7 +1668,14 @@ export default function AdminOrders() {
                     {col("grant") && (
                     <td className="px-3 py-3 text-center">
                       {isPurchase ? (
-                        <GrantStatusBadge grantStatus={order.grantStatus} />
+                        <button
+                          type="button"
+                          onClick={() => toggleEnrollments(order.id)}
+                          className="inline-flex items-center gap-1 hover:opacity-80"
+                          title={enrollmentsOpenId === order.id ? "收合" : "查看發課明細"}
+                        >
+                          <GrantStatusBadge grantStatus={order.grantStatus} />
+                        </button>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
@@ -1749,6 +1805,62 @@ export default function AdminOrders() {
                       </div>
                     </td>
                   </tr>
+                  {isPurchase && enrollmentsOpenId === order.id && (
+                    <tr className="border-b border-border/50 bg-muted/10">
+                      <td colSpan={visibleColumns.size + 2} className="px-6 py-3">
+                        {(() => {
+                          const d = enrollmentsData[order.id];
+                          if (!d || d.loading) {
+                            return <div className="text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" />讀取發課明細...</div>;
+                          }
+                          if (d.error) {
+                            return <div className="text-xs text-red-600">讀取失敗：{d.error}</div>;
+                          }
+                          if (!d.enrollments.length && !d.events.length) {
+                            return <div className="text-xs text-muted-foreground">此訂單尚無發課紀錄</div>;
+                          }
+                          return (
+                            <div className="flex flex-col gap-2 text-xs">
+                              {d.enrollments.length > 0 && (
+                                <div>
+                                  <div className="font-semibold text-foreground mb-1">目前生效課程</div>
+                                  <ul className="flex flex-wrap gap-2">
+                                    {d.enrollments.map((e) => (
+                                      <li key={e.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-green-50 text-green-800 border border-green-200">
+                                        <span className="font-medium">{e.courseTitle ?? e.courseSlug ?? `#${e.id}`}</span>
+                                        {e.tier && <span className="text-[10px] px-1 py-0.5 bg-green-100 rounded">{e.tier}</span>}
+                                        {e.grantSource && <span className="text-[10px] px-1 py-0.5 bg-white rounded border border-green-200">{e.grantSource}</span>}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              {d.events.length > 0 && (
+                                <div>
+                                  <div className="font-semibold text-foreground mb-1">發課歷程</div>
+                                  <ul className="flex flex-col gap-1">
+                                    {d.events.map((ev) => (
+                                      <li key={ev.id} className="flex items-center gap-2 text-muted-foreground">
+                                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${ev.eventType === "grant" ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-700"}`}>
+                                          {ev.eventType === "grant" ? "發課" : "收回"}
+                                        </span>
+                                        <span className="text-foreground">{ev.courseSlug ?? "—"}</span>
+                                        {ev.grantSource && <span className="text-[10px] px-1 py-0.5 bg-slate-100 rounded">{ev.grantSource}</span>}
+                                        <span className="tabular-nums">{new Date(ev.createdAt).toLocaleString("zh-TW")}</span>
+                                        {ev.actor && <span>by {ev.actor.name}</span>}
+                                        {ev.grantReason && <span className="italic truncate max-w-[280px]" title={ev.grantReason}>{ev.grantReason}</span>}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
                 );
               })}
             </tbody>

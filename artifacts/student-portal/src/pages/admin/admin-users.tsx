@@ -2320,13 +2320,22 @@ function UserCoursesCell({
           {courses
             .filter((c): c is UserCourse => TRACKED_COURSE_SLUGS.includes(c.slug as TrackedCourseSlug))
             .map((c) => {
-              if (c.totalLessons === 0) return null;
-              const done = c.completedLessons >= c.totalLessons;
+              const done = c.totalLessons > 0 && c.completedLessons >= c.totalLessons;
+              const short = COURSE_DISPLAY[c.slug as TrackedCourseSlug]?.short ?? c.title;
+              const sourceLabel = labelGrantSource(c.grantSource);
               return (
-                <span key={c.slug} className="tabular-nums">
-                  {COURSE_DISPLAY[c.slug as TrackedCourseSlug]?.short ?? c.title}：
-                  <span className={done ? "text-green-600 font-semibold" : "text-foreground"}>
-                    {c.completedLessons}/{c.totalLessons}
+                <span key={c.slug} className="tabular-nums flex items-center gap-1 flex-wrap">
+                  <span>{short}：</span>
+                  {c.totalLessons > 0 && (
+                    <span className={done ? "text-green-600 font-semibold" : "text-foreground"}>
+                      {c.completedLessons}/{c.totalLessons}
+                    </span>
+                  )}
+                  <span
+                    className="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-medium"
+                    title={c.grantReason ? `來源：${sourceLabel}\n原始：${c.grantReason}` : `來源：${sourceLabel}`}
+                  >
+                    {sourceLabel}
                   </span>
                 </span>
               );
