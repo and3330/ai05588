@@ -18,6 +18,9 @@ export const usersTable = pgTable("users", {
   lineUserId: text("line_user_id"),
   country: text("country"),
   courseTier: text("course_tier", { enum: ["none", "starter", "full"] }).notNull().default("none"),
+  lifecycleStage: text("lifecycle_stage", {
+    enum: ["prospect", "paid", "active", "completed", "refunded", "blacklist"],
+  }).notNull().default("prospect"),
   resetToken: text("reset_token"),
   resetTokenExpiresAt: timestamp("reset_token_expires_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

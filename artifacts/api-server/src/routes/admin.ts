@@ -1,6 +1,8 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, crowdfundingPlansTable, crowdfundingCampaignsTable, coursesTable, courseEnrollmentsTable } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, crowdfundingPlansTable, crowdfundingCampaignsTable, coursesTable, courseEnrollmentsTable, userEventsTable, userNotesTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
+import { grantCoursesToUser, revokeCoursesFromUser } from "../lib/courseAccess";
+import { recordUserEvent } from "../lib/userEvents";
 import OpenAI from "openai";
 import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -951,6 +953,36 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
       return [upd];
     });
 
+    // Emit purchase events for audit timeline.
+    if (updated && status && status !== purchase.status) {
+      const actorId = req.session.userId ?? null;
+      const eventType =
+        status === "completed"
+          ? "purchase_completed"
+          : status === "refunded"
+            ? "purchase_refunded"
+            : status === "failed"
+              ? "purchase_failed"
+              : null;
+      if (eventType) {
+        await recordUserEvent({
+          userId: purchase.userId,
+          eventType,
+          payload: {
+            purchaseId: purchase.id,
+            amount: purchase.amount,
+            currency: purchase.currency,
+            productName: updated.productName ?? purchase.productName,
+            crowdfundingPlanCode: updated.crowdfundingPlanCode ?? purchase.crowdfundingPlanCode,
+            paymentChannel: updated.paymentChannel ?? purchase.paymentChannel,
+            previousStatus: purchase.status,
+            source: "admin_manual",
+          },
+          actorUserId: actorId,
+        });
+      }
+    }
+
     if (updated && status === "completed" && purchase.status === "pending") {
       try {
         const [user] = await db
@@ -1598,6 +1630,7 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
         phone: usersTable.phone,
         country: usersTable.country,
         courseTier: usersTable.courseTier,
+        lifecycleStage: usersTable.lifecycleStage,
         createdAt: usersTable.createdAt,
       })
       .from(usersTable)
@@ -4014,38 +4047,27 @@ router.post("/admin/users/batch-grant-courses", requireAdminOrSubAdmin, async (r
       return;
     }
 
+    // Route through helpers so user_events get written for audit trail.
+    const actorId = req.session.userId ?? null;
+    const slugs = courses.map((c) => c.slug);
     let affected = 0;
-    if (op === "grant") {
-      const rows = validIds.flatMap((userId) =>
-        courses.map((c) => ({
-          userId,
-          courseId: c.id,
-          tier: "full" as const,
-          source: "admin_batch_grant",
-        })),
-      );
-      const inserted = await db
-        .insert(courseEnrollmentsTable)
-        .values(rows)
-        .onConflictDoNothing({
-          target: [courseEnrollmentsTable.userId, courseEnrollmentsTable.courseId],
-        })
-        .returning({ id: courseEnrollmentsTable.id });
-      affected = inserted.length;
-    } else {
-      const deleted = await db
-        .delete(courseEnrollmentsTable)
-        .where(
-          and(
-            inArray(courseEnrollmentsTable.userId, validIds),
-            inArray(
-              courseEnrollmentsTable.courseId,
-              courses.map((c) => c.id),
-            ),
-          ),
-        )
-        .returning({ id: courseEnrollmentsTable.id });
-      affected = deleted.length;
+    for (const uid of validIds) {
+      if (op === "grant") {
+        const before = affected;
+        // grantCoursesToUser is idempotent + writes events only for NEW rows.
+        // To count newly granted, query enrollments before/after per user.
+        const existing = await db
+          .select({ slug: coursesTable.slug })
+          .from(courseEnrollmentsTable)
+          .innerJoin(coursesTable, eq(courseEnrollmentsTable.courseId, coursesTable.id))
+          .where(eq(courseEnrollmentsTable.userId, uid));
+        const existingSet = new Set(existing.map((e) => e.slug));
+        const toGrant = slugs.filter((s) => !existingSet.has(s));
+        await grantCoursesToUser(uid, slugs, "admin_batch_grant", "full", actorId);
+        affected = before + toGrant.length;
+      } else {
+        affected += await revokeCoursesFromUser(uid, slugs, "admin_batch_revoke", actorId);
+      }
     }
 
     const titles = courses.map((c) => c.title).join("、");
@@ -4061,6 +4083,418 @@ router.post("/admin/users/batch-grant-courses", requireAdminOrSubAdmin, async (r
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
+
+// ---- Single-course grant / revoke (used by per-row toggles in admin UI) ----
+router.post(
+  "/admin/users/:id/courses/:slug",
+  requireAdminOrSubAdmin,
+  async (req: Request, res: Response) => {
+    try {
+      const userId = parseInt(req.params.id, 10);
+      const slug = String(req.params.slug || "");
+      if (!Number.isFinite(userId) || !slug) {
+        res.status(400).json({ message: "參數錯誤" });
+        return;
+      }
+
+      const [target] = await db
+        .select({ id: usersTable.id, role: usersTable.role })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      if (!target) {
+        res.status(404).json({ message: "找不到使用者" });
+        return;
+      }
+      const callerRole = await getCallerRole(req);
+      if (target.role === "admin" || (callerRole === "sub_admin" && target.role !== "student")) {
+        res.status(403).json({ message: "管理員帳號無法以此操作變更課程" });
+        return;
+      }
+
+      await grantCoursesToUser(userId, [slug], "admin_single_grant", "full", req.session.userId ?? null);
+      res.json({ success: true, slug });
+    } catch (err) {
+      console.error("Admin single grant course error:", err);
+      res.status(500).json({ message: "伺服器錯誤" });
+    }
+  },
+);
+
+router.delete(
+  "/admin/users/:id/courses/:slug",
+  requireAdminOrSubAdmin,
+  async (req: Request, res: Response) => {
+    try {
+      const userId = parseInt(req.params.id, 10);
+      const slug = String(req.params.slug || "");
+      if (!Number.isFinite(userId) || !slug) {
+        res.status(400).json({ message: "參數錯誤" });
+        return;
+      }
+
+      const [target] = await db
+        .select({ id: usersTable.id, role: usersTable.role })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      if (!target) {
+        res.status(404).json({ message: "找不到使用者" });
+        return;
+      }
+      const callerRole = await getCallerRole(req);
+      if (target.role === "admin" || (callerRole === "sub_admin" && target.role !== "student")) {
+        res.status(403).json({ message: "管理員帳號無法以此操作變更課程" });
+        return;
+      }
+
+      const removed = await revokeCoursesFromUser(
+        userId,
+        [slug],
+        "admin_single_revoke",
+        req.session.userId ?? null,
+      );
+      res.json({ success: true, slug, removed });
+    } catch (err) {
+      console.error("Admin single revoke course error:", err);
+      res.status(500).json({ message: "伺服器錯誤" });
+    }
+  },
+);
+
+// ---- Lifecycle stage ----
+router.patch(
+  "/admin/users/:id/lifecycle",
+  requireAdminOrSubAdmin,
+  async (req: Request, res: Response) => {
+    try {
+      const userId = parseInt(req.params.id, 10);
+      const { lifecycleStage } = req.body as { lifecycleStage?: string };
+      if (!lifecycleStage || !(LIFECYCLE_STAGES as readonly string[]).includes(lifecycleStage)) {
+        res.status(400).json({ message: "無效的生命週期階段" });
+        return;
+      }
+      const [before] = await db
+        .select({ id: usersTable.id, lifecycleStage: usersTable.lifecycleStage })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      if (!before) {
+        res.status(404).json({ message: "找不到使用者" });
+        return;
+      }
+      if (before.lifecycleStage === lifecycleStage) {
+        res.json({ success: true, lifecycleStage });
+        return;
+      }
+      await db
+        .update(usersTable)
+        .set({ lifecycleStage: lifecycleStage as LifecycleStage })
+        .where(eq(usersTable.id, userId));
+      await recordUserEvent({
+        userId,
+        eventType: "lifecycle_changed",
+        payload: { from: before.lifecycleStage, to: lifecycleStage },
+        actorUserId: req.session.userId ?? null,
+      });
+      res.json({ success: true, lifecycleStage });
+    } catch (err) {
+      console.error("Admin set lifecycle error:", err);
+      res.status(500).json({ message: "伺服器錯誤" });
+    }
+  },
+);
+
+// ---- Notes ----
+router.post(
+  "/admin/users/:id/notes",
+  requireAdminOrSubAdmin,
+  async (req: Request, res: Response) => {
+    try {
+      const userId = parseInt(req.params.id, 10);
+      const { body } = req.body as { body?: string };
+      const text = typeof body === "string" ? body.trim() : "";
+      if (!text) {
+        res.status(400).json({ message: "備註內容不可為空" });
+        return;
+      }
+      if (text.length > 2000) {
+        res.status(400).json({ message: "備註內容過長" });
+        return;
+      }
+      const [target] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      if (!target) {
+        res.status(404).json({ message: "找不到使用者" });
+        return;
+      }
+      const authorId = req.session.userId ?? null;
+      const [note] = await db
+        .insert(userNotesTable)
+        .values({ userId, body: text, authorId })
+        .returning();
+      await recordUserEvent({
+        userId,
+        eventType: "note_added",
+        payload: { noteId: note.id, preview: text.slice(0, 120) },
+        actorUserId: authorId,
+      });
+      res.json({ success: true, note });
+    } catch (err) {
+      console.error("Admin add note error:", err);
+      res.status(500).json({ message: "伺服器錯誤" });
+    }
+  },
+);
+
+router.delete(
+  "/admin/users/:userId/notes/:noteId",
+  requireAdminOrSubAdmin,
+  async (req: Request, res: Response) => {
+    try {
+      const userId = parseInt(req.params.userId, 10);
+      const noteId = parseInt(req.params.noteId, 10);
+      const deleted = await db
+        .delete(userNotesTable)
+        .where(and(eq(userNotesTable.id, noteId), eq(userNotesTable.userId, userId)))
+        .returning({ id: userNotesTable.id });
+      res.json({ success: true, removed: deleted.length });
+    } catch (err) {
+      console.error("Admin delete note error:", err);
+      res.status(500).json({ message: "伺服器錯誤" });
+    }
+  },
+);
+
+// ---- Timeline: events + notes + purchases + enrollments merged & sorted ----
+router.get(
+  "/admin/users/:id/timeline",
+  requireAdminOrSubAdmin,
+  async (req: Request, res: Response) => {
+    try {
+      const userId = parseInt(req.params.id, 10);
+      if (!Number.isFinite(userId)) {
+        res.status(400).json({ message: "參數錯誤" });
+        return;
+      }
+      const [target] = await db
+        .select({
+          id: usersTable.id,
+          name: usersTable.name,
+          email: usersTable.email,
+          phone: usersTable.phone,
+          country: usersTable.country,
+          role: usersTable.role,
+          isActive: usersTable.isActive,
+          courseTier: usersTable.courseTier,
+          lifecycleStage: usersTable.lifecycleStage,
+          credits: usersTable.credits,
+          createdAt: usersTable.createdAt,
+          lineUserId: usersTable.lineUserId,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      if (!target) {
+        res.status(404).json({ message: "找不到使用者" });
+        return;
+      }
+
+      const [events, notes, purchases, enrollments] = await Promise.all([
+        db
+          .select()
+          .from(userEventsTable)
+          .where(eq(userEventsTable.userId, userId))
+          .orderBy(desc(userEventsTable.createdAt))
+          .limit(500),
+        db
+          .select()
+          .from(userNotesTable)
+          .where(eq(userNotesTable.userId, userId))
+          .orderBy(desc(userNotesTable.createdAt)),
+        db
+          .select({
+            id: purchasesTable.id,
+            amount: purchasesTable.amount,
+            currency: purchasesTable.currency,
+            status: purchasesTable.status,
+            paymentChannel: purchasesTable.paymentChannel,
+            productName: purchasesTable.productName,
+            crowdfundingPlanCode: purchasesTable.crowdfundingPlanCode,
+            createdAt: purchasesTable.createdAt,
+          })
+          .from(purchasesTable)
+          .where(eq(purchasesTable.userId, userId))
+          .orderBy(desc(purchasesTable.createdAt)),
+        db
+          .select({
+            id: courseEnrollmentsTable.id,
+            courseId: courseEnrollmentsTable.courseId,
+            slug: coursesTable.slug,
+            title: coursesTable.title,
+            source: courseEnrollmentsTable.source,
+            tier: courseEnrollmentsTable.tier,
+            createdAt: courseEnrollmentsTable.createdAt,
+          })
+          .from(courseEnrollmentsTable)
+          .innerJoin(coursesTable, eq(courseEnrollmentsTable.courseId, coursesTable.id))
+          .where(eq(courseEnrollmentsTable.userId, userId)),
+      ]);
+
+      // Resolve actor names for events that have an actor.
+      const actorIds = Array.from(
+        new Set(events.map((e) => e.actorUserId).filter((id): id is number => id != null)),
+      );
+      const noteAuthorIds = Array.from(
+        new Set(notes.map((n) => n.authorId).filter((id): id is number => id != null)),
+      );
+      const allActorIds = Array.from(new Set([...actorIds, ...noteAuthorIds]));
+      const actors = allActorIds.length
+        ? await db
+            .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
+            .from(usersTable)
+            .where(inArray(usersTable.id, allActorIds))
+        : [];
+      const actorById = new Map(actors.map((a) => [a.id, a]));
+
+      res.json({
+        user: target,
+        events: events.map((e) => ({
+          ...e,
+          actor: e.actorUserId ? actorById.get(e.actorUserId) ?? null : null,
+        })),
+        notes: notes.map((n) => ({
+          ...n,
+          author: n.authorId ? actorById.get(n.authorId) ?? null : null,
+        })),
+        purchases,
+        enrollments,
+      });
+    } catch (err) {
+      console.error("Admin get user timeline error:", err);
+      res.status(500).json({ message: "伺服器錯誤" });
+    }
+  },
+);
+
+// ---- Backfill historical user_events from existing purchases & enrollments ----
+router.post(
+  "/admin/users/backfill-events",
+  requireAdmin,
+  async (_req: Request, res: Response) => {
+    try {
+      // Only insert if there are NO events at all (idempotent guard).
+      const [{ count }] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(userEventsTable);
+      if ((count ?? 0) > 0) {
+        res.json({ skipped: true, message: `已存在 ${count} 筆事件，未重新匯入`, count });
+        return;
+      }
+
+      const users = await db
+        .select({ id: usersTable.id, createdAt: usersTable.createdAt })
+        .from(usersTable);
+      const enrolls = await db
+        .select({
+          userId: courseEnrollmentsTable.userId,
+          courseId: courseEnrollmentsTable.courseId,
+          source: courseEnrollmentsTable.source,
+          tier: courseEnrollmentsTable.tier,
+          createdAt: courseEnrollmentsTable.createdAt,
+        })
+        .from(courseEnrollmentsTable);
+      const courses = await db
+        .select({ id: coursesTable.id, slug: coursesTable.slug, title: coursesTable.title })
+        .from(coursesTable);
+      const courseById = new Map(courses.map((c) => [c.id, c]));
+      const purchases = await db
+        .select({
+          id: purchasesTable.id,
+          userId: purchasesTable.userId,
+          amount: purchasesTable.amount,
+          currency: purchasesTable.currency,
+          status: purchasesTable.status,
+          paymentChannel: purchasesTable.paymentChannel,
+          productName: purchasesTable.productName,
+          crowdfundingPlanCode: purchasesTable.crowdfundingPlanCode,
+          createdAt: purchasesTable.createdAt,
+          updatedAt: purchasesTable.updatedAt,
+        })
+        .from(purchasesTable);
+
+      const rows: Array<typeof userEventsTable.$inferInsert> = [];
+      for (const u of users) {
+        rows.push({
+          userId: u.id,
+          eventType: "registered",
+          payload: { source: "backfill" },
+          createdAt: u.createdAt ?? new Date(),
+        });
+      }
+      for (const e of enrolls) {
+        const c = courseById.get(e.courseId);
+        rows.push({
+          userId: e.userId,
+          eventType: "course_granted",
+          payload: {
+            courseSlug: c?.slug ?? null,
+            courseTitle: c?.title ?? null,
+            tier: e.tier,
+            source: e.source ?? "backfill",
+          },
+          createdAt: e.createdAt ?? new Date(),
+        });
+      }
+      for (const p of purchases) {
+        const baseTs = p.createdAt ?? new Date();
+        if (p.status === "completed" || p.status === "refunded" || p.status === "failed") {
+          rows.push({
+            userId: p.userId,
+            eventType:
+              p.status === "completed"
+                ? "purchase_completed"
+                : p.status === "refunded"
+                  ? "purchase_refunded"
+                  : "purchase_failed",
+            payload: {
+              purchaseId: p.id,
+              amount: p.amount,
+              currency: p.currency,
+              productName: p.productName,
+              crowdfundingPlanCode: p.crowdfundingPlanCode,
+              paymentChannel: p.paymentChannel,
+              source: "backfill",
+            },
+            createdAt: p.updatedAt ?? baseTs,
+          });
+        }
+      }
+
+      if (rows.length === 0) {
+        res.json({ inserted: 0, message: "沒有可匯入的事件" });
+        return;
+      }
+
+      // Insert in batches to avoid hitting parameter limits.
+      const BATCH = 500;
+      let inserted = 0;
+      for (let i = 0; i < rows.length; i += BATCH) {
+        const chunk = rows.slice(i, i + BATCH);
+        const ret = await db.insert(userEventsTable).values(chunk).returning({ id: userEventsTable.id });
+        inserted += ret.length;
+      }
+
+      res.json({ inserted, message: `已匯入 ${inserted} 筆歷史事件` });
+    } catch (err) {
+      console.error("Admin backfill events error:", err);
+      res.status(500).json({ message: "伺服器錯誤" });
+    }
+  },
+);
 
 router.post("/admin/users/bulk-grant-full-tier", requireAdmin, async (_req: Request, res: Response) => {
   try {

@@ -1,6 +1,43 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2, Pencil, Sparkles, BookOpen, Lock } from "lucide-react";
+import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2, Pencil, Sparkles, BookOpen, Lock, Activity, ClipboardList, FileText, ChevronRight } from "lucide-react";
+
+const LIFECYCLE_STAGES = ["prospect", "paid", "active", "completed", "refunded", "blacklist"] as const;
+type LifecycleStage = typeof LIFECYCLE_STAGES[number];
+
+const LIFECYCLE_LABELS: Record<LifecycleStage, string> = {
+  prospect: "潛在學員",
+  paid: "已付款",
+  active: "學習中",
+  completed: "已結業",
+  refunded: "已退款",
+  blacklist: "黑名單",
+};
+
+const LIFECYCLE_COLORS: Record<LifecycleStage, string> = {
+  prospect: "bg-slate-100 text-slate-700 border-slate-200",
+  paid: "bg-amber-100 text-amber-700 border-amber-200",
+  active: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  completed: "bg-blue-100 text-blue-700 border-blue-200",
+  refunded: "bg-rose-100 text-rose-700 border-rose-200",
+  blacklist: "bg-zinc-200 text-zinc-700 border-zinc-300",
+};
+
+const TRACKED_COURSE_SLUGS = ["vibecoding", "ai-video"] as const;
+type TrackedCourseSlug = typeof TRACKED_COURSE_SLUGS[number];
+
+const COURSE_DISPLAY: Record<TrackedCourseSlug, { short: string; chip: string; chipOff: string }> = {
+  vibecoding: {
+    short: "AI 創業家",
+    chip: "bg-violet-100 text-violet-700 border-violet-300",
+    chipOff: "bg-white text-violet-700 border-violet-200 hover:bg-violet-50",
+  },
+  "ai-video": {
+    short: "AI 影音",
+    chip: "bg-orange-100 text-orange-700 border-orange-300",
+    chipOff: "bg-white text-orange-700 border-orange-200 hover:bg-orange-50",
+  },
+};
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "未設定", flag: "" },
@@ -47,6 +84,7 @@ interface User {
   country: string | null;
   createdAt: string;
   courseTier?: string | null;
+  lifecycleStage?: LifecycleStage | null;
   courses?: UserCourse[];
 }
 
@@ -851,6 +889,10 @@ export default function AdminUsers() {
   const [search, setSearch] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState("all");
   const [statusFilter, setStatusFilter] = React.useState<"all" | "active" | "inactive">("all");
+  const [lifecycleFilter, setLifecycleFilter] = React.useState<"all" | LifecycleStage>("all");
+  const [detailUserId, setDetailUserId] = React.useState<number | null>(null);
+  const [courseTogglePending, setCourseTogglePending] = React.useState<string | null>(null);
+  const [lifecycleSavingId, setLifecycleSavingId] = React.useState<number | null>(null);
   const [showAddModal, setShowAddModal] = React.useState(false);
   const [creditUser, setCreditUser] = React.useState<User | null>(null);
   const [referralUser, setReferralUser] = React.useState<User | null>(null);
@@ -1117,9 +1159,94 @@ export default function AdminUsers() {
         statusFilter === "all" ||
         (statusFilter === "active" && u.isActive) ||
         (statusFilter === "inactive" && !u.isActive);
-      return matchSearch && matchRole && matchStatus;
+      const matchLifecycle =
+        lifecycleFilter === "all" || (u.lifecycleStage ?? "prospect") === lifecycleFilter;
+      return matchSearch && matchRole && matchStatus && matchLifecycle;
     });
-  }, [users, search, roleFilter, statusFilter]);
+  }, [users, search, roleFilter, statusFilter, lifecycleFilter]);
+
+  // Optimistic single-course toggle (uses the new /admin/users/:id/courses/:slug endpoints).
+  const toggleCourseAccess = React.useCallback(
+    async (userId: number, slug: TrackedCourseSlug, currentlyEnrolled: boolean) => {
+      const key = `${userId}:${slug}`;
+      setCourseTogglePending(key);
+      // Snapshot for rollback if the server call fails (so UI stays consistent
+      // even if the follow-up fetchUsers also fails).
+      let previousCourses: UserCourse[] | undefined;
+      setUsers((prev) =>
+        prev.map((u) => {
+          if (u.id !== userId) return u;
+          previousCourses = u.courses ?? [];
+          const next = previousCourses.filter((c) => c.slug !== slug);
+          if (!currentlyEnrolled) {
+            next.push({
+              courseId: -1,
+              slug,
+              title: COURSE_DISPLAY[slug]?.short ?? slug,
+              totalLessons: 0,
+              completedLessons: 0,
+              source: "admin_single_grant",
+              enrolledAt: new Date().toISOString(),
+            });
+          }
+          return { ...u, courses: next };
+        }),
+      );
+      const rollback = () => {
+        if (previousCourses === undefined) return;
+        const snapshot = previousCourses;
+        setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, courses: snapshot } : u)));
+      };
+      try {
+        const res = await fetch(`/api/admin/users/${userId}/courses/${slug}`, {
+          method: currentlyEnrolled ? "DELETE" : "POST",
+          credentials: "include",
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          rollback();
+          alert(data.message || "操作失敗");
+          return;
+        }
+        // Refresh to get authoritative course metadata (totalLessons, etc.).
+        // If the refresh itself fails, the optimistic state still matches the server.
+        await fetchUsers();
+      } catch {
+        rollback();
+        alert("網路錯誤");
+      } finally {
+        setCourseTogglePending(null);
+      }
+    },
+    [fetchUsers],
+  );
+
+  const updateLifecycle = React.useCallback(
+    async (userId: number, lifecycleStage: LifecycleStage) => {
+      setLifecycleSavingId(userId);
+      try {
+        const res = await fetch(`/api/admin/users/${userId}/lifecycle`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ lifecycleStage }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(data.message || "更新失敗");
+          return;
+        }
+        setUsers((prev) =>
+          prev.map((u) => (u.id === userId ? { ...u, lifecycleStage } : u)),
+        );
+      } catch {
+        alert("網路錯誤");
+      } finally {
+        setLifecycleSavingId(null);
+      }
+    },
+    [],
+  );
 
   const selectableUsers = React.useMemo(
     () => filteredUsers.filter((u) => u.role !== "admin"),
@@ -1368,6 +1495,19 @@ export default function AdminUsers() {
             <option value="inactive">未啟用</option>
           </select>
         </div>
+        <div className="relative">
+          <Activity className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <select
+            value={lifecycleFilter}
+            onChange={(e) => setLifecycleFilter(e.target.value as "all" | LifecycleStage)}
+            className="pl-10 pr-8 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none cursor-pointer"
+          >
+            <option value="all">全部階段</option>
+            {LIFECYCLE_STAGES.map((s) => (
+              <option key={s} value={s}>{LIFECYCLE_LABELS[s]}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1476,7 +1616,8 @@ export default function AdminUsers() {
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">Email</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">角色</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground" title="僅適用於 AI 創業家課程的身份別">AI 創業家方案</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">已開通課程／進度</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground">課程權限</th>
+                  <th className="text-left px-4 py-3 font-medium text-muted-foreground" title="學員的生命週期階段，可手動調整">階段</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">狀態</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">地區</th>
                   <th className="text-right px-4 py-3 font-medium text-muted-foreground">積分</th>
@@ -1574,7 +1715,30 @@ export default function AdminUsers() {
                       )}
                     </td>
                     <td className="px-4 py-3 align-top">
-                      <UserCoursesCell courses={u.courses ?? []} />
+                      <UserCoursesCell
+                        user={u}
+                        pendingKey={courseTogglePending}
+                        onToggle={(slug, enrolled) => toggleCourseAccess(u.id, slug, enrolled)}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      {u.role === "admin" ? (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5">
+                          <select
+                            value={u.lifecycleStage ?? "prospect"}
+                            disabled={lifecycleSavingId === u.id}
+                            onChange={(e) => updateLifecycle(u.id, e.target.value as LifecycleStage)}
+                            className={`text-xs font-medium border rounded-full px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 ${LIFECYCLE_COLORS[(u.lifecycleStage ?? "prospect") as LifecycleStage]}`}
+                          >
+                            {LIFECYCLE_STAGES.map((s) => (
+                              <option key={s} value={s}>{LIFECYCLE_LABELS[s]}</option>
+                            ))}
+                          </select>
+                          {lifecycleSavingId === u.id && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {u.role === "admin" ? (
@@ -1626,6 +1790,14 @@ export default function AdminUsers() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => setDetailUserId(u.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors"
+                          title="查看學員詳情、課程權限與時間軸"
+                        >
+                          <ClipboardList className="w-3.5 h-3.5" />
+                          詳情
+                        </button>
                         {u.role !== "admin" && (
                           <button
                             onClick={() => toggleActive(u)}
@@ -1809,7 +1981,37 @@ export default function AdminUsers() {
                     ))}
                   </select>
                 )}
+                <div className="flex items-center justify-between gap-2 mt-2">
+                  {u.role !== "admin" && (
+                    <div className="flex-1">
+                      <UserCoursesCell
+                        user={u}
+                        pendingKey={courseTogglePending}
+                        onToggle={(slug, enrolled) => toggleCourseAccess(u.id, slug, enrolled)}
+                      />
+                    </div>
+                  )}
+                  {u.role !== "admin" && (
+                    <select
+                      value={u.lifecycleStage ?? "prospect"}
+                      disabled={lifecycleSavingId === u.id}
+                      onChange={(e) => updateLifecycle(u.id, e.target.value as LifecycleStage)}
+                      className={`text-xs font-medium border rounded-full px-2 py-1 cursor-pointer focus:outline-none ${LIFECYCLE_COLORS[(u.lifecycleStage ?? "prospect") as LifecycleStage]}`}
+                    >
+                      {LIFECYCLE_STAGES.map((s) => (
+                        <option key={s} value={s}>{LIFECYCLE_LABELS[s]}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
                 <div className="flex gap-2 mt-2">
+                  <button
+                    onClick={() => setDetailUserId(u.id)}
+                    className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors"
+                  >
+                    <ClipboardList className="w-3.5 h-3.5" />
+                    詳情
+                  </button>
                   {u.role !== "admin" && (
                     <button
                       onClick={() => toggleActive(u)}
@@ -1915,6 +2117,13 @@ export default function AdminUsers() {
         loading={batchLoading}
         onConfirm={(slugs, mode) => batchGrantCourses(slugs, mode)}
       />
+      {detailUserId !== null && (
+        <UserDetailDrawer
+          userId={detailUserId}
+          onClose={() => setDetailUserId(null)}
+          onMutate={fetchUsers}
+        />
+      )}
     </div>
   );
 }
@@ -2023,45 +2232,542 @@ function BatchGrantCoursesModal({
   );
 }
 
-function UserCoursesCell({ courses }: { courses: UserCourse[] }) {
-  if (!courses || courses.length === 0) {
-    return <span className="text-xs text-muted-foreground">未開通任何課程</span>;
-  }
+function UserCoursesCell({
+  user,
+  pendingKey,
+  onToggle,
+}: {
+  user: User;
+  pendingKey: string | null;
+  onToggle: (slug: TrackedCourseSlug, currentlyEnrolled: boolean) => void;
+}) {
+  const courses = user.courses ?? [];
+  const enrolledMap = new Map(courses.map((c) => [c.slug, c]));
+  const isAdminLike = user.role === "admin" || user.role === "sub_admin";
 
-  const COURSE_COLOR: Record<string, string> = {
-    vibecoding: "bg-violet-100 text-violet-700 border-violet-200",
-    "ai-video": "bg-orange-100 text-orange-700 border-orange-200",
-  };
+  if (isAdminLike) {
+    return (
+      <div className="flex flex-wrap gap-1.5 min-w-[180px]">
+        {TRACKED_COURSE_SLUGS.map((slug) => (
+          <span
+            key={slug}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border ${COURSE_DISPLAY[slug].chip}`}
+            title="管理員預設可進入所有課程"
+          >
+            <Check className="w-3 h-3" />
+            {COURSE_DISPLAY[slug].short}
+          </span>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-1.5 min-w-[180px]">
-      {courses.map((c) => {
-        const pct = c.totalLessons > 0 ? Math.round((c.completedLessons / c.totalLessons) * 100) : 0;
-        const done = c.totalLessons > 0 && c.completedLessons >= c.totalLessons;
-        const color = COURSE_COLOR[c.slug] ?? "bg-blue-100 text-blue-700 border-blue-200";
-        const sourceLabel = describeSource(c.source);
-        return (
-          <div key={c.courseId} className="text-xs" title={`來源：${sourceLabel}`}>
-            <div className="flex items-center justify-between gap-2">
-              <span className={`inline-block px-2 py-0.5 rounded-full font-medium border ${color}`}>
-                {c.title}
-              </span>
-              <span className={`font-bold tabular-nums ${done ? "text-green-600" : "text-foreground"}`}>
-                {c.completedLessons}/{c.totalLessons}
-                {done && " ✓"}
-              </span>
+      <div className="flex flex-wrap gap-1.5">
+        {TRACKED_COURSE_SLUGS.map((slug) => {
+          const enrolled = enrolledMap.has(slug);
+          const key = `${user.id}:${slug}`;
+          const pending = pendingKey === key;
+          const display = COURSE_DISPLAY[slug];
+          return (
+            <button
+              key={slug}
+              type="button"
+              onClick={() => !pending && onToggle(slug, enrolled)}
+              disabled={pending}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border transition-colors disabled:opacity-60 ${
+                enrolled ? display.chip : display.chipOff
+              }`}
+              title={enrolled ? `點擊收回「${display.short}」` : `點擊開通「${display.short}」`}
+            >
+              {pending ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : enrolled ? (
+                <Check className="w-3 h-3" />
+              ) : (
+                <X className="w-3 h-3 opacity-60" />
+              )}
+              {display.short}
+            </button>
+          );
+        })}
+      </div>
+      {courses.length > 0 && (
+        <div className="flex flex-col gap-0.5 text-[11px] text-muted-foreground/80">
+          {courses
+            .filter((c): c is UserCourse => TRACKED_COURSE_SLUGS.includes(c.slug as TrackedCourseSlug))
+            .map((c) => {
+              if (c.totalLessons === 0) return null;
+              const done = c.completedLessons >= c.totalLessons;
+              return (
+                <span key={c.slug} className="tabular-nums">
+                  {COURSE_DISPLAY[c.slug as TrackedCourseSlug]?.short ?? c.title}：
+                  <span className={done ? "text-green-600 font-semibold" : "text-foreground"}>
+                    {c.completedLessons}/{c.totalLessons}
+                  </span>
+                </span>
+              );
+            })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---- User Detail Drawer (side panel) ----
+interface TimelineResponse {
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    phone: string | null;
+    country: string | null;
+    role: string;
+    isActive: boolean;
+    courseTier: string | null;
+    lifecycleStage: LifecycleStage;
+    credits: number;
+    createdAt: string;
+    lineUserId: string | null;
+  };
+  events: Array<{
+    id: number;
+    eventType: string;
+    payload: Record<string, unknown>;
+    createdAt: string;
+    actor: { id: number; name: string; email: string } | null;
+  }>;
+  notes: Array<{
+    id: number;
+    body: string;
+    createdAt: string;
+    author: { id: number; name: string; email: string } | null;
+  }>;
+  purchases: Array<{
+    id: number;
+    amount: number;
+    currency: string | null;
+    status: string;
+    paymentChannel: string | null;
+    productName: string | null;
+    crowdfundingPlanCode: string | null;
+    createdAt: string;
+  }>;
+  enrollments: Array<{
+    id: number;
+    slug: string;
+    title: string;
+    source: string | null;
+    tier: string;
+    createdAt: string;
+  }>;
+}
+
+const EVENT_LABEL: Record<string, string> = {
+  registered: "註冊",
+  course_granted: "開通課程",
+  course_revoked: "收回課程",
+  purchase_completed: "訂單付款完成",
+  purchase_refunded: "訂單退款",
+  purchase_failed: "訂單失敗",
+  lifecycle_changed: "階段變更",
+  note_added: "新增備註",
+  role_changed: "角色變更",
+  active_toggled: "啟用狀態變更",
+};
+
+const EVENT_COLOR: Record<string, string> = {
+  registered: "bg-slate-100 text-slate-700",
+  course_granted: "bg-violet-100 text-violet-700",
+  course_revoked: "bg-rose-100 text-rose-700",
+  purchase_completed: "bg-emerald-100 text-emerald-700",
+  purchase_refunded: "bg-orange-100 text-orange-700",
+  purchase_failed: "bg-red-100 text-red-700",
+  lifecycle_changed: "bg-blue-100 text-blue-700",
+  note_added: "bg-amber-100 text-amber-700",
+  role_changed: "bg-indigo-100 text-indigo-700",
+  active_toggled: "bg-zinc-100 text-zinc-700",
+};
+
+function formatEventDetail(eventType: string, p: Record<string, unknown>): string {
+  switch (eventType) {
+    case "course_granted":
+    case "course_revoked":
+      return `${p.courseTitle ?? p.courseSlug ?? ""}${p.source ? `（來源：${p.source}）` : ""}`;
+    case "purchase_completed":
+    case "purchase_refunded":
+    case "purchase_failed": {
+      const amt = typeof p.amount === "number" ? `$${(p.amount / 100).toLocaleString()}` : "";
+      const cur = typeof p.currency === "string" ? p.currency.toUpperCase() : "";
+      const name = (p.productName as string) || (p.crowdfundingPlanCode as string) || "";
+      return [amt && cur ? `${amt} ${cur}` : amt, name].filter(Boolean).join(" · ");
+    }
+    case "lifecycle_changed": {
+      const from = LIFECYCLE_LABELS[(p.from as LifecycleStage) ?? "prospect"] ?? String(p.from);
+      const to = LIFECYCLE_LABELS[(p.to as LifecycleStage) ?? "prospect"] ?? String(p.to);
+      return `${from} → ${to}`;
+    }
+    case "note_added":
+      return String(p.preview ?? "");
+    default:
+      return "";
+  }
+}
+
+function UserDetailDrawer({
+  userId,
+  onClose,
+  onMutate,
+}: {
+  userId: number;
+  onClose: () => void;
+  onMutate: () => void;
+}) {
+  const [data, setData] = React.useState<TimelineResponse | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = React.useState("");
+  const [savingNote, setSavingNote] = React.useState(false);
+  const [togglePending, setTogglePending] = React.useState<string | null>(null);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/timeline`, { credentials: "include" });
+      if (!res.ok) throw new Error(`載入失敗 (${res.status})`);
+      const json = await res.json();
+      setData(json);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "載入失敗");
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const enrolledSlugs = React.useMemo(
+    () => new Set((data?.enrollments ?? []).map((e) => e.slug)),
+    [data],
+  );
+
+  const handleToggleCourse = async (slug: TrackedCourseSlug, enrolled: boolean) => {
+    setTogglePending(slug);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/courses/${slug}`, {
+        method: enrolled ? "DELETE" : "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.message || "操作失敗");
+        return;
+      }
+      await load();
+      onMutate();
+    } catch {
+      alert("網路錯誤");
+    } finally {
+      setTogglePending(null);
+    }
+  };
+
+  const handleAddNote = async () => {
+    const trimmed = noteDraft.trim();
+    if (!trimmed) return;
+    setSavingNote(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ body: trimmed }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(d.message || "新增失敗");
+        return;
+      }
+      setNoteDraft("");
+      await load();
+    } catch {
+      alert("網路錯誤");
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handleUpdateLifecycle = async (stage: LifecycleStage) => {
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/lifecycle`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ lifecycleStage: stage }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.message || "更新失敗");
+        return;
+      }
+      await load();
+      onMutate();
+    } catch {
+      alert("網路錯誤");
+    }
+  };
+
+  // Merge events + notes into a single timeline (notes shown inline).
+  const timelineItems = React.useMemo(() => {
+    if (!data) return [] as Array<
+      | { kind: "event"; id: number; createdAt: string; eventType: string; payload: Record<string, unknown>; actor: { name: string } | null }
+      | { kind: "note"; id: number; createdAt: string; body: string; author: { name: string } | null }
+    >;
+    const items: Array<
+      | { kind: "event"; id: number; createdAt: string; eventType: string; payload: Record<string, unknown>; actor: { name: string } | null }
+      | { kind: "note"; id: number; createdAt: string; body: string; author: { name: string } | null }
+    > = [];
+    for (const e of data.events) {
+      if (e.eventType === "note_added") continue; // shown via note item itself
+      items.push({
+        kind: "event",
+        id: e.id,
+        createdAt: e.createdAt,
+        eventType: e.eventType,
+        payload: e.payload,
+        actor: e.actor,
+      });
+    }
+    for (const n of data.notes) {
+      items.push({
+        kind: "note",
+        id: n.id,
+        createdAt: n.createdAt,
+        body: n.body,
+        author: n.author,
+      });
+    }
+    items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return items;
+  }, [data]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div className="flex-1 bg-black/40" onClick={onClose} />
+      <div className="w-full max-w-2xl bg-white shadow-2xl overflow-y-auto flex flex-col">
+        <div className="sticky top-0 z-10 bg-white border-b border-border px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2 min-w-0">
+            <ClipboardList className="w-5 h-5 text-primary flex-shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold truncate">
+                {data?.user.name ?? "學員詳情"}
+              </h2>
+              <p className="text-xs text-muted-foreground truncate">{data?.user.email ?? ""}</p>
             </div>
-            {c.totalLessons > 0 && (
-              <div className="h-1 bg-muted rounded-full overflow-hidden mt-1">
-                <div
-                  className={`h-full transition-all ${done ? "bg-green-500" : "bg-primary"}`}
-                  style={{ width: `${pct}%` }}
-                />
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="w-6 h-6 text-primary animate-spin" />
+          </div>
+        ) : error ? (
+          <div className="p-6 text-sm text-red-600">{error}</div>
+        ) : data ? (
+          <div className="p-6 space-y-6">
+            {/* Section: 基本資料 */}
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">基本資料</h3>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <InfoRow label="角色" value={roleLabels[data.user.role] ?? data.user.role} />
+                <InfoRow label="積分" value={String(data.user.credits)} />
+                <InfoRow label="電話" value={data.user.phone || "—"} />
+                <InfoRow label="地區" value={data.user.country || "—"} />
+                <InfoRow label="課程方案" value={data.user.courseTier || "none"} />
+                <InfoRow label="LINE" value={data.user.lineUserId ? "已綁定" : "未綁定"} />
+                <InfoRow label="啟用狀態" value={data.user.isActive ? "已啟用" : "未啟用"} />
+                <InfoRow label="註冊時間" value={new Date(data.user.createdAt).toLocaleString("zh-TW")} />
               </div>
+              <div className="flex items-center gap-2 pt-2">
+                <span className="text-sm text-muted-foreground">生命週期：</span>
+                <select
+                  value={data.user.lifecycleStage}
+                  onChange={(e) => handleUpdateLifecycle(e.target.value as LifecycleStage)}
+                  className={`text-xs font-medium border rounded-full px-3 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 ${LIFECYCLE_COLORS[data.user.lifecycleStage]}`}
+                >
+                  {LIFECYCLE_STAGES.map((s) => (
+                    <option key={s} value={s}>{LIFECYCLE_LABELS[s]}</option>
+                  ))}
+                </select>
+              </div>
+            </section>
+
+            {/* Section: 課程權限 */}
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">課程權限</h3>
+              {data.user.role === "admin" || data.user.role === "sub_admin" ? (
+                <p className="text-sm text-muted-foreground">管理員帳號可進入所有課程，無需手動開通。</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {TRACKED_COURSE_SLUGS.map((slug) => {
+                    const enrolled = enrolledSlugs.has(slug);
+                    const pending = togglePending === slug;
+                    const d = COURSE_DISPLAY[slug];
+                    return (
+                      <button
+                        key={slug}
+                        onClick={() => !pending && handleToggleCourse(slug, enrolled)}
+                        disabled={pending}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors disabled:opacity-60 ${
+                          enrolled ? d.chip : d.chipOff
+                        }`}
+                      >
+                        {pending ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : enrolled ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <X className="w-3.5 h-3.5 opacity-60" />
+                        )}
+                        {d.short}
+                        <span className="text-[10px] opacity-70 ml-1">{enrolled ? "已開通" : "點擊開通"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {data.enrollments.length > 0 && (
+                <div className="space-y-1 pt-2">
+                  {data.enrollments.map((e) => (
+                    <div key={e.id} className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <ChevronRight className="w-3 h-3" />
+                        {e.title}
+                      </span>
+                      <span>{describeSource(e.source)} · {new Date(e.createdAt).toLocaleDateString("zh-TW")}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Section: 備註 */}
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                <FileText className="w-4 h-4" /> 客戶備註
+              </h3>
+              <div className="flex gap-2">
+                <textarea
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  placeholder="新增一則備註（例如：客服紀錄、特殊狀況、跟進事項）..."
+                  rows={2}
+                  className="flex-1 px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                />
+                <button
+                  onClick={handleAddNote}
+                  disabled={savingNote || !noteDraft.trim()}
+                  className="px-3 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 self-start"
+                >
+                  {savingNote ? <Loader2 className="w-4 h-4 animate-spin" /> : "新增"}
+                </button>
+              </div>
+            </section>
+
+            {/* Section: 時間軸 */}
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                <Activity className="w-4 h-4" /> 時間軸
+              </h3>
+              {timelineItems.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">尚無紀錄</p>
+              ) : (
+                <ol className="space-y-3 border-l-2 border-muted pl-4">
+                  {timelineItems.map((item) => (
+                    <li key={`${item.kind}-${item.id}`} className="relative">
+                      <span className="absolute -left-[21px] top-1.5 w-3 h-3 rounded-full bg-white border-2 border-primary" />
+                      {item.kind === "event" ? (
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${EVENT_COLOR[item.eventType] ?? "bg-gray-100 text-gray-700"}`}>
+                              {EVENT_LABEL[item.eventType] ?? item.eventType}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(item.createdAt).toLocaleString("zh-TW")}
+                            </span>
+                            {item.actor && (
+                              <span className="text-xs text-muted-foreground">· {item.actor.name}</span>
+                            )}
+                          </div>
+                          {formatEventDetail(item.eventType, item.payload) && (
+                            <p className="text-sm text-foreground">{formatEventDetail(item.eventType, item.payload)}</p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">
+                              備註
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(item.createdAt).toLocaleString("zh-TW")}
+                            </span>
+                            {item.author && (
+                              <span className="text-xs text-muted-foreground">· {item.author.name}</span>
+                            )}
+                          </div>
+                          <p className="text-sm text-foreground whitespace-pre-wrap">{item.body}</p>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+
+            {/* Section: 訂單摘要 */}
+            {data.purchases.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">訂單紀錄（{data.purchases.length}）</h3>
+                <div className="border border-border rounded-lg overflow-hidden divide-y divide-border">
+                  {data.purchases.map((p) => (
+                    <div key={p.id} className="px-3 py-2 text-xs flex items-center justify-between">
+                      <div className="min-w-0">
+                        <div className="font-medium truncate">{p.productName || p.crowdfundingPlanCode || `#${p.id}`}</div>
+                        <div className="text-muted-foreground">{new Date(p.createdAt).toLocaleDateString("zh-TW")} · {p.paymentChannel ?? "—"}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-semibold">${(p.amount / 100).toLocaleString()} {(p.currency ?? "twd").toUpperCase()}</div>
+                        <div className={
+                          p.status === "completed" ? "text-emerald-600" :
+                          p.status === "refunded" ? "text-orange-600" :
+                          p.status === "failed" ? "text-red-600" : "text-muted-foreground"
+                        }>{p.status}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
           </div>
-        );
-      })}
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col">
+      <span className="text-[11px] text-muted-foreground uppercase tracking-wide">{label}</span>
+      <span className="text-sm text-foreground">{value}</span>
     </div>
   );
 }
