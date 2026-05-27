@@ -127,7 +127,31 @@ export default function ToolPage({ toolId }: { toolId: string }) {
   const [durationSeconds, setDurationSeconds] = React.useState(5);
   const [uploadedImages, setUploadedImages] = React.useState<string[]>([]);
   const [generatedImages, setGeneratedImages] = React.useState<string[]>([]);
-  const [videoTaskId, setVideoTaskId] = React.useState<string | null>(null);
+  const taskStorageKey = `arkVideoTaskId:${toolId}`;
+  const [videoTaskId, setVideoTaskIdState] = React.useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      return window.localStorage.getItem(taskStorageKey);
+    } catch {
+      return null;
+    }
+  });
+  const setVideoTaskId = React.useCallback(
+    (id: string | null) => {
+      setVideoTaskIdState(id);
+      if (typeof window === "undefined") return;
+      try {
+        if (id) {
+          window.localStorage.setItem(taskStorageKey, id);
+        } else {
+          window.localStorage.removeItem(taskStorageKey);
+        }
+      } catch {
+        // ignore quota / private mode errors
+      }
+    },
+    [taskStorageKey],
+  );
   const [finalVideoResult, setFinalVideoResult] = React.useState<{
     status: "completed" | "failed";
     videoUrl?: string | null;
