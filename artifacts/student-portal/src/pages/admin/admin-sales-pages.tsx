@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { SidebarLayout } from "@/components/layout/sidebar-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -105,7 +104,7 @@ export default function AdminSalesPages() {
   const availablePlans = dialogProductSlug ? planList.filter((pl) => pl.productSlug === dialogProductSlug) : planList;
 
   return (
-    <SidebarLayout>
+    <>
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
@@ -193,6 +192,6 @@ export default function AdminSalesPages() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </SidebarLayout>
+    </>
   );
 }
