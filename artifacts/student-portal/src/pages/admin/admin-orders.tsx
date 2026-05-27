@@ -88,8 +88,8 @@ function inferCourse(productName: string | null | undefined, planCode: string | 
 }
 
 const COURSE_BADGE: Record<Exclude<ResolvedCourse, null>, { label: string; cls: string }> = {
-  vibecoding: { label: "AI 創業家", cls: "bg-violet-100 text-violet-700 border-violet-200" },
-  "ai-video": { label: "AI 影音實戰", cls: "bg-orange-100 text-orange-700 border-orange-200" },
+  vibecoding: { label: "AI創業家", cls: "bg-violet-100 text-violet-700 border-violet-200" },
+  "ai-video": { label: "AI商業影音實戰", cls: "bg-orange-100 text-orange-700 border-orange-200" },
 };
 
 interface RegionStat {
@@ -1313,8 +1313,8 @@ export default function AdminOrders() {
             className="px-3 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
           >
             <option value="all">全部課程</option>
-            <option value="vibecoding">AI 創業家</option>
-            <option value="ai-video">AI 影音實戰</option>
+            <option value="vibecoding">AI創業家</option>
+            <option value="ai-video">AI商業影音實戰</option>
             <option value="unknown">未分類</option>
           </select>
           <select
