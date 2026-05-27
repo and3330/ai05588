@@ -26,6 +26,7 @@ import ecpayRouter from "./ecpay";
 import erpRouter from "./erp";
 import manychatRouter from "./manychat";
 import partnerRouter from "./partner";
+import adminPromoCodesRouter from "./admin-promo-codes";
 import crowdfundingRouter from "./crowdfunding";
 import coursesRouter from "./courses";
 
@@ -58,6 +59,7 @@ router.use(ecpayRouter);
 router.use(erpRouter);
 router.use(manychatRouter);
 router.use(partnerRouter);
+router.use(adminPromoCodesRouter);
 router.use(crowdfundingRouter);
 router.use(coursesRouter);
 

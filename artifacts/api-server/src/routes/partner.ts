@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { partnerCodesTable } from "@workspace/db/schema";
-import { eq, and, or, isNull, sql, gt } from "drizzle-orm";
+import { eq, and, or, isNull, sql, gt, lte } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -21,11 +21,13 @@ export async function validatePartnerCode(rawCode: string | undefined | null, ba
   const code = String(rawCode).toUpperCase().trim();
   if (!code) return null;
 
+  const now = new Date();
   const [row] = await db.select().from(partnerCodesTable)
     .where(and(
       eq(partnerCodesTable.code, code),
       eq(partnerCodesTable.active, true),
-      or(isNull(partnerCodesTable.expiresAt), gt(partnerCodesTable.expiresAt, new Date())),
+      or(isNull(partnerCodesTable.startsAt), lte(partnerCodesTable.startsAt, now)),
+      or(isNull(partnerCodesTable.expiresAt), gt(partnerCodesTable.expiresAt, now)),
       or(isNull(partnerCodesTable.maxUses), sql`${partnerCodesTable.usedCount} < ${partnerCodesTable.maxUses}`),
     ))
     .limit(1);
