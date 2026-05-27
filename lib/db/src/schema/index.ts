@@ -28,3 +28,4 @@ export * from "./partner-codes";
 export * from "./products";
 export * from "./courses";
 export * from "./user-timeline";
+export * from "./email-templates";

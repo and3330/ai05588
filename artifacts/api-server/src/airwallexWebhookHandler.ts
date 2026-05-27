@@ -332,6 +332,8 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
   }
 
   // ----- Grant per-course enrollments -----
+  let welcomePlanCode: string | null = null;
+  let welcomeCourseSlugs: string[] = [];
   try {
     const { grantCoursesByPlanCode, grantCoursesToUser } = await import("./lib/courseAccess");
     const [purchaseRow] = await db
@@ -342,10 +344,13 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
     const cfPlanCode = purchaseRow?.cfPlanCode || null;
     if (cfPlanCode) {
       await grantCoursesByPlanCode(userId, cfPlanCode, `airwallex:${intent.id}`);
+      welcomePlanCode = cfPlanCode;
     } else if (metadata.plan === "ai-video") {
       await grantCoursesToUser(userId, ["ai-video"], `airwallex:${intent.id}`);
+      welcomeCourseSlugs = ["ai-video"];
     } else {
       await grantCoursesToUser(userId, ["vibecoding"], `airwallex:${intent.id}`);
+      welcomeCourseSlugs = ["vibecoding"];
     }
   } catch (err) {
     console.error(`Airwallex ${intent.id}: failed to grant course enrollments`, err);
@@ -385,6 +390,8 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
         name: customerName,
         loginUrl,
         password: tempPassword,
+        planCode: welcomePlanCode,
+        courseSlugs: welcomeCourseSlugs,
       });
     } else {
       await sendWelcomeEmail({
@@ -392,6 +399,8 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
         name: customerName,
         loginUrl,
         userSetPassword: true,
+        planCode: welcomePlanCode,
+        courseSlugs: welcomeCourseSlugs,
       });
     }
   }

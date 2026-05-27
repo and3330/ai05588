@@ -30,6 +30,7 @@ import adminPromoCodesRouter from "./admin-promo-codes";
 import productsRouter from "./products";
 import salesPagesRouter from "./sales-pages";
 import coursesRouter from "./courses";
+import emailTemplatesRouter from "./email-templates";
 
 const router: IRouter = Router();
 
@@ -64,5 +65,6 @@ router.use(adminPromoCodesRouter);
 router.use(productsRouter);
 router.use(salesPagesRouter);
 router.use(coursesRouter);
+router.use(emailTemplatesRouter);
 
 export default router;

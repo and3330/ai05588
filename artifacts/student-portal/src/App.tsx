@@ -16,6 +16,7 @@ import AdminLessonEdit from "./pages/admin/admin-lesson-edit";
 import AdminOrders from "./pages/admin/admin-orders";
 import AdminCrowdfunding from "./pages/admin/admin-crowdfunding";
 import AdminProducts from "./pages/admin/admin-products";
+import AdminEmailTemplates from "./pages/admin/admin-email-templates";
 import AdminSalesPages from "./pages/admin/admin-sales-pages";
 import AdminAssignments from "./pages/admin/admin-assignments";
 import AdminAiTools from "./pages/admin/admin-ai-tools";
@@ -196,6 +197,9 @@ function Router() {
       </Route>
       <Route path="/admin/products">
         <ProtectedRoute component={AdminProducts} />
+      </Route>
+      <Route path="/admin/email-templates">
+        <ProtectedRoute component={AdminEmailTemplates} />
       </Route>
       <Route path="/admin/sales-pages">
         <ProtectedRoute component={AdminSalesPages} />

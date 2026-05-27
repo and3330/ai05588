@@ -328,10 +328,24 @@ async function handlePay4uApproved(storeApplyNo: string, orderAmount: number, cu
   // ----- 自動授權課程 -----
   // PAY4U 目前只用在 AI 創業家（seminar），統一發 vibecoding。
   // 若未來加上 ai-video 方案，再依 plan 分流。
+  let welcomePlanCode: string | null = null;
+  let welcomeCourseSlugs: string[] = [];
   try {
-    const { grantCoursesToUser } = await import("./lib/courseAccess");
-    const courseSlug = plan === "ai-video" ? "ai-video" : "vibecoding";
-    await grantCoursesToUser(userId, [courseSlug], `pay4u:${storeApplyNo}`);
+    const { grantCoursesByPlanCode, grantCoursesToUser } = await import("./lib/courseAccess");
+    const [purchaseRow] = await db
+      .select({ cfPlanCode: purchasesTable.planCode })
+      .from(purchasesTable)
+      .where(eq(purchasesTable.stripeCheckoutSessionId, storeApplyNo))
+      .limit(1);
+    const cfPlanCode = purchaseRow?.cfPlanCode || null;
+    if (cfPlanCode) {
+      await grantCoursesByPlanCode(userId, cfPlanCode, `pay4u:${storeApplyNo}`);
+      welcomePlanCode = cfPlanCode;
+    } else {
+      const courseSlug = plan === "ai-video" ? "ai-video" : "vibecoding";
+      await grantCoursesToUser(userId, [courseSlug], `pay4u:${storeApplyNo}`);
+      welcomeCourseSlugs = [courseSlug];
+    }
   } catch (err) {
     console.error(`PAY4U ${storeApplyNo}: failed to grant course enrollments`, err);
   }
@@ -346,6 +360,8 @@ async function handlePay4uApproved(storeApplyNo: string, orderAmount: number, cu
         name: customerName,
         loginUrl,
         password: tempPassword,
+        planCode: welcomePlanCode,
+        courseSlugs: welcomeCourseSlugs,
       });
     } else {
       await sendWelcomeEmail({
@@ -353,6 +369,8 @@ async function handlePay4uApproved(storeApplyNo: string, orderAmount: number, cu
         name: customerName,
         loginUrl,
         userSetPassword: true,
+        planCode: welcomePlanCode,
+        courseSlugs: welcomeCourseSlugs,
       });
     }
   }

@@ -219,6 +219,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           items: [
             { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
             { href: "/admin/products", label: "產品 / 方案", icon: Flame },
+            { href: "/admin/email-templates", label: "歡迎信模板", icon: Mail },
             { href: "/admin/sales-pages", label: "銷售頁總覽", icon: Globe },
             { href: "/admin/promo-codes", label: "優惠碼管理", icon: Tag },
             { href: "/admin/invoices", label: "發票管理", icon: Receipt },

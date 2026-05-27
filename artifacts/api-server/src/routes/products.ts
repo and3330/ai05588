@@ -263,6 +263,7 @@ router.post("/admin/products/:id/plans", requireAdmin, async (req, res) => {
       badge: b.badge ?? null,
       features: Array.isArray(b.features) ? b.features : [],
       grantsCourseCodes: Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : [],
+      welcomeEmailTemplateCode: typeof b.welcomeEmailTemplateCode === "string" && b.welcomeEmailTemplateCode.trim() ? b.welcomeEmailTemplateCode : null,
       sortOrder: typeof b.sortOrder === "number" ? b.sortOrder : 0,
       isActive: b.isActive !== false,
     }).returning();
@@ -285,6 +286,11 @@ router.put("/admin/plans/:id", requireAdmin, async (req, res) => {
   if (b.badge !== undefined) patch.badge = b.badge;
   if (Array.isArray(b.features)) patch.features = b.features;
   if (Array.isArray(b.grantsCourseCodes)) patch.grantsCourseCodes = b.grantsCourseCodes;
+  if (b.welcomeEmailTemplateCode !== undefined) {
+    patch.welcomeEmailTemplateCode = b.welcomeEmailTemplateCode === "" || b.welcomeEmailTemplateCode === null
+      ? null
+      : String(b.welcomeEmailTemplateCode);
+  }
   if (typeof b.sortOrder === "number") patch.sortOrder = b.sortOrder;
   if (typeof b.isActive === "boolean") patch.isActive = b.isActive;
   if (typeof b.productId === "number") patch.productId = b.productId;

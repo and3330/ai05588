@@ -28,10 +28,13 @@ type Plan = {
   badge: string | null;
   features: string[];
   grantsCourseCodes: string[];
+  welcomeEmailTemplateCode: string | null;
   sortOrder: number;
   isActive: boolean;
   paidCount: number;
 };
+
+type TmplOption = { code: string; name: string; isActive: boolean };
 
 type Product = {
   id: number;
@@ -54,6 +57,7 @@ export default function AdminProducts() {
   const { toast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [templates, setTemplates] = useState<TmplOption[]>([]);
 
   const [productDialog, setProductDialog] = useState<{ open: boolean; mode: "create" | "edit"; data: Partial<Product> & { id?: number } }>({
     open: false, mode: "create", data: {},
@@ -74,6 +78,13 @@ export default function AdminProducts() {
     } finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    fetch("/api/admin/email-templates", { credentials: "include" })
+      .then((r) => r.ok ? r.json() : { templates: [] })
+      .then((d) => setTemplates((d.templates || []).map((t: any) => ({ code: t.code, name: t.name, isActive: t.isActive }))))
+      .catch(() => setTemplates([]));
+  }, []);
 
   function openCreateProduct() {
     setProductDialog({ open: true, mode: "create", data: { slug: "", title: "", subtitle: "", brandColor: "violet", targetCount: 100, baseCount: 0, deadline: new Date("2099-12-31").toISOString().slice(0, 10), originalPrice: 0, currency: "TWD", isActive: true } });
@@ -120,6 +131,7 @@ export default function AdminProducts() {
       badge: d.badge ?? null,
       features: (d.featuresText || "").split("\n").map((s) => s.trim()).filter(Boolean),
       grantsCourseCodes: (d.grantsText || "").split(",").map((s) => s.trim()).filter(Boolean),
+      welcomeEmailTemplateCode: d.welcomeEmailTemplateCode || null,
       sortOrder: Number(d.sortOrder) || 0, isActive: !!d.isActive,
     };
     try {
@@ -257,6 +269,21 @@ export default function AdminProducts() {
             <div><Label>徽章 (badge)</Label><Input value={planDialog.data.badge || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, badge: e.target.value } }))} placeholder="最划算" /></div>
             <div><Label>特色（每行一項）</Label><Textarea rows={4} value={planDialog.data.featuresText || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, featuresText: e.target.value } }))} /></div>
             <div><Label>授課 course code（逗號分隔）</Label><Input value={planDialog.data.grantsText || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, grantsText: e.target.value } }))} placeholder="ai-video, vibecoding" /></div>
+            <div>
+              <Label>歡迎信模板（選填，未設定則使用系統預設）</Label>
+              <select
+                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+                value={planDialog.data.welcomeEmailTemplateCode || ""}
+                onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, welcomeEmailTemplateCode: e.target.value || null } }))}
+              >
+                <option value="">（使用系統預設歡迎信）</option>
+                {templates.map((t) => (
+                  <option key={t.code} value={t.code} disabled={!t.isActive}>
+                    {t.name} ({t.code}){t.isActive ? "" : " — 未啟用"}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="flex items-center gap-2"><input type="checkbox" checked={!!planDialog.data.isActive} onChange={(e) => { const v = e.target.checked; setPlanDialog((s) => ({ ...s, data: { ...s.data, isActive: v } })) }} /><Label>啟用</Label></div>
           </div>
           <DialogFooter>

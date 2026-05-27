@@ -1,1 +1,3 @@
-- [Course grant unification](course-grant-unification.md) — all course enrollment writes go through one transactional entrypoint with audit events; never insert into the enrollment table directly.
+- [Email template rendering](email-template-rendering.md) — admin-authored HTML emails must HTML-escape text variables; only allow-listed vars are raw HTML.
+- [Test-send endpoints](test-send-endpoints.md) — admin "send test" must hard-lock recipient to caller's own email; never trust client `to`.
+- [API server pre-existing tsc noise](api-server-tsc-noise.md) — newsletter/pay4u/referral/stripe/auth/products handle errors are baseline, not regressions.

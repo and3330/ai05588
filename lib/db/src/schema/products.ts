@@ -30,6 +30,7 @@ export const productPlansTable = pgTable("product_plans", {
   badge: text("badge"),
   features: jsonb("features").$type<string[]>().notNull().default([]),
   grantsCourseCodes: jsonb("grants_course_codes").$type<string[]>().notNull().default([]),
+  welcomeEmailTemplateCode: text("welcome_email_template_code"),
   sortOrder: integer("sort_order").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),

@@ -1,4 +1,10 @@
 import { Resend } from "resend";
+import {
+  resolveTemplateForPlan,
+  buildCourseListBlocks,
+  renderTemplate,
+  type WelcomeTemplateVars,
+} from "./emailTemplates";
 
 let resendClient: Resend | null = null;
 
@@ -84,6 +90,15 @@ export async function addContactToAudience(options: {
   }
 }
 
+export async function sendRawEmail(options: {
+  to: string;
+  subject: string;
+  html: string;
+  replyTo?: string;
+}): Promise<boolean> {
+  return sendEmail(options);
+}
+
 async function sendEmail(options: {
   to: string;
   subject: string;
@@ -149,6 +164,8 @@ export async function sendWelcomeEmail(options: {
   loginUrl: string;
   password?: string;
   userSetPassword?: boolean;
+  planCode?: string | null;
+  courseSlugs?: string[];
 }): Promise<boolean> {
   const credentialsBlock = options.userSetPassword
     ? `
@@ -178,6 +195,53 @@ export async function sendWelcomeEmail(options: {
               <p style="margin: 0; color: #111827; font-weight: bold;">${options.to}</p>
             </div>
     `;
+
+  // ── Template-driven path ──────────────────────────────────────────────
+  // If the purchase has a planCode and the plan points to an active
+  // email template, render that template and send. Otherwise fall through
+  // to the hardcoded default content below.
+  if (options.planCode) {
+    try {
+      const resolved = await resolveTemplateForPlan(options.planCode);
+      if (resolved) {
+        const slugs = options.courseSlugs && options.courseSlugs.length > 0
+          ? options.courseSlugs
+          : resolved.grantsCourseCodes;
+        const courseBlocks = await buildCourseListBlocks(slugs);
+        const vars: WelcomeTemplateVars = {
+          name: options.name,
+          email: options.to,
+          loginUrl: options.loginUrl,
+          credentialsBlock,
+          courseListHtml: courseBlocks.html,
+          courseListText: courseBlocks.text,
+          planCode: options.planCode,
+          planTitle: resolved.planTitle,
+          productTitle: resolved.productTitle,
+          footer: FOOTER_BILINGUAL,
+        };
+        const renderedHtml = renderTemplate(resolved.template.htmlBody, vars);
+        const renderedSubject = renderTemplate(resolved.template.subject, vars);
+        const ok = await sendEmail({
+          to: options.to,
+          subject: renderedSubject,
+          html: renderedHtml,
+        });
+        if (ok) {
+          console.log(
+            `Welcome email sent (template=${resolved.template.code}, plan=${options.planCode}) to:`,
+            options.to,
+          );
+        }
+        return ok;
+      }
+    } catch (err) {
+      console.error(
+        `Template resolution failed for plan=${options.planCode}, falling back to default:`,
+        err,
+      );
+    }
+  }
 
   const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">

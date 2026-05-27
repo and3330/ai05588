@@ -662,14 +662,19 @@ async function handleEcpayInstallmentSuccess(
   // For existing 創業家 users buying ai-video, this matches by email (already done
   // above in user lookup) and idempotently adds the ai-video enrollment to their
   // current account — no duplicate account, no duplicate enrollment.
+  let welcomePlanCode: string | null = null;
+  let welcomeCourseSlugs: string[] = [];
   try {
     const { grantCoursesByPlanCode, grantCoursesToUser } = await import("../lib/courseAccess");
     if (cfPlanCode) {
       await grantCoursesByPlanCode(userId, cfPlanCode, `ecpay:${merchantTradeNo}`);
+      welcomePlanCode = cfPlanCode;
     } else if (plan === "ai-video") {
       await grantCoursesToUser(userId, ["ai-video"], `ecpay:${merchantTradeNo}`);
+      welcomeCourseSlugs = ["ai-video"];
     } else if (plan === "seminar") {
       await grantCoursesToUser(userId, ["vibecoding"], `ecpay:${merchantTradeNo}`);
+      welcomeCourseSlugs = ["vibecoding"];
     }
   } catch (err) {
     console.error(`ECPay ${merchantTradeNo}: failed to grant course enrollments`, err);
@@ -708,6 +713,8 @@ async function handleEcpayInstallmentSuccess(
         name: customerName,
         loginUrl,
         password: tempPassword,
+        planCode: welcomePlanCode,
+        courseSlugs: welcomeCourseSlugs,
       });
     } else {
       await sendWelcomeEmail({
@@ -715,6 +722,8 @@ async function handleEcpayInstallmentSuccess(
         name: customerName,
         loginUrl,
         userSetPassword: true,
+        planCode: welcomePlanCode,
+        courseSlugs: welcomeCourseSlugs,
       });
     }
   }

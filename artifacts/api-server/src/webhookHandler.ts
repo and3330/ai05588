@@ -333,6 +333,8 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   }
 
   // ----- Grant per-course enrollments -----
+  let welcomePlanCode: string | null = null;
+  let welcomeCourseSlugs: string[] = [];
   try {
     const { grantCoursesByPlanCode, grantCoursesToUser } = await import("./lib/courseAccess");
     const [purchaseRow] = await db
@@ -343,11 +345,14 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
     const cfPlanCode = purchaseRow?.cfPlanCode || null;
     if (cfPlanCode) {
       await grantCoursesByPlanCode(userId, cfPlanCode, `stripe:${session.id}`);
+      welcomePlanCode = cfPlanCode;
     } else if (planMeta === "ai-video") {
       await grantCoursesToUser(userId, ["ai-video"], `stripe:${session.id}`);
+      welcomeCourseSlugs = ["ai-video"];
     } else {
       // AI 創業家 / global Nocoding AI University → vibecoding course
       await grantCoursesToUser(userId, ["vibecoding"], `stripe:${session.id}`);
+      welcomeCourseSlugs = ["vibecoding"];
     }
   } catch (err) {
     console.error(`Stripe ${session.id}: failed to grant course enrollments`, err);
@@ -402,6 +407,8 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         name: customerName,
         loginUrl,
         password: tempPassword,
+        planCode: welcomePlanCode,
+        courseSlugs: welcomeCourseSlugs,
       });
     } else {
       await sendWelcomeEmail({
@@ -409,6 +416,8 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         name: customerName,
         loginUrl,
         userSetPassword: true,
+        planCode: welcomePlanCode,
+        courseSlugs: welcomeCourseSlugs,
       });
     }
   } else {
