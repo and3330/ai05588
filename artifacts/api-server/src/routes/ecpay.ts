@@ -657,10 +657,20 @@ async function handleEcpayInstallmentSuccess(
     console.error(`ECPay ${merchantTradeNo}: failed to upgrade courseTier`, err);
   }
 
-  // ----- Grant per-course enrollments based on crowdfunding plan -----
+  // ----- Grant per-course enrollments -----
+  // Priority: crowdfunding plan code → standalone plan key fallback.
+  // For existing 創業家 users buying ai-video, this matches by email (already done
+  // above in user lookup) and idempotently adds the ai-video enrollment to their
+  // current account — no duplicate account, no duplicate enrollment.
   try {
-    const { grantCoursesByPlanCode } = await import("../lib/courseAccess");
-    await grantCoursesByPlanCode(userId, cfPlanCode || null, `ecpay:${merchantTradeNo}`);
+    const { grantCoursesByPlanCode, grantCoursesToUser } = await import("../lib/courseAccess");
+    if (cfPlanCode) {
+      await grantCoursesByPlanCode(userId, cfPlanCode, `ecpay:${merchantTradeNo}`);
+    } else if (plan === "ai-video") {
+      await grantCoursesToUser(userId, ["ai-video"], `ecpay:${merchantTradeNo}`);
+    } else if (plan === "seminar") {
+      await grantCoursesToUser(userId, ["vibecoding"], `ecpay:${merchantTradeNo}`);
+    }
   } catch (err) {
     console.error(`ECPay ${merchantTradeNo}: failed to grant course enrollments`, err);
   }
