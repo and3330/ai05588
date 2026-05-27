@@ -325,6 +325,17 @@ async function handlePay4uApproved(storeApplyNo: string, orderAmount: number, cu
     }
   }
 
+  // ----- 自動授權課程 -----
+  // PAY4U 目前只用在 AI 創業家（seminar），統一發 vibecoding。
+  // 若未來加上 ai-video 方案，再依 plan 分流。
+  try {
+    const { grantCoursesToUser } = await import("./lib/courseAccess");
+    const courseSlug = plan === "ai-video" ? "ai-video" : "vibecoding";
+    await grantCoursesToUser(userId, [courseSlug], `pay4u:${storeApplyNo}`);
+  } catch (err) {
+    console.error(`PAY4U ${storeApplyNo}: failed to grant course enrollments`, err);
+  }
+
   const baseUrl = getBaseUrl();
   const loginUrl = `${baseUrl}/student-portal/login`;
 
