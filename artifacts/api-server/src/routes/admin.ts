@@ -857,7 +857,7 @@ router.put("/admin/purchases/batch", requireAdminOrSubAdmin, async (req, res) =>
 router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { status, paymentChannel, invoiceRequired, amount, crowdfundingPlanCode } = req.body;
+    const { status, paymentChannel, invoiceRequired, amount, crowdfundingPlanCode, productName } = req.body;
 
     const validStatuses = ["pending", "completed", "failed", "refunded"];
     if (status && !validStatuses.includes(status)) {
@@ -891,6 +891,13 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
     if (crowdfundingPlanCode !== undefined) {
       updateFields.crowdfundingPlanCode =
         crowdfundingPlanCode === "" || crowdfundingPlanCode === null ? null : String(crowdfundingPlanCode);
+    }
+
+    if (productName !== undefined && typeof productName === "string") {
+      const trimmed = productName.trim();
+      if (trimmed.length > 0) {
+        updateFields.productName = trimmed;
+      }
     }
 
     const effectiveAmount = updateFields.amount !== undefined ? updateFields.amount : purchase.amount;
@@ -1027,6 +1034,26 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
         }
       } catch (err) {
         console.error("Error sending emails after admin confirmation:", err);
+      }
+    }
+
+    // 後台保存後 → 若訂單有方案代碼（本次新填或原本就有），就把對應課程權限發給該學員。
+    // 發課邏輯本身為 idempotent（onConflictDoNothing），重複保存不會發生副作用。
+    // 涵蓋兩種常見情境：（1）本次手動指定方案代碼；（2）原本就有方案代碼，這次只改狀態成「已完成」。
+    const effectivePlanCode =
+      updateFields.crowdfundingPlanCode !== undefined
+        ? updateFields.crowdfundingPlanCode
+        : purchase.crowdfundingPlanCode;
+    if (updated && effectivePlanCode) {
+      try {
+        const { grantCoursesByPlanCode } = await import("../lib/courseAccess");
+        await grantCoursesByPlanCode(
+          purchase.userId,
+          effectivePlanCode,
+          `admin_edit:purchase:${id}`,
+        );
+      } catch (err) {
+        console.error(`Admin purchase ${id}: failed to grant courses for plan ${effectivePlanCode}`, err);
       }
     }
 

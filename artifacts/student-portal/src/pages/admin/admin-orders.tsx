@@ -60,6 +60,38 @@ function isTWD(currency?: string): boolean {
   return !currency || currency.toUpperCase() === "TWD";
 }
 
+type ResolvedCourse = "vibecoding" | "ai-video" | null;
+
+function inferCourse(productName: string | null | undefined, planCode: string | null | undefined): ResolvedCourse {
+  if (planCode) {
+    if (planCode === "ai-video" || planCode.startsWith("ai-video")) return "ai-video";
+    if (planCode === "vibecoding" || planCode === "seminar") return "vibecoding";
+  }
+  if (!productName) return null;
+  const n = productName.toLowerCase();
+  if (
+    n.includes("ai-video") ||
+    n.includes("ai 影音") ||
+    n.includes("商業影片") ||
+    productName.includes("AI 影音") ||
+    productName.includes("影音實戰")
+  ) return "ai-video";
+  if (
+    n.includes("vibecoding") ||
+    n.includes("nocoding") ||
+    productName.includes("AI創業家") ||
+    productName.includes("AI 創業家") ||
+    productName.includes("賺錢系統") ||
+    productName.includes("創業套餐")
+  ) return "vibecoding";
+  return null;
+}
+
+const COURSE_BADGE: Record<Exclude<ResolvedCourse, null>, { label: string; cls: string }> = {
+  vibecoding: { label: "AI 創業家", cls: "bg-violet-100 text-violet-700 border-violet-200" },
+  "ai-video": { label: "AI 影音實戰", cls: "bg-orange-100 text-orange-700 border-orange-200" },
+};
+
 interface RegionStat {
   prefix: string;
   label: string;
@@ -134,6 +166,7 @@ function EditOrderModal({
   const [courseTier, setCourseTier] = React.useState<string>(order.userCourseTier || "none");
   const initialTier = React.useRef<string>(order.userCourseTier || "none");
   const [planCode, setPlanCode] = React.useState<string>(order.crowdfundingPlanCode || "");
+  const [productName, setProductName] = React.useState<string>(order.productName || "");
   const [planOptions, setPlanOptions] = React.useState<Array<{ code: string; title: string; campaignTitle: string | null }>>([]);
   const [saving, setSaving] = React.useState(false);
   const [tierMsg, setTierMsg] = React.useState<string | null>(null);
@@ -205,6 +238,9 @@ function EditOrderModal({
       if (planCode !== (order.crowdfundingPlanCode || "")) {
         body.crowdfundingPlanCode = planCode || null;
       }
+      if (isPurchase && productName.trim() && productName.trim() !== (order.productName || "")) {
+        body.productName = productName.trim();
+      }
       const res = await fetch(endpoint, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -232,6 +268,21 @@ function EditOrderModal({
         <div className="text-sm text-muted-foreground">
           {order.userName} · {order.userEmail}
         </div>
+
+        {isPurchase && (
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1.5">
+              商品名稱
+              <span className="ml-2 text-xs font-normal text-muted-foreground">（顯示在訂單列表）</span>
+            </label>
+            <input
+              value={productName}
+              onChange={(e) => setProductName(e.target.value)}
+              placeholder="例：AI創業家｜用AI打造你的第一個賺錢系統"
+              className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+            />
+          </div>
+        )}
 
         <div>
           <label className="block text-sm font-medium text-foreground mb-1.5">付款金額 ({getCurrencyLabel(order.currency)})</label>
@@ -844,6 +895,7 @@ export default function AdminOrders() {
   const [loading, setLoading] = React.useState(true);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
+  const [courseFilter, setCourseFilter] = React.useState<"all" | "vibecoding" | "ai-video" | "unknown">("all");
   const [sourceFilter, setSourceFilter] = React.useState("all");
   const [invoiceFilter, setInvoiceFilter] = React.useState("all");
   const [editOrder, setEditOrder] = React.useState<Order | null>(null);
@@ -922,9 +974,13 @@ export default function AdminOrders() {
       o.userEmail?.toLowerCase().includes(search.toLowerCase()) ||
       o.productName.toLowerCase().includes(search.toLowerCase());
     const matchStatus = statusFilter === "all" || o.status === statusFilter;
+    const resolved = inferCourse(o.productName, o.crowdfundingPlanCode);
+    const matchCourse =
+      courseFilter === "all" ||
+      (courseFilter === "unknown" ? resolved === null : resolved === courseFilter);
     const matchSource = sourceFilter === "all" || o.source === sourceFilter;
     const matchInvoice = invoiceFilter === "all" || (invoiceFilter === "yes" ? o.invoiceRequired : !o.invoiceRequired);
-    return matchSearch && matchStatus && matchSource && matchInvoice;
+    return matchSearch && matchStatus && matchCourse && matchSource && matchInvoice;
   });
 
   const purchaseOrders = filteredOrders.filter((o) => o.source === "purchase");
@@ -1252,6 +1308,16 @@ export default function AdminOrders() {
             <option value="refunded">已退款</option>
           </select>
           <select
+            value={courseFilter}
+            onChange={(e) => setCourseFilter(e.target.value as typeof courseFilter)}
+            className="px-3 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+          >
+            <option value="all">全部課程</option>
+            <option value="vibecoding">AI 創業家</option>
+            <option value="ai-video">AI 影音實戰</option>
+            <option value="unknown">未分類</option>
+          </select>
+          <select
             value={invoiceFilter}
             onChange={(e) => setInvoiceFilter(e.target.value)}
             className="px-3 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -1417,8 +1483,18 @@ export default function AdminOrders() {
                     {col("product") && (
                       <td className="px-3 py-3 text-foreground">
                         <div>{order.productName}</div>
+                        {(() => {
+                          const resolved = inferCourse(order.productName, order.crowdfundingPlanCode);
+                          if (!resolved) return null;
+                          const badge = COURSE_BADGE[resolved];
+                          return (
+                            <div className={`mt-1 inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full border ${badge.cls}`}>
+                              {badge.label}
+                            </div>
+                          );
+                        })()}
                         {order.crowdfundingPlanCode && (
-                          <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                          <div className="mt-1 ml-1 inline-flex items-center gap-1 text-[10px] font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">
                             {order.crowdfundingPlanCode}
                           </div>
                         )}
