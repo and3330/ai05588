@@ -3223,10 +3223,13 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
       orderCount: number;
       revenue: number;
       channelFees: number;
+      adSpend: number;
+      otherDirectExpense: number;
       directExpense: number;
       allocatedShared: number;
       totalCost: number;
       netProfit: number;
+      roas: number;
     };
     const buckets = new Map<string, PnL>();
     const ensure = (proj: string): PnL => {
@@ -3238,10 +3241,13 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
           orderCount: 0,
           revenue: 0,
           channelFees: 0,
+          adSpend: 0,
+          otherDirectExpense: 0,
           directExpense: 0,
           allocatedShared: 0,
           totalCost: 0,
           netProfit: 0,
+          roas: 0,
         };
         buckets.set(proj, b);
       }
@@ -3259,13 +3265,18 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
     }
 
     let sharedExpense = 0;
+    let sharedAdSpend = 0;
     for (const e of expenses) {
       const code = e.projectCode;
+      const isAd = e.category === "ad_spend";
       if (!code || code === SHARED_PROJECT) {
         sharedExpense += e.amount;
+        if (isAd) sharedAdSpend += e.amount;
       } else {
         const b = ensure(code);
         b.directExpense += e.amount;
+        if (isAd) b.adSpend += e.amount;
+        else b.otherDirectExpense += e.amount;
       }
     }
 
@@ -3282,6 +3293,7 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
     for (const b of buckets.values()) {
       b.totalCost = b.channelFees + b.directExpense + b.allocatedShared;
       b.netProfit = b.revenue - b.totalCost;
+      b.roas = b.adSpend > 0 ? b.revenue / b.adSpend : 0;
     }
 
     const rows = Array.from(buckets.values()).sort((a, b) => b.revenue - a.revenue);
@@ -3290,11 +3302,15 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
     res.json({
       projects: rows,
       sharedExpense,
+      sharedAdSpend,
       sharedAllocated: canAllocate,
       unallocatedShared,
       totals: {
         revenue: totalRevenue,
         channelFees: rows.reduce((s, b) => s + b.channelFees, 0),
+        adSpend: rows.reduce((s, b) => s + b.adSpend, 0) + sharedAdSpend,
+        directAdSpend: rows.reduce((s, b) => s + b.adSpend, 0),
+        sharedAdSpend,
         directExpense: rows.reduce((s, b) => s + b.directExpense, 0),
         sharedExpense,
         netProfit: rows.reduce((s, b) => s + b.netProfit, 0) - unallocatedShared,

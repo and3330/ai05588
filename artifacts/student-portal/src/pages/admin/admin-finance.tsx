@@ -58,20 +58,27 @@ interface PnLRow {
   orderCount: number;
   revenue: number;
   channelFees: number;
+  adSpend: number;
+  otherDirectExpense: number;
   directExpense: number;
   allocatedShared: number;
   totalCost: number;
   netProfit: number;
+  roas: number;
 }
 
 interface ProjectPnL {
   projects: PnLRow[];
   sharedExpense: number;
+  sharedAdSpend: number;
   sharedAllocated: boolean;
   unallocatedShared?: number;
   totals: {
     revenue: number;
     channelFees: number;
+    adSpend: number;
+    directAdSpend: number;
+    sharedAdSpend: number;
     directExpense: number;
     sharedExpense: number;
     netProfit: number;
@@ -1330,15 +1337,17 @@ function CoursePnlTab({
       <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-900">
         <p className="font-medium mb-1">💡 計算方式說明</p>
         <ul className="space-y-1 text-xs list-disc pl-5">
-          <li><strong>營收</strong>：依訂單的方案代碼（plan code）對應到所屬募資專案分組</li>
+          <li><strong>訂單數 / 營收</strong>：依訂單的方案代碼（plan code）對應到所屬募資專案分組</li>
           <li><strong>金流手續費</strong>：營收 × 6%（預設費率）</li>
-          <li><strong>直接支出</strong>：支出記錄中標註「歸屬課程」的部分</li>
+          <li><strong>廣告費</strong>：支出記錄中類別為「廣告費」且歸屬到該課程的金額</li>
+          <li><strong>其他直接支出</strong>：歸屬到該課程的其他支出（工具、人事、服務費等）</li>
           <li><strong>公共成本分攤</strong>：未標註課程的支出，依各課程營收比例分攤</li>
-          <li><strong>淨利</strong> = 營收 − 手續費 − 直接支出 − 分攤的公共成本</li>
+          <li><strong>ROAS</strong>：營收 ÷ 廣告費（僅該課程已標註的廣告費，越高越好）</li>
+          <li><strong>淨利</strong> = 營收 − 手續費 − 廣告費 − 其他直接支出 − 分攤的公共成本</li>
         </ul>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <div className="p-4 rounded-xl bg-blue-50 border border-blue-200">
           <p className="text-sm text-blue-700 mb-1">總營收</p>
           <p className="text-2xl font-bold text-blue-700">{formatCurrency(Math.round(pnl.totals.revenue))}</p>
@@ -1347,6 +1356,14 @@ function CoursePnlTab({
         <div className="p-4 rounded-xl bg-orange-50 border border-orange-200">
           <p className="text-sm text-orange-700 mb-1">金流手續費</p>
           <p className="text-2xl font-bold text-orange-700">{formatCurrency(Math.round(pnl.totals.channelFees))}</p>
+        </div>
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
+          <p className="text-sm text-amber-700 mb-1">廣告費總計</p>
+          <p className="text-2xl font-bold text-amber-700">{formatCurrency(Math.round(pnl.totals.adSpend || 0))}</p>
+          <p className="text-xs text-amber-600 mt-1">
+            已分課程 {formatCurrency(Math.round(pnl.totals.directAdSpend || 0))}
+            {pnl.totals.sharedAdSpend > 0 && ` ・公共 ${formatCurrency(Math.round(pnl.totals.sharedAdSpend))}`}
+          </p>
         </div>
         <div className="p-4 rounded-xl bg-red-50 border border-red-200">
           <p className="text-sm text-red-700 mb-1">公共成本</p>
@@ -1385,7 +1402,9 @@ function CoursePnlTab({
                 <th className="text-center px-4 py-3 font-medium text-muted-foreground">訂單數</th>
                 <th className="text-right px-4 py-3 font-medium text-muted-foreground">營收</th>
                 <th className="text-right px-4 py-3 font-medium text-muted-foreground">手續費</th>
-                <th className="text-right px-4 py-3 font-medium text-muted-foreground">直接支出</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">廣告費</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">ROAS</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">其他直接支出</th>
                 <th className="text-right px-4 py-3 font-medium text-muted-foreground">分攤公共</th>
                 <th className="text-right px-4 py-3 font-medium text-muted-foreground">淨利</th>
                 <th className="text-right px-4 py-3 font-medium text-muted-foreground">淨利率</th>
@@ -1394,20 +1413,27 @@ function CoursePnlTab({
             <tbody>
               {pnl.projects.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-muted-foreground py-10">
+                  <td colSpan={10} className="text-center text-muted-foreground py-10">
                     尚無資料。請先在募資後台建立方案，並有訂單成立。
                   </td>
                 </tr>
               ) : (
                 pnl.projects.map((row) => {
                   const margin = row.revenue > 0 ? (row.netProfit / row.revenue) * 100 : 0;
+                  const roasColor = row.roas >= 3 ? "text-emerald-600" : row.roas >= 2 ? "text-amber-600" : "text-red-600";
                   return (
                     <tr key={row.project} className="border-b border-border/30 hover:bg-muted/20 transition-colors">
                       <td className="px-4 py-3 font-medium">{row.label}</td>
-                      <td className="px-4 py-3 text-center">{row.orderCount}</td>
+                      <td className="px-4 py-3 text-center font-bold">{row.orderCount}</td>
                       <td className="px-4 py-3 text-right font-bold text-green-600">{formatCurrency(Math.round(row.revenue))}</td>
                       <td className="px-4 py-3 text-right text-orange-600">−{formatCurrency(Math.round(row.channelFees))}</td>
-                      <td className="px-4 py-3 text-right text-red-600">{row.directExpense > 0 ? `−${formatCurrency(Math.round(row.directExpense))}` : "—"}</td>
+                      <td className="px-4 py-3 text-right text-amber-700 font-medium">
+                        {row.adSpend > 0 ? `−${formatCurrency(Math.round(row.adSpend))}` : "—"}
+                      </td>
+                      <td className={`px-4 py-3 text-right text-sm font-bold ${roasColor}`}>
+                        {row.adSpend > 0 ? `${row.roas.toFixed(2)}x` : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-right text-red-600">{row.otherDirectExpense > 0 ? `−${formatCurrency(Math.round(row.otherDirectExpense))}` : "—"}</td>
                       <td className="px-4 py-3 text-right text-red-500">{row.allocatedShared > 0 ? `−${formatCurrency(Math.round(row.allocatedShared))}` : "—"}</td>
                       <td className={`px-4 py-3 text-right font-bold ${row.netProfit >= 0 ? "text-emerald-700" : "text-red-700"}`}>
                         {formatCurrency(Math.round(row.netProfit))}
@@ -1426,12 +1452,19 @@ function CoursePnlTab({
                     {allocateShared && pnl.totals.revenue === 0 && (
                       <span className="text-xs text-amber-600 ml-2">（無營收可分攤）</span>
                     )}
+                    {pnl.sharedAdSpend > 0 && (
+                      <div className="text-xs text-amber-600 mt-0.5">
+                        其中廣告 {formatCurrency(Math.round(pnl.sharedAdSpend))}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-center">—</td>
                   <td className="px-4 py-3 text-right">—</td>
                   <td className="px-4 py-3 text-right">—</td>
-                  <td className="px-4 py-3 text-right text-red-600">−{formatCurrency(Math.round(pnl.sharedExpense))}</td>
                   <td className="px-4 py-3 text-right">—</td>
+                  <td className="px-4 py-3 text-right">—</td>
+                  <td className="px-4 py-3 text-right">—</td>
+                  <td className="px-4 py-3 text-right text-red-600">−{formatCurrency(Math.round(pnl.sharedExpense))}</td>
                   <td className="px-4 py-3 text-right font-bold text-red-700">−{formatCurrency(Math.round(pnl.sharedExpense))}</td>
                   <td className="px-4 py-3 text-right">—</td>
                 </tr>
@@ -1443,8 +1476,12 @@ function CoursePnlTab({
                 <td className="px-4 py-3 text-center">{stats.totalOrders}</td>
                 <td className="px-4 py-3 text-right text-green-700">{formatCurrency(Math.round(pnl.totals.revenue))}</td>
                 <td className="px-4 py-3 text-right text-orange-700">−{formatCurrency(Math.round(pnl.totals.channelFees))}</td>
-                <td className="px-4 py-3 text-right text-red-700">−{formatCurrency(Math.round(pnl.totals.directExpense))}</td>
-                <td className="px-4 py-3 text-right text-red-600">{pnl.sharedAllocated ? `−${formatCurrency(Math.round(pnl.sharedExpense))}` : "—"}</td>
+                <td className="px-4 py-3 text-right text-amber-700">−{formatCurrency(Math.round(pnl.totals.directAdSpend || 0))}</td>
+                <td className="px-4 py-3 text-right">—</td>
+                <td className="px-4 py-3 text-right text-red-700">
+                  −{formatCurrency(Math.round((pnl.totals.directExpense || 0) - (pnl.totals.directAdSpend || 0)))}
+                </td>
+                <td className="px-4 py-3 text-right text-red-600">−{formatCurrency(Math.round(pnl.sharedExpense))}</td>
                 <td className={`px-4 py-3 text-right ${pnl.totals.netProfit >= 0 ? "text-emerald-700" : "text-red-700"}`}>
                   {formatCurrency(Math.round(pnl.totals.netProfit))}
                 </td>
