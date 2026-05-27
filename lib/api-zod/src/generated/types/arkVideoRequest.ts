@@ -11,10 +11,12 @@ import type { ArkVideoRequestResolution } from "./arkVideoRequestResolution";
 export interface ArkVideoRequest {
   prompt: string;
   referenceImage?: string;
+  referenceVideoUrl?: string;
+  generateAudio?: boolean;
   resolution: ArkVideoRequestResolution;
   /**
    * @minimum 1
-   * @maximum 10
+   * @maximum 12
    */
   durationSeconds: number;
   aspectRatio?: ArkVideoRequestAspectRatio;

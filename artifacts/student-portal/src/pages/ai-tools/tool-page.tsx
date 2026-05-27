@@ -123,8 +123,10 @@ export default function ToolPage({ toolId }: { toolId: string }) {
   const [imageCount, setImageCount] = React.useState(2);
   const [imageSize, setImageSize] = React.useState<string>("2048x2048");
   const [videoAspectRatio, setVideoAspectRatio] = React.useState<string>("16:9");
-  const [resolution, setResolution] = React.useState<"720p" | "1080p">("720p");
+  const [resolution] = React.useState<"720p">("720p");
   const [durationSeconds, setDurationSeconds] = React.useState(5);
+  const [referenceVideoUrl, setReferenceVideoUrl] = React.useState("");
+  const [generateAudio, setGenerateAudio] = React.useState(true);
   const [uploadedImages, setUploadedImages] = React.useState<string[]>([]);
   const [generatedImages, setGeneratedImages] = React.useState<string[]>([]);
   const taskStorageKey = `arkVideoTaskId:${toolId}`;
@@ -244,8 +246,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
 
   const calculateCost = () => {
     if (config.isVideo) {
-      const rate = resolution === "1080p" ? 6.8 : 3.4;
-      return Math.ceil(rate * durationSeconds * 10) / 10;
+      return Math.ceil(8 * durationSeconds * 10) / 10;
     }
     const count = config.showImageCount ? imageCount : 1;
     return count * 3;
@@ -266,10 +267,17 @@ export default function ToolPage({ toolId }: { toolId: string }) {
     }
 
     if (config.isVideo) {
+      const trimmedVideoUrl = referenceVideoUrl.trim();
+      if (trimmedVideoUrl && !/^https?:\/\//i.test(trimmedVideoUrl)) {
+        setError("參考影片網址必須是 http(s) 開頭");
+        return;
+      }
       videoMutation.mutate({
         data: {
           prompt: prompt.trim(),
           referenceImage: uploadedImages[0] || undefined,
+          referenceVideoUrl: trimmedVideoUrl || undefined,
+          generateAudio,
           resolution,
           durationSeconds,
           aspectRatio: videoAspectRatio as "1:1" | "16:9" | "9:16" | "4:3" | "3:4",
@@ -450,27 +458,60 @@ export default function ToolPage({ toolId }: { toolId: string }) {
                   </button>
                 ))}
               </div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
-                解析度
-              </label>
-              <div className="flex gap-3">
-                {(["720p", "1080p"] as const).map((res) => (
-                  <button
-                    key={res}
-                    onClick={() => setResolution(res)}
-                    className={`flex-1 py-3 rounded-xl font-medium transition-all ${
-                      resolution === res
-                        ? "bg-primary text-white shadow-md"
-                        : "bg-muted text-muted-foreground hover:bg-muted/80"
-                    }`}
-                  >
-                    <div>{res}</div>
-                    <div className="text-xs mt-0.5 opacity-80">
-                      {res === "720p" ? "3.4 點/秒" : "6.8 點/秒"}
-                    </div>
-                  </button>
-                ))}
+              <div className="rounded-xl bg-muted/50 border border-border/60 px-4 py-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">解析度</span>
+                  <span className="font-bold">720p</span>
+                </div>
+                <div className="flex items-center justify-between mt-1">
+                  <span className="text-muted-foreground">計費</span>
+                  <span className="font-bold">8 點/秒</span>
+                </div>
               </div>
+            </div>
+          )}
+
+          {config.isVideo && (
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-2">
+                參考影片網址（選填）
+              </label>
+              <input
+                type="url"
+                value={referenceVideoUrl}
+                onChange={(e) => setReferenceVideoUrl(e.target.value)}
+                placeholder="https://... 貼上一段參考影片的網址"
+                className="w-full px-4 py-3 rounded-xl border border-border bg-white text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              />
+              <p className="text-xs text-muted-foreground mt-1.5">
+                可放置一段公開可下載的 mp4 網址，作為運鏡／風格參考
+              </p>
+            </div>
+          )}
+
+          {config.isVideo && (
+            <div className="flex items-start justify-between gap-3 p-4 rounded-xl border border-border/60 bg-card">
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-foreground">自動配音</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  由模型自動加入符合情境的音效與背景音樂
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={generateAudio}
+                onClick={() => setGenerateAudio((v) => !v)}
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
+                  generateAudio ? "bg-primary" : "bg-muted-foreground/30"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 rounded-full bg-white shadow transform transition-transform translate-y-0.5 ${
+                    generateAudio ? "translate-x-[1.4rem]" : "translate-x-0.5"
+                  }`}
+                />
+              </button>
             </div>
           )}
 
@@ -482,7 +523,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
               <input
                 type="range"
                 min="1"
-                max="10"
+                max="12"
                 step="1"
                 value={durationSeconds}
                 onChange={(e) => setDurationSeconds(Number(e.target.value))}
@@ -490,7 +531,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
               />
               <div className="flex justify-between text-xs text-muted-foreground mt-1">
                 <span>1 秒</span>
-                <span>10 秒</span>
+                <span>12 秒</span>
               </div>
             </div>
           )}

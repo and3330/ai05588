@@ -426,7 +426,6 @@ export type ArkVideoRequestResolution =
 
 export const ArkVideoRequestResolution = {
   "720p": "720p",
-  "1080p": "1080p",
 } as const;
 
 export type ArkVideoRequestAspectRatio =
@@ -443,10 +442,12 @@ export const ArkVideoRequestAspectRatio = {
 export interface ArkVideoRequest {
   prompt: string;
   referenceImage?: string;
+  referenceVideoUrl?: string;
+  generateAudio?: boolean;
   resolution: ArkVideoRequestResolution;
   /**
    * @minimum 1
-   * @maximum 10
+   * @maximum 12
    */
   durationSeconds: number;
   aspectRatio?: ArkVideoRequestAspectRatio;

@@ -11,5 +11,4 @@ export type ArkVideoRequestResolution =
 
 export const ArkVideoRequestResolution = {
   "720p": "720p",
-  "1080p": "1080p",
 } as const;

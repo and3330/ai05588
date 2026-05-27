@@ -1723,13 +1723,17 @@ components:
           type: string
         referenceImage:
           type: string
+        referenceVideoUrl:
+          type: string
+        generateAudio:
+          type: boolean
         resolution:
           type: string
-          enum: ["720p", "1080p"]
+          enum: ["720p"]
         durationSeconds:
           type: number
           minimum: 1
-          maximum: 10
+          maximum: 12
         aspectRatio:
           type: string
           enum:

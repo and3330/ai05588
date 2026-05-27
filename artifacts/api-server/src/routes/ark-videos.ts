@@ -6,11 +6,11 @@ import { GenerateArkVideoBody } from "@workspace/api-zod";
 
 const ARK_VIDEO_API_URL =
   "https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks";
-const ARK_VIDEO_MODEL = "ep-20260309165212-rs2rd";
+const ARK_VIDEO_MODEL =
+  process.env.ARK_VIDEO_MODEL || "ep-20260428161232-4znch";
 
 const CREDITS_PER_SECOND: Record<string, number> = {
-  "720p": 3.4,
-  "1080p": 6.8,
+  "720p": 8,
 };
 
 async function refundVideoCredits(
@@ -54,9 +54,17 @@ router.post("/ark/videos", async (req, res) => {
       return;
     }
 
-    const { prompt, referenceImage, resolution, durationSeconds, aspectRatio } = parsed.data;
+    const {
+      prompt,
+      referenceImage,
+      referenceVideoUrl,
+      generateAudio,
+      resolution,
+      durationSeconds,
+      aspectRatio,
+    } = parsed.data;
 
-    const rate = CREDITS_PER_SECOND[resolution] ?? 3.4;
+    const rate = CREDITS_PER_SECOND[resolution] ?? 8;
     const creditsNeeded = Math.ceil(rate * durationSeconds * 10) / 10;
 
     const arkApiKey = process.env.ARK_API_KEY;
@@ -89,7 +97,13 @@ router.post("/ark/videos", async (req, res) => {
           userId,
           toolType: "text-image-to-video",
           prompt,
-          params: { resolution, durationSeconds, hasReferenceImage: !!referenceImage },
+          params: {
+            resolution,
+            durationSeconds,
+            hasReferenceImage: !!referenceImage,
+            hasReferenceVideo: !!referenceVideoUrl,
+            generateAudio: generateAudio !== false,
+          },
           status: "pending",
           creditsUsed: creditsNeeded,
         })
@@ -113,30 +127,42 @@ router.post("/ark/videos", async (req, res) => {
     const generationId = result.generation.id;
 
     try {
-      const contentItems: Array<{ type: string; text?: string; image_url?: { url: string } }> = [
-        { type: "text", text: prompt },
-      ];
+      const contentItems: Array<{
+        type: string;
+        text?: string;
+        image_url?: { url: string };
+        video_url?: { url: string };
+        role?: string;
+      }> = [{ type: "text", text: prompt }];
 
       if (referenceImage) {
         contentItems.push({
           type: "image_url",
           image_url: { url: referenceImage },
+          role: "reference_image",
+        });
+      }
+
+      if (referenceVideoUrl) {
+        contentItems.push({
+          type: "video_url",
+          video_url: { url: referenceVideoUrl },
+          role: "reference_video",
         });
       }
 
       const arkRequestBody: Record<string, unknown> = {
         model: ARK_VIDEO_MODEL,
         content: contentItems,
+        generate_audio: generateAudio !== false,
+        watermark: false,
       };
 
-      if (resolution === "1080p") {
-        arkRequestBody.resolution = "1080p";
-      }
       if (durationSeconds) {
         arkRequestBody.duration = durationSeconds;
       }
       if (aspectRatio) {
-        arkRequestBody.aspect_ratio = aspectRatio;
+        arkRequestBody.ratio = aspectRatio;
       }
 
       const arkResponse = await fetch(ARK_VIDEO_API_URL, {

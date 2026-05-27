@@ -646,12 +646,14 @@ export const GenerateArkImageResponse = zod.object({
 /**
  * @summary Generate video using ARK API
  */
-export const generateArkVideoBodyDurationSecondsMax = 10;
+export const generateArkVideoBodyDurationSecondsMax = 12;
 
 export const GenerateArkVideoBody = zod.object({
   prompt: zod.string(),
   referenceImage: zod.string().optional(),
-  resolution: zod.enum(["720p", "1080p"]),
+  referenceVideoUrl: zod.string().optional(),
+  generateAudio: zod.boolean().optional(),
+  resolution: zod.enum(["720p"]),
   durationSeconds: zod
     .number()
     .min(1)
