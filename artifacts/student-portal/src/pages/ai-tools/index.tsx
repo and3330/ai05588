@@ -58,7 +58,7 @@ const tools = [
     name: "文字/圖片生影片",
     description: "輸入文字描述或上傳圖片，AI 生成精彩影片",
     icon: Video,
-    cost: "720p: 3.4點/秒 · 1080p: 6.8點/秒",
+    cost: "720p：8 點/秒",
     color: "from-rose-500 to-orange-500",
   },
   {
