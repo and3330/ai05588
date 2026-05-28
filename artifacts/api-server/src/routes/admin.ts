@@ -3005,6 +3005,55 @@ router.post("/admin/finance/expenses", requireAdmin, async (req, res) => {
   }
 });
 
+router.patch("/admin/finance/expenses/batch-project", requireAdmin, async (req, res) => {
+  try {
+    const { ids, projectCode } = req.body as { ids?: unknown; projectCode?: unknown };
+    if (!Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ message: "請選擇至少一筆支出" });
+      return;
+    }
+    const numericIds: number[] = [];
+    for (const v of ids) {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n <= 0) {
+        res.status(400).json({ message: "ids 包含無效值" });
+        return;
+      }
+      numericIds.push(n);
+    }
+    const uniqueIds = Array.from(new Set(numericIds));
+
+    let code: string | null = null;
+    if (projectCode !== null && projectCode !== undefined && projectCode !== "") {
+      if (typeof projectCode !== "string") {
+        res.status(400).json({ message: "projectCode 格式錯誤" });
+        return;
+      }
+      const trimmed = projectCode.trim();
+      if (trimmed !== "") {
+        const { projects } = await buildPlanToProjectMap();
+        const valid = new Set(projects.map((p) => p.code));
+        if (!valid.has(trimmed)) {
+          res.status(400).json({ message: `無效的歸屬成本項目代碼：${trimmed}` });
+          return;
+        }
+        code = trimmed;
+      }
+    }
+
+    const updated = await db
+      .update(expensesTable)
+      .set({ projectCode: code, updatedAt: new Date() })
+      .where(inArray(expensesTable.id, uniqueIds))
+      .returning({ id: expensesTable.id });
+
+    res.json({ updated: updated.length, projectCode: code });
+  } catch (err) {
+    console.error("Admin batch update expense project error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.put("/admin/finance/expenses/:id", requireAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id);

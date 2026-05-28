@@ -14,6 +14,9 @@ import {
   ArrowDownRight,
   Calendar,
   Globe,
+  CheckSquare,
+  Square,
+  Tag,
 } from "lucide-react";
 
 const API = import.meta.env.VITE_API_BASE_URL || "";
@@ -415,6 +418,7 @@ export default function AdminFinance() {
         <ExpensesTab
           expenses={expenses}
           projects={projects}
+          onRefresh={fetchAll}
           onAdd={() => {
             setEditingExpense(null);
             setShowExpenseForm(true);
@@ -1145,21 +1149,87 @@ function ExpensesTab({
   onAdd,
   onEdit,
   onDelete,
+  onRefresh,
 }: {
   expenses: Expense[];
   projects: ProjectInfo[];
   onAdd: () => void;
   onEdit: (e: Expense) => void;
   onDelete: (id: number) => void;
+  onRefresh: () => void;
 }) {
   const projectLabel = (code: string | null) => {
     if (!code) return "—";
     return projects.find((p) => p.code === code)?.label || code;
   };
+
+  const [selected, setSelected] = React.useState<Set<number>>(new Set());
+  const [batchProject, setBatchProject] = React.useState<string>("");
+  const [applying, setApplying] = React.useState(false);
+
+  React.useEffect(() => {
+    setSelected((prev) => {
+      const valid = new Set(expenses.map((e) => e.id));
+      const next = new Set<number>();
+      prev.forEach((id) => { if (valid.has(id)) next.add(id); });
+      return next;
+    });
+  }, [expenses]);
+
+  const toggle = (id: number) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const allSelected = expenses.length > 0 && selected.size === expenses.length;
+  const someSelected = selected.size > 0 && !allSelected;
+  const toggleAll = () => {
+    if (allSelected) setSelected(new Set());
+    else setSelected(new Set(expenses.map((e) => e.id)));
+  };
+
+  const applyBatch = async () => {
+    if (selected.size === 0) return;
+    const label = batchProject ? projectLabel(batchProject) : "未分類（清空）";
+    if (!confirm(`要把已選的 ${selected.size} 筆支出的歸屬成本項目改為「${label}」嗎？`)) return;
+    setApplying(true);
+    try {
+      const res = await fetch(`${API}/api/admin/finance/expenses/batch-project`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          ids: Array.from(selected),
+          projectCode: batchProject || null,
+        }),
+      });
+      if (res.ok) {
+        setSelected(new Set());
+        onRefresh();
+      } else {
+        let msg = "批次更新失敗";
+        try {
+          const body = await res.json();
+          if (body?.message) msg = `批次更新失敗：${body.message}`;
+        } catch { /* ignore parse error */ }
+        alert(msg);
+      }
+    } catch {
+      alert("批次更新失敗");
+    }
+    setApplying(false);
+  };
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">共 {expenses.length} 筆支出記錄</p>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <p className="text-sm text-muted-foreground">
+          共 {expenses.length} 筆支出記錄
+          {selected.size > 0 && <span className="ml-2 text-primary font-medium">（已選 {selected.size} 筆）</span>}
+        </p>
         <button
           onClick={onAdd}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors"
@@ -1168,6 +1238,37 @@ function ExpensesTab({
           新增支出
         </button>
       </div>
+
+      {selected.size > 0 && (
+        <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-center gap-3 flex-wrap">
+          <Tag className="w-4 h-4 text-indigo-600 flex-shrink-0" />
+          <span className="text-sm text-indigo-900 font-medium">將 {selected.size} 筆支出歸屬為：</span>
+          <select
+            value={batchProject}
+            onChange={(ev) => setBatchProject(ev.target.value)}
+            className="px-3 py-1.5 border border-indigo-300 rounded-lg text-sm bg-white min-w-[180px]"
+          >
+            <option value="">未分類（清空）</option>
+            {projects.map((p) => (
+              <option key={p.code} value={p.code}>{p.label}</option>
+            ))}
+          </select>
+          <button
+            onClick={applyBatch}
+            disabled={applying}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {applying ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckSquare className="w-4 h-4" />}
+            套用到 {selected.size} 筆
+          </button>
+          <button
+            onClick={() => setSelected(new Set())}
+            className="px-3 py-1.5 rounded-lg border border-indigo-300 text-indigo-700 text-sm hover:bg-white"
+          >
+            取消選取
+          </button>
+        </div>
+      )}
 
       {expenses.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground">
@@ -1180,6 +1281,17 @@ function ExpensesTab({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border/50 bg-muted/30">
+                  <th className="px-3 py-3 w-10">
+                    <button onClick={toggleAll} className="p-0.5 rounded hover:bg-muted" title={allSelected ? "全部取消" : "全選"}>
+                      {allSelected ? (
+                        <CheckSquare className="w-4 h-4 text-primary" />
+                      ) : someSelected ? (
+                        <CheckSquare className="w-4 h-4 text-primary/50" />
+                      ) : (
+                        <Square className="w-4 h-4 text-muted-foreground" />
+                      )}
+                    </button>
+                  </th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">日期</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">類別</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">歸屬課程</th>
@@ -1190,8 +1302,15 @@ function ExpensesTab({
                 </tr>
               </thead>
               <tbody>
-                {expenses.map((e) => (
-                  <tr key={e.id} className="border-b border-border/30 hover:bg-muted/20 transition-colors">
+                {expenses.map((e) => {
+                  const isSel = selected.has(e.id);
+                  return (
+                  <tr key={e.id} className={`border-b border-border/30 hover:bg-muted/20 transition-colors ${isSel ? "bg-indigo-50/50" : ""}`}>
+                    <td className="px-3 py-3">
+                      <button onClick={() => toggle(e.id)} className="p-0.5 rounded hover:bg-muted">
+                        {isSel ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4 text-muted-foreground" />}
+                      </button>
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap">{formatDate(e.date)}</td>
                     <td className="px-4 py-3">
                       <span className="px-2 py-1 rounded-lg bg-red-100 text-red-700 text-xs font-medium">
@@ -1217,7 +1336,8 @@ function ExpensesTab({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
