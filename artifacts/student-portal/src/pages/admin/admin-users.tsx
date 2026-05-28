@@ -1639,7 +1639,6 @@ export default function AdminUsers() {
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">角色</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground" title="僅適用於 AI 創業家課程的身份別">AI 創業家方案</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">課程權限</th>
-                  <th className="text-left px-4 py-3 font-medium text-muted-foreground" title="學員的生命週期階段，可手動調整">階段</th>
                   <th className="text-center px-4 py-3 font-medium text-muted-foreground">狀態</th>
                   <th className="text-left px-4 py-3 font-medium text-muted-foreground">地區</th>
                   <th className="text-right px-4 py-3 font-medium text-muted-foreground">積分</th>
@@ -1742,25 +1741,6 @@ export default function AdminUsers() {
                         pendingKey={courseTogglePending}
                         onToggle={(slug, enrolled) => toggleCourseAccess(u.id, slug, enrolled)}
                       />
-                    </td>
-                    <td className="px-4 py-3">
-                      {u.role === "admin" ? (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      ) : (
-                        <div className="inline-flex items-center gap-1.5">
-                          <select
-                            value={u.lifecycleStage ?? "prospect"}
-                            disabled={lifecycleSavingId === u.id}
-                            onChange={(e) => updateLifecycle(u.id, e.target.value as LifecycleStage)}
-                            className={`text-xs font-medium border rounded-full px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30 ${LIFECYCLE_COLORS[(u.lifecycleStage ?? "prospect") as LifecycleStage]}`}
-                          >
-                            {LIFECYCLE_STAGES.map((s) => (
-                              <option key={s} value={s}>{LIFECYCLE_LABELS[s]}</option>
-                            ))}
-                          </select>
-                          {lifecycleSavingId === u.id && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
-                        </div>
-                      )}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {u.role === "admin" ? (
@@ -2012,18 +1992,6 @@ export default function AdminUsers() {
                         onToggle={(slug, enrolled) => toggleCourseAccess(u.id, slug, enrolled)}
                       />
                     </div>
-                  )}
-                  {u.role !== "admin" && (
-                    <select
-                      value={u.lifecycleStage ?? "prospect"}
-                      disabled={lifecycleSavingId === u.id}
-                      onChange={(e) => updateLifecycle(u.id, e.target.value as LifecycleStage)}
-                      className={`text-xs font-medium border rounded-full px-2 py-1 cursor-pointer focus:outline-none ${LIFECYCLE_COLORS[(u.lifecycleStage ?? "prospect") as LifecycleStage]}`}
-                    >
-                      {LIFECYCLE_STAGES.map((s) => (
-                        <option key={s} value={s}>{LIFECYCLE_LABELS[s]}</option>
-                      ))}
-                    </select>
                   )}
                 </div>
                 <div className="flex gap-2 mt-2">
