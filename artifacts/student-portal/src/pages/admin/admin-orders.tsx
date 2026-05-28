@@ -182,6 +182,290 @@ const channelLabels: Record<string, string> = {
   bank_transfer: "銀行轉帳",
 };
 
+function toDateTimeLocalValue(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function ManualOrderModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const [users, setUsers] = React.useState<Array<{ id: number; name: string; email: string }>>([]);
+  const [userSearch, setUserSearch] = React.useState("");
+  const [selectedUserId, setSelectedUserId] = React.useState<number | null>(null);
+  const [planOptions, setPlanOptions] = React.useState<Array<{ code: string; title: string; campaignTitle: string | null }>>([]);
+  const [planCode, setPlanCode] = React.useState("");
+  const [productName, setProductName] = React.useState("");
+  const [amount, setAmount] = React.useState(0);
+  const [paymentChannel, setPaymentChannel] = React.useState("bank_transfer");
+  const [invoiceRequired, setInvoiceRequired] = React.useState(false);
+  const [purchaseDate, setPurchaseDate] = React.useState<string>(() => toDateTimeLocalValue(new Date().toISOString()));
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let alive = true;
+    fetch(`/api/admin/users`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (!alive || !Array.isArray(data)) return;
+        setUsers(
+          data
+            .filter((u: any) => u.role === "student")
+            .map((u: any) => ({ id: u.id, name: u.name || "", email: u.email || "" })),
+        );
+      })
+      .catch(() => {});
+    fetch(`/api/admin/products/plans-list`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => { if (alive && Array.isArray(data)) setPlanOptions(data); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const filteredUsers = React.useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return users.slice(0, 50);
+    return users
+      .filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+      .slice(0, 50);
+  }, [users, userSearch]);
+
+  const selectedUser = users.find((u) => u.id === selectedUserId) || null;
+
+  const settlement = React.useMemo(() => {
+    const amt = amount;
+    if (amt <= 0) return null;
+    let fee = 0;
+    switch (paymentChannel) {
+      case "stripe": fee = Math.round(amt * 0.06 * 100) / 100; break;
+      case "airwallex":
+      case "lwallet": fee = Math.round((10 + amt * 0.036) * 100) / 100; break;
+      case "pay4u": fee = Math.round(amt * 0.025 * 100) / 100; break;
+      case "zhongzu": fee = Math.round(amt * 0.026 * 100) / 100; break;
+      case "credit_installment": fee = Math.round((amt * 0.025 + 1) * 100) / 100; break;
+      default: fee = 0;
+    }
+    const tax = invoiceRequired ? Math.round(amt * 0.05 * 100) / 100 : 0;
+    const net = Math.round((amt - fee - tax) * 100) / 100;
+    return { fee, tax, net };
+  }, [amount, paymentChannel, invoiceRequired]);
+
+  async function handleSubmit() {
+    setError(null);
+    if (!selectedUserId) { setError("請先選擇學員"); return; }
+    if (amount <= 0) { setError("請輸入金額"); return; }
+    setSaving(true);
+    try {
+      const body: Record<string, any> = {
+        userId: selectedUserId,
+        amount,
+        paymentChannel: paymentChannel || null,
+        invoiceRequired,
+      };
+      if (planCode) body.planCode = planCode;
+      if (productName.trim()) body.productName = productName.trim();
+      if (purchaseDate) body.purchaseDate = new Date(purchaseDate).toISOString();
+      const res = await fetch(`/api/admin/purchases/manual`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.message || "建立失敗");
+        setSaving(false);
+        return;
+      }
+      onCreated();
+      onClose();
+    } catch (err) {
+      console.error(err);
+      setError("網路錯誤");
+    }
+    setSaving(false);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+        <h3 className="text-lg font-bold text-foreground">新增手動訂單</h3>
+        <p className="text-xs text-muted-foreground">
+          為已存在的學員建立一筆訂單（用於現金、銀行轉帳等線下收款）。系統會寫入訂單並依方案代碼自動開通對應課程。
+        </p>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">學員</label>
+          {selectedUser ? (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-primary bg-primary/5 text-sm">
+              <div>
+                <div className="font-medium text-foreground">{selectedUser.name || "（無姓名）"}</div>
+                <div className="text-xs text-muted-foreground">{selectedUser.email}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setSelectedUserId(null); setUserSearch(""); }}
+                className="text-xs text-primary hover:underline"
+              >
+                重選
+              </button>
+            </div>
+          ) : (
+            <>
+              <input
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="輸入姓名或 email 搜尋..."
+                className="w-full px-3 py-2 rounded-xl border border-border text-sm mb-2"
+              />
+              <div className="max-h-48 overflow-y-auto border border-border rounded-xl divide-y divide-border">
+                {filteredUsers.length === 0 ? (
+                  <div className="px-3 py-2 text-xs text-muted-foreground">找不到符合的學員</div>
+                ) : filteredUsers.map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => setSelectedUserId(u.id)}
+                    className="w-full text-left px-3 py-2 hover:bg-muted/50 text-sm"
+                  >
+                    <div className="font-medium text-foreground">{u.name || "（無姓名）"}</div>
+                    <div className="text-xs text-muted-foreground">{u.email}</div>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">
+            課程方案 <span className="text-xs text-muted-foreground">（決定要開通哪些課程）</span>
+          </label>
+          <select
+            value={planCode}
+            onChange={(e) => setPlanCode(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          >
+            <option value="">未指定（不自動開通）</option>
+            {planOptions.map((p) => (
+              <option key={p.code} value={p.code}>
+                {p.campaignTitle ? `${p.campaignTitle} · ` : ""}{p.title} ({p.code})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">
+            商品名稱 <span className="text-xs text-muted-foreground">（留空則用方案名稱）</span>
+          </label>
+          <input
+            value={productName}
+            onChange={(e) => setProductName(e.target.value)}
+            placeholder="例：AI創業家｜用AI打造你的第一個賺錢系統"
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1.5">金額（NT$）</label>
+            <input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(Number(e.target.value))}
+              min={0}
+              step={1}
+              className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1.5">收款日期</label>
+            <input
+              type="datetime-local"
+              value={purchaseDate}
+              onChange={(e) => setPurchaseDate(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1.5">付款通路</label>
+          <select
+            value={paymentChannel}
+            onChange={(e) => setPaymentChannel(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          >
+            {channelOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
+
+        <label className="flex items-center gap-2.5 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={invoiceRequired}
+            onChange={(e) => setInvoiceRequired(e.target.checked)}
+            className="w-4 h-4 rounded border-border text-primary focus:ring-primary/20"
+          />
+          <span className="text-sm text-foreground">需要開發票（扣 5% 營業稅）</span>
+        </label>
+
+        {settlement && (
+          <div className="bg-gray-50 rounded-xl p-3 space-y-1.5 text-sm border border-border">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">通路手續費</span>
+              <span className="text-red-600">-NT$ {settlement.fee.toLocaleString()}</span>
+            </div>
+            {invoiceRequired && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">營業稅 5%</span>
+                <span className="text-red-600">-NT$ {settlement.tax.toLocaleString()}</span>
+              </div>
+            )}
+            <div className="border-t border-border pt-1.5 flex justify-between font-bold">
+              <span>淨收入</span>
+              <span className="text-green-700">NT$ {settlement.net.toLocaleString()}</span>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="text-sm px-4 py-2.5 rounded-xl bg-red-50 text-red-600">{error}</div>
+        )}
+
+        <div className="flex gap-3 pt-2">
+          <button
+            onClick={onClose}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+          >
+            取消
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={saving || !selectedUserId || amount <= 0}
+            className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+            建立訂單
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EditOrderModal({
   order,
   onClose,
@@ -197,6 +481,8 @@ function EditOrderModal({
   const [amount, setAmount] = React.useState(order.amount);
   const [paymentChannel, setPaymentChannel] = React.useState(order.paymentChannel || "");
   const [invoiceRequired, setInvoiceRequired] = React.useState(order.invoiceRequired || false);
+  const [purchaseDate, setPurchaseDate] = React.useState<string>(() => toDateTimeLocalValue(order.createdAt));
+  const initialPurchaseDate = React.useRef<string>(toDateTimeLocalValue(order.createdAt));
   const [courseTier, setCourseTier] = React.useState<string>(order.userCourseTier || "none");
   const initialTier = React.useRef<string>(order.userCourseTier || "none");
   const [planCode, setPlanCode] = React.useState<string>(order.planCode || "");
@@ -274,6 +560,9 @@ function EditOrderModal({
       }
       if (isPurchase && productName.trim() && productName.trim() !== (order.productName || "")) {
         body.productName = productName.trim();
+      }
+      if (isPurchase && purchaseDate && purchaseDate !== initialPurchaseDate.current) {
+        body.purchaseDate = new Date(purchaseDate).toISOString();
       }
       const res = await fetch(endpoint, {
         method: "PUT",
@@ -395,6 +684,21 @@ function EditOrderModal({
               </div>
             )}
           </>
+        )}
+
+        {isPurchase && (
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1.5">
+              收款日期
+              <span className="ml-2 text-xs font-normal text-muted-foreground">（影響營收歸屬期間）</span>
+            </label>
+            <input
+              type="datetime-local"
+              value={purchaseDate}
+              onChange={(e) => setPurchaseDate(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+            />
+          </div>
         )}
 
         {!isPurchase && (
@@ -941,6 +1245,7 @@ export default function AdminOrders() {
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [voidingId, setVoidingId] = React.useState<number | null>(null);
   const [batchOpen, setBatchOpen] = React.useState(false);
+  const [manualOrderOpen, setManualOrderOpen] = React.useState(false);
   const [visibleColumns, setVisibleColumns] = React.useState<Set<ColumnKey>>(loadVisibleColumns);
   const [regionStats, setRegionStats] = React.useState<RegionStats | null>(null);
   const [regionOpen, setRegionOpen] = React.useState(false);
@@ -1222,6 +1527,13 @@ export default function AdminOrders() {
             <Coins className="w-4 h-4 text-blue-600" />
             <span className="font-bold text-blue-600 text-sm">{topupCount} 筆充值</span>
           </div>
+          <button
+            onClick={() => setManualOrderOpen(true)}
+            className="px-3 py-2 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            新增手動訂單
+          </button>
         </div>
       </div>
 
@@ -1886,6 +2198,15 @@ export default function AdminOrders() {
           onDone={() => {
             fetchOrders();
             setSelectedIds(new Set());
+          }}
+        />
+      )}
+
+      {manualOrderOpen && (
+        <ManualOrderModal
+          onClose={() => setManualOrderOpen(false)}
+          onCreated={() => {
+            fetchOrders();
           }}
         />
       )}

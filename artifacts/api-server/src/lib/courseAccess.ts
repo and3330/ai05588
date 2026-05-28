@@ -9,7 +9,7 @@ import {
   type CourseGrantSource,
 } from "@workspace/db/schema";
 import { eq, inArray, and } from "drizzle-orm";
-import { recordUserEvent } from "./userEvents";
+import { recordUserEvent, type DbExecutor } from "./userEvents";
 
 export type CourseTier = "starter" | "full";
 
@@ -92,9 +92,13 @@ function resolveSource(
  *   the enrollment was new — gives forensic history for "re-grant" attempts.
  * - Also writes a `course_granted` user_event for the legacy timeline.
  */
-export async function grantCourse(input: GrantCourseInput): Promise<{ inserted: boolean }> {
+export async function grantCourse(
+  input: GrantCourseInput,
+  executor?: DbExecutor,
+): Promise<{ inserted: boolean }> {
   const { userId, courseSlug, source, actorId, tier = "full" } = input;
-  const [c] = await db
+  const reader = executor ?? db;
+  const [c] = await reader
     .select({ id: coursesTable.id, slug: coursesTable.slug, title: coursesTable.title })
     .from(coursesTable)
     .where(eq(coursesTable.slug, courseSlug))
@@ -112,47 +116,51 @@ export async function grantCourse(input: GrantCourseInput): Promise<{ inserted: 
   );
 
   // Enrollment + audit event must be atomic — either both land or neither
-  // does. Throws are rolled back by drizzle's transaction wrapper. We only
-  // catch outside the tx so a failure to record audit also reverts the
-  // enrollment, preserving the "every grant has an event" invariant.
-  let inserted = false;
-  try {
-    inserted = await db.transaction(async (tx) => {
-      const ret = await tx
-        .insert(courseEnrollmentsTable)
-        .values({
-          userId,
-          courseId: c.id,
-          tier,
-          source,
-          grantSource,
-          grantReason,
-          grantedByActorId: actorId ?? null,
-        })
-        .onConflictDoNothing({
-          target: [courseEnrollmentsTable.userId, courseEnrollmentsTable.courseId],
-        })
-        .returning({ id: courseEnrollmentsTable.id });
-      const didInsert = ret.length > 0;
-
-      await tx.insert(courseEnrollmentEventsTable).values({
+  // does. When the caller passes an `executor` (an outer transaction handle)
+  // we run inline so the outer tx controls atomicity; otherwise we open our
+  // own inner transaction.
+  const doWork = async (tx: DbExecutor): Promise<boolean> => {
+    const ret = await tx
+      .insert(courseEnrollmentsTable)
+      .values({
         userId,
         courseId: c.id,
-        courseSlug: c.slug,
-        eventType: "grant",
+        tier,
+        source,
         grantSource,
         grantReason,
-        tier,
-        actorUserId: actorId ?? null,
-        payload: {
-          courseTitle: c.title,
-          rawSource: source,
-          newEnrollment: didInsert,
-        },
-      });
+        grantedByActorId: actorId ?? null,
+      })
+      .onConflictDoNothing({
+        target: [courseEnrollmentsTable.userId, courseEnrollmentsTable.courseId],
+      })
+      .returning({ id: courseEnrollmentsTable.id });
+    const didInsert = ret.length > 0;
 
-      return didInsert;
+    await tx.insert(courseEnrollmentEventsTable).values({
+      userId,
+      courseId: c.id,
+      courseSlug: c.slug,
+      eventType: "grant",
+      grantSource,
+      grantReason,
+      tier,
+      actorUserId: actorId ?? null,
+      payload: {
+        courseTitle: c.title,
+        rawSource: source,
+        newEnrollment: didInsert,
+      },
     });
+
+    return didInsert;
+  };
+
+  let inserted = false;
+  try {
+    inserted = executor
+      ? await doWork(executor)
+      : await db.transaction(async (tx) => doWork(tx));
   } catch (err) {
     console.error(`[courseAccess] grantCourse tx failed user=${userId} slug=${courseSlug}`, err);
     throw err;
@@ -162,19 +170,22 @@ export async function grantCourse(input: GrantCourseInput): Promise<{ inserted: 
     console.log(
       `[courseAccess] enrolled user=${userId} course=${c.slug} grantSource=${grantSource} reason=${grantReason}`,
     );
-    await recordUserEvent({
-      userId,
-      eventType: "course_granted",
-      payload: {
-        courseSlug: c.slug,
-        courseTitle: c.title,
-        tier,
-        source,
-        grantSource,
-        grantReason,
+    await recordUserEvent(
+      {
+        userId,
+        eventType: "course_granted",
+        payload: {
+          courseSlug: c.slug,
+          courseTitle: c.title,
+          tier,
+          source,
+          grantSource,
+          grantReason,
+        },
+        actorUserId: actorId ?? null,
       },
-      actorUserId: actorId ?? null,
-    });
+      executor,
+    );
   }
 
   return { inserted };
@@ -298,9 +309,11 @@ export async function grantCoursesByPlanCode(
   planCode: string | null | undefined,
   source: string,
   actorUserId?: number | null,
+  executor?: DbExecutor,
 ): Promise<void> {
   if (!planCode) return;
-  const [plan] = await db
+  const reader = executor ?? db;
+  const [plan] = await reader
     .select({ grantsCourseCodes: productPlansTable.grantsCourseCodes })
     .from(productPlansTable)
     .where(eq(productPlansTable.code, planCode))
@@ -317,14 +330,17 @@ export async function grantCoursesByPlanCode(
   // Carry plan code in the reason so it's queryable later.
   const reason = `${source}|plan=${planCode}`;
   for (const slug of slugs) {
-    await grantCourse({
-      userId,
-      courseSlug: slug,
-      source,
-      reason,
-      tier: "full",
-      actorId: actorUserId ?? null,
-    });
+    await grantCourse(
+      {
+        userId,
+        courseSlug: slug,
+        source,
+        reason,
+        tier: "full",
+        actorId: actorUserId ?? null,
+      },
+      executor,
+    );
   }
 }
 

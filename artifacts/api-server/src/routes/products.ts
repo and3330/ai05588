@@ -25,6 +25,20 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+async function requireAdminOrSubAdmin(req: Request, res: Response, next: NextFunction) {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  const [u] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!u || (u.role !== "admin" && u.role !== "sub_admin")) {
+    res.status(403).json({ message: "沒有管理員權限" });
+    return;
+  }
+  next();
+}
+
 async function countPaidByPlanCodes(planCodes: string[]): Promise<Record<string, number>> {
   const result: Record<string, number> = {};
   for (const c of planCodes) result[c] = 0;
@@ -146,7 +160,7 @@ router.get("/admin/products", requireAdmin, async (_req, res) => {
 });
 
 // Lightweight list used by other admin pages (orders / users) for the plan code picker.
-router.get("/admin/products/plans-list", requireAdmin, async (_req, res) => {
+router.get("/admin/products/plans-list", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const rows = await db
       .select({

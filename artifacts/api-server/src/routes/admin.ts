@@ -922,7 +922,7 @@ router.put("/admin/purchases/batch", requireAdminOrSubAdmin, async (req, res) =>
 router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { status, paymentChannel, invoiceRequired, amount, planCode, productName } = req.body;
+    const { status, paymentChannel, invoiceRequired, amount, planCode, productName, purchaseDate } = req.body;
 
     const validStatuses = ["pending", "completed", "failed", "refunded"];
     if (status && !validStatuses.includes(status)) {
@@ -962,6 +962,13 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
       const trimmed = productName.trim();
       if (trimmed.length > 0) {
         updateFields.productName = trimmed;
+      }
+    }
+
+    if (purchaseDate !== undefined && typeof purchaseDate === "string" && purchaseDate.trim()) {
+      const d = new Date(purchaseDate);
+      if (!Number.isNaN(d.getTime())) {
+        updateFields.createdAt = d;
       }
     }
 
@@ -1156,6 +1163,186 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
   } catch (err) {
     console.error("Admin update purchase error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+// ---- Create a manual purchase (for existing user) ----
+// Used by 訂單管理「新增手動訂單」flow when admin grants a course in exchange for
+// off-platform payment (cash, bank transfer collected outside the gateway, etc).
+// Writes a purchases row so revenue tracking (按課程損益) is accurate, then
+// grants the matching courses via plan_code.
+router.post("/admin/purchases/manual", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const {
+      userId,
+      planCode,
+      productName,
+      amount,
+      paymentChannel,
+      invoiceRequired,
+      currency,
+      purchaseDate,
+    } = req.body as {
+      userId?: number;
+      planCode?: string;
+      productName?: string;
+      amount?: number;
+      paymentChannel?: string | null;
+      invoiceRequired?: boolean;
+      currency?: string;
+      purchaseDate?: string;
+    };
+
+    const uid = typeof userId === "number" ? userId : parseInt(String(userId ?? ""), 10);
+    if (!Number.isFinite(uid) || uid <= 0) {
+      res.status(400).json({ message: "請選擇學員" });
+      return;
+    }
+
+    const amt = typeof amount === "number" ? amount : Number(amount);
+    if (!Number.isFinite(amt) || amt < 0) {
+      res.status(400).json({ message: "金額不正確" });
+      return;
+    }
+
+    if (paymentChannel && !VALID_PAYMENT_CHANNELS.includes(paymentChannel)) {
+      res.status(400).json({ message: "無效的付款通路" });
+      return;
+    }
+
+    const [user] = await db
+      .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, role: usersTable.role, lineUserId: usersTable.lineUserId })
+      .from(usersTable)
+      .where(eq(usersTable.id, uid))
+      .limit(1);
+    if (!user) {
+      res.status(404).json({ message: "找不到該學員" });
+      return;
+    }
+
+    const callerRole = await getCallerRole(req);
+    if (callerRole) {
+      const guardMsg = subAdminTargetGuard(user.role, callerRole);
+      if (guardMsg) {
+        res.status(403).json({ message: guardMsg });
+        return;
+      }
+    }
+
+    let resolvedPlanCode: string | null = null;
+    let resolvedProductName = (productName ?? "").trim() || "手動建立訂單";
+    if (planCode && planCode.trim()) {
+      const code = planCode.trim();
+      const [plan] = await db
+        .select({ code: productPlansTable.code, title: productPlansTable.title })
+        .from(productPlansTable)
+        .where(eq(productPlansTable.code, code))
+        .limit(1);
+      if (!plan) {
+        res.status(400).json({ message: "找不到指定的課程方案" });
+        return;
+      }
+      resolvedPlanCode = plan.code;
+      if (!productName || !productName.trim()) {
+        resolvedProductName = plan.title;
+      }
+    }
+
+    const cur = (currency || "twd").toLowerCase();
+    const realAmount = Math.round(amt * 100);
+    const settlement = calculateSettlement(realAmount, paymentChannel || undefined, !!invoiceRequired);
+
+    let createdAtDate: Date | undefined;
+    if (purchaseDate) {
+      const d = new Date(purchaseDate);
+      if (!Number.isNaN(d.getTime())) createdAtDate = d;
+    }
+
+    const actorId = req.session.userId ?? null;
+
+    // Atomic: insert purchase + event + grant courses. Any failure rolls back
+    // the purchase row so we don't leave revenue counted without a real grant.
+    // grantCoursesByPlanCode is idempotent (onConflictDoNothing); any rows it
+    // wrote outside the tx before a later failure are safe to re-apply on retry.
+    let inserted: typeof purchasesTable.$inferSelect;
+    try {
+      inserted = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(purchasesTable)
+          .values({
+            userId: uid,
+            productName: resolvedProductName,
+            amount: realAmount,
+            currency: cur,
+            status: "completed",
+            paymentGateway: "manual",
+            paymentChannel: paymentChannel || null,
+            channelFeeRate: settlement.feeRate || null,
+            channelFeeAmount: settlement.feeAmount,
+            invoiceRequired: !!invoiceRequired,
+            taxAmount: settlement.taxAmount,
+            netAmount: settlement.netAmount,
+            planCode: resolvedPlanCode,
+            ...(createdAtDate ? { createdAt: createdAtDate, updatedAt: createdAtDate } : {}),
+          })
+          .returning();
+
+        await recordUserEvent(
+          {
+            userId: uid,
+            eventType: "purchase_completed",
+            payload: {
+              purchaseId: row.id,
+              amount: realAmount,
+              currency: cur,
+              productName: resolvedProductName,
+              planCode: resolvedPlanCode,
+              paymentChannel: paymentChannel || null,
+              source: "admin_manual_order",
+            },
+            actorUserId: actorId,
+          },
+          tx,
+        );
+
+        if (resolvedPlanCode) {
+          const { grantCoursesByPlanCode } = await import("../lib/courseAccess");
+          await grantCoursesByPlanCode(
+            uid,
+            resolvedPlanCode,
+            `admin_manual_order:purchase:${row.id}`,
+            actorId,
+            tx,
+          );
+        }
+
+        return row;
+      });
+    } catch (err) {
+      console.error("Manual purchase transaction failed:", err);
+      res.status(500).json({ message: "建立手動訂單失敗（已自動回滾）" });
+      return;
+    }
+
+    const displayAmount = amt;
+    notifyAdminManualPurchase({
+      customerName: user.name,
+      customerEmail: user.email,
+      amount: displayAmount,
+      paymentChannel: paymentChannel || "手動開通",
+    }).catch((err) => console.error("Slack admin manual purchase notification error:", err));
+
+    lineNotifyAdminManualPurchase({
+      customerName: user.name,
+      customerEmail: user.email,
+      amount: displayAmount,
+      paymentChannel: paymentChannel || "手動開通",
+    }).catch((err) => console.error("LINE admin manual purchase notification error:", err));
+
+    res.json({ success: true, purchase: inserted });
+  } catch (err) {
+    console.error("Admin create manual purchase error:", err);
+    res.status(500).json({ message: "建立手動訂單失敗" });
   }
 });
 
@@ -1801,7 +1988,7 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
 
 const PURCHASE_BONUS_CREDITS = 500;
 
-const VALID_PAYMENT_CHANNELS = ["stripe", "airwallex", "lwallet", "zhongzu", "credit_installment", "wechat", "alipay", "bank_transfer"];
+const VALID_PAYMENT_CHANNELS = ["stripe", "airwallex", "lwallet", "pay4u", "zhongzu", "credit_installment", "wechat", "alipay", "bank_transfer"];
 
 function calculateSettlement(amount: number, channel: string | undefined, invoiceRequired: boolean) {
   let feeRate = "";
@@ -1819,6 +2006,10 @@ function calculateSettlement(amount: number, channel: string | undefined, invoic
     case "lwallet":
       feeRate = "10NTD+3.6%";
       feeAmount = Math.round(10 * 100 + amt * 0.036);
+      break;
+    case "pay4u":
+      feeRate = "2.5%";
+      feeAmount = Math.round(amt * 0.025);
       break;
     case "zhongzu":
       feeRate = "2.6%";
