@@ -1304,6 +1304,8 @@ components:
           nullable: true
         requireAssignment:
           type: boolean
+        isPublic:
+          type: boolean
         aiToolId:
           type: string
           nullable: true
@@ -1347,6 +1349,8 @@ components:
           type: string
           nullable: true
         requireAssignment:
+          type: boolean
+        isPublic:
           type: boolean
         aiToolId:
           type: string
@@ -1440,6 +1444,8 @@ components:
           type: string
           nullable: true
         requireAssignment:
+          type: boolean
+        isPublic:
           type: boolean
         aiToolId:
           type: string

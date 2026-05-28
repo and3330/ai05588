@@ -20,6 +20,7 @@ export interface AdminLessonDetail {
   googleSlidesUrl?: string | null;
   gammaUrl?: string | null;
   requireAssignment: boolean;
+  isPublic?: boolean;
   aiToolId?: string | null;
   releaseDate?: string | null;
   createdAt: string;

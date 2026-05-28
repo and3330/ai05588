@@ -25,6 +25,7 @@ export default function AdminLessonNew() {
     duration: "",
     unlocked: false,
     requireAssignment: false,
+    isPublic: false,
     aiToolId: "",
     releaseDate: "",
     vimeoUrl: "",
@@ -81,6 +82,7 @@ export default function AdminLessonNew() {
         duration: form.duration,
         unlocked: form.unlocked,
         requireAssignment: form.requireAssignment,
+        isPublic: form.isPublic,
         aiToolId: form.aiToolId || null,
         releaseDate: form.releaseDate ? new Date(form.releaseDate).toISOString() : null,
         vimeoUrl: form.vimeoUrl || null,
@@ -221,6 +223,23 @@ export default function AdminLessonNew() {
               </div>
               <span className="text-sm font-medium text-foreground">
                 {form.requireAssignment ? "需繳交作業" : "無需作業"}
+              </span>
+            </label>
+          </div>
+          <div className="flex items-end">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <div className="relative">
+                <input
+                  type="checkbox"
+                  checked={form.isPublic}
+                  onChange={(e) => setForm({ ...form, isPublic: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-muted rounded-full peer-checked:bg-emerald-500 transition-colors" />
+                <div className="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-5" />
+              </div>
+              <span className="text-sm font-medium text-foreground">
+                {form.isPublic ? "公開試看（免購買）" : "需購買才能觀看"}
               </span>
             </label>
           </div>

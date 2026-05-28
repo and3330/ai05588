@@ -485,7 +485,10 @@ router.post("/airwallex/cross-course-upsell", async (req, res) => {
 
     const baseUrl = getBaseUrl();
     const studentPortalBase = `${baseUrl}/student-portal`;
-    const upsellAmountUsd = 99;
+    const upsellAmountUsd =
+      typeof course.upsellPriceUsd === "number" && course.upsellPriceUsd > 0
+        ? course.upsellPriceUsd
+        : 99;
     const requestId = crypto.randomUUID();
 
     const paymentIntent = (await airwallexRequest("POST", "/api/v1/pa/payment_intents/create", {

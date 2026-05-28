@@ -105,6 +105,7 @@ router.get("/lessons", async (req, res) => {
         unlocked: lessonsTable.unlocked,
         requireAssignment: lessonsTable.requireAssignment,
         tierRequired: lessonsTable.tierRequired,
+        isPublic: lessonsTable.isPublic,
         aiToolId: lessonsTable.aiToolId,
         releaseDate: lessonsTable.releaseDate,
         vimeoUrl: lessonsTable.vimeoUrl,
@@ -124,17 +125,15 @@ router.get("/lessons", async (req, res) => {
     const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
     const now = new Date();
 
-    // If filtering by course and user isn't enrolled, return empty (frontend
-    // shows "尚未購買此課程" via the /courses endpoint instead).
-    if (courseSlugForAccess && !enrolledSlugs.has(courseSlugForAccess)) {
-      res.json([]);
-      return;
-    }
+    // If filtering by course and user isn't enrolled, only show public-preview
+    // lessons (free試看). Other lessons stay hidden behind the enrollment gate.
+    const enrolledForCourse = !courseSlugForAccess || enrolledSlugs.has(courseSlugForAccess);
+    const visibleLessons = enrolledForCourse ? lessons : lessons.filter((l) => l.isPublic);
 
-    const enriched = lessons.map((lesson) => {
+    const enriched = visibleLessons.map((lesson) => {
       const completed = completedSet.has(lesson.id);
       const submitted = submittedSet.has(lesson.id);
-      const tierLocked = !lessonAccessibleForTier(
+      const tierLocked = !lesson.isPublic && !lessonAccessibleForTier(
         lesson.tierRequired as "starter" | "full",
         userTier,
       );
@@ -143,11 +142,15 @@ router.get("/lessons", async (req, res) => {
         tierLocked ? { ...l, vimeoUrl: null, googleSlidesUrl: null, gammaUrl: null } : l;
 
       const released = !lesson.releaseDate || lesson.releaseDate <= now;
-      if (!released) {
+      if (!released && !lesson.isPublic) {
         return { ...stripContent(lesson), completed, submitted, unlocked: false, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
       }
 
-      const userUnlocked = !tierLocked && isLessonUnlocked(lesson, lessons, completedSet, submittedSet);
+      // Public-preview lessons are always unlocked regardless of enrollment,
+      // release date, or prior-lesson completion.
+      const userUnlocked = lesson.isPublic
+        ? true
+        : !tierLocked && isLessonUnlocked(lesson, lessons, completedSet, submittedSet);
       return { ...stripContent(lesson), completed, submitted, unlocked: userUnlocked, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
     });
 
@@ -173,6 +176,7 @@ router.get("/lessons/:slug", async (req, res) => {
         lessonNumber: lessonsTable.lessonNumber,
         requireAssignment: lessonsTable.requireAssignment,
         tierRequired: lessonsTable.tierRequired,
+        isPublic: lessonsTable.isPublic,
         releaseDate: lessonsTable.releaseDate,
       })
       .from(lessonsTable)
@@ -199,8 +203,9 @@ router.get("/lessons/:slug", async (req, res) => {
           .orderBy(asc(lessonsTable.lessonNumber))
       : [target];
 
-    // Course enrollment gate.
-    if (target.courseId) {
+    // Course enrollment gate. Public-preview lessons bypass this so any
+    // logged-in user can watch the free試看 lesson.
+    if (target.courseId && !target.isPublic) {
       const [course] = await db
         .select({ slug: coursesTable.slug })
         .from(coursesTable)
@@ -218,7 +223,7 @@ router.get("/lessons/:slug", async (req, res) => {
     }
 
     const userTier = await getUserCourseTier(req.session.userId);
-    if (!lessonAccessibleForTier(target.tierRequired as "starter" | "full", userTier)) {
+    if (!target.isPublic && !lessonAccessibleForTier(target.tierRequired as "starter" | "full", userTier)) {
       res.status(403).json({
         message: "此課程需升級至完整版才能觀看 / Upgrade to Full to access this lesson",
         code: "TIER_LOCKED",
@@ -230,14 +235,15 @@ router.get("/lessons/:slug", async (req, res) => {
     const now = new Date();
     const released = !target.releaseDate || target.releaseDate <= now;
 
-    if (!released) {
+    if (!released && !target.isPublic) {
       const dateStr = target.releaseDate!.toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "long", day: "numeric" });
       res.status(403).json({ message: `此課程將於 ${dateStr} 開放` });
       return;
     }
 
     const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
-    const userUnlocked = isLessonUnlocked(target, siblings, completedSet, submittedSet);
+    // Public-preview lessons skip the prior-lesson completion gate.
+    const userUnlocked = target.isPublic || isLessonUnlocked(target, siblings, completedSet, submittedSet);
 
     if (!userUnlocked) {
       const prevLesson = siblings.find((l) => l.lessonNumber === target.lessonNumber - 1);

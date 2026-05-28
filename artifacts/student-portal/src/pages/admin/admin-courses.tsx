@@ -14,6 +14,7 @@ interface Course {
   comingSoonMessage: string | null;
   sortOrder: number;
   isActive: boolean;
+  upsellPriceUsd: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -151,6 +152,8 @@ function CourseModal({
     comingSoonMessage: course?.comingSoonMessage || "",
     sortOrder: course?.sortOrder ?? 0,
     isActive: course?.isActive ?? true,
+    upsellPriceUsd:
+      typeof course?.upsellPriceUsd === "number" ? String(course!.upsellPriceUsd) : "",
   });
   const [saving, setSaving] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
@@ -169,6 +172,8 @@ function CourseModal({
         landingUrl: form.landingUrl.trim() || null,
         comingSoonMessage: form.comingSoonMessage.trim() || null,
         sortOrder: Number(form.sortOrder),
+        upsellPriceUsd:
+          form.upsellPriceUsd.trim() === "" ? null : Number(form.upsellPriceUsd),
       };
       const url = isNew ? "/api/admin/courses" : `/api/admin/courses/${course!.id}`;
       const res = await fetch(url, {
@@ -302,6 +307,21 @@ function CourseModal({
             />
           </Row>
         )}
+
+        <Row label="學員加購價 (USD)">
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={form.upsellPriceUsd}
+            onChange={(e) => setForm({ ...form, upsellPriceUsd: e.target.value })}
+            placeholder="留空則使用預設 $99"
+            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            已購買其他課程的學員可在「我的課程」加購此課程時看到的優惠價。留空則使用預設 $99 USD。
+          </p>
+        </Row>
 
         {err && <div className="text-sm text-red-600 bg-red-50 rounded-xl px-3 py-2">{err}</div>}
 

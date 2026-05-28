@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp, boolean, uniqueIndex, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, boolean, uniqueIndex, jsonb, index, real } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
 export const COURSE_GRANT_SOURCES = [
@@ -28,6 +28,7 @@ export const coursesTable = pgTable("courses", {
   comingSoonMessage: text("coming_soon_message"),
   sortOrder: integer("sort_order").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
+  upsellPriceUsd: real("upsell_price_usd"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

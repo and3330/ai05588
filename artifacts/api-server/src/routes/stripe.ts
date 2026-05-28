@@ -924,7 +924,10 @@ router.post("/stripe/cross-course-upsell", async (req, res) => {
     const stripe = getStripe();
     const baseUrl = getBaseUrl();
     const studentPortalBase = `${baseUrl}/student-portal`;
-    const upsellAmountUsd = 99;
+    const upsellAmountUsd =
+      typeof course.upsellPriceUsd === "number" && course.upsellPriceUsd > 0
+        ? course.upsellPriceUsd
+        : 99;
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],

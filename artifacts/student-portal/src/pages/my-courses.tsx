@@ -29,9 +29,15 @@ interface CourseCard {
   landingUrl: string | null;
   comingSoon: boolean;
   comingSoonMessage: string | null;
+  upsellPriceUsd: number | null;
   enrolled: boolean;
   totalLessons: number;
   completedLessons: number;
+}
+
+function formatUpsellPrice(price: number | null | undefined): string {
+  const v = typeof price === "number" && price > 0 ? price : 99;
+  return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`;
 }
 
 const LANDING_FALLBACK: Record<string, string> = {
@@ -291,7 +297,7 @@ function CardInner({
         )}
         {notPurchased && showUpsellBadge && (
           <div className="absolute top-3 right-3 bg-gradient-to-r from-primary to-accent text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-lg">
-            學員加購 $99
+            學員加購 {formatUpsellPrice(course.upsellPriceUsd)}
           </div>
         )}
         {course.comingSoon && !notPurchased && (
@@ -477,7 +483,7 @@ function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => v
               學員加購優惠價
             </p>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-4xl font-display font-bold text-foreground">$99</span>
+              <span className="text-4xl font-display font-bold text-foreground">{formatUpsellPrice(course.upsellPriceUsd)}</span>
               <span className="text-lg font-bold text-muted-foreground">USD</span>
             </div>
             <p className="text-xs text-muted-foreground mt-2">

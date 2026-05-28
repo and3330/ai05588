@@ -79,6 +79,7 @@ router.get("/courses", async (req, res) => {
         comingSoon: c.comingSoon,
         comingSoonMessage: c.comingSoonMessage,
         sortOrder: c.sortOrder,
+        upsellPriceUsd: c.upsellPriceUsd,
         enrolled: enrolledSlugs.has(c.slug),
         totalLessons,
         completedLessons,
@@ -119,6 +120,7 @@ router.get("/courses/:slug", async (req, res) => {
       landingUrl: course.landingUrl,
       comingSoon: course.comingSoon,
       comingSoonMessage: course.comingSoonMessage,
+      upsellPriceUsd: course.upsellPriceUsd,
       enrolled,
     });
   } catch (err) {
@@ -178,6 +180,7 @@ router.post("/admin/courses", requireAdmin, async (req, res) => {
       comingSoonMessage: string | null;
       sortOrder: number;
       isActive: boolean;
+      upsellPriceUsd: number | null;
     }>;
     if (!b.slug || !/^[a-z0-9-]+$/.test(b.slug)) {
       res.status(400).json({ message: "課程代碼必須為小寫英數字與連字號" });
@@ -200,6 +203,10 @@ router.post("/admin/courses", requireAdmin, async (req, res) => {
         comingSoonMessage: b.comingSoonMessage ?? null,
         sortOrder: typeof b.sortOrder === "number" ? b.sortOrder : 0,
         isActive: b.isActive !== false,
+        upsellPriceUsd:
+          typeof b.upsellPriceUsd === "number" && b.upsellPriceUsd >= 0
+            ? b.upsellPriceUsd
+            : null,
       })
       .returning();
     res.status(201).json(row);
@@ -229,6 +236,7 @@ router.put("/admin/courses/:id", requireAdmin, async (req, res) => {
     comingSoonMessage: string | null;
     sortOrder: number;
     isActive: boolean;
+    upsellPriceUsd: number | null;
   }>;
   const patch: Record<string, any> = { updatedAt: new Date() };
   if (typeof b.title === "string") {
@@ -243,6 +251,12 @@ router.put("/admin/courses/:id", requireAdmin, async (req, res) => {
   if (b.comingSoonMessage !== undefined) patch.comingSoonMessage = b.comingSoonMessage;
   if (typeof b.sortOrder === "number") patch.sortOrder = b.sortOrder;
   if (typeof b.isActive === "boolean") patch.isActive = b.isActive;
+  if (b.upsellPriceUsd !== undefined) {
+    patch.upsellPriceUsd =
+      typeof b.upsellPriceUsd === "number" && b.upsellPriceUsd >= 0
+        ? b.upsellPriceUsd
+        : null;
+  }
 
   try {
     const [row] = await db
