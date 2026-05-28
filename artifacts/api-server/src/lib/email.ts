@@ -1,10 +1,13 @@
 import { Resend } from "resend";
 import {
   resolveTemplateForPlan,
+  loadActiveTemplateByCode,
   buildCourseListBlocks,
   renderTemplate,
   type WelcomeTemplateVars,
 } from "./emailTemplates";
+
+const DEFAULT_WELCOME_TEMPLATE_CODE = "default-welcome";
 
 let resendClient: Resend | null = null;
 
@@ -197,50 +200,76 @@ export async function sendWelcomeEmail(options: {
     `;
 
   // ── Template-driven path ──────────────────────────────────────────────
-  // If the purchase has a planCode and the plan points to an active
-  // email template, render that template and send. Otherwise fall through
-  // to the hardcoded default content below.
-  if (options.planCode) {
-    try {
+  // Preferred: render the template assigned to this plan. If the purchase
+  // has no planCode, or its plan has no template assigned, fall back to the
+  // shared "default-welcome" template so admin edits in 歡迎信模板管理
+  // always take effect. Only if that also fails do we drop to the legacy
+  // hardcoded HTML further below.
+  try {
+    let templateHtml: string | null = null;
+    let templateSubject: string | null = null;
+    let templateCode: string | null = null;
+    let planTitle = "";
+    let productTitle = "";
+    let courseSlugsForTemplate: string[] = options.courseSlugs ?? [];
+
+    if (options.planCode) {
       const resolved = await resolveTemplateForPlan(options.planCode);
       if (resolved) {
-        const slugs = options.courseSlugs && options.courseSlugs.length > 0
-          ? options.courseSlugs
-          : resolved.grantsCourseCodes;
-        const courseBlocks = await buildCourseListBlocks(slugs);
-        const vars: WelcomeTemplateVars = {
-          name: options.name,
-          email: options.to,
-          loginUrl: options.loginUrl,
-          credentialsBlock,
-          courseListHtml: courseBlocks.html,
-          courseListText: courseBlocks.text,
-          planCode: options.planCode,
-          planTitle: resolved.planTitle,
-          productTitle: resolved.productTitle,
-          footer: FOOTER_BILINGUAL,
-        };
-        const renderedHtml = renderTemplate(resolved.template.htmlBody, vars);
-        const renderedSubject = renderTemplate(resolved.template.subject, vars);
-        const ok = await sendEmail({
-          to: options.to,
-          subject: renderedSubject,
-          html: renderedHtml,
-        });
-        if (ok) {
-          console.log(
-            `Welcome email sent (template=${resolved.template.code}, plan=${options.planCode}) to:`,
-            options.to,
-          );
+        templateHtml = resolved.template.htmlBody;
+        templateSubject = resolved.template.subject;
+        templateCode = resolved.template.code;
+        planTitle = resolved.planTitle;
+        productTitle = resolved.productTitle;
+        if (!courseSlugsForTemplate.length) {
+          courseSlugsForTemplate = resolved.grantsCourseCodes;
         }
-        return ok;
       }
-    } catch (err) {
-      console.error(
-        `Template resolution failed for plan=${options.planCode}, falling back to default:`,
-        err,
-      );
     }
+
+    if (!templateHtml) {
+      const fallback = await loadActiveTemplateByCode(DEFAULT_WELCOME_TEMPLATE_CODE);
+      if (fallback) {
+        templateHtml = fallback.htmlBody;
+        templateSubject = fallback.subject;
+        templateCode = fallback.code;
+      }
+    }
+
+    if (templateHtml && templateSubject) {
+      const courseBlocks = await buildCourseListBlocks(courseSlugsForTemplate);
+      const vars: WelcomeTemplateVars = {
+        name: options.name,
+        email: options.to,
+        loginUrl: options.loginUrl,
+        credentialsBlock,
+        courseListHtml: courseBlocks.html,
+        courseListText: courseBlocks.text,
+        planCode: options.planCode ?? "",
+        planTitle,
+        productTitle,
+        footer: FOOTER_BILINGUAL,
+      };
+      const renderedHtml = renderTemplate(templateHtml, vars);
+      const renderedSubject = renderTemplate(templateSubject, vars);
+      const ok = await sendEmail({
+        to: options.to,
+        subject: renderedSubject,
+        html: renderedHtml,
+      });
+      if (ok) {
+        console.log(
+          `Welcome email sent (template=${templateCode}, plan=${options.planCode ?? "none"}) to:`,
+          options.to,
+        );
+      }
+      return ok;
+    }
+  } catch (err) {
+    console.error(
+      `Welcome template render failed (plan=${options.planCode ?? "none"}), falling back to legacy hardcoded HTML:`,
+      err,
+    );
   }
 
   const htmlBody = `

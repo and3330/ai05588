@@ -68,6 +68,23 @@ export function renderTemplate(
   });
 }
 
+/** Load an active template directly by its code (no plan lookup).
+ *  Used as a fallback when a purchase has no planCode or its plan has
+ *  no welcome_email_template_code assigned — typically resolves the
+ *  shared "default-welcome" template. */
+export async function loadActiveTemplateByCode(
+  code: string,
+): Promise<EmailTemplate | null> {
+  if (!code) return null;
+  const [tmpl] = await db
+    .select()
+    .from(emailTemplatesTable)
+    .where(eq(emailTemplatesTable.code, code))
+    .limit(1);
+  if (!tmpl || !tmpl.isActive) return null;
+  return tmpl;
+}
+
 /** Look up which template (if any) is assigned to a plan code. */
 export async function resolveTemplateForPlan(
   planCode: string | null | undefined,

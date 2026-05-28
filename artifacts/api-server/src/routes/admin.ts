@@ -1070,6 +1070,7 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
             name: user.name,
             loginUrl,
             userSetPassword: true,
+            planCode: purchase.planCode ?? null,
           }).catch((err) => console.error("Welcome email error (admin confirmation):", err));
 
           notifyCoursePurchase({
@@ -1486,9 +1487,10 @@ router.post("/admin/purchases/:id/resend-welcome", requireAdminOrSubAdmin, async
       name: user.name,
       loginUrl,
       userSetPassword: true,
+      planCode: purchase.planCode ?? null,
     });
 
-    console.log(`Admin resent welcome email to ${user.email} for purchase ${id}`);
+    console.log(`Admin resent welcome email to ${user.email} for purchase ${id} (plan=${purchase.planCode ?? "none"})`);
     res.json({ message: "歡迎信已補發成功" });
   } catch (err) {
     console.error("Admin resend welcome email error:", err);
