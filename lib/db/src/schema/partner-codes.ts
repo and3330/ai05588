@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, boolean, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, boolean, timestamp, uniqueIndex, jsonb } from "drizzle-orm/pg-core";
 
 export const partnerCodesTable = pgTable("partner_codes", {
   id: serial("id").primaryKey(),
@@ -12,6 +12,7 @@ export const partnerCodesTable = pgTable("partner_codes", {
   startsAt: timestamp("starts_at"),
   expiresAt: timestamp("expires_at"),
   applicableAmount: integer("applicable_amount"),
+  applicablePlanCodes: jsonb("applicable_plan_codes").$type<string[]>(),
   note: text("note"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

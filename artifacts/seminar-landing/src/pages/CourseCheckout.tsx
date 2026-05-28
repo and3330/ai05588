@@ -131,7 +131,8 @@ export default function CourseCheckout() {
     }
     setPartnerValidating(true);
     try {
-      const res = await fetch(`/api/partner/validate/${encodeURIComponent(code)}?basePrice=${basePrice}`);
+      const planCode = selectedPlan?.code ? `&planCode=${encodeURIComponent(selectedPlan.code)}` : "";
+      const res = await fetch(`/api/partner/validate/${encodeURIComponent(code)}?basePrice=${basePrice}${planCode}`);
       const data = await res.json();
       if (!data.valid) {
         setPartnerApplied(null);

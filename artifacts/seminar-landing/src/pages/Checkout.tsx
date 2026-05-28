@@ -174,7 +174,7 @@ export default function Checkout() {
     }
     setPartnerValidating(true);
     try {
-      const res = await fetch(`${apiBase}/partner/validate/${encodeURIComponent(code)}?basePrice=6888`);
+      const res = await fetch(`${apiBase}/partner/validate/${encodeURIComponent(code)}?basePrice=6888&planCode=seminar`);
       const data = await res.json();
       if (!data.valid) {
         setPartnerApplied(null);

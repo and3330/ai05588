@@ -16,7 +16,11 @@ export interface AppliedPartnerCode {
   finalPrice: number;
 }
 
-export async function validatePartnerCode(rawCode: string | undefined | null, basePrice: number): Promise<AppliedPartnerCode | null> {
+export async function validatePartnerCode(
+  rawCode: string | undefined | null,
+  basePrice: number,
+  planCode?: string | null,
+): Promise<AppliedPartnerCode | null> {
   if (!rawCode) return null;
   const code = String(rawCode).toUpperCase().trim();
   if (!code) return null;
@@ -33,6 +37,11 @@ export async function validatePartnerCode(rawCode: string | undefined | null, ba
     .limit(1);
   if (!row) return null;
   if (row.applicableAmount != null && row.applicableAmount !== basePrice) return null;
+  if (Array.isArray(row.applicablePlanCodes) && row.applicablePlanCodes.length > 0) {
+    const normalized = (planCode ?? "").trim().toLowerCase();
+    const allowed = row.applicablePlanCodes.map((c) => String(c).trim().toLowerCase());
+    if (!normalized || !allowed.includes(normalized)) return null;
+  }
 
   const discountType = (row.discountType === "percent" ? "percent" : "fixed") as "percent" | "fixed";
   let discountAmount = 0;
@@ -69,9 +78,11 @@ router.get("/partner/validate/:code", async (req, res) => {
     res.status(400).json({ valid: false, message: "basePrice 無效" });
     return;
   }
-  const applied = await validatePartnerCode(code, basePrice);
+  const planCodeRaw = req.query.planCode;
+  const planCode = typeof planCodeRaw === "string" && planCodeRaw.trim() !== "" ? planCodeRaw.trim() : null;
+  const applied = await validatePartnerCode(code, basePrice, planCode);
   if (!applied) {
-    res.json({ valid: false, message: "此合作碼無效或已失效" });
+    res.json({ valid: false, message: "此優惠碼無效、已失效，或不適用此方案" });
     return;
   }
   res.json({ valid: true, ...applied });

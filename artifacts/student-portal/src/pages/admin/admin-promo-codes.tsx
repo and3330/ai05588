@@ -16,10 +16,26 @@ interface PromoCode {
   startsAt: string | null;
   expiresAt: string | null;
   applicableAmount: number | null;
+  applicablePlanCodes: string[] | null;
   note: string | null;
   createdAt: string;
   updatedAt: string;
 }
+
+interface PlanOption {
+  code: string;
+  title: string;
+  price: number;
+  productSlug?: string | null;
+  productTitle?: string | null;
+  isActive?: boolean;
+}
+
+const LEGACY_PLAN_OPTIONS: PlanOption[] = [
+  { code: "seminar", title: "說明會限定方案（NT$ 6,888）", price: 6888, productTitle: "通用方案代碼" },
+  { code: "direct", title: "直接購買（NT$ 7,980）", price: 7980, productTitle: "通用方案代碼" },
+  { code: "ai-video", title: "AI 影音實戰（舊代碼，NT$ 5,980）", price: 5980, productTitle: "通用方案代碼" },
+];
 
 function toLocalInputValue(iso: string | null): string {
   if (!iso) return "";
@@ -70,7 +86,9 @@ export default function AdminPromoCodes() {
   const [formStartsAt, setFormStartsAt] = React.useState<string>("");
   const [formExpiresAt, setFormExpiresAt] = React.useState<string>("");
   const [formApplicableAmount, setFormApplicableAmount] = React.useState<string>("");
+  const [formApplicablePlanCodes, setFormApplicablePlanCodes] = React.useState<string[]>([]);
   const [formNote, setFormNote] = React.useState("");
+  const [planOptions, setPlanOptions] = React.useState<PlanOption[]>([]);
 
   const fetchData = async () => {
     try {
@@ -87,6 +105,42 @@ export default function AdminPromoCodes() {
 
   React.useEffect(() => { fetchData(); }, []);
 
+  React.useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/products/plans-list", { credentials: "include" });
+        if (!res.ok) return;
+        const data: PlanOption[] = await res.json();
+        setPlanOptions([...LEGACY_PLAN_OPTIONS, ...data.filter((p) => p.isActive !== false)]);
+      } catch (e) {
+        console.error(e);
+        setPlanOptions(LEGACY_PLAN_OPTIONS);
+      }
+    })();
+  }, []);
+
+  const planLabel = React.useCallback((code: string) => {
+    const found = planOptions.find((p) => p.code === code);
+    if (!found) return code;
+    return `${found.productTitle ? `${found.productTitle}・` : ""}${found.title}`;
+  }, [planOptions]);
+
+  const togglePlanCode = (code: string) => {
+    setFormApplicablePlanCodes((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+    );
+  };
+
+  const groupedPlanOptions = React.useMemo(() => {
+    const groups = new Map<string, PlanOption[]>();
+    for (const opt of planOptions) {
+      const key = opt.productTitle ?? "其他";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(opt);
+    }
+    return Array.from(groups.entries());
+  }, [planOptions]);
+
   const resetForm = () => {
     setShowForm(false);
     setEditingId(null);
@@ -99,6 +153,7 @@ export default function AdminPromoCodes() {
     setFormStartsAt("");
     setFormExpiresAt("");
     setFormApplicableAmount("");
+    setFormApplicablePlanCodes([]);
     setFormNote("");
   };
 
@@ -113,6 +168,7 @@ export default function AdminPromoCodes() {
     setFormStartsAt(toLocalInputValue(c.startsAt));
     setFormExpiresAt(toLocalInputValue(c.expiresAt));
     setFormApplicableAmount(c.applicableAmount != null ? String(c.applicableAmount) : "");
+    setFormApplicablePlanCodes(Array.isArray(c.applicablePlanCodes) ? c.applicablePlanCodes : []);
     setFormNote(c.note ?? "");
     setShowForm(true);
   };
@@ -131,6 +187,7 @@ export default function AdminPromoCodes() {
         startsAt: fromLocalInputValue(formStartsAt),
         expiresAt: fromLocalInputValue(formExpiresAt),
         applicableAmount: formApplicableAmount === "" ? null : Number(formApplicableAmount),
+        applicablePlanCodes: formApplicablePlanCodes.length === 0 ? null : formApplicablePlanCodes,
         note: formNote.trim() || null,
       };
 
@@ -337,6 +394,41 @@ export default function AdminPromoCodes() {
           </div>
 
           <div>
+            <label className="block text-sm font-medium mb-1">指定適用方案（選填）</label>
+            <p className="text-xs text-muted-foreground mb-2">勾選後，此優惠碼只能用於選中的方案。不勾＝適用所有方案。</p>
+            <div className="border border-border rounded-lg p-3 max-h-72 overflow-y-auto space-y-3 bg-muted/10">
+              {groupedPlanOptions.length === 0 ? (
+                <p className="text-xs text-muted-foreground">載入方案中…</p>
+              ) : (
+                groupedPlanOptions.map(([groupName, opts]) => (
+                  <div key={groupName}>
+                    <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">{groupName}</div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1">
+                      {opts.map((opt) => (
+                        <label key={opt.code} className="flex items-start gap-2 px-2 py-1.5 rounded hover:bg-muted/50 cursor-pointer text-sm">
+                          <input
+                            type="checkbox"
+                            checked={formApplicablePlanCodes.includes(opt.code)}
+                            onChange={() => togglePlanCode(opt.code)}
+                            className="mt-0.5"
+                          />
+                          <span className="flex-1">
+                            <span className="font-medium">{opt.title}</span>
+                            <span className="text-xs text-muted-foreground ml-1 font-mono">({opt.code})</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            {formApplicablePlanCodes.length > 0 && (
+              <p className="text-xs text-primary mt-1">已選 {formApplicablePlanCodes.length} 個方案</p>
+            )}
+          </div>
+
+          <div>
             <label className="block text-sm font-medium mb-1">內部備註（選填）</label>
             <textarea
               value={formNote}
@@ -411,6 +503,11 @@ export default function AdminPromoCodes() {
                         {c.partnerName && <div className="text-xs text-muted-foreground mt-0.5">{c.partnerName}</div>}
                         {c.applicableAmount != null && (
                           <div className="text-xs text-orange-600 mt-0.5">限原價 NT$ {c.applicableAmount.toLocaleString()}</div>
+                        )}
+                        {Array.isArray(c.applicablePlanCodes) && c.applicablePlanCodes.length > 0 && (
+                          <div className="text-xs text-purple-700 mt-0.5">
+                            限方案：{c.applicablePlanCodes.map(planLabel).join("、")}
+                          </div>
                         )}
                       </td>
                       <td className="px-4 py-3 font-medium">

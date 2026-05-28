@@ -236,7 +236,7 @@ router.post("/stripe/pre-order", async (req, res) => {
   const isSeminarPlan = plan === "seminar";
   const basePrice = isSeminarPlan ? 6888 : 7980;
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
-  const appliedPartner = await validatePartnerCode(partnerCode, basePrice);
+  const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
   const amount = appliedPartner?.finalPrice ?? basePrice;
 
   const bcrypt = await import("bcryptjs");
@@ -446,7 +446,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       ? cfPlanRow!.price
       : isAiVideoLegacyPlan ? 5980 : isSeminarPlan ? 6888 : 7980;
     const partnerCode = (req.body as any)?.partnerCode as string | undefined;
-    appliedPartner = await validatePartnerCode(partnerCode, basePrice);
+    appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const planLabel = isAiVideoPlan
       ? "AI 影音實戰直播課"
       : isSeminarPlan

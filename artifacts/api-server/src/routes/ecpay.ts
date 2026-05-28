@@ -255,7 +255,7 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
         : "AI創業家｜用AI打造你的第一個賺錢系統";
     const basePrice = isCfPlan ? cfRow!.price : planKey === "ai-video" ? 5980 : 6888;
 
-    const appliedPartner = await validatePartnerCode(partnerCode, basePrice);
+    const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const amount = appliedPartner?.finalPrice ?? basePrice;
 
     if (amount < INSTALLMENT_MIN_AMOUNT) {

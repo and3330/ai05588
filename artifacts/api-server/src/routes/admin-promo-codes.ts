@@ -37,6 +37,21 @@ function assertDateOrder(startsAt: Date | null, expiresAt: Date | null) {
   }
 }
 
+function parsePlanCodes(value: unknown): string[] | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (!Array.isArray(value)) throw new ValidationError("適用方案格式無效");
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of value) {
+    if (typeof raw !== "string") throw new ValidationError("適用方案格式無效");
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    if (trimmed.length > 80) throw new ValidationError("方案代碼過長");
+    if (!seen.has(trimmed)) { seen.add(trimmed); out.push(trimmed); }
+  }
+  return out.length === 0 ? null : out;
+}
+
 router.get("/admin/promo-codes", requireAdmin, async (_req, res) => {
   try {
     const rows = await db.select().from(partnerCodesTable).orderBy(desc(partnerCodesTable.createdAt));
@@ -59,6 +74,7 @@ router.post("/admin/promo-codes", requireAdmin, async (req, res) => {
       startsAt,
       expiresAt,
       applicableAmount,
+      applicablePlanCodes,
       note,
     } = req.body ?? {};
 
@@ -79,6 +95,7 @@ router.post("/admin/promo-codes", requireAdmin, async (req, res) => {
     assertDateOrder(startsAtDate, expiresAtDate);
     const maxUsesValue = parsePositiveIntOrNull(maxUses, "使用次數上限");
     const applicableAmountValue = parsePositiveIntOrNull(applicableAmount, "限定原價");
+    const applicablePlanCodesValue = parsePlanCodes(applicablePlanCodes);
 
     const existing = await db.select({ id: partnerCodesTable.id }).from(partnerCodesTable)
       .where(eq(partnerCodesTable.code, codeStr)).limit(1);
@@ -94,6 +111,7 @@ router.post("/admin/promo-codes", requireAdmin, async (req, res) => {
       startsAt: startsAtDate,
       expiresAt: expiresAtDate,
       applicableAmount: applicableAmountValue,
+      applicablePlanCodes: applicablePlanCodesValue,
       note: note ? String(note) : null,
     }).returning();
 
@@ -130,6 +148,7 @@ router.patch("/admin/promo-codes/:id", requireAdmin, async (req, res) => {
     if (body.startsAt !== undefined) updates.startsAt = parseDate(body.startsAt, "開始時間");
     if (body.expiresAt !== undefined) updates.expiresAt = parseDate(body.expiresAt, "結束時間");
     if (body.applicableAmount !== undefined) updates.applicableAmount = parsePositiveIntOrNull(body.applicableAmount, "限定原價");
+    if (body.applicablePlanCodes !== undefined) updates.applicablePlanCodes = parsePlanCodes(body.applicablePlanCodes);
     if (body.note !== undefined) updates.note = body.note ? String(body.note) : null;
 
     const nextStartsAt = (updates.startsAt as Date | null | undefined) !== undefined
