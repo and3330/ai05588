@@ -1256,6 +1256,19 @@ export default function AdminOrders() {
     enrollments: Array<{ id: number; courseSlug: string | null; courseTitle: string | null; grantSource: string | null; grantReason: string | null; tier: string | null; enrolledAt: string | null }>;
     events: Array<{ id: number; eventType: string; grantSource: string | null; grantReason: string | null; courseSlug: string | null; createdAt: string; actor: { name: string } | null }>;
   }>>({});
+  const [pagePlanOptions, setPagePlanOptions] = React.useState<Array<{ code: string; title: string; campaignTitle: string | null }>>([]);
+  const [grantPlanByOrder, setGrantPlanByOrder] = React.useState<Record<number, string>>({});
+  const [grantingByPlanId, setGrantingByPlanId] = React.useState<number | null>(null);
+  const [grantMsg, setGrantMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
+
+  React.useEffect(() => {
+    let alive = true;
+    fetch(`/api/admin/products/plans-list`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => { if (alive && Array.isArray(data)) setPagePlanOptions(data); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   const loadEnrollments = React.useCallback(async (purchaseId: number) => {
     setEnrollmentsData((prev) => ({
@@ -1297,6 +1310,35 @@ export default function AdminOrders() {
       return purchaseId;
     });
   }, [enrollmentsData, loadEnrollments]);
+
+  const handleGrantByPlan = React.useCallback(async (order: Order) => {
+    const code = (grantPlanByOrder[order.id] || order.planCode || "").trim();
+    if (!code) {
+      setGrantMsg({ id: order.id, ok: false, text: "請先選擇方案" });
+      return;
+    }
+    setGrantingByPlanId(order.id);
+    setGrantMsg(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/grant-by-plan`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planCode: code, updatePurchasePlan: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setGrantMsg({ id: order.id, ok: false, text: data.message || `發課失敗 (${res.status})` });
+      } else {
+        setGrantMsg({ id: order.id, ok: true, text: data.message || "已發課" });
+        await loadEnrollments(order.id);
+      }
+    } catch (err) {
+      setGrantMsg({ id: order.id, ok: false, text: err instanceof Error ? err.message : "發課失敗" });
+    } finally {
+      setGrantingByPlanId(null);
+    }
+  }, [grantPlanByOrder, loadEnrollments]);
 
   const toggleColumn = React.useCallback((key: ColumnKey) => {
     setVisibleColumns((prev) => {
@@ -2122,17 +2164,67 @@ export default function AdminOrders() {
                       <td colSpan={visibleColumns.size + 2} className="px-6 py-3">
                         {(() => {
                           const d = enrollmentsData[order.id];
+                          const selectedCode = grantPlanByOrder[order.id] ?? order.planCode ?? "";
+                          const planPicker = (
+                            <div className="flex flex-col gap-1 p-2 rounded border border-dashed border-purple-200 bg-purple-50/40">
+                              <div className="text-[11px] font-semibold text-purple-900">手動選擇產品方案開通課程</div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <select
+                                  value={selectedCode}
+                                  onChange={(e) => setGrantPlanByOrder((prev) => ({ ...prev, [order.id]: e.target.value }))}
+                                  className="text-xs px-2 py-1 rounded border border-border bg-white min-w-[220px]"
+                                >
+                                  <option value="">選擇方案 ...</option>
+                                  {pagePlanOptions.map((p) => (
+                                    <option key={p.code} value={p.code}>
+                                      {p.campaignTitle ? `${p.campaignTitle} - ${p.title}` : p.title}（{p.code}）
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  onClick={() => handleGrantByPlan(order)}
+                                  disabled={grantingByPlanId === order.id || !selectedCode}
+                                  className="inline-flex items-center gap-1 px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded text-xs font-medium transition-colors disabled:opacity-50"
+                                >
+                                  {grantingByPlanId === order.id ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+                                  立即發課
+                                </button>
+                                {grantMsg && grantMsg.id === order.id && (
+                                  <span className={`text-[11px] ${grantMsg.ok ? "text-green-600" : "text-red-600"}`}>
+                                    {grantMsg.text}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-muted-foreground">
+                                {order.planCode
+                                  ? <>目前訂單記載方案：<span className="font-mono">{order.planCode}</span>。重新發課可校正記錄或補上方案。</>
+                                  : <>此訂單尚未綁定方案，選擇後會同步寫入 planCode 以利損益報表追蹤。</>}
+                              </div>
+                            </div>
+                          );
+
                           if (!d || d.loading) {
-                            return <div className="text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" />讀取發課明細...</div>;
+                            return (
+                              <div className="flex flex-col gap-2">
+                                {planPicker}
+                                <div className="text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" />讀取發課明細...</div>
+                              </div>
+                            );
                           }
                           if (d.error) {
-                            return <div className="text-xs text-red-600">讀取失敗：{d.error}</div>;
-                          }
-                          if (!d.enrollments.length && !d.events.length) {
-                            return <div className="text-xs text-muted-foreground">此訂單尚無發課紀錄</div>;
+                            return (
+                              <div className="flex flex-col gap-2">
+                                {planPicker}
+                                <div className="text-xs text-red-600">讀取失敗：{d.error}</div>
+                              </div>
+                            );
                           }
                           return (
                             <div className="flex flex-col gap-2 text-xs">
+                              {planPicker}
+                              {!d.enrollments.length && !d.events.length && (
+                                <div className="text-xs text-muted-foreground">此訂單尚無發課紀錄</div>
+                              )}
                               {d.enrollments.length > 0 && (
                                 <div>
                                   <div className="font-semibold text-foreground mb-1">目前生效課程</div>

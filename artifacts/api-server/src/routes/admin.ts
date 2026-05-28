@@ -1346,6 +1346,107 @@ router.post("/admin/purchases/manual", requireAdminOrSubAdmin, async (req: Reque
   }
 });
 
+// Manually grant courses for an existing purchase by selecting a plan code.
+// Used by 訂單管理 → 發課明細 inline 「立即發課」 button so admin can correct
+// orders that came in without a plan or need an additional plan applied.
+router.post("/admin/orders/:id/grant-by-plan", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (!Number.isFinite(id)) {
+      res.status(400).json({ message: "訂單編號無效" });
+      return;
+    }
+    const { planCode, updatePurchasePlan } = req.body as {
+      planCode?: string;
+      updatePurchasePlan?: boolean;
+    };
+    const code = (planCode ?? "").trim();
+    if (!code) {
+      res.status(400).json({ message: "請選擇方案" });
+      return;
+    }
+
+    const [purchase] = await db
+      .select({ id: purchasesTable.id, userId: purchasesTable.userId, planCode: purchasesTable.planCode })
+      .from(purchasesTable)
+      .where(eq(purchasesTable.id, id))
+      .limit(1);
+    if (!purchase) {
+      res.status(404).json({ message: "找不到訂單" });
+      return;
+    }
+
+    const [user] = await db
+      .select({ id: usersTable.id, role: usersTable.role, name: usersTable.name })
+      .from(usersTable)
+      .where(eq(usersTable.id, purchase.userId))
+      .limit(1);
+    if (!user) {
+      res.status(404).json({ message: "找不到對應學員" });
+      return;
+    }
+    const callerRole = await getCallerRole(req);
+    if (callerRole) {
+      const guardMsg = subAdminTargetGuard(user.role, callerRole);
+      if (guardMsg) {
+        res.status(403).json({ message: guardMsg });
+        return;
+      }
+    }
+
+    const [plan] = await db
+      .select({ code: productPlansTable.code, title: productPlansTable.title, grants: productPlansTable.grantsCourseCodes })
+      .from(productPlansTable)
+      .where(eq(productPlansTable.code, code))
+      .limit(1);
+    if (!plan) {
+      res.status(400).json({ message: "找不到指定方案" });
+      return;
+    }
+    const slugs = Array.isArray(plan.grants) ? plan.grants : [];
+    if (slugs.length === 0) {
+      res.status(400).json({ message: `方案「${plan.title}」未設定對應課程` });
+      return;
+    }
+
+    const actorId = req.session.userId ?? null;
+
+    try {
+      await db.transaction(async (tx) => {
+        const { grantCoursesByPlanCode } = await import("../lib/courseAccess");
+        await grantCoursesByPlanCode(
+          purchase.userId,
+          code,
+          `admin_manual_grant:purchase:${purchase.id}`,
+          actorId,
+          tx,
+        );
+        if (updatePurchasePlan || !purchase.planCode) {
+          await tx
+            .update(purchasesTable)
+            .set({ planCode: code, updatedAt: new Date() })
+            .where(eq(purchasesTable.id, purchase.id));
+        }
+      });
+    } catch (err) {
+      console.error("Manual grant-by-plan transaction failed:", err);
+      res.status(500).json({ message: "發課失敗（已自動回滾）" });
+      return;
+    }
+
+    res.json({
+      success: true,
+      planCode: code,
+      planTitle: plan.title,
+      courseSlugs: slugs,
+      message: `已為 ${user.name} 開通方案「${plan.title}」共 ${slugs.length} 堂課`,
+    });
+  } catch (err) {
+    console.error("Admin grant-by-plan error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.post("/admin/purchases/:id/resend-welcome", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
@@ -4994,6 +5095,11 @@ router.get(
         userId = p.userId;
         if (p.stripeCheckoutSessionId) tokens.push(p.stripeCheckoutSessionId);
         if (p.airwallexPaymentIntentId) tokens.push(p.airwallexPaymentIntentId);
+        // Also match manual admin grants linked to this purchase via reason marker.
+        // grantCoursesByPlanCode writes reason "<source>|plan=<code>", and we pass
+        // source "admin_manual_grant:purchase:<id>", so the trailing "|" delimits
+        // id boundaries (id=5 won't match id=50).
+        tokens.push(`admin_manual_grant:purchase:${p.id}|`);
       } else {
         const [o] = await db
           .select({ id: ordersTable.id, userId: ordersTable.userId })
