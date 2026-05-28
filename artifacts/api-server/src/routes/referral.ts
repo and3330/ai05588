@@ -310,6 +310,44 @@ router.patch("/admin/referral/withdrawals/:id", requireAdmin, async (req: Reques
   }
 });
 
+router.get("/admin/referral/commissions", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const status = typeof req.query.status === "string" ? req.query.status : "";
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const params: (string | number)[] = [];
+    const conds: string[] = [];
+
+    if (status && ["pending", "confirmed", "cancelled"].includes(status)) {
+      params.push(status);
+      conds.push(`rc.status = $${params.length}`);
+    }
+    if (search) {
+      const esc = search.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+      params.push(`%${esc}%`);
+      const i = params.length;
+      conds.push(`(referrer.name ILIKE $${i} ESCAPE '\\' OR referrer.email ILIKE $${i} ESCAPE '\\' OR referee.name ILIKE $${i} ESCAPE '\\' OR referee.email ILIKE $${i} ESCAPE '\\')`);
+    }
+    const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
+
+    const result = await pool.query(
+      `SELECT rc.*,
+              referrer.name AS referrer_name, referrer.email AS referrer_email,
+              referee.name  AS referee_name,  referee.email  AS referee_email
+       FROM referral_commissions rc
+       LEFT JOIN users referrer ON referrer.id = rc.referrer_id
+       LEFT JOIN users referee  ON referee.id  = rc.referee_id
+       ${where}
+       ORDER BY rc.created_at DESC
+       LIMIT 500`,
+      params,
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error("查詢分潤明細錯誤:", err);
+    res.status(500).json({ error: "查詢失敗" });
+  }
+});
+
 router.get("/admin/referral/stats", requireAdmin, async (_req: Request, res: Response) => {
   try {
     const totalReferrers = await pool.query("SELECT COUNT(DISTINCT referrer_id) as count FROM referral_commissions");

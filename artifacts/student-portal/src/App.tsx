@@ -42,6 +42,8 @@ import AdminNewsletterSubscribers from "./pages/admin/admin-newsletter-subscribe
 import AdminNewsletterCampaigns from "./pages/admin/admin-newsletter-campaigns";
 import AdminNewsletterSequences from "./pages/admin/admin-newsletter-sequences";
 import AdminDownloadLogs from "./pages/admin/admin-download-logs";
+import AdminReferralWithdrawals from "./pages/admin/admin-referral-withdrawals";
+import AdminReferralCommissions from "./pages/admin/admin-referral-commissions";
 import ShowcaseWebsites from "./pages/showcase-websites";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
@@ -224,6 +226,12 @@ function Router() {
       </Route>
       <Route path="/admin/finance">
         <ProtectedRoute component={AdminFinance} />
+      </Route>
+      <Route path="/admin/referral-withdrawals">
+        <ProtectedRoute component={AdminReferralWithdrawals} />
+      </Route>
+      <Route path="/admin/referral-commissions">
+        <ProtectedRoute component={AdminReferralCommissions} />
       </Route>
       <Route path="/admin/invoices">
         <ProtectedRoute component={AdminInvoices} />
