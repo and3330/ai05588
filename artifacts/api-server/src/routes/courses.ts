@@ -12,6 +12,17 @@ import { getUserEnrolledCourseSlugs, grantCoursesToUser } from "../lib/courseAcc
 
 const router: IRouter = Router();
 
+// Normalize an admin-supplied upsell price into a safe value:
+// - non-number / non-finite / negative => null (falls back to default $99)
+// - otherwise round to 2 decimals so it never produces a fractional
+//   integer-cents amount that payment gateways would reject.
+function normalizeUpsellPrice(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  return Math.round(value * 100) / 100;
+}
+
 function requireAdmin(req: any, res: any, next: any) {
   if (!req.session?.userId) {
     res.status(401).json({ message: "未登入" });
@@ -203,10 +214,7 @@ router.post("/admin/courses", requireAdmin, async (req, res) => {
         comingSoonMessage: b.comingSoonMessage ?? null,
         sortOrder: typeof b.sortOrder === "number" ? b.sortOrder : 0,
         isActive: b.isActive !== false,
-        upsellPriceUsd:
-          typeof b.upsellPriceUsd === "number" && b.upsellPriceUsd >= 0
-            ? b.upsellPriceUsd
-            : null,
+        upsellPriceUsd: normalizeUpsellPrice(b.upsellPriceUsd),
       })
       .returning();
     res.status(201).json(row);
@@ -252,10 +260,7 @@ router.put("/admin/courses/:id", requireAdmin, async (req, res) => {
   if (typeof b.sortOrder === "number") patch.sortOrder = b.sortOrder;
   if (typeof b.isActive === "boolean") patch.isActive = b.isActive;
   if (b.upsellPriceUsd !== undefined) {
-    patch.upsellPriceUsd =
-      typeof b.upsellPriceUsd === "number" && b.upsellPriceUsd >= 0
-        ? b.upsellPriceUsd
-        : null;
+    patch.upsellPriceUsd = normalizeUpsellPrice(b.upsellPriceUsd);
   }
 
   try {

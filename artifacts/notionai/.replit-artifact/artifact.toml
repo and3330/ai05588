@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/notionai/"
+title = "雲停駐 Notion 系統設計工作坊"
+version = "1.0.0"
+id = "artifacts/notionai"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/notionai/" ]
+localPort = 22382
+
+[services.development]
+run = "pnpm --filter @workspace/notionai run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/notionai", "run", "build" ]
+publicDir = "artifacts/notionai/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22382"
+BASE_PATH = "/notionai/"

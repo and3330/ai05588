@@ -950,7 +950,7 @@ router.post("/stripe/cross-course-upsell", async (req, res) => {
               name: `學員加購：${course.title}`,
               description: "既有學員專屬加購價，立即開通課程權限",
             },
-            unit_amount: upsellAmountUsd * 100,
+            unit_amount: Math.round(upsellAmountUsd * 100),
           },
           quantity: 1,
         },
