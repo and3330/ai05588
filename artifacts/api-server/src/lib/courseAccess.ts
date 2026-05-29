@@ -35,6 +35,7 @@ export function parseGrantSource(source: string | null | undefined): {
   if (p.startsWith("stripe")) return { grantSource: "stripe", grantReason: raw };
   if (p === "ecpay" || p.startsWith("ecpay")) return { grantSource: "ecpay", grantReason: raw };
   if (p.startsWith("airwallex")) return { grantSource: "airwallex", grantReason: raw };
+  if (p.startsWith("free_upsell")) return { grantSource: "free_upsell", grantReason: raw };
   if (p === "pay4u" || p.startsWith("pay4u")) return { grantSource: "pay4u", grantReason: raw };
   if (p.startsWith("admin")) return { grantSource: "admin_manual", grantReason: raw };
   if (p === "seminar_walkin") return { grantSource: "seminar_walkin", grantReason: raw };

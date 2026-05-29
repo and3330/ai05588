@@ -225,8 +225,8 @@ router.post("/admin/lessons", requireAdmin, async (req, res) => {
 
     res.status(201).json(lesson);
   } catch (err: any) {
-    if (err?.code === "23505") {
-      res.status(409).json({ message: "課程代碼或編號已存在" });
+    if (err?.code === "23505" || err?.cause?.code === "23505") {
+      res.status(409).json({ message: "課程代碼或編號已存在（同一課程系列內，課程代碼與課程編號皆不可重複）" });
       return;
     }
     console.error("Admin create lesson error:", err);
@@ -272,8 +272,8 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
 
     res.json(updated);
   } catch (err: any) {
-    if (err?.code === "23505") {
-      res.status(409).json({ message: "課程代碼或編號已存在" });
+    if (err?.code === "23505" || err?.cause?.code === "23505") {
+      res.status(409).json({ message: "課程代碼或編號已存在（同一課程系列內，課程代碼與課程編號皆不可重複）" });
       return;
     }
     console.error("Admin update lesson error:", err);

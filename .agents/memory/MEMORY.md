@@ -1,3 +1,2 @@
-- [Email template rendering](email-template-rendering.md) — admin-authored HTML emails must HTML-escape text variables; only allow-listed vars are raw HTML.
-- [Test-send endpoints](test-send-endpoints.md) — admin "send test" must hard-lock recipient to caller's own email; never trust client `to`.
-- [api-zod codegen propagation](api-zod-codegen-propagation.md) — after codegen, rebuild api-zod `tsc -b` for types to reach api-server; fix TS2308 dup-export via explicit re-export in src/index.ts.
+- [Drizzle pg error wrapping](drizzle-pg-error-wrapping.md) — drizzle-orm node-postgres wraps pg errors; the Postgres code (e.g. 23505) lives under err.cause.code, not err.code.
+- [lib/db composite declarations](lib-db-composite-declarations.md) — lib/db is a composite TS project; editing its schema enums needs a declaration rebuild or api-server typechecks against stale dist.

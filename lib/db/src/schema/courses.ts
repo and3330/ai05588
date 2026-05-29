@@ -10,6 +10,7 @@ export const COURSE_GRANT_SOURCES = [
   "seminar_walkin",
   "system_backfill",
   "import",
+  "free_upsell",
 ] as const;
 export type CourseGrantSource = (typeof COURSE_GRANT_SOURCES)[number];
 

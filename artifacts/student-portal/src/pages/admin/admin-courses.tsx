@@ -320,6 +320,8 @@ function CourseModal({
           />
           <p className="text-xs text-muted-foreground mt-1">
             已購買其他課程的學員可在「我的課程」加購此課程時看到的優惠價。留空則使用預設 $99 USD。
+            <br />
+            設定為 <strong>0</strong> 代表「免費解鎖」：既有學員可直接開通此課程，不需付款。
           </p>
         </Row>
 

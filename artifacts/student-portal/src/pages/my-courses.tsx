@@ -36,6 +36,7 @@ interface CourseCard {
 }
 
 function formatUpsellPrice(price: number | null | undefined): string {
+  if (price === 0) return "免費";
   const v = typeof price === "number" && price > 0 ? price : 99;
   return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`;
 }
@@ -383,6 +384,7 @@ function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => v
   const [err, setErr] = React.useState<string | null>(null);
   const [airwallexAvailable, setAirwallexAvailable] = React.useState(false);
   const colorClass = COVER_COLOR[course.slug] || "from-blue-500 via-cyan-500 to-teal-500";
+  const isFree = course.upsellPriceUsd === 0;
 
   React.useEffect(() => {
     fetch("/api/airwallex/status", { credentials: "include" })
@@ -406,7 +408,18 @@ function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => v
         body: JSON.stringify({ courseSlug: course.slug }),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok || !data.url) {
+      if (!r.ok) {
+        throw new Error(data.message || "建立付款連結失敗");
+      }
+      // Price 0 = free unlock: course already granted, show success directly.
+      if (data.free) {
+        const u = new URL(window.location.href);
+        u.searchParams.set("upsell", "success");
+        u.searchParams.set("slug", course.slug);
+        window.location.href = u.toString();
+        return;
+      }
+      if (!data.url) {
         throw new Error(data.message || "建立付款連結失敗");
       }
       window.location.href = data.url;
@@ -480,14 +493,16 @@ function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => v
 
           <div className="bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/20 rounded-2xl p-5">
             <p className="text-xs font-bold text-primary uppercase tracking-wide">
-              學員加購優惠價
+              {isFree ? "學員專屬免費開通" : "學員加購優惠價"}
             </p>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-4xl font-display font-bold text-foreground">{formatUpsellPrice(course.upsellPriceUsd)}</span>
-              <span className="text-lg font-bold text-muted-foreground">USD</span>
+              {!isFree && <span className="text-lg font-bold text-muted-foreground">USD</span>}
             </div>
             <p className="text-xs text-muted-foreground mt-2">
-              一次付款，永久開通課程權限。完成付款後立即可學。
+              {isFree
+                ? "本課程開放既有學員免費開通，點擊下方按鈕即可立即學習。"
+                : "一次付款，永久開通課程權限。完成付款後立即可學。"}
             </p>
           </div>
 
@@ -497,60 +512,77 @@ function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => v
             </div>
           )}
 
-          <div className="space-y-2.5">
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
-              選擇付款方式
-            </p>
-
-            <button
-              onClick={() => startCheckout("stripe")}
-              disabled={submitting !== null}
-              className="w-full flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-primary to-accent text-white font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all disabled:opacity-60 disabled:hover:translate-y-0"
-            >
-              <CreditCard className="w-6 h-6 shrink-0" />
-              <div className="flex-1 text-left">
-                <p className="text-sm">Stripe 信用卡</p>
-                <p className="text-xs text-white/85 font-normal">支援 Visa / Mastercard / JCB / Amex 等國際卡</p>
-              </div>
-              {submitting === "stripe" ? (
-                <Loader2 className="w-5 h-5 animate-spin shrink-0" />
-              ) : (
-                <ArrowRight className="w-5 h-5 shrink-0" />
-              )}
-            </button>
-
-            {airwallexAvailable && (
+          {isFree ? (
+            <div className="space-y-2.5">
               <button
-                onClick={() => startCheckout("airwallex")}
+                onClick={() => startCheckout("stripe")}
+                disabled={submitting !== null}
+                className="w-full flex items-center justify-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-primary to-accent text-white font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all disabled:opacity-60 disabled:hover:translate-y-0"
+              >
+                {submitting !== null ? (
+                  <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                ) : (
+                  <Sparkles className="w-5 h-5 shrink-0" />
+                )}
+                <span className="text-sm">免費開通課程</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
+                選擇付款方式
+              </p>
+
+              <button
+                onClick={() => startCheckout("stripe")}
+                disabled={submitting !== null}
+                className="w-full flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-primary to-accent text-white font-bold shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all disabled:opacity-60 disabled:hover:translate-y-0"
+              >
+                <CreditCard className="w-6 h-6 shrink-0" />
+                <div className="flex-1 text-left">
+                  <p className="text-sm">Stripe 信用卡</p>
+                  <p className="text-xs text-white/85 font-normal">支援 Visa / Mastercard / JCB / Amex 等國際卡</p>
+                </div>
+                {submitting === "stripe" ? (
+                  <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                ) : (
+                  <ArrowRight className="w-5 h-5 shrink-0" />
+                )}
+              </button>
+
+              {airwallexAvailable && (
+                <button
+                  onClick={() => startCheckout("airwallex")}
+                  disabled={submitting !== null}
+                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all disabled:opacity-60"
+                >
+                  <ShieldCheck className="w-6 h-6 text-primary shrink-0" />
+                  <div className="flex-1 text-left">
+                    <p className="text-sm font-bold">Airwallex 信用卡</p>
+                    <p className="text-xs text-muted-foreground font-normal">適用台灣本地信用卡，發票走 Airwallex</p>
+                  </div>
+                  {submitting === "airwallex" ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-primary shrink-0" />
+                  ) : (
+                    <ArrowRight className="w-5 h-5 text-primary shrink-0" />
+                  )}
+                </button>
+              )}
+
+              <button
+                onClick={goToLine}
                 disabled={submitting !== null}
                 className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all disabled:opacity-60"
               >
-                <ShieldCheck className="w-6 h-6 text-primary shrink-0" />
+                <MessageCircle className="w-6 h-6 text-[#06C755] shrink-0" />
                 <div className="flex-1 text-left">
-                  <p className="text-sm font-bold">Airwallex 信用卡</p>
-                  <p className="text-xs text-muted-foreground font-normal">適用台灣本地信用卡，發票走 Airwallex</p>
+                  <p className="text-sm font-bold">其他付款方式</p>
+                  <p className="text-xs text-muted-foreground font-normal">分期、匯款等，請洽 LINE 客服</p>
                 </div>
-                {submitting === "airwallex" ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-primary shrink-0" />
-                ) : (
-                  <ArrowRight className="w-5 h-5 text-primary shrink-0" />
-                )}
+                <ArrowRight className="w-5 h-5 text-[#06C755] shrink-0" />
               </button>
-            )}
-
-            <button
-              onClick={goToLine}
-              disabled={submitting !== null}
-              className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all disabled:opacity-60"
-            >
-              <MessageCircle className="w-6 h-6 text-[#06C755] shrink-0" />
-              <div className="flex-1 text-left">
-                <p className="text-sm font-bold">其他付款方式</p>
-                <p className="text-xs text-muted-foreground font-normal">分期、匯款等，請洽 LINE 客服</p>
-              </div>
-              <ArrowRight className="w-5 h-5 text-[#06C755] shrink-0" />
-            </button>
-          </div>
+            </div>
+          )}
 
           <button
             onClick={onClose}

@@ -483,6 +483,16 @@ router.post("/airwallex/cross-course-upsell", async (req, res) => {
       return;
     }
 
+    // Price 0 = free unlock. Grant the course immediately, skip payment
+    // entirely (payment gateways cannot process a $0 charge).
+    if (course.upsellPriceUsd === 0) {
+      const { grantCoursesToUser } = await import("../lib/courseAccess");
+      await grantCoursesToUser(user.id, [courseSlug], `free_upsell:${user.id}:${courseSlug}`);
+      console.log(`Free cross-course upsell granted: user=${user.id} course=${courseSlug}`);
+      res.json({ free: true });
+      return;
+    }
+
     const baseUrl = getBaseUrl();
     const studentPortalBase = `${baseUrl}/student-portal`;
     const upsellAmountUsd =
