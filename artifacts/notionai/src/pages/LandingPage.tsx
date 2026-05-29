@@ -202,7 +202,7 @@ export default function LandingPage() {
                   <div>
                     <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-1">時間</h4>
                     <p className="text-xl font-medium">2026/03/29（日）</p>
-                    <p className="text-foreground/80 mt-1">14:00–17:00（13:30 入場）</p>
+                    <p className="text-foreground/80 mt-1">14:00–17:00（共三小時）</p>
                   </div>
                 </div>
 
@@ -211,8 +211,9 @@ export default function LandingPage() {
                     <MapPin className="w-5 h-5 text-foreground" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-1">地點</h4>
-                    <p className="text-xl font-medium">WensCo 文心會議室</p>
+                    <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-1">上課方式</h4>
+                    <p className="text-xl font-medium">線上課程</p>
+                    <p className="text-foreground/80 mt-1">全程線上進行，共三小時</p>
                   </div>
                 </div>
 
@@ -246,9 +247,9 @@ export default function LandingPage() {
                     報名截止：2026/03/26
                   </div>
                   <div className="space-y-2 mb-8">
-                    <p className="text-background/60 line-through text-lg">原價 NT$2,680</p>
+                    <p className="text-background/60 line-through text-lg">原價 US$399</p>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-5xl font-bold tracking-tight">NT$2,280</span>
+                      <span className="text-5xl font-bold tracking-tight">US$99</span>
                       <span className="text-background/60">/人</span>
                     </div>
                     <p className="text-sm text-primary/80 mt-2">2026 第一場優惠價（恕不開立發票）</p>
