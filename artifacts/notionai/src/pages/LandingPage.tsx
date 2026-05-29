@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight, CheckCircle2, XCircle, MapPin, Calendar, Users, Laptop, User, ChevronDown } from "lucide-react";
+import { ArrowRight, CheckCircle2, XCircle, MapPin, Calendar, Users, Laptop, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Accordion,
@@ -275,8 +275,12 @@ export default function LandingPage() {
             viewport={{ once: true, margin: "-100px" }}
             variants={staggerContainer}
           >
-            <motion.div variants={fadeIn} className="w-48 h-48 rounded-full bg-secondary flex items-center justify-center shrink-0 border-8 border-background shadow-xl">
-              <User className="w-20 h-20 text-muted-foreground/50" />
+            <motion.div variants={fadeIn} className="w-48 h-48 rounded-full overflow-hidden shrink-0 border-8 border-background shadow-xl">
+              <img
+                src="https://ictapro.b-cdn.net/63150a94-282a-4a0f-a9d5-87a285f0bffc.webp"
+                alt="講師雲停"
+                className="w-full h-full object-cover"
+              />
             </motion.div>
             <motion.div variants={fadeIn} className="text-center md:text-left space-y-4">
               <h4 className="text-sm font-semibold text-primary uppercase tracking-wider">講師介紹</h4>
