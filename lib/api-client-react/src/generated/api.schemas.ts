@@ -199,6 +199,7 @@ export interface AdminLesson {
 }
 
 export interface AdminLessonInput {
+  courseId?: number | null;
   slug: string;
   lessonNumber: number;
   title: string;

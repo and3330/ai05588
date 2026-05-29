@@ -1327,6 +1327,9 @@ components:
     AdminLessonInput:
       type: object
       properties:
+        courseId:
+          type: integer
+          nullable: true
         slug:
           type: string
         lessonNumber:

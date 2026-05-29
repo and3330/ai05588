@@ -401,6 +401,7 @@ export const GetAdminLessonsResponse = zod.array(GetAdminLessonsResponseItem);
  * @summary Create a new lesson
  */
 export const CreateAdminLessonBody = zod.object({
+  courseId: zod.number().nullish(),
   slug: zod.string(),
   lessonNumber: zod.number(),
   title: zod.string(),
@@ -470,6 +471,7 @@ export const UpdateAdminLessonParams = zod.object({
 });
 
 export const UpdateAdminLessonBody = zod.object({
+  courseId: zod.number().nullish(),
   slug: zod.string(),
   lessonNumber: zod.number(),
   title: zod.string(),
