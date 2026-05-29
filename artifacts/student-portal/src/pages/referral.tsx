@@ -62,7 +62,7 @@ const statusColors: Record<string, string> = {
 };
 
 export default function ReferralPage() {
-  const { data: user } = useGetMe({ query: { retry: false } });
+  const { data: user } = useGetMe();
   const [info, setInfo] = React.useState<ReferralInfo | null>(null);
   const [friends, setFriends] = React.useState<Friend[]>([]);
   const [commissions, setCommissions] = React.useState<Commission[]>([]);

@@ -96,7 +96,7 @@ router.post("/pay4u/landing-checkout", async (req, res) => {
     const { branchNo } = getPay4uConfig();
     const storeApplyNo = `PAY4U-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-    const pay4uResult = await pay4uRequest("CreateOrder", {
+    const pay4uResult: any = await pay4uRequest("CreateOrder", {
       STORE_APPLY_NO: storeApplyNo,
       ORDER_AMOUNT: amount,
       BRNH_NO: branchNo,

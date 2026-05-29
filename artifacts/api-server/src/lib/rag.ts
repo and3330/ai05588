@@ -26,7 +26,7 @@ export async function generateLocalEmbedding(text: string): Promise<number[]> {
     throw new Error(`BytePlus embedding API error ${res.status}: ${errText}`);
   }
 
-  const data = await res.json();
+  const data: any = await res.json();
   const embedding = data?.data?.embedding;
   if (!embedding || !Array.isArray(embedding)) {
     throw new Error("Invalid embedding response from BytePlus API");

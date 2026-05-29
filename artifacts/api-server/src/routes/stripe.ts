@@ -1057,8 +1057,8 @@ router.post("/stripe/consultation-checkout", async (req, res) => {
     const [booking] = await db
       .insert(consultationBookingsTable)
       .values({
-        userId: req.session.userId,
-        planType,
+        userId: req.session.userId!,
+        planType: planType as (typeof consultationBookingsTable.$inferInsert)["planType"],
         amount: plan.amount,
         currency: "TWD",
         status: "pending",

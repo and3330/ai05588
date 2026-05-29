@@ -124,6 +124,7 @@ export default function ResourceDownloads() {
       const t = setTimeout(() => setToast(null), 3000);
       return () => clearTimeout(t);
     }
+    return undefined;
   }, [toast]);
 
   const handleDownload = async (resource: Resource) => {
@@ -325,7 +326,7 @@ export default function ResourceDownloads() {
               key={r.id}
               resource={r}
               downloading={downloading === r.id}
-              cantAfford={r.creditCost > 0 && user && user.credits < r.creditCost}
+              cantAfford={Boolean(r.creditCost > 0 && user && user.credits < r.creditCost)}
               onDownload={handleDownload}
             />
           ))}

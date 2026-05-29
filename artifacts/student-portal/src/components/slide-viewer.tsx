@@ -12,7 +12,7 @@ interface Slide {
   id: number;
   orderIndex: number;
   imageUrl: string;
-  caption: string | null;
+  caption?: string | null;
 }
 
 interface SlideViewerProps {

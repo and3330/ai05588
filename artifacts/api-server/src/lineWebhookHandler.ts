@@ -38,7 +38,7 @@ export async function handleLineWebhook(req: Request, res: Response) {
     res.status(200).json({ message: "OK" });
 
     for (const event of events) {
-      handleLineWebhookEvent(event).catch((err) =>
+      handleLineWebhookEvent(event as Parameters<typeof handleLineWebhookEvent>[0]).catch((err) =>
         console.error("LINE webhook event processing error:", err),
       );
     }

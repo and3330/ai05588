@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { useGetMe, getGetMeQueryKey, useGenerateArkImage, useGenerateArkVideo, useGetArkVideoStatus } from "@workspace/api-client-react";
-import type { ArkImageRequestToolType } from "@workspace/api-client-react";
+import type { ArkImageRequestToolType, ArkImageRequestSize } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -290,7 +290,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
           prompt: prompt.trim(),
           imageCount: config.showImageCount ? imageCount : undefined,
           referenceImages: uploadedImages.length > 0 ? uploadedImages : undefined,
-          size: imageSize,
+          size: imageSize as ArkImageRequestSize,
         },
       });
     }

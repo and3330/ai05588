@@ -132,7 +132,7 @@ router.get("/forum/posts/:id", async (req: Request, res: Response) => {
   }
 
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     if (isNaN(id)) {
       res.status(400).json({ message: "無效的 ID" });
       return;
@@ -234,7 +234,7 @@ router.post("/forum/posts/:id/replies", async (req: Request, res: Response) => {
   }
 
   try {
-    const postId = parseInt(req.params.id);
+    const postId = parseInt(String(req.params.id));
     const { content } = req.body as { content?: string };
     if (!content?.trim()) {
       res.status(400).json({ message: "回覆內容為必填" });
@@ -436,7 +436,7 @@ router.delete("/forum/replies/:id", async (req: Request, res: Response) => {
   }
 
   try {
-    const replyId = parseInt(req.params.id);
+    const replyId = parseInt(String(req.params.id));
     if (isNaN(replyId)) {
       res.status(400).json({ message: "無效的 ID" });
       return;
@@ -494,7 +494,7 @@ router.put("/admin/forum/posts/:id/pin", async (req: Request, res: Response) => 
       return;
     }
 
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const [post] = await db
       .select({ pinned: forumPostsTable.pinned })
       .from(forumPostsTable)
@@ -538,7 +538,7 @@ router.delete("/admin/forum/posts/:id", async (req: Request, res: Response) => {
       return;
     }
 
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const replyRows = await db.select({ id: forumRepliesTable.id }).from(forumRepliesTable).where(eq(forumRepliesTable.postId, id));
     const replyIds = replyRows.map((r) => r.id);
     if (replyIds.length > 0) {
@@ -576,7 +576,7 @@ router.delete("/admin/forum/replies/:id", async (req: Request, res: Response) =>
       return;
     }
 
-    const replyId = parseInt(req.params.id);
+    const replyId = parseInt(String(req.params.id));
     await db.delete(forumReactionsTable).where(
       and(eq(forumReactionsTable.targetType, "reply"), eq(forumReactionsTable.targetId, replyId))
     );
@@ -609,7 +609,7 @@ router.delete("/forum/posts/:id", async (req: Request, res: Response) => {
   }
 
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const [post] = await db
       .select({ userId: forumPostsTable.userId })
       .from(forumPostsTable)

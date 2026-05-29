@@ -24,7 +24,7 @@ export const newsletterCampaignsTable = pgTable("newsletter_campaigns", {
   replyTo: text("reply_to").default("Service@cms-edu.com"),
   htmlContent: text("html_content").notNull().default(""),
   targetTags: text("target_tags").array().default([]),
-  status: text("status", { enum: ["draft", "scheduled", "sending", "sent", "failed"] }).notNull().default("draft"),
+  status: text("status", { enum: ["draft", "scheduled", "sending", "sent", "failed", "cancelled"] }).notNull().default("draft"),
   scheduledAt: timestamp("scheduled_at"),
   sentAt: timestamp("sent_at"),
   totalRecipients: integer("total_recipients").default(0),

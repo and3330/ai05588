@@ -101,7 +101,7 @@ router.post("/newsletter/subscribers", requireAdmin, async (req, res) => {
 
 router.patch("/newsletter/subscribers/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const { email, name, tags, status } = req.body;
     const updates: any = { updatedAt: new Date() };
     if (email !== undefined) updates.email = email.toLowerCase().trim();
@@ -124,7 +124,7 @@ router.patch("/newsletter/subscribers/:id", requireAdmin, async (req, res) => {
 
 router.delete("/newsletter/subscribers/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     await db.delete(newsletterSubscribersTable).where(eq(newsletterSubscribersTable.id, id));
     res.json({ success: true });
   } catch (err) {
@@ -384,7 +384,7 @@ router.post("/newsletter/campaigns", requireAdmin, async (req, res) => {
 
 router.get("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const [campaign] = await db.select().from(newsletterCampaignsTable)
       .where(eq(newsletterCampaignsTable.id, id));
     if (!campaign) { res.status(404).json({ message: "找不到活動" }); return; }
@@ -397,7 +397,7 @@ router.get("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
 
 router.patch("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const { name, subject, fromName, fromEmail, replyTo, htmlContent, targetTags } = req.body;
     const updates: any = { updatedAt: new Date() };
     if (name !== undefined) updates.name = name;
@@ -419,7 +419,7 @@ router.patch("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
 
 router.delete("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     await db.delete(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.id, id));
     res.json({ success: true });
   } catch (err) {
@@ -430,7 +430,7 @@ router.delete("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
 
 router.post("/newsletter/campaigns/:id/send", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
 
     const updated = await db.update(newsletterCampaignsTable)
       .set({ status: "sending", updatedAt: new Date() })
@@ -541,7 +541,7 @@ router.post("/newsletter/campaigns/:id/send", requireAdmin, async (req, res) => 
     console.log(`Campaign ${id} ${cancelled ? "cancelled" : "sent"}: ${finalSent} success, ${finalFailed} failed`);
   } catch (err) {
     console.error("Send campaign error:", err);
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     await db.update(newsletterCampaignsTable).set({ status: "failed", updatedAt: new Date() })
       .where(eq(newsletterCampaignsTable.id, id));
   }
@@ -549,7 +549,7 @@ router.post("/newsletter/campaigns/:id/send", requireAdmin, async (req, res) => 
 
 router.post("/newsletter/campaigns/:id/cancel", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const [existing] = await db.select().from(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.id, id));
     if (!existing) { res.status(404).json({ message: "找不到活動" }); return; }
     if (existing.status !== "sending" && existing.status !== "scheduled") {
@@ -577,7 +577,7 @@ router.post("/newsletter/campaigns/:id/cancel", requireAdmin, async (req, res) =
 
 router.post("/newsletter/campaigns/:id/schedule", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const { scheduledAt } = req.body;
     if (!scheduledAt) { res.status(400).json({ message: "請設定排程時間" }); return; }
 
@@ -596,7 +596,7 @@ router.post("/newsletter/campaigns/:id/schedule", requireAdmin, async (req, res)
 
 router.get("/newsletter/campaigns/:id/logs", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const logs = await db.select().from(newsletterSendLogsTable)
       .where(eq(newsletterSendLogsTable.campaignId, id))
       .orderBy(desc(newsletterSendLogsTable.sentAt));
@@ -620,7 +620,7 @@ router.get("/newsletter/sequences", requireAdmin, async (_req, res) => {
 
 router.get("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const [sequence] = await db.select().from(newsletterSequencesTable)
       .where(eq(newsletterSequencesTable.id, id));
     if (!sequence) { res.status(404).json({ message: "找不到序列" }); return; }
@@ -665,7 +665,7 @@ router.post("/newsletter/sequences", requireAdmin, async (req, res) => {
 
 router.patch("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const { name, description, isActive, autoEnroll, autoEnrollTags } = req.body;
     const updates: any = { updatedAt: new Date() };
     if (name !== undefined) updates.name = name;
@@ -685,7 +685,7 @@ router.patch("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
 
 router.delete("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     await db.delete(newsletterSequencesTable).where(eq(newsletterSequencesTable.id, id));
     res.json({ success: true });
   } catch (err) {
@@ -696,7 +696,7 @@ router.delete("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
 
 router.post("/newsletter/sequences/:id/steps", requireAdmin, async (req, res) => {
   try {
-    const sequenceId = parseInt(req.params.id);
+    const sequenceId = parseInt(String(req.params.id));
     const { stepOrder, delayDays, subject, htmlContent } = req.body;
     if (!subject) { res.status(400).json({ message: "主旨為必填" }); return; }
 
@@ -716,7 +716,7 @@ router.post("/newsletter/sequences/:id/steps", requireAdmin, async (req, res) =>
 
 router.patch("/newsletter/sequences/steps/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const { stepOrder, delayDays, subject, htmlContent } = req.body;
     const updates: any = { updatedAt: new Date() };
     if (stepOrder !== undefined) updates.stepOrder = stepOrder;
@@ -735,7 +735,7 @@ router.patch("/newsletter/sequences/steps/:id", requireAdmin, async (req, res) =
 
 router.delete("/newsletter/sequences/steps/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     await db.delete(newsletterSequenceStepsTable).where(eq(newsletterSequenceStepsTable.id, id));
     res.json({ success: true });
   } catch (err) {
@@ -771,13 +771,16 @@ router.post("/newsletter/campaigns/generate-content", requireAdmin, async (req: 
   try {
     const { subject, brief } = req.body;
     if (!subject || !brief) {
-      return res.status(400).json({ message: "請提供主旨和內容描述" });
+      res.status(400).json({ message: "請提供主旨和內容描述" });
+      return;
     }
     if (subject.length > 200) {
-      return res.status(400).json({ message: "主旨不可超過 200 字" });
+      res.status(400).json({ message: "主旨不可超過 200 字" });
+      return;
     }
     if (brief.length > 2000) {
-      return res.status(400).json({ message: "內容描述不可超過 2000 字" });
+      res.status(400).json({ message: "內容描述不可超過 2000 字" });
+      return;
     }
 
     const Anthropic = (await import("@anthropic-ai/sdk")).default;

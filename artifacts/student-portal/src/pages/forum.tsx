@@ -90,7 +90,7 @@ function ReactionButton({
 }) {
   const [showPicker, setShowPicker] = React.useState(false);
   const pickerRef = React.useRef<HTMLDivElement>(null);
-  const timeoutRef = React.useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   React.useEffect(() => {
     return () => {

@@ -116,7 +116,7 @@ router.get("/referral/validate/:code", async (req: Request, res: Response) => {
     const [referrer] = await db
       .select({ id: usersTable.id, name: usersTable.name })
       .from(usersTable)
-      .where(eq(usersTable.referralCode, code.toUpperCase().trim()))
+      .where(eq(usersTable.referralCode, String(code).toUpperCase().trim()))
       .limit(1);
     if (!referrer) {
       res.json({ valid: false });
@@ -434,7 +434,7 @@ router.get("/referral/lookup/:email", requireAdmin, async (req: Request, res: Re
     const { email } = req.params;
     const result = await pool.query(
       "SELECT * FROM referral_tracking WHERE email = $1 LIMIT 1",
-      [email.toLowerCase().trim()],
+      [String(email).toLowerCase().trim()],
     );
     if (result.rows.length === 0) {
       res.json({ found: false });

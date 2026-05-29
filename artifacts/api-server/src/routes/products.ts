@@ -128,7 +128,7 @@ router.get("/products/:slug", async (req, res) => {
 // Backward-compat alias for old /api/crowdfunding/:slug consumers.
 router.get("/crowdfunding/:slug", (req, res, next) => {
   req.url = `/products/${req.params.slug}`;
-  router.handle(req, res, next);
+  (router as any).handle(req, res, next);
 });
 
 // ---------- Admin: list all products with their plans + paid counts ----------
@@ -342,7 +342,7 @@ router.delete("/admin/plans/:id", requireAdmin, async (req, res) => {
 // Keep the old admin-crowdfunding page partly functional (read-only history)
 router.get("/admin/crowdfunding", requireAdmin, async (req, res, next) => {
   req.url = "/admin/products";
-  router.handle(req, res, next);
+  (router as any).handle(req, res, next);
 });
 
 // Missing plan-code check (legacy backfill utility)

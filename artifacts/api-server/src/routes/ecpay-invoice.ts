@@ -125,7 +125,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     return;
   }
 
-  if (purchase.status !== "completed" && purchase.status !== "paid") {
+  if (purchase.status !== "completed") {
     res.status(400).json({ message: "訂單尚未付款完成，無法開立發票" });
     return;
   }

@@ -1,3 +1,3 @@
 - [Email template rendering](email-template-rendering.md) — admin-authored HTML emails must HTML-escape text variables; only allow-listed vars are raw HTML.
 - [Test-send endpoints](test-send-endpoints.md) — admin "send test" must hard-lock recipient to caller's own email; never trust client `to`.
-- [API server pre-existing tsc noise](api-server-tsc-noise.md) — newsletter/pay4u/referral/stripe/auth/products handle errors are baseline, not regressions.
+- [api-zod codegen propagation](api-zod-codegen-propagation.md) — after codegen, rebuild api-zod `tsc -b` for types to reach api-server; fix TS2308 dup-export via explicit re-export in src/index.ts.

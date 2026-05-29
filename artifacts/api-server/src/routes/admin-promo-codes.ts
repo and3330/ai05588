@@ -125,7 +125,7 @@ router.post("/admin/promo-codes", requireAdmin, async (req, res) => {
 
 router.patch("/admin/promo-codes/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(String(req.params.id), 10);
     if (!Number.isFinite(id)) { res.status(400).json({ message: "ID 無效" }); return; }
 
     const [existing] = await db.select().from(partnerCodesTable).where(eq(partnerCodesTable.id, id)).limit(1);
@@ -170,7 +170,7 @@ router.patch("/admin/promo-codes/:id", requireAdmin, async (req, res) => {
 
 router.delete("/admin/promo-codes/:id", requireAdmin, async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(String(req.params.id), 10);
     if (!Number.isFinite(id)) { res.status(400).json({ message: "ID 無效" }); return; }
 
     const [existing] = await db.select().from(partnerCodesTable).where(eq(partnerCodesTable.id, id)).limit(1);

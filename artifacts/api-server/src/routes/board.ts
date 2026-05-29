@@ -45,7 +45,7 @@ router.get("/public/lesson-dates", async (_req: Request, res: Response) => {
 
 router.get("/public/articles/:slug", async (req: Request, res: Response) => {
   try {
-    const { slug } = req.params;
+    const slug = String(req.params.slug);
     const [article] = await db
       .select({
         id: announcementsTable.id,
@@ -102,7 +102,7 @@ router.post("/resources/:id/download", async (req: Request, res: Response) => {
   }
 
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const [resource] = await db
       .select()
       .from(resourcesTable)

@@ -990,6 +990,8 @@ components:
         password:
           type: string
           minLength: 6
+        phone:
+          type: string
       required:
         - name
         - email

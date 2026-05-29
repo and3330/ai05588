@@ -36,7 +36,7 @@ interface SlideItem {
   lessonId: number;
   orderIndex: number;
   imageUrl: string;
-  caption: string | null;
+  caption?: string | null;
 }
 
 function SlideManager({ lessonId, slides: initialSlides, onUpdate }: {

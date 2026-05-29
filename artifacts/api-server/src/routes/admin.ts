@@ -1512,7 +1512,7 @@ router.post("/admin/send-hk-invoice/:id", requireAdminOrSubAdmin, async (req, re
       if (row) record = { ...row, paymentChannel: null, paymentGateway: row.paymentGateway };
     } else {
       const [row] = await db.select().from(purchasesTable).where(eq(purchasesTable.id, id)).limit(1);
-      if (row) record = { ...row, paymentChannel: (row as any).paymentChannel || null, paymentGateway: (row as any).paymentGateway || null };
+      if (row) record = { ...row, orderNumber: (row as any).orderNumber || `PUR-${String(row.id).padStart(6, "0")}`, paymentChannel: (row as any).paymentChannel || null, paymentGateway: (row as any).paymentGateway || null };
     }
 
     if (!record) {
@@ -1587,8 +1587,8 @@ router.post("/admin/purchases/:id/send-payment-reminder", requireAdminOrSubAdmin
       return;
     }
 
-    let email = purchase.customerEmail;
-    let name = purchase.customerName || "朋友";
+    let email = (purchase as any).customerEmail;
+    let name = (purchase as any).customerName || "朋友";
 
     if (!email && purchase.userId) {
       const [user] = await db
@@ -1598,7 +1598,7 @@ router.post("/admin/purchases/:id/send-payment-reminder", requireAdminOrSubAdmin
         .limit(1);
       if (user) {
         email = user.email;
-        if (!purchase.customerName && user.name) name = user.name;
+        if (!(purchase as any).customerName && user.name) name = user.name;
       }
     }
 
@@ -1616,7 +1616,7 @@ router.post("/admin/purchases/:id/send-payment-reminder", requireAdminOrSubAdmin
     const sent = await sendPendingPaymentReminderEmail({
       to: email,
       name,
-      orderNumber: purchase.orderNumber || `PUR-${String(purchase.id).padStart(6, "0")}`,
+      orderNumber: (purchase as any).orderNumber || `PUR-${String(purchase.id).padStart(6, "0")}`,
       amount,
       checkoutUrl,
     });
@@ -2412,7 +2412,7 @@ router.put("/admin/users/:id/active", requireAdminOrSubAdmin, async (req: Reques
 
 router.post("/admin/users/:id/send-reset-link", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(String(req.params.id));
     const [user] = await db
       .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, role: usersTable.role })
       .from(usersTable)
@@ -2465,7 +2465,7 @@ router.post("/admin/users/:id/send-reset-link", requireAdminOrSubAdmin, async (r
 
 router.put("/admin/users/:id/password", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(String(req.params.id));
     const { newPassword } = req.body as { newPassword?: string };
 
     if (!newPassword || typeof newPassword !== "string" || newPassword.length < 6) {
@@ -2550,7 +2550,7 @@ router.put("/admin/users/batch-active", requireAdminOrSubAdmin, async (req: Requ
 });
 
 router.post("/admin/users/:id/credits", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
-  const userId = parseInt(req.params.id, 10);
+  const userId = parseInt(String(req.params.id), 10);
   if (isNaN(userId)) {
     res.status(400).json({ message: "無效的用戶 ID" });
     return;
@@ -2618,7 +2618,7 @@ router.post("/admin/users/:id/credits", requireAdminOrSubAdmin, async (req: Requ
     });
 
     if ("error" in result) {
-      res.status(result.status).json({ message: result.error });
+      res.status(result.status ?? 500).json({ message: result.error });
       return;
     }
 
@@ -2669,7 +2669,7 @@ router.get("/admin/all-tools", requireAdmin, async (_req, res) => {
 
 router.put("/admin/all-tools/:toolId/toggle", requireAdmin, async (req, res) => {
   try {
-    const { toolId } = req.params;
+    const toolId = String(req.params.toolId);
     const { enabled } = req.body;
 
     if (typeof enabled !== "boolean") {
@@ -2721,7 +2721,7 @@ router.put("/admin/all-tools/:toolId/toggle", requireAdmin, async (req, res) => 
 
 router.put("/admin/all-tools/:toolId/lesson", requireAdmin, async (req, res) => {
   try {
-    const { toolId } = req.params;
+    const toolId = String(req.params.toolId);
     const { lessonNumber } = req.body;
 
     const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
@@ -2756,7 +2756,7 @@ router.put("/admin/all-tools/:toolId/lesson", requireAdmin, async (req, res) => 
 
 router.get("/admin/all-tools/:toolId/detail", requireAdmin, async (req, res) => {
   try {
-    const { toolId } = req.params;
+    const toolId = String(req.params.toolId);
     const builtIn = AI_TOOLS.find((t) => t.id === toolId);
 
     if (builtIn) {
@@ -2816,7 +2816,7 @@ router.get("/admin/all-tools/:toolId/detail", requireAdmin, async (req, res) => 
 
 router.put("/admin/all-tools/:toolId/prompt", requireAdmin, async (req, res) => {
   try {
-    const { toolId } = req.params;
+    const toolId = String(req.params.toolId);
     const { systemPrompt, name, description, fields } = req.body;
 
     const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
@@ -2881,7 +2881,7 @@ router.put("/admin/all-tools/:toolId/prompt", requireAdmin, async (req, res) => 
 
 router.put("/admin/all-tools/:toolId/reset", requireAdmin, async (req, res) => {
   try {
-    const { toolId } = req.params;
+    const toolId = String(req.params.toolId);
     const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
 
     if (!isBuiltIn) {
@@ -4024,7 +4024,7 @@ router.post("/admin/announcements", requireAdmin, async (req: Request, res: Resp
 
 router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const { title, content, category, pinned, published, slug, shareable } = req.body;
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
@@ -4055,7 +4055,7 @@ router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: R
 
 router.delete("/admin/announcements/:id", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const [deleted] = await db.delete(announcementsTable).where(eq(announcementsTable.id, id)).returning();
     if (!deleted) {
       res.status(404).json({ message: "找不到此公告" });
@@ -4123,7 +4123,7 @@ router.get("/admin/resource-download-logs", requireAdmin, async (req: Request, r
 
 router.get("/admin/resource-download-logs/by-user/:userId", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const userId = parseInt(req.params.userId);
+    const userId = parseInt(String(req.params.userId));
     const rows = await db
       .select({
         id: resourceDownloadLogsTable.id,
@@ -4183,7 +4183,7 @@ router.post("/admin/resources", requireAdmin, async (req: Request, res: Response
 
 router.put("/admin/resources/:id", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const { title, description, category, fileUrl, fileName, fileSize, externalUrl, textContent, creditCost, published } = req.body;
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (title !== undefined) updateData.title = title;
@@ -4211,7 +4211,7 @@ router.put("/admin/resources/:id", requireAdmin, async (req: Request, res: Respo
 
 router.delete("/admin/resources/:id", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     const [deleted] = await db.delete(resourcesTable).where(eq(resourcesTable.id, id)).returning();
     if (!deleted) {
       res.status(404).json({ message: "找不到此資源" });
@@ -4253,7 +4253,7 @@ router.get("/admin/agreements", requireAdmin, async (_req, res) => {
 
 router.post("/admin/users/:id/bind-referral", requireAdminOrSubAdmin, async (req, res) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(String(req.params.id));
     if (isNaN(userId)) {
       res.status(400).json({ message: "無效的用戶 ID" });
       return;
@@ -4347,7 +4347,7 @@ router.post("/admin/users/:id/bind-referral", requireAdminOrSubAdmin, async (req
 
 router.put("/admin/users/:id/role", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(String(req.params.id));
     const { role } = req.body;
 
     if (!role || !["student", "sub_admin"].includes(role)) {
@@ -4520,7 +4520,7 @@ router.post(
   requireAdminOrSubAdmin,
   async (req: Request, res: Response) => {
     try {
-      const userId = parseInt(req.params.id, 10);
+      const userId = parseInt(String(req.params.id), 10);
       const slug = String(req.params.slug || "");
       if (!Number.isFinite(userId) || !slug) {
         res.status(400).json({ message: "參數錯誤" });
@@ -4556,7 +4556,7 @@ router.delete(
   requireAdminOrSubAdmin,
   async (req: Request, res: Response) => {
     try {
-      const userId = parseInt(req.params.id, 10);
+      const userId = parseInt(String(req.params.id), 10);
       const slug = String(req.params.slug || "");
       if (!Number.isFinite(userId) || !slug) {
         res.status(400).json({ message: "參數錯誤" });
@@ -4598,7 +4598,7 @@ router.patch(
   requireAdminOrSubAdmin,
   async (req: Request, res: Response) => {
     try {
-      const userId = parseInt(req.params.id, 10);
+      const userId = parseInt(String(req.params.id), 10);
       const { lifecycleStage } = req.body as { lifecycleStage?: string };
       if (!lifecycleStage || !(LIFECYCLE_STAGES as readonly string[]).includes(lifecycleStage)) {
         res.status(400).json({ message: "無效的生命週期階段" });
@@ -4641,7 +4641,7 @@ router.post(
   requireAdminOrSubAdmin,
   async (req: Request, res: Response) => {
     try {
-      const userId = parseInt(req.params.id, 10);
+      const userId = parseInt(String(req.params.id), 10);
       const { body } = req.body as { body?: string };
       const text = typeof body === "string" ? body.trim() : "";
       if (!text) {
@@ -4685,8 +4685,8 @@ router.delete(
   requireAdminOrSubAdmin,
   async (req: Request, res: Response) => {
     try {
-      const userId = parseInt(req.params.userId, 10);
-      const noteId = parseInt(req.params.noteId, 10);
+      const userId = parseInt(String(req.params.userId), 10);
+      const noteId = parseInt(String(req.params.noteId), 10);
       const deleted = await db
         .delete(userNotesTable)
         .where(and(eq(userNotesTable.id, noteId), eq(userNotesTable.userId, userId)))
@@ -4705,7 +4705,7 @@ router.get(
   requireAdminOrSubAdmin,
   async (req: Request, res: Response) => {
     try {
-      const userId = parseInt(req.params.id, 10);
+      const userId = parseInt(String(req.params.id), 10);
       if (!Number.isFinite(userId)) {
         res.status(400).json({ message: "參數錯誤" });
         return;
@@ -5119,7 +5119,7 @@ router.get(
   requireAdminOrSubAdmin,
   async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       const source = String((req.query.source as string) || "purchase");
       if (!Number.isFinite(id)) {
         res.status(400).json({ message: "參數錯誤" });
@@ -5258,7 +5258,7 @@ router.post("/admin/users/bulk-grant-full-tier", requireAdmin, async (_req: Requ
 
 router.put("/admin/users/:id/course-tier", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(String(req.params.id));
     const { courseTier } = req.body as { courseTier?: string };
 
     if (!courseTier || !["none", "starter", "full"].includes(courseTier)) {
@@ -5305,7 +5305,7 @@ router.put("/admin/users/:id/course-tier", requireAdminOrSubAdmin, async (req: R
 
 router.put("/admin/users/:id/country", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(String(req.params.id));
     const { country } = req.body;
 
     const [target] = await db
@@ -5346,7 +5346,7 @@ router.put("/admin/users/:id/country", requireAdminOrSubAdmin, async (req: Reque
 
 router.put("/admin/users/:id/email", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const userId = parseInt(req.params.id);
+    const userId = parseInt(String(req.params.id));
     const { email } = req.body;
     if (!email || !email.trim()) {
       res.status(400).json({ message: "Email 不可為空" });
@@ -5428,7 +5428,7 @@ router.post("/admin/showcase-websites", requireAdmin, async (req: Request, res: 
 
 router.put("/admin/showcase-websites/:id", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     if (isNaN(id)) {
       res.status(400).json({ message: "無效的 ID" });
       return;
@@ -5459,7 +5459,7 @@ router.put("/admin/showcase-websites/:id", requireAdmin, async (req: Request, re
 
 router.delete("/admin/showcase-websites/:id", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(String(req.params.id));
     if (isNaN(id)) {
       res.status(400).json({ message: "無效的 ID" });
       return;
