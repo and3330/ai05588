@@ -49,6 +49,13 @@ export default function LandingPage() {
             animate="visible"
             variants={staggerContainer}
           >
+            <motion.div variants={fadeIn} className="mb-8">
+              <img
+                src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8829%E6%97%A5%20%E4%B8%8B%E5%8D%8807_57_03.png"
+                alt="雲停駐 Notion 系統設計｜初階工作坊 課程橫幅"
+                className="w-full h-auto rounded-3xl shadow-xl border border-border"
+              />
+            </motion.div>
             <motion.div variants={fadeIn} className="inline-flex items-center rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-sm font-medium text-primary mb-4">
               Notion 系統設計｜初階工作坊
             </motion.div>
