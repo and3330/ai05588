@@ -71,53 +71,53 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  /* Base: Warm off-white/gray */
-  --background: 40 10% 96%;
-  /* Foreground: Deep slate/charcoal */
-  --foreground: 210 11% 15%;
+  /* Base: Soft cool-tinted off-white */
+  --background: 220 20% 97%;
+  /* Foreground: Deep navy slate */
+  --foreground: 230 25% 15%;
 
-  /* Borders: Very subtle warm gray */
-  --border: 40 5% 85%;
+  /* Borders: Subtle cool gray */
+  --border: 220 15% 88%;
 
-  /* Cards: Pure white for contrast against warm background */
+  /* Cards: Pure white for contrast against tinted background */
   --card: 0 0% 100%;
-  --card-foreground: 210 11% 15%;
-  --card-border: 40 5% 90%;
+  --card-foreground: 230 25% 15%;
+  --card-border: 220 15% 90%;
 
-  --sidebar: 40 10% 96%;
-  --sidebar-foreground: 210 11% 15%;
-  --sidebar-border: 40 5% 85%;
-  --sidebar-primary: 164 19% 40%;
+  --sidebar: 220 20% 97%;
+  --sidebar-foreground: 230 25% 15%;
+  --sidebar-border: 220 15% 88%;
+  --sidebar-primary: 258 80% 58%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 40 10% 92%;
-  --sidebar-accent-foreground: 210 11% 15%;
-  --sidebar-ring: 164 19% 40%;
+  --sidebar-accent: 220 15% 94%;
+  --sidebar-accent-foreground: 230 25% 15%;
+  --sidebar-ring: 258 80% 58%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 210 11% 15%;
-  --popover-border: 40 5% 85%;
+  --popover-foreground: 230 25% 15%;
+  --popover-border: 220 15% 88%;
 
-  /* Primary: Muted Sage Green */
-  --primary: 164 19% 40%;
+  /* Primary: Vibrant AI Purple */
+  --primary: 258 80% 58%;
   --primary-foreground: 0 0% 100%;
 
-  /* Secondary: Soft warm beige */
-  --secondary: 40 10% 90%;
-  --secondary-foreground: 210 11% 15%;
+  /* Secondary: Soft cool gray */
+  --secondary: 220 15% 92%;
+  --secondary-foreground: 230 25% 20%;
 
   /* Muted: Lighter text for secondary info */
-  --muted: 40 10% 92%;
-  --muted-foreground: 210 5% 45%;
+  --muted: 220 15% 94%;
+  --muted-foreground: 230 10% 45%;
 
-  /* Accent: Same as primary for subtle highlights or a complementary tone */
-  --accent: 40 10% 92%;
-  --accent-foreground: 210 11% 15%;
+  /* Accent: Bright blue complementary tone */
+  --accent: 200 90% 45%;
+  --accent-foreground: 0 0% 100%;
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 40 5% 85%;
-  --ring: 164 19% 40%;
+  --input: 220 15% 90%;
+  --ring: 258 80% 58%;
 
   --radius: 0.5rem;
 
@@ -151,45 +151,45 @@
   --elevate-1: rgba(255,255,255, .04);
   --elevate-2: rgba(255,255,255, .09);
 
-  --background: 210 11% 10%;
-  --foreground: 40 10% 96%;
+  --background: 230 25% 8%;
+  --foreground: 220 20% 96%;
 
-  --border: 210 11% 20%;
+  --border: 230 15% 22%;
 
-  --card: 210 11% 13%;
-  --card-foreground: 40 10% 96%;
-  --card-border: 210 11% 20%;
+  --card: 230 22% 12%;
+  --card-foreground: 220 20% 96%;
+  --card-border: 230 15% 22%;
 
-  --sidebar: 210 11% 13%;
-  --sidebar-foreground: 40 10% 96%;
-  --sidebar-border: 210 11% 20%;
-  --sidebar-primary: 164 19% 50%;
+  --sidebar: 230 22% 12%;
+  --sidebar-foreground: 220 20% 96%;
+  --sidebar-border: 230 15% 22%;
+  --sidebar-primary: 258 80% 66%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 210 11% 20%;
-  --sidebar-accent-foreground: 40 10% 96%;
-  --sidebar-ring: 164 19% 50%;
+  --sidebar-accent: 230 15% 20%;
+  --sidebar-accent-foreground: 220 20% 96%;
+  --sidebar-ring: 258 80% 66%;
 
-  --popover: 210 11% 13%;
-  --popover-foreground: 40 10% 96%;
-  --popover-border: 210 11% 20%;
+  --popover: 230 22% 12%;
+  --popover-foreground: 220 20% 96%;
+  --popover-border: 230 15% 22%;
 
-  --primary: 164 19% 50%;
+  --primary: 258 80% 66%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 210 11% 20%;
-  --secondary-foreground: 40 10% 96%;
+  --secondary: 230 15% 20%;
+  --secondary-foreground: 220 20% 96%;
 
-  --muted: 210 11% 18%;
-  --muted-foreground: 210 5% 65%;
+  --muted: 230 15% 18%;
+  --muted-foreground: 220 10% 65%;
 
-  --accent: 210 11% 20%;
-  --accent-foreground: 40 10% 96%;
+  --accent: 200 90% 55%;
+  --accent-foreground: 0 0% 100%;
 
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 210 11% 20%;
-  --ring: 164 19% 50%;
+  --input: 230 15% 22%;
+  --ring: 258 80% 66%;
 }
 
 @layer base {
