@@ -336,18 +336,6 @@ export default function LandingPage() {
               </Accordion>
             </motion.div>
 
-            <motion.div variants={fadeIn} className="p-8 rounded-3xl bg-secondary/50 border border-border">
-              <h3 className="text-xl font-serif font-semibold mb-6 flex items-center gap-2">
-                取消與退費機制
-              </h3>
-              <ul className="space-y-4 text-muted-foreground">
-                <li className="flex gap-4"><div className="w-1.5 h-1.5 rounded-full bg-foreground/30 shrink-0 mt-2"></div><p><strong>開課 7 天前取消：</strong>全額退費（扣除金流手續費），或保留一次轉場名額</p></li>
-                <li className="flex gap-4"><div className="w-1.5 h-1.5 rounded-full bg-foreground/30 shrink-0 mt-2"></div><p><strong>開課前 3–7 天取消：</strong>僅能保留至下一場</p></li>
-                <li className="flex gap-4"><div className="w-1.5 h-1.5 rounded-full bg-foreground/30 shrink-0 mt-2"></div><p><strong>開課前 3 天內或未出席：</strong>恕不退費</p></li>
-                <li className="flex gap-4"><div className="w-1.5 h-1.5 rounded-full bg-foreground/30 shrink-0 mt-2"></div><p><strong>因人數不足無法開課：</strong>全額退費或轉至下一場</p></li>
-              </ul>
-            </motion.div>
-
           </motion.div>
         </section>
 
