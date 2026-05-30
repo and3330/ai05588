@@ -17,6 +17,7 @@ import { lineNotifyAdminManualPurchase, lineNotifyCoursePurchase } from "../lib/
 import { manychatNotifyCoursePurchase } from "../lib/manychat-api";
 import { syncToGoogleSheets } from "../lib/google-sheets";
 import { detectCountryFromPhone } from "../lib/phone-country";
+import { captureShowcaseScreenshot } from "./board";
 
 const FX_RATES_TO_TWD: Record<string, number> = {
   TWD: 1,
@@ -5419,6 +5420,9 @@ router.post("/admin/showcase-websites", requireAdmin, async (req: Request, res: 
         userName: "官方",
       })
       .returning();
+    if (row?.id) {
+      void captureShowcaseScreenshot(row.id, trimmedUrl);
+    }
     res.json(row);
   } catch (err) {
     console.error("Admin create showcase website error:", err);
@@ -5450,6 +5454,9 @@ router.put("/admin/showcase-websites/:id", requireAdmin, async (req: Request, re
       res.status(404).json({ message: "找不到此網頁" });
       return;
     }
+    if (row.approved && !row.screenshotUrl) {
+      void captureShowcaseScreenshot(row.id, row.url);
+    }
     res.json(row);
   } catch (err) {
     console.error("Admin update showcase website error:", err);
@@ -5475,6 +5482,35 @@ router.delete("/admin/showcase-websites/:id", requireAdmin, async (req: Request,
     res.json({ success: true });
   } catch (err) {
     console.error("Admin delete showcase website error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/admin/showcase-websites/:id/screenshot", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = parseInt(String(req.params.id));
+    if (isNaN(id)) {
+      res.status(400).json({ message: "無效的 ID" });
+      return;
+    }
+    const [site] = await db
+      .select({ id: showcaseWebsitesTable.id, url: showcaseWebsitesTable.url })
+      .from(showcaseWebsitesTable)
+      .where(eq(showcaseWebsitesTable.id, id))
+      .limit(1);
+    if (!site) {
+      res.status(404).json({ message: "找不到此網頁" });
+      return;
+    }
+    await captureShowcaseScreenshot(site.id, site.url);
+    const [updated] = await db
+      .select()
+      .from(showcaseWebsitesTable)
+      .where(eq(showcaseWebsitesTable.id, id))
+      .limit(1);
+    res.json(updated || { success: true });
+  } catch (err) {
+    console.error("Admin recapture showcase screenshot error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

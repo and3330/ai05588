@@ -12,6 +12,10 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
+  Search,
+  Download,
+  AlertTriangle,
+  Gauge,
 } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 
@@ -20,11 +24,34 @@ interface ShowcaseWebsite {
   url: string;
   title: string;
   description: string | null;
+  screenshotUrl: string | null;
   type: "official" | "student";
   userName: string | null;
   approved: boolean;
   featured: boolean;
   createdAt: string;
+}
+
+type SeoStatus = "pass" | "warn" | "fail";
+
+interface SeoItem {
+  key: string;
+  label: string;
+  status: SeoStatus;
+  detail: string;
+  suggestion: string;
+}
+
+interface SeoReport {
+  url: string;
+  finalUrl: string;
+  fetchedOk: boolean;
+  checkedAt: string;
+  score: number;
+  passCount: number;
+  totalCount: number;
+  items: SeoItem[];
+  markdown: string;
 }
 
 type TabType = "official" | "student";
@@ -57,7 +84,24 @@ function WebsiteCard({ site }: { site: ShowcaseWebsite }) {
         </div>
       )}
 
-      <div className="h-2 bg-gradient-to-r from-primary/60 to-violet-400/60" />
+      {site.screenshotUrl ? (
+        <a href={site.url} target="_blank" rel="noopener noreferrer" className="block">
+          <div className="aspect-[16/10] overflow-hidden bg-muted">
+            <img
+              src={site.screenshotUrl}
+              alt={site.title}
+              loading="lazy"
+              className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-500"
+            />
+          </div>
+        </a>
+      ) : (
+        <div className="aspect-[16/10] bg-gradient-to-br from-primary/10 via-violet-100 to-emerald-50 flex items-center justify-center">
+          <Globe className="w-10 h-10 text-primary/40" />
+        </div>
+      )}
+
+      <div className="h-1.5 bg-gradient-to-r from-primary/60 to-violet-400/60" />
 
       <div className="p-5">
         <div className="flex items-start gap-3 mb-3">
@@ -111,6 +155,72 @@ function WebsiteCard({ site }: { site: ShowcaseWebsite }) {
   );
 }
 
+function SeoResultPanel({ report, onDownload }: { report: SeoReport; onDownload: () => void }) {
+  const statusStyles: Record<SeoStatus, string> = {
+    pass: "bg-emerald-50 border-emerald-200 text-emerald-700",
+    warn: "bg-amber-50 border-amber-200 text-amber-700",
+    fail: "bg-red-50 border-red-200 text-red-700",
+  };
+  const statusIcon = (status: SeoStatus) => {
+    if (status === "pass") return <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />;
+    if (status === "warn") return <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />;
+    return <XCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />;
+  };
+  const scoreColor = report.score >= 80 ? "text-emerald-600" : report.score >= 50 ? "text-amber-600" : "text-red-600";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="bg-white border border-border rounded-xl p-4 space-y-3"
+    >
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2">
+          <Gauge className={`w-5 h-5 ${scoreColor}`} />
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              SEO 分數 <span className={scoreColor}>{report.score}</span>/100
+            </p>
+            <p className="text-xs text-muted-foreground">
+              通過 {report.passCount}/{report.totalCount} 項檢查
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onDownload}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 transition-colors"
+        >
+          <Download className="w-4 h-4" />
+          下載優化清單
+        </button>
+      </div>
+
+      {!report.fetchedOk && (
+        <div className="flex items-center gap-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg">
+          <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+          <span className="text-xs text-amber-700">無法完整讀取網站內容，部分結果可能不準確。</span>
+        </div>
+      )}
+
+      <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+        {report.items.map((item) => (
+          <div key={item.key} className={`flex items-start gap-2 p-2.5 border rounded-lg ${statusStyles[item.status]}`}>
+            {statusIcon(item.status)}
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{item.label}</p>
+              <p className="text-xs opacity-90">{item.detail}</p>
+              {item.status !== "pass" && item.suggestion && (
+                <p className="text-xs mt-0.5 opacity-80">建議：{item.suggestion}</p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
 function SubmitForm({ onSuccess }: { onSuccess: () => void }) {
   const [url, setUrl] = React.useState("");
   const [title, setTitle] = React.useState("");
@@ -118,6 +228,52 @@ function SubmitForm({ onSuccess }: { onSuccess: () => void }) {
   const [submitting, setSubmitting] = React.useState(false);
   const [submitted, setSubmitted] = React.useState(false);
   const [error, setError] = React.useState("");
+  const [seoChecking, setSeoChecking] = React.useState(false);
+  const [seoReport, setSeoReport] = React.useState<SeoReport | null>(null);
+  const [seoError, setSeoError] = React.useState("");
+
+  const handleSeoCheck = async () => {
+    if (!url.trim()) {
+      setSeoError("請先輸入網站網址");
+      return;
+    }
+    setSeoChecking(true);
+    setSeoError("");
+    setSeoReport(null);
+    try {
+      const res = await fetch(`/api/showcase-websites/seo-check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ url: url.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "檢測失敗");
+      setSeoReport(data);
+    } catch (err: any) {
+      setSeoError(err.message || "檢測失敗");
+    } finally {
+      setSeoChecking(false);
+    }
+  };
+
+  const handleDownloadReport = () => {
+    if (!seoReport) return;
+    const blob = new Blob([seoReport.markdown], { type: "text/markdown;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    let host = "website";
+    try {
+      host = new URL(seoReport.finalUrl || seoReport.url).hostname;
+    } catch {
+      // ignore
+    }
+    link.download = `SEO優化清單-${host}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -179,15 +335,42 @@ function SubmitForm({ onSuccess }: { onSuccess: () => void }) {
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
           <label className="block text-sm font-medium text-foreground mb-1">網站網址 *</label>
-          <input
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://mywebsite.com"
-            required
-            className="w-full px-3 py-2 bg-white border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-          />
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://mywebsite.com"
+              required
+              className="flex-1 px-3 py-2 bg-white border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+            />
+            <button
+              type="button"
+              onClick={handleSeoCheck}
+              disabled={seoChecking || !url.trim()}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-primary/10 text-primary border border-primary/20 rounded-xl text-sm font-medium hover:bg-primary/15 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              {seoChecking ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Search className="w-4 h-4" />
+              )}
+              {seoChecking ? "檢測中..." : "檢測 SEO"}
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            免費檢查基本 SEO 標籤與 sitemap，並可下載優化清單。
+          </p>
         </div>
+
+        {seoError && (
+          <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+            <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+            <span className="text-sm text-amber-700">{seoError}</span>
+          </div>
+        )}
+
+        {seoReport && <SeoResultPanel report={seoReport} onDownload={handleDownloadReport} />}
         <div>
           <label className="block text-sm font-medium text-foreground mb-1">網站名稱 *</label>
           <input

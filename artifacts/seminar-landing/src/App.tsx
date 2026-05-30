@@ -23,6 +23,7 @@ const AiVideoCourse = lazy(() => import("./pages/AiVideoCourse"));
 const CourseCheckout = lazy(() => import("./pages/CourseCheckout"));
 const Global = lazy(() => import("./pages/Global"));
 const GlobalCheckout = lazy(() => import("./pages/GlobalCheckout"));
+const Showcase = lazy(() => import("./pages/Showcase"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -49,6 +50,7 @@ function Router() {
         <Route path="/vsl" component={Vsl} />
         <Route path="/thank-you" component={ThankYou} />
         <Route path="/services" component={Services} />
+        <Route path="/showcase" component={Showcase} />
         <Route path="/ai-upgrade" component={AiUpgrade} />
         <Route path="/terms" component={Terms} />
         <Route path="/privacy" component={Privacy} />

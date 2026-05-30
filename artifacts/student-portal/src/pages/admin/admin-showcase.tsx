@@ -12,6 +12,7 @@ import {
   Edit2,
   Save,
   X,
+  Camera,
 } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 
@@ -20,6 +21,7 @@ interface ShowcaseWebsite {
   url: string;
   title: string;
   description: string | null;
+  screenshotUrl: string | null;
   type: "official" | "student";
   userName: string | null;
   approved: boolean;
@@ -108,6 +110,22 @@ export default function AdminShowcase() {
   const startEdit = (site: ShowcaseWebsite) => {
     setEditingId(site.id);
     setForm({ url: site.url, title: site.title, description: site.description || "" });
+  };
+
+  const [recapturing, setRecapturing] = React.useState<number | null>(null);
+  const handleRecapture = async (id: number) => {
+    setRecapturing(id);
+    try {
+      await fetch(`/api/admin/showcase-websites/${id}/screenshot`, {
+        method: "POST",
+        credentials: "include",
+      });
+      fetchWebsites();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setRecapturing(null);
+    }
   };
 
   const pendingCount = websites.filter((w) => !w.approved).length;
@@ -233,6 +251,20 @@ export default function AdminShowcase() {
                 </div>
               ) : (
                 <div className="flex items-center gap-4">
+                  <div className="w-28 flex-shrink-0 hidden sm:block">
+                    {site.screenshotUrl ? (
+                      <img
+                        src={site.screenshotUrl}
+                        alt={site.title}
+                        loading="lazy"
+                        className="w-28 h-[70px] object-cover object-top rounded-lg border border-border/50"
+                      />
+                    ) : (
+                      <div className="w-28 h-[70px] rounded-lg border border-border/50 bg-muted flex items-center justify-center">
+                        <Globe className="w-5 h-5 text-muted-foreground/40" />
+                      </div>
+                    )}
+                  </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <h3 className="font-semibold text-sm truncate">{site.title}</h3>
@@ -266,6 +298,19 @@ export default function AdminShowcase() {
                     </a>
                     <BeautifulButton size="sm" variant="ghost" onClick={() => startEdit(site)}>
                       <Edit2 className="w-3.5 h-3.5" />
+                    </BeautifulButton>
+                    <BeautifulButton
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleRecapture(site.id)}
+                      disabled={recapturing === site.id}
+                      title="重新擷取縮圖"
+                    >
+                      {recapturing === site.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="w-3.5 h-3.5" />
+                      )}
                     </BeautifulButton>
                     {!site.approved ? (
                       <BeautifulButton size="sm" variant="primary" onClick={() => handleApprove(site.id, true)}>

@@ -2,8 +2,26 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { announcementsTable, resourcesTable, usersTable, creditTransactionsTable, showcaseWebsitesTable, lessonsTable, resourceDownloadLogsTable } from "@workspace/db/schema";
 import { eq, desc, sql, and, or } from "drizzle-orm";
+import { analyzeSeo } from "../lib/seoCheck";
+import { captureAndStoreScreenshot } from "../lib/screenshot";
 
 const router: IRouter = Router();
+
+async function captureShowcaseScreenshot(id: number, url: string): Promise<void> {
+  try {
+    const screenshotUrl = await captureAndStoreScreenshot(url);
+    if (screenshotUrl) {
+      await db
+        .update(showcaseWebsitesTable)
+        .set({ screenshotUrl, updatedAt: new Date() })
+        .where(eq(showcaseWebsitesTable.id, id));
+    }
+  } catch (err) {
+    console.error("Showcase screenshot capture failed:", err);
+  }
+}
+
+export { captureShowcaseScreenshot };
 
 router.get("/announcements", async (req: Request, res: Response) => {
   if (!req.session.userId) {
@@ -287,10 +305,73 @@ router.post("/showcase-websites", async (req: Request, res: Response) => {
       })
       .returning();
 
+    if (row?.id) {
+      void captureShowcaseScreenshot(row.id, trimmedUrl);
+    }
+
     res.json({ message: "提交成功！等待管理員審核", website: row });
   } catch (err) {
     console.error("Submit showcase website error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/showcase-websites/public", async (req: Request, res: Response) => {
+  try {
+    const typeFilter = req.query.type as string | undefined;
+    let condition;
+    if (typeFilter === "official") {
+      condition = and(
+        eq(showcaseWebsitesTable.type, "official"),
+        eq(showcaseWebsitesTable.approved, true),
+      );
+    } else if (typeFilter === "student") {
+      condition = and(
+        eq(showcaseWebsitesTable.type, "student"),
+        eq(showcaseWebsitesTable.approved, true),
+      );
+    } else {
+      condition = eq(showcaseWebsitesTable.approved, true);
+    }
+
+    const rows = await db
+      .select({
+        id: showcaseWebsitesTable.id,
+        url: showcaseWebsitesTable.url,
+        title: showcaseWebsitesTable.title,
+        description: showcaseWebsitesTable.description,
+        screenshotUrl: showcaseWebsitesTable.screenshotUrl,
+        type: showcaseWebsitesTable.type,
+        userName: showcaseWebsitesTable.userName,
+        featured: showcaseWebsitesTable.featured,
+        createdAt: showcaseWebsitesTable.createdAt,
+      })
+      .from(showcaseWebsitesTable)
+      .where(condition)
+      .orderBy(desc(showcaseWebsitesTable.featured), desc(showcaseWebsitesTable.createdAt));
+    res.json(rows);
+  } catch (err) {
+    console.error("Get public showcase websites error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.post("/showcase-websites/seo-check", async (req: Request, res: Response) => {
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  try {
+    const { url } = req.body;
+    if (!url || typeof url !== "string" || !url.trim()) {
+      res.status(400).json({ message: "請提供要檢測的網址" });
+      return;
+    }
+    const report = await analyzeSeo(url.trim());
+    res.json(report);
+  } catch (err) {
+    console.error("SEO check error:", err);
+    res.status(500).json({ message: "檢測時發生錯誤，請稍後再試" });
   }
 });
 

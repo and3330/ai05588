@@ -6,3 +6,4 @@
 - [Course grant unification](course-grant-unification.md) — single entrypoint for course enrollment grant/revoke with atomic audit trail.
 - [Email template rendering](email-template-rendering.md) — admin HTML templates use {{var}} substitution; escape text vars, allow-list raw-HTML vars.
 - [Test-send endpoints](test-send-endpoints.md) — admin "send test email" endpoints must hard-lock recipient to the caller's own email to prevent open-relay abuse.
+- [SSRF guard for user-supplied URL fetches](ssrf-user-supplied-url-fetch.md) — DNS-resolve + per-IP private check + manual-redirect re-validation before fetching any user URL; string blocklists are bypassable.

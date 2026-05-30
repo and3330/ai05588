@@ -47,6 +47,11 @@ const ROUTE_META: RouteMeta[] = [
     description: "提供企業 AI 導入顧問、客製化培訓、品牌 AI 系統建置。讓你的團隊用 AI 提升 10 倍效率。",
   },
   {
+    path: "/showcase",
+    title: "學員作品集｜真實上線的網站成果 — Nocoding AI 大學",
+    description: "看看 Nocoding AI 大學的學員如何運用所學，不寫程式也能親手打造並上線專業網站。你也可以做到。",
+  },
+  {
     path: "/ai-upgrade",
     title: "AI 升級方案｜為你的事業裝上 AI 引擎 — Nocoding AI 大學",
     description: "幫你的網站、行銷、客服全面升級為 AI 驅動。一次完成自動化系統建置，立刻看到成效。",
