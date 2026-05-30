@@ -294,7 +294,7 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       TradeDesc: productName.slice(0, 200),
       ItemName: productName.slice(0, 200),
       ReturnURL: `${baseUrl}/api/ecpay/installment-notify`,
-      ClientBackURL: `${baseUrl}/checkout/success?ecpay=1&plan=${planKey}`,
+      ClientBackURL: `${baseUrl}/checkout/success?ecpay=1&plan=${planKey}&trade_no=${merchantTradeNo}`,
       OrderResultURL: `${baseUrl}/api/ecpay/installment-return`,
       ChoosePayment: "Credit",
       CreditInstallment: String(installmentNum),
@@ -367,6 +367,50 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
   }
 });
 
+router.get("/ecpay/purchase-info", async (req, res) => {
+  const tradeNo = req.query.trade_no as string;
+  if (!tradeNo) {
+    res.status(400).json({ message: "缺少 trade_no" });
+    return;
+  }
+
+  try {
+    const [row] = await db
+      .select({
+        status: purchasesTable.status,
+        amount: purchasesTable.amount,
+        currency: purchasesTable.currency,
+        productName: purchasesTable.productName,
+        planCode: purchasesTable.planCode,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+      })
+      .from(purchasesTable)
+      .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
+      .where(eq(purchasesTable.stripeCheckoutSessionId, tradeNo))
+      .limit(1);
+
+    if (!row) {
+      res.json({ status: "pending", sessionId: tradeNo });
+      return;
+    }
+
+    res.json({
+      status: row.status === "completed" ? "paid" : row.status,
+      email: row.userEmail || "",
+      name: row.userName || "",
+      amount: String(row.amount ?? ""),
+      currency: row.currency || "TWD",
+      sessionId: tradeNo,
+      plan: row.planCode || "",
+      productName: row.productName || "",
+    });
+  } catch (err) {
+    console.error("ECPay purchase-info error:", err);
+    res.status(500).json({ message: "無法查詢訂單" });
+  }
+});
+
 router.post("/ecpay/installment-notify", async (req, res) => {
   await handleEcpayCallback(req, res, "notify");
 });
@@ -423,7 +467,7 @@ async function handleEcpayCallback(req: Request, res: Response, source: "notify"
       const pending = ecpayPendingOrders.get(merchantTradeNo);
       const plan = pending?.plan || (body?.CustomField1 as "seminar" | "ai-video") || "seminar";
       if (rtnCode === "1") {
-        res.redirect(`/checkout/success?ecpay=1&plan=${plan}`);
+        res.redirect(`/checkout/success?ecpay=1&plan=${plan}&trade_no=${merchantTradeNo}`);
       } else {
         res.redirect(`/checkout?ecpay_error=${encodeURIComponent(body?.RtnMsg || "failed")}`);
       }

@@ -1,2 +1,8 @@
+- [Email case-insensitive lookups](email-case-insensitive-lookups.md) — emails stored verbatim; always match with lower(email) or lookups silently miss (broke forgot-password + login).
+- [Checkout success & email delivery](checkout-success-and-email-delivery.md) — success page must read recorded paid status; ECPay pending context is in-memory only; Resend free tier is 2 req/s with no retry.
 - [Drizzle pg error wrapping](drizzle-pg-error-wrapping.md) — drizzle-orm node-postgres wraps pg errors; the Postgres code (e.g. 23505) lives under err.cause.code, not err.code.
 - [lib/db composite declarations](lib-db-composite-declarations.md) — lib/db is a composite TS project; editing its schema enums needs a declaration rebuild or api-server typechecks against stale dist.
+- [api-zod codegen propagation](api-zod-codegen-propagation.md) — how regenerated api-zod types reach api-server, and the duplicate-export trap when rebuilding its dist.
+- [Course grant unification](course-grant-unification.md) — single entrypoint for course enrollment grant/revoke with atomic audit trail.
+- [Email template rendering](email-template-rendering.md) — admin HTML templates use {{var}} substitution; escape text vars, allow-list raw-HTML vars.
+- [Test-send endpoints](test-send-endpoints.md) — admin "send test email" endpoints must hard-lock recipient to the caller's own email to prevent open-relay abuse.

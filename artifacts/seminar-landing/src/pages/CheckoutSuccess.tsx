@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle, ArrowRight, Loader2, Download, BookOpen, PartyPopper, MessageCircle, Phone } from "lucide-react";
+import { CheckCircle, ArrowRight, Loader2, Download, BookOpen, PartyPopper, MessageCircle, Phone, Clock } from "lucide-react";
 import { Footer } from "../components/Footer";
 
 interface PurchaseInfo {
@@ -28,6 +28,8 @@ export default function CheckoutSuccess() {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get("session_id");
     const isAirwallex = params.get("airwallex") === "1";
+    const isEcpay = params.get("ecpay") === "1";
+    const tradeNo = params.get("trade_no");
     const intentId = params.get("intent_id") || params.get("id");
 
     if (isAirwallex && intentId) {
@@ -57,6 +59,33 @@ export default function CheckoutSuccess() {
           });
       };
       pollAirwallex();
+    } else if (isEcpay && tradeNo) {
+      let retries = 0;
+      const pollEcpay = () => {
+        fetch(`/api/ecpay/purchase-info?trade_no=${encodeURIComponent(tradeNo)}`)
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data && data.status === "paid") {
+              setInfo(data);
+              setLoading(false);
+            } else if (retries < 10) {
+              retries++;
+              setTimeout(pollEcpay, 3000);
+            } else {
+              setInfo(data);
+              setLoading(false);
+            }
+          })
+          .catch(() => {
+            if (retries < 10) {
+              retries++;
+              setTimeout(pollEcpay, 3000);
+            } else {
+              setLoading(false);
+            }
+          });
+      };
+      pollEcpay();
     } else if (sessionId) {
       fetch(`/api/stripe/landing-purchase-info?session_id=${sessionId}`)
         .then((res) => (res.ok ? res.json() : null))
@@ -102,6 +131,69 @@ export default function CheckoutSuccess() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      </div>
+    );
+  }
+
+  if (info?.status !== "paid") {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <div className="flex-1 flex items-center justify-center px-4 py-16">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="max-w-xl w-full text-center"
+          >
+            <div className="w-20 h-20 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-8">
+              <Clock className="w-10 h-10 text-amber-600" />
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-black text-foreground mb-4">
+              付款確認中
+            </h1>
+            <p className="text-lg text-muted-foreground mb-3">
+              我們正在確認您的付款，這可能需要幾分鐘。確認完成後，開通通知與登入資訊將寄送至您的信箱。
+            </p>
+            <p className="text-sm text-muted-foreground/80 mb-3">
+              We're confirming your payment. Once it's confirmed, your account details will be emailed to you.
+            </p>
+            <p className="text-base text-muted-foreground mb-10">
+              若您已完成付款但超過 30 分鐘仍未收到確認信，請透過下方管道聯繫我們協助查詢。
+            </p>
+
+            <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm mb-8">
+              <p className="text-muted-foreground mb-3">需要協助嗎？聯繫官方客服</p>
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <a
+                  href="https://lin.ee/xTi1XBz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#06C755] text-white font-bold hover:bg-[#05b34d] transition-all hover:-translate-y-0.5 shadow-md"
+                >
+                  <MessageCircle className="w-5 h-5" />
+                  LINE 詢問
+                </a>
+                <a
+                  href="https://wa.me/85251648207"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#25D366] text-white font-bold hover:bg-[#1da851] transition-all hover:-translate-y-0.5 shadow-md"
+                >
+                  <Phone className="w-5 h-5" />
+                  WhatsApp 詢問
+                </a>
+              </div>
+            </div>
+
+            <a
+              href="/"
+              className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm"
+            >
+              ← 返回首頁
+            </a>
+          </motion.div>
+        </div>
+        <Footer />
       </div>
     );
   }

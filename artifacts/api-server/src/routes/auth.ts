@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { generateUniqueReferralCode, processReferralReward } from "./referral";
 import { sendPasswordResetEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
@@ -116,7 +116,7 @@ router.post("/auth/login", async (req, res) => {
     const [user] = await db
       .select()
       .from(usersTable)
-      .where(eq(usersTable.email, email))
+      .where(sql`lower(${usersTable.email}) = ${email.trim().toLowerCase()}`)
       .limit(1);
 
     if (!user) {
@@ -243,7 +243,7 @@ router.post("/auth/forgot-password", async (req, res) => {
     const [user] = await db
       .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
       .from(usersTable)
-      .where(eq(usersTable.email, normalizedEmail))
+      .where(sql`lower(${usersTable.email}) = ${normalizedEmail}`)
       .limit(1);
 
     if (user) {
