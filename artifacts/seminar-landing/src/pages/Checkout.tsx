@@ -992,6 +992,22 @@ export default function Checkout() {
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
 
+                {airwallexAvailable && (
+                  <button
+                    onClick={handleAirwallexPayment}
+                    className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-sky-500/30 hover:border-sky-500 bg-sky-500/5 hover:bg-sky-500/10 transition-all duration-200 group"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-500 to-blue-500 flex items-center justify-center shrink-0">
+                      <CreditCard className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-bold text-foreground group-hover:text-sky-600 transition-colors">Airwallex 信用卡一次付清</p>
+                      <p className="text-xs text-muted-foreground">馬來西亞、新加坡等海外信用卡適用</p>
+                    </div>
+                    <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-sky-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                  </button>
+                )}
+
                 <a
                   href="https://lin.ee/xTi1XBz"
                   target="_blank"
