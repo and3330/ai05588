@@ -209,7 +209,23 @@ interface AdRoasData {
   roi: number;
 }
 
-type Tab = "overview" | "daily" | "expenses" | "income" | "ad-roas" | "course-pnl";
+type Tab = "overview" | "daily" | "expenses" | "income" | "ad-roas" | "course-pnl" | "channel-pnl";
+
+type ChannelPnLRow = {
+  channel: string;
+  label: string;
+  count: number;
+  revenue: number;
+  fees: number;
+  tax: number;
+  grossProfit: number;
+  feeEstimated: boolean;
+};
+
+type ChannelPnL = {
+  channels: ChannelPnLRow[];
+  totals: { count: number; revenue: number; fees: number; tax: number; grossProfit: number };
+};
 
 export default function AdminFinance() {
   const [tab, setTab] = React.useState<Tab>("overview");
@@ -223,6 +239,7 @@ export default function AdminFinance() {
   const [projects, setProjects] = React.useState<ProjectInfo[]>([]);
   const [courseStats, setCourseStats] = React.useState<CourseStats | null>(null);
   const [projectPnl, setProjectPnl] = React.useState<ProjectPnL | null>(null);
+  const [channelPnl, setChannelPnl] = React.useState<ChannelPnL | null>(null);
   const [allocateShared, setAllocateShared] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
 
@@ -259,6 +276,15 @@ export default function AdminFinance() {
     }
   }, []);
 
+  const fetchChannelPnl = React.useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/api/admin/finance/channel-pnl`, { credentials: "include" });
+      if (res.ok) setChannelPnl(await res.json());
+    } catch (err) {
+      console.error("Failed to fetch channel pnl:", err);
+    }
+  }, []);
+
   const fetchAll = React.useCallback(async () => {
     setLoading(true);
     try {
@@ -274,13 +300,13 @@ export default function AdminFinance() {
       if (iRes.ok) setIncome(await iRes.json());
       if (pRes.ok) setProjects(await pRes.json());
       if (csRes.ok) setCourseStats(await csRes.json());
-      await Promise.all([fetchDailyOrders(dailyDays), fetchAdRoas(adRoasDays), fetchProjectPnl(allocateShared)]);
+      await Promise.all([fetchDailyOrders(dailyDays), fetchAdRoas(adRoasDays), fetchProjectPnl(allocateShared), fetchChannelPnl()]);
     } catch (err) {
       console.error("Failed to fetch finance data:", err);
     } finally {
       setLoading(false);
     }
-  }, [fetchDailyOrders, dailyDays, fetchAdRoas, adRoasDays, fetchProjectPnl, allocateShared]);
+  }, [fetchDailyOrders, dailyDays, fetchAdRoas, adRoasDays, fetchProjectPnl, allocateShared, fetchChannelPnl]);
 
   React.useEffect(() => {
     fetchAll();
@@ -367,7 +393,7 @@ export default function AdminFinance() {
       </motion.div>
 
       <div className="flex gap-2 border-b border-border pb-0 overflow-x-auto">
-        {(["overview", "course-pnl", "daily", "ad-roas", "expenses", "income"] as Tab[]).map((t) => (
+        {(["overview", "course-pnl", "channel-pnl", "daily", "ad-roas", "expenses", "income"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -377,7 +403,7 @@ export default function AdminFinance() {
                 : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
             }`}
           >
-            {t === "overview" ? "總覽" : t === "course-pnl" ? "按課程損益" : t === "daily" ? "每日訂單" : t === "ad-roas" ? "廣告 ROAS" : t === "expenses" ? "支出記錄" : "收入記錄"}
+            {t === "overview" ? "總覽" : t === "course-pnl" ? "按課程損益" : t === "channel-pnl" ? "收款管道" : t === "daily" ? "每日訂單" : t === "ad-roas" ? "廣告 ROAS" : t === "expenses" ? "支出記錄" : "收入記錄"}
           </button>
         ))}
       </div>
@@ -394,6 +420,7 @@ export default function AdminFinance() {
           }}
         />
       )}
+      {tab === "channel-pnl" && <ChannelPnlTab data={channelPnl} />}
       {tab === "ad-roas" && adRoas && (
         <AdRoasTab
           data={adRoas}
@@ -507,6 +534,90 @@ export default function AdminFinance() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function ChannelPnlTab({ data }: { data: ChannelPnL | null }) {
+  if (!data) {
+    return <p className="text-sm text-muted-foreground py-8 text-center">載入中…</p>;
+  }
+  if (data.channels.length === 0) {
+    return <p className="text-sm text-muted-foreground py-8 text-center">尚無已完成的線上購買紀錄</p>;
+  }
+
+  const hasEstimated = data.channels.some((c) => c.feeEstimated);
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+      <p className="text-sm text-muted-foreground">
+        依「收款管道」彙整所有已完成的線上購買（已換算為新台幣）。毛利 = 收款金額 − 手續費 − 營業稅。
+      </p>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard label="總收款" value={formatCurrency(data.totals.revenue)} icon={<TrendingUp className="w-5 h-5" />} color="green" sub={`${data.totals.count} 筆`} />
+        <StatCard label="總手續費" value={`-${formatCurrency(data.totals.fees)}`} icon={<ArrowDownRight className="w-5 h-5" />} color="orange" sub="各管道手續費合計" />
+        <StatCard label="總營業稅" value={`-${formatCurrency(data.totals.tax)}`} icon={<ArrowDownRight className="w-5 h-5" />} color="orange" sub="需開發票的 5% 稅金" />
+        <StatCard label="總毛利" value={formatCurrency(data.totals.grossProfit)} icon={<DollarSign className="w-5 h-5" />} color="blue" sub="扣除手續費與稅金後" />
+      </div>
+
+      <div className="bg-card rounded-2xl border border-border/50 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/30">
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">收款管道</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">筆數</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">收款金額</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">手續費</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">營業稅</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">毛利</th>
+                <th className="text-right px-4 py-3 font-medium text-muted-foreground">毛利率</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.channels.map((c) => {
+                const margin = c.revenue > 0 ? (c.grossProfit / c.revenue) * 100 : 0;
+                return (
+                  <tr key={c.channel} className="border-b border-border/50 last:border-0 hover:bg-muted/20">
+                    <td className="px-4 py-3 font-medium text-foreground">
+                      {c.label}
+                      {c.feeEstimated && <span className="ml-2 text-xs text-amber-600">＊估算</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right text-muted-foreground">{c.count}</td>
+                    <td className="px-4 py-3 text-right font-medium text-green-600">{formatCurrency(c.revenue)}</td>
+                    <td className="px-4 py-3 text-right text-orange-600">-{formatCurrency(c.fees)}</td>
+                    <td className="px-4 py-3 text-right text-orange-600">{c.tax > 0 ? `-${formatCurrency(c.tax)}` : "—"}</td>
+                    <td className="px-4 py-3 text-right font-bold text-blue-600">{formatCurrency(c.grossProfit)}</td>
+                    <td className="px-4 py-3 text-right text-muted-foreground">{margin.toFixed(1)}%</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-border bg-muted/30 font-bold">
+                <td className="px-4 py-3 text-foreground">合計</td>
+                <td className="px-4 py-3 text-right text-muted-foreground">{data.totals.count}</td>
+                <td className="px-4 py-3 text-right text-green-600">{formatCurrency(data.totals.revenue)}</td>
+                <td className="px-4 py-3 text-right text-orange-600">-{formatCurrency(data.totals.fees)}</td>
+                <td className="px-4 py-3 text-right text-orange-600">{data.totals.tax > 0 ? `-${formatCurrency(data.totals.tax)}` : "—"}</td>
+                <td className="px-4 py-3 text-right text-blue-600">{formatCurrency(data.totals.grossProfit)}</td>
+                <td className="px-4 py-3 text-right text-muted-foreground">
+                  {data.totals.revenue > 0 ? ((data.totals.grossProfit / data.totals.revenue) * 100).toFixed(1) : "0.0"}%
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div className="bg-muted/30 rounded-xl border border-border/50 p-4 text-xs text-muted-foreground space-y-1">
+        <p>・收款金額、手續費、營業稅皆以資料庫實際記錄為主，外幣已依匯率換算為新台幣。</p>
+        {hasEstimated && (
+          <p>・標示「＊估算」的管道，部分交易未記錄手續費，系統以該管道的標準費率估算（Stripe 6%、信用卡分期 2.5%、中租 2.6%、Airwallex 3.6%、綠界分期 3 期 2.65% / 6 期 3.65%）。</p>
+        )}
+        <p>・此頁僅統計「線上購買（課程）」，點數儲值訂單不列入。</p>
+      </div>
+    </motion.div>
   );
 }
 

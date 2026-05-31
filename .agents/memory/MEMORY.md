@@ -7,3 +7,4 @@
 - [Email template rendering](email-template-rendering.md) — admin HTML templates use {{var}} substitution; escape text vars, allow-list raw-HTML vars.
 - [Test-send endpoints](test-send-endpoints.md) — admin "send test email" endpoints must hard-lock recipient to the caller's own email to prevent open-relay abuse.
 - [SSRF guard for user-supplied URL fetches](ssrf-user-supplied-url-fetch.md) — DNS-resolve + per-IP private check + manual-redirect re-validation before fetching any user URL; string blocklists are bypassable.
+- [Payment channel tagging & fees](payment-channel-tagging.md) — aggregate by payment_channel (not gateway, which defaults to stripe); channel_fee_amount is 0 for many rows; pay4u 現金分期 has zero records.

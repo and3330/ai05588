@@ -2096,53 +2096,78 @@ const PURCHASE_BONUS_CREDITS = 500;
 
 const VALID_PAYMENT_CHANNELS = ["stripe", "airwallex", "lwallet", "pay4u", "zhongzu", "credit_installment", "wechat", "alipay", "bank_transfer"];
 
-function calculateSettlement(amount: number, channel: string | undefined, invoiceRequired: boolean) {
-  let feeRate = "";
-  let feeAmount = 0;
-  let taxAmount = 0;
-
-  const amt = amount;
-
+// 各收款管道手續費的單一計算來源（amount 與回傳值皆為「分」cents）。
+// 設定費率時務必同步更新 PAYMENT_CHANNEL_FEE_LABELS 顯示字串。
+function channelFeeFor(channel: string | undefined, amountCents: number): number {
   switch (channel) {
     case "stripe":
-      feeRate = "6%";
-      feeAmount = Math.round(amt * 0.06);
-      break;
+      return Math.round(amountCents * 0.06);
     case "airwallex":
     case "lwallet":
-      feeRate = "10NTD+3.6%";
-      feeAmount = Math.round(10 * 100 + amt * 0.036);
-      break;
+      return Math.round(10 * 100 + amountCents * 0.036);
     case "pay4u":
-      feeRate = "2.5%";
-      feeAmount = Math.round(amt * 0.025);
-      break;
+      return Math.round(amountCents * 0.025);
     case "zhongzu":
-      feeRate = "2.6%";
-      feeAmount = Math.round(amt * 0.026);
-      break;
+      return Math.round(amountCents * 0.026);
     case "credit_installment":
-      feeRate = "2.5%+1NTD";
-      feeAmount = Math.round(amt * 0.025 + 1 * 100);
-      break;
-    case "wechat":
-    case "alipay":
-    case "bank_transfer":
-      feeRate = "0%";
-      feeAmount = 0;
-      break;
+      return Math.round(amountCents * 0.025 + 1 * 100);
+    case "ecpay_installment_3":
+      return Math.round(amountCents * 0.0265);
+    case "ecpay_installment_6":
+      return Math.round(amountCents * 0.0365);
     default:
-      feeRate = "";
-      feeAmount = 0;
+      if (channel && channel.startsWith("ecpay_installment_")) return Math.round(amountCents * 0.05);
+      // bank_transfer / wechat / alipay / ecpay 一次付清 / unknown / 未指定
+      return 0;
   }
+}
 
-  if (invoiceRequired) {
-    taxAmount = Math.round(amt * 0.05);
-  }
+const PAYMENT_CHANNEL_FEE_LABELS: Record<string, string> = {
+  stripe: "6%",
+  airwallex: "10NTD+3.6%",
+  lwallet: "10NTD+3.6%",
+  pay4u: "2.5%",
+  zhongzu: "2.6%",
+  credit_installment: "2.5%+1NTD",
+  ecpay_installment_3: "2.65%",
+  ecpay_installment_6: "3.65%",
+  bank_transfer: "0%",
+  wechat: "0%",
+  alipay: "0%",
+};
 
+function calculateSettlement(amount: number, channel: string | undefined, invoiceRequired: boolean) {
+  const amt = amount;
+  const feeAmount = channelFeeFor(channel, amt);
+  const feeRate = channel ? PAYMENT_CHANNEL_FEE_LABELS[channel] ?? "" : "";
+  const taxAmount = invoiceRequired ? Math.round(amt * 0.05) : 0;
   const netAmount = amt - feeAmount - taxAmount;
 
   return { feeRate, feeAmount, taxAmount, netAmount };
+}
+
+// 收款管道顯示名稱（payment_channel -> 中文標籤）
+const PAYMENT_CHANNEL_LABELS: Record<string, string> = {
+  stripe: "Stripe 信用卡",
+  airwallex: "Airwallex",
+  lwallet: "Airwallex（lwallet）",
+  credit_installment: "信用卡分期",
+  zhongzu: "中租分期",
+  pay4u: "現金分期（Pay4U 無卡）",
+  ecpay_installment_3: "綠界分期（3 期）",
+  ecpay_installment_6: "綠界分期（6 期）",
+  ecpay_installment_12: "綠界分期（12 期）",
+  ecpay_installment_18: "綠界分期（18 期）",
+  ecpay_installment_24: "綠界分期（24 期）",
+  ecpay: "綠界（一次付清）",
+  bank_transfer: "銀行轉帳",
+  wechat: "微信支付",
+  alipay: "支付寶",
+  unknown: "未標記",
+};
+
+function channelLabel(channel: string): string {
+  return PAYMENT_CHANNEL_LABELS[channel] || channel;
 }
 
 router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
@@ -3345,6 +3370,107 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) =
     });
   } catch (err) {
     console.error("Admin finance summary error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+// ============================================================================
+// 收款管道損益（每個 payment_channel 的收款、手續費、毛利）
+// ============================================================================
+router.get("/admin/finance/channel-pnl", requireAdminOrSubAdmin, async (_req, res) => {
+  try {
+    const purchases = await db
+      .select({
+        amount: purchasesTable.amount,
+        currency: purchasesTable.currency,
+        status: purchasesTable.status,
+        paymentGateway: purchasesTable.paymentGateway,
+        paymentChannel: purchasesTable.paymentChannel,
+        channelFeeAmount: purchasesTable.channelFeeAmount,
+        taxAmount: purchasesTable.taxAmount,
+        invoiceRequired: purchasesTable.invoiceRequired,
+      })
+      .from(purchasesTable);
+
+    const TAX_RATE = 0.05;
+    const completed = purchases.filter((p) => p.status === "completed");
+
+    type ChannelAgg = {
+      channel: string;
+      label: string;
+      count: number;
+      revenue: number;
+      fees: number;
+      tax: number;
+      grossProfit: number;
+      feeEstimated: boolean;
+    };
+    const byChannel = new Map<string, ChannelAgg>();
+
+    for (const p of completed) {
+      // payment_channel 為主；缺漏時退回 payment_gateway，再退回 unknown
+      const channel = (p.paymentChannel || p.paymentGateway || "unknown").trim() || "unknown";
+      const revenue = toTWD(p.amount / 100, p.currency);
+
+      // 手續費：優先採用資料庫實際記錄，未記錄時以與結算相同的公式估算
+      let fee: number;
+      let estimated = false;
+      if (p.channelFeeAmount && p.channelFeeAmount > 0) {
+        fee = toTWD(p.channelFeeAmount / 100, p.currency);
+      } else {
+        // channelFeeFor 以「分」計算，輸入為原幣金額（分），再換算為新台幣
+        const feeCents = channelFeeFor(channel, p.amount);
+        fee = toTWD(feeCents / 100, p.currency);
+        if (feeCents > 0) estimated = true;
+      }
+
+      // 稅金：優先採用實際記錄，需開發票但未記錄時以 5% 估算
+      let tax = 0;
+      if (p.taxAmount && p.taxAmount > 0) {
+        tax = toTWD(p.taxAmount / 100, p.currency);
+      } else if (p.invoiceRequired) {
+        tax = Math.round(revenue * TAX_RATE);
+      }
+
+      let agg = byChannel.get(channel);
+      if (!agg) {
+        agg = {
+          channel,
+          label: channelLabel(channel),
+          count: 0,
+          revenue: 0,
+          fees: 0,
+          tax: 0,
+          grossProfit: 0,
+          feeEstimated: false,
+        };
+        byChannel.set(channel, agg);
+      }
+      agg.count += 1;
+      agg.revenue += revenue;
+      agg.fees += fee;
+      agg.tax += tax;
+      if (estimated) agg.feeEstimated = true;
+    }
+
+    const channels = Array.from(byChannel.values())
+      .map((c) => ({ ...c, grossProfit: c.revenue - c.fees - c.tax }))
+      .sort((a, b) => b.revenue - a.revenue);
+
+    const totals = channels.reduce(
+      (t, c) => ({
+        count: t.count + c.count,
+        revenue: t.revenue + c.revenue,
+        fees: t.fees + c.fees,
+        tax: t.tax + c.tax,
+        grossProfit: t.grossProfit + c.grossProfit,
+      }),
+      { count: 0, revenue: 0, fees: 0, tax: 0, grossProfit: 0 },
+    );
+
+    res.json({ channels, totals });
+  } catch (err) {
+    console.error("Admin finance channel-pnl error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
