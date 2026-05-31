@@ -1462,6 +1462,68 @@ export default function AdminOrders() {
     setDeletingId(null);
   };
 
+  const handleExportCsv = () => {
+    const csvEscape = (val: string | number | null | undefined): string => {
+      let s = val === null || val === undefined ? "" : String(val);
+      // 防止試算表公式注入：開頭為 = + - @ 或 tab/換行時加上單引號前綴
+      if (/^[=+\-@\t\r\n]/.test(s)) s = `'${s}`;
+      if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    const grantStateLabel = (gs: Order["grantStatus"]): string => {
+      if (!gs || gs.state === "none") return "未發課";
+      if (gs.state === "granted") return `已發課 ${new Date(gs.grantedAt).toLocaleDateString("zh-TW")}`;
+      return `已收回 ${new Date(gs.revokedAt).toLocaleDateString("zh-TW")}`;
+    };
+    const headers = [
+      "訂單編號", "來源", "學員姓名", "Email", "電話", "課程", "商品名稱", "方案代碼",
+      "金額", "幣別", "折台幣", "狀態", "付款通路", "手續費", "營業稅", "淨收入",
+      "需開發票", "發票號碼", "發課狀態", "建立時間",
+    ];
+    const rows = filteredOrders.map((o) => {
+      const resolved = inferCourse(o.productName, o.planCode);
+      const courseLabel = resolved ? COURSE_BADGE[resolved].label : "";
+      const channel = o.paymentChannel
+        ? (o.paymentChannelLabel || channelLabels[o.paymentChannel] || o.paymentChannel)
+        : "";
+      return [
+        o.orderNumber,
+        o.source === "purchase" ? "課程" : "充值",
+        o.userName || "",
+        o.userEmail || "",
+        o.userPhone || "",
+        courseLabel,
+        o.productName,
+        o.planCode || "",
+        o.amount,
+        (o.currency || "TWD").toUpperCase(),
+        o.amountTWD ?? o.amount,
+        statusLabels[o.status] || o.status,
+        channel,
+        o.channelFeeAmount ?? "",
+        o.taxAmount ?? "",
+        o.netAmount ?? "",
+        o.invoiceRequired ? "是" : "否",
+        o.ecpayInvoiceNo || "",
+        grantStateLabel(o.grantStatus),
+        new Date(o.createdAt).toLocaleString("zh-TW"),
+      ];
+    });
+    const csv = [headers, ...rows]
+      .map((row) => row.map(csvEscape).join(","))
+      .join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.download = `訂單_${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const [remindingId, setRemindingId] = React.useState<number | null>(null);
   const [remindMsg, setRemindMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
   const [memberDetailId, setMemberDetailId] = React.useState<string | null>(null);
@@ -1569,6 +1631,15 @@ export default function AdminOrders() {
             <Coins className="w-4 h-4 text-blue-600" />
             <span className="font-bold text-blue-600 text-sm">{topupCount} 筆充值</span>
           </div>
+          <button
+            onClick={handleExportCsv}
+            disabled={filteredOrders.length === 0}
+            className="px-3 py-2 rounded-xl border border-border bg-white text-sm font-medium text-foreground hover:bg-muted/50 transition-colors flex items-center gap-2 disabled:opacity-50"
+            title="匯出目前篩選的訂單為 CSV"
+          >
+            <FileDown className="w-4 h-4" />
+            匯出 CSV
+          </button>
           <button
             onClick={() => setManualOrderOpen(true)}
             className="px-3 py-2 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
