@@ -10,10 +10,15 @@ export function isBunnyConfigured(): boolean {
 }
 
 function getStorageHost(): string {
-  if (!STORAGE_REGION || STORAGE_REGION === "default" || STORAGE_REGION === "de") {
+  let region = STORAGE_REGION.replace(/^https?:\/\//, "").replace(/\/+$/, "").trim();
+  const idx = region.indexOf("storage.bunnycdn.com");
+  if (idx !== -1) {
+    region = region.slice(0, idx).replace(/\.+$/, "");
+  }
+  if (!region || region === "default" || region === "de") {
     return "storage.bunnycdn.com";
   }
-  return `${STORAGE_REGION}.storage.bunnycdn.com`;
+  return `${region}.storage.bunnycdn.com`;
 }
 
 function sanitizeFilename(name: string): string {
