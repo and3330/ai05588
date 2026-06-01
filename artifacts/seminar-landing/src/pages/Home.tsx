@@ -221,7 +221,7 @@ function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSel
           </p>
           <p className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-primary" />
-            約 HK$1,950 / MYR 1,110 / SGD 335
+            約 US$239
           </p>
         </div>
       </div>
