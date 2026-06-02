@@ -2,7 +2,10 @@ export interface AiToolField {
   name: string;
   label: string;
   placeholder: string;
+  optional?: boolean;
 }
+
+export type AiToolImageInput = "none" | "single" | "multiple";
 
 export interface AiToolDef {
   id: string;
@@ -11,6 +14,10 @@ export interface AiToolDef {
   description: string;
   fields: AiToolField[];
   systemPrompt: string;
+  category?: string;
+  requiredCourseSlug?: string;
+  imageInput?: AiToolImageInput;
+  imageRequired?: boolean;
 }
 
 export const AI_TOOLS: AiToolDef[] = [

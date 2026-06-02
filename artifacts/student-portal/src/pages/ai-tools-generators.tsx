@@ -1,15 +1,19 @@
 import React from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { ArrowRight, Wand2, Loader2, Lock } from "lucide-react";
+import { ArrowRight, Wand2, Loader2, Lock, Image as ImageIcon } from "lucide-react";
 
 interface ToolItem {
   id: string;
   name: string;
   description: string;
   lessonNumber: number | null;
+  category?: string | null;
+  imageInput?: "none" | "single" | "multiple";
   isCustom: boolean;
 }
+
+const DEFAULT_CATEGORY = "課程工具";
 
 const TOOL_ICONS: Record<number, string> = {
   0: "📐",
@@ -66,6 +70,17 @@ export default function AiTools() {
   const builtInTools = tools.filter((t) => !t.isCustom);
   const customTools = tools.filter((t) => t.isCustom);
 
+  const groupedBuiltIn = React.useMemo(() => {
+    const map = new Map<string, ToolItem[]>();
+    for (const t of builtInTools) {
+      const key = t.category || DEFAULT_CATEGORY;
+      const arr = map.get(key);
+      if (arr) arr.push(t);
+      else map.set(key, [t]);
+    }
+    return Array.from(map.entries());
+  }, [builtInTools]);
+
   return (
     <div className="space-y-8">
       <motion.div
@@ -106,51 +121,83 @@ export default function AiTools() {
           <p className="text-muted-foreground">完成課程後，對應的 AI 工具就會在這裡出現。</p>
         </motion.div>
       ) : (
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="show"
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
-        >
-          {builtInTools.map((tool) => (
-            <motion.div key={tool.id} variants={itemVariants}>
-              <Link href={`/tools/${tool.id}`}>
-                <div className="group h-full bg-card rounded-2xl p-6 shadow-lg shadow-black/[0.03] border border-border/50 transition-all duration-300 hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 cursor-pointer flex flex-col">
-                  <div className="flex items-start justify-between mb-4">
-                    <span className="text-3xl">
-                      {TOOL_ICONS[tool.lessonNumber ?? 0] || "🤖"}
-                    </span>
-                    {tool.lessonNumber != null && tool.lessonNumber > 0 && (
-                      <span className="px-2.5 py-1 bg-primary/10 text-primary text-xs font-bold rounded-lg">
-                        第 {tool.lessonNumber} 堂
-                      </span>
-                    )}
-                    {(tool.lessonNumber === 0 || tool.lessonNumber === null) && (
-                      <span className="px-2.5 py-1 bg-teal-500/10 text-teal-600 text-xs font-bold rounded-lg">
-                        通用工具
-                      </span>
-                    )}
-                  </div>
+        <div className="space-y-10">
+          {groupedBuiltIn.map(([category, categoryTools]) => (
+            <div key={category}>
+              <h2 className="text-xl font-display font-bold text-foreground mb-4 flex items-center gap-2">
+                <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-primary to-secondary" />
+                {category}
+                <span className="text-sm font-medium text-muted-foreground">（{categoryTools.length}）</span>
+              </h2>
+              <motion.div
+                variants={containerVariants}
+                initial="hidden"
+                animate="show"
+                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+              >
+                {categoryTools.map((tool) => (
+                  <motion.div key={tool.id} variants={itemVariants}>
+                    <Link href={`/tools/${tool.id}`}>
+                      <div className="group h-full bg-card rounded-2xl p-6 shadow-lg shadow-black/[0.03] border border-border/50 transition-all duration-300 hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 cursor-pointer flex flex-col">
+                        <div className="flex items-start justify-between mb-4">
+                          <span className="text-3xl">
+                            {TOOL_ICONS[tool.lessonNumber ?? 0] || "🤖"}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {tool.imageInput && tool.imageInput !== "none" && (
+                              <span className="px-2 py-1 bg-violet-500/10 text-violet-600 text-xs font-bold rounded-lg flex items-center gap-1">
+                                <ImageIcon className="w-3 h-3" />
+                                圖片
+                              </span>
+                            )}
+                            {tool.lessonNumber != null && tool.lessonNumber > 0 && (
+                              <span className="px-2.5 py-1 bg-primary/10 text-primary text-xs font-bold rounded-lg">
+                                第 {tool.lessonNumber} 堂
+                              </span>
+                            )}
+                            {(tool.lessonNumber === 0 || tool.lessonNumber === null) && (
+                              <span className="px-2.5 py-1 bg-teal-500/10 text-teal-600 text-xs font-bold rounded-lg">
+                                通用工具
+                              </span>
+                            )}
+                          </div>
+                        </div>
 
-                  <h3 className="text-lg font-bold font-display text-foreground mb-2">
-                    {tool.name}
-                  </h3>
-                  <p className="text-sm text-muted-foreground flex-1 leading-relaxed">
-                    {tool.description}
-                  </p>
+                        <h3 className="text-lg font-bold font-display text-foreground mb-2">
+                          {tool.name}
+                        </h3>
+                        <p className="text-sm text-muted-foreground flex-1 leading-relaxed">
+                          {tool.description}
+                        </p>
 
-                  <div className="mt-5 pt-4 border-t border-border/50">
-                    <span className="text-primary font-bold text-sm flex items-center group/btn">
-                      開始使用
-                      <ArrowRight className="w-4 h-4 ml-1 transform group-hover:translate-x-1 transition-transform" />
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            </motion.div>
+                        <div className="mt-5 pt-4 border-t border-border/50">
+                          <span className="text-primary font-bold text-sm flex items-center group/btn">
+                            開始使用
+                            <ArrowRight className="w-4 h-4 ml-1 transform group-hover:translate-x-1 transition-transform" />
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  </motion.div>
+                ))}
+              </motion.div>
+            </div>
           ))}
 
-          {customTools.map((tool) => (
+          {customTools.length > 0 && (
+            <div>
+              <h2 className="text-xl font-display font-bold text-foreground mb-4 flex items-center gap-2">
+                <span className="w-1.5 h-6 rounded-full bg-gradient-to-b from-secondary to-primary" />
+                自訂工具
+                <span className="text-sm font-medium text-muted-foreground">（{customTools.length}）</span>
+              </h2>
+              <motion.div
+                variants={containerVariants}
+                initial="hidden"
+                animate="show"
+                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+              >
+                {customTools.map((tool) => (
             <motion.div key={tool.id} variants={itemVariants}>
               <Link href={`/tools/${tool.id}`}>
                 <div className="group h-full bg-card rounded-2xl p-6 shadow-lg shadow-black/[0.03] border border-border/50 transition-all duration-300 hover:shadow-xl hover:border-secondary/20 hover:-translate-y-1 cursor-pointer flex flex-col">
@@ -183,8 +230,11 @@ export default function AiTools() {
                 </div>
               </Link>
             </motion.div>
-          ))}
-        </motion.div>
+                ))}
+              </motion.div>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

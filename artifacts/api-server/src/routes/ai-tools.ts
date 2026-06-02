@@ -5,6 +5,8 @@ import { aiToolResultsTable, customAiToolsTable, aiToolOverridesTable, lessonsTa
 import { eq, and, desc } from "drizzle-orm";
 import { GenerateAiToolBody } from "@workspace/api-zod";
 import { getToolById, type AiToolDef } from "../ai-tools-config";
+import { VIDEO_COURSE_TOOLS, getVideoToolById } from "../video-course-tools-config";
+import { isUserEnrolledInCourse, getUserEnrolledCourseSlugs } from "../lib/courseAccess";
 import { reserveCredits, settleCredits, refundReservation, calculateCredits, type TokenUsage } from "../lib/credit-billing";
 
 const router: IRouter = Router();
@@ -17,6 +19,17 @@ async function resolveToolForUser(toolId: string, userId: number): Promise<AiToo
     .limit(1);
 
   const isAdmin = user?.role === "admin";
+
+  // Course-gated video-creation tools (adapted skills). Gated by enrollment
+  // in the required course; admins bypass via getUserEnrolledCourseSlugs.
+  const videoTool = getVideoToolById(toolId);
+  if (videoTool) {
+    if (videoTool.requiredCourseSlug) {
+      const enrolled = await isUserEnrolledInCourse(userId, videoTool.requiredCourseSlug);
+      if (!enrolled) return null;
+    }
+    return videoTool;
+  }
 
   const builtIn = getToolById(toolId);
   if (builtIn) {
@@ -104,6 +117,32 @@ router.post("/ai-tools/generate", async (req, res) => {
   );
   const userMessage = inputLines.join("\n");
 
+  // Optional image input (vision). `images` is read from the raw body since the
+  // shared zod schema only validates toolId + inputs (extra keys are stripped).
+  const rawImages = Array.isArray((req.body as { images?: unknown }).images)
+    ? ((req.body as { images?: unknown[] }).images as unknown[])
+    : [];
+  const images = rawImages
+    .filter(
+      (u): u is string =>
+        typeof u === "string" && /^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(u),
+    )
+    .slice(0, tool.imageInput === "multiple" ? 6 : 1);
+  const useVision = tool.imageInput && tool.imageInput !== "none" && images.length > 0;
+
+  if (tool.imageRequired && images.length === 0) {
+    await refundReservation(req.session.userId);
+    res.status(400).json({ message: "此工具需要上傳圖片" });
+    return;
+  }
+
+  const userContent = useVision
+    ? [
+        { type: "text" as const, text: userMessage },
+        ...images.map((url) => ({ type: "image_url" as const, image_url: { url } })),
+      ]
+    : userMessage;
+
   try {
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
@@ -119,7 +158,7 @@ router.post("/ai-tools/generate", async (req, res) => {
         max_completion_tokens: 8192,
         messages: [
           { role: "system", content: tool.systemPrompt },
-          { role: "user", content: userMessage },
+          { role: "user", content: userContent },
         ],
         stream: true,
         stream_options: { include_usage: true },
@@ -227,6 +266,13 @@ router.get("/ai-tools/available", async (req, res) => {
       return unlockedLessonNumbers.has(t.lessonNumber);
     });
 
+    // Course-gated video tools: include only when the user is enrolled in the
+    // required course (admins/sub-admins get all slugs from this helper).
+    const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
+    const videoFiltered = VIDEO_COURSE_TOOLS.filter(
+      (t) => !t.requiredCourseSlug || enrolledSlugs.has(t.requiredCourseSlug),
+    );
+
     const allTools = [
       ...builtInFiltered.map((t) => {
         const override = overrideMap.get(t.id);
@@ -236,15 +282,32 @@ router.get("/ai-tools/available", async (req, res) => {
           description: override?.description || t.description,
           lessonNumber: t.lessonNumber,
           fields: override?.fields || t.fields,
+          category: t.category ?? null,
+          imageInput: t.imageInput ?? "none",
+          imageRequired: t.imageRequired ?? false,
           isCustom: false,
         };
       }),
+      ...videoFiltered.map((t) => ({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+        lessonNumber: t.lessonNumber,
+        fields: t.fields,
+        category: t.category ?? null,
+        imageInput: t.imageInput ?? "none",
+        imageRequired: t.imageRequired ?? false,
+        isCustom: false,
+      })),
       ...customFiltered.map((t) => ({
         id: t.toolId,
         name: t.name,
         description: t.description,
         lessonNumber: t.lessonNumber,
         fields: t.fields,
+        category: null,
+        imageInput: "none" as const,
+        imageRequired: false,
         isCustom: true,
       })),
     ];

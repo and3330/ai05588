@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Link, useParams } from "wouter";
 import { motion } from "framer-motion";
-import { ArrowLeft, Wand2, Loader2, Clock, ChevronDown, ChevronUp, Copy, Check } from "lucide-react";
+import { ArrowLeft, Wand2, Loader2, Clock, ChevronDown, ChevronUp, Copy, Check, Upload, X } from "lucide-react";
 import { useGetAiToolHistoryByTool, getGetAiToolHistoryByToolQueryKey, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getToolById, type AiToolDef } from "@/lib/ai-tools-config";
@@ -34,6 +34,8 @@ export default function AiToolDetail() {
               lessonNumber: found.lessonNumber ?? 0,
               icon: "🤖",
               fields: found.fields,
+              imageInput: found.imageInput ?? "none",
+              imageRequired: found.imageRequired ?? false,
             });
           }
         }
@@ -45,10 +47,44 @@ export default function AiToolDetail() {
   const tool = builtInTool || customTool;
 
   const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
   const resultRef = useRef<HTMLDivElement>(null);
+
+  const imageInput = tool?.imageInput ?? "none";
+  const allowImage = imageInput !== "none";
+  const allowMultiple = imageInput === "multiple";
+
+  const handleImageUpload = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (!files) return;
+      const next: string[] = [];
+      for (const file of Array.from(files)) {
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        next.push(base64);
+      }
+      setUploadedImages((prev) => (allowMultiple ? [...prev, ...next] : next.slice(0, 1)));
+      e.target.value = "";
+    },
+    [allowMultiple],
+  );
+
+  const removeImage = useCallback((index: number) => {
+    setUploadedImages((prev) => prev.filter((_, i) => i !== index));
+  }, []);
+
+  useEffect(() => {
+    setUploadedImages([]);
+    setInputs({});
+  }, [toolId]);
 
   const { data: history, isLoading: historyLoading } = useGetAiToolHistoryByTool(toolId, {
     query: { queryKey: getGetAiToolHistoryByToolQueryKey(toolId), enabled: !!toolId },
@@ -61,9 +97,14 @@ export default function AiToolDetail() {
   const handleGenerate = async () => {
     if (!tool) return;
 
-    const hasEmptyField = tool.fields.some((f) => !inputs[f.name]?.trim());
-    if (hasEmptyField) {
-      setError("請填寫所有欄位");
+    const hasEmptyRequired = tool.fields.some((f) => !f.optional && !inputs[f.name]?.trim());
+    if (hasEmptyRequired) {
+      setError("請填寫必填欄位");
+      return;
+    }
+
+    if (allowImage && tool.imageRequired && uploadedImages.length === 0) {
+      setError("此工具需要上傳圖片");
       return;
     }
 
@@ -76,7 +117,11 @@ export default function AiToolDetail() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ toolId, inputs }),
+        body: JSON.stringify({
+          toolId,
+          inputs,
+          images: allowImage && uploadedImages.length > 0 ? uploadedImages : undefined,
+        }),
       });
 
       if (!response.ok) {
@@ -226,6 +271,45 @@ export default function AiToolDetail() {
               />
             </div>
           ))}
+
+          {allowImage && (
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-2">
+                {allowMultiple ? "上傳圖片（可多張）" : "上傳圖片"}
+                {tool.imageRequired ? "" : "（選填）"}
+              </label>
+              <div className="border-2 border-dashed border-border/60 rounded-xl p-6 text-center hover:border-primary/40 transition-colors">
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple={allowMultiple}
+                  onChange={handleImageUpload}
+                  className="hidden"
+                  id="ai-tool-image-upload"
+                />
+                <label htmlFor="ai-tool-image-upload" className="cursor-pointer">
+                  <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">點擊上傳圖片</p>
+                </label>
+              </div>
+              {uploadedImages.length > 0 && (
+                <div className="flex flex-wrap gap-3 mt-3">
+                  {uploadedImages.map((img, i) => (
+                    <div key={i} className="relative w-20 h-20 rounded-lg overflow-hidden border border-border/60">
+                      <img src={img} alt="" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => removeImage(i)}
+                        className="absolute top-1 right-1 w-5 h-5 bg-black/60 rounded-full flex items-center justify-center"
+                      >
+                        <X className="w-3 h-3 text-white" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {error && (
