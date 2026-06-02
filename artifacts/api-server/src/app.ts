@@ -75,10 +75,14 @@ app.use(
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: isProduction,
+      // The app is always served through the Replit HTTPS proxy (dev preview,
+      // canvas iframe, and production), and `trust proxy` is set above. Embedded
+      // iframes are a third-party context, so the session cookie must be
+      // SameSite=None; Secure or the browser drops it and login never sticks.
+      secure: true,
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: "lax",
+      sameSite: "none",
     },
   }),
 );

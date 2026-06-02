@@ -10,3 +10,4 @@
 - [Payment channel tagging & fees](payment-channel-tagging.md) — aggregate by payment_channel (not gateway, which defaults to stripe); channel_fee_amount is 0 for many rows; pay4u 現金分期 has zero records.
 - [Bunny storage region host](bunny-storage-region-host.md) — BUNNY_STORAGE_REGION must be a bare region code (sg); full hostname doubles up → ENOTFOUND → uploads+screenshots 500. getStorageHost normalizes it.
 - [api-zod non-strict passthrough](api-zod-nonstrict-passthrough.md) — shared zod schemas strip undeclared keys; read endpoint-local extras (e.g. vision `images`) from raw req.body, not parsed.data.
+- [Embedded-iframe session cookies](iframe-session-cookies.md) — login won't stick in Replit preview/canvas iframes unless session cookie is SameSite=None + Secure (third-party context).
