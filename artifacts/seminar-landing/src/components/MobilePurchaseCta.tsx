@@ -16,8 +16,6 @@ interface MobilePurchaseCtaProps {
   id?: string;
 }
 
-export const MOBILE_PURCHASE_BOTTOM_ID = "mobile-purchase-bottom";
-
 export function MobilePurchaseCta({
   source,
   heading = "不想聽免費講座？那就直接購買吧",
@@ -28,7 +26,7 @@ export function MobilePurchaseCta({
   href,
   id,
 }: MobilePurchaseCtaProps) {
-  const targetHref = isFinal ? href ?? "#" : `#${MOBILE_PURCHASE_BOTTOM_ID}`;
+  const targetHref = isFinal ? href ?? "#" : "#register-cards";
   const ButtonIcon = isFinal ? ShoppingCart : ArrowDown;
   const buttonLabel = isFinal ? "直接查看方案購買" : "前往購買區";
 

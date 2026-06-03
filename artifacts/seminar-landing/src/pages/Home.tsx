@@ -30,7 +30,7 @@ import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSecti
 import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
 import { LineCtaSection } from "../components/LineCtaSection";
-import { MobilePurchaseCta, MOBILE_PURCHASE_BOTTOM_ID } from "../components/MobilePurchaseCta";
+import { MobilePurchaseCta } from "../components/MobilePurchaseCta";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { tracking } from "../lib/tracking";
@@ -412,16 +412,6 @@ export default function Home() {
                   <ExclusiveResourcesSection />
                   <TestimonialsSection />
                   <RegisterSection />
-                  <MobilePurchaseCta
-                    id={MOBILE_PURCHASE_BOTTOM_ID}
-                    source="home_mobile_bottom"
-                    isFinal
-                    heading="不想聽免費講座？那就直接購買吧"
-                    price={PLANS[0].price}
-                    originalPrice={PLANS[0].originalPrice}
-                    badge={PLANS[0].badge}
-                    href={PLANS[0].href}
-                  />
                   <FAQSection />
                   <LineCtaSection />
                 </div>
