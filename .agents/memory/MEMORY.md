@@ -11,3 +11,4 @@
 - [Bunny storage region host](bunny-storage-region-host.md) — BUNNY_STORAGE_REGION must be a bare region code (sg); full hostname doubles up → ENOTFOUND → uploads+screenshots 500. getStorageHost normalizes it.
 - [api-zod non-strict passthrough](api-zod-nonstrict-passthrough.md) — shared zod schemas strip undeclared keys; read endpoint-local extras (e.g. vision `images`) from raw req.body, not parsed.data.
 - [Embedded-iframe session cookies](iframe-session-cookies.md) — login won't stick in Replit preview/canvas iframes unless session cookie is SameSite=None + Secure (third-party context).
+- [Course-gating read source](course-gating-read-source.md) — getUserEnrolledCourseSlugs grants admin AND sub_admin all courses; gate features off it (+ /api/courses on client), filter tools by requiredCourseSlug.

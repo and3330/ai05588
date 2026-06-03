@@ -10,6 +10,7 @@ interface ToolItem {
   lessonNumber: number | null;
   category?: string | null;
   imageInput?: "none" | "single" | "multiple";
+  requiredCourseSlug?: string | null;
   isCustom: boolean;
 }
 
@@ -67,7 +68,7 @@ export default function AiTools() {
     })();
   }, []);
 
-  const builtInTools = tools.filter((t) => !t.isCustom);
+  const builtInTools = tools.filter((t) => !t.isCustom && !t.requiredCourseSlug);
   const customTools = tools.filter((t) => t.isCustom);
 
   const groupedBuiltIn = React.useMemo(() => {

@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -123,11 +123,26 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     }
   });
 
+  const [hasAiVideoCourse, setHasAiVideoCourse] = React.useState(false);
+
   React.useEffect(() => {
     if (!isLoading && isError) {
       setLocation("/login");
     }
   }, [isLoading, isError, setLocation]);
+
+  React.useEffect(() => {
+    if (!user) return;
+    fetch("/api/courses", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((courses: { slug: string; enrolled: boolean }[]) => {
+        if (!Array.isArray(courses)) return;
+        setHasAiVideoCourse(
+          courses.some((c) => c.slug === "ai-video" && c.enrolled),
+        );
+      })
+      .catch(() => setHasAiVideoCourse(false));
+  }, [user]);
 
   if (isLoading || !user) {
     return (
@@ -167,6 +182,17 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         { href: "/shared-tools", label: "AI 助手共享池", icon: Users },
       ],
     },
+    ...(hasAiVideoCourse
+      ? [
+          {
+            title: "AI 影音實戰",
+            emoji: "🎬",
+            items: [
+              { href: "/ai-video-tools", label: "AI 影音工具", icon: Clapperboard },
+            ],
+          },
+        ]
+      : []),
     {
       title: "資源中心",
       emoji: "📢",

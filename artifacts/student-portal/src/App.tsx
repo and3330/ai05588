@@ -52,6 +52,7 @@ import AIToolsOverview from "./pages/ai-tools/index";
 import ToolPage from "./pages/ai-tools/tool-page";
 import GenerationHistory from "./pages/ai-tools/history";
 import AiTools from "./pages/ai-tools-generators";
+import AiVideoTools from "./pages/ai-video-tools";
 import AiToolDetail from "./pages/ai-tool-detail";
 import PrdGeneratorPage from "./pages/ai-tools/prd-generator";
 import CreditTopup from "./pages/credit-topup";
@@ -139,6 +140,9 @@ function Router() {
       </Route>
       <Route path="/tools/:toolId">
         <ProtectedRoute component={AiToolDetail} />
+      </Route>
+      <Route path="/ai-video-tools">
+        <ProtectedRoute component={AiVideoTools} />
       </Route>
       <Route path="/tools">
         <ProtectedRoute component={AiTools} />

@@ -297,6 +297,7 @@ router.get("/ai-tools/available", async (req, res) => {
         category: t.category ?? null,
         imageInput: t.imageInput ?? "none",
         imageRequired: t.imageRequired ?? false,
+        requiredCourseSlug: t.requiredCourseSlug ?? null,
         isCustom: false,
       })),
       ...customFiltered.map((t) => ({
