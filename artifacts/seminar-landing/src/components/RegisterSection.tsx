@@ -9,26 +9,16 @@ const SEMINAR_REGISTER_URL = "https://ictaorg.ewebinar.com/webinar/23759";
 function openRegisterPopup() {
   tracking.ctaClick("免費報名課前說明會", "register");
 
-  const width = 480;
-  const height = 720;
-  const dualLeft = window.screenLeft ?? window.screenX ?? 0;
-  const dualTop = window.screenTop ?? window.screenY ?? 0;
-  const winWidth = window.innerWidth || document.documentElement.clientWidth || screen.width;
-  const winHeight = window.innerHeight || document.documentElement.clientHeight || screen.height;
-  const left = dualLeft + (winWidth - width) / 2;
-  const top = dualTop + (winHeight - height) / 2;
-
-  const popup = window.open(
-    SEMINAR_REGISTER_URL,
-    "ewebinarRegister",
-    `scrollbars=yes,resizable=yes,width=${width},height=${height},top=${top},left=${left}`,
+  const ewButton = document.querySelector<HTMLElement>(
+    "#w1775097737885 .ewebinar__RegisterButton, .ewebinar__RegisterButton",
   );
 
-  if (!popup) {
-    window.open(SEMINAR_REGISTER_URL, "_blank", "noopener,noreferrer");
-  } else {
-    popup.focus();
+  if (ewButton) {
+    ewButton.click();
+    return;
   }
+
+  window.open(SEMINAR_REGISTER_URL, "_blank", "noopener,noreferrer");
 }
 
 export function RegisterSection() {
