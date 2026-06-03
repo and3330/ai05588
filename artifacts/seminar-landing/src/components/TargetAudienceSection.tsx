@@ -1,31 +1,39 @@
 import { motion } from "framer-motion";
-import { Briefcase, Rocket, TrendingUp, Users, Globe, Award } from "lucide-react";
-import { ZoomableImage } from "./ZoomableImage";
+import { Check, Target } from "lucide-react";
 
-const audiences = [
+const identities = [
   {
-    icon: Briefcase,
-    title: "想擺脫死薪水的上班族",
-    desc: "用下班時間打造你的 AI 副業系統，讓收入不再只靠一份薪水。系統幫你 24 小時賺錢，你只負責收錢。",
-    color: "primary",
+    letter: "A",
+    label: "我剛開始，還在學習階段",
+    question: "我剛學會 AI，但不知道如何開始？",
+    points: [
+      "想學 AI 工具與基礎應用",
+      "想知道 AI 如何幫助我",
+      "需要清楚的學習路徑",
+    ],
+    fit: "適合：AI 新手 / 想轉型的人",
   },
   {
-    icon: Rocket,
-    title: "想低成本創業的人",
-    desc: "不用請員工、不用租辦公室。一個人 + AI 就能啟動一間公司，用最小風險驗證你的商業點子。",
-    color: "accent",
+    letter: "B",
+    label: "我知道 AI，可以應用一些",
+    question: "我有用過 AI 工具，但還沒變現？",
+    points: [
+      "會使用 AI 工具做內容 / 圖片 / 文案",
+      "想提升效率，減少人工時間",
+      "想知道如何變現與建立系統",
+    ],
+    fit: "適合：斜槓族 / 自媒體 / 小資創業者",
   },
   {
-    icon: TrendingUp,
-    title: "想降本增效的老闆",
-    desc: "用 AI 取代整個營運團隊，把人事成本降低 90%。讓系統自動處理客服、行銷、收款，你只管決策。",
-    color: "primary",
-  },
-  {
-    icon: Users,
-    title: "想幫孩子提前佈局的家長",
-    desc: "講師另有開設專門的親子 AI 課程，讓孩子從小掌握 AI 時代的創業思維，比同齡人早十年起跑。",
-    color: "accent",
+    letter: "C",
+    label: "我想打造 AI 自動賺錢系統",
+    question: "我想用 AI 打造自動化的事業，創造穩定收入？",
+    points: [
+      "想建立完整的自動化營運系統",
+      "想擴大規模，打造品牌與團隊",
+      "想創造可持續的被動收入",
+    ],
+    fit: "適合：企業主 / 創業者 / 想放大收入的人",
   },
 ];
 
@@ -42,26 +50,68 @@ export function TargetAudienceSection() {
           className="text-center mb-16"
         >
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            誰最需要這套<span className="text-primary">翻身系統</span>？
+            在座的你，屬於<span className="text-primary">哪一種身分</span>？
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            不論你現在是什麼身份，只要你不甘於現狀，AI 創業家就是你的翻身機會。
+            請在心中選一個最接近你的狀態，我們為你準備了不同的解決方案！
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
+
+        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+          {identities.map((item, index) => (
+            <motion.div
+              key={item.letter}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-50px" }}
+              transition={{ duration: 0.5, delay: index * 0.1 }}
+              className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-lg shadow-primary/5 hover:border-primary/40 transition-colors"
+            >
+              <div className="flex items-center gap-3 mb-4">
+                <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent text-lg font-bold text-white">
+                  {item.letter}
+                </div>
+                <span className="text-sm font-semibold text-muted-foreground leading-snug">
+                  {item.label}
+                </span>
+              </div>
+
+              <h3 className="text-lg font-bold text-foreground leading-snug mb-4">
+                {item.question}
+              </h3>
+
+              <ul className="space-y-2.5 mb-6 flex-1">
+                {item.points.map((point) => (
+                  <li key={point} className="flex items-start gap-2">
+                    <Check className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
+                    <span className="text-sm text-muted-foreground leading-relaxed">
+                      {point}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="rounded-xl bg-primary/10 px-4 py-2.5 text-center text-sm font-bold text-primary">
+                {item.fit}
+              </div>
+            </motion.div>
+          ))}
+        </div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-50px" }}
-          transition={{ duration: 0.6 }}
-          className="max-w-4xl mx-auto"
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="max-w-6xl mx-auto mt-8"
         >
-          <ZoomableImage
-            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8808_18_35.png"
-            alt="誰最需要這套翻身系統"
-            className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
-          />
+          <div className="flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-primary to-accent px-6 py-5 text-center">
+            <Target className="h-5 w-5 flex-shrink-0 text-white" />
+            <p className="text-base sm:text-lg font-bold text-white">
+              無論你在哪個階段，我們都能帶你打造屬於你的 AI 收入系統！
+            </p>
+          </div>
         </motion.div>
       </div>
     </section>
