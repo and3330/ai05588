@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { EwebinarFixedBar } from "./components/EwebinarButton";
+import { StickyCtaBar } from "./components/StickyCtaBar";
 import { LangProvider } from "./lib/i18n";
 
 const Home = lazy(() => import("./pages/Home"));
@@ -69,6 +70,9 @@ function Router() {
 
 function ConditionalEwebinarBar() {
   const [location] = useLocation();
+  // On the home page, replace the eWebinar nav bar with our own two-button
+  // sticky bar that scrolls down to the register cards.
+  if (location === "/") return <StickyCtaBar />;
   const hiddenOn = ["/vsl", "/checkout", "/checkout/success", "/thank-you", "/course", "/global"];
   if (hiddenOn.some((p) => location === p || location.startsWith(p + "/"))) return null;
   return <EwebinarFixedBar />;
