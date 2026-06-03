@@ -1,6 +1,5 @@
 import { motion } from "framer-motion";
 import { BookOpen, MonitorPlay, Bot, Trophy, Headphones } from "lucide-react";
-import { ZoomableImage } from "./ZoomableImage";
 
 const topics = [
   {
@@ -47,19 +46,40 @@ export function CoursePreviewSection() {
           </p>
         </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ duration: 0.6 }}
-          className="max-w-4xl mx-auto"
-        >
-          <ZoomableImage
-            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8820%E6%97%A5%20%E4%B8%8A%E5%8D%8803_17_56.png"
-            alt="AI 創業家完整賺錢系統拆解"
-            className="w-full h-auto rounded-2xl shadow-2xl shadow-primary/10 border border-border"
-          />
-        </motion.div>
+        <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+          {topics.map((topic, index) => {
+            const Icon = topic.icon;
+            return (
+              <motion.div
+                key={topic.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-50px" }}
+                transition={{ duration: 0.5, delay: index * 0.08 }}
+                className="relative flex gap-4 rounded-2xl border border-border bg-card p-6 shadow-lg shadow-primary/5 hover:border-primary/40 transition-colors"
+              >
+                <div className="flex-shrink-0">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent text-white">
+                    <Icon className="h-6 w-6" />
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-sm font-bold text-primary">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <h3 className="text-lg font-bold text-foreground leading-snug">
+                      {topic.title}
+                    </h3>
+                  </div>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {topic.desc}
+                  </p>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );
