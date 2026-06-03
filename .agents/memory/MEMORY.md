@@ -12,3 +12,4 @@
 - [api-zod non-strict passthrough](api-zod-nonstrict-passthrough.md) — shared zod schemas strip undeclared keys; read endpoint-local extras (e.g. vision `images`) from raw req.body, not parsed.data.
 - [Embedded-iframe session cookies](iframe-session-cookies.md) — login won't stick in Replit preview/canvas iframes unless session cookie is SameSite=None + Secure (third-party context).
 - [Course-gating read source](course-gating-read-source.md) — getUserEnrolledCourseSlugs grants admin AND sub_admin all courses; gate features off it (+ /api/courses on client), filter tools by requiredCourseSlug.
+- [eWebinar widget dev-preview CORS](ewebinar-widget-dev-cors.md) — registration popup only works on published domain, not localhost preview; trigger it by clicking the existing .ewebinar__RegisterButton, not a new window.

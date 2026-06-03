@@ -1,17 +1,17 @@
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 import { ZoomableImage } from "./ZoomableImage";
+import { SeminarCard, DirectPurchaseCard } from "./PricingSection";
 
 const SEMINAR_REGISTER_URL = "https://ictaorg.ewebinar.com/webinar/23759";
 
 function openRegisterPopup() {
   tracking.ctaClick("免費報名課前說明會", "register");
 
-  const ewButton = document.querySelector<HTMLElement>(
-    "#w1775097737885 .ewebinar__RegisterButton, .ewebinar__RegisterButton",
-  );
+  const ewButton =
+    document.querySelector<HTMLElement>("#w1775097737885 .ewebinar__RegisterButton") ??
+    document.querySelector<HTMLElement>(".ewebinar__RegisterButton");
 
   if (ewButton) {
     ewButton.click();
@@ -44,22 +44,10 @@ export function RegisterSection() {
           />
         </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ duration: 0.6, delay: 0.1 }}
-          className="max-w-4xl mx-auto mt-10 flex justify-center"
-        >
-          <button
-            type="button"
-            onClick={openRegisterPopup}
-            className="group inline-flex items-center justify-center gap-2 px-10 py-5 rounded-2xl font-bold text-lg sm:text-xl transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-xl shadow-primary/30 hover:shadow-2xl hover:shadow-primary/50 w-full sm:w-auto"
-          >
-            免費報名課前說明會
-            <ArrowRight className="w-6 h-6 group-hover:translate-x-1 transition-transform" />
-          </button>
-        </motion.div>
+        <div className="max-w-4xl mx-auto mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+          <SeminarCard onRegister={openRegisterPopup} />
+          <DirectPurchaseCard />
+        </div>
       </div>
     </section>
   );

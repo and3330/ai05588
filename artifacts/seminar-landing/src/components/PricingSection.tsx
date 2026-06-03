@@ -51,7 +51,7 @@ export function PricingSection({ mode = "seminar" }: { mode?: PricingMode } = {}
   );
 }
 
-function SeminarCard() {
+export function SeminarCard({ onRegister }: { onRegister?: () => void } = {}) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 30 }}
@@ -98,19 +98,30 @@ function SeminarCard() {
         ))}
       </ul>
 
-      <a
-        href="#register"
-        onClick={() => tracking.ctaClick("先免費聽說明會", "pricing")}
-        className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-card border-2 border-blue-500/50 text-foreground hover:bg-blue-500/10"
-      >
-        先免費聽說明會
-        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-      </a>
+      {onRegister ? (
+        <button
+          type="button"
+          onClick={onRegister}
+          className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-card border-2 border-blue-500/50 text-foreground hover:bg-blue-500/10"
+        >
+          免費報名課前說明會
+          <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+        </button>
+      ) : (
+        <a
+          href="#register"
+          onClick={() => tracking.ctaClick("先免費聽說明會", "pricing")}
+          className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-card border-2 border-blue-500/50 text-foreground hover:bg-blue-500/10"
+        >
+          先免費聽說明會
+          <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+        </a>
+      )}
     </motion.div>
   );
 }
 
-function DirectPurchaseCard({ featured = false }: { featured?: boolean } = {}) {
+export function DirectPurchaseCard({ featured = false }: { featured?: boolean } = {}) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 30 }}
