@@ -538,6 +538,12 @@ export default function Checkout() {
           transition={{ duration: 0.6 }}
           className="text-center mb-12"
         >
+          <img
+            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8804_13_47.png"
+            alt="AI 創業家｜用 AI 打造你的第一個賺錢系統"
+            className="w-full max-w-3xl mx-auto mb-8 rounded-2xl shadow-xl shadow-primary/10 border border-border"
+            loading="eager"
+          />
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary mb-6">
             <Crown className="w-4 h-4" />
             <span className="text-sm font-bold tracking-wide">說明會限定優惠</span>
