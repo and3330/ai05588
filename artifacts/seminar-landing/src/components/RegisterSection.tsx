@@ -45,8 +45,8 @@ export function RegisterSection() {
         </motion.div>
 
         <div id="register-cards" className="max-w-4xl mx-auto mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch scroll-mt-24">
-          <SeminarCard onRegister={openRegisterPopup} />
-          <DirectPurchaseCard />
+          <SeminarCard id="register-seminar-card" onRegister={openRegisterPopup} />
+          <DirectPurchaseCard id="register-purchase-card" />
         </div>
       </div>
     </section>

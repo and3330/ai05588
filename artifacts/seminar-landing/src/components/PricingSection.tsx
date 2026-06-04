@@ -51,14 +51,15 @@ export function PricingSection({ mode = "seminar" }: { mode?: PricingMode } = {}
   );
 }
 
-export function SeminarCard({ onRegister }: { onRegister?: () => void } = {}) {
+export function SeminarCard({ onRegister, id }: { onRegister?: () => void; id?: string } = {}) {
   return (
     <motion.div
+      id={id}
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-50px" }}
       transition={{ delay: 0, duration: 0.5 }}
-      className="relative rounded-2xl border-2 border-blue-500/30 hover:border-blue-500/60 bg-card p-8 transition-all duration-300 hover:shadow-xl"
+      className="relative rounded-2xl border-2 border-blue-500/30 hover:border-blue-500/60 bg-card p-8 transition-all duration-300 hover:shadow-xl scroll-mt-28"
     >
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center">
@@ -121,14 +122,15 @@ export function SeminarCard({ onRegister }: { onRegister?: () => void } = {}) {
   );
 }
 
-export function DirectPurchaseCard({ featured = false }: { featured?: boolean } = {}) {
+export function DirectPurchaseCard({ featured = false, id }: { featured?: boolean; id?: string } = {}) {
   return (
     <motion.div
+      id={id}
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-50px" }}
       transition={{ delay: featured ? 0 : 0.15, duration: 0.5 }}
-      className={`relative rounded-2xl border-2 border-primary/40 hover:border-primary bg-card p-8 transition-all duration-300 hover:shadow-xl ring-2 ring-primary/20 ${featured ? "shadow-2xl shadow-primary/20" : ""}`}
+      className={`relative rounded-2xl border-2 border-primary/40 hover:border-primary bg-card p-8 transition-all duration-300 hover:shadow-xl ring-2 ring-primary/20 scroll-mt-28 ${featured ? "shadow-2xl shadow-primary/20" : ""}`}
     >
       <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-to-r from-primary to-accent text-white text-sm font-bold shadow-lg">
         不想等，直接開始

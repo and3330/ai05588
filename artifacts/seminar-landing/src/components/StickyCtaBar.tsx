@@ -2,11 +2,13 @@ import { useEffect } from "react";
 import { ShoppingCart, Ticket } from "lucide-react";
 import { tracking } from "../lib/tracking";
 
-function scrollToCards() {
+function scrollToCard(id: string) {
   const target =
-    document.getElementById("register-cards") ?? document.getElementById("register");
+    document.getElementById(id) ??
+    document.getElementById("register-cards") ??
+    document.getElementById("register");
   if (target) {
-    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
 
@@ -36,7 +38,7 @@ export function StickyCtaBar() {
             type="button"
             onClick={() => {
               tracking.ctaClick("直接購買", "sticky_bar");
-              scrollToCards();
+              scrollToCard("register-purchase-card");
             }}
             className="group inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-accent px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/30 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/40 sm:text-base"
           >
@@ -47,7 +49,7 @@ export function StickyCtaBar() {
             type="button"
             onClick={() => {
               tracking.ctaClick("免費參加講座", "sticky_bar");
-              scrollToCards();
+              scrollToCard("register-seminar-card");
             }}
             className="group inline-flex items-center justify-center gap-2 rounded-xl border-2 border-blue-500/50 bg-card px-4 py-3.5 text-sm font-bold text-foreground transition-all duration-300 hover:-translate-y-0.5 hover:bg-blue-500/10 sm:text-base"
           >
