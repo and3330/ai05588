@@ -18,6 +18,9 @@ import {
   Rocket,
   Star,
   Target,
+  TrendingUp,
+  Layers,
+  CalendarClock,
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
@@ -36,6 +39,34 @@ interface ExecutionStep {
   description: string;
 }
 
+interface RevenueFormula {
+  label: string;
+  formula: string;
+  example: string;
+}
+
+interface RevenueLadderStep {
+  stage: string;
+  price: string;
+  goal: string;
+  example: string;
+}
+
+interface RevenueMilestone {
+  phase: string;
+  focus: string;
+  action: string;
+}
+
+interface RevenueBlueprint {
+  headline?: string;
+  concept: string;
+  formulas: RevenueFormula[];
+  ladder: RevenueLadderStep[];
+  milestones: RevenueMilestone[];
+  note?: string;
+}
+
 interface AnalysisResult {
   industryName: string;
   headline: string;
@@ -45,6 +76,7 @@ interface AnalysisResult {
   executionSteps: ExecutionStep[];
   bigPicture: string;
   andyReference: string;
+  revenueBlueprint: RevenueBlueprint;
   costComparison: {
     wordpress: {
       template: string;
@@ -342,6 +374,95 @@ export default function AiUpgrade() {
                     ))}
                   </div>
                 </motion.div>
+
+                {result.revenueBlueprint && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.85 }}
+                    className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-accent/5 shadow-lg p-6 md:p-8 mb-16"
+                  >
+                    <div className="text-center mb-8">
+                      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-semibold mb-4">
+                        <TrendingUp className="w-4 h-4" />
+                        100 天賺到 100 萬拆解書
+                      </div>
+                      <h3 className="text-xl md:text-3xl font-black text-foreground mb-3">
+                        {result.revenueBlueprint.headline || "微小化收入，創造最大量"}
+                      </h3>
+                      <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+                        {result.revenueBlueprint.concept}
+                      </p>
+                    </div>
+
+                    <div className="grid md:grid-cols-2 gap-5 mb-10">
+                      {result.revenueBlueprint.formulas.map((fm, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-xl border border-primary/20 bg-background/70 p-5"
+                        >
+                          <p className="text-sm font-semibold text-primary mb-2">{fm.label}</p>
+                          <p className="text-lg md:text-xl font-black text-foreground mb-3">{fm.formula}</p>
+                          <p className="text-sm text-muted-foreground leading-relaxed">{fm.example}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mb-10">
+                      <div className="flex items-center gap-2 mb-5">
+                        <Layers className="w-5 h-5 text-primary" />
+                        <h4 className="text-lg font-bold text-foreground">你的產品階梯：從免費到高價，層層引導</h4>
+                      </div>
+                      <div className="space-y-3">
+                        {result.revenueBlueprint.ladder.map((step, idx) => (
+                          <div
+                            key={idx}
+                            className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 rounded-xl border border-border bg-background/60 p-4"
+                          >
+                            <div className="flex items-center gap-3 sm:w-56 shrink-0">
+                              <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-black text-sm shrink-0">
+                                {idx + 1}
+                              </div>
+                              <div>
+                                <p className="font-bold text-foreground leading-tight">{step.stage}</p>
+                                <p className="text-xs font-semibold text-primary">{step.price}</p>
+                              </div>
+                            </div>
+                            <div className="sm:flex-1 sm:pl-4 sm:border-l border-border">
+                              <p className="text-sm font-medium text-foreground">{step.goal}</p>
+                              <p className="text-sm text-muted-foreground leading-relaxed">{step.example}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mb-6">
+                      <div className="flex items-center gap-2 mb-5">
+                        <CalendarClock className="w-5 h-5 text-primary" />
+                        <h4 className="text-lg font-bold text-foreground">100 天執行時程</h4>
+                      </div>
+                      <div className="grid md:grid-cols-3 gap-4">
+                        {result.revenueBlueprint.milestones.map((ms, idx) => (
+                          <div
+                            key={idx}
+                            className="rounded-xl border border-border bg-background/60 p-5"
+                          >
+                            <p className="text-sm font-black text-primary mb-1">{ms.phase}</p>
+                            <p className="font-bold text-foreground mb-2">{ms.focus}</p>
+                            <p className="text-sm text-muted-foreground leading-relaxed">{ms.action}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {result.revenueBlueprint.note && (
+                      <p className="text-xs text-muted-foreground text-center leading-relaxed border-t border-border pt-4">
+                        {result.revenueBlueprint.note}
+                      </p>
+                    )}
+                  </motion.div>
+                )}
 
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}

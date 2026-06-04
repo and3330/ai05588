@@ -75,6 +75,7 @@ router.post("/ai-upgrade/analyze", async (req: Request, res: Response) => {
 4. executionSteps 要有 3-5 個具體可執行的步驟
 5. 語氣要像面對面跟學員對話
 6. 【嚴禁編造數據】絕對不可以出現任何具體的收入金額、客戶數量、成長百分比等數據。例如不可以說「每月被動收入超過50萬」「累積了5000個客戶」「業績成長300%」。我們的目的是讓對方了解這套 AI 自動化方法的完整路徑，促使他想來聽說明會了解課程內容，不是給他承諾具體數值。只能描述方法和方向，不能編造任何數字。
+7. 【100萬拆解書的特別說明】revenueBlueprint 區塊是在教「賺錢公式」與「產品階梯」的方法論。這裡出現的「100 萬」是公式目標、產品階梯的價格區間（免費 → 低價 → 中價 → 高價 → 會員）是課程教的方法示範，這些屬於「方法框架」，可以使用。核心概念是「微小化收入、創造最大量」：把單一收入做小，但透過 AI 自動化把觸及的人數放到最大。兩個公式：100 個客人 × 1 萬元 = 100 萬，或 1,000 人 × 1,000 元 = 100 萬。你要把這兩個公式套用到「用戶的產業」上，舉出該產業具體可以賣什麼。但仍然【嚴禁】捏造「用戶已經賺到多少」「用戶累積了多少客戶」等過去成果數據，revenueBlueprint 描述的是「怎麼做」的路徑與公式，不是「已經達成」的承諾，最後一定要加上成果因人而異的提醒。
 
 JSON 格式：
 {
@@ -127,6 +128,35 @@ JSON 格式：
   ],
   "bigPicture": "一段 60-120 字的整合願景。描繪做完這些事情之後的全貌：資源全部整合、平台可以做聯盟行銷、綁定推薦計畫、企業客戶或消費者看到你的平台，真正落地把資源發揮到最大。語氣要讓人興奮。",
   "andyReference": "一段 30-60 字，引用小安老師身為企業講師用這套方法經營教育事業的成果。絕對不可以說小安老師也是用戶的行業出身、不可以捏造小安老師跟用戶產業的關聯。只能強調方法通用。例如：小安老師身為企業講師，就是靠這套系統打造了自己的線上教育品牌，方法是一樣的。",
+  "revenueBlueprint": {
+    "headline": "一句針對該產業的「100 天賺到 100 萬」拆解標語（15-25字）",
+    "concept": "用 40-80 字解釋「微小化收入、創造最大量」這個核心概念，並套用到該產業：把單一收入做小、用 AI 自動化把觸及人數放到最大。口語化。",
+    "formulas": [
+      {
+        "label": "公式 1：高單價 × 少量客人",
+        "formula": "1 萬元 × 100 個客人 = 100 萬",
+        "example": "針對該產業，舉出一個約 1 萬元的產品或服務、以及怎麼用 AI 系統找到 100 個客人（30-60字）"
+      },
+      {
+        "label": "公式 2：低單價 × 大量人數",
+        "formula": "1,000 元 × 1,000 人 = 100 萬",
+        "example": "針對該產業，舉出一個約 1,000 元的線上課/電子書/會員方案、以及怎麼用 AI 觸及 1,000 人（30-60字）"
+      }
+    ],
+    "ladder": [
+      { "stage": "免費短影音", "price": "免費", "goal": "吸引流量、建立信任", "example": "該產業適合做的免費短影音 / Reels 主題方向（15-35字）" },
+      { "stage": "低價入門課", "price": "NT$300 ~ 1,000", "goal": "建立信任、篩出真客戶", "example": "該產業的低價入門產品方向（15-35字）" },
+      { "stage": "中價系統課", "price": "NT$3,000 ~ 10,000", "goal": "主要利潤來源", "example": "該產業的中價系統課 / 深度內容方向（15-35字）" },
+      { "stage": "高價顧問服務", "price": "NT$30,000 以上", "goal": "高利潤、深度服務", "example": "該產業的一對一顧問 / 客製服務方向（15-35字）" },
+      { "stage": "持續服務 / 會員", "price": "訂閱制", "goal": "長期穩定收入", "example": "該產業的會員訂閱 / 社群服務方向（15-35字）" }
+    ],
+    "milestones": [
+      { "phase": "第 1 ~ 30 天", "focus": "佈局與吸流量", "action": "這 30 天具體要做什麼（20-45字）" },
+      { "phase": "第 31 ~ 70 天", "focus": "建立信任與成交", "action": "這段時間具體要做什麼（20-45字）" },
+      { "phase": "第 71 ~ 100 天", "focus": "放大與自動化", "action": "這段時間具體要做什麼（20-45字）" }
+    ],
+    "note": "一句提醒：這是公式與方法框架，實際成果因人的執行力、市場與投入而異，不是收入保證（20-40字）"
+  },
   "costComparison": {
     "wordpress": {
       "template": "NT$15,000 ~ 50,000",
@@ -197,6 +227,13 @@ JSON 格式：
       parsed.executionSteps.length === 0 ||
       !parsed.bigPicture ||
       !parsed.andyReference ||
+      !parsed.revenueBlueprint?.concept ||
+      !Array.isArray(parsed.revenueBlueprint?.formulas) ||
+      parsed.revenueBlueprint.formulas.length === 0 ||
+      !Array.isArray(parsed.revenueBlueprint?.ladder) ||
+      parsed.revenueBlueprint.ladder.length === 0 ||
+      !Array.isArray(parsed.revenueBlueprint?.milestones) ||
+      parsed.revenueBlueprint.milestones.length === 0 ||
       !parsed.costComparison?.wordpress ||
       !parsed.costComparison?.aiSystem ||
       !parsed.cta
