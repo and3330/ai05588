@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Wrench, ToggleLeft, ToggleRight, BookOpen, Zap, Edit3, Save, X, RotateCcw, Plus, Trash2, ChevronDown, Sparkles } from "lucide-react";
+import { ArrowLeft, Loader2, Wrench, ToggleLeft, ToggleRight, BookOpen, Zap, Edit3, Save, X, RotateCcw, Plus, Trash2, ChevronDown, Sparkles, Film } from "lucide-react";
 
 interface ToolField {
   name: string;
@@ -16,6 +16,7 @@ interface ToolItem {
   lessonNumber: number | null;
   enabled: boolean;
   isBuiltIn: boolean;
+  isVideoTool?: boolean;
 }
 
 interface ToolDetail {
@@ -182,7 +183,8 @@ export default function AdminAllTools() {
     }));
   };
 
-  const builtInTools = tools.filter((t) => t.isBuiltIn);
+  const builtInTools = tools.filter((t) => t.isBuiltIn && !t.isVideoTool);
+  const videoTools = tools.filter((t) => t.isVideoTool);
   const customTools = tools.filter((t) => !t.isBuiltIn);
   const enabledCount = tools.filter((t) => t.enabled).length;
 
@@ -243,6 +245,29 @@ export default function AdminAllTools() {
               ))}
             </div>
           </section>
+
+          {videoTools.length > 0 && (
+            <section>
+              <div className="flex items-center gap-2 mb-4">
+                <Film className="w-5 h-5 text-purple-600" />
+                <h2 className="text-lg font-bold text-foreground">
+                  AI 影片工具（{videoTools.length} 個）
+                </h2>
+              </div>
+              <div className="space-y-2">
+                {videoTools.map((tool) => (
+                  <ToolRow
+                    key={tool.toolId}
+                    tool={tool}
+                    toggling={toggling === tool.toolId}
+                    onToggle={() => handleToggle(tool)}
+                    onEditPrompt={() => openEditor(tool.toolId)}
+                    editLoading={editLoading === tool.toolId}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
           {customTools.length > 0 && (
             <section>

@@ -14,3 +14,4 @@
 - [Embedded-iframe session cookies](iframe-session-cookies.md) — login won't stick in Replit preview/canvas iframes unless session cookie is SameSite=None + Secure (third-party context).
 - [Course-gating read source](course-gating-read-source.md) — getUserEnrolledCourseSlugs grants admin AND sub_admin all courses; gate features off it (+ /api/courses on client), filter tools by requiredCourseSlug.
 - [eWebinar widget dev-preview CORS](ewebinar-widget-dev-cors.md) — registration popup only works on published domain, not localhost preview; trigger it by clicking the existing .ewebinar__RegisterButton, not a new window.
+- [Video tools admin parity](video-tools-admin-toggle.md) — VIDEO_COURSE_TOOLS are a separate registry; admin toggle/override logic must check both it and AI_TOOLS, and enforce enabled in both available + resolveToolForUser.

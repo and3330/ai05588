@@ -9,6 +9,7 @@ import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
+import { VIDEO_COURSE_TOOLS, getVideoToolById } from "../video-course-tools-config";
 import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail, sendHkInvoiceEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
@@ -2674,6 +2675,20 @@ router.get("/admin/all-tools", requireAdmin, async (_req, res) => {
         lessonNumber: t.lessonNumber,
         enabled: override ? override.enabled : true,
         isBuiltIn: true,
+        isVideoTool: false,
+      };
+    });
+
+    const videoList = VIDEO_COURSE_TOOLS.map((t) => {
+      const override = overrideMap.get(t.id);
+      return {
+        toolId: t.id,
+        name: override?.name || t.name,
+        description: override?.description || t.description,
+        lessonNumber: t.lessonNumber,
+        enabled: override ? override.enabled : true,
+        isBuiltIn: true,
+        isVideoTool: true,
       };
     });
 
@@ -2684,9 +2699,10 @@ router.get("/admin/all-tools", requireAdmin, async (_req, res) => {
       lessonNumber: t.lessonNumber,
       enabled: t.enabled,
       isBuiltIn: false,
+      isVideoTool: false,
     }));
 
-    res.json([...builtInList, ...customList]);
+    res.json([...builtInList, ...videoList, ...customList]);
   } catch (err) {
     console.error("Admin get all tools error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -2703,7 +2719,9 @@ router.put("/admin/all-tools/:toolId/toggle", requireAdmin, async (req, res) => 
       return;
     }
 
-    const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
+    const isBuiltIn =
+      AI_TOOLS.some((t) => t.id === toolId) ||
+      VIDEO_COURSE_TOOLS.some((t) => t.id === toolId);
 
     if (isBuiltIn) {
       const [existing] = await db
@@ -2750,7 +2768,9 @@ router.put("/admin/all-tools/:toolId/lesson", requireAdmin, async (req, res) => 
     const toolId = String(req.params.toolId);
     const { lessonNumber } = req.body;
 
-    const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
+    const isBuiltIn =
+      AI_TOOLS.some((t) => t.id === toolId) ||
+      VIDEO_COURSE_TOOLS.some((t) => t.id === toolId);
 
     if (isBuiltIn) {
       res.status(400).json({ message: "內建工具的課程對應已固定，無法修改" });
@@ -2783,7 +2803,7 @@ router.put("/admin/all-tools/:toolId/lesson", requireAdmin, async (req, res) => 
 router.get("/admin/all-tools/:toolId/detail", requireAdmin, async (req, res) => {
   try {
     const toolId = String(req.params.toolId);
-    const builtIn = AI_TOOLS.find((t) => t.id === toolId);
+    const builtIn = AI_TOOLS.find((t) => t.id === toolId) || getVideoToolById(toolId);
 
     if (builtIn) {
       const [override] = await db
@@ -2845,7 +2865,9 @@ router.put("/admin/all-tools/:toolId/prompt", requireAdmin, async (req, res) => 
     const toolId = String(req.params.toolId);
     const { systemPrompt, name, description, fields } = req.body;
 
-    const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
+    const isBuiltIn =
+      AI_TOOLS.some((t) => t.id === toolId) ||
+      VIDEO_COURSE_TOOLS.some((t) => t.id === toolId);
 
     if (isBuiltIn) {
       const [existing] = await db
@@ -2908,7 +2930,9 @@ router.put("/admin/all-tools/:toolId/prompt", requireAdmin, async (req, res) => 
 router.put("/admin/all-tools/:toolId/reset", requireAdmin, async (req, res) => {
   try {
     const toolId = String(req.params.toolId);
-    const isBuiltIn = AI_TOOLS.some((t) => t.id === toolId);
+    const isBuiltIn =
+      AI_TOOLS.some((t) => t.id === toolId) ||
+      VIDEO_COURSE_TOOLS.some((t) => t.id === toolId);
 
     if (!isBuiltIn) {
       res.status(400).json({ message: "只有內建工具可以重置" });

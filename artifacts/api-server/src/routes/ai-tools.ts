@@ -24,11 +24,26 @@ async function resolveToolForUser(toolId: string, userId: number): Promise<AiToo
   // in the required course; admins bypass via getUserEnrolledCourseSlugs.
   const videoTool = getVideoToolById(toolId);
   if (videoTool) {
+    const [override] = await db
+      .select()
+      .from(aiToolOverridesTable)
+      .where(eq(aiToolOverridesTable.toolId, toolId))
+      .limit(1);
+
+    if (override && !override.enabled) return null;
+
     if (videoTool.requiredCourseSlug) {
       const enrolled = await isUserEnrolledInCourse(userId, videoTool.requiredCourseSlug);
       if (!enrolled) return null;
     }
-    return videoTool;
+
+    return {
+      ...videoTool,
+      name: override?.name || videoTool.name,
+      description: override?.description || videoTool.description,
+      systemPrompt: override?.systemPrompt || videoTool.systemPrompt,
+      fields: override?.fields || videoTool.fields,
+    };
   }
 
   const builtIn = getToolById(toolId);
@@ -269,9 +284,11 @@ router.get("/ai-tools/available", async (req, res) => {
     // Course-gated video tools: include only when the user is enrolled in the
     // required course (admins/sub-admins get all slugs from this helper).
     const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
-    const videoFiltered = VIDEO_COURSE_TOOLS.filter(
-      (t) => !t.requiredCourseSlug || enrolledSlugs.has(t.requiredCourseSlug),
-    );
+    const videoFiltered = VIDEO_COURSE_TOOLS.filter((t) => {
+      const override = overrideMap.get(t.id);
+      if (override && !override.enabled) return false;
+      return !t.requiredCourseSlug || enrolledSlugs.has(t.requiredCourseSlug);
+    });
 
     const allTools = [
       ...builtInFiltered.map((t) => {
@@ -288,18 +305,21 @@ router.get("/ai-tools/available", async (req, res) => {
           isCustom: false,
         };
       }),
-      ...videoFiltered.map((t) => ({
-        id: t.id,
-        name: t.name,
-        description: t.description,
-        lessonNumber: t.lessonNumber,
-        fields: t.fields,
-        category: t.category ?? null,
-        imageInput: t.imageInput ?? "none",
-        imageRequired: t.imageRequired ?? false,
-        requiredCourseSlug: t.requiredCourseSlug ?? null,
-        isCustom: false,
-      })),
+      ...videoFiltered.map((t) => {
+        const override = overrideMap.get(t.id);
+        return {
+          id: t.id,
+          name: override?.name || t.name,
+          description: override?.description || t.description,
+          lessonNumber: t.lessonNumber,
+          fields: override?.fields || t.fields,
+          category: t.category ?? null,
+          imageInput: t.imageInput ?? "none",
+          imageRequired: t.imageRequired ?? false,
+          requiredCourseSlug: t.requiredCourseSlug ?? null,
+          isCustom: false,
+        };
+      }),
       ...customFiltered.map((t) => ({
         id: t.toolId,
         name: t.name,
