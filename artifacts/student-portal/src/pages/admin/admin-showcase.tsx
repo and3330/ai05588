@@ -16,6 +16,7 @@ import {
   ImagePlus,
 } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
+import { compressImage } from "@/lib/imageCompress";
 
 interface ShowcaseWebsite {
   id: number;
@@ -50,11 +51,12 @@ export default function AdminShowcase() {
     }
     setUploadingId(id);
     try {
+      const { blob, contentType } = await compressImage(file);
       const uploadRes = await fetch(`/api/showcase-websites/upload-image`, {
         method: "POST",
-        headers: { "Content-Type": file.type },
+        headers: { "Content-Type": contentType },
         credentials: "include",
-        body: file,
+        body: blob,
       });
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok) throw new Error(uploadData.error || "上傳失敗");

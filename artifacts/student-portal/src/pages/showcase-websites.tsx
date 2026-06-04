@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
+import { compressImage } from "@/lib/imageCompress";
 
 interface ShowcaseWebsite {
   id: number;
@@ -252,11 +253,12 @@ function SubmitForm({ onSuccess }: { onSuccess: () => void }) {
     setUploading(true);
     setError("");
     try {
+      const { blob, contentType } = await compressImage(file);
       const res = await fetch(`/api/showcase-websites/upload-image`, {
         method: "POST",
-        headers: { "Content-Type": file.type },
+        headers: { "Content-Type": contentType },
         credentials: "include",
-        body: file,
+        body: blob,
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "上傳失敗");
