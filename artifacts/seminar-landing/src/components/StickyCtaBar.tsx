@@ -3,13 +3,65 @@ import { ShoppingCart, Ticket } from "lucide-react";
 import { tracking } from "../lib/tracking";
 
 function scrollToCard(id: string) {
-  const target =
+  const getTarget = () =>
     document.getElementById(id) ??
     document.getElementById("register-cards") ??
     document.getElementById("register");
-  if (target) {
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+
+  if (!getTarget()) return;
+
+  // Content above the pricing section (images, the eWebinar widget, etc.) can
+  // finish loading after the click, which shifts the layout and leaves the
+  // smooth scroll short of the target. Keep re-aligning until the target's
+  // position stops moving, or until a short time budget elapses. Abort if the
+  // user starts scrolling manually so we don't fight their input.
+  let aborted = false;
+  const cleanup = () => {
+    window.removeEventListener("wheel", abort);
+    window.removeEventListener("touchmove", abort);
+    window.removeEventListener("keydown", onKey);
+  };
+  const abort = () => {
+    aborted = true;
+    cleanup();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (
+      ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)
+    ) {
+      abort();
+    }
+  };
+  window.addEventListener("wheel", abort, { passive: true });
+  window.addEventListener("touchmove", abort, { passive: true });
+  window.addEventListener("keydown", onKey);
+
+  const start = Date.now();
+  let lastTop = Number.NaN;
+  let stable = 0;
+
+  const tick = () => {
+    if (aborted) return;
+    const el = getTarget();
+    if (!el) {
+      cleanup();
+      return;
+    }
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    const top = Math.round(el.getBoundingClientRect().top);
+    if (Number.isFinite(lastTop) && Math.abs(top - lastTop) <= 2) {
+      stable += 1;
+    } else {
+      stable = 0;
+    }
+    lastTop = top;
+    if (stable >= 3 || Date.now() - start > 1800) {
+      cleanup();
+      return;
+    }
+    window.setTimeout(tick, 220);
+  };
+  tick();
 }
 
 export function StickyCtaBar() {
