@@ -10,6 +10,7 @@ import { handleAirwallexWebhook } from "./airwallexWebhookHandler";
 import { handleLineWebhook } from "./lineWebhookHandler";
 import { handlePay4uWebhook } from "./pay4uWebhookHandler";
 import { handleBunnyUpload } from "./routes/bunny-upload-handler";
+import { handleShowcaseImageUpload } from "./routes/showcase-image-upload-handler";
 
 declare module "express-session" {
   interface SessionData {
@@ -91,6 +92,12 @@ app.post(
   "/api/storage/bunny/upload",
   express.raw({ type: () => true, limit: "200mb" }),
   handleBunnyUpload,
+);
+
+app.post(
+  "/api/showcase-websites/upload-image",
+  express.raw({ type: () => true, limit: "12mb" }),
+  handleShowcaseImageUpload,
 );
 
 app.use(express.json({ limit: "50mb" }));

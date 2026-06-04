@@ -16,6 +16,8 @@ import {
   Download,
   AlertTriangle,
   Gauge,
+  ImagePlus,
+  X,
 } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 
@@ -231,6 +233,40 @@ function SubmitForm({ onSuccess }: { onSuccess: () => void }) {
   const [seoChecking, setSeoChecking] = React.useState(false);
   const [seoReport, setSeoReport] = React.useState<SeoReport | null>(null);
   const [seoError, setSeoError] = React.useState("");
+  const [screenshotUrl, setScreenshotUrl] = React.useState("");
+  const [uploading, setUploading] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (e.target) e.target.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+      setError("只能上傳 JPG、PNG、WebP 或 GIF 圖片");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("圖片大小不可超過 10MB");
+      return;
+    }
+    setUploading(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/showcase-websites/upload-image`, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        credentials: "include",
+        body: file,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "上傳失敗");
+      setScreenshotUrl(data.url);
+    } catch (err: any) {
+      setError(err.message || "上傳失敗");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleSeoCheck = async () => {
     if (!url.trim()) {
@@ -285,7 +321,12 @@ function SubmitForm({ onSuccess }: { onSuccess: () => void }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ url: url.trim(), title: title.trim(), description: description.trim() }),
+        body: JSON.stringify({
+          url: url.trim(),
+          title: title.trim(),
+          description: description.trim(),
+          screenshotUrl: screenshotUrl || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
@@ -293,6 +334,7 @@ function SubmitForm({ onSuccess }: { onSuccess: () => void }) {
       setUrl("");
       setTitle("");
       setDescription("");
+      setScreenshotUrl("");
       onSuccess();
       setTimeout(() => setSubmitted(false), 3000);
     } catch (err: any) {
@@ -392,7 +434,51 @@ function SubmitForm({ onSuccess }: { onSuccess: () => void }) {
             className="w-full px-3 py-2 bg-white border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary resize-none"
           />
         </div>
-        <BeautifulButton type="submit" variant="primary" disabled={submitting || !url.trim() || !title.trim()}>
+        <div>
+          <label className="block text-sm font-medium text-foreground mb-1">作品縮圖</label>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onChange={handleImageSelect}
+            className="hidden"
+          />
+          {screenshotUrl ? (
+            <div className="relative inline-block">
+              <img
+                src={screenshotUrl}
+                alt="作品縮圖預覽"
+                className="w-48 aspect-[16/10] object-cover object-top rounded-xl border border-border"
+              />
+              <button
+                type="button"
+                onClick={() => setScreenshotUrl("")}
+                className="absolute -top-2 -right-2 w-6 h-6 bg-white border border-border rounded-full flex items-center justify-center shadow-sm hover:bg-red-50"
+                aria-label="移除圖片"
+              >
+                <X className="w-3.5 h-3.5 text-red-500" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-dashed border-border rounded-xl text-sm text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {uploading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <ImagePlus className="w-4 h-4" />
+              )}
+              {uploading ? "上傳中..." : "上傳作品縮圖"}
+            </button>
+          )}
+          <p className="text-xs text-muted-foreground mt-1">
+            建議上傳網站截圖（JPG／PNG／WebP／GIF，最大 10MB）。若不上傳，系統會嘗試自動擷取，但可能失敗。
+          </p>
+        </div>
+        <BeautifulButton type="submit" variant="primary" disabled={submitting || uploading || !url.trim() || !title.trim()}>
           {submitting ? (
             <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
           ) : (

@@ -13,6 +13,7 @@ import {
   Save,
   X,
   Camera,
+  ImagePlus,
 } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 
@@ -36,6 +37,40 @@ export default function AdminShowcase() {
   const [showForm, setShowForm] = React.useState(false);
   const [editingId, setEditingId] = React.useState<number | null>(null);
   const [form, setForm] = React.useState({ url: "", title: "", description: "" });
+  const [uploadingId, setUploadingId] = React.useState<number | null>(null);
+
+  const handleUploadImage = async (id: number, file: File) => {
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+      alert("只能上傳 JPG、PNG、WebP 或 GIF 圖片");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert("圖片大小不可超過 10MB");
+      return;
+    }
+    setUploadingId(id);
+    try {
+      const uploadRes = await fetch(`/api/showcase-websites/upload-image`, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        credentials: "include",
+        body: file,
+      });
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) throw new Error(uploadData.error || "上傳失敗");
+      await fetch(`/api/admin/showcase-websites/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ screenshotUrl: uploadData.url }),
+      });
+      fetchWebsites();
+    } catch (err: any) {
+      alert(err.message || "上傳失敗");
+    } finally {
+      setUploadingId(null);
+    }
+  };
 
   const fetchWebsites = () => {
     setLoading(true);
@@ -312,6 +347,26 @@ export default function AdminShowcase() {
                         <Camera className="w-3.5 h-3.5" />
                       )}
                     </BeautifulButton>
+                    <label title="上傳縮圖" className="inline-flex">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="hidden"
+                        disabled={uploadingId === site.id}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (file) handleUploadImage(site.id, file);
+                        }}
+                      />
+                      <span className="inline-flex items-center justify-center h-8 px-2.5 rounded-lg text-sm hover:bg-muted cursor-pointer">
+                        {uploadingId === site.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <ImagePlus className="w-3.5 h-3.5" />
+                        )}
+                      </span>
+                    </label>
                     {!site.approved ? (
                       <BeautifulButton size="sm" variant="primary" onClick={() => handleApprove(site.id, true)}>
                         <CheckCircle2 className="w-3.5 h-3.5 mr-1" />通過

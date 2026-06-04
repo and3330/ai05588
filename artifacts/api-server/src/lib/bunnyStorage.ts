@@ -39,6 +39,16 @@ export function getPublicUrl(objectPath: string): string {
   return `https://${PULL_ZONE_HOSTNAME}/${objectPath.replace(/^\/+/, "")}`;
 }
 
+export function isBunnyPublicUrl(url: string): boolean {
+  if (!PULL_ZONE_HOSTNAME) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === PULL_ZONE_HOSTNAME;
+  } catch {
+    return false;
+  }
+}
+
 export async function uploadToBunny(
   objectPath: string,
   body: Buffer,

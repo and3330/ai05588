@@ -5524,7 +5524,7 @@ router.get("/admin/showcase-websites", requireAdminOrSubAdmin, async (_req: Requ
 
 router.post("/admin/showcase-websites", requireAdmin, async (req: Request, res: Response) => {
   try {
-    const { url, title, description, type, featured } = req.body;
+    const { url, title, description, type, featured, screenshotUrl } = req.body;
     if (!url || typeof url !== "string" || !title || typeof title !== "string") {
       res.status(400).json({ message: "請填寫網址和標題" });
       return;
@@ -5534,19 +5534,24 @@ router.post("/admin/showcase-websites", requireAdmin, async (req: Request, res: 
       res.status(400).json({ message: "請輸入有效的網址" });
       return;
     }
+    const uploadedShot =
+      typeof screenshotUrl === "string" && /^https?:\/\/.+/i.test(screenshotUrl.trim())
+        ? screenshotUrl.trim()
+        : null;
     const [row] = await db
       .insert(showcaseWebsitesTable)
       .values({
         url: trimmedUrl,
         title: title.trim().slice(0, 200),
         description: typeof description === "string" ? description.trim().slice(0, 1000) : null,
+        screenshotUrl: uploadedShot,
         type: type === "student" ? "student" : "official",
         approved: true,
         featured: featured || false,
         userName: "官方",
       })
       .returning();
-    if (row?.id) {
+    if (row?.id && !uploadedShot) {
       void captureShowcaseScreenshot(row.id, trimmedUrl);
     }
     res.json(row);
@@ -5563,13 +5568,17 @@ router.put("/admin/showcase-websites/:id", requireAdmin, async (req: Request, re
       res.status(400).json({ message: "無效的 ID" });
       return;
     }
-    const { url, title, description, approved, featured } = req.body;
+    const { url, title, description, approved, featured, screenshotUrl } = req.body;
     const updates: Record<string, unknown> = { updatedAt: new Date() };
     if (url !== undefined) updates.url = url;
     if (title !== undefined) updates.title = title;
     if (description !== undefined) updates.description = description;
     if (approved !== undefined) updates.approved = approved;
     if (featured !== undefined) updates.featured = featured;
+    if (screenshotUrl !== undefined) {
+      updates.screenshotUrl =
+        typeof screenshotUrl === "string" && screenshotUrl.trim() ? screenshotUrl.trim() : null;
+    }
 
     const [row] = await db
       .update(showcaseWebsitesTable)

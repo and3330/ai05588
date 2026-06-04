@@ -4,6 +4,7 @@ import { announcementsTable, resourcesTable, usersTable, creditTransactionsTable
 import { eq, desc, sql, and, or } from "drizzle-orm";
 import { analyzeSeo } from "../lib/seoCheck";
 import { captureAndStoreScreenshot } from "../lib/screenshot";
+import { isBunnyPublicUrl } from "../lib/bunnyStorage";
 
 const router: IRouter = Router();
 
@@ -273,7 +274,7 @@ router.post("/showcase-websites", async (req: Request, res: Response) => {
     return;
   }
   try {
-    const { url, title, description } = req.body;
+    const { url, title, description, screenshotUrl } = req.body;
     if (!url || typeof url !== "string" || !title || typeof title !== "string") {
       res.status(400).json({ message: "請填寫網址和標題" });
       return;
@@ -285,6 +286,10 @@ router.post("/showcase-websites", async (req: Request, res: Response) => {
       res.status(400).json({ message: "請輸入有效的網址（需以 http:// 或 https:// 開頭）" });
       return;
     }
+    const uploadedShot =
+      typeof screenshotUrl === "string" && isBunnyPublicUrl(screenshotUrl.trim())
+        ? screenshotUrl.trim()
+        : null;
 
     const [user] = await db
       .select({ name: usersTable.name })
@@ -298,6 +303,7 @@ router.post("/showcase-websites", async (req: Request, res: Response) => {
         url: trimmedUrl,
         title: trimmedTitle,
         description: trimmedDesc,
+        screenshotUrl: uploadedShot,
         type: "student",
         userId,
         userName: user?.name || "學員",
@@ -305,7 +311,8 @@ router.post("/showcase-websites", async (req: Request, res: Response) => {
       })
       .returning();
 
-    if (row?.id) {
+    // Only fall back to the auto-screenshot service when no image was uploaded.
+    if (row?.id && !uploadedShot) {
       void captureShowcaseScreenshot(row.id, trimmedUrl);
     }
 
