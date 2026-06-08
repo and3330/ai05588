@@ -17,6 +17,7 @@ import {
   Check,
   CheckCircle,
   Gift,
+  UserPlus,
   FileText,
   ScrollText,
 } from "lucide-react";
@@ -55,7 +56,7 @@ type Campaign = {
 export default function CourseCheckout() {
   const [, navigate] = useLocation();
   const params = new URLSearchParams(window.location.search);
-  const initialPlan = params.get("plan") || "ai-video-single";
+  const initialPlan = params.get("plan") || "ai-video-bundle";
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -71,6 +72,8 @@ export default function CourseCheckout() {
   const [agreed, setAgreed] = useState(false);
   const [agreedToContract, setAgreedToContract] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
+  const [hasReferralCode, setHasReferralCode] = useState(false);
+  const [referralCodeInput, setReferralCodeInput] = useState("");
   const [hasPartnerCode, setHasPartnerCode] = useState(false);
   const [partnerCodeInput, setPartnerCodeInput] = useState("");
   const [partnerApplied, setPartnerApplied] = useState<{ code: string; discountAmount: number; finalPrice: number; partnerName: string | null } | null>(null);
@@ -86,6 +89,14 @@ export default function CourseCheckout() {
         content_name: "AI 影音實戰 結帳頁",
         content_category: "ai_video_checkout",
       });
+    }
+  }, []);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("referral_code");
+    if (stored) {
+      setReferralCodeInput(stored);
+      setHasReferralCode(true);
     }
   }, []);
 
@@ -187,6 +198,9 @@ export default function CourseCheckout() {
 
   const fullPhone = () => `${countryCode}${phone.trim().replace(/^0+/, "")}`;
 
+  const effectiveReferralCode = () =>
+    referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
+
   async function handleStripePay() {
     if (!selectedPlan) return;
     setShowPaymentModal(false);
@@ -211,6 +225,7 @@ export default function CourseCheckout() {
           password,
           plan: selectedPlan.code,
           contractVersion: CONTRACT_VERSION,
+          referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
         }),
       });
@@ -252,6 +267,7 @@ export default function CourseCheckout() {
           plan: selectedPlan.code,
           installment: months,
           contractVersion: CONTRACT_VERSION,
+          referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
         }),
       });
@@ -448,6 +464,45 @@ export default function CourseCheckout() {
                 </button>
               </div>
               <p className="text-xs text-muted-foreground mt-1">付款後將寄送開課通知與課程觀看連結</p>
+            </div>
+
+            {/* Friend referral code */}
+            <div className="rounded-xl border border-border bg-muted/30 p-3">
+              <label className="flex items-start gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={hasReferralCode}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setHasReferralCode(checked);
+                    if (!checked) setReferralCodeInput("");
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer shrink-0"
+                />
+                <span className="flex-1">
+                  <span className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                    <UserPlus className="w-3.5 h-3.5 text-primary" />
+                    我有好友推薦碼
+                  </span>
+                  <span className="block text-xs text-muted-foreground font-normal mt-0.5">輸入好友推薦碼，你跟好友都可額外獲得 200 積分</span>
+                </span>
+              </label>
+
+              {hasReferralCode && (
+                <div className="mt-3 space-y-2">
+                  <input
+                    type="text"
+                    placeholder="請輸入好友推薦碼"
+                    value={referralCodeInput}
+                    onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
+                    className="w-full px-3 py-2.5 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider"
+                  />
+                  <p className="text-xs text-primary/80 flex items-center gap-1">
+                    <Gift className="w-3 h-3" />
+                    填好後直接結帳，積分將自動入帳
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Partner / coupon code */}

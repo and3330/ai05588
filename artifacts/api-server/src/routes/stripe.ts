@@ -419,6 +419,10 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       res.status(400).json({ message: "找不到此募資方案" });
       return;
     }
+    if (!rows[0].isActive) {
+      res.status(400).json({ message: "此募資方案已下架" });
+      return;
+    }
   }
   const isAiVideoPlan = isAiVideoLegacyPlan || isCrowdfundingPlan;
 

@@ -16,14 +16,6 @@ const PRODUCTS = [
     productMatch: "ai-video",
     plans: [
       {
-        code: "ai-video-single",
-        title: "單堂課程",
-        description: "一個人輕鬆入手，掌握 AI 影音實戰",
-        price: 5980, originalPrice: 26900, badge: "募資優惠價", sortOrder: 1,
-        grantsCourseCodes: ["ai-video"],
-        features: ["10 堂完整課程（直播+錄播）", "終身學員社群", "AI 影音工具完整指南", "作業點評與回饋"],
-      },
-      {
         code: "ai-video-bundle",
         title: "加碼優惠包",
         description: "AI 影音實戰課 ＋ 商用 SKILL 包下載（價值 NT$3,000）",
