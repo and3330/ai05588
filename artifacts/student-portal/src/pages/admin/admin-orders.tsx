@@ -490,6 +490,7 @@ function EditOrderModal({
   const [planOptions, setPlanOptions] = React.useState<Array<{ code: string; title: string; campaignTitle: string | null }>>([]);
   const [saving, setSaving] = React.useState(false);
   const [tierMsg, setTierMsg] = React.useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let alive = true;
@@ -523,6 +524,7 @@ function EditOrderModal({
   async function handleSave() {
     setSaving(true);
     setTierMsg(null);
+    setErrorMsg(null);
     try {
       if (courseTier !== initialTier.current && order.userId) {
         const tierRes = await fetch(`/api/admin/users/${order.userId}/course-tier`, {
@@ -532,8 +534,12 @@ function EditOrderModal({
           body: JSON.stringify({ courseTier }),
         });
         if (!tierRes.ok) {
-          const data = await tierRes.json().catch(() => ({}));
-          setTierMsg(data.message || "課程身分更新失敗");
+          if (tierRes.status === 401 || tierRes.status === 403) {
+            setTierMsg("登入已過期或權限不足，請重新登入後再試。");
+          } else {
+            const data = await tierRes.json().catch(() => ({}));
+            setTierMsg(data.message || "課程身分更新失敗");
+          }
           setSaving(false);
           return;
         }
@@ -571,6 +577,12 @@ function EditOrderModal({
         body: JSON.stringify(body),
       });
       if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          setErrorMsg("登入已過期或權限不足，請重新登入後再試。");
+        } else {
+          const data = await res.json().catch(() => ({}));
+          setErrorMsg(data.message || `儲存失敗（${res.status}），請稍後再試。`);
+        }
         setSaving(false);
         return;
       }
@@ -579,6 +591,7 @@ function EditOrderModal({
       onClose();
     } catch (err) {
       console.error(err);
+      setErrorMsg("儲存失敗，請檢查網路連線後再試。");
     }
     setSaving(false);
   }
@@ -761,6 +774,12 @@ function EditOrderModal({
             )}
           </div>
         ) : null}
+
+        {errorMsg && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {errorMsg}
+          </div>
+        )}
 
         <div className="flex gap-3 pt-2">
           <button
