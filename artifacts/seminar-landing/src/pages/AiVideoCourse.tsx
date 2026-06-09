@@ -28,7 +28,7 @@ import {
 import { Footer } from "../components/Footer";
 import testimonialChat1 from "@assets/655862997_27244875598435461_2441728370457969401_n_1779182087221.jpg";
 
-const VIMEO_ID = "1199701225";
+const VIMEO_ID = "";
 
 const HIGHLIGHTS: {
   icon: typeof Sparkles;
