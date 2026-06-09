@@ -3,8 +3,9 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/lib/i18n";
 
 interface NavItem {
   href: string;
@@ -106,6 +107,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   const [location, setLocation] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const queryClient = useQueryClient();
+  const { lang, setLang } = useLang();
   
   const { data: user, isLoading, isError } = useGetMe({
     query: {
@@ -336,6 +338,38 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             <span className="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">充值</span>
           </div>
         </Link>
+      </div>
+
+      <div className="px-4 mb-6">
+        <div className="flex items-center gap-2 p-1 rounded-xl bg-muted/60 border border-border/60">
+          <Languages className="w-4 h-4 text-muted-foreground ml-2 shrink-0" />
+          <div className="flex flex-1 gap-1">
+            <button
+              type="button"
+              onClick={() => lang !== "tw" && setLang("tw")}
+              className={cn(
+                "flex-1 py-1.5 rounded-lg text-sm font-medium transition-colors",
+                lang === "tw"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              繁體
+            </button>
+            <button
+              type="button"
+              onClick={() => lang !== "cn" && setLang("cn")}
+              className={cn(
+                "flex-1 py-1.5 rounded-lg text-sm font-medium transition-colors",
+                lang === "cn"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              简体
+            </button>
+          </div>
+        </div>
       </div>
 
       <nav className="flex-1 px-4 space-y-1 overflow-y-auto">

@@ -15,6 +15,7 @@
 - [Course-gating read source](course-gating-read-source.md) — getUserEnrolledCourseSlugs grants admin AND sub_admin all courses; gate features off it (+ /api/courses on client), filter tools by requiredCourseSlug.
 - [eWebinar widget dev-preview CORS](ewebinar-widget-dev-cors.md) — registration popup only works on published domain, not localhost preview; trigger it by clicking the existing .ewebinar__RegisterButton, not a new window.
 - [Plan retirement checkout guard](plan-retirement-checkout-guard.md) — deactivating a plan in seed-products only hides it from listings; checkout endpoints must also reject inactive plan codes or deep links still buy it.
+- [Student-portal 繁/簡 i18n](student-portal-i18n-opencc.md) — Traditional↔Simplified done via runtime OpenCC DOM conversion (reload-on-switch), NOT translation files; covers UI + API content.
 - [Video tools admin parity](video-tools-admin-toggle.md) — VIDEO_COURSE_TOOLS are a separate registry; admin toggle/override logic must check both it and AI_TOOLS, and enforce enabled in both available + resolveToolForUser.
 - [AI tools vision provider split](ai-tools-vision-provider.md) — /ai-tools/generate uses ARK for text, Claude for image input; gate provider keys per-branch, not for the whole route.
 - [AI upgrade industry analyzer](ai-upgrade-analyzer.md) — /ai-upgrade/analyze JSON shape is a 3-way contract (prompt schema + validation + AiUpgrade.tsx interface); change all together; revenueBlueprint is the scoped exception to the no-numbers rule.

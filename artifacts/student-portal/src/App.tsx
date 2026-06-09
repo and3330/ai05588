@@ -68,6 +68,7 @@ import ForumPost from "./pages/forum-post";
 import ForgotPassword from "./pages/forgot-password";
 import ResetPassword from "./pages/reset-password";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
+import { LangProvider } from "./lib/i18n";
 import { AlertCircle } from "lucide-react";
 
 const queryClient = new QueryClient({
@@ -323,11 +324,13 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-        <Router />
-      </WouterRouter>
-    </QueryClientProvider>
+    <LangProvider>
+      <QueryClientProvider client={queryClient}>
+        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <Router />
+        </WouterRouter>
+      </QueryClientProvider>
+    </LangProvider>
   );
 }
 
