@@ -181,6 +181,90 @@ function toInputDate(dateStr: string) {
   return d.toISOString().split("T")[0];
 }
 
+// ── 全域日期範圍（台北時區） ──────────────────────────────────────────────
+type RangePreset = "today" | "7d" | "30d" | "month" | "all" | "custom";
+
+interface DateRange {
+  startDate: string; // YYYY-MM-DD（台北時區）
+  endDate: string;
+}
+
+// 「全部」的下界：早於任何可能的資料，確保彙總類分頁等同於全部資料。
+const ALL_START = "2020-01-01";
+
+function taipeiToday(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
+}
+
+function addDaysStr(s: string, n: number): string {
+  const d = new Date(s + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().split("T")[0];
+}
+
+function computeRange(preset: RangePreset, customStart: string, customEnd: string): DateRange {
+  const today = taipeiToday();
+  switch (preset) {
+    case "today":
+      return { startDate: today, endDate: today };
+    case "7d":
+      return { startDate: addDaysStr(today, -6), endDate: today };
+    case "30d":
+      return { startDate: addDaysStr(today, -29), endDate: today };
+    case "month":
+      return { startDate: today.slice(0, 8) + "01", endDate: today };
+    case "all":
+      return { startDate: ALL_START, endDate: today };
+    case "custom":
+      return { startDate: customStart || ALL_START, endDate: customEnd || today };
+  }
+}
+
+function rangeQuery(range: DateRange): string {
+  const params = new URLSearchParams();
+  if (range.startDate) params.set("startDate", range.startDate);
+  if (range.endDate) params.set("endDate", range.endDate);
+  const s = params.toString();
+  return s ? `?${s}` : "";
+}
+
+// ── 交易明細（下鑽） ──────────────────────────────────────────────────────
+interface TransactionRow {
+  id: string;
+  type: "purchase" | "order" | "manual";
+  date: string;
+  customerName: string;
+  customerEmail: string;
+  productName: string;
+  planCode: string;
+  project: string;
+  projectLabel: string;
+  channel: string;
+  channelLabel: string;
+  currency: string;
+  amount: number;
+  amountTWD: number;
+  status: string;
+}
+
+interface TransactionsResponse {
+  rows: TransactionRow[];
+  totalTWD: number;
+  count: number;
+}
+
+interface DrillParams {
+  date?: string;
+  project?: string;
+  type?: "purchase" | "order" | "manual";
+}
+
+const TXN_TYPE_LABELS: Record<string, string> = {
+  purchase: "課程購買",
+  order: "積分充值",
+  manual: "手動收入",
+};
+
 interface DailyOrder {
   date: string;
   purchaseCount: number;
@@ -233,9 +317,7 @@ export default function AdminFinance() {
   const [expenses, setExpenses] = React.useState<Expense[]>([]);
   const [income, setIncome] = React.useState<IncomeRecord[]>([]);
   const [dailyOrders, setDailyOrders] = React.useState<DailyOrder[]>([]);
-  const [dailyDays, setDailyDays] = React.useState(30);
   const [adRoas, setAdRoas] = React.useState<AdRoasData | null>(null);
-  const [adRoasDays, setAdRoasDays] = React.useState(30);
   const [projects, setProjects] = React.useState<ProjectInfo[]>([]);
   const [courseStats, setCourseStats] = React.useState<CourseStats | null>(null);
   const [projectPnl, setProjectPnl] = React.useState<ProjectPnL | null>(null);
@@ -243,70 +325,63 @@ export default function AdminFinance() {
   const [allocateShared, setAllocateShared] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
 
+  // 全域日期範圍（所有分頁共用）
+  const [rangePreset, setRangePreset] = React.useState<RangePreset>("30d");
+  const [customStart, setCustomStart] = React.useState("");
+  const [customEnd, setCustomEnd] = React.useState("");
+  const range = React.useMemo(
+    () => computeRange(rangePreset, customStart, customEnd),
+    [rangePreset, customStart, customEnd],
+  );
+  const rangeQs = rangeQuery(range);
+
+  // 下鑽 modal
+  const [drill, setDrill] = React.useState<{ params: DrillParams; title: string } | null>(null);
+
   const [showExpenseForm, setShowExpenseForm] = React.useState(false);
   const [editingExpense, setEditingExpense] = React.useState<Expense | null>(null);
   const [showIncomeForm, setShowIncomeForm] = React.useState(false);
   const [editingIncome, setEditingIncome] = React.useState<IncomeRecord | null>(null);
   const [saving, setSaving] = React.useState(false);
 
-  const fetchDailyOrders = React.useCallback(async (d: number) => {
+  const fetchProjectPnl = React.useCallback(async (alloc: boolean, qs: string) => {
     try {
-      const res = await fetch(`${API}/api/admin/finance/daily-orders?days=${d}`, { credentials: "include" });
-      if (res.ok) setDailyOrders(await res.json());
-    } catch (err) {
-      console.error("Failed to fetch daily orders:", err);
-    }
-  }, []);
-
-  const fetchAdRoas = React.useCallback(async (d: number) => {
-    try {
-      const res = await fetch(`${API}/api/admin/finance/ad-roas?days=${d}`, { credentials: "include" });
-      if (res.ok) setAdRoas(await res.json());
-    } catch (err) {
-      console.error("Failed to fetch ad roas:", err);
-    }
-  }, []);
-
-  const fetchProjectPnl = React.useCallback(async (alloc: boolean) => {
-    try {
-      const res = await fetch(`${API}/api/admin/finance/project-pnl?allocateShared=${alloc}`, { credentials: "include" });
+      const sep = qs ? "&" : "?";
+      const res = await fetch(`${API}/api/admin/finance/project-pnl${qs}${sep}allocateShared=${alloc}`, { credentials: "include" });
       if (res.ok) setProjectPnl(await res.json());
     } catch (err) {
       console.error("Failed to fetch project pnl:", err);
     }
   }, []);
 
-  const fetchChannelPnl = React.useCallback(async () => {
-    try {
-      const res = await fetch(`${API}/api/admin/finance/channel-pnl`, { credentials: "include" });
-      if (res.ok) setChannelPnl(await res.json());
-    } catch (err) {
-      console.error("Failed to fetch channel pnl:", err);
-    }
-  }, []);
-
   const fetchAll = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [sRes, eRes, iRes, pRes, csRes] = await Promise.all([
-        fetch(`${API}/api/admin/finance/summary`, { credentials: "include" }),
-        fetch(`${API}/api/admin/finance/expenses`, { credentials: "include" }),
-        fetch(`${API}/api/admin/finance/income`, { credentials: "include" }),
+      const [sRes, eRes, iRes, pRes, csRes, doRes, arRes, cpRes] = await Promise.all([
+        fetch(`${API}/api/admin/finance/summary${rangeQs}`, { credentials: "include" }),
+        fetch(`${API}/api/admin/finance/expenses${rangeQs}`, { credentials: "include" }),
+        fetch(`${API}/api/admin/finance/income${rangeQs}`, { credentials: "include" }),
         fetch(`${API}/api/admin/finance/projects`, { credentials: "include" }),
-        fetch(`${API}/api/admin/finance/course-stats`, { credentials: "include" }),
+        fetch(`${API}/api/admin/finance/course-stats${rangeQs}`, { credentials: "include" }),
+        fetch(`${API}/api/admin/finance/daily-orders${rangeQs}`, { credentials: "include" }),
+        fetch(`${API}/api/admin/finance/ad-roas${rangeQs}`, { credentials: "include" }),
+        fetch(`${API}/api/admin/finance/channel-pnl${rangeQs}`, { credentials: "include" }),
       ]);
       if (sRes.ok) setSummary(await sRes.json());
       if (eRes.ok) setExpenses(await eRes.json());
       if (iRes.ok) setIncome(await iRes.json());
       if (pRes.ok) setProjects(await pRes.json());
       if (csRes.ok) setCourseStats(await csRes.json());
-      await Promise.all([fetchDailyOrders(dailyDays), fetchAdRoas(adRoasDays), fetchProjectPnl(allocateShared), fetchChannelPnl()]);
+      if (doRes.ok) setDailyOrders(await doRes.json());
+      if (arRes.ok) setAdRoas(await arRes.json());
+      if (cpRes.ok) setChannelPnl(await cpRes.json());
+      await fetchProjectPnl(allocateShared, rangeQs);
     } catch (err) {
       console.error("Failed to fetch finance data:", err);
     } finally {
       setLoading(false);
     }
-  }, [fetchDailyOrders, dailyDays, fetchAdRoas, adRoasDays, fetchProjectPnl, allocateShared, fetchChannelPnl]);
+  }, [rangeQs, fetchProjectPnl, allocateShared]);
 
   React.useEffect(() => {
     fetchAll();
@@ -392,6 +467,16 @@ export default function AdminFinance() {
         <p className="text-muted-foreground mt-1">記錄專案的收入與支出，掌握營運損益狀況</p>
       </motion.div>
 
+      <DateRangeBar
+        preset={rangePreset}
+        customStart={customStart}
+        customEnd={customEnd}
+        range={range}
+        onPreset={setRangePreset}
+        onCustomStart={setCustomStart}
+        onCustomEnd={setCustomEnd}
+      />
+
       <div className="flex gap-2 border-b border-border pb-0 overflow-x-auto">
         {(["overview", "course-pnl", "channel-pnl", "daily", "ad-roas", "expenses", "income"] as Tab[]).map((t) => (
           <button
@@ -416,29 +501,17 @@ export default function AdminFinance() {
           allocateShared={allocateShared}
           onToggleAllocate={(v) => {
             setAllocateShared(v);
-            fetchProjectPnl(v);
+            fetchProjectPnl(v, rangeQs);
           }}
+          onDrill={(params, title) => setDrill({ params, title })}
         />
       )}
       {tab === "channel-pnl" && <ChannelPnlTab data={channelPnl} />}
-      {tab === "ad-roas" && adRoas && (
-        <AdRoasTab
-          data={adRoas}
-          days={adRoasDays}
-          onChangeDays={(d) => {
-            setAdRoasDays(d);
-            fetchAdRoas(d);
-          }}
-        />
-      )}
+      {tab === "ad-roas" && adRoas && <AdRoasTab data={adRoas} />}
       {tab === "daily" && (
         <DailyOrdersTab
           data={dailyOrders}
-          days={dailyDays}
-          onChangeDays={(d) => {
-            setDailyDays(d);
-            fetchDailyOrders(d);
-          }}
+          onDrill={(params, title) => setDrill({ params, title })}
         />
       )}
       {tab === "expenses" && (
@@ -532,8 +605,258 @@ export default function AdminFinance() {
             ]}
           />
         )}
+        {drill && (
+          <TransactionsModal
+            range={range}
+            params={drill.params}
+            title={drill.title}
+            onClose={() => setDrill(null)}
+          />
+        )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function DateRangeBar({
+  preset,
+  customStart,
+  customEnd,
+  range,
+  onPreset,
+  onCustomStart,
+  onCustomEnd,
+}: {
+  preset: RangePreset;
+  customStart: string;
+  customEnd: string;
+  range: DateRange;
+  onPreset: (p: RangePreset) => void;
+  onCustomStart: (v: string) => void;
+  onCustomEnd: (v: string) => void;
+}) {
+  const presets: { value: RangePreset; label: string }[] = [
+    { value: "today", label: "今日" },
+    { value: "7d", label: "近 7 天" },
+    { value: "30d", label: "近 30 天" },
+    { value: "month", label: "本月" },
+    { value: "all", label: "全部" },
+    { value: "custom", label: "自訂" },
+  ];
+
+  return (
+    <div className="bg-card rounded-2xl border border-border/50 shadow-sm p-4 flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Calendar className="w-4 h-4 text-primary" />
+        {presets.map((p) => (
+          <button
+            key={p.value}
+            onClick={() => onPreset(p.value)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+              preset === p.value
+                ? "bg-primary text-white"
+                : "bg-muted/50 text-muted-foreground hover:bg-muted border border-border"
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+        {preset !== "custom" && preset !== "all" && (
+          <span className="text-xs text-muted-foreground ml-1">
+            {range.startDate} ~ {range.endDate}
+          </span>
+        )}
+      </div>
+      {preset === "custom" && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <input
+            type="date"
+            value={customStart}
+            max={customEnd || undefined}
+            onChange={(e) => onCustomStart(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+          <span className="text-muted-foreground">至</span>
+          <input
+            type="date"
+            value={customEnd}
+            min={customStart || undefined}
+            onChange={(e) => onCustomEnd(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+          {(!customStart || !customEnd) && (
+            <span className="text-xs text-amber-600">請選擇起訖日期（未選則視為不限）</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TransactionsModal({
+  range,
+  params,
+  title,
+  onClose,
+}: {
+  range: DateRange;
+  params: DrillParams;
+  title: string;
+  onClose: () => void;
+}) {
+  const [data, setData] = React.useState<TransactionsResponse | null>(null);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const qs = new URLSearchParams();
+        if (range.startDate) qs.set("startDate", range.startDate);
+        if (range.endDate) qs.set("endDate", range.endDate);
+        if (params.date) qs.set("date", params.date);
+        if (params.project) qs.set("project", params.project);
+        if (params.type) qs.set("type", params.type);
+        const res = await fetch(`${API}/api/admin/finance/transactions?${qs.toString()}`, {
+          credentials: "include",
+        });
+        if (res.ok && !cancelled) setData(await res.json());
+      } catch (err) {
+        console.error("Failed to fetch transactions:", err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    fetchData();
+    return () => {
+      cancelled = true;
+    };
+  }, [range.startDate, range.endDate, params.date, params.project, params.type]);
+
+  const handleExportCsv = () => {
+    if (!data || data.rows.length === 0) return;
+    const headers = [
+      "日期", "類型", "客戶", "Email", "商品", "方案代碼",
+      "課程", "收款管道", "幣別", "原幣金額", "台幣金額", "狀態",
+    ];
+    const escape = (v: string | number) => {
+      const s = String(v ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = data.rows.map((r) =>
+      [
+        formatDate(r.date),
+        TXN_TYPE_LABELS[r.type] || r.type,
+        r.customerName,
+        r.customerEmail,
+        r.productName,
+        r.planCode,
+        r.projectLabel,
+        r.channelLabel,
+        r.currency,
+        r.amount,
+        Math.round(r.amountTWD),
+        r.status,
+      ].map(escape).join(","),
+    );
+    const csv = "\uFEFF" + [headers.join(","), ...lines].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `交易明細_${params.date || range.startDate}_${range.endDate}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.97, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.97, opacity: 0 }}
+        className="bg-white rounded-2xl w-full max-w-4xl max-h-[85vh] flex flex-col shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+          <div>
+            <h3 className="text-lg font-bold font-display">{title}</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {data ? `共 ${data.count} 筆，台幣合計 ${formatCurrency(Math.round(data.totalTWD))}` : "載入中…"}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleExportCsv}
+              disabled={!data || data.rows.length === 0}
+              className="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              匯出 CSV
+            </button>
+            <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted transition-colors">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+        <div className="overflow-auto flex-1">
+          {loading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="w-7 h-7 text-primary animate-spin" />
+            </div>
+          ) : !data || data.rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-16 text-center">此範圍內沒有對應的交易紀錄</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-muted/50 backdrop-blur">
+                <tr className="border-b border-border">
+                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground whitespace-nowrap">日期</th>
+                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground whitespace-nowrap">類型</th>
+                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">客戶</th>
+                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground">商品</th>
+                  <th className="text-left px-4 py-2.5 font-medium text-muted-foreground whitespace-nowrap">收款管道</th>
+                  <th className="text-right px-4 py-2.5 font-medium text-muted-foreground whitespace-nowrap">台幣金額</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((r) => (
+                  <tr key={r.id} className="border-b border-border/40 hover:bg-muted/20">
+                    <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{formatDate(r.date)}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap">{TXN_TYPE_LABELS[r.type] || r.type}</td>
+                    <td className="px-4 py-2.5">
+                      <div className="font-medium text-foreground">{r.customerName || "—"}</div>
+                      {r.customerEmail && <div className="text-xs text-muted-foreground">{r.customerEmail}</div>}
+                    </td>
+                    <td className="px-4 py-2.5">{r.productName || "—"}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{r.channelLabel}</td>
+                    <td className="px-4 py-2.5 text-right font-medium text-green-600 whitespace-nowrap">
+                      {formatCurrency(Math.round(r.amountTWD))}
+                      {r.currency !== "TWD" && (
+                        <div className="text-[10px] text-blue-500">{fmtForeignCurrency(r.currency, r.amount)}</div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-border bg-muted/30 font-bold">
+                  <td className="px-4 py-3" colSpan={5}>合計（{data.count} 筆）</td>
+                  <td className="px-4 py-3 text-right text-green-700">{formatCurrency(Math.round(data.totalTWD))}</td>
+                </tr>
+              </tfoot>
+            </table>
+          )}
+        </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -623,12 +946,8 @@ function ChannelPnlTab({ data }: { data: ChannelPnL | null }) {
 
 function AdRoasTab({
   data,
-  days,
-  onChangeDays,
 }: {
   data: AdRoasData;
-  days: number;
-  onChangeDays: (d: number) => void;
 }) {
   const roasColor = data.roas >= 3 ? "text-green-600" : data.roas >= 2 ? "text-amber-600" : "text-red-600";
   const roasBg = data.roas >= 3 ? "bg-green-50 border-green-200" : data.roas >= 2 ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200";
@@ -643,21 +962,6 @@ function AdRoasTab({
         <p className="text-sm text-muted-foreground">
           基於後台實際購買數據計算，廣告花費來自支出記錄中的「廣告費」類別
         </p>
-        <div className="flex gap-2">
-          {[7, 14, 30, 60, 90].map((d) => (
-            <button
-              key={d}
-              onClick={() => onChangeDays(d)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                days === d
-                  ? "bg-primary text-white"
-                  : "bg-muted/50 text-muted-foreground hover:bg-muted border border-border"
-              }`}
-            >
-              {d} 天
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -801,12 +1105,10 @@ function AdRoasTab({
 
 function DailyOrdersTab({
   data,
-  days,
-  onChangeDays,
+  onDrill,
 }: {
   data: DailyOrder[];
-  days: number;
-  onChangeDays: (d: number) => void;
+  onDrill: (params: DrillParams, title: string) => void;
 }) {
   const totals = React.useMemo(() => {
     return data.reduce(
@@ -831,24 +1133,9 @@ function DailyOrdersTab({
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">
-            近 {days} 天共 <span className="font-bold text-foreground">{totalCount}</span> 筆訂單，
+            區間內共 <span className="font-bold text-foreground">{totalCount}</span> 筆訂單，
             總金額 <span className="font-bold text-green-600">{formatCurrency(Math.round(totalAmount))}</span>
           </p>
-        </div>
-        <div className="flex gap-2">
-          {[7, 14, 30, 60, 90].map((d) => (
-            <button
-              key={d}
-              onClick={() => onChangeDays(d)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                days === d
-                  ? "bg-primary text-white"
-                  : "bg-muted/50 text-muted-foreground hover:bg-muted border border-border"
-              }`}
-            >
-              {d} 天
-            </button>
-          ))}
         </div>
       </div>
 
@@ -999,11 +1286,15 @@ function DailyOrdersTab({
                     </td>
                     <td className="px-4 py-3 text-center">
                       {d.purchaseCount > 0 ? (
-                        <div>
+                        <button
+                          type="button"
+                          onClick={() => onDrill({ date: d.date, type: "purchase" }, `${d.date} 課程購買明細`)}
+                          className="hover:underline"
+                        >
                           <span className="font-bold text-violet-700">{d.purchaseCount} 筆</span>
                           <br />
                           <span className="text-xs text-violet-500">{formatCurrency(Math.round(d.purchaseAmount))}</span>
-                        </div>
+                        </button>
                       ) : (
                         <span className="text-muted-foreground/30">—</span>
                       )}
@@ -1015,22 +1306,30 @@ function DailyOrdersTab({
                     </td>
                     <td className="px-4 py-3 text-center">
                       {d.orderCount > 0 ? (
-                        <div>
+                        <button
+                          type="button"
+                          onClick={() => onDrill({ date: d.date, type: "order" }, `${d.date} 積分充值明細`)}
+                          className="hover:underline"
+                        >
                           <span className="font-bold text-blue-700">{d.orderCount} 筆</span>
                           <br />
                           <span className="text-xs text-blue-500">{formatCurrency(Math.round(d.orderAmount))}</span>
-                        </div>
+                        </button>
                       ) : (
                         <span className="text-muted-foreground/30">—</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-center">
                       {d.manualCount > 0 ? (
-                        <div>
+                        <button
+                          type="button"
+                          onClick={() => onDrill({ date: d.date, type: "manual" }, `${d.date} 手動收入明細`)}
+                          className="hover:underline"
+                        >
                           <span className="font-bold text-emerald-700">{d.manualCount} 筆</span>
                           <br />
                           <span className="text-xs text-emerald-500">{formatCurrency(Math.round(d.manualAmount))}</span>
-                        </div>
+                        </button>
                       ) : (
                         <span className="text-muted-foreground/30">—</span>
                       )}
@@ -1044,7 +1343,13 @@ function DailyOrdersTab({
                     </td>
                     <td className="px-4 py-3 text-right">
                       {dayAmount > 0 ? (
-                        <span className="font-bold text-green-600">{formatCurrency(Math.round(dayAmount))}</span>
+                        <button
+                          type="button"
+                          onClick={() => onDrill({ date: d.date }, `${d.date} 當日交易明細`)}
+                          className="font-bold text-green-600 hover:underline"
+                        >
+                          {formatCurrency(Math.round(dayAmount))}
+                        </button>
                       ) : (
                         <span className="text-muted-foreground/30">—</span>
                       )}
@@ -1549,11 +1854,13 @@ function CoursePnlTab({
   pnl,
   allocateShared,
   onToggleAllocate,
+  onDrill,
 }: {
   stats: CourseStats | null;
   pnl: ProjectPnL | null;
   allocateShared: boolean;
   onToggleAllocate: (v: boolean) => void;
+  onDrill: (params: DrillParams, title: string) => void;
 }) {
   if (!stats || !pnl) {
     return (
@@ -1656,7 +1963,19 @@ function CoursePnlTab({
                     <tr key={row.project} className="border-b border-border/30 hover:bg-muted/20 transition-colors">
                       <td className="px-4 py-3 font-medium">{row.label}</td>
                       <td className="px-4 py-3 text-center font-bold">{row.orderCount}</td>
-                      <td className="px-4 py-3 text-right font-bold text-green-600">{formatCurrency(Math.round(row.revenue))}</td>
+                      <td className="px-4 py-3 text-right font-bold text-green-600">
+                        {row.revenue > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => onDrill({ project: row.project, type: "purchase" }, `${row.label} 課程購買明細`)}
+                            className="hover:underline"
+                          >
+                            {formatCurrency(Math.round(row.revenue))}
+                          </button>
+                        ) : (
+                          formatCurrency(Math.round(row.revenue))
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-right text-orange-600">−{formatCurrency(Math.round(row.channelFees))}</td>
                       <td className="px-4 py-3 text-right text-amber-700 font-medium">
                         {row.adSpend > 0 ? `−${formatCurrency(Math.round(row.adSpend))}` : "—"}
@@ -1761,7 +2080,19 @@ function CoursePnlTab({
                       </>
                     ) : "—"}
                   </td>
-                  <td className="px-4 py-3 text-right font-bold text-blue-700">{formatCurrency(Math.round(row.revenue))}</td>
+                  <td className="px-4 py-3 text-right font-bold text-blue-700">
+                    {row.revenue > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => onDrill({ project: row.project, type: "purchase" }, `${row.label} 課程購買明細`)}
+                        className="hover:underline"
+                      >
+                        {formatCurrency(Math.round(row.revenue))}
+                      </button>
+                    ) : (
+                      formatCurrency(Math.round(row.revenue))
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-right text-muted-foreground">{row.avgOrderValue > 0 ? formatCurrency(Math.round(row.avgOrderValue)) : "—"}</td>
                 </tr>
               ))}

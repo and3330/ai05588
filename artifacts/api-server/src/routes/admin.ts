@@ -34,6 +34,50 @@ function toTWD(amount: number, currency?: string | null): number {
   return Math.round(amount * rate);
 }
 
+// 以台北時區（Asia/Taipei）回傳 YYYY-MM-DD 日期字串。
+// 所有損益相關的「日期分組」一律以此為準，避免每日訂單（原本用 UTC）
+// 與廣告 ROAS（用台北時區）出現跨日不一致、導致總數對不起來的問題。
+function toTaipeiDate(d: Date | string): string {
+  return new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
+}
+
+// 解析損益 API 的自訂日期範圍（startDate / endDate，皆為台北時區 YYYY-MM-DD）。
+// 兩者皆可省略：省略時代表不設下界 / 上界（即「全部」）。
+function parseFinanceRange(req: Request): {
+  startStr: string | null;
+  endStr: string | null;
+  hasRange: boolean;
+  inRange: (d: Date | string) => boolean;
+} {
+  const rawStart = (req.query.startDate as string | undefined)?.trim();
+  const rawEnd = (req.query.endDate as string | undefined)?.trim();
+  const startStr = rawStart && /^\d{4}-\d{2}-\d{2}$/.test(rawStart) ? rawStart : null;
+  const endStr = rawEnd && /^\d{4}-\d{2}-\d{2}$/.test(rawEnd) ? rawEnd : null;
+  const inRange = (d: Date | string) => {
+    const k = toTaipeiDate(d);
+    if (startStr && k < startStr) return false;
+    if (endStr && k > endStr) return false;
+    return true;
+  };
+  return { startStr, endStr, hasRange: !!(startStr || endStr), inRange };
+}
+
+// 產生 [startStr, endStr] 之間（含端點）的所有 YYYY-MM-DD 字串。
+// 以 UTC 字串遞增，僅作為「日期桶」的鍵，與 toTaipeiDate 產生的鍵格式一致。
+function eachDateStr(startStr: string, endStr: string): string[] {
+  const out: string[] = [];
+  if (!startStr || !endStr || startStr > endStr) return out;
+  const cur = new Date(startStr + "T00:00:00Z");
+  const end = new Date(endStr + "T00:00:00Z");
+  let guard = 0;
+  while (cur <= end && guard < 3660) {
+    out.push(cur.toISOString().split("T")[0]);
+    cur.setUTCDate(cur.getUTCDate() + 1);
+    guard++;
+  }
+  return out;
+}
+
 const router: IRouter = Router();
 
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
@@ -3018,13 +3062,14 @@ router.get("/admin/progress", requireAdmin, async (_req, res) => {
   }
 });
 
-router.get("/admin/finance/expenses", requireAdminOrSubAdmin, async (_req, res) => {
+router.get("/admin/finance/expenses", requireAdminOrSubAdmin, async (req, res) => {
   try {
+    const { inRange } = parseFinanceRange(req);
     const expenses = await db
       .select()
       .from(expensesTable)
       .orderBy(desc(expensesTable.date));
-    res.json(expenses);
+    res.json(expenses.filter((e) => inRange(e.date)));
   } catch (err) {
     console.error("Admin get expenses error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -3153,13 +3198,14 @@ router.delete("/admin/finance/expenses/:id", requireAdmin, async (req, res) => {
   }
 });
 
-router.get("/admin/finance/income", requireAdminOrSubAdmin, async (_req, res) => {
+router.get("/admin/finance/income", requireAdminOrSubAdmin, async (req, res) => {
   try {
+    const { inRange } = parseFinanceRange(req);
     const income = await db
       .select()
       .from(incomeRecordsTable)
       .orderBy(desc(incomeRecordsTable.date));
-    res.json(income);
+    res.json(income.filter((i) => inRange(i.date)));
   } catch (err) {
     console.error("Admin get income error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -3255,9 +3301,10 @@ router.delete("/admin/finance/income/:id", requireAdmin, async (req, res) => {
   }
 });
 
-router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) => {
+router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (req, res) => {
   try {
-    const [expenses, income, purchases, orders] = await Promise.all([
+    const { hasRange, inRange } = parseFinanceRange(req);
+    const [allExpenses, allIncome, allPurchases, allOrders] = await Promise.all([
       db.select().from(expensesTable),
       db.select().from(incomeRecordsTable),
       db.select({
@@ -3275,6 +3322,13 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) =
       }).from(ordersTable),
     ]);
 
+    // 「總計」區塊套用自訂日期範圍（台北時區）；未帶範圍時即為全部（維持原行為）。
+    // 「本月」區塊維持以當月為準，與是否帶範圍無關。
+    const expenses = hasRange ? allExpenses.filter((e) => inRange(e.date)) : allExpenses;
+    const income = hasRange ? allIncome.filter((i) => inRange(i.date)) : allIncome;
+    const purchases = hasRange ? allPurchases.filter((p) => inRange(p.createdAt)) : allPurchases;
+    const orders = hasRange ? allOrders.filter((o) => inRange(o.createdAt)) : allOrders;
+
     const STRIPE_FEE_RATE = 0.06;
     const TAX_RATE = 0.05;
 
@@ -3285,6 +3339,11 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) =
     const completedPurchases = purchases.filter((p) => p.status === "completed");
     const isTwd = (p: { currency?: string | null }) => !p.currency || p.currency.toUpperCase() === "TWD";
     const foreignPurchases = completedPurchases.filter((p) => !isTwd(p));
+
+    // 本月區塊一律以「全部資料」為基礎，避免自訂日期範圍把本月資料濾掉。
+    const allCompletedPurchases = allPurchases.filter((p) => p.status === "completed");
+    const allPaidOrders = allOrders.filter((o) => o.status === "paid");
+    const allForeignPurchases = allCompletedPurchases.filter((p) => !isTwd(p));
 
     const foreignByCurrency: Record<string, { count: number; total: number; totalTWD: number }> = {};
     for (const p of foreignPurchases) {
@@ -3319,28 +3378,28 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) =
 
     const now = new Date();
     const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thisMonthExpenses = expenses
+    const thisMonthExpenses = allExpenses
       .filter((e) => new Date(e.date) >= thisMonthStart)
       .reduce((sum, e) => sum + e.amount, 0);
-    const thisMonthManualIncome = income
+    const thisMonthManualIncome = allIncome
       .filter((i) => new Date(i.date) >= thisMonthStart)
       .reduce((sum, i) => sum + i.amount, 0);
-    const thisMonthManualFees = income
+    const thisMonthManualFees = allIncome
       .filter((i) => new Date(i.date) >= thisMonthStart)
       .reduce((sum, i) => sum + i.amount * ((i.feeRate || 0) / 100), 0);
-    const thisMonthPurchaseIncome = completedPurchases
+    const thisMonthPurchaseIncome = allCompletedPurchases
       .filter((p) => new Date(p.createdAt) >= thisMonthStart)
       .reduce((sum, p) => {
         const amt = p.amount / 100;
         return sum + (isTwd(p) ? amt : toTWD(amt, p.currency));
       }, 0);
-    const thisMonthOrderIncome = paidOrders
+    const thisMonthOrderIncome = allPaidOrders
       .filter((o) => new Date(o.createdAt) >= thisMonthStart)
       .reduce((sum, o) => sum + o.amount, 0);
     const thisMonthAutoIncome = thisMonthPurchaseIncome + thisMonthOrderIncome;
     const thisMonthStripeFees = thisMonthAutoIncome * STRIPE_FEE_RATE;
 
-    const thisMonthInvoiceTax = completedPurchases
+    const thisMonthInvoiceTax = allCompletedPurchases
       .filter((p) => p.invoiceRequired && new Date(p.createdAt) >= thisMonthStart)
       .reduce((sum, p) => {
         if (p.taxAmount && p.taxAmount > 0) return sum + p.taxAmount / 100;
@@ -3349,7 +3408,7 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) =
       }, 0);
 
     const thisMonthForeignByCurrency: Record<string, { count: number; total: number; totalTWD: number }> = {};
-    for (const p of foreignPurchases.filter((fp) => new Date(fp.createdAt) >= thisMonthStart)) {
+    for (const p of allForeignPurchases.filter((fp) => new Date(fp.createdAt) >= thisMonthStart)) {
       const cur = (p.currency || "").toUpperCase();
       if (!thisMonthForeignByCurrency[cur]) thisMonthForeignByCurrency[cur] = { count: 0, total: 0, totalTWD: 0 };
       thisMonthForeignByCurrency[cur].count++;
@@ -3401,13 +3460,15 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (_req, res) =
 // ============================================================================
 // 收款管道損益（每個 payment_channel 的收款、手續費、毛利）
 // ============================================================================
-router.get("/admin/finance/channel-pnl", requireAdminOrSubAdmin, async (_req, res) => {
+router.get("/admin/finance/channel-pnl", requireAdminOrSubAdmin, async (req, res) => {
   try {
+    const { hasRange, inRange } = parseFinanceRange(req);
     const purchases = await db
       .select({
         amount: purchasesTable.amount,
         currency: purchasesTable.currency,
         status: purchasesTable.status,
+        createdAt: purchasesTable.createdAt,
         paymentGateway: purchasesTable.paymentGateway,
         paymentChannel: purchasesTable.paymentChannel,
         channelFeeAmount: purchasesTable.channelFeeAmount,
@@ -3417,7 +3478,9 @@ router.get("/admin/finance/channel-pnl", requireAdminOrSubAdmin, async (_req, re
       .from(purchasesTable);
 
     const TAX_RATE = 0.05;
-    const completed = purchases.filter((p) => p.status === "completed");
+    const completed = purchases.filter(
+      (p) => p.status === "completed" && (!hasRange || inRange(p.createdAt)),
+    );
 
     type ChannelAgg = {
       channel: string;
@@ -3601,14 +3664,15 @@ router.get("/admin/finance/projects", requireAdminOrSubAdmin, async (_req, res) 
   }
 });
 
-router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (_req, res) => {
+router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (req, res) => {
   try {
+    const { hasRange, inRange } = parseFinanceRange(req);
     const { planToProject, projects } = await buildPlanToProjectMap();
     const projectLabels = new Map<string, string>();
     for (const p of projects) projectLabels.set(p.code, p.label);
     projectLabels.set(UNKNOWN_PROJECT, "未分類 (無 plan code)");
 
-    const purchases = await db
+    const allPurchases = await db
       .select({
         amount: purchasesTable.amount,
         currency: purchasesTable.currency,
@@ -3619,6 +3683,9 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (_req, r
       })
       .from(purchasesTable)
       .where(eq(purchasesTable.status, "completed"));
+    // 主要數據（訂單數 / 營收 / 累計）依自訂日期範圍過濾；
+    // 近 7 天 / 近 30 天欄位仍以「相對今日」計算。
+    const purchases = hasRange ? allPurchases.filter((p) => inRange(p.createdAt)) : allPurchases;
 
     const now = new Date();
     const d7 = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -3692,17 +3759,19 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (_req, r
 router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const allocateShared = req.query.allocateShared !== "false"; // default true
+    const { hasRange, inRange } = parseFinanceRange(req);
     const { planToProject, projects } = await buildPlanToProjectMap();
     const projectLabels = new Map<string, string>();
     for (const p of projects) projectLabels.set(p.code, p.label);
     projectLabels.set(UNKNOWN_PROJECT, "未分類 (無 plan code)");
 
-    const [purchases, expenses] = await Promise.all([
+    const [allPurchases, allExpenses] = await Promise.all([
       db
         .select({
           amount: purchasesTable.amount,
           currency: purchasesTable.currency,
           status: purchasesTable.status,
+          createdAt: purchasesTable.createdAt,
           planCode: purchasesTable.planCode,
           productName: purchasesTable.productName,
         })
@@ -3710,6 +3779,10 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
         .where(eq(purchasesTable.status, "completed")),
       db.select().from(expensesTable),
     ]);
+
+    // 營收（購買）與支出皆依自訂日期範圍過濾（台北時區）。
+    const purchases = hasRange ? allPurchases.filter((p) => inRange(p.createdAt)) : allPurchases;
+    const expenses = hasRange ? allExpenses.filter((e) => inRange(e.date)) : allExpenses;
 
     const STRIPE_FEE_RATE = 0.06;
 
@@ -3820,10 +3893,20 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
 
 router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
-    const days = parseInt((req.query.days as string) || "30", 10);
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() - days + 1);
-    startDate.setHours(0, 0, 0, 0);
+    // 日期分組一律以台北時區（與廣告 ROAS 一致），避免兩個分頁總數對不起來。
+    const { startStr: rangeStart, endStr: rangeEnd, hasRange } = parseFinanceRange(req);
+    let startStr: string;
+    let endStr: string;
+    if (hasRange) {
+      endStr = rangeEnd || toTaipeiDate(new Date());
+      startStr = rangeStart || endStr;
+    } else {
+      const days = parseInt((req.query.days as string) || "30", 10);
+      endStr = toTaipeiDate(new Date());
+      const start = new Date(endStr + "T00:00:00Z");
+      start.setUTCDate(start.getUTCDate() - days + 1);
+      startStr = start.toISOString().split("T")[0];
+    }
 
     const [purchases, orders, manualIncome] = await Promise.all([
       db.select({
@@ -3859,10 +3942,7 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
       manualAmount: number;
     }>();
 
-    for (let i = 0; i < days; i++) {
-      const d = new Date(startDate);
-      d.setDate(d.getDate() + i);
-      const key = d.toISOString().split("T")[0];
+    for (const key of eachDateStr(startStr, endStr)) {
       dailyMap.set(key, {
         date: key,
         purchaseCount: 0,
@@ -3876,7 +3956,7 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
     }
 
     for (const p of completedPurchases) {
-      const key = new Date(p.createdAt).toISOString().split("T")[0];
+      const key = toTaipeiDate(p.createdAt);
       const entry = dailyMap.get(key);
       if (entry) {
         const amt = p.amount / 100;
@@ -3897,7 +3977,7 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
     }
 
     for (const o of paidOrders) {
-      const key = new Date(o.createdAt).toISOString().split("T")[0];
+      const key = toTaipeiDate(o.createdAt);
       const entry = dailyMap.get(key);
       if (entry) {
         entry.orderCount++;
@@ -3906,7 +3986,7 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
     }
 
     for (const m of manualIncome) {
-      const key = new Date(m.date).toISOString().split("T")[0];
+      const key = toTaipeiDate(m.date);
       const entry = dailyMap.get(key);
       if (entry) {
         entry.manualCount++;
@@ -3925,17 +4005,21 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
 
 router.get("/admin/finance/ad-roas", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
-    const days = parseInt((req.query.days as string) || "30", 10);
-
-    function toTaipeiDate(d: Date | string): string {
-      return new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
+    // 日期分組以台北時區（與每日訂單一致）。支援自訂日期範圍，否則沿用 days fallback。
+    const { startStr: rangeStart, endStr: rangeEnd, hasRange } = parseFinanceRange(req);
+    const todayStr = toTaipeiDate(new Date());
+    let startStr: string;
+    let endStr: string;
+    if (hasRange) {
+      endStr = rangeEnd || todayStr;
+      startStr = rangeStart || endStr;
+    } else {
+      const days = parseInt((req.query.days as string) || "30", 10);
+      endStr = todayStr;
+      const start = new Date(endStr + "T00:00:00Z");
+      start.setUTCDate(start.getUTCDate() - days + 1);
+      startStr = start.toISOString().split("T")[0];
     }
-
-    const now = new Date();
-    const todayStr = toTaipeiDate(now);
-    const startDate = new Date(now);
-    startDate.setDate(startDate.getDate() - days + 1);
-    const startStr = toTaipeiDate(startDate);
 
     const [allPurchases, allExpenses, manualIncome] = await Promise.all([
       db.select({
@@ -3984,10 +4068,7 @@ router.get("/admin/finance/ad-roas", requireAdminOrSubAdmin, async (req: Request
       byCountry: Record<string, { revenue: number; count: number }>;
     }>();
 
-    for (let i = 0; i < days; i++) {
-      const d = new Date(startDate);
-      d.setDate(d.getDate() + i);
-      const key = toTaipeiDate(d);
+    for (const key of eachDateStr(startStr, endStr)) {
       dailyMap.set(key, { date: key, revenue: 0, purchaseCount: 0, adSpend: 0, byCountry: {} });
     }
 
@@ -4070,6 +4151,200 @@ router.get("/admin/finance/ad-roas", requireAdminOrSubAdmin, async (req: Request
     });
   } catch (err) {
     console.error("Admin ad-roas error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+// ============================================================================
+// 交易明細（下鑽用）：把 purchases / orders / 手動收入整合成統一的列，
+// 供前端「課程損益」「每日營收」點擊金額後列出組成該金額的訂單。
+// 篩選參數：startDate/endDate（台北時區範圍）、date（單一台北日期）、
+//          project（專案代碼）、channel（收款管道）、type（purchase|order|manual）。
+// 金額一律以 amountTWD（新台幣）加總，與各報表的口徑一致。
+// ============================================================================
+router.get("/admin/finance/transactions", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const { inRange } = parseFinanceRange(req);
+    const dateParam = ((req.query.date as string) || "").trim();
+    const projectParam = ((req.query.project as string) || "").trim();
+    const channelParam = ((req.query.channel as string) || "").trim();
+    const typeParam = ((req.query.type as string) || "").trim();
+
+    const { planToProject, projects } = await buildPlanToProjectMap();
+    const projectLabels = new Map<string, string>();
+    for (const p of projects) projectLabels.set(p.code, p.label);
+    projectLabels.set(UNKNOWN_PROJECT, "未分類 (無 plan code)");
+    const labelForProject = (code: string) => projectLabels.get(code) || code;
+
+    const wantType = (t: string) => !typeParam || typeParam === t;
+
+    const [purchases, orders, manualIncome] = await Promise.all([
+      wantType("purchase")
+        ? db.select({
+            id: purchasesTable.id,
+            amount: purchasesTable.amount,
+            currency: purchasesTable.currency,
+            createdAt: purchasesTable.createdAt,
+            planCode: purchasesTable.planCode,
+            productName: purchasesTable.productName,
+            paymentChannel: purchasesTable.paymentChannel,
+            paymentGateway: purchasesTable.paymentGateway,
+            userId: purchasesTable.userId,
+          }).from(purchasesTable).where(eq(purchasesTable.status, "completed"))
+        : Promise.resolve([] as any[]),
+      wantType("order")
+        ? db.select({
+            id: ordersTable.id,
+            amount: ordersTable.amount,
+            createdAt: ordersTable.createdAt,
+            planCode: ordersTable.planCode,
+            productName: ordersTable.productName,
+            paymentGateway: ordersTable.paymentGateway,
+            userId: ordersTable.userId,
+          }).from(ordersTable).where(eq(ordersTable.status, "paid"))
+        : Promise.resolve([] as any[]),
+      wantType("manual")
+        ? db.select({
+            id: incomeRecordsTable.id,
+            amount: incomeRecordsTable.amount,
+            currency: incomeRecordsTable.currency,
+            date: incomeRecordsTable.date,
+            description: incomeRecordsTable.description,
+            category: incomeRecordsTable.category,
+            purchaseId: incomeRecordsTable.purchaseId,
+            orderId: incomeRecordsTable.orderId,
+          }).from(incomeRecordsTable)
+        : Promise.resolve([] as any[]),
+    ]);
+
+    const userIds = [
+      ...new Set([
+        ...purchases.map((p) => p.userId),
+        ...orders.map((o) => o.userId),
+      ]),
+    ].filter((id): id is number => typeof id === "number");
+    const userMap = new Map<number, { name: string | null; email: string | null }>();
+    if (userIds.length > 0) {
+      const users = await db
+        .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
+        .from(usersTable)
+        .where(inArray(usersTable.id, userIds));
+      for (const u of users) userMap.set(u.id, { name: u.name, email: u.email });
+    }
+
+    type TxnRow = {
+      id: string;
+      type: "purchase" | "order" | "manual";
+      date: string;
+      customerName: string;
+      customerEmail: string;
+      productName: string;
+      planCode: string;
+      project: string;
+      projectLabel: string;
+      channel: string;
+      channelLabel: string;
+      currency: string;
+      amount: number;
+      amountTWD: number;
+      status: string;
+    };
+
+    const rows: TxnRow[] = [];
+
+    const matchesFilters = (date: Date | string, project: string, channel: string) => {
+      if (!inRange(date)) return false;
+      if (dateParam && toTaipeiDate(date) !== dateParam) return false;
+      if (projectParam && project !== projectParam) return false;
+      if (channelParam && channel !== channelParam) return false;
+      return true;
+    };
+
+    for (const p of purchases) {
+      const project = resolveProject(p.planCode, planToProject, p.productName);
+      const channel = p.paymentChannel || p.paymentGateway || "stripe";
+      if (!matchesFilters(p.createdAt, project, channel)) continue;
+      const currency = (p.currency || "TWD").toUpperCase();
+      const amount = p.amount / 100;
+      const isTwd = currency === "TWD";
+      const amountTWD = isTwd ? amount : toTWD(amount, currency);
+      const user = userMap.get(p.userId);
+      rows.push({
+        id: `purchase-${p.id}`,
+        type: "purchase",
+        date: new Date(p.createdAt).toISOString(),
+        customerName: user?.name || "",
+        customerEmail: user?.email || "",
+        productName: p.productName || "",
+        planCode: p.planCode || "",
+        project,
+        projectLabel: labelForProject(project),
+        channel,
+        channelLabel: channelLabel(channel),
+        currency,
+        amount,
+        amountTWD,
+        status: "completed",
+      });
+    }
+
+    for (const o of orders) {
+      const project = resolveProject(o.planCode, planToProject, o.productName);
+      const channel = o.paymentGateway || "stripe";
+      if (!matchesFilters(o.createdAt, project, channel)) continue;
+      const user = userMap.get(o.userId);
+      rows.push({
+        id: `order-${o.id}`,
+        type: "order",
+        date: new Date(o.createdAt).toISOString(),
+        customerName: user?.name || "",
+        customerEmail: user?.email || "",
+        productName: o.productName || "",
+        planCode: o.planCode || "",
+        project,
+        projectLabel: labelForProject(project),
+        channel,
+        channelLabel: channelLabel(channel),
+        currency: "TWD",
+        amount: o.amount,
+        amountTWD: o.amount,
+        status: "paid",
+      });
+    }
+
+    for (const m of manualIncome) {
+      // 手動收入沒有 plan code，視為未分類；若有專案篩選則略過。
+      const project = UNKNOWN_PROJECT;
+      const channel = "manual";
+      if (!matchesFilters(m.date, project, channel)) continue;
+      const currency = (m.currency || "TWD").toUpperCase();
+      const amount = m.amount;
+      const amountTWD = currency === "TWD" ? amount : toTWD(amount, currency);
+      rows.push({
+        id: `manual-${m.id}`,
+        type: "manual",
+        date: new Date(m.date).toISOString(),
+        customerName: "",
+        customerEmail: "",
+        productName: m.description || "手動收入",
+        planCode: "",
+        project,
+        projectLabel: "手動收入",
+        channel,
+        channelLabel: "手動收入",
+        currency,
+        amount,
+        amountTWD,
+        status: m.category || "manual",
+      });
+    }
+
+    rows.sort((a, b) => b.date.localeCompare(a.date));
+
+    const totalTWD = rows.reduce((sum, r) => sum + r.amountTWD, 0);
+    res.json({ rows, totalTWD, count: rows.length });
+  } catch (err) {
+    console.error("Admin finance transactions error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

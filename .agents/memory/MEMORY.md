@@ -14,6 +14,7 @@
 - [Embedded-iframe session cookies](iframe-session-cookies.md) — login won't stick in Replit preview/canvas iframes unless session cookie is SameSite=None + Secure (third-party context).
 - [Course-gating read source](course-gating-read-source.md) — getUserEnrolledCourseSlugs grants admin AND sub_admin all courses; gate features off it (+ /api/courses on client), filter tools by requiredCourseSlug.
 - [eWebinar widget dev-preview CORS](ewebinar-widget-dev-cors.md) — registration popup only works on published domain, not localhost preview; trigger it by clicking the existing .ewebinar__RegisterButton, not a new window.
+- [Finance date-range & Taipei tz](finance-range-taipei-tz.md) — all /admin/finance/* share parseFinanceRange; day-bucketing must use toTaipeiDate or daily vs ad-roas totals diverge.
 - [ECPay B2B invoice must print](ecpay-b2b-invoice-print.md) — a 統編 (company tax ID) invoice requires Print=1 + address, empty carrier, no donation; Print=0 with 統編 is rejected by ECPay.
 - [Admin modal save error surfacing](admin-modal-save-error-surfacing.md) — admin edit modals must show non-ok responses (esp 401 expired session); silent return reads as "cannot save" though backend/DB accept the edit.
 - [Plan retirement checkout guard](plan-retirement-checkout-guard.md) — deactivating a plan in seed-products only hides it from listings; checkout endpoints must also reject inactive plan codes or deep links still buy it.
