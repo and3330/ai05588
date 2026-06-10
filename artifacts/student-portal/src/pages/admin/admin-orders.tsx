@@ -1050,6 +1050,10 @@ function EcpayInvoiceModal({ order, onClose, onIssued }: {
       setError("有統編時必須填寫買受人名稱");
       return;
     }
+    if (hasIdentifier && !customerAddr.trim()) {
+      setError("開立公司統編發票需填寫發票地址（紙本列印與寄送用）");
+      return;
+    }
 
     setIssuing(true);
     try {
@@ -1141,12 +1145,12 @@ function EcpayInvoiceModal({ order, onClose, onIssued }: {
 
           {hasIdentifier && (
             <div>
-              <label className="block text-sm font-medium text-foreground mb-1">地址（列印發票用）</label>
+              <label className="block text-sm font-medium text-foreground mb-1">地址（列印發票用）<span className="text-red-500 ml-1">*</span></label>
               <input
                 type="text"
                 value={customerAddr}
                 onChange={(e) => setCustomerAddr(e.target.value)}
-                placeholder="發票寄送地址"
+                placeholder="公司統編發票必填，供紙本列印寄送"
                 className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-background text-foreground"
               />
             </div>

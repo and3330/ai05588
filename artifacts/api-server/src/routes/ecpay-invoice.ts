@@ -109,6 +109,17 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     return;
   }
 
+  const identifierTrimmed = customerIdentifier?.trim() || "";
+  if (identifierTrimmed && identifierTrimmed.length !== 8) {
+    res.status(400).json({ message: "統一編號必須為 8 碼" });
+    return;
+  }
+  // B2B（公司統編）發票依綠界規定必須開立紙本（Print=1），且紙本必須附寄送地址。
+  if (identifierTrimmed && !customerAddr?.trim()) {
+    res.status(400).json({ message: "開立公司統編發票需填寫發票地址（紙本列印與寄送用）" });
+    return;
+  }
+
   const [purchase] = await db
     .select()
     .from(purchasesTable)
@@ -218,7 +229,8 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
   }
 
   if (hasIdentifier) {
-    invoiceData.Print = customerAddrVal ? "1" : "0";
+    // 公司統編發票必須列印紙本，不可使用載具或捐贈。
+    invoiceData.Print = "1";
     invoiceData.Donation = "0";
     invoiceData.CarrierType = "";
     invoiceData.CarrierNum = "";
