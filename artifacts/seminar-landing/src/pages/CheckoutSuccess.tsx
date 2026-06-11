@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle, ArrowRight, Loader2, Download, BookOpen, PartyPopper, MessageCircle, Phone, Clock } from "lucide-react";
+import { CheckCircle, ArrowRight, Loader2, Download, BookOpen, PartyPopper, MessageCircle, Phone, Clock, Landmark } from "lucide-react";
 import { Footer } from "../components/Footer";
 
 interface PurchaseInfo {
@@ -18,9 +18,17 @@ function isGlobalPlan(plan?: string) {
   return plan === "global-starter" || plan === "global-full";
 }
 
+interface VirtualAccount {
+  bank: string;
+  account: string;
+  expire: string;
+  amount: string;
+}
+
 export default function CheckoutSuccess() {
   const [info, setInfo] = useState<PurchaseInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [virtualAccount, setVirtualAccount] = useState<VirtualAccount | null>(null);
 
   const [tracked, setTracked] = useState(false);
 
@@ -29,10 +37,50 @@ export default function CheckoutSuccess() {
     const sessionId = params.get("session_id");
     const isAirwallex = params.get("airwallex") === "1";
     const isEcpay = params.get("ecpay") === "1";
+    const isNewebpay = params.get("newebpay") === "1";
     const tradeNo = params.get("trade_no");
     const intentId = params.get("intent_id") || params.get("id");
 
-    if (isAirwallex && intentId) {
+    if (isNewebpay) {
+      const acct = params.get("acct") || "";
+      if (acct) {
+        setVirtualAccount({
+          bank: params.get("bank") || "",
+          account: acct,
+          expire: params.get("expire") || "",
+          amount: params.get("amt") || "",
+        });
+      }
+    }
+
+    if (isNewebpay && tradeNo) {
+      let retries = 0;
+      const pollNewebpay = () => {
+        fetch(`/api/newebpay/purchase-info?trade_no=${encodeURIComponent(tradeNo)}`)
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data && data.status === "paid") {
+              setInfo(data);
+              setLoading(false);
+            } else if (retries < 10) {
+              retries++;
+              setTimeout(pollNewebpay, 3000);
+            } else {
+              setInfo(data);
+              setLoading(false);
+            }
+          })
+          .catch(() => {
+            if (retries < 10) {
+              retries++;
+              setTimeout(pollNewebpay, 3000);
+            } else {
+              setLoading(false);
+            }
+          });
+      };
+      pollNewebpay();
+    } else if (isAirwallex && intentId) {
       let retries = 0;
       const pollAirwallex = () => {
         fetch(`/api/airwallex/landing-purchase-info?intent_id=${intentId}`)
@@ -146,20 +194,65 @@ export default function CheckoutSuccess() {
             className="max-w-xl w-full text-center"
           >
             <div className="w-20 h-20 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-8">
-              <Clock className="w-10 h-10 text-amber-600" />
+              {virtualAccount ? (
+                <Landmark className="w-10 h-10 text-amber-600" />
+              ) : (
+                <Clock className="w-10 h-10 text-amber-600" />
+              )}
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-foreground mb-4">
-              付款確認中
+              {virtualAccount ? "請完成 ATM 轉帳" : "付款確認中"}
             </h1>
-            <p className="text-lg text-muted-foreground mb-3">
-              我們正在確認您的付款，這可能需要幾分鐘。確認完成後，開通通知與登入資訊將寄送至您的信箱。
-            </p>
-            <p className="text-sm text-muted-foreground/80 mb-3">
-              We're confirming your payment. Once it's confirmed, your account details will be emailed to you.
-            </p>
-            <p className="text-base text-muted-foreground mb-10">
-              若您已完成付款但超過 30 分鐘仍未收到確認信，請透過下方管道聯繫我們協助查詢。
-            </p>
+
+            {virtualAccount ? (
+              <>
+                <p className="text-lg text-muted-foreground mb-3">
+                  您的專屬轉帳帳號已產生，請於期限前完成轉帳。我們確認收款後，將立即開通課程並寄送登入資訊至您的信箱。
+                </p>
+                <p className="text-sm text-muted-foreground/80 mb-8">
+                  Your virtual account is ready. Complete the transfer before the deadline; access is granted once payment is confirmed.
+                </p>
+
+                <div className="bg-card rounded-2xl p-6 border-2 border-amber-200 shadow-sm mb-8 text-left">
+                  <div className="flex justify-between items-center py-3 border-b border-border/50">
+                    <span className="text-muted-foreground">銀行代碼</span>
+                    <span className="font-bold text-foreground text-lg tracking-wide">{virtualAccount.bank}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-3 border-b border-border/50">
+                    <span className="text-muted-foreground">轉帳帳號</span>
+                    <span className="font-mono font-bold text-foreground text-lg tracking-wide select-all">{virtualAccount.account}</span>
+                  </div>
+                  {virtualAccount.amount && (
+                    <div className="flex justify-between items-center py-3 border-b border-border/50">
+                      <span className="text-muted-foreground">轉帳金額</span>
+                      <span className="font-bold text-foreground text-lg">NT$ {Number(virtualAccount.amount).toLocaleString()}</span>
+                    </div>
+                  )}
+                  {virtualAccount.expire && (
+                    <div className="flex justify-between items-center py-3">
+                      <span className="text-muted-foreground">繳費期限</span>
+                      <span className="font-bold text-amber-600">{virtualAccount.expire}</span>
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-base text-muted-foreground mb-10">
+                  完成轉帳後請保留本頁。系統確認收款後會自動開通；若超過繳費期限將需重新下單。如有問題請透過下方管道聯繫我們。
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-lg text-muted-foreground mb-3">
+                  我們正在確認您的付款，這可能需要幾分鐘。確認完成後，開通通知與登入資訊將寄送至您的信箱。
+                </p>
+                <p className="text-sm text-muted-foreground/80 mb-3">
+                  We're confirming your payment. Once it's confirmed, your account details will be emailed to you.
+                </p>
+                <p className="text-base text-muted-foreground mb-10">
+                  若您已完成付款但超過 30 分鐘仍未收到確認信，請透過下方管道聯繫我們協助查詢。
+                </p>
+              </>
+            )}
 
             <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm mb-8">
               <p className="text-muted-foreground mb-3">需要協助嗎？聯繫官方客服</p>

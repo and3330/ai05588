@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, CheckCircle, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, X, UserPlus, FileText, ScrollText, Globe, Clock } from "lucide-react";
+import { Check, CheckCircle, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, Landmark, X, UserPlus, FileText, ScrollText, Globe, Clock } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import { tracking } from "../lib/tracking";
 import { SocialProofToast } from "../components/SocialProofToast";
@@ -447,6 +447,73 @@ export default function Checkout() {
           currency: "TWD",
           value: 6888,
           payment_type: `ecpay_installment_${months}`,
+          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
+        });
+      }
+
+      const { apiUrl, params } = data as { apiUrl: string; params: Record<string, string> };
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = apiUrl;
+      form.acceptCharset = "UTF-8";
+      form.style.display = "none";
+      for (const [k, v] of Object.entries(params)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = k;
+        input.value = String(v ?? "");
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+    } catch {
+      setError("網路錯誤，請稍後再試");
+      setLoading(false);
+    }
+  }
+
+  async function handleNewebpayPayment() {
+    setShowPaymentModal(false);
+    setLoading(true);
+    try {
+      const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
+      const fullPhone = `${countryCode}${phone.trim().replace(/^0+/, '')}`;
+
+      const res = await fetch(`${apiBase}/newebpay/checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone,
+          password,
+          plan: "seminar",
+          referralCode: effectiveRefCode,
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
+          contractVersion: CONTRACT_VERSION,
+          preOrderId,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立藍新金流付款失敗");
+        setLoading(false);
+        return;
+      }
+
+      if (typeof window.fbq === "function") {
+        window.fbq("track", "AddPaymentInfo", {
+          content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
+          currency: "TWD",
+          value: 6888,
+        });
+      }
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "add_payment_info", {
+          currency: "TWD",
+          value: 6888,
+          payment_type: "newebpay_atm",
           items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
         });
       }
@@ -1040,6 +1107,20 @@ export default function Checkout() {
                     <p className="text-xs text-muted-foreground">線上即時刷卡，分 6 期付款</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-indigo-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </button>
+
+                <button
+                  onClick={handleNewebpayPayment}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-teal-500/30 hover:border-teal-500 bg-teal-500/5 hover:bg-teal-500/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center shrink-0">
+                    <Landmark className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-teal-600 transition-colors">藍新金流付款</p>
+                    <p className="text-xs text-muted-foreground">一次性付款、銀行ATM轉帳</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-teal-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
 
                 <a

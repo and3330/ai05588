@@ -1,0 +1,14 @@
+---
+name: Async ATM (NewebPay/虛擬帳號) fulfillment durability
+description: Why async bank-transfer payments must be DB-linked before payment starts and strictly amount-validated before granting access.
+---
+
+For async virtual-account / ATM payments (NewebPay MPG VACC, and similar), payment confirmation arrives via server-to-server callback that can land **days later**, after server restarts. Fulfillment must be entirely DB-driven keyed by the merchant order number — never an in-memory pending map (that pattern, used by the older ECPay flow, loses orders across restarts).
+
+**Rule 1 — link before you charge.** The checkout endpoint MUST refuse to hand back payment params unless it has durably tagged exactly one pending purchase row with the merchant order number (verify via `.returning()` length === 1). A buyer who pays against an untagged order produces an unfulfillable orphan real-money payment. Make the pre-order id mandatory; do not "log and continue".
+
+**Rule 2 — strict positive amount match before granting.** At fulfillment, require `paidAmount > 0 && paidAmount === expectedAmount`. A truthy-guarded check (`if (paid && expected && paid !== expected)`) silently passes when the callback amount is missing/zero and then completes using a fallback amount. Refuse and flag for manual review instead.
+
+**Why:** real charges; ATM is fully async and survives restarts only if the order linkage and grant decision both come from the DB, and only if amount is verified strictly.
+
+**How to apply:** any new async/offline payment channel (ATM, CVS code, bank transfer). The grant must happen ONLY in the NotifyURL handler on SUCCESS+PayTime; VACC issuance-only callbacks (account number issued, no PayTime) must ack without granting.
