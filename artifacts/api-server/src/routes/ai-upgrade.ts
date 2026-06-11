@@ -292,6 +292,21 @@ JSON 格式：
       return;
     }
 
+    // 將學員輸入內容與生成結果存入後台，方便日後直接重用，不需重新生成。
+    try {
+      const { db } = await import("@workspace/db");
+      const { aiUpgradeSubmissionsTable } = await import("@workspace/db/schema");
+      const sessionUserId = (req.session as { userId?: number } | undefined)?.userId ?? null;
+      await db.insert(aiUpgradeSubmissionsTable).values({
+        industry,
+        result: parsed,
+        userId: sessionUserId,
+        ipAddress: clientIp === "unknown" ? null : clientIp,
+      });
+    } catch (saveErr) {
+      console.error("AI upgrade: failed to save submission (non-fatal):", saveErr);
+    }
+
     res.json(parsed);
   } catch (err: any) {
     console.error("AI upgrade analyze error:", err);

@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
 import { grantCoursesToUser, revokeCoursesFromUser, parseGrantSource } from "../lib/courseAccess";
 import type { CourseGrantSource } from "@workspace/db/schema";
 import { recordUserEvent } from "../lib/userEvents";
@@ -6624,6 +6624,65 @@ router.delete("/admin/invoices/:id", async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     console.error("Invoice delete error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+// ===== AI 升級計畫：學員輸入內容紀錄 =====
+router.get("/admin/ai-upgrade-submissions", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const pageSize = Math.min(200, Math.max(1, Number(req.query.pageSize) || 100));
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    const whereClause = search
+      ? sql`lower(${aiUpgradeSubmissionsTable.industry}) like ${"%" + search.toLowerCase() + "%"}`
+      : undefined;
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(aiUpgradeSubmissionsTable)
+      .where(whereClause);
+
+    const rows = await db
+      .select({
+        id: aiUpgradeSubmissionsTable.id,
+        industry: aiUpgradeSubmissionsTable.industry,
+        result: aiUpgradeSubmissionsTable.result,
+        userId: aiUpgradeSubmissionsTable.userId,
+        ipAddress: aiUpgradeSubmissionsTable.ipAddress,
+        createdAt: aiUpgradeSubmissionsTable.createdAt,
+      })
+      .from(aiUpgradeSubmissionsTable)
+      .where(whereClause)
+      .orderBy(desc(aiUpgradeSubmissionsTable.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+
+    res.json({
+      submissions: rows,
+      total: count,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(count / pageSize)),
+    });
+  } catch (err) {
+    console.error("AI upgrade submissions list error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.delete("/admin/ai-upgrade-submissions/:id", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      res.status(400).json({ message: "無效的 ID" });
+      return;
+    }
+    await db.delete(aiUpgradeSubmissionsTable).where(eq(aiUpgradeSubmissionsTable.id, id));
+    res.json({ success: true });
+  } catch (err) {
+    console.error("AI upgrade submission delete error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
