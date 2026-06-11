@@ -432,3 +432,7 @@ Students can create their own AI assistants (system prompt + custom input fields
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+
+## User Preferences
+
+- **Caveman output style**: Before any coding task, read `.agents/skills/caveman/SKILL.md` and apply terse "caveman" phrasing to chat narration, explanations, and summaries (cut ~75% of reply tokens, keep 100% technical accuracy). Terseness applies inside 繁體中文 — do NOT switch to English. Never compress code, commands, paths, identifiers, or exact figures. Drop caveman for security warnings, destructive-action confirmations, and ambiguous cases.
