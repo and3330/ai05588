@@ -76,6 +76,8 @@ router.post("/ai-upgrade/analyze", async (req: Request, res: Response) => {
 5. 語氣要像面對面跟學員對話
 6. 【嚴禁編造數據】絕對不可以出現任何具體的收入金額、客戶數量、成長百分比等數據。例如不可以說「每月被動收入超過50萬」「累積了5000個客戶」「業績成長300%」。我們的目的是讓對方了解這套 AI 自動化方法的完整路徑，促使他想來聽說明會了解課程內容，不是給他承諾具體數值。只能描述方法和方向，不能編造任何數字。
 7. 【100萬拆解書的特別說明】revenueBlueprint 區塊是在教「賺錢公式」與「產品階梯」的方法論。這裡出現的「100 萬」是公式目標、產品階梯的價格區間（免費 → 低價 → 中價 → 高價 → 會員）是課程教的方法示範，這些屬於「方法框架」，可以使用。核心概念是「微小化收入、創造最大量」：把單一收入做小，但透過 AI 自動化把觸及的人數放到最大。兩個公式：100 個客人 × 1 萬元 = 100 萬，或 1,000 人 × 1,000 元 = 100 萬。你要把這兩個公式套用到「用戶的產業」上，舉出該產業具體可以賣什麼。但仍然【嚴禁】捏造「用戶已經賺到多少」「用戶累積了多少客戶」等過去成果數據，revenueBlueprint 描述的是「怎麼做」的路徑與公式，不是「已經達成」的承諾，最後一定要加上成果因人而異的提醒。
+8. 【內容要完整且具體】每個欄位都要填滿、不可省略，每個 description、example、benefits 都要緊扣「用戶的實際產業」給出具體、可執行的內容，不要空泛或套版。benefits 每個 section 至少給 3 個。寧可寫得完整深入，也不要簡略帶過。
+9. 【務必輸出完整 JSON】從第一個 { 到最後一個 } 必須完整閉合，所有括號、引號都要正確配對，絕對不可以中途截斷。
 
 JSON 格式：
 {
@@ -177,7 +179,7 @@ JSON 格式：
 
     const completion = await arkClient.chat.completions.create({
       model: ARK_CHAT_MODEL,
-      max_tokens: 4096,
+      max_tokens: 8192,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: `我的產業/行業/產品是：${industry}` },
@@ -185,35 +187,50 @@ JSON 格式：
     });
 
     const text = completion.choices?.[0]?.message?.content || "";
-    const cleanJson = text.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+
+    function extractJson(raw: string): string {
+      let s = raw
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```\s*$/, "")
+        .trim();
+      const first = s.indexOf("{");
+      const last = s.lastIndexOf("}");
+      if (first !== -1 && last !== -1 && last > first) {
+        s = s.slice(first, last + 1);
+      }
+      return s;
+    }
+
+    function tryParse(raw: string): any {
+      const s = extractJson(raw);
+      try {
+        return JSON.parse(s);
+      } catch {
+        // Only safe repair: strip trailing commas before } or ].
+        // (Avoid regex that rewrites property names — it corrupts string values.)
+        const fixed = s.replace(/,(\s*[}\]])/g, "$1");
+        return JSON.parse(fixed);
+      }
+    }
 
     let parsed: any;
     try {
-      parsed = JSON.parse(cleanJson);
+      parsed = tryParse(text);
     } catch {
-      const fixed = cleanJson
-        .replace(/,\s*}/g, "}")
-        .replace(/,\s*]/g, "]")
-        .replace(/(['"])?(\w+)(['"])?\s*:/g, '"$2":')
-        .replace(/:\s*'([^']*)'/g, ': "$1"');
-      try {
-        parsed = JSON.parse(fixed);
-      } catch {
-        console.error("AI upgrade: JSON repair failed, retrying...");
-        const retry = await arkClient.chat.completions.create({
-          model: ARK_CHAT_MODEL,
-          max_tokens: 4096,
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: `我的產業/行業/產品是：${industry}` },
-            { role: "assistant", content: text },
-            { role: "user", content: "你的 JSON 格式有誤，請重新輸出正確的純 JSON（不要 markdown 代碼區塊）" },
-          ],
-        });
-        const retryText = retry.choices?.[0]?.message?.content || "";
-        const retryClean = retryText.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
-        parsed = JSON.parse(retryClean);
-      }
+      console.error("AI upgrade: JSON parse failed, retrying...");
+      const retry = await arkClient.chat.completions.create({
+        model: ARK_CHAT_MODEL,
+        max_tokens: 8192,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: `我的產業/行業/產品是：${industry}` },
+          { role: "assistant", content: text },
+          { role: "user", content: "你剛才的 JSON 格式有誤或被截斷。請重新輸出「完整且正確」的純 JSON，不要 markdown 代碼區塊，不要省略任何欄位，確保每個括號都正確閉合。" },
+        ],
+      });
+      const retryText = retry.choices?.[0]?.message?.content || "";
+      parsed = tryParse(retryText);
     }
 
     if (
