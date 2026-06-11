@@ -100,17 +100,17 @@ interface PlanCard {
   primary?: boolean;
 }
 
-// Malaysia: amounts shown in Ringgit (MYR). The NT$6,888 plan maps to the
-// business's established MYR equivalent of RM 1,110; the original / savings are
-// derived from the same ratio. All CTAs funnel to the same free seminar
-// (#register) — there is no separate MYR checkout flow.
+// Malaysia: amounts shown in Ringgit (MYR). The NT$6,888 plan converts to
+// RM 885 (rate ≈ 7.78); the original / savings are derived from the same ratio.
+// All CTAs funnel to the same free seminar (#register) — there is no separate
+// MYR checkout flow.
 const PLANS: PlanCard[] = [
   {
     code: "full",
     title: "AI 創業家完整課程",
-    price: 1110,
-    originalPrice: 4770,
-    badge: "省 RM3,660",
+    price: 885,
+    originalPrice: 3800,
+    badge: "省 RM2,915",
     desc: "17 堂完整課程 + 自動賺錢系統建置 + 1V1 顧問 + 終身社群",
     cta: "立即報名說明會",
     href: "#register",

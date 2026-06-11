@@ -745,7 +745,7 @@ export default function Checkout() {
                   {(() => {
                     const twd = partnerApplied ? partnerApplied.finalPrice : 6888;
                     const hkd = Math.round(twd / 4.09);
-                    const myr = Math.round(twd / 7.18);
+                    const myr = Math.round(twd / 7.78);
                     const sgd = Math.round(twd / 23.75);
                     const usd = Math.round(twd / 31.31);
                     return `約 HK$${hkd.toLocaleString()} ／ MYR ${myr.toLocaleString()} ／ SGD ${sgd.toLocaleString()} ／ USD ${usd.toLocaleString()}`;

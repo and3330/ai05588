@@ -25,17 +25,17 @@ export const TWD_REGION: RegionConfig = {
   zeroPrice: "NT$ 0",
   fullPrice: "NT$ 6,888",
   saving: "省 NT$22,712",
-  convertNote: "約 HK$1,950 ／ MYR 1,110 ／ SGD 335",
+  convertNote: "約 HK$1,950 ／ MYR 885 ／ SGD 335",
   checkoutHref: "/checkout",
   seminarOnly: false,
 };
 
 export const MYR_REGION: RegionConfig = {
   currency: "MYR",
-  originalPrice: "RM 4,770",
+  originalPrice: "RM 3,800",
   zeroPrice: "RM 0",
-  fullPrice: "RM 1,110",
-  saving: "省 RM 3,660",
+  fullPrice: "RM 885",
+  saving: "省 RM 2,915",
   convertNote: "约 SGD 335 ／ USD 239",
   checkoutHref: "#register",
   seminarOnly: true,
