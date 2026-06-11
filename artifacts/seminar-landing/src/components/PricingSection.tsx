@@ -144,9 +144,6 @@ export function DirectPurchaseCard({ featured = false, id }: { featured?: boolea
         </div>
         <h3 className="text-xl font-bold text-foreground">直接購買完整課程</h3>
       </div>
-      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 text-orange-600 text-xs font-bold mb-2">
-        4/3 - 4/25 第二波早鳥優惠價
-      </div>
       <div className="mb-2">
         <span className="text-sm text-muted-foreground line-through mr-2">{region.originalPrice}</span>
         <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">{region.saving}</span>
