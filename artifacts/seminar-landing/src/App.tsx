@@ -8,6 +8,7 @@ import { StickyCtaBar } from "./components/StickyCtaBar";
 import { LangProvider } from "./lib/i18n";
 
 const Home = lazy(() => import("./pages/Home"));
+const Malaysia = lazy(() => import("./pages/Malaysia"));
 const Buy = lazy(() => import("./pages/Buy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -45,6 +46,7 @@ function Router() {
     <Suspense fallback={<PageLoader />}>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/malaysia" component={Malaysia} />
         <Route path="/buy" component={Buy} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout" component={Checkout} />

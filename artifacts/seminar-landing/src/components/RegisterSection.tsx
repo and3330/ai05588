@@ -3,23 +3,7 @@ import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 import { ZoomableImage } from "./ZoomableImage";
 import { SeminarCard, DirectPurchaseCard } from "./PricingSection";
-
-const SEMINAR_REGISTER_URL = "https://ictaorg.ewebinar.com/webinar/23759";
-
-function openRegisterPopup() {
-  tracking.ctaClick("免費報名課前說明會", "register");
-
-  const ewButton =
-    document.querySelector<HTMLElement>("#w1775097737885 .ewebinar__RegisterButton") ??
-    document.querySelector<HTMLElement>(".ewebinar__RegisterButton");
-
-  if (ewButton) {
-    ewButton.click();
-    return;
-  }
-
-  window.open(SEMINAR_REGISTER_URL, "_blank", "noopener,noreferrer");
-}
+import { openSeminarRegistration } from "../lib/seminar";
 
 export function RegisterSection() {
   const trackRef = useTrackView(() => tracking.viewContent("register"));
@@ -45,7 +29,7 @@ export function RegisterSection() {
         </motion.div>
 
         <div id="register-cards" className="max-w-4xl mx-auto mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch scroll-mt-24">
-          <SeminarCard id="register-seminar-card" onRegister={openRegisterPopup} />
+          <SeminarCard id="register-seminar-card" onRegister={() => openSeminarRegistration("register")} />
           <DirectPurchaseCard id="register-purchase-card" />
         </div>
       </div>

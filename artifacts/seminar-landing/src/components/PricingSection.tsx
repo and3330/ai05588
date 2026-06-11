@@ -2,6 +2,8 @@ import { motion } from "framer-motion";
 import { Check, ArrowRight, Crown, Zap, Gift } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
+import { useRegion } from "../lib/region";
+import { openSeminarRegistration } from "../lib/seminar";
 
 export type PricingMode = "seminar" | "buy";
 
@@ -52,6 +54,7 @@ export function PricingSection({ mode = "seminar" }: { mode?: PricingMode } = {}
 }
 
 export function SeminarCard({ onRegister, id }: { onRegister?: () => void; id?: string } = {}) {
+  const region = useRegion();
   return (
     <motion.div
       id={id}
@@ -69,10 +72,10 @@ export function SeminarCard({ onRegister, id }: { onRegister?: () => void; id?: 
       </div>
 
       <div className="mb-2">
-        <span className="text-sm text-muted-foreground line-through mr-2">NT$ 29,600</span>
+        <span className="text-sm text-muted-foreground line-through mr-2">{region.originalPrice}</span>
       </div>
       <div className="mb-1">
-        <span className="text-4xl font-black text-foreground">NT$ 0</span>
+        <span className="text-4xl font-black text-foreground">{region.zeroPrice}</span>
         <span className="text-sm text-muted-foreground ml-2">說明會免費</span>
       </div>
       <div className="mb-6">
@@ -123,6 +126,7 @@ export function SeminarCard({ onRegister, id }: { onRegister?: () => void; id?: 
 }
 
 export function DirectPurchaseCard({ featured = false, id }: { featured?: boolean; id?: string } = {}) {
+  const region = useRegion();
   return (
     <motion.div
       id={id}
@@ -145,14 +149,14 @@ export function DirectPurchaseCard({ featured = false, id }: { featured?: boolea
         4/3 - 4/25 第二波早鳥優惠價
       </div>
       <div className="mb-2">
-        <span className="text-sm text-muted-foreground line-through mr-2">NT$ 29,600</span>
-        <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$22,712</span>
+        <span className="text-sm text-muted-foreground line-through mr-2">{region.originalPrice}</span>
+        <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">{region.saving}</span>
       </div>
       <div className="mb-1">
-        <span className="text-4xl font-black text-foreground">NT$ 6,888</span>
+        <span className="text-4xl font-black text-foreground">{region.fullPrice}</span>
       </div>
       <p className="text-xs text-muted-foreground mb-6">
-        約 HK$1,950 ／ MYR 1,110 ／ SGD 335
+        {region.convertNote}
       </p>
       <ul className="space-y-3 mb-8">
         {[
@@ -172,14 +176,25 @@ export function DirectPurchaseCard({ featured = false, id }: { featured?: boolea
           </li>
         ))}
       </ul>
-      <a
-        href="/checkout"
-        onClick={() => tracking.clickCheckout(featured ? "pricing_buy" : "pricing_direct")}
-        className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 text-center leading-snug"
-      >
-        {featured ? "立即購買，馬上開始" : "不聽說明會！我想直接買！"}
-        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
-      </a>
+      {region.seminarOnly ? (
+        <button
+          type="button"
+          onClick={() => openSeminarRegistration(featured ? "pricing_buy" : "pricing_direct")}
+          className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 text-center leading-snug"
+        >
+          立即報名免費說明會
+          <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
+        </button>
+      ) : (
+        <a
+          href={region.checkoutHref}
+          onClick={() => tracking.clickCheckout(featured ? "pricing_buy" : "pricing_direct")}
+          className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 text-center leading-snug"
+        >
+          {featured ? "立即購買，馬上開始" : "不聽說明會！我想直接買！"}
+          <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
+        </a>
+      )}
     </motion.div>
   );
 }

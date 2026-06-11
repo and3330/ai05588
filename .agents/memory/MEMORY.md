@@ -22,6 +22,7 @@
 - [Video tools admin parity](video-tools-admin-toggle.md) — VIDEO_COURSE_TOOLS are a separate registry; admin toggle/override logic must check both it and AI_TOOLS, and enforce enabled in both available + resolveToolForUser.
 - [AI tools vision provider split](ai-tools-vision-provider.md) — /ai-tools/generate uses ARK for text, Claude for image input; gate provider keys per-branch, not for the whole route.
 - [AI upgrade industry analyzer](ai-upgrade-analyzer.md) — /ai-upgrade/analyze JSON shape is a 3-way contract (prompt schema + validation + AiUpgrade.tsx interface); change all together; revenueBlueprint is the scoped exception to the no-numbers rule.
+- [eWebinar widget path allowlist](ewebinar-path-allowlist.md) — index.html auto-injects the seminar widget by path regex; new landing routes inherit it free, checkout-style routes must opt out in index.html + App.tsx.
 - [Async ATM fulfillment durability](async-atm-fulfillment-durability.md) — async bank-transfer (NewebPay VACC) must DB-link the order BEFORE charging + strict positive amount match before granting; grant only in NotifyURL on SUCCESS+PayTime.
 - [Discount code must auto-apply](discount-code-must-auto-apply.md) — typed-but-unapplied 折扣碼 was silently dropped → full price; submit must auto-validate+apply (use local effectivePartner) or block, never fall through to base price.
 - [Email deliverability sender domain](email-deliverability-sender-domain.md) — Resend From (RESEND_FROM_EMAIL) must be a Resend-verified domain or mail spams; cms-edu.com verified, noncodingai.com was not.
