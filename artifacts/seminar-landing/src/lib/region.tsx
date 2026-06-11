@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 
 export interface RegionConfig {
   /** Currency code, for analytics / conditional logic. */
-  currency: "TWD" | "MYR";
+  currency: "TWD" | "MYR" | "SGD";
   /** Strike-through original course price, e.g. "NT$ 29,600". */
   originalPrice: string;
   /** Zero / free price label, e.g. "NT$ 0". */
@@ -37,6 +37,17 @@ export const MYR_REGION: RegionConfig = {
   fullPrice: "RM 885",
   saving: "省 RM 2,915",
   convertNote: "约 SGD 335 ／ USD 239",
+  checkoutHref: "/checkout?lang=cn",
+  seminarOnly: true,
+};
+
+export const SGD_REGION: RegionConfig = {
+  currency: "SGD",
+  originalPrice: "SGD 1,200",
+  zeroPrice: "SGD 0",
+  fullPrice: "SGD 280",
+  saving: "省 SGD 920",
+  convertNote: "约 RM 885 ／ USD 220",
   checkoutHref: "/checkout?lang=cn",
   seminarOnly: true,
 };

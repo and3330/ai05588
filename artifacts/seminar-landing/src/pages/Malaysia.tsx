@@ -34,7 +34,7 @@ import { MobilePurchaseCta } from "../components/MobilePurchaseCta";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { tracking } from "../lib/tracking";
-import { RegionProvider, MYR_REGION } from "../lib/region";
+import { RegionProvider, MYR_REGION, SGD_REGION, type RegionConfig } from "../lib/region";
 import { useSimplified } from "../lib/useSimplified";
 import { openSeminarRegistration } from "../lib/seminar";
 
@@ -90,8 +90,10 @@ const HIGHLIGHTS: {
 interface PlanCard {
   code: string;
   title: string;
-  price: number;
-  originalPrice?: number;
+  /** Display price string, e.g. "RM 885" / "SGD 280". Empty string => 免費. */
+  priceLabel: string;
+  /** Strike-through original price string, e.g. "RM 3,800". */
+  originalPriceLabel?: string;
   badge?: string;
   desc: string;
   cta: string;
@@ -100,51 +102,63 @@ interface PlanCard {
   primary?: boolean;
 }
 
-// Malaysia: amounts shown in Ringgit (MYR). The NT$6,888 plan converts to
-// RM 885 (rate ≈ 7.78); the original / savings are derived from the same ratio.
-// All CTAs funnel to the same free seminar (#register) — there is no separate
-// MYR checkout flow.
-const PLANS: PlanCard[] = [
-  {
-    code: "full",
-    title: "AI 創業家完整課程",
-    price: 885,
-    originalPrice: 3800,
-    badge: "省 RM2,915",
-    desc: "17 堂完整課程 + 自動賺錢系統建置 + 1V1 顧問 + 終身社群",
-    cta: "立即報名說明會",
-    href: "#register",
-    primary: true,
-    features: [
-      "17 堂完整影音課程",
-      "AI 自動賺錢系統全套建置",
-      "所有素材包免費贈送",
-      "專屬學員社群終身存取",
-      "ANDY 老師親自技術支援",
-      "課程持續更新",
-      "1V1 專屬顧問服務",
-    ],
-  },
-  {
-    code: "seminar",
-    title: "先聽免費說明會",
-    price: 0,
-    badge: "說明會限定隱藏優惠",
-    desc: "30 分鐘線上直播，現場示範系統搭建，會後拿最低價",
-    cta: "先免費聽說明會",
-    href: "#register",
-    features: [
-      "30 分鐘線上直播",
-      "AI 創業家完整藍圖",
-      "現場示範系統搭建",
-      "說明會獨享隱藏優惠價",
-      "所有素材包全部贈送",
-    ],
-  },
-];
+// /globalmysg serves Malaysia + Singapore. Amounts follow the active region:
+// Malaysia visitors see Ringgit (MYR), Singapore visitors see SGD (auto-detected
+// by IP via /api/geo). The NT$6,888 plan converts to RM 885 / SGD 280; the
+// original / savings are derived from the same ratio. All CTAs funnel to the
+// same free seminar (#register) — there is no separate MYR/SGD checkout flow.
+function buildPlans(region: RegionConfig): PlanCard[] {
+  return [
+    {
+      code: "full",
+      title: "AI 創業家完整課程",
+      priceLabel: region.fullPrice,
+      originalPriceLabel: region.originalPrice,
+      badge: region.saving,
+      desc: "17 堂完整課程 + 自動賺錢系統建置 + 1V1 顧問 + 終身社群",
+      cta: "立即報名說明會",
+      href: "#register",
+      primary: true,
+      features: [
+        "17 堂完整影音課程",
+        "AI 自動賺錢系統全套建置",
+        "所有素材包免費贈送",
+        "專屬學員社群終身存取",
+        "ANDY 老師親自技術支援",
+        "課程持續更新",
+        "1V1 專屬顧問服務",
+      ],
+    },
+    {
+      code: "seminar",
+      title: "先聽免費說明會",
+      priceLabel: "",
+      badge: "說明會限定隱藏優惠",
+      desc: "30 分鐘線上直播，現場示範系統搭建，會後拿最低價",
+      cta: "先免費聽說明會",
+      href: "#register",
+      features: [
+        "30 分鐘線上直播",
+        "AI 創業家完整藍圖",
+        "現場示範系統搭建",
+        "說明會獨享隱藏優惠價",
+        "所有素材包全部贈送",
+      ],
+    },
+  ];
+}
 
-function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSelect: (code: string) => void }) {
-  const selected = PLANS.find((p) => p.code === selectedCode) || PLANS[0];
+function CourseSidebar({
+  selectedCode,
+  onSelect,
+  region,
+}: {
+  selectedCode: string;
+  onSelect: (code: string) => void;
+  region: RegionConfig;
+}) {
+  const plans = buildPlans(region);
+  const selected = plans.find((p) => p.code === selectedCode) || plans[0];
 
   return (
     <div className="rounded-2xl border-2 border-primary/30 bg-card overflow-hidden shadow-xl shadow-primary/10">
@@ -160,7 +174,7 @@ function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSel
 
       <div className="p-5 sm:p-6 space-y-2.5 border-b border-border">
         <p className="text-xs font-bold text-muted-foreground mb-1">選擇方案</p>
-        {PLANS.map((p) => {
+        {plans.map((p) => {
           const isSel = p.code === selectedCode;
           return (
             <button
@@ -184,11 +198,11 @@ function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSel
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-base font-black text-primary">
-                    {p.price > 0 ? `RM ${p.price.toLocaleString()}` : "免費"}
+                    {p.priceLabel ? p.priceLabel : "免費"}
                   </div>
-                  {p.originalPrice && (
+                  {p.originalPriceLabel && (
                     <div className="text-[10px] text-muted-foreground line-through">
-                      RM {p.originalPrice.toLocaleString()}
+                      {p.originalPriceLabel}
                     </div>
                   )}
                 </div>
@@ -228,7 +242,7 @@ function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSel
           </p>
           <p className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-primary" />
-            约 SGD 335 ／ USD 239
+            {region.convertNote}
           </p>
         </div>
       </div>
@@ -239,8 +253,27 @@ function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSel
 export default function Malaysia() {
   const mainRef = useRef<HTMLElement>(null);
   const [selectedCode, setSelectedCode] = useState<string>("full");
+  const [region, setRegion] = useState<RegionConfig>(MYR_REGION);
 
   useSimplified();
+
+  // Auto-detect the visitor's country by IP: Singapore sees SGD, everyone else
+  // (incl. Malaysia / unknown) keeps the default MYR pricing.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/geo")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { country?: string | null } | null) => {
+        if (cancelled || !data) return;
+        if (data.country === "SG") setRegion(SGD_REGION);
+      })
+      .catch(() => {
+        /* network/geo failure → keep MYR default */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const thresholds = [25, 50, 75, 100];
@@ -263,7 +296,7 @@ export default function Malaysia() {
   }, []);
 
   return (
-    <RegionProvider value={MYR_REGION}>
+    <RegionProvider value={region}>
       <div className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground">
         <Navbar />
         <main ref={mainRef}>
@@ -429,7 +462,7 @@ export default function Malaysia() {
                 {/* Right column: sticky sidebar — price + buy button always pinned at top right */}
                 <aside className="hidden lg:block lg:h-full">
                   <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto pb-28">
-                    <CourseSidebar selectedCode={selectedCode} onSelect={setSelectedCode} />
+                    <CourseSidebar selectedCode={selectedCode} onSelect={setSelectedCode} region={region} />
                   </div>
                 </aside>
               </div>
