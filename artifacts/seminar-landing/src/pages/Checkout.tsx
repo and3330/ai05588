@@ -970,7 +970,7 @@ export default function Checkout() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.2 }}
-              className="bg-card rounded-2xl border border-border shadow-2xl p-6 sm:p-8 max-w-md w-full relative"
+              className="bg-card rounded-2xl border border-border shadow-2xl p-6 sm:p-8 max-w-md w-full relative max-h-[90vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <button
