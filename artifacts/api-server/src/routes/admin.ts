@@ -575,6 +575,8 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       wechat: "微信支付",
       alipay: "支付寶",
       bank_transfer: "銀行轉帳",
+      newebpay_credit: "藍新信用卡",
+      newebpay_cvs: "藍新超商繳費",
     };
 
     // Compute grant status per purchase: look up enrollment_events whose
@@ -2139,7 +2141,7 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
 
 const PURCHASE_BONUS_CREDITS = 500;
 
-const VALID_PAYMENT_CHANNELS = ["stripe", "airwallex", "lwallet", "pay4u", "zhongzu", "credit_installment", "wechat", "alipay", "bank_transfer"];
+const VALID_PAYMENT_CHANNELS = ["stripe", "airwallex", "lwallet", "pay4u", "zhongzu", "credit_installment", "wechat", "alipay", "bank_transfer", "newebpay_credit", "newebpay_cvs"];
 
 // 各收款管道手續費的單一計算來源（amount 與回傳值皆為「分」cents）。
 // 設定費率時務必同步更新 PAYMENT_CHANNEL_FEE_LABELS 顯示字串。
@@ -2179,6 +2181,8 @@ const PAYMENT_CHANNEL_FEE_LABELS: Record<string, string> = {
   bank_transfer: "0%",
   wechat: "0%",
   alipay: "0%",
+  newebpay_credit: "0%",
+  newebpay_cvs: "0%",
 };
 
 function calculateSettlement(amount: number, channel: string | undefined, invoiceRequired: boolean) {
@@ -2206,6 +2210,8 @@ const PAYMENT_CHANNEL_LABELS: Record<string, string> = {
   ecpay_installment_24: "綠界分期（24 期）",
   ecpay: "綠界（一次付清）",
   bank_transfer: "銀行轉帳",
+  newebpay_credit: "藍新信用卡",
+  newebpay_cvs: "藍新超商繳費",
   wechat: "微信支付",
   alipay: "支付寶",
   unknown: "未標記",

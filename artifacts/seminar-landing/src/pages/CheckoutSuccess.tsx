@@ -19,6 +19,7 @@ function isGlobalPlan(plan?: string) {
 }
 
 interface VirtualAccount {
+  type: string;
   bank: string;
   account: string;
   expire: string;
@@ -45,6 +46,7 @@ export default function CheckoutSuccess() {
       const acct = params.get("acct") || "";
       if (acct) {
         setVirtualAccount({
+          type: params.get("ptype") || "",
           bank: params.get("bank") || "",
           account: acct,
           expire: params.get("expire") || "",
@@ -201,30 +203,47 @@ export default function CheckoutSuccess() {
               )}
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-foreground mb-4">
-              {virtualAccount ? "請完成 ATM 轉帳" : "付款確認中"}
+              {virtualAccount
+                ? virtualAccount.type === "CVS"
+                  ? "請至超商繳費"
+                  : "請完成 ATM 轉帳"
+                : "付款確認中"}
             </h1>
 
             {virtualAccount ? (
               <>
                 <p className="text-lg text-muted-foreground mb-3">
-                  您的專屬轉帳帳號已產生，請於期限前完成轉帳。我們確認收款後，將立即開通課程並寄送登入資訊至您的信箱。
+                  {virtualAccount.type === "CVS"
+                    ? "您的超商繳費代碼已產生，請於期限前至四大超商（7-11、全家、萊爾富、OK）出示代碼完成繳費。我們確認收款後，將立即開通課程並寄送登入資訊至您的信箱。"
+                    : "您的專屬轉帳帳號已產生，請於期限前完成轉帳。我們確認收款後，將立即開通課程並寄送登入資訊至您的信箱。"}
                 </p>
                 <p className="text-sm text-muted-foreground/80 mb-8">
-                  Your virtual account is ready. Complete the transfer before the deadline; access is granted once payment is confirmed.
+                  {virtualAccount.type === "CVS"
+                    ? "Your convenience-store payment code is ready. Pay at any major store before the deadline; access is granted once payment is confirmed."
+                    : "Your virtual account is ready. Complete the transfer before the deadline; access is granted once payment is confirmed."}
                 </p>
 
                 <div className="bg-card rounded-2xl p-6 border-2 border-amber-200 shadow-sm mb-8 text-left">
-                  <div className="flex justify-between items-center py-3 border-b border-border/50">
-                    <span className="text-muted-foreground">銀行代碼</span>
-                    <span className="font-bold text-foreground text-lg tracking-wide">{virtualAccount.bank}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-3 border-b border-border/50">
-                    <span className="text-muted-foreground">轉帳帳號</span>
-                    <span className="font-mono font-bold text-foreground text-lg tracking-wide select-all">{virtualAccount.account}</span>
-                  </div>
+                  {virtualAccount.type === "CVS" ? (
+                    <div className="flex justify-between items-center py-3 border-b border-border/50">
+                      <span className="text-muted-foreground">繳費代碼</span>
+                      <span className="font-mono font-bold text-foreground text-lg tracking-wide select-all">{virtualAccount.account}</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex justify-between items-center py-3 border-b border-border/50">
+                        <span className="text-muted-foreground">銀行代碼</span>
+                        <span className="font-bold text-foreground text-lg tracking-wide">{virtualAccount.bank}</span>
+                      </div>
+                      <div className="flex justify-between items-center py-3 border-b border-border/50">
+                        <span className="text-muted-foreground">轉帳帳號</span>
+                        <span className="font-mono font-bold text-foreground text-lg tracking-wide select-all">{virtualAccount.account}</span>
+                      </div>
+                    </>
+                  )}
                   {virtualAccount.amount && (
                     <div className="flex justify-between items-center py-3 border-b border-border/50">
-                      <span className="text-muted-foreground">轉帳金額</span>
+                      <span className="text-muted-foreground">{virtualAccount.type === "CVS" ? "繳費金額" : "轉帳金額"}</span>
                       <span className="font-bold text-foreground text-lg">NT$ {Number(virtualAccount.amount).toLocaleString()}</span>
                     </div>
                   )}
@@ -237,7 +256,9 @@ export default function CheckoutSuccess() {
                 </div>
 
                 <p className="text-base text-muted-foreground mb-10">
-                  完成轉帳後請保留本頁。系統確認收款後會自動開通；若超過繳費期限將需重新下單。如有問題請透過下方管道聯繫我們。
+                  {virtualAccount.type === "CVS"
+                    ? "完成繳費後請保留本頁。系統確認收款後會自動開通；若超過繳費期限將需重新下單。如有問題請透過下方管道聯繫我們。"
+                    : "完成轉帳後請保留本頁。系統確認收款後會自動開通；若超過繳費期限將需重新下單。如有問題請透過下方管道聯繫我們。"}
                 </p>
               </>
             ) : (

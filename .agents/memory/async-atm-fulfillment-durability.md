@@ -12,3 +12,7 @@ For async virtual-account / ATM payments (NewebPay MPG VACC, and similar), payme
 **Why:** real charges; ATM is fully async and survives restarts only if the order linkage and grant decision both come from the DB, and only if amount is verified strictly.
 
 **How to apply:** any new async/offline payment channel (ATM, CVS code, bank transfer). The grant must happen ONLY in the NotifyURL handler on SUCCESS+PayTime; VACC issuance-only callbacks (account number issued, no PayTime) must ack without granting.
+
+**Multi-method MPG (CREDIT+VACC+CVS in one TradeInfo):** the single robust grant rule is `Status===SUCCESS && PayTime present && amount matches`. PayTime is the discriminator: issuance callbacks (ATM account / CVS code generated) are SUCCESS but have NO PayTime; credit-card success and actual ATM/CVS payment all carry PayTime. So `!PayTime => issuance-only, do not grant` generalizes correctly across all methods — do NOT branch per PaymentType for the grant decision.
+
+**Payment channel is only known at notify time.** Checkout (hosted method picker) cannot know which method the buyer picks, so the pre-order defaults paymentChannel=bank_transfer; fulfillment must overwrite it from the callback PaymentType (CREDIT->newebpay_credit, CVS/BARCODE->newebpay_cvs, VACC/WEBATM->bank_transfer). Any new channel value must be registered in admin's VALID_PAYMENT_CHANNELS + all label/fee maps or admin edits reject it and labels fall back to the raw code.

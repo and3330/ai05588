@@ -226,7 +226,9 @@ router.post("/newebpay/checkout", async (req, res) => {
       ReturnURL: `${baseUrl}/api/newebpay/return`,
       CustomerURL: `${baseUrl}/api/newebpay/customer`,
       ClientBackURL: `${baseUrl}/checkout`,
+      CREDIT: "1",
       VACC: "1",
+      CVS: "1",
     });
 
     const tradeInfo = aesEncrypt(tradeParams.toString(), cfg.hashKey, cfg.hashIv);
@@ -335,17 +337,24 @@ router.post("/newebpay/notify", async (req, res) => {
       return;
     }
 
-    // ATM virtual-account issuance (取號) can also land here on some configs.
-    // It has the account fields but no PayTime — do NOT grant access yet.
-    const isIssuanceOnly =
-      result.PaymentType === "VACC" && !result.PayTime && (result.CodeNo || result.BankCode);
+    // ATM (VACC) and 超商代碼 (CVS) issuance (取號) also land here: the account
+    // or payment code is generated but no money has moved yet — there is no
+    // PayTime. Credit-card success always carries a PayTime. So treat any
+    // SUCCESS without PayTime as issuance-only and do NOT grant access yet.
+    const isIssuanceOnly = !result.PayTime;
     if (isIssuanceOnly) {
-      console.log(`NewebPay notify: ${merchantOrderNo} ATM account issued, awaiting payment`);
+      console.log(
+        `NewebPay notify: ${merchantOrderNo} ${result.PaymentType || "code"} issued, awaiting payment`,
+      );
       res.send("1|OK");
       return;
     }
 
-    await fulfillNewebpayOrder(merchantOrderNo, Number(result.Amt ?? 0));
+    await fulfillNewebpayOrder(
+      merchantOrderNo,
+      Number(result.Amt ?? 0),
+      String(result.PaymentType || ""),
+    );
     res.send("1|OK");
   } catch (err) {
     console.error("NewebPay notify fatal error:", err);
@@ -367,12 +376,14 @@ async function handleNewebpayBrowserReturn(req: Request, res: Response) {
     const merchantOrderNo = (result.MerchantOrderNo as string) || "";
 
     if (parsed.Status === "SUCCESS") {
+      const expire = [result.ExpireDate, result.ExpireTime].filter(Boolean).join(" ");
       const qs = new URLSearchParams({
         newebpay: "1",
         trade_no: merchantOrderNo,
+        ptype: String(result.PaymentType || ""),
         bank: String(result.BankCode || ""),
         acct: String(result.CodeNo || ""),
-        expire: String(result.ExpireDate || ""),
+        expire: String(expire),
         amt: String(result.Amt ?? ""),
       });
       res.redirect(`/checkout/success?${qs.toString()}`);
@@ -395,9 +406,27 @@ router.post("/newebpay/customer", handleNewebpayBrowserReturn);
 // ---------------------------------------------------------------------------
 const newebpayProcessedOrders = new Map<string, number>();
 
+// Map the NewebPay PaymentType actually used by the buyer to our finance
+// payment_channel taxonomy. The pre-order defaults to bank_transfer; this
+// corrects it once we know what method the buyer chose on the MPG page.
+function newebpayChannel(paymentType: string): string {
+  switch (paymentType) {
+    case "CREDIT":
+      return "newebpay_credit";
+    case "CVS":
+    case "BARCODE":
+      return "newebpay_cvs";
+    case "VACC":
+    case "WEBATM":
+    default:
+      return "bank_transfer";
+  }
+}
+
 async function fulfillNewebpayOrder(
   merchantOrderNo: string | undefined,
   paidAmount: number,
+  paymentType: string = "",
 ) {
   if (!merchantOrderNo) {
     console.error("NewebPay fulfill: missing MerchantOrderNo");
@@ -498,7 +527,7 @@ async function fulfillNewebpayOrder(
       amount: amountInCents,
       currency: "twd",
       paymentGateway: "newebpay",
-      paymentChannel: "bank_transfer",
+      paymentChannel: newebpayChannel(paymentType),
       updatedAt: new Date(),
     })
     .where(eq(purchasesTable.id, purchase.id));

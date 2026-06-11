@@ -1090,7 +1090,7 @@ export default function Checkout() {
                   </div>
                   <div className="text-left">
                     <p className="font-bold text-foreground group-hover:text-teal-600 transition-colors">藍新金流付款</p>
-                    <p className="text-xs text-muted-foreground">一次性付款、銀行ATM轉帳</p>
+                    <p className="text-xs text-muted-foreground">信用卡一次付清、ATM轉帳、超商繳費</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-teal-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
