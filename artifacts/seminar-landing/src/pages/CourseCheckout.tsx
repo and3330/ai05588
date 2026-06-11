@@ -129,36 +129,43 @@ export default function CourseCheckout() {
     return null;
   }
 
-  async function applyPartnerCode() {
-    const code = partnerCodeInput.trim().toUpperCase();
-    setPartnerError("");
-    if (!code) {
-      setPartnerError("請輸入合作碼");
-      return;
-    }
-    if (!basePrice) {
-      setPartnerError("請先選擇方案");
-      return;
-    }
-    setPartnerValidating(true);
+  type AppliedPartner = { code: string; discountAmount: number; finalPrice: number; partnerName: string | null };
+
+  async function runPartnerValidation(rawCode: string): Promise<{ applied: AppliedPartner | null; message: string }> {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) return { applied: null, message: "請輸入合作碼" };
+    if (!basePrice) return { applied: null, message: "請先選擇方案" };
     try {
       const planCode = selectedPlan?.code ? `&planCode=${encodeURIComponent(selectedPlan.code)}` : "";
       const res = await fetch(`/api/partner/validate/${encodeURIComponent(code)}?basePrice=${basePrice}${planCode}`);
       const data = await res.json();
-      if (!data.valid) {
+      if (!data.valid) return { applied: null, message: data.message || "此合作碼無效" };
+      return {
+        applied: {
+          code: data.code,
+          discountAmount: data.discountAmount,
+          finalPrice: data.finalPrice,
+          partnerName: data.partnerName ?? null,
+        },
+        message: "",
+      };
+    } catch {
+      return { applied: null, message: "驗證失敗，請稍後再試" };
+    }
+  }
+
+  async function applyPartnerCode() {
+    setPartnerError("");
+    setPartnerValidating(true);
+    try {
+      const { applied, message } = await runPartnerValidation(partnerCodeInput);
+      if (!applied) {
         setPartnerApplied(null);
-        setPartnerError(data.message || "此合作碼無效");
+        setPartnerError(message);
         return;
       }
-      setPartnerApplied({
-        code: data.code,
-        discountAmount: data.discountAmount,
-        finalPrice: data.finalPrice,
-        partnerName: data.partnerName ?? null,
-      });
+      setPartnerApplied(applied);
       setPartnerError("");
-    } catch {
-      setPartnerError("驗證失敗，請稍後再試");
     } finally {
       setPartnerValidating(false);
     }
@@ -178,13 +185,28 @@ export default function CourseCheckout() {
     }
   }, [selectedCode]);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     const err = validateForm();
     if (err) {
       setError(err);
       return;
+    }
+    // Ensure a typed-but-unapplied partner code is validated & applied before
+    // opening the payment modal, so the discounted price is always used.
+    if (hasPartnerCode && partnerCodeInput.trim() && !partnerApplied) {
+      setPartnerValidating(true);
+      const { applied, message } = await runPartnerValidation(partnerCodeInput);
+      setPartnerValidating(false);
+      if (!applied) {
+        setPartnerApplied(null);
+        setPartnerError(message);
+        setError("合作碼無效，請更正後再試，或移除合作碼");
+        return;
+      }
+      setPartnerApplied(applied);
+      setPartnerError("");
     }
     if (typeof window.fbq === "function") {
       window.fbq("track", "InitiateCheckout", {

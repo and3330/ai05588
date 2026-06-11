@@ -165,35 +165,45 @@ export default function Checkout() {
       .catch(() => {});
   }, []);
 
-  async function applyPartnerCode() {
-    const code = partnerCodeInput.trim().toUpperCase();
-    setPartnerError("");
-    if (!code) {
-      setPartnerError("請輸入合作碼");
-      return;
-    }
-    setPartnerValidating(true);
+  type AppliedPartner = { code: string; discountAmount: number; finalPrice: number; partnerName: string | null };
+
+  async function runPartnerValidation(rawCode: string): Promise<{ applied: AppliedPartner | null; message: string }> {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) return { applied: null, message: "請輸入合作碼" };
     try {
       const res = await fetch(`${apiBase}/partner/validate/${encodeURIComponent(code)}?basePrice=6888&planCode=seminar`);
       const data = await res.json();
-      if (!data.valid) {
+      if (!data.valid) return { applied: null, message: data.message || "此合作碼無效" };
+      return {
+        applied: {
+          code: data.code,
+          discountAmount: data.discountAmount,
+          finalPrice: data.finalPrice,
+          partnerName: data.partnerName ?? null,
+        },
+        message: "",
+      };
+    } catch {
+      return { applied: null, message: "驗證失敗，請稍後再試" };
+    }
+  }
+
+  async function applyPartnerCode() {
+    setPartnerError("");
+    setPartnerValidating(true);
+    try {
+      const { applied, message } = await runPartnerValidation(partnerCodeInput);
+      if (!applied) {
         setPartnerApplied(null);
-        setPartnerError(data.message || "此合作碼無效");
+        setPartnerError(message);
         return;
       }
-      setPartnerApplied({
-        code: data.code,
-        discountAmount: data.discountAmount,
-        finalPrice: data.finalPrice,
-        partnerName: data.partnerName ?? null,
-      });
+      setPartnerApplied(applied);
       setPartnerError("");
       if (preOrderCreated) {
         setPreOrderCreated(false);
         setPreOrderId(null);
       }
-    } catch {
-      setPartnerError("驗證失敗，請稍後再試");
     } finally {
       setPartnerValidating(false);
     }
@@ -229,7 +239,29 @@ export default function Checkout() {
       return;
     }
 
-    if (preOrderCreated) {
+    // Ensure a typed-but-unapplied partner code is validated & applied before
+    // checkout, so the discounted price is always used instead of being silently
+    // ignored and charging full price.
+    let effectivePartner = hasPartnerCode && partnerApplied ? partnerApplied : null;
+    let partnerCodeJustApplied = false;
+    if (hasPartnerCode && partnerCodeInput.trim() && !partnerApplied) {
+      setPartnerValidating(true);
+      const { applied, message } = await runPartnerValidation(partnerCodeInput);
+      setPartnerValidating(false);
+      if (!applied) {
+        setPartnerApplied(null);
+        setPartnerError(message);
+        setError("合作碼無效，請更正後再試，或移除合作碼");
+        return;
+      }
+      setPartnerApplied(applied);
+      setPartnerError("");
+      effectivePartner = applied;
+      partnerCodeJustApplied = true;
+    }
+
+    // Reuse an existing pre-order only when the discount didn't just change.
+    if (preOrderCreated && !partnerCodeJustApplied) {
       setShowPaymentModal(true);
       return;
     }
@@ -246,7 +278,7 @@ export default function Checkout() {
         }).catch(() => {});
       }
 
-      const partnerCodeForOrder = hasPartnerCode && partnerApplied ? partnerApplied.code : undefined;
+      const partnerCodeForOrder = effectivePartner ? effectivePartner.code : undefined;
 
       const res = await fetch(`${apiBase}/stripe/pre-order`, {
         method: "POST",
