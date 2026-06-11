@@ -131,13 +131,13 @@ export default function Vsl() {
               <div className="absolute -top-8 -right-8 w-32 h-32 bg-pink-300/30 rounded-full blur-2xl pointer-events-none" />
               <div className="absolute -bottom-8 -left-8 w-32 h-32 bg-rose-300/30 rounded-full blur-2xl pointer-events-none" />
               <div className="relative flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-                <div className="text-4xl sm:text-5xl shrink-0">🌸</div>
+                <div className="text-4xl sm:text-5xl shrink-0">🎉</div>
                 <div className="flex-1">
                   <div className="inline-block px-2.5 py-0.5 rounded-full bg-pink-500 text-white text-[11px] font-bold mb-1.5 tracking-wide">
                     限時 2 週
                   </div>
                   <p className="text-base sm:text-lg font-black text-pink-700 leading-tight">
-                    5 月母親節活動限定
+                    6 月感恩節優惠活動
                   </p>
                   <p className="text-sm sm:text-base text-pink-900/80 mt-1">
                     輸入優惠碼 <span className="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-white border border-pink-300 font-mono font-bold text-pink-700">AI520</span> 折 <span className="font-bold">NT$ 889</span>
@@ -161,7 +161,7 @@ export default function Vsl() {
               立即報名（套用 AI520 折 889）
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </button>
-            <p className="text-xs text-muted-foreground mt-3">原價 NT$ 29,600 · 說明會限定 27 折 · 母親節再折 889</p>
+            <p className="text-xs text-muted-foreground mt-3">原價 NT$ 29,600 · 說明會限定 27 折 · 感恩節再折 889</p>
           </div>
         </div>
       </section>
