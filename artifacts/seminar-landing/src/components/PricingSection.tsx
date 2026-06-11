@@ -84,7 +84,7 @@ export function SeminarCard({ onRegister, id }: { onRegister?: () => void; id?: 
 
       <ul className="space-y-3 mb-8">
         {[
-          "50 分鐘線上直播說明會",
+          "30 分鐘線上直播說明會",
           "AI 創業家完整藍圖",
           "現場示範系統搭建",
           "說明會後獨享最低隱藏優惠價",

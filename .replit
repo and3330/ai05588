@@ -33,7 +33,7 @@ channel = "stable-25_05"
 
 [userenv.shared]
 GMAIL_USER = "Service@cms-edu.com"
-RESEND_FROM_EMAIL = "Nocoding AI 大學 <service@noncodingai.com>"
+RESEND_FROM_EMAIL = "Nocoding AI 大學 <Service@cms-edu.com>"
 AIRWALLEX_ENV = "prod"
 PAY4U_BRNH_NO = "00001"
 STRIPE_PUBLISHABLE_KEY = "pk_live_51MLiikGe1ZlVwwmwRuxkvwPpL3QOJKrMzUK6X5eZWHORhMep3ZHYB3YLNQaV7lx2Fz4e2L49XVX5VlfuWCqXRSxu004USnt3fg"

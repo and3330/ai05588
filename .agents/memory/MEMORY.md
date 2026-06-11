@@ -23,6 +23,7 @@
 - [AI tools vision provider split](ai-tools-vision-provider.md) — /ai-tools/generate uses ARK for text, Claude for image input; gate provider keys per-branch, not for the whole route.
 - [AI upgrade industry analyzer](ai-upgrade-analyzer.md) — /ai-upgrade/analyze JSON shape is a 3-way contract (prompt schema + validation + AiUpgrade.tsx interface); change all together; revenueBlueprint is the scoped exception to the no-numbers rule.
 - [Async ATM fulfillment durability](async-atm-fulfillment-durability.md) — async bank-transfer (NewebPay VACC) must DB-link the order BEFORE charging + strict positive amount match before granting; grant only in NotifyURL on SUCCESS+PayTime.
+- [Email deliverability sender domain](email-deliverability-sender-domain.md) — Resend From (RESEND_FROM_EMAIL) must be a Resend-verified domain or mail spams; cms-edu.com verified, noncodingai.com was not.
 - [Checkout country-code default](checkout-country-code-default.md) — region comes from phone + prefix; checkout select must not default to one market or HK saves as +886 → mis-tagged 台灣 (unrecoverable).
 - [SPA per-route OG titles](spa-prerender-og-rewrites.md) — prerendered per-route HTML needs explicit per-route rewrites before the catch-all /*→/index.html, or every share shows the homepage title.
 - [Dynamic per-page social OG](dynamic-og-via-api-prefix.md) — crawlers ignore CSR meta; static catch-all serves home OG. For DB-driven slugs, give api-server the path prefix + SSR the page (no redeploy).
