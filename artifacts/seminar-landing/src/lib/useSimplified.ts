@@ -11,8 +11,9 @@ const HAS_HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
  * runs only while the component using it is mounted (e.g. the /malaysia page),
  * and disconnects on unmount so other Traditional routes are untouched.
  */
-export function useSimplified() {
+export function useSimplified(enabled: boolean = true) {
   useEffect(() => {
+    if (!enabled) return;
     if (typeof window === "undefined") return;
 
     let converter: ((text: string) => string) | null = null;
@@ -79,5 +80,5 @@ export function useSimplified() {
       if (rafId !== null) cancelAnimationFrame(rafId);
       document.documentElement.lang = "zh-Hant";
     };
-  }, []);
+  }, [enabled]);
 }

@@ -4,6 +4,7 @@ import { Check, CheckCircle, ArrowRight, ShieldCheck, Loader2, Crown, Star, Book
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import { tracking } from "../lib/tracking";
 import { SocialProofToast } from "../components/SocialProofToast";
+import { useSimplified } from "../lib/useSimplified";
 
 const TIMER_STORAGE_KEY = "checkout_timer_start";
 const TIMER_DURATION_MS = 24 * 60 * 60 * 1000;
@@ -126,6 +127,9 @@ const COUNTRY_CODES = [
 ];
 
 export default function Checkout() {
+  useSimplified(
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("lang") === "cn",
+  );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [countryCode, setCountryCode] = useState("");

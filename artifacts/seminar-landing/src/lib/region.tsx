@@ -37,7 +37,7 @@ export const MYR_REGION: RegionConfig = {
   fullPrice: "RM 885",
   saving: "省 RM 2,915",
   convertNote: "约 SGD 335 ／ USD 239",
-  checkoutHref: "/checkout",
+  checkoutHref: "/checkout?lang=cn",
   seminarOnly: true,
 };
 
