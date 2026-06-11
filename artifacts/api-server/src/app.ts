@@ -5,6 +5,7 @@ import connectPgSimple from "connect-pg-simple";
 import { pool } from "@workspace/db";
 import type { Pool as PgPool } from "pg";
 import router from "./routes";
+import articleShareRouter from "./routes/article-share";
 import { handleStripeWebhook } from "./webhookHandler";
 import { handleAirwallexWebhook } from "./airwallexWebhookHandler";
 import { handleLineWebhook } from "./lineWebhookHandler";
@@ -41,6 +42,8 @@ app.use(
     credentials: true,
   }),
 );
+
+app.use(articleShareRouter);
 
 app.post(
   "/api/stripe/webhook",

@@ -1,0 +1,245 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { db } from "@workspace/db";
+import { announcementsTable } from "@workspace/db/schema";
+import { eq, and } from "drizzle-orm";
+
+const router: IRouter = Router();
+
+const SITE_URL = "https://noncodingai.com";
+const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.jpg`;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function buildDescription(content: string): string {
+  const plain = content
+    .replace(/https?:\/\/[^\s<]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= 150) return plain;
+  return plain.slice(0, 150).trimEnd() + "…";
+}
+
+function getVimeoId(url: string): string | null {
+  const m = url.match(
+    /(?:vimeo\.com\/(?:video\/)?|player\.vimeo\.com\/video\/)(\d+)/,
+  );
+  return m ? m[1] : null;
+}
+
+function renderContent(content: string): string {
+  const parts = content.split(/(https?:\/\/[^\s<]+)/g);
+  const isUrl = (s: string) => /^https?:\/\//.test(s);
+  return parts
+    .map((part) => {
+      if (!isUrl(part)) {
+        return escapeHtml(part).replace(/\n/g, "<br>");
+      }
+      const vimeoId = getVimeoId(part);
+      if (vimeoId) {
+        return `<div class="video"><div class="video-inner"><iframe src="https://player.vimeo.com/video/${escapeHtml(
+          vimeoId,
+        )}?badge=0&autopause=0&player_id=0&app_id=58479" frameborder="0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="Vimeo video"></iframe></div></div>`;
+      }
+      const safe = escapeHtml(part);
+      return `<a href="${safe}" target="_blank" rel="noopener noreferrer">${safe}</a>`;
+    })
+    .join("");
+}
+
+function formatDate(date: Date): string {
+  try {
+    return date.toLocaleDateString("zh-TW", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "Asia/Taipei",
+    });
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+function metaHead(opts: {
+  title: string;
+  description: string;
+  url: string;
+  image: string;
+}): string {
+  const title = escapeHtml(opts.title);
+  const description = escapeHtml(opts.description);
+  const url = escapeHtml(opts.url);
+  const image = escapeHtml(opts.image);
+  return `<meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title}</title>
+    <meta name="description" content="${description}" />
+    <link rel="canonical" href="${url}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Nocoding AI 大學" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:url" content="${url}" />
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:image" content="${image}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${title}" />
+    <meta name="twitter:description" content="${description}" />
+    <meta name="twitter:image" content="${image}" />`;
+}
+
+const PAGE_STYLE = `
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", Roboto, Helvetica, Arial, sans-serif; color: #1f2937; background: linear-gradient(to bottom, #ffffff, #faf5ff); line-height: 1.7; }
+    a { color: #7c3aed; }
+    header.site { border-bottom: 1px solid #f3e8ff; background: rgba(255,255,255,0.85); backdrop-filter: blur(6px); }
+    .bar { max-width: 768px; margin: 0 auto; padding: 16px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #6d28d9; text-decoration: none; font-size: 18px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    main { max-width: 768px; margin: 0 auto; padding: 32px 16px; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: #f3e8ff; color: #6d28d9; font-size: 14px; font-weight: 500; }
+    h1 { font-size: 32px; line-height: 1.25; margin: 16px 0 12px; color: #111827; }
+    .meta { color: #9ca3af; font-size: 14px; margin-bottom: 24px; }
+    .card { background: #fff; border: 1px solid #f3e8ff; border-radius: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); padding: 28px; white-space: pre-wrap; word-break: break-word; font-size: 15px; color: #374151; }
+    .card a { text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
+    .video { margin: 16px 0; border-radius: 12px; overflow: hidden; border: 1px solid #f3e8ff; }
+    .video-inner { position: relative; width: 100%; padding-bottom: 56.25%; }
+    .video-inner iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .cta { margin-top: 40px; background: linear-gradient(to bottom right, #7c3aed, #2563eb); border-radius: 16px; padding: 28px; color: #fff; }
+    .cta h3 { margin: 0 0 8px; font-size: 20px; }
+    .cta p { margin: 0 0 20px; color: rgba(255,255,255,0.85); }
+    .cta-buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 12px; font-weight: 700; font-size: 14px; text-decoration: none; }
+    .btn-primary { background: #fff; color: #6d28d9; }
+    .btn-ghost { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; }
+    footer { border-top: 1px solid #f3e8ff; padding: 32px 16px; text-align: center; color: #9ca3af; font-size: 14px; }
+`;
+
+function siteHeader(): string {
+  return `<header class="site"><div class="bar">
+    <a class="brand" href="/"><img src="/logo.png" alt="Nocoding AI 大學" onerror="this.style.display='none'" />Nocoding AI 大學</a>
+    <a href="/" style="color:#7c3aed;font-weight:500;font-size:14px;text-decoration:none;">了解課程 →</a>
+  </div></header>`;
+}
+
+function ctaBlock(): string {
+  return `<section class="cta">
+    <h3>想了解更多 AI 的實作方式嗎？</h3>
+    <p>歡迎報名我們的 AI 創業家課程，探索 AI 更多的運用。讓 AI 成為你的超級員工，為你帶來不間斷的被動收入。</p>
+    <div class="cta-buttons">
+      <a class="btn btn-primary" href="/">了解課程詳情 →</a>
+      <a class="btn btn-ghost" href="/checkout">立即報名 →</a>
+    </div>
+  </section>`;
+}
+
+function notFoundPage(slug: string): string {
+  const url = `${SITE_URL}/articles/${encodeURIComponent(slug)}`;
+  return `<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    ${metaHead({
+      title: "找不到此文章 — Nocoding AI 大學",
+      description: "文章可能已被移除或連結無效。歡迎前往 Nocoding AI 大學了解更多。",
+      url,
+      image: DEFAULT_OG_IMAGE,
+    })}
+    <style>${PAGE_STYLE}</style>
+  </head>
+  <body>
+    ${siteHeader()}
+    <main>
+      <div class="card" style="text-align:center;">
+        <h1>找不到此文章</h1>
+        <p style="color:#6b7280;">文章可能已被移除或連結無效。</p>
+        <p><a class="btn btn-primary" style="background:#7c3aed;color:#fff;" href="/">前往首頁 →</a></p>
+      </div>
+    </main>
+    <footer>© ${new Date().getFullYear()} Nocoding AI 大學. All rights reserved.</footer>
+  </body>
+</html>`;
+}
+
+router.get("/articles", (_req: Request, res: Response) => {
+  res.redirect(302, "/");
+});
+
+router.get("/articles/:slug", async (req: Request, res: Response) => {
+  const slug = String(req.params.slug);
+  try {
+    const [article] = await db
+      .select({
+        title: announcementsTable.title,
+        content: announcementsTable.content,
+        category: announcementsTable.category,
+        createdAt: announcementsTable.createdAt,
+      })
+      .from(announcementsTable)
+      .where(
+        and(
+          eq(announcementsTable.slug, slug),
+          eq(announcementsTable.published, true),
+          eq(announcementsTable.shareable, true),
+        ),
+      )
+      .limit(1);
+
+    if (!article) {
+      res
+        .status(404)
+        .set("Content-Type", "text/html; charset=utf-8")
+        .send(notFoundPage(slug));
+      return;
+    }
+
+    const url = `${SITE_URL}/articles/${encodeURIComponent(slug)}`;
+    const description = buildDescription(article.content);
+    const categoryLabel =
+      article.category === "knowledge" ? "知識文章" : "最新公告";
+
+    const html = `<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    ${metaHead({
+      title: `${article.title} — Nocoding AI 大學`,
+      description,
+      url,
+      image: DEFAULT_OG_IMAGE,
+    })}
+    <style>${PAGE_STYLE}</style>
+  </head>
+  <body>
+    ${siteHeader()}
+    <main>
+      <span class="badge">${escapeHtml(categoryLabel)}</span>
+      <h1>${escapeHtml(article.title)}</h1>
+      <div class="meta">${escapeHtml(formatDate(new Date(article.createdAt)))} · Nocoding AI 大學</div>
+      <article class="card">${renderContent(article.content)}</article>
+      ${ctaBlock()}
+    </main>
+    <footer>© ${new Date().getFullYear()} Nocoding AI 大學. All rights reserved.</footer>
+  </body>
+</html>`;
+
+    res
+      .status(200)
+      .set("Content-Type", "text/html; charset=utf-8")
+      .set("Cache-Control", "public, max-age=0, s-maxage=300")
+      .send(html);
+  } catch (err) {
+    console.error("Article share page error:", err);
+    res
+      .status(500)
+      .set("Content-Type", "text/html; charset=utf-8")
+      .send(notFoundPage(slug));
+  }
+});
+
+export default router;
