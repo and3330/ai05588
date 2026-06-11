@@ -3,7 +3,6 @@ import { Check, ArrowRight, Crown, Zap, Gift } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 import { useRegion } from "../lib/region";
-import { openSeminarRegistration } from "../lib/seminar";
 
 export type PricingMode = "seminar" | "buy";
 
@@ -176,25 +175,14 @@ export function DirectPurchaseCard({ featured = false, id }: { featured?: boolea
           </li>
         ))}
       </ul>
-      {region.seminarOnly ? (
-        <button
-          type="button"
-          onClick={() => openSeminarRegistration(featured ? "pricing_buy" : "pricing_direct")}
-          className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 cursor-pointer bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 text-center leading-snug"
-        >
-          立即報名免費說明會
-          <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
-        </button>
-      ) : (
-        <a
-          href={region.checkoutHref}
-          onClick={() => tracking.clickCheckout(featured ? "pricing_buy" : "pricing_direct")}
-          className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 text-center leading-snug"
-        >
-          {featured ? "立即購買，馬上開始" : "不聽說明會！我想直接買！"}
-          <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
-        </a>
-      )}
+      <a
+        href={region.checkoutHref}
+        onClick={() => tracking.clickCheckout(featured ? "pricing_buy" : "pricing_direct")}
+        className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 text-center leading-snug"
+      >
+        {featured ? "立即購買，馬上開始" : "不聽說明會！我想直接買！"}
+        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
+      </a>
     </motion.div>
   );
 }
