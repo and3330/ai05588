@@ -1082,6 +1082,20 @@ export default function Checkout() {
                 )}
 
                 <button
+                  onClick={handleNewebpayPayment}
+                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-teal-500/30 hover:border-teal-500 bg-teal-500/5 hover:bg-teal-500/10 transition-all duration-200 group"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center shrink-0">
+                    <Landmark className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <p className="font-bold text-foreground group-hover:text-teal-600 transition-colors">藍新金流付款</p>
+                    <p className="text-xs text-muted-foreground">一次性付款、銀行ATM轉帳</p>
+                  </div>
+                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-teal-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                </button>
+
+                <button
                   onClick={() => handleEcpayInstallmentPayment(3)}
                   className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-blue-500/30 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 transition-all duration-200 group"
                 >
@@ -1107,20 +1121,6 @@ export default function Checkout() {
                     <p className="text-xs text-muted-foreground">線上即時刷卡，分 6 期付款</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-indigo-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
-                </button>
-
-                <button
-                  onClick={handleNewebpayPayment}
-                  className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-teal-500/30 hover:border-teal-500 bg-teal-500/5 hover:bg-teal-500/10 transition-all duration-200 group"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center shrink-0">
-                    <Landmark className="w-6 h-6 text-white" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-teal-600 transition-colors">藍新金流付款</p>
-                    <p className="text-xs text-muted-foreground">一次性付款、銀行ATM轉帳</p>
-                  </div>
-                  <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-teal-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
 
                 <a
