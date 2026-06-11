@@ -27,5 +27,49 @@ publicDir = "artifacts/seminar-landing/dist/public"
 serve = "static"
 
 [[services.production.rewrites]]
+from = "/course/ai-video"
+to = "/course/ai-video/index.html"
+
+[[services.production.rewrites]]
+from = "/course/ai-video/checkout"
+to = "/course/ai-video/checkout/index.html"
+
+[[services.production.rewrites]]
+from = "/global"
+to = "/global/index.html"
+
+[[services.production.rewrites]]
+from = "/vsl"
+to = "/vsl/index.html"
+
+[[services.production.rewrites]]
+from = "/services"
+to = "/services/index.html"
+
+[[services.production.rewrites]]
+from = "/showcase"
+to = "/showcase/index.html"
+
+[[services.production.rewrites]]
+from = "/ai-upgrade"
+to = "/ai-upgrade/index.html"
+
+[[services.production.rewrites]]
+from = "/buy"
+to = "/buy/index.html"
+
+[[services.production.rewrites]]
+from = "/thank-you"
+to = "/thank-you/index.html"
+
+[[services.production.rewrites]]
+from = "/terms"
+to = "/terms/index.html"
+
+[[services.production.rewrites]]
+from = "/privacy"
+to = "/privacy/index.html"
+
+[[services.production.rewrites]]
 from = "/*"
 to = "/index.html"

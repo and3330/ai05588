@@ -65,7 +65,7 @@ export default function CourseCheckout() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [countryCode, setCountryCode] = useState("+886");
+  const [countryCode, setCountryCode] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -119,8 +119,8 @@ export default function CourseCheckout() {
   const finalPrice = partnerApplied ? partnerApplied.finalPrice : basePrice;
 
   function validateForm(): string | null {
-    if (!name.trim() || !email.trim() || !phone.trim() || !password) {
-      return "請填寫所有欄位";
+    if (!name.trim() || !email.trim() || !countryCode || !phone.trim() || !password) {
+      return "請填寫所有欄位（包含手機國碼）";
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "請填寫有效的 Email";
     if (password.length < 6) return "密碼至少需要 6 個字元";
@@ -428,7 +428,9 @@ export default function CourseCheckout() {
                   value={countryCode}
                   onChange={(e) => setCountryCode(e.target.value)}
                   className="px-3 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm shrink-0 w-[110px]"
+                  required
                 >
+                  <option value="" disabled>國碼</option>
                   {COUNTRY_CODES.map((c) => (
                     <option key={c.code} value={c.code}>{c.label}</option>
                   ))}

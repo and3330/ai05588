@@ -128,7 +128,7 @@ const COUNTRY_CODES = [
 export default function Checkout() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [countryCode, setCountryCode] = useState("+886");
+  const [countryCode, setCountryCode] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -214,8 +214,8 @@ export default function Checkout() {
     setError("");
 
     const fullPhone = `${countryCode}${phone.trim().replace(/^0+/, '')}`;
-    if (!name.trim() || !email.trim() || !phone.trim() || !password) {
-      setError("請填寫所有欄位");
+    if (!name.trim() || !email.trim() || !countryCode || !phone.trim() || !password) {
+      setError("請填寫所有欄位（包含手機國碼）");
       return;
     }
 
@@ -756,7 +756,9 @@ export default function Checkout() {
                       value={countryCode}
                       onChange={(e) => setCountryCode(e.target.value)}
                       className="px-3 py-3 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm shrink-0 w-[120px]"
+                      required
                     >
+                      <option value="" disabled>國碼</option>
                       {COUNTRY_CODES.map((c) => (
                         <option key={c.code} value={c.code}>{c.label}</option>
                       ))}
