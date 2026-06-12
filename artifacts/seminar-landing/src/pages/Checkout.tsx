@@ -159,9 +159,10 @@ function formatCurrency(twd: number, currency: CurrencyCode): string {
 }
 
 export default function Checkout() {
-  useSimplified(
+  const [simplified, setSimplified] = useState(
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("lang") === "cn",
   );
+  useSimplified(simplified);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [countryCode, setCountryCode] = useState("");
@@ -206,7 +207,11 @@ export default function Checkout() {
     fetch(`${apiBase}/geo`)
       .then((r) => r.json())
       .then((data: { country?: string | null } | null) => {
-        if (data) setCurrency(resolveCurrency(data.country));
+        if (data) {
+          setCurrency(resolveCurrency(data.country));
+          // 新馬地區自動顯示簡體；港台維持繁體（不覆寫已選的簡體）
+          if (data.country === "MY" || data.country === "SG") setSimplified(true);
+        }
       })
       .catch(() => {
         /* network/geo failure → keep TWD default */
