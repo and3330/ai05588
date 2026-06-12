@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, CheckCircle, ArrowRight, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, Landmark, X, UserPlus, FileText, ScrollText, Globe, Clock } from "lucide-react";
+import { Check, CheckCircle, ArrowRight, ArrowLeft, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, Landmark, X, UserPlus, FileText, ScrollText, Globe, Clock } from "lucide-react";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import { tracking } from "../lib/tracking";
 import { SocialProofToast } from "../components/SocialProofToast";
@@ -178,6 +178,7 @@ export default function Checkout() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showContactChoice, setShowContactChoice] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
   const [agreedToContract, setAgreedToContract] = useState(false);
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
@@ -185,6 +186,15 @@ export default function Checkout() {
   const [airwallexAvailable, setAirwallexAvailable] = useState(false);
   const [currency, setCurrency] = useState<CurrencyCode>("TWD");
   const apiBase = "/api";
+  // Overseas = non-TWD region. These visitors can only pay via Stripe / Airwallex;
+  // all TWD-only local methods (藍新、綠界分期、和潤現金分期) are hidden and other
+  // currencies / 支付寶 / 微信 are routed to customer service (LINE or WhatsApp).
+  const isOverseas = currency !== "TWD";
+
+  function closePaymentModal() {
+    setShowPaymentModal(false);
+    setShowContactChoice(false);
+  }
 
   useEffect(() => {
     tracking.viewContent("checkout");
@@ -1119,7 +1129,7 @@ export default function Checkout() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
-            onClick={() => setShowPaymentModal(false)}
+            onClick={closePaymentModal}
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -1130,15 +1140,61 @@ export default function Checkout() {
               onClick={(e) => e.stopPropagation()}
             >
               <button
-                onClick={() => setShowPaymentModal(false)}
+                onClick={closePaymentModal}
                 className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
 
-              <h3 className="text-xl font-bold text-foreground mb-2 text-center">選擇付款方式</h3>
-              <p className="text-sm text-muted-foreground text-center mb-6">請選擇你偏好的付款方式</p>
+              <h3 className="text-xl font-bold text-foreground mb-2 text-center">
+                {showContactChoice ? "轉接客服" : "選擇付款方式"}
+              </h3>
+              <p className="text-sm text-muted-foreground text-center mb-6">
+                {showContactChoice ? "請選擇聯繫方式，專人協助你完成付款" : "請選擇你偏好的付款方式"}
+              </p>
 
+              {showContactChoice ? (
+                <div className="space-y-3">
+                  <a
+                    href="https://lin.ee/xTi1XBz"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-[#06C755]/40 hover:border-[#06C755] bg-[#06C755]/5 hover:bg-[#06C755]/10 transition-all duration-200 group"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-[#06C755] flex items-center justify-center shrink-0">
+                      <MessageCircle className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-bold text-foreground">LINE 聯繫客服</p>
+                      <p className="text-xs text-muted-foreground">支付寶、微信、其他幣別，專人協助</p>
+                    </div>
+                    <ArrowRight className="w-5 h-5 text-muted-foreground ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                  </a>
+
+                  <a
+                    href="https://wa.me/85251648207"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-[#25D366]/40 hover:border-[#25D366] bg-[#25D366]/5 hover:bg-[#25D366]/10 transition-all duration-200 group"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-[#25D366] flex items-center justify-center shrink-0">
+                      <Phone className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="text-left">
+                      <p className="font-bold text-foreground">WhatsApp 聯繫客服</p>
+                      <p className="text-xs text-muted-foreground">支付寶、微信、其他幣別，專人協助</p>
+                    </div>
+                    <ArrowRight className="w-5 h-5 text-muted-foreground ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
+                  </a>
+
+                  <button
+                    onClick={() => setShowContactChoice(false)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mt-1"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> 返回付款方式
+                  </button>
+                </div>
+              ) : (
               <div className="space-y-3">
                 <button
                   onClick={handleCreditCardPayment}
@@ -1170,6 +1226,7 @@ export default function Checkout() {
                   </button>
                 )}
 
+                {!isOverseas && (<>
                 <button
                   onClick={handleNewebpayPayment}
                   className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-teal-500/30 hover:border-teal-500 bg-teal-500/5 hover:bg-teal-500/10 transition-all duration-200 group"
@@ -1227,23 +1284,27 @@ export default function Checkout() {
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </a>
+                </>)}
 
-                <a
-                  href="https://lin.ee/xTi1XBz"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  onClick={() => setShowContactChoice(true)}
                   className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-purple-500/30 hover:border-purple-500 bg-purple-500/5 hover:bg-purple-500/10 transition-all duration-200 group"
                 >
                   <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center shrink-0">
                     <Globe className="w-6 h-6 text-white" />
                   </div>
                   <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-purple-600 transition-colors">其他支付方式</p>
-                    <p className="text-xs text-muted-foreground">銀行轉帳、支付寶、微信、其他國家</p>
+                    <p className="font-bold text-foreground group-hover:text-purple-600 transition-colors">
+                      {isOverseas ? "其他幣別轉接客服" : "其他支付方式"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {isOverseas ? "支付寶、微信、其他幣別，專人協助" : "銀行轉帳、支付寶、微信、其他國家"}
+                    </p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-purple-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
-                </a>
+                </button>
               </div>
+              )}
 
               <p className="text-center text-xs text-muted-foreground mt-4">
                 <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
