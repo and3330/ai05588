@@ -126,6 +126,38 @@ const COUNTRY_CODES = [
   { code: "+64", label: "🇳🇿 +64", country: "紐西蘭" },
 ];
 
+// Display currency follows the visitor's region (auto-detected by IP via /api/geo).
+// IMPORTANT: payment gateways (Stripe / ECPay / NewebPay) always charge in TWD —
+// these are display-only conversions from the NT$ base price. Foreign visitors see
+// the localised headline plus a note stating the actual NT$ charge.
+const CURRENCY_META = {
+  TWD: { label: "NT$", rate: 1 },
+  HKD: { label: "HK$", rate: 4.09 },
+  MYR: { label: "RM", rate: 7.78 },
+  SGD: { label: "SGD", rate: 23.75 },
+  USD: { label: "USD", rate: 31.31 },
+} as const;
+
+type CurrencyCode = keyof typeof CURRENCY_META;
+
+const COUNTRY_CURRENCY: Record<string, CurrencyCode> = {
+  TW: "TWD",
+  HK: "HKD",
+  MO: "HKD",
+  MY: "MYR",
+  SG: "SGD",
+};
+
+function resolveCurrency(country?: string | null): CurrencyCode {
+  if (!country) return "TWD";
+  return COUNTRY_CURRENCY[country] ?? "USD";
+}
+
+function formatCurrency(twd: number, currency: CurrencyCode): string {
+  const m = CURRENCY_META[currency];
+  return `${m.label} ${Math.round(twd / m.rate).toLocaleString()}`;
+}
+
 export default function Checkout() {
   useSimplified(
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("lang") === "cn",
@@ -151,10 +183,24 @@ export default function Checkout() {
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
   const [preOrderCreated, setPreOrderCreated] = useState(false);
   const [airwallexAvailable, setAirwallexAvailable] = useState(false);
+  const [currency, setCurrency] = useState<CurrencyCode>("TWD");
   const apiBase = "/api";
 
   useEffect(() => {
     tracking.viewContent("checkout");
+  }, []);
+
+  // Auto-detect the visitor's country by IP and switch the display currency.
+  // Charging is always in TWD; this only localises the headline price.
+  useEffect(() => {
+    fetch(`${apiBase}/geo`)
+      .then((r) => r.json())
+      .then((data: { country?: string | null } | null) => {
+        if (data) setCurrency(resolveCurrency(data.country));
+      })
+      .catch(() => {
+        /* network/geo failure → keep TWD default */
+      });
   }, []);
 
   useEffect(() => {
@@ -725,22 +771,22 @@ export default function Checkout() {
                   27折
                 </div>
                 <div className="mb-2">
-                  <span className="text-sm text-muted-foreground line-through mr-2">NT$ 29,600</span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 NT$22,712</span>
+                  <span className="text-sm text-muted-foreground line-through mr-2">{formatCurrency(29600, currency)}</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 {formatCurrency(22712, currency)}</span>
                 </div>
                 <div className="mb-1">
                   {partnerApplied ? (
                     <>
-                      <span className="text-2xl font-bold text-muted-foreground line-through mr-2">NT$ 6,888</span>
-                      <span className="text-5xl font-black text-primary">NT$ {partnerApplied.finalPrice.toLocaleString()}</span>
+                      <span className="text-2xl font-bold text-muted-foreground line-through mr-2">{formatCurrency(6888, currency)}</span>
+                      <span className="text-5xl font-black text-primary">{formatCurrency(partnerApplied.finalPrice, currency)}</span>
                     </>
                   ) : (
-                    <span className="text-5xl font-black text-foreground">NT$ 6,888</span>
+                    <span className="text-5xl font-black text-foreground">{formatCurrency(6888, currency)}</span>
                   )}
                 </div>
                 {partnerApplied && (
                   <p className="text-sm text-primary font-bold">
-                    🎁 合作碼 {partnerApplied.code} 折抵 NT$ {partnerApplied.discountAmount.toLocaleString()}
+                    🎁 合作碼 {partnerApplied.code} 折抵 {formatCurrency(partnerApplied.discountAmount, currency)}
                     {partnerApplied.partnerName && <span className="text-muted-foreground font-normal">（{partnerApplied.partnerName}）</span>}
                   </p>
                 )}
@@ -748,11 +794,16 @@ export default function Checkout() {
                 <p className="text-xs text-muted-foreground mt-1">
                   {(() => {
                     const twd = partnerApplied ? partnerApplied.finalPrice : 6888;
-                    const hkd = Math.round(twd / 4.09);
-                    const myr = Math.round(twd / 7.78);
-                    const sgd = Math.round(twd / 23.75);
-                    const usd = Math.round(twd / 31.31);
-                    return `約 HK$${hkd.toLocaleString()} ／ MYR ${myr.toLocaleString()} ／ SGD ${sgd.toLocaleString()} ／ USD ${usd.toLocaleString()}`;
+                    if (currency === "TWD") {
+                      const hkd = Math.round(twd / 4.09);
+                      const myr = Math.round(twd / 7.78);
+                      const sgd = Math.round(twd / 23.75);
+                      const usd = Math.round(twd / 31.31);
+                      return `約 HK$${hkd.toLocaleString()} ／ MYR ${myr.toLocaleString()} ／ SGD ${sgd.toLocaleString()} ／ USD ${usd.toLocaleString()}`;
+                    }
+                    const parts = [`實際以台幣 ${formatCurrency(twd, "TWD")} 收款`];
+                    if (currency !== "USD") parts.push(`約 ${formatCurrency(twd, "USD")}`);
+                    return parts.join(" ／ ");
                   })()}
                 </p>
                 <p className="text-xs text-accent font-bold mt-3 animate-pulse">

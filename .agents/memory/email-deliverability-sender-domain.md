@@ -17,7 +17,10 @@ SPF/DKIM/DMARC alignment. A pretty-but-unverified domain is worse than useless.
 **How to apply:**
 - Keep `From` domain == a Resend-verified domain, and keep `replyTo` on the same
   brand domain for alignment.
-- Verified domain as of 2026-06: `cms-edu.com` (used `Service@cms-edu.com`).
-  `noncodingai.com` was the previous From but was NOT verified → spam.
+- Active From as of 2026-06-12: `service@noncodingai.com` (verified, sends OK).
+  `cms-edu.com` LOST verification → all mail 403 `validation_error` "domain is not
+  verified" (forgot-password, welcome, newsletter all failed) until From switched.
+  Lesson: domain verification can silently lapse; a 403 validation_error from
+  Resend = the From domain, re-check resend.com/domains, don't assume code broke.
 - Changing `RESEND_FROM_EMAIL` requires restarting api-server (env read at start)
   for dev, and a redeploy for production.
