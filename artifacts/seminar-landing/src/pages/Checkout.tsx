@@ -1158,6 +1158,32 @@ export default function Checkout() {
                 {showContactChoice ? "請選擇聯繫方式，專人協助你完成付款" : "請選擇你偏好的付款方式"}
               </p>
 
+              {!showContactChoice && (
+                <div className="flex flex-col items-center gap-1.5 mb-6">
+                  <div className="inline-flex rounded-lg border border-border p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setCurrency("TWD")}
+                      className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${!isOverseas ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      台灣付款
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCurrency((c) => (c === "TWD" ? "USD" : c))}
+                      className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${isOverseas ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      海外付款
+                    </button>
+                  </div>
+                  {isOverseas && (
+                    <p className="text-[11px] text-muted-foreground text-center">
+                      在台灣？點「台灣付款」即可顯示藍新、綠界分期等本地付款方式
+                    </p>
+                  )}
+                </div>
+              )}
+
               {showContactChoice ? (
                 <div className="space-y-3">
                   <a
