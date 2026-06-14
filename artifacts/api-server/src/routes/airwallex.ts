@@ -13,7 +13,7 @@ const router: IRouter = Router();
 
 const COURSE_PRODUCT_NAME = "AI創業家｜用AI打造你的第一個賺錢系統";
 const CREDITS_PER_NTD = 1;
-const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
+const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1", "v1.2"];
 
 router.get("/airwallex/status", (_req, res) => {
   res.json({ available: isAirwallexConfigured() });

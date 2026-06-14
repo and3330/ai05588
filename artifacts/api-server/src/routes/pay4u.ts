@@ -9,7 +9,7 @@ import crypto from "crypto";
 
 const router: IRouter = Router();
 
-const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
+const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1", "v1.2"];
 
 const PAY4U_BASE_URL = "https://md.pay4u.com.tw/customerApi/api";
 

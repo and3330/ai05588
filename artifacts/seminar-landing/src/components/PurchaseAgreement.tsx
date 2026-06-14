@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export const CONTRACT_VERSION = "v1.1";
+export const CONTRACT_VERSION = "v1.2";
 
 export function PurchaseAgreementContent() {
   const [lang, setLang] = useState<"zh" | "en">("zh");
@@ -48,7 +48,7 @@ function ZhContent() {
       <section className="space-y-2">
         <h3 className="font-bold text-foreground">第一條：教材內容</h3>
         <p>
-          甲方以線上影片方式授課（無期限觀看）、提供文字交流服務與內部合作、免費 30 分鐘諮詢（或文字詢問）。甲方保有隨時修改、變更、調整授課方式之權利。教材僅教導操作技術與觀念，不直接操作乙方帳號。乙方操作時可能產生利潤或損失，應於操作前確認自己的身心狀況並遵守平台規範。
+          甲方以線上影片方式授課（365 天觀看）、提供文字交流服務與內部合作、免費 30 分鐘諮詢（或文字詢問）。甲方保有隨時修改、變更、調整授課方式之權利。教材僅教導操作技術與觀念，不直接操作乙方帳號。乙方操作時可能產生利潤或損失，應於操作前確認自己的身心狀況並遵守平台規範。
         </p>
       </section>
 
@@ -170,7 +170,7 @@ function EnContent() {
       <section className="space-y-2">
         <h3 className="font-bold text-foreground">Article 1: Course Content</h3>
         <p>
-          Party A shall deliver instruction through online video lessons (with unlimited, lifetime access), provide text-based communication services and internal collaboration opportunities, and offer a complimentary 30-minute consultation (or text-based inquiry). Party A reserves the right to modify, change, or adjust the method of instruction at any time. The course materials teach operational techniques and concepts only and do not involve direct operation of Party B's accounts. Party B acknowledges that operations may result in profit or loss, and shall verify their own physical and mental readiness and comply with all applicable platform rules before proceeding.
+          Party A shall deliver instruction through online video lessons (with 365 days of viewing access), provide text-based communication services and internal collaboration opportunities, and offer a complimentary 30-minute consultation (or text-based inquiry). Party A reserves the right to modify, change, or adjust the method of instruction at any time. The course materials teach operational techniques and concepts only and do not involve direct operation of Party B's accounts. Party B acknowledges that operations may result in profit or loss, and shall verify their own physical and mental readiness and comply with all applicable platform rules before proceeding.
         </p>
       </section>
 

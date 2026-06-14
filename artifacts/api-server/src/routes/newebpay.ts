@@ -21,7 +21,7 @@ import { manychatNotifyCoursePurchase } from "../lib/manychat-api";
 
 const router: IRouter = Router();
 
-const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
+const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1", "v1.2"];
 
 // 藍新金流 NewebPay MPG (production gateway — real charges)
 const NEWEBPAY_PROD_URL = "https://core.newebpay.com/MPG/mpg_gateway";

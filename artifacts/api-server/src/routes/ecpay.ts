@@ -29,7 +29,7 @@ import { manychatNotifyCoursePurchase } from "../lib/manychat-api";
 
 const router: IRouter = Router();
 
-const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
+const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1", "v1.2"];
 const VALID_INSTALLMENTS = [3, 6] as const;
 type Installment = typeof VALID_INSTALLMENTS[number];
 

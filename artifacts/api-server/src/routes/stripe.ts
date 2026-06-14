@@ -195,7 +195,7 @@ router.get("/stripe/verify-payment", async (req, res) => {
   }
 });
 
-const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1"];
+const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1", "v1.2"];
 
 router.post("/stripe/pre-order", async (req, res) => {
   const { email, name, plan, password, referralCode, contractVersion, phone, signatureData } = req.body as {
