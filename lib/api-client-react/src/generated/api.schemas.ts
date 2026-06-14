@@ -181,6 +181,14 @@ export interface OpenaiConversation {
   createdAt: string;
 }
 
+export type AdminLessonTierRequired =
+  (typeof AdminLessonTierRequired)[keyof typeof AdminLessonTierRequired];
+
+export const AdminLessonTierRequired = {
+  starter: "starter",
+  full: "full",
+} as const;
+
 export interface AdminLesson {
   id: number;
   slug: string;
@@ -194,10 +202,19 @@ export interface AdminLesson {
   gammaUrl?: string | null;
   requireAssignment: boolean;
   isPublic?: boolean;
+  tierRequired?: AdminLessonTierRequired;
   aiToolId?: string | null;
   releaseDate?: string | null;
   createdAt: string;
 }
+
+export type AdminLessonInputTierRequired =
+  (typeof AdminLessonInputTierRequired)[keyof typeof AdminLessonInputTierRequired];
+
+export const AdminLessonInputTierRequired = {
+  starter: "starter",
+  full: "full",
+} as const;
 
 export interface AdminLessonInput {
   courseId?: number | null;
@@ -212,6 +229,7 @@ export interface AdminLessonInput {
   gammaUrl?: string | null;
   requireAssignment?: boolean;
   isPublic?: boolean;
+  tierRequired?: AdminLessonInputTierRequired;
   aiToolId?: string | null;
   releaseDate?: string | null;
 }
@@ -238,6 +256,14 @@ export interface OpenaiConversationWithMessages {
   createdAt: string;
   messages: OpenaiMessage[];
 }
+
+export type AdminLessonDetailTierRequired =
+  (typeof AdminLessonDetailTierRequired)[keyof typeof AdminLessonDetailTierRequired];
+
+export const AdminLessonDetailTierRequired = {
+  starter: "starter",
+  full: "full",
+} as const;
 
 export type AdminContentType =
   (typeof AdminContentType)[keyof typeof AdminContentType];
@@ -280,6 +306,7 @@ export interface AdminLessonDetail {
   gammaUrl?: string | null;
   requireAssignment: boolean;
   isPublic?: boolean;
+  tierRequired?: AdminLessonDetailTierRequired;
   aiToolId?: string | null;
   releaseDate?: string | null;
   createdAt: string;

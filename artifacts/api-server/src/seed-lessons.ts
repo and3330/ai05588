@@ -198,13 +198,11 @@ export async function seedLessons() {
           );
         }
         inserted++;
-      } else if (existing.tierRequired !== tierRequired) {
-        await db
-          .update(lessonsTable)
-          .set({ tierRequired })
-          .where(eq(lessonsTable.id, existing.id));
-        updated++;
       }
+      // NOTE: tier_required is admin-managed via the lesson editor. The seed only
+      // sets it on first insert (bootstrap) and must NOT overwrite it on existing
+      // lessons — admin reordering decouples lesson_number from this seed's
+      // position-based mapping, so clobbering here would mis-tier reordered lessons.
     }
 
     if (inserted > 0 || updated > 0) {

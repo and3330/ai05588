@@ -242,7 +242,7 @@ router.get("/admin/lessons/:id", requireAdmin, async (req, res) => {
 
 router.post("/admin/lessons", requireAdmin, async (req, res) => {
   try {
-    const { courseId, slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, isPublic, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl, gammaUrl } = req.body;
+    const { courseId, slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, isPublic, tierRequired, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl, gammaUrl } = req.body;
 
     if (!slug || !title || !summary || !duration || lessonNumber == null) {
       res.status(400).json({ message: "請填寫所有必填欄位" });
@@ -261,6 +261,7 @@ router.post("/admin/lessons", requireAdmin, async (req, res) => {
         unlocked: unlocked ?? false,
         requireAssignment: requireAssignment ?? false,
         isPublic: isPublic ?? false,
+        tierRequired: tierRequired === "full" ? "full" : "starter",
         aiToolId: aiToolId || null,
         releaseDate: releaseDate ? new Date(releaseDate) : null,
         vimeoUrl: vimeoUrl || null,
@@ -288,7 +289,7 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { courseId, slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, isPublic, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl, gammaUrl } = req.body;
+    const { courseId, slug, lessonNumber, title, summary, duration, unlocked, requireAssignment, isPublic, tierRequired, aiToolId, releaseDate, vimeoUrl, googleSlidesUrl, gammaUrl } = req.body;
 
     const [updated] = await db
       .update(lessonsTable)
@@ -302,6 +303,7 @@ router.put("/admin/lessons/:id", requireAdmin, async (req, res) => {
         ...(unlocked !== undefined && { unlocked }),
         ...(requireAssignment !== undefined && { requireAssignment }),
         ...(isPublic !== undefined && { isPublic: !!isPublic }),
+        ...(tierRequired !== undefined && { tierRequired: tierRequired === "full" ? "full" : "starter" }),
         ...(aiToolId !== undefined && { aiToolId: aiToolId || null }),
         ...(releaseDate !== undefined && { releaseDate: releaseDate ? new Date(releaseDate) : null }),
         ...(vimeoUrl !== undefined && { vimeoUrl: vimeoUrl || null }),

@@ -1308,6 +1308,9 @@ components:
           type: boolean
         isPublic:
           type: boolean
+        tierRequired:
+          type: string
+          enum: [starter, full]
         aiToolId:
           type: string
           nullable: true
@@ -1357,6 +1360,9 @@ components:
           type: boolean
         isPublic:
           type: boolean
+        tierRequired:
+          type: string
+          enum: [starter, full]
         aiToolId:
           type: string
           nullable: true
@@ -1452,6 +1458,9 @@ components:
           type: boolean
         isPublic:
           type: boolean
+        tierRequired:
+          type: string
+          enum: [starter, full]
         aiToolId:
           type: string
           nullable: true

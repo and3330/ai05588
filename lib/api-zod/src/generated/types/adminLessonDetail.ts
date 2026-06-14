@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdminContent } from "./adminContent";
+import type { AdminLessonDetailTierRequired } from "./adminLessonDetailTierRequired";
 import type { AdminSlide } from "./adminSlide";
 
 export interface AdminLessonDetail {
@@ -21,6 +22,7 @@ export interface AdminLessonDetail {
   gammaUrl?: string | null;
   requireAssignment: boolean;
   isPublic?: boolean;
+  tierRequired?: AdminLessonDetailTierRequired;
   aiToolId?: string | null;
   releaseDate?: string | null;
   createdAt: string;

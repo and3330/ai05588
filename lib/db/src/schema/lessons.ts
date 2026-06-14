@@ -12,7 +12,7 @@ export const lessonsTable = pgTable(
     duration: text("duration").notNull(),
     unlocked: boolean("unlocked").notNull().default(false),
     requireAssignment: boolean("require_assignment").notNull().default(false),
-    tierRequired: text("tier_required", { enum: ["starter", "full"] }).notNull().default("full"),
+    tierRequired: text("tier_required", { enum: ["starter", "full"] }).notNull().default("starter"),
     isPublic: boolean("is_public").notNull().default(false),
     aiToolId: text("ai_tool_id"),
     releaseDate: timestamp("release_date"),

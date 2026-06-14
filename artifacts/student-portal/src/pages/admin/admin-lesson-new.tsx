@@ -26,6 +26,7 @@ export default function AdminLessonNew() {
     unlocked: false,
     requireAssignment: false,
     isPublic: false,
+    tierRequired: "starter" as "starter" | "full",
     aiToolId: "",
     releaseDate: "",
     vimeoUrl: "",
@@ -83,6 +84,7 @@ export default function AdminLessonNew() {
         unlocked: form.unlocked,
         requireAssignment: form.requireAssignment,
         isPublic: form.isPublic,
+        tierRequired: form.tierRequired,
         aiToolId: form.aiToolId || null,
         releaseDate: form.releaseDate ? new Date(form.releaseDate).toISOString() : null,
         vimeoUrl: form.vimeoUrl || null,
@@ -243,6 +245,23 @@ export default function AdminLessonNew() {
               </span>
             </label>
           </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5">
+            觀看權限
+          </label>
+          <select
+            value={form.tierRequired}
+            onChange={(e) => setForm({ ...form, tierRequired: e.target.value as "starter" | "full" })}
+            className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+          >
+            <option value="starter">入門（所有付費學員皆可觀看）</option>
+            <option value="full">完整版（需升級完整版才能觀看）</option>
+          </select>
+          <p className="mt-1 text-xs text-muted-foreground">
+            注意：課程是依序解鎖的。若把「完整版」課程插在入門課程中間，入門學員會卡住、後面的課程將無法解鎖。
+          </p>
         </div>
 
         {form.requireAssignment && (

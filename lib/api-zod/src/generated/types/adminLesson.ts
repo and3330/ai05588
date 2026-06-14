@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminLessonTierRequired } from "./adminLessonTierRequired";
 
 export interface AdminLesson {
   id: number;
@@ -19,6 +20,7 @@ export interface AdminLesson {
   gammaUrl?: string | null;
   requireAssignment: boolean;
   isPublic?: boolean;
+  tierRequired?: AdminLessonTierRequired;
   aiToolId?: string | null;
   releaseDate?: string | null;
   createdAt: string;
