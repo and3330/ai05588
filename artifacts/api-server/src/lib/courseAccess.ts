@@ -311,8 +311,8 @@ export async function grantCoursesByPlanCode(
   source: string,
   actorUserId?: number | null,
   executor?: DbExecutor,
-): Promise<void> {
-  if (!planCode) return;
+): Promise<boolean> {
+  if (!planCode) return false;
   const reader = executor ?? db;
   const [plan] = await reader
     .select({ grantsCourseCodes: productPlansTable.grantsCourseCodes })
@@ -321,12 +321,12 @@ export async function grantCoursesByPlanCode(
     .limit(1);
   if (!plan) {
     console.warn(`[courseAccess] plan code "${planCode}" not found`);
-    return;
+    return false;
   }
   const slugs = Array.isArray(plan.grantsCourseCodes) ? plan.grantsCourseCodes : [];
   if (slugs.length === 0) {
     console.warn(`[courseAccess] plan "${planCode}" has no grants_course_codes configured`);
-    return;
+    return false;
   }
   // Carry plan code in the reason so it's queryable later.
   const reason = `${source}|plan=${planCode}`;
@@ -343,6 +343,7 @@ export async function grantCoursesByPlanCode(
       executor,
     );
   }
+  return true;
 }
 
 /**

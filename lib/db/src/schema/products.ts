@@ -45,6 +45,7 @@ export const salesPagesTable = pgTable(
     label: text("label").notNull(),
     productId: integer("product_id").references(() => productsTable.id, { onDelete: "set null" }),
     defaultPlanCode: text("default_plan_code"),
+    matchPlanCodes: text("match_plan_codes"),
     notes: text("notes"),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at").defaultNow().notNull(),

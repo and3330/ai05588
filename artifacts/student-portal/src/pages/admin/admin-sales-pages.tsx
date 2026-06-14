@@ -25,6 +25,7 @@ type SalesPage = {
   productSlug: string | null;
   productTitle: string | null;
   defaultPlanCode: string | null;
+  matchPlanCodes: string | null;
   notes: string | null;
   isActive: boolean;
   orders30d: number;
@@ -60,7 +61,7 @@ export default function AdminSalesPages() {
   }
   useEffect(() => { load(); }, []);
 
-  function openCreate() { setDialog({ open: true, mode: "create", data: { path: "/", label: "", productId: null, defaultPlanCode: "", notes: "", isActive: true } }); }
+  function openCreate() { setDialog({ open: true, mode: "create", data: { path: "/", label: "", productId: null, defaultPlanCode: "", matchPlanCodes: "", notes: "", isActive: true } }); }
   function openEdit(p: SalesPage) { setDialog({ open: true, mode: "edit", data: { ...p } }); }
 
   async function save() {
@@ -69,6 +70,7 @@ export default function AdminSalesPages() {
       path: d.path, label: d.label,
       productId: d.productId ?? null,
       defaultPlanCode: d.defaultPlanCode || null,
+      matchPlanCodes: d.matchPlanCodes || null,
       notes: d.notes || null,
       isActive: !!d.isActive,
     };
@@ -182,6 +184,11 @@ export default function AdminSalesPages() {
                 <option value="">(聚合)</option>
                 {availablePlans.map((pl) => <option key={pl.code} value={pl.code}>{pl.code} — {pl.title}</option>)}
               </select>
+            </div>
+            <div>
+              <Label>成交比對方案代碼（多個用逗號分隔，優先採用）</Label>
+              <Input value={dialog.data.matchPlanCodes || ""} onChange={(e) => setDialog((s) => ({ ...s, data: { ...s.data, matchPlanCodes: e.target.value } }))} placeholder="例：seminar 或 global-starter,global-full" />
+              <p className="text-xs text-muted-foreground mt-1">填了之後，本頁成交數只計算 plan_code 等於這些代碼的已完成付款，可精準分頁追蹤。</p>
             </div>
             <div><Label>備註</Label><Textarea value={dialog.data.notes || ""} onChange={(e) => setDialog((s) => ({ ...s, data: { ...s.data, notes: e.target.value } }))} /></div>
             <div className="flex items-center gap-2"><input type="checkbox" checked={!!dialog.data.isActive} onChange={(e) => { const v = e.target.checked; setDialog((s) => ({ ...s, data: { ...s.data, isActive: v } })) }} /><Label>啟用</Label></div>

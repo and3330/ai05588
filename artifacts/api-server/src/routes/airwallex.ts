@@ -418,6 +418,7 @@ router.post("/airwallex/landing-checkout-global", async (req, res) => {
         currency: "usd",
         status: "pending",
         paymentGateway: "airwallex",
+        planCode: planMetadata,
         tier,
         region: "global",
       });

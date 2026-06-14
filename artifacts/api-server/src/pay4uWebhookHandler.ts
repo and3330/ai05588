@@ -338,8 +338,10 @@ async function handlePay4uApproved(storeApplyNo: string, orderAmount: number, cu
       .where(eq(purchasesTable.stripeCheckoutSessionId, storeApplyNo))
       .limit(1);
     const cfPlanCode = purchaseRow?.cfPlanCode || null;
-    if (cfPlanCode) {
-      await grantCoursesByPlanCode(userId, cfPlanCode, `pay4u:${storeApplyNo}`);
+    const grantedByPlan = cfPlanCode
+      ? await grantCoursesByPlanCode(userId, cfPlanCode, `pay4u:${storeApplyNo}`)
+      : false;
+    if (grantedByPlan) {
       welcomePlanCode = cfPlanCode;
     } else {
       const courseSlug = plan === "ai-video" ? "ai-video" : "vibecoding";

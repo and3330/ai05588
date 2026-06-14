@@ -714,9 +714,11 @@ async function handleEcpayInstallmentSuccess(
   let welcomeCourseSlugs: string[] = [];
   try {
     const { grantCoursesByPlanCode, grantCoursesToUser } = await import("../lib/courseAccess");
-    if (cfPlanCode) {
-      await grantCoursesByPlanCode(userId, cfPlanCode, `ecpay:${merchantTradeNo}`);
-      welcomePlanCode = cfPlanCode;
+    const grantedByPlan = cfPlanCode
+      ? await grantCoursesByPlanCode(userId, cfPlanCode, `ecpay:${merchantTradeNo}`)
+      : false;
+    if (grantedByPlan) {
+      welcomePlanCode = cfPlanCode ?? null;
     } else if (plan === "ai-video") {
       await grantCoursesToUser(userId, ["ai-video"], `ecpay:${merchantTradeNo}`);
       welcomeCourseSlugs = ["ai-video"];

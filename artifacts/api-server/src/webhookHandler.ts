@@ -310,6 +310,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         paymentChannel: "stripe",
         channelFeeRate: "6%",
         channelFeeAmount: stripeFeeAmount,
+        ...(planMeta ? { planCode: planMeta } : {}),
         ...(isGlobal ? { tier: purchaseTier, region: "global" as const } : { tier: "full" as const, region: "tw" as const }),
         updatedAt: new Date(),
       })
@@ -327,6 +328,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       paymentChannel: "stripe",
       channelFeeRate: "6%",
       channelFeeAmount: stripeFeeAmount,
+      ...(planMeta ? { planCode: planMeta } : {}),
       tier: isGlobal ? purchaseTier : "full",
       region: isGlobal ? "global" : "tw",
     });
@@ -343,8 +345,10 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       .where(eq(purchasesTable.stripeCheckoutSessionId, session.id))
       .limit(1);
     const cfPlanCode = purchaseRow?.cfPlanCode || null;
-    if (cfPlanCode) {
-      await grantCoursesByPlanCode(userId, cfPlanCode, `stripe:${session.id}`);
+    const grantedByPlan = cfPlanCode
+      ? await grantCoursesByPlanCode(userId, cfPlanCode, `stripe:${session.id}`)
+      : false;
+    if (grantedByPlan) {
       welcomePlanCode = cfPlanCode;
     } else if (planMeta === "ai-video") {
       await grantCoursesToUser(userId, ["ai-video"], `stripe:${session.id}`);

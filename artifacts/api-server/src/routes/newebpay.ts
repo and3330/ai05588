@@ -537,8 +537,10 @@ async function fulfillNewebpayOrder(
   let welcomeCourseSlugs: string[] = [];
   try {
     const { grantCoursesByPlanCode, grantCoursesToUser } = await import("../lib/courseAccess");
-    if (purchase.planCode) {
-      await grantCoursesByPlanCode(user.id, purchase.planCode, `newebpay:${merchantOrderNo}`);
+    const grantedByPlan = purchase.planCode
+      ? await grantCoursesByPlanCode(user.id, purchase.planCode, `newebpay:${merchantOrderNo}`)
+      : false;
+    if (grantedByPlan) {
       welcomePlanCode = purchase.planCode;
     } else {
       await grantCoursesToUser(user.id, ["vibecoding"], `newebpay:${merchantOrderNo}`);

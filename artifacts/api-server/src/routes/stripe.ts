@@ -322,7 +322,7 @@ router.post("/stripe/pre-order", async (req, res) => {
         currency: "twd",
         status: "pending",
         paymentGateway: "stripe",
-        planCode: isCfPlanPre ? plan : null,
+        planCode: plan || null,
       })
       .returning();
 
@@ -604,6 +604,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
           currency: "usd",
           status: "pending",
           paymentGateway: "stripe",
+          planCode: plan || null,
           tier: isGlobalStarter ? "starter" : "full",
           region: "global",
         });

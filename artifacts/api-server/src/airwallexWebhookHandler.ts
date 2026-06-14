@@ -309,6 +309,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
         paymentChannel: "airwallex",
         channelFeeRate: "10NTD+3.6%",
         channelFeeAmount: awFeeAmount,
+        ...(metadata.plan ? { planCode: metadata.plan } : {}),
         updatedAt: new Date(),
       })
       .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id));
@@ -320,6 +321,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       paymentChannel: "airwallex",
       channelFeeRate: "10NTD+3.6%",
       channelFeeAmount: awFeeAmount,
+      ...(metadata.plan ? { planCode: metadata.plan } : {}),
       productName: isGlobal
         ? (purchaseTier === "starter"
             ? "Nocoding AI University — Starter Plan"
@@ -342,8 +344,10 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       .where(eq(purchasesTable.airwallexPaymentIntentId, intent.id))
       .limit(1);
     const cfPlanCode = purchaseRow?.cfPlanCode || null;
-    if (cfPlanCode) {
-      await grantCoursesByPlanCode(userId, cfPlanCode, `airwallex:${intent.id}`);
+    const grantedByPlan = cfPlanCode
+      ? await grantCoursesByPlanCode(userId, cfPlanCode, `airwallex:${intent.id}`)
+      : false;
+    if (grantedByPlan) {
       welcomePlanCode = cfPlanCode;
     } else if (metadata.plan === "ai-video") {
       await grantCoursesToUser(userId, ["ai-video"], `airwallex:${intent.id}`);

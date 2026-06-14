@@ -66,6 +66,7 @@ router.get("/admin/sales-pages", requireAdmin, async (_req, res) => {
         label: salesPagesTable.label,
         productId: salesPagesTable.productId,
         defaultPlanCode: salesPagesTable.defaultPlanCode,
+        matchPlanCodes: salesPagesTable.matchPlanCodes,
         notes: salesPagesTable.notes,
         isActive: salesPagesTable.isActive,
         productSlug: productsTable.slug,
@@ -88,7 +89,12 @@ router.get("/admin/sales-pages", requireAdmin, async (_req, res) => {
     const result = await Promise.all(pages.map(async (page) => {
       // Determine which plan_codes to aggregate by.
       let codes: string[] = [];
-      if (page.defaultPlanCode) codes = [page.defaultPlanCode];
+      const explicitCodes = (page.matchPlanCodes || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (explicitCodes.length > 0) codes = explicitCodes;
+      else if (page.defaultPlanCode) codes = [page.defaultPlanCode];
       else if (page.productId != null) codes = productPlanCodes.get(page.productId) || [];
 
       let orders30d = 0;
@@ -146,6 +152,7 @@ router.post("/admin/sales-pages", requireAdmin, async (req, res) => {
       label: b.label.trim(),
       productId: typeof b.productId === "number" ? b.productId : null,
       defaultPlanCode: b.defaultPlanCode || null,
+      matchPlanCodes: b.matchPlanCodes || null,
       notes: b.notes || null,
       isActive: b.isActive !== false,
     }).returning();
@@ -165,6 +172,7 @@ router.put("/admin/sales-pages/:id", requireAdmin, async (req, res) => {
   if (typeof b.label === "string" && b.label.trim()) patch.label = b.label.trim();
   if (b.productId !== undefined) patch.productId = b.productId === null ? null : Number(b.productId);
   if (b.defaultPlanCode !== undefined) patch.defaultPlanCode = b.defaultPlanCode || null;
+  if (b.matchPlanCodes !== undefined) patch.matchPlanCodes = b.matchPlanCodes || null;
   if (b.notes !== undefined) patch.notes = b.notes || null;
   if (typeof b.isActive === "boolean") patch.isActive = b.isActive;
   try {
