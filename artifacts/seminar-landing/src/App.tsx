@@ -50,7 +50,7 @@ function Router() {
         <Route path="/malaysia">{() => <Redirect to="/globalmysg" />}</Route>
         <Route path="/buy" component={Buy} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
-        <Route path="/checkout" component={Checkout} />
+        <Route path="/checkout">{() => <Checkout />}</Route>
         <Route path="/vsl" component={Vsl} />
         <Route path="/thank-you" component={ThankYou} />
         <Route path="/services" component={Services} />

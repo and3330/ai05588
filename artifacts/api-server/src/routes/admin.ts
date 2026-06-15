@@ -3764,6 +3764,46 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (req, re
   }
 });
 
+router.get("/admin/finance/source-stats", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const { hasRange, inRange } = parseFinanceRange(req);
+    const all = await db
+      .select({
+        amount: purchasesTable.amount,
+        currency: purchasesTable.currency,
+        createdAt: purchasesTable.createdAt,
+        source: purchasesTable.source,
+      })
+      .from(purchasesTable)
+      .where(eq(purchasesTable.status, "completed"));
+    const purchases = hasRange ? all.filter((p) => inRange(p.createdAt)) : all;
+
+    const buckets = new Map<string, { source: string; orderCount: number; revenue: number }>();
+    for (const p of purchases) {
+      const key = p.source && p.source.trim() ? p.source.trim() : "(未標記)";
+      let b = buckets.get(key);
+      if (!b) {
+        b = { source: key, orderCount: 0, revenue: 0 };
+        buckets.set(key, b);
+      }
+      const isTwd = !p.currency || p.currency.toUpperCase() === "TWD";
+      const amt = isTwd ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
+      b.orderCount += 1;
+      b.revenue += amt;
+    }
+
+    const rows = Array.from(buckets.values()).sort((a, b) => b.orderCount - a.orderCount);
+    res.json({
+      sources: rows,
+      totalOrders: rows.reduce((s, r) => s + r.orderCount, 0),
+      totalRevenue: rows.reduce((s, r) => s + r.revenue, 0),
+    });
+  } catch (err) {
+    console.error("Admin source stats error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const allocateShared = req.query.allocateShared !== "false"; // default true

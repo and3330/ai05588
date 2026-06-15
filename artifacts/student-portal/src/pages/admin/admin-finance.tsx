@@ -311,6 +311,12 @@ type ChannelPnL = {
   totals: { count: number; revenue: number; fees: number; tax: number; grossProfit: number };
 };
 
+type SourceStats = {
+  sources: { source: string; orderCount: number; revenue: number }[];
+  totalOrders: number;
+  totalRevenue: number;
+};
+
 export default function AdminFinance() {
   const [tab, setTab] = React.useState<Tab>("overview");
   const [summary, setSummary] = React.useState<Summary | null>(null);
@@ -322,6 +328,7 @@ export default function AdminFinance() {
   const [courseStats, setCourseStats] = React.useState<CourseStats | null>(null);
   const [projectPnl, setProjectPnl] = React.useState<ProjectPnL | null>(null);
   const [channelPnl, setChannelPnl] = React.useState<ChannelPnL | null>(null);
+  const [sourceStats, setSourceStats] = React.useState<SourceStats | null>(null);
   const [allocateShared, setAllocateShared] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
 
@@ -357,7 +364,7 @@ export default function AdminFinance() {
   const fetchAll = React.useCallback(async () => {
     setLoading(true);
     try {
-      const [sRes, eRes, iRes, pRes, csRes, doRes, arRes, cpRes] = await Promise.all([
+      const [sRes, eRes, iRes, pRes, csRes, doRes, arRes, cpRes, ssRes] = await Promise.all([
         fetch(`${API}/api/admin/finance/summary${rangeQs}`, { credentials: "include" }),
         fetch(`${API}/api/admin/finance/expenses${rangeQs}`, { credentials: "include" }),
         fetch(`${API}/api/admin/finance/income${rangeQs}`, { credentials: "include" }),
@@ -366,6 +373,7 @@ export default function AdminFinance() {
         fetch(`${API}/api/admin/finance/daily-orders${rangeQs}`, { credentials: "include" }),
         fetch(`${API}/api/admin/finance/ad-roas${rangeQs}`, { credentials: "include" }),
         fetch(`${API}/api/admin/finance/channel-pnl${rangeQs}`, { credentials: "include" }),
+        fetch(`${API}/api/admin/finance/source-stats${rangeQs}`, { credentials: "include" }),
       ]);
       if (sRes.ok) setSummary(await sRes.json());
       if (eRes.ok) setExpenses(await eRes.json());
@@ -375,6 +383,7 @@ export default function AdminFinance() {
       if (doRes.ok) setDailyOrders(await doRes.json());
       if (arRes.ok) setAdRoas(await arRes.json());
       if (cpRes.ok) setChannelPnl(await cpRes.json());
+      if (ssRes.ok) setSourceStats(await ssRes.json());
       await fetchProjectPnl(allocateShared, rangeQs);
     } catch (err) {
       console.error("Failed to fetch finance data:", err);
@@ -493,7 +502,7 @@ export default function AdminFinance() {
         ))}
       </div>
 
-      {tab === "overview" && summary && <OverviewTab summary={summary} />}
+      {tab === "overview" && summary && <OverviewTab summary={summary} sourceStats={sourceStats} />}
       {tab === "course-pnl" && (
         <CoursePnlTab
           stats={courseStats}
@@ -1387,11 +1396,51 @@ function DailyOrdersTab({
   );
 }
 
-function OverviewTab({ summary }: { summary: Summary }) {
+const SOURCE_LABELS: Record<string, string> = {
+  vsl: "VSL 銷售頁 (/vsl)",
+  "(未標記)": "未標記來源",
+};
+
+function OverviewTab({ summary, sourceStats }: { summary: Summary; sourceStats: SourceStats | null }) {
   const monthProfitColor = summary.thisMonthProfit >= 0 ? "text-green-600" : "text-red-600";
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+      {sourceStats && sourceStats.sources.length > 0 && (
+        <div className="bg-card rounded-2xl border border-border/50 p-6 shadow-sm">
+          <h3 className="text-lg font-bold font-display text-foreground mb-1 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-primary" />
+            銷售頁來源成交
+          </h3>
+          <p className="text-sm text-muted-foreground mb-4">依落地頁來源統計已完成訂單（區間內）</p>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-muted-foreground border-b border-border">
+                <th className="py-2 font-medium">來源</th>
+                <th className="py-2 font-medium text-right">成交筆數</th>
+                <th className="py-2 font-medium text-right">營收</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sourceStats.sources.map((s) => (
+                <tr key={s.source} className="border-b border-border/50">
+                  <td className="py-2.5 text-foreground">{SOURCE_LABELS[s.source] || s.source}</td>
+                  <td className="py-2.5 text-right font-semibold text-foreground">{s.orderCount}</td>
+                  <td className="py-2.5 text-right text-foreground">{formatCurrency(Math.round(s.revenue))}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="font-bold text-foreground">
+                <td className="py-2.5">合計</td>
+                <td className="py-2.5 text-right">{sourceStats.totalOrders}</td>
+                <td className="py-2.5 text-right">{formatCurrency(Math.round(sourceStats.totalRevenue))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="總收入（税前）"

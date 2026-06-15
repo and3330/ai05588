@@ -30,6 +30,7 @@ export const purchasesTable = pgTable("purchases", {
   ecpayInvoicedAt: timestamp("ecpay_invoiced_at"),
   customerIdentifier: text("customer_identifier"),
   planCode: text("plan_code"),
+  source: text("source"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   invoiceSentAt: timestamp("invoice_sent_at"),

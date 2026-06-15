@@ -185,7 +185,7 @@ export default function Vsl() {
             </div>
           }
         >
-          <Checkout />
+          <Checkout source="vsl" />
         </Suspense>
       </div>
 

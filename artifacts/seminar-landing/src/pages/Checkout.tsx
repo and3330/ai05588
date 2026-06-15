@@ -158,7 +158,12 @@ function formatCurrency(twd: number, currency: CurrencyCode): string {
   return `${m.label} ${Math.round(twd / m.rate).toLocaleString()}`;
 }
 
-export default function Checkout() {
+export default function Checkout({ source }: { source?: string } = {}) {
+  const checkoutSource =
+    source ||
+    (typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("src") || undefined
+      : undefined);
   const [simplified, setSimplified] = useState(
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("lang") === "cn",
   );
@@ -357,6 +362,7 @@ export default function Checkout() {
           referralCode: effectiveRefCode,
           partnerCode: partnerCodeForOrder,
           contractVersion: CONTRACT_VERSION,
+          source: checkoutSource,
         }),
       });
 
