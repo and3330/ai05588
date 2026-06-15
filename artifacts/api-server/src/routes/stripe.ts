@@ -235,7 +235,26 @@ router.post("/stripe/pre-order", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const basePrice = isSeminarPlan ? 6888 : 7980;
+  const isCfPlan = !!plan && plan.startsWith("ai-video-");
+  let cfRow: { code: string; title: string; price: number } | null = null;
+  if (isCfPlan) {
+    const { productPlansTable } = await import("@workspace/db/schema");
+    const rows = await db
+      .select()
+      .from(productPlansTable)
+      .where(eq(productPlansTable.code, plan!))
+      .limit(1);
+    cfRow = rows[0] || null;
+    if (!cfRow) {
+      res.status(400).json({ message: "找不到此募資方案" });
+      return;
+    }
+    if (!rows[0].isActive) {
+      res.status(400).json({ message: "此募資方案已下架" });
+      return;
+    }
+  }
+  const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? 6888 : 7980;
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
   const amount = appliedPartner?.finalPrice ?? basePrice;
@@ -318,7 +337,7 @@ router.post("/stripe/pre-order", async (req, res) => {
       .insert(purchasesTable)
       .values({
         userId,
-        productName: COURSE_PRODUCT_NAME,
+        productName: isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME,
         amount: amount * 100,
         currency: "twd",
         status: "pending",

@@ -142,7 +142,7 @@ function EnContent({ version }: { version: string }) {
 
       <section className="space-y-2">
         <h3 className="font-bold text-foreground">Article 1: Course Content</h3>
-        <p>Party A shall deliver instruction through online video lessons (with unlimited, lifetime access), provide text-based communication services and internal collaboration opportunities, and offer a complimentary 30-minute consultation (or text-based inquiry). Party A reserves the right to modify, change, or adjust the method of instruction at any time. The course materials teach operational techniques and concepts only and do not involve direct operation of Party B's accounts. Party B acknowledges that operations may result in profit or loss, and shall verify their own physical and mental readiness and comply with all applicable platform rules before proceeding.</p>
+        <p>Party A shall deliver instruction through online video lessons (with 365 days of viewing access), provide text-based communication services and internal collaboration opportunities, and offer a complimentary 30-minute consultation (or text-based inquiry). Party A reserves the right to modify, change, or adjust the method of instruction at any time. The course materials teach operational techniques and concepts only and do not involve direct operation of Party B's accounts. Party B acknowledges that operations may result in profit or loss, and shall verify their own physical and mental readiness and comply with all applicable platform rules before proceeding.</p>
       </section>
 
       <section className="space-y-2">

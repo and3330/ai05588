@@ -29,7 +29,7 @@ const PRODUCTS = [
         description: "AI 影音實戰 ＋ AI 創業家 Vibecoding 雙課程合購",
         price: 9980, originalPrice: 52700, badge: "最划算", sortOrder: 3,
         grantsCourseCodes: ["ai-video", "vibecoding"],
-        features: ["AI 影音實戰（10 堂課，原價 NT$26,900）", "AI 創業家 Vibecoding（原價 NT$25,800）", "兩套課程終身觀看", "終身學員社群"],
+        features: ["AI 影音實戰（10 堂課，原價 NT$26,900）", "AI 創業家 Vibecoding（原價 NT$25,800）", "兩套課程 365 天觀看", "終身學員社群"],
       },
     ],
   },

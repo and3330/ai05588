@@ -502,7 +502,7 @@ function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => v
             <p className="text-xs text-muted-foreground mt-2">
               {isFree
                 ? "本課程開放既有學員免費開通，點擊下方按鈕即可立即學習。"
-                : "一次付款，永久開通課程權限。完成付款後立即可學。"}
+                : "一次付款，365 天課程觀看權限。完成付款後立即可學。"}
             </p>
           </div>
 

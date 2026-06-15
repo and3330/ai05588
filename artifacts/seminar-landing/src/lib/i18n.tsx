@@ -66,8 +66,8 @@ const translations = {
   heroTitleHighlight: { en: "AI-powered business", zh: "AI 打造你的第一个赚钱事业" },
   heroTitle2: { en: " — without writing code.", zh: " — 完全不用写程式。" },
   heroSubtitle: {
-    en: "Join thousands of students who've launched real products, websites, and revenue using AI tools and templates. Two simple plans. One global community. Lifetime access.",
-    zh: "加入数千位学员的行列，用 AI 工具与模板做出真实可上线的产品、网站与营收。两种方案，一个全球社群，终身访问。",
+    en: "Join thousands of students who've launched real products, websites, and revenue using AI tools and templates. Two simple plans. One global community. 365-day access.",
+    zh: "加入数千位学员的行列，用 AI 工具与模板做出真实可上线的产品、网站与营收。两种方案，一个全球社群，365 天访问。",
   },
   heroCtaPrimary: { en: "See plans & enroll", zh: "查看方案立即报名" },
   heroCtaSecondary: { en: "Watch the intro", zh: "观看介绍影片" },
@@ -160,14 +160,14 @@ const translations = {
   starter2: { en: "Private student community", zh: "学员私密社群" },
   starter3: { en: "Template library access", zh: "模板素材库" },
   starter4: { en: "100 AI credits to start", zh: "100 点 AI 积分" },
-  starter5: { en: "Lifetime access & future updates", zh: "终身访问 + 后续更新" },
+  starter5: { en: "365-day access & future updates", zh: "365 天访问 + 后续更新" },
   full1: { en: "All lessons (full curriculum)", zh: "全部课程内容" },
   full2: { en: "Private student community", zh: "学员私密社群" },
   full3: { en: "Template library access", zh: "模板素材库" },
   full4: { en: "500 AI credits to start", zh: "500 点 AI 积分" },
   full5: { en: "1-on-1 mentorship sessions", zh: "1 对 1 导师诊断" },
   full6: { en: "Free 30-min strategy consultation", zh: "免费 30 分钟策略咨询" },
-  full7: { en: "Lifetime access & future updates", zh: "终身访问 + 后续更新" },
+  full7: { en: "365-day access & future updates", zh: "365 天访问 + 后续更新" },
   paymentNote: { en: "Secure checkout · USD · Card / Alipay / WeChat Pay · Instant access after payment", zh: "安全结帐 · 美元 · 信用卡 / 支付宝 / 微信支付 · 付款后立即开通" },
 
   // FAQ
@@ -177,7 +177,7 @@ const translations = {
   faq2Q: { en: "Can I upgrade later?", zh: "我可以之后再升级吗？" },
   faq2A: { en: "Yes. From inside the student portal you can upgrade Starter to Full anytime by paying the $101 difference. You'll get +400 credits and instant access to all advanced lessons and mentorship.", zh: "可以。在学员后台随时可将 Starter 升级到 Full，只需补差价 $101。升级后立即获得 +400 积分以及全部进阶课程与导师诊断。" },
   faq3Q: { en: "How long do I have access?", zh: "我可以使用多久？" },
-  faq3A: { en: "Lifetime access. You also get all future updates to the curriculum at no extra cost.", zh: "终身访问，并免费获得所有后续课程更新。" },
+  faq3A: { en: "365-day access. You also get all future updates to the curriculum at no extra cost.", zh: "365 天访问，并免费获得所有后续课程更新。" },
   faq4Q: { en: "Do I need any coding experience?", zh: "需要会写程式吗？" },
   faq4A: { en: "No. The course is built specifically for non-coders. We use AI tools, templates, and visual builders to ship real products.", zh: "完全不用。本课程专为非技术背景的人设计，使用 AI 工具、模板与视觉化工具来打造真实产品。" },
   faq5Q: { en: "What payment methods do you accept?", zh: "支援哪些付款方式？" },
@@ -190,7 +190,7 @@ const translations = {
   vslHeroTitleHl: { en: "build your first money-making system with AI", zh: "用 AI 打造你的第一个赚钱系统" },
   vslHeroSubtitle: { en: "Watch the full seminar first, then sign up below to get started.", zh: "先看完这支说明会影片，再于下方填写报名表单立即开始" },
   vslHeroCta: { en: "Enroll now", zh: "立即报名" },
-  vslHeroNote: { en: "USD pricing · Lifetime access · Instant onboarding", zh: "美元定价 · 终身访问 · 即买即用" },
+  vslHeroNote: { en: "USD pricing · 365-day access · Instant onboarding", zh: "美元定价 · 365 天访问 · 即买即用" },
 
   // Career pain points (Vsl-mirror)
   cpTitle1: { en: "Different roles, ", zh: "不同身份，" },

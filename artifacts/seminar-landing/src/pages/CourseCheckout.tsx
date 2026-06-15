@@ -9,6 +9,7 @@ import {
   EyeOff,
   CreditCard,
   Banknote,
+  Landmark,
   X,
   MessageCircle,
   Sparkles,
@@ -82,6 +83,8 @@ export default function CourseCheckout() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [airwallexAvailable, setAirwallexAvailable] = useState(false);
+  const [isOverseas, setIsOverseas] = useState(false);
 
   useEffect(() => {
     if (typeof window.fbq === "function") {
@@ -112,6 +115,21 @@ export default function CourseCheckout() {
       })
       .catch(() => setError("無法載入課程資料"))
       .finally(() => setLoadingCampaign(false));
+  }, []);
+
+  // Auto-detect visitor region (charging is always TWD); overseas visitors only
+  // see Stripe / Airwallex, TWD-only local methods are hidden.
+  useEffect(() => {
+    fetch("/api/geo")
+      .then((r) => r.json())
+      .then((data: { country?: string | null } | null) => {
+        if (data?.country && data.country !== "TW") setIsOverseas(true);
+      })
+      .catch(() => {});
+    fetch("/api/airwallex/status")
+      .then((r) => r.json())
+      .then((d) => setAirwallexAvailable(d.available))
+      .catch(() => {});
   }, []);
 
   const selectedPlan = plans.find((p) => p.code === selectedCode) || plans[0];
@@ -314,6 +332,147 @@ export default function CourseCheckout() {
       }
       document.body.appendChild(form);
       form.submit();
+    } catch {
+      setError("網路錯誤，請稍後再試");
+      setLoading(false);
+    }
+  }
+
+  // Crowdfunding payments via 藍新/Airwallex must durably link a pending purchase
+  // row BEFORE charging (ATM can confirm days later). Create a fresh pre-order so
+  // the row reflects the current plan + applied partner discount.
+  async function createPreOrder(): Promise<number | null> {
+    if (!selectedPlan) return null;
+    try {
+      const res = await fetch("/api/stripe/pre-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone(),
+          password,
+          plan: selectedPlan.code,
+          contractVersion: CONTRACT_VERSION,
+          referralCode: effectiveReferralCode(),
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
+          source: "ai_video_checkout",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立訂單失敗");
+        return null;
+      }
+      return data.preOrderId as number;
+    } catch {
+      setError("網路錯誤，請稍後再試");
+      return null;
+    }
+  }
+
+  async function handleNewebpayPay() {
+    if (!selectedPlan) return;
+    setShowPaymentModal(false);
+    setLoading(true);
+    setError("");
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "AddPaymentInfo", {
+        content_name: selectedPlan.title,
+        currency: "TWD",
+        value: finalPrice,
+        payment_method: "newebpay",
+      });
+    }
+    try {
+      const pid = await createPreOrder();
+      if (!pid) {
+        setLoading(false);
+        return;
+      }
+      const res = await fetch("/api/newebpay/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone(),
+          password,
+          plan: selectedPlan.code,
+          contractVersion: CONTRACT_VERSION,
+          referralCode: effectiveReferralCode(),
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
+          preOrderId: pid,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立藍新金流付款失敗");
+        setLoading(false);
+        return;
+      }
+      const { apiUrl, params: postParams } = data as { apiUrl: string; params: Record<string, string> };
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = apiUrl;
+      form.acceptCharset = "UTF-8";
+      form.style.display = "none";
+      for (const [k, v] of Object.entries(postParams)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = k;
+        input.value = String(v ?? "");
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+    } catch {
+      setError("網路錯誤，請稍後再試");
+      setLoading(false);
+    }
+  }
+
+  async function handleAirwallexPay() {
+    if (!selectedPlan) return;
+    setShowPaymentModal(false);
+    setLoading(true);
+    setError("");
+    if (typeof window.fbq === "function") {
+      window.fbq("track", "AddPaymentInfo", {
+        content_name: selectedPlan.title,
+        currency: "TWD",
+        value: finalPrice,
+        payment_method: "airwallex",
+      });
+    }
+    try {
+      const pid = await createPreOrder();
+      if (!pid) {
+        setLoading(false);
+        return;
+      }
+      const res = await fetch("/api/airwallex/landing-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone(),
+          password,
+          plan: selectedPlan.code,
+          contractVersion: CONTRACT_VERSION,
+          referralCode: effectiveReferralCode(),
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
+          preOrderId: pid,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || "建立付款連結失敗");
+        setLoading(false);
+        return;
+      }
+      if (data.url) window.location.href = data.url;
     } catch {
       setError("網路錯誤，請稍後再試");
       setLoading(false);
@@ -746,6 +905,30 @@ export default function CourseCheckout() {
               </div>
 
               <div className="p-5 space-y-3">
+                <div className="flex flex-col items-center gap-1.5 pb-1">
+                  <div className="inline-flex rounded-lg border border-border p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setIsOverseas(false)}
+                      className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${!isOverseas ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      台灣付款
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsOverseas(true)}
+                      className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${isOverseas ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      海外付款
+                    </button>
+                  </div>
+                  {isOverseas && (
+                    <p className="text-[11px] text-muted-foreground text-center">
+                      在台灣？點「台灣付款」即可顯示藍新、綠界分期等本地付款方式
+                    </p>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={handleStripePay}
@@ -753,47 +936,83 @@ export default function CourseCheckout() {
                 >
                   <CreditCard className="w-6 h-6 shrink-0" />
                   <div className="flex-1 text-left">
-                    <p className="text-base">① Stripe 信用卡一次付清</p>
+                    <p className="text-base">Stripe 信用卡一次付清</p>
                     <p className="text-xs text-white/80 font-normal">立即跳轉付款，付款後寄送開課通知</p>
                   </div>
                   <ArrowRight className="w-5 h-5 shrink-0" />
                 </button>
-                <button
-                  type="button"
-                  onClick={goToLine}
-                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all"
-                >
-                  <Banknote className="w-6 h-6 text-primary shrink-0" />
-                  <div className="flex-1 text-left">
-                    <p className="text-base font-bold">② 和潤現金分期</p>
-                    <p className="text-xs text-muted-foreground font-normal">透過 LINE 客服協助申請</p>
-                  </div>
-                  <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleEcpayInstallmentPay(3)}
-                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-blue-500/40 hover:border-blue-500 hover:bg-blue-500/5 transition-all"
-                >
-                  <CreditCard className="w-6 h-6 text-blue-600 shrink-0" />
-                  <div className="flex-1 text-left">
-                    <p className="text-base font-bold">③ 綠界信用卡分 3 期</p>
-                    <p className="text-xs text-muted-foreground font-normal">線上即時刷卡，分 3 期付款</p>
-                  </div>
-                  <ArrowRight className="w-5 h-5 text-blue-600 shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleEcpayInstallmentPay(6)}
-                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-indigo-500/40 hover:border-indigo-500 hover:bg-indigo-500/5 transition-all"
-                >
-                  <CreditCard className="w-6 h-6 text-indigo-600 shrink-0" />
-                  <div className="flex-1 text-left">
-                    <p className="text-base font-bold">④ 綠界信用卡分 6 期</p>
-                    <p className="text-xs text-muted-foreground font-normal">線上即時刷卡，分 6 期付款</p>
-                  </div>
-                  <ArrowRight className="w-5 h-5 text-indigo-600 shrink-0" />
-                </button>
+
+                {airwallexAvailable && (
+                  <button
+                    type="button"
+                    onClick={handleAirwallexPay}
+                    className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-sky-500/40 hover:border-sky-500 hover:bg-sky-500/5 transition-all"
+                  >
+                    <CreditCard className="w-6 h-6 text-sky-600 shrink-0" />
+                    <div className="flex-1 text-left">
+                      <p className="text-base font-bold">Airwallex 信用卡一次付清</p>
+                      <p className="text-xs text-muted-foreground font-normal">馬來西亞、新加坡等海外信用卡適用</p>
+                    </div>
+                    <ArrowRight className="w-5 h-5 text-sky-600 shrink-0" />
+                  </button>
+                )}
+
+                {!isOverseas && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleNewebpayPay}
+                      className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-teal-500/40 hover:border-teal-500 hover:bg-teal-500/5 transition-all"
+                    >
+                      <Landmark className="w-6 h-6 text-teal-600 shrink-0" />
+                      <div className="flex-1 text-left">
+                        <p className="text-base font-bold">藍新金流付款</p>
+                        <p className="text-xs text-muted-foreground font-normal">信用卡一次付清、ATM 轉帳、超商繳費</p>
+                      </div>
+                      <ArrowRight className="w-5 h-5 text-teal-600 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleEcpayInstallmentPay(3)}
+                      className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-blue-500/40 hover:border-blue-500 hover:bg-blue-500/5 transition-all"
+                    >
+                      <CreditCard className="w-6 h-6 text-blue-600 shrink-0" />
+                      <div className="flex-1 text-left">
+                        <p className="text-base font-bold">綠界信用卡分 3 期</p>
+                        <p className="text-xs text-muted-foreground font-normal">線上即時刷卡，分 3 期付款</p>
+                      </div>
+                      <ArrowRight className="w-5 h-5 text-blue-600 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleEcpayInstallmentPay(6)}
+                      className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-indigo-500/40 hover:border-indigo-500 hover:bg-indigo-500/5 transition-all"
+                    >
+                      <CreditCard className="w-6 h-6 text-indigo-600 shrink-0" />
+                      <div className="flex-1 text-left">
+                        <p className="text-base font-bold">綠界信用卡分 6 期</p>
+                        <p className="text-xs text-muted-foreground font-normal">線上即時刷卡，分 6 期付款</p>
+                      </div>
+                      <ArrowRight className="w-5 h-5 text-indigo-600 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={goToLine}
+                      className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all"
+                    >
+                      <Banknote className="w-6 h-6 text-primary shrink-0" />
+                      <div className="flex-1 text-left">
+                        <p className="text-base font-bold">和潤現金分期</p>
+                        <p className="text-xs text-muted-foreground font-normal">透過 LINE 客服協助申請</p>
+                      </div>
+                      <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
+                    </button>
+                  </>
+                )}
+
                 <button
                   type="button"
                   onClick={goToLine}
@@ -801,7 +1020,7 @@ export default function CourseCheckout() {
                 >
                   <Sparkles className="w-6 h-6 text-primary shrink-0" />
                   <div className="flex-1 text-left">
-                    <p className="text-base font-bold">⑤ 其他支付方式</p>
+                    <p className="text-base font-bold">其他支付方式</p>
                     <p className="text-xs text-muted-foreground font-normal">微信、支付寶等請洽 LINE 客服</p>
                   </div>
                   <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />

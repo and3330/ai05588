@@ -86,7 +86,7 @@ export default function UpgradePage() {
           <Sparkles className="w-3.5 h-3.5" /> Starter → Full upgrade
         </div>
         <h1 className="text-4xl font-black mb-3">Unlock the Full Plan</h1>
-        <p className="text-muted-foreground">Pay only the difference. Lifetime access. Instant unlock.</p>
+        <p className="text-muted-foreground">Pay only the difference. 365-day access. Instant unlock.</p>
       </div>
 
       <div className="rounded-2xl border-2 border-primary bg-gradient-to-br from-primary/5 to-accent/5 p-8 shadow-xl">

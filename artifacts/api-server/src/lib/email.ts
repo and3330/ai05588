@@ -962,7 +962,7 @@ export async function sendHkInvoiceEmail(options: {
             <tr>
               <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0;">
                 <strong>${options.productName}</strong><br/>
-                <span style="font-size: 11px; color: #888;">Online Course 線上課程（永久觀看 Lifetime Access）</span>
+                <span style="font-size: 11px; color: #888;">Online Course 線上課程（365 天觀看 365-Day Access）</span>
               </td>
               <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0; text-align: center;">1</td>
               <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0; text-align: right; font-weight: 600;">${options.amount.toLocaleString()}</td>
@@ -1080,7 +1080,7 @@ export async function sendGlobalWelcomeEmail(options: {
             <li>500 AI credits to start</li>
             <li>Template library + private community</li>
             <li>1-on-1 mentorship sessions</li>
-            <li>Lifetime access &amp; future updates</li>
+            <li>365-day access &amp; future updates</li>
           </ul>
     `
     : `
@@ -1088,7 +1088,7 @@ export async function sendGlobalWelcomeEmail(options: {
             <li>Lessons 1 to 12 (foundation curriculum)</li>
             <li>100 AI credits to start</li>
             <li>Template library + private community</li>
-            <li>Lifetime access &amp; future updates</li>
+            <li>365-day access &amp; future updates</li>
           </ul>
     `;
 

@@ -215,7 +215,7 @@ export function HkInvoice({ order, onClose, onSent }: HkInvoiceProps) {
                       <strong>{order.productName}</strong>
                       <br />
                       <span style={{ fontSize: 11, color: "#888" }}>
-                        Online Course 線上課程（永久觀看 Lifetime Access）
+                        Online Course 線上課程（365 天觀看 365-Day Access）
                       </span>
                     </td>
                     <td style={{ padding: "14px 16px", fontSize: 13, color: "#333", borderBottom: "1px solid #f0f0f0", textAlign: "center" }}>1</td>

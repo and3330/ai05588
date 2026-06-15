@@ -159,7 +159,27 @@ router.post("/newebpay/checkout", async (req, res) => {
     }
 
     const isSeminarPlan = plan === "seminar";
-    const basePrice = isSeminarPlan ? 6888 : 7980;
+    const isCfPlan = !!plan && plan.startsWith("ai-video-");
+    let cfRow: { code: string; title: string; price: number } | null = null;
+    if (isCfPlan) {
+      const { productPlansTable } = await import("@workspace/db/schema");
+      const rows = await db
+        .select()
+        .from(productPlansTable)
+        .where(eq(productPlansTable.code, plan!))
+        .limit(1);
+      cfRow = rows[0] || null;
+      if (!cfRow) {
+        res.status(400).json({ message: "找不到此募資方案" });
+        return;
+      }
+      if (!rows[0].isActive) {
+        res.status(400).json({ message: "此募資方案已下架" });
+        return;
+      }
+    }
+    const productName = isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME;
+    const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? 6888 : 7980;
     const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const amount = appliedPartner?.finalPrice ?? basePrice;
 
@@ -219,7 +239,7 @@ router.post("/newebpay/checkout", async (req, res) => {
       Version: NEWEBPAY_VERSION,
       MerchantOrderNo: merchantOrderNo,
       Amt: String(amount),
-      ItemDesc: COURSE_PRODUCT_NAME.slice(0, 50),
+      ItemDesc: productName.slice(0, 50),
       Email: email.trim().slice(0, 50),
       LoginType: "0",
       NotifyURL: `${baseUrl}/api/newebpay/notify`,
