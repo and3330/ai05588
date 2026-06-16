@@ -67,7 +67,7 @@ function formatCurrency(twd: number, currency: CurrencyCode): string {
   return `${m.label} ${Math.round(twd / m.rate).toLocaleString()}`;
 }
 
-export default function Checkout({ source }: { source?: string } = {}) {
+export default function Checkout({ source, autoPartnerCode }: { source?: string; autoPartnerCode?: string } = {}) {
   const checkoutSource =
     source ||
     (typeof window !== "undefined"
@@ -189,6 +189,32 @@ export default function Checkout({ source }: { source?: string } = {}) {
       setPartnerValidating(false);
     }
   }
+
+  // 從廣告頁（如 VSL 感恩節）帶入的優惠碼：進結帳區即自動驗證並套用，
+  // 使用者不必再手動輸入一次。優惠倒數結束（priceExpired）則不自動套用。
+  const autoAppliedRef = useRef(false);
+  useEffect(() => {
+    if (!autoPartnerCode || autoAppliedRef.current || priceExpired) return;
+    autoAppliedRef.current = true;
+    setHasPartnerCode(true);
+    setPartnerCodeInput(autoPartnerCode);
+    (async () => {
+      setPartnerValidating(true);
+      const { applied, message } = await runPartnerValidation(autoPartnerCode);
+      setPartnerValidating(false);
+      if (applied) {
+        setPartnerApplied(applied);
+        setPartnerError("");
+        if (preOrderCreated) {
+          setPreOrderCreated(false);
+          setPreOrderId(null);
+        }
+      } else {
+        setPartnerError(message);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPartnerCode, priceExpired]);
 
   function clearPartnerCode() {
     setPartnerApplied(null);

@@ -236,7 +236,7 @@ export default function Vsl() {
             </div>
           }
         >
-          <Checkout source="vsl" />
+          <Checkout source="vsl" autoPartnerCode={promoExpired ? undefined : "AI520"} />
         </Suspense>
       </div>
 
