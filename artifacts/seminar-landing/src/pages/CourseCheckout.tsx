@@ -906,19 +906,19 @@ export default function CourseCheckout() {
                       onClick={() => setIsOverseas(false)}
                       className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${!isOverseas ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
                     >
-                      台灣付款
+                      台灣地區
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsOverseas(true)}
                       className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${isOverseas ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
                     >
-                      海外付款
+                      國際付款
                     </button>
                   </div>
                   {isOverseas && (
                     <p className="text-[11px] text-muted-foreground text-center">
-                      在台灣？點「台灣付款」即可顯示藍新、綠界分期等本地付款方式
+                      在台灣？點「台灣地區」即可顯示藍新、綠界分期等本地付款方式
                     </p>
                   )}
                 </div>
