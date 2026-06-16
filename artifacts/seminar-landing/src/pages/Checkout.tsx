@@ -126,9 +126,9 @@ const COUNTRY_CODES = [
   { code: "+64", label: "🇳🇿 +64", country: "紐西蘭" },
 ];
 
-// Display currency follows the visitor's region (auto-detected by IP via /api/geo).
+// Display currency follows the manual 台灣/海外 toggle (defaults to 台灣 / TWD).
 // IMPORTANT: payment gateways (Stripe / ECPay / NewebPay) always charge in TWD —
-// these are display-only conversions from the NT$ base price. Foreign visitors see
+// these are display-only conversions from the NT$ base price. Overseas visitors see
 // the localised headline plus a note stating the actual NT$ charge.
 const CURRENCY_META = {
   TWD: { label: "NT$", rate: 1 },
@@ -139,19 +139,6 @@ const CURRENCY_META = {
 } as const;
 
 type CurrencyCode = keyof typeof CURRENCY_META;
-
-const COUNTRY_CURRENCY: Record<string, CurrencyCode> = {
-  TW: "TWD",
-  HK: "HKD",
-  MO: "HKD",
-  MY: "MYR",
-  SG: "SGD",
-};
-
-function resolveCurrency(country?: string | null): CurrencyCode {
-  if (!country) return "TWD";
-  return COUNTRY_CURRENCY[country] ?? "USD";
-}
 
 function formatCurrency(twd: number, currency: CurrencyCode): string {
   const m = CURRENCY_META[currency];
@@ -204,23 +191,6 @@ export default function Checkout({ source }: { source?: string } = {}) {
 
   useEffect(() => {
     tracking.viewContent("checkout");
-  }, []);
-
-  // Auto-detect the visitor's country by IP and switch the display currency.
-  // Charging is always in TWD; this only localises the headline price.
-  useEffect(() => {
-    fetch(`${apiBase}/geo`)
-      .then((r) => r.json())
-      .then((data: { country?: string | null } | null) => {
-        if (data) {
-          setCurrency(resolveCurrency(data.country));
-          // 新馬地區自動顯示簡體；港台維持繁體（不覆寫已選的簡體）
-          if (data.country === "MY" || data.country === "SG") setSimplified(true);
-        }
-      })
-      .catch(() => {
-        /* network/geo failure → keep TWD default */
-      });
   }, []);
 
   useEffect(() => {

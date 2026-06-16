@@ -117,15 +117,9 @@ export default function CourseCheckout() {
       .finally(() => setLoadingCampaign(false));
   }, []);
 
-  // Auto-detect visitor region (charging is always TWD); overseas visitors only
-  // see Stripe / Airwallex, TWD-only local methods are hidden.
+  // Region is chosen manually via the 台灣/海外 toggle (defaults to 台灣).
+  // No IP geo-detection — it mislabelled many local visitors as overseas.
   useEffect(() => {
-    fetch("/api/geo")
-      .then((r) => r.json())
-      .then((data: { country?: string | null } | null) => {
-        if (data?.country && data.country !== "TW") setIsOverseas(true);
-      })
-      .catch(() => {});
     fetch("/api/airwallex/status")
       .then((r) => r.json())
       .then((d) => setAirwallexAvailable(d.available))
