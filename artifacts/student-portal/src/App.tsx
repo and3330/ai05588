@@ -64,6 +64,7 @@ import CheckoutCancel from "./pages/checkout-cancel";
 import UpgradePage from "./pages/upgrade";
 import UpgradeSuccess from "./pages/upgrade-success";
 import FaqPage from "./pages/faq";
+import EnterpriseSupport from "./pages/enterprise-support";
 import Forum from "./pages/forum";
 import ForumPost from "./pages/forum-post";
 import ForgotPassword from "./pages/forgot-password";
@@ -154,6 +155,9 @@ function Router() {
       </Route>
       <Route path="/faq">
         <ProtectedRoute component={FaqPage} />
+      </Route>
+      <Route path="/enterprise-support">
+        <ProtectedRoute component={EnterpriseSupport} />
       </Route>
       <Route path="/forum/:id">
         <ProtectedRoute component={ForumPost} />

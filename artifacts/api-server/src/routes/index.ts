@@ -33,6 +33,7 @@ import salesPagesRouter from "./sales-pages";
 import coursesRouter from "./courses";
 import emailTemplatesRouter from "./email-templates";
 import geoRouter from "./geo";
+import taxLookupRouter from "./tax-lookup";
 
 const router: IRouter = Router();
 
@@ -70,5 +71,6 @@ router.use(salesPagesRouter);
 router.use(coursesRouter);
 router.use(emailTemplatesRouter);
 router.use(geoRouter);
+router.use(taxLookupRouter);
 
 export default router;
