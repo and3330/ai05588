@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { isSeminarExpired } from "../lib/seminar-timer";
 import { db } from "@workspace/db";
 import { usersTable, purchasesTable } from "@workspace/db/schema";
 import { eq, and } from "drizzle-orm";
@@ -78,7 +79,7 @@ router.post("/pay4u/landing-checkout", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const seminarExpired = (req.body as any)?.priceExpired === true;
+  const seminarExpired = isSeminarExpired(req);
   const basePrice = isSeminarPlan ? (seminarExpired ? 6988 : 6888) : 7980;
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);

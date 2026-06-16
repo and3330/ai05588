@@ -15,33 +15,56 @@ function useCountdownTimer() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    let startTime = localStorage.getItem(TIMER_STORAGE_KEY);
-    if (!startTime) {
-      const now = Date.now().toString();
-      localStorage.setItem(TIMER_STORAGE_KEY, now);
-      startTime = now;
-    }
+    let cancelled = false;
 
-    let start = parseInt(startTime, 10);
-    if (!Number.isFinite(start)) {
-      start = Date.now();
-      localStorage.setItem(TIMER_STORAGE_KEY, start.toString());
-    }
-
-    function tick() {
-      const elapsed = Date.now() - start;
-      const left = TIMER_DURATION_MS - elapsed;
-      if (left <= 0) {
-        setRemaining(0);
-        if (intervalRef.current) clearInterval(intervalRef.current);
-      } else {
-        setRemaining(left);
+    function startTicking(start: number) {
+      function tick() {
+        const left = TIMER_DURATION_MS - (Date.now() - start);
+        if (left <= 0) {
+          setRemaining(0);
+          if (intervalRef.current) clearInterval(intervalRef.current);
+        } else {
+          setRemaining(left);
+        }
       }
+      tick();
+      intervalRef.current = setInterval(tick, 1000);
     }
 
-    tick();
-    intervalRef.current = setInterval(tick, 1000);
+    function startFromLocalStorage() {
+      let startTime = localStorage.getItem(TIMER_STORAGE_KEY);
+      if (!startTime) {
+        const now = Date.now().toString();
+        localStorage.setItem(TIMER_STORAGE_KEY, now);
+        startTime = now;
+      }
+      let start = parseInt(startTime, 10);
+      if (!Number.isFinite(start)) {
+        start = Date.now();
+        localStorage.setItem(TIMER_STORAGE_KEY, start.toString());
+      }
+      startTicking(start);
+    }
+
+    // The server holds the authoritative start time (signed cookie) and decides
+    // the price, so the displayed countdown is driven by it to stay in sync.
+    // localStorage is only a fallback when the timer endpoint is unreachable.
+    fetch("/api/seminar/timer", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("timer"))))
+      .then((d: { startMs?: number; remainingMs?: number }) => {
+        if (cancelled) return;
+        const start =
+          typeof d.startMs === "number"
+            ? d.startMs
+            : Date.now() - (TIMER_DURATION_MS - (d.remainingMs ?? TIMER_DURATION_MS));
+        startTicking(start);
+      })
+      .catch(() => {
+        if (!cancelled) startFromLocalStorage();
+      });
+
     return () => {
+      cancelled = true;
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
   }, []);

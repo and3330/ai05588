@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { isSeminarExpired } from "../lib/seminar-timer";
 import Stripe from "stripe";
 import { db } from "@workspace/db";
 import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable } from "@workspace/db/schema";
@@ -254,7 +255,7 @@ router.post("/stripe/pre-order", async (req, res) => {
       return;
     }
   }
-  const seminarExpired = (req.body as any)?.priceExpired === true;
+  const seminarExpired = isSeminarExpired(req);
   const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? (seminarExpired ? 6988 : 6888) : 7980;
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
@@ -468,7 +469,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     stripeProductDesc = "Full course (all lessons) + community + template library + 500 credits + 1-on-1 mentorship";
     planMetadata = "global-full";
   } else {
-    const seminarExpired = (req.body as any)?.priceExpired === true;
+    const seminarExpired = isSeminarExpired(req);
     basePrice = isCrowdfundingPlan
       ? cfPlanRow!.price
       : isAiVideoLegacyPlan ? 5980 : isSeminarPlan ? (seminarExpired ? 6988 : 6888) : 7980;

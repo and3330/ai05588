@@ -38,3 +38,5 @@
 - [Dynamic per-page social OG](dynamic-og-via-api-prefix.md) — crawlers ignore CSR meta; static catch-all serves home OG. For DB-driven slugs, give api-server the path prefix + SSR the page (no redeploy).
 - [Checkout display currency is decorative](checkout-display-currency-decorative.md) — geo-based currency on /checkout is display-only; ALL gateways charge TWD, so non-TWD views must keep an explicit "實際以台幣 NT$… 收款" note.
 - [Contract version backend allow-list](contract-version-backend-allowlist.md) — bumping CONTRACT_VERSION (PurchaseAgreement.tsx) requires adding it to VALID_CONTRACT_VERSIONS in ALL 5 gateway routes or every checkout 400s.
+- [GCIS eligibility via 營業項目](gcis-eligibility-business-items.md) — web66 unreachable server-side; judge 申辦資格 in-app from GCIS 大類 first-letter; no-data=無法判定 never false 不符合.
+- [Server-authoritative urgency pricing](server-authoritative-urgency-timer.md) — never trust a client priceExpired flag; decide countdown expiry from a signed cookie; missing/forged=base floor.

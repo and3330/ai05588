@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { isSeminarExpired } from "../lib/seminar-timer";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
@@ -257,7 +258,7 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       : planKey === "ai-video"
         ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
         : "AI創業家｜用AI打造你的第一個賺錢系統";
-    const seminarExpired = (req.body as any)?.priceExpired === true;
+    const seminarExpired = isSeminarExpired(req);
     const basePrice = isCfPlan ? cfRow!.price : planKey === "ai-video" ? 5980 : (seminarExpired ? 6988 : 6888);
 
     const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
