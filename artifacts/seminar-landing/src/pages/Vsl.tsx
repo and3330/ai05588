@@ -11,12 +11,9 @@ import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
 import { Footer } from "../components/Footer";
 import { tracking } from "../lib/tracking";
-import { useDeadlineCountdown } from "../components/CountdownTimer";
+import { useCountdownTimer } from "../components/CountdownTimer";
 
 const Checkout = lazy(() => import("./Checkout"));
-
-// 6 月感恩節 AI520 優惠活動結束時間（台北時間）。改檔期改這裡即可。
-const PROMO_END_MS = new Date("2026-06-30T23:59:59+08:00").getTime();
 
 function VslFloatingBar({ onClick, show }: { onClick: () => void; show: boolean }) {
   return (
@@ -67,8 +64,8 @@ function VslFloatingBar({ onClick, show }: { onClick: () => void; show: boolean 
 export default function Vsl() {
   const checkoutRef = useRef<HTMLDivElement>(null);
   const [showBar, setShowBar] = useState(false);
-  const promoRemaining = useDeadlineCountdown(PROMO_END_MS);
-  const promoExpired = Date.now() >= PROMO_END_MS;
+  const promoRemaining = useCountdownTimer();
+  const promoExpired = promoRemaining !== null && promoRemaining <= 0;
   const promoTotalSec = Math.floor((promoRemaining ?? 0) / 1000);
   const promoCd = {
     d: Math.floor(promoTotalSec / 86400),

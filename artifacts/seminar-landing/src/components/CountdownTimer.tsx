@@ -67,27 +67,6 @@ export function useCountdownTimer() {
   return remaining;
 }
 
-// Counts down to a FIXED calendar deadline (e.g. a 2-week campaign end), the
-// same for every visitor — unlike useCountdownTimer which is per-visitor.
-export function useDeadlineCountdown(endMs: number) {
-  // Initialize eagerly so the very first render already reflects the real
-  // remaining time (and expired state) — no flash of 00:00:00 or stale copy.
-  const [remaining, setRemaining] = useState<number>(() =>
-    Math.max(0, endMs - Date.now()),
-  );
-
-  useEffect(() => {
-    function tick() {
-      setRemaining(Math.max(0, endMs - Date.now()));
-    }
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [endMs]);
-
-  return remaining;
-}
-
 export function CountdownTimer({ remaining }: { remaining: number | null }) {
   if (remaining === null) return null;
 
