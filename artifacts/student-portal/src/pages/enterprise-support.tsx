@@ -8,6 +8,7 @@ import {
   ExternalLink,
   CheckCircle2,
   Info,
+  MessageCircle,
 } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -232,13 +233,13 @@ export default function EnterpriseSupport() {
           {result.eligibility?.eligible && (
             <div className="px-5 py-4 border-t border-border">
               <a
-                href={result.applyUrl ?? "https://web66.moea.gov.tw/"}
+                href="https://lin.ee/xTi1XBz"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity"
               >
-                立即前往申辦
-                <ExternalLink className="w-4 h-4" />
+                立即聯繫 LINE 小幫手協助申辦
+                <MessageCircle className="w-4 h-4" />
               </a>
               <p className="text-xs text-muted-foreground mt-2">
                 申辦資格由系統依登記營業項目自動研判，僅供參考，實際資格以官方審核為準。
