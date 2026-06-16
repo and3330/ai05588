@@ -57,7 +57,7 @@ function CountdownTimer({ remaining }: { remaining: number | null }) {
       <div className="mb-4 rounded-xl bg-red-500/10 border border-red-500/30 p-4 text-center">
         <div className="flex items-center justify-center gap-2">
           <Clock className="w-4 h-4 text-red-500" />
-          <span className="text-sm font-bold text-red-500">限時優惠已結束，已調漲 NT$100</span>
+          <span className="text-sm font-bold text-red-500">限時優惠已結束，優惠價格已調漲</span>
         </div>
       </div>
     );
@@ -707,7 +707,6 @@ export default function Checkout({ source }: { source?: string } = {}) {
     <div className="min-h-screen bg-background relative overflow-hidden">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-primary/8 rounded-full blur-[150px] pointer-events-none" />
       <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-accent/8 rounded-full blur-[120px] pointer-events-none" />
-
       <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -795,9 +794,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 text-orange-600 text-xs font-bold mb-3">
                   前 1000 名學員優惠
                 </div>
-                <div className="inline-flex items-center px-5 py-2 rounded-full bg-red-500 text-white text-2xl font-black shadow-lg mb-3">
-                  27折
-                </div>
+                <div className="inline-flex items-center px-5 py-2 rounded-full bg-red-500 text-white text-2xl font-black shadow-lg mb-3">23折</div>
                 <div className="mb-2">
                   <span className="text-sm text-muted-foreground line-through mr-2">{formatCurrency(29600, currency)}</span>
                   <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 {formatCurrency(29600 - basePrice, currency)}</span>
@@ -1139,7 +1136,6 @@ export default function Checkout({ source }: { source?: string } = {}) {
           </p>
         </motion.div>
       </div>
-
       <AnimatePresence>
         {showPaymentModal && (
           <motion.div
@@ -1358,8 +1354,6 @@ export default function Checkout({ source }: { source?: string } = {}) {
           </motion.div>
         )}
       </AnimatePresence>
-
-
       <AnimatePresence>
         {showContractModal && (
           <motion.div
