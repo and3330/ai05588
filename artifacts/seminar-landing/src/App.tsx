@@ -73,12 +73,17 @@ function Router() {
 
 function ConditionalEwebinarBar() {
   const [location] = useLocation();
-  // On the home page, replace the eWebinar nav bar with our own two-button
-  // sticky bar that scrolls down to the register cards.
-  if (location === "/") return <StickyCtaBar />;
-  const hiddenOn = ["/vsl", "/checkout", "/checkout/success", "/thank-you", "/course", "/global"];
-  if (hiddenOn.some((p) => location === p || location.startsWith(p + "/"))) return null;
-  return <EwebinarFixedBar />;
+  // EwebinarFixedBar is always mounted as a controller: it shows the eWebinar
+  // widget on allowed pages and forcibly hides it on /vsl, /checkout, the home
+  // page, and the other funnel routes (its HIDDEN_PATHS), so the bar stays
+  // hidden even after client-side navigation into those pages.
+  // On the home page we additionally render our own two-button sticky bar.
+  return (
+    <>
+      <EwebinarFixedBar />
+      {location === "/" && <StickyCtaBar />}
+    </>
+  );
 }
 
 function ReferralCapture() {
