@@ -33,6 +33,7 @@ import { LineCtaSection } from "../components/LineCtaSection";
 import { MobilePurchaseCta } from "../components/MobilePurchaseCta";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
+import { useCountdownTimer, CountdownTimerCompact } from "../components/CountdownTimer";
 import { tracking } from "../lib/tracking";
 
 const VIMEO_ID = "1193729748";
@@ -138,6 +139,7 @@ const PLANS: PlanCard[] = [
 
 function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSelect: (code: string) => void }) {
   const selected = PLANS.find((p) => p.code === selectedCode) || PLANS[0];
+  const remaining = useCountdownTimer();
 
   return (
     <div className="rounded-2xl border-2 border-primary/30 bg-card overflow-hidden shadow-xl shadow-primary/10">
@@ -152,6 +154,7 @@ function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSel
       </div>
 
       <div className="p-5 sm:p-6 space-y-2.5 border-b border-border">
+        <CountdownTimerCompact remaining={remaining} />
         <p className="text-xs font-bold text-muted-foreground mb-1">選擇方案</p>
         {PLANS.map((p) => {
           const isSel = p.code === selectedCode;
