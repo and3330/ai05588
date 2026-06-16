@@ -1,7 +1,28 @@
 import React from "react";
 import { useLocation } from "wouter";
-import { Building2, Search, Loader2, AlertCircle, ExternalLink } from "lucide-react";
+import {
+  Building2,
+  Search,
+  Loader2,
+  AlertCircle,
+  ExternalLink,
+  CheckCircle2,
+  Info,
+} from "lucide-react";
 import { motion } from "framer-motion";
+
+interface MatchedItem {
+  code: string;
+  desc: string | null;
+  category: "製造業" | "服務業";
+}
+
+interface Eligibility {
+  determinable: boolean;
+  eligible: boolean;
+  categories: ("製造業" | "服務業")[];
+  matchedItems: MatchedItem[];
+}
 
 interface CompanyResult {
   taxId: string;
@@ -14,6 +35,8 @@ interface CompanyResult {
   paidInCapital: string | null;
   setupDate: string | null;
   lastChangeDate: string | null;
+  eligibility?: Eligibility;
+  applyUrl?: string;
   source: string;
 }
 
@@ -104,7 +127,8 @@ export default function EnterpriseSupport() {
         <h1 className="text-2xl font-bold text-foreground">台灣企業轉型輔助</h1>
       </div>
       <p className="text-muted-foreground mb-8">
-        輸入公司統一編號，查詢經濟部商工登記公示資料，快速確認企業登記狀態，作為企業轉型輔導的第一步。
+        輸入公司統一編號，查詢經濟部商工登記公示資料，並依登記營業項目自動研判是否符合 AI
+        產業競爭力輔導（服務業／製造業）申辦資格，作為企業轉型輔導的第一步。
       </p>
 
       <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3 mb-6">
@@ -144,6 +168,55 @@ export default function EnterpriseSupport() {
             <p className="text-xs text-muted-foreground">統一編號</p>
             <p className="text-lg font-bold text-foreground tracking-wide">{result.taxId}</p>
           </div>
+
+          {result.eligibility && (
+            <div className="px-5 py-4 border-b border-border">
+              {!result.eligibility.determinable ? (
+                <div className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <Info className="w-5 h-5 shrink-0 mt-0.5" />
+                  <span>暫時無法取得登記營業項目，無法研判申辦資格，請稍後再試或逕至 web66 查詢。</span>
+                </div>
+              ) : result.eligibility.eligible ? (
+                <div>
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-green-600" />
+                    <div>
+                      <p className="text-sm font-semibold text-green-700 dark:text-green-500">
+                        符合 {result.eligibility.categories.join("、")} 申辦資格
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        依下列登記營業項目研判，符合 AI 產業競爭力輔導申辦條件。
+                      </p>
+                    </div>
+                  </div>
+                  <ul className="mt-3 space-y-1.5">
+                    {result.eligibility.matchedItems.map((item) => (
+                      <li
+                        key={item.code}
+                        className="flex items-center gap-2 text-sm text-foreground"
+                      >
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-green-500/10 text-green-700 dark:text-green-500 text-xs font-mono font-semibold shrink-0">
+                          {item.code}
+                        </span>
+                        <span className="text-muted-foreground">{item.desc}</span>
+                        <span className="ml-auto text-xs text-muted-foreground shrink-0">
+                          {item.category}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2 text-sm">
+                  <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-amber-500" />
+                  <span className="text-muted-foreground">
+                    目前登記營業項目未涵蓋服務業／製造業，研判暫不符合申辦資格。實際資格仍以官方審核為準。
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           <dl className="divide-y divide-border">
             {FIELD_LABELS.map(({ key, label }) => {
               const value = result[key] as string | null;
@@ -156,6 +229,22 @@ export default function EnterpriseSupport() {
               );
             })}
           </dl>
+          {result.eligibility?.eligible && (
+            <div className="px-5 py-4 border-t border-border">
+              <a
+                href={result.applyUrl ?? "https://web66.moea.gov.tw/"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity"
+              >
+                立即前往申辦
+                <ExternalLink className="w-4 h-4" />
+              </a>
+              <p className="text-xs text-muted-foreground mt-2">
+                申辦資格由系統依登記營業項目自動研判，僅供參考，實際資格以官方審核為準。
+              </p>
+            </div>
+          )}
           <div className="px-5 py-3 border-t border-border flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs text-muted-foreground">資料來源：{result.source}</span>
             <a
