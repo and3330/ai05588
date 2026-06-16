@@ -254,7 +254,8 @@ router.post("/stripe/pre-order", async (req, res) => {
       return;
     }
   }
-  const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? 6888 : 7980;
+  const seminarExpired = (req.body as any)?.priceExpired === true;
+  const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? (seminarExpired ? 6988 : 6888) : 7980;
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
   const amount = appliedPartner?.finalPrice ?? basePrice;
@@ -467,9 +468,10 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     stripeProductDesc = "Full course (all lessons) + community + template library + 500 credits + 1-on-1 mentorship";
     planMetadata = "global-full";
   } else {
+    const seminarExpired = (req.body as any)?.priceExpired === true;
     basePrice = isCrowdfundingPlan
       ? cfPlanRow!.price
-      : isAiVideoLegacyPlan ? 5980 : isSeminarPlan ? 6888 : 7980;
+      : isAiVideoLegacyPlan ? 5980 : isSeminarPlan ? (seminarExpired ? 6988 : 6888) : 7980;
     const partnerCode = (req.body as any)?.partnerCode as string | undefined;
     appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const planLabel = isAiVideoPlan

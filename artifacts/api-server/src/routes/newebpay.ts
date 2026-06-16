@@ -179,7 +179,8 @@ router.post("/newebpay/checkout", async (req, res) => {
       }
     }
     const productName = isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME;
-    const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? 6888 : 7980;
+    const seminarExpired = (req.body as any)?.priceExpired === true;
+    const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? (seminarExpired ? 6988 : 6888) : 7980;
     const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const amount = appliedPartner?.finalPrice ?? basePrice;
 

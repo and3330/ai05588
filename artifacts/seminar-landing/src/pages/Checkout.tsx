@@ -7,7 +7,8 @@ import { SocialProofToast } from "../components/SocialProofToast";
 import { useSimplified } from "../lib/useSimplified";
 
 const TIMER_STORAGE_KEY = "checkout_timer_start";
-const TIMER_DURATION_MS = 24 * 60 * 60 * 1000;
+// 1 天又 15 小時的限時優惠倒數（第一次進到結帳頁就開始）。
+const TIMER_DURATION_MS = (24 + 15) * 60 * 60 * 1000;
 
 function useCountdownTimer() {
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -48,13 +49,23 @@ function useCountdownTimer() {
   return remaining;
 }
 
-function CountdownTimer() {
-  const remaining = useCountdownTimer();
+function CountdownTimer({ remaining }: { remaining: number | null }) {
+  if (remaining === null) return null;
 
-  if (remaining === null || remaining <= 0) return null;
+  if (remaining <= 0) {
+    return (
+      <div className="mb-4 rounded-xl bg-red-500/10 border border-red-500/30 p-4 text-center">
+        <div className="flex items-center justify-center gap-2">
+          <Clock className="w-4 h-4 text-red-500" />
+          <span className="text-sm font-bold text-red-500">限時優惠已結束，已調漲 NT$100</span>
+        </div>
+      </div>
+    );
+  }
 
   const totalSeconds = Math.floor(remaining / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
@@ -64,10 +75,11 @@ function CountdownTimer() {
     <div className="mb-4 rounded-xl bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 p-4">
       <div className="flex items-center justify-center gap-2 mb-2">
         <Clock className="w-4 h-4 text-primary" />
-        <span className="text-sm font-bold text-primary">24 小時保留優惠倒數中</span>
+        <span className="text-sm font-bold text-primary">限時優惠倒數中，結束後恢復原價</span>
       </div>
       <div className="flex items-center justify-center gap-1">
         {[
+          { value: pad(days), label: "天" },
           { value: pad(hours), label: "時" },
           { value: pad(minutes), label: "分" },
           { value: pad(seconds), label: "秒" },
@@ -183,6 +195,25 @@ export default function Checkout({ source }: { source?: string } = {}) {
   // all TWD-only local methods (藍新、綠界分期、和潤現金分期) are hidden and other
   // currencies / 支付寶 / 微信 are routed to customer service (LINE or WhatsApp).
   const isOverseas = currency !== "TWD";
+  // 倒數結束後，這頁的價格（含送往後端的收款金額）真的調漲 NT$100。
+  const remaining = useCountdownTimer();
+  const priceExpired = remaining !== null && remaining <= 0;
+  const basePrice = priceExpired ? 6988 : 6888;
+
+  // 若倒數在結帳途中歸零，價格會從 6888 變 6988。此時必須作廢用舊價建立的
+  // 預購單（其金額會與實際收款金額不符，導致 ATM 等非即時付款對帳失敗無法開通），
+  // 並清掉用舊底價算出的合作碼折扣，確保畫面顯示價與實際收款價一致。
+  const prevPriceExpiredRef = useRef(priceExpired);
+  useEffect(() => {
+    if (prevPriceExpiredRef.current === priceExpired) return;
+    prevPriceExpiredRef.current = priceExpired;
+    setPreOrderCreated(false);
+    setPreOrderId(null);
+    if (partnerApplied) {
+      setPartnerApplied(null);
+      setPartnerError("優惠時間已變更，請重新套用合作碼");
+    }
+  }, [priceExpired, partnerApplied]);
 
   function closePaymentModal() {
     setShowPaymentModal(false);
@@ -211,7 +242,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
     const code = rawCode.trim().toUpperCase();
     if (!code) return { applied: null, message: "請輸入合作碼" };
     try {
-      const res = await fetch(`${apiBase}/partner/validate/${encodeURIComponent(code)}?basePrice=6888&planCode=seminar`);
+      const res = await fetch(`${apiBase}/partner/validate/${encodeURIComponent(code)}?basePrice=${basePrice}&planCode=seminar`);
       const data = await res.json();
       if (!data.valid) return { applied: null, message: data.message || "此合作碼無效" };
       return {
@@ -333,6 +364,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
           partnerCode: partnerCodeForOrder,
           contractVersion: CONTRACT_VERSION,
           source: checkoutSource,
+          priceExpired,
         }),
       });
 
@@ -349,14 +381,14 @@ export default function Checkout({ source }: { source?: string } = {}) {
         window.fbq("track", "InitiateCheckout", {
           content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
           currency: "TWD",
-          value: 6888,
+          value: basePrice,
         });
       }
       if (typeof window.gtag === "function") {
         window.gtag("event", "begin_checkout", {
           currency: "TWD",
-          value: 6888,
-          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
+          value: basePrice,
+          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: basePrice }],
         });
       }
 
@@ -388,6 +420,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
           contractVersion: CONTRACT_VERSION,
           preOrderId,
+          priceExpired,
         }),
       });
 
@@ -402,15 +435,15 @@ export default function Checkout({ source }: { source?: string } = {}) {
           window.fbq("track", "AddPaymentInfo", {
             content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
             currency: "TWD",
-            value: 6888,
+            value: basePrice,
           });
         }
         if (typeof window.gtag === "function") {
           window.gtag("event", "add_payment_info", {
             currency: "TWD",
-            value: 6888,
+            value: basePrice,
             payment_type: "credit_card",
-            items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
+            items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: basePrice }],
           });
         }
         window.location.href = data.url;
@@ -442,6 +475,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
           contractVersion: CONTRACT_VERSION,
           preOrderId,
+          priceExpired,
         }),
       });
 
@@ -455,15 +489,15 @@ export default function Checkout({ source }: { source?: string } = {}) {
         window.fbq("track", "AddPaymentInfo", {
           content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
           currency: "TWD",
-          value: 6888,
+          value: basePrice,
         });
       }
       if (typeof window.gtag === "function") {
         window.gtag("event", "add_payment_info", {
           currency: "TWD",
-          value: 6888,
+          value: basePrice,
           payment_type: "airwallex",
-          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
+          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: basePrice }],
         });
       }
 
@@ -498,6 +532,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
           contractVersion: CONTRACT_VERSION,
           preOrderId,
+          priceExpired,
         }),
       });
 
@@ -512,15 +547,15 @@ export default function Checkout({ source }: { source?: string } = {}) {
         window.fbq("track", "AddPaymentInfo", {
           content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
           currency: "TWD",
-          value: 6888,
+          value: basePrice,
         });
       }
       if (typeof window.gtag === "function") {
         window.gtag("event", "add_payment_info", {
           currency: "TWD",
-          value: 6888,
+          value: basePrice,
           payment_type: `ecpay_installment_${months}`,
-          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
+          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: basePrice }],
         });
       }
 
@@ -565,6 +600,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
           contractVersion: CONTRACT_VERSION,
           preOrderId,
+          priceExpired,
         }),
       });
 
@@ -579,15 +615,15 @@ export default function Checkout({ source }: { source?: string } = {}) {
         window.fbq("track", "AddPaymentInfo", {
           content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
           currency: "TWD",
-          value: 6888,
+          value: basePrice,
         });
       }
       if (typeof window.gtag === "function") {
         window.gtag("event", "add_payment_info", {
           currency: "TWD",
-          value: 6888,
+          value: basePrice,
           payment_type: "newebpay_atm",
-          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
+          items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: basePrice }],
         });
       }
 
@@ -632,6 +668,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
           contractVersion: CONTRACT_VERSION,
           preOrderId,
+          priceExpired,
         }),
       });
 
@@ -646,15 +683,15 @@ export default function Checkout({ source }: { source?: string } = {}) {
           window.fbq("track", "AddPaymentInfo", {
             content_name: "AI創業家｜用AI打造你的第一個賺錢系統",
             currency: "TWD",
-            value: 6888,
+            value: basePrice,
           });
         }
         if (typeof window.gtag === "function") {
           window.gtag("event", "add_payment_info", {
             currency: "TWD",
-            value: 6888,
+            value: basePrice,
             payment_type: "installment_pay4u",
-            items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: 6888 }],
+            items: [{ item_name: "AI創業家｜用AI打造你的第一個賺錢系統", price: basePrice }],
           });
         }
         window.location.href = data.url;
@@ -748,7 +785,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
             transition={{ duration: 0.6, delay: 0.3 }}
           >
             <div className="sticky top-8 rounded-2xl border-2 border-primary/40 bg-card p-8 shadow-xl shadow-primary/5 ring-1 ring-primary/10">
-              <CountdownTimer />
+              <CountdownTimer remaining={remaining} />
               <div className="text-center mb-6">
                 <div className="flex items-center justify-center gap-1 mb-3">
                   {[...Array(5)].map((_, i) => (
@@ -763,16 +800,16 @@ export default function Checkout({ source }: { source?: string } = {}) {
                 </div>
                 <div className="mb-2">
                   <span className="text-sm text-muted-foreground line-through mr-2">{formatCurrency(29600, currency)}</span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 {formatCurrency(22712, currency)}</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 {formatCurrency(29600 - basePrice, currency)}</span>
                 </div>
                 <div className="mb-1">
                   {partnerApplied ? (
                     <>
-                      <span className="text-2xl font-bold text-muted-foreground line-through mr-2">{formatCurrency(6888, currency)}</span>
+                      <span className="text-2xl font-bold text-muted-foreground line-through mr-2">{formatCurrency(basePrice, currency)}</span>
                       <span className="text-5xl font-black text-primary">{formatCurrency(partnerApplied.finalPrice, currency)}</span>
                     </>
                   ) : (
-                    <span className="text-5xl font-black text-foreground">{formatCurrency(6888, currency)}</span>
+                    <span className="text-5xl font-black text-foreground">{formatCurrency(basePrice, currency)}</span>
                   )}
                 </div>
                 {partnerApplied && (
@@ -784,7 +821,7 @@ export default function Checkout({ source }: { source?: string } = {}) {
                 <p className="text-sm text-muted-foreground">說明會限定優惠價</p>
                 <p className="text-xs text-muted-foreground mt-1">
                   {(() => {
-                    const twd = partnerApplied ? partnerApplied.finalPrice : 6888;
+                    const twd = partnerApplied ? partnerApplied.finalPrice : basePrice;
                     if (currency === "TWD") {
                       const hkd = Math.round(twd / 4.09);
                       const myr = Math.round(twd / 7.78);

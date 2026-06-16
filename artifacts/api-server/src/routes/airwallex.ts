@@ -70,7 +70,8 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
       return;
     }
   }
-  const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? 6888 : 7980;
+  const seminarExpired = (req.body as any)?.priceExpired === true;
+  const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? (seminarExpired ? 6988 : 6888) : 7980;
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
   const amount = appliedPartner?.finalPrice ?? basePrice;
