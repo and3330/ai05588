@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 
-const HIDDEN_PATHS = ["/", "/vsl", "/checkout", "/thank-you", "/course", "/global", "/buy"];
+const HIDDEN_PATHS = ["/vsl", "/checkout", "/thank-you", "/course", "/global", "/buy"];
 
 export function EwebinarFixedBar() {
   const [location] = useLocation();
