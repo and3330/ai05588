@@ -3,6 +3,7 @@ import { Check, ArrowRight, Crown, Zap, Gift } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 import { useRegion } from "../lib/region";
+import { openSeminarRegistration } from "../lib/seminar";
 
 export type PricingMode = "seminar" | "buy";
 
@@ -43,7 +44,7 @@ export function PricingSection({ mode = "seminar" }: { mode?: PricingMode } = {}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            <SeminarCard />
+            <SeminarCard onRegister={() => openSeminarRegistration("pricing")} />
             <DirectPurchaseCard />
           </div>
         )}
