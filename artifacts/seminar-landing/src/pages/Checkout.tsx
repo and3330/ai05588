@@ -6,6 +6,7 @@ import { tracking } from "../lib/tracking";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { useSimplified } from "../lib/useSimplified";
 import { useCountdownTimer, CountdownTimer } from "../components/CountdownTimer";
+import { CheckoutFaq } from "../components/CheckoutFaq";
 
 const features = [
   "17 堂完整影音課程",
@@ -1035,6 +1036,8 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
             </div>
           </motion.div>
         </div>
+
+        <CheckoutFaq />
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
