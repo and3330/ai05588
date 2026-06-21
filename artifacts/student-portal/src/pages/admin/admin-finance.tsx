@@ -1402,12 +1402,24 @@ const SOURCE_LABELS: Record<string, string> = {
   "(未標記)": "未標記來源",
 };
 
+const TRACKED_SOURCES = ["vsl", "webout"];
+
 function OverviewTab({ summary, sourceStats }: { summary: Summary; sourceStats: SourceStats | null }) {
   const monthProfitColor = summary.thisMonthProfit >= 0 ? "text-green-600" : "text-red-600";
 
+  const displaySources = (() => {
+    const rows = sourceStats ? [...sourceStats.sources] : [];
+    for (const t of TRACKED_SOURCES) {
+      if (!rows.some((r) => r.source === t)) {
+        rows.push({ source: t, orderCount: 0, revenue: 0 });
+      }
+    }
+    return rows;
+  })();
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-      {sourceStats && sourceStats.sources.length > 0 && (
+      {sourceStats && displaySources.length > 0 && (
         <div className="bg-card rounded-2xl border border-border/50 p-6 shadow-sm">
           <h3 className="text-lg font-bold font-display text-foreground mb-1 flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-primary" />
@@ -1423,7 +1435,7 @@ function OverviewTab({ summary, sourceStats }: { summary: Summary; sourceStats: 
               </tr>
             </thead>
             <tbody>
-              {sourceStats.sources.map((s) => (
+              {displaySources.map((s) => (
                 <tr key={s.source} className="border-b border-border/50">
                   <td className="py-2.5 text-foreground">{SOURCE_LABELS[s.source] || s.source}</td>
                   <td className="py-2.5 text-right font-semibold text-foreground">{s.orderCount}</td>
