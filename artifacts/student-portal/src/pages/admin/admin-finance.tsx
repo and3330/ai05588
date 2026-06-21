@@ -1398,6 +1398,7 @@ function DailyOrdersTab({
 
 const SOURCE_LABELS: Record<string, string> = {
   vsl: "VSL 銷售頁 (/vsl)",
+  webout: "Webout 結帳頁 (/webout)",
   "(未標記)": "未標記來源",
 };
 

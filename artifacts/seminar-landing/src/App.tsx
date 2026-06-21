@@ -51,6 +51,7 @@ function Router() {
         <Route path="/buy" component={Buy} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout">{() => <Checkout />}</Route>
+        <Route path="/webout">{() => <Checkout source="webout" />}</Route>
         <Route path="/vsl" component={Vsl} />
         <Route path="/thank-you" component={ThankYou} />
         <Route path="/services" component={Services} />
