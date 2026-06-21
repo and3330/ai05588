@@ -1248,10 +1248,8 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-indigo-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
 
-                <a
-                  href="https://lin.ee/xTi1XBz"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  onClick={handleInstallmentPayment}
                   className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-green-500/30 hover:border-green-500 bg-green-500/5 hover:bg-green-500/10 transition-all duration-200 group"
                 >
                   <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center shrink-0">
@@ -1259,10 +1257,10 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                   </div>
                   <div className="text-left">
                     <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">和潤中租現金分期</p>
-                    <p className="text-xs text-muted-foreground">LINE 聯繫客服安排現金分期</p>
+                    <p className="text-xs text-muted-foreground">線上申辦無卡分期，免信用卡</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
-                </a>
+                </button>
                 </>)}
 
                 <button
