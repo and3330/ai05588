@@ -40,3 +40,4 @@
 - [Contract version backend allow-list](contract-version-backend-allowlist.md) — bumping CONTRACT_VERSION (PurchaseAgreement.tsx) requires adding it to VALID_CONTRACT_VERSIONS in ALL 5 gateway routes or every checkout 400s.
 - [GCIS eligibility via 營業項目](gcis-eligibility-business-items.md) — web66 unreachable server-side; judge 申辦資格 in-app from GCIS 大類 first-letter; no-data=無法判定 never false 不符合.
 - [Server-authoritative urgency pricing](server-authoritative-urgency-timer.md) — never trust a client priceExpired flag; decide countdown expiry from a signed cookie; missing/forged=base floor.
+- [Membership expiry](membership-expiry.md) — users.membership_expires_at; extended (never shortened) in grantCourse for ALL grants (newebpay maps to system_backfill so paid-only filter misses it); non-fatal/display-only.

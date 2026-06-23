@@ -343,6 +343,7 @@ router.get("/auth/me", async (req, res) => {
       role: user.role,
       credits: user.credits,
       courseTier: user.courseTier ?? "none",
+      membershipExpiresAt: user.membershipExpiresAt ? user.membershipExpiresAt.toISOString() : null,
     });
 
     res.json(data);

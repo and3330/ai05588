@@ -15,6 +15,43 @@ export type CourseTier = "starter" | "full";
 
 const GRANT_SOURCE_SET = new Set<string>(COURSE_GRANT_SOURCES);
 
+// 會員有效期限基準（台灣時間 +08）：
+// - 2026/07/01 之前的授權 → 有效到 2027/07/31
+// - 2026/07/01 起的授權（含購買）→ 時效再加一年，有效到 2028/07/31
+const MEMBERSHIP_EXTENSION_CUTOFF = new Date("2026-06-30T16:00:00.000Z"); // 2026-07-01 00:00:00 +08
+const MEMBERSHIP_BASE_EXPIRY = new Date("2027-07-31T15:59:59.000Z"); // 2027-07-31 23:59:59 +08
+const MEMBERSHIP_EXTENDED_EXPIRY = new Date("2028-07-31T15:59:59.000Z"); // 2028-07-31 23:59:59 +08
+
+/**
+ * 依授權時間推算學員的會員有效期限。
+ */
+export function computeMembershipExpiry(at: Date = new Date()): Date {
+  return at >= MEMBERSHIP_EXTENSION_CUTOFF ? MEMBERSHIP_EXTENDED_EXPIRY : MEMBERSHIP_BASE_EXPIRY;
+}
+
+/**
+ * 將學員的會員有效期限延展到目標基準日（只延長、不縮短）。
+ * 任何課程授權（購買 / 後台手動授權等）都會呼叫，確保有課的學員一定有有效期限。
+ */
+async function extendMembershipExpiry(userId: number, reader: DbExecutor): Promise<void> {
+  try {
+    const target = computeMembershipExpiry();
+    const [cur] = await reader
+      .select({ exp: usersTable.membershipExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .limit(1);
+    if (!cur?.exp || cur.exp < target) {
+      await reader
+        .update(usersTable)
+        .set({ membershipExpiresAt: target })
+        .where(eq(usersTable.id, userId));
+    }
+  } catch (err) {
+    console.error(`[courseAccess] extendMembershipExpiry failed user=${userId}`, err);
+  }
+}
+
 /**
  * Parse a legacy free-form source string (e.g. "stripe:sess_xxx",
  * "airwallex_upsell:int_yyy", "admin_batch_grant") into a structured
@@ -166,6 +203,9 @@ export async function grantCourse(
     console.error(`[courseAccess] grantCourse tx failed user=${userId} slug=${courseSlug}`, err);
     throw err;
   }
+
+  // 不論是否新建 enrollment（含重複購買 / 重新授權）都延展會員有效期限。
+  await extendMembershipExpiry(userId, reader);
 
   if (inserted) {
     console.log(

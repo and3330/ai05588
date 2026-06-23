@@ -4,8 +4,21 @@ import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { BeautifulInput } from "@/components/ui/beautiful-input";
 import { Loader2, Check, AlertCircle, Eye, EyeOff } from "lucide-react";
 
+function formatExpiry(value?: string | null): string | null {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("zh-TW", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+}
+
 export default function Settings() {
   const { data: user } = useGetMe();
+  const membershipExpiry = formatExpiry(user?.membershipExpiresAt);
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
@@ -90,6 +103,20 @@ export default function Settings() {
             defaultValue={user?.email}
             disabled
           />
+
+          {membershipExpiry && (
+            <div>
+              <label className="text-sm font-semibold text-foreground/90 font-display block mb-1.5">
+                會員有效期限
+              </label>
+              <div className="px-4 py-3 bg-muted/30 border border-border/50 rounded-xl inline-block text-sm font-medium text-foreground">
+                {membershipExpiry}
+              </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                您的課程觀看權限將於此日期到期。
+              </p>
+            </div>
+          )}
         </div>
       </div>
 

@@ -1024,6 +1024,9 @@ components:
         courseTier:
           type: string
           enum: [none, starter, full]
+        membershipExpiresAt:
+          type: string
+          nullable: true
       required:
         - id
         - name

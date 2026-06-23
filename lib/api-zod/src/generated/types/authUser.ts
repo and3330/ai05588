@@ -15,4 +15,5 @@ export interface AuthUser {
   role: AuthUserRole;
   credits: number;
   courseTier: AuthUserCourseTier;
+  membershipExpiresAt?: string | null;
 }
