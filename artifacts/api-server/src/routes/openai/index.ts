@@ -6,6 +6,7 @@ import { AI_TOOLS } from "../../ai-tools-config";
 import { eq, and, asc, desc } from "drizzle-orm";
 import { SendOpenaiMessageBody, CreateOpenaiConversationBody } from "@workspace/api-zod";
 import { reserveCredits, settleCredits, refundReservation, calculateCredits, type TokenUsage } from "../../lib/credit-billing";
+import { queryKnowledgeBase, formatKnowledgeContext } from "../../lib/rag";
 
 const router: IRouter = Router();
 
@@ -57,8 +58,10 @@ const SYSTEM_PROMPT = `你是「Nocoding AI 大學」的 AI 助教，專門輔�
 
 回答原則：
 - 使用繁體中文回覆
+- 【務必精簡】每次回覆控制在 500 字以內，用簡單易懂的白話文，避免冗長與艱澀術語；讓學員一看就懂、能馬上行動最重要，不要為了湊字數而拉長
+- 【優先參考知識庫】若下方有「知識庫參考資料」（老師每一集整理的內容），請優先根據它來回答；知識庫沒有相關內容時，再用你對課程的理解回答，並可提醒學員該主題可參考哪一堂課
 - 語氣溫暖但專業，像一位好朋友兼導師
-- 回答要具體、可操作，適當使用條列或分段讓回覆好讀
+- 回答要具體、可操作，必要時用簡短條列讓回覆好讀
 - 適時鼓勵學員，肯定他們的進步
 - 當學員詢問建議時，優先參考他們的 AI 工具成果和作業內容來給出個人化回覆
 - 如果學員問的問題超出課程範圍，友善地引導回課程主題
@@ -349,8 +352,19 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
       }
     }
 
+    // 從 AI 知識庫（老師每一集整理的文檔）檢索與本次提問最相關的內容，作為
+    // AI 助教回答的優先依據（類似 Notebook LM 的問答）。失敗時回傳空字串，
+    // 不影響原本的對話流程。
+    let knowledgeContext = "";
+    try {
+      const kbResults = await queryKnowledgeBase(parsed.data.content, 4, 0.3);
+      knowledgeContext = formatKnowledgeContext(kbResults);
+    } catch (kbErr) {
+      console.error("AI 助教知識庫檢索失敗:", kbErr);
+    }
+
     const chatMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
-      { role: "system", content: SYSTEM_PROMPT + contextStr },
+      { role: "system", content: SYSTEM_PROMPT + knowledgeContext + contextStr },
       ...priorMessages.map((m) => ({
         role: m.role as "user" | "assistant",
         content: m.content,
@@ -368,7 +382,8 @@ router.post("/openai/conversations/:id/messages", async (req, res) => {
     try {
       const stream = await getArkChatClient().chat.completions.create({
         model: ARK_CHAT_MODEL,
-        max_completion_tokens: 8192,
+        // 助教回覆需精簡（500 字以內）；以較低的 token 上限作為防呆，避免暴衝過長回覆。
+        max_completion_tokens: 1200,
         messages: chatMessages,
         stream: true,
         stream_options: { include_usage: true },

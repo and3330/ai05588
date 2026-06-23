@@ -280,7 +280,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             { href: "/admin/download-logs", label: "下載紀錄表", icon: Download },
             { href: "/admin/ai-upgrade", label: "AI 升級計畫紀錄", icon: Sparkles },
             { href: "/admin/showcase", label: "夥伴網頁管理", icon: Globe },
-            { href: "/admin/knowledge-base", label: "AI 記憶庫", icon: Brain },
+            { href: "/admin/knowledge-base", label: "AI 知識庫", icon: Brain },
           ],
         },
         {
