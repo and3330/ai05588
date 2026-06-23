@@ -5,7 +5,15 @@ import crypto from "crypto";
 // 「從 SESSION_SECRET 衍生 HMAC/金鑰」做法（見 seminar-timer），不另外引入
 // 新的 secret；context 標籤確保此金鑰與 session 簽章金鑰不相同。
 function getKey(): Buffer {
-  const secret = process.env.SESSION_SECRET || "dev-only-fallback-secret";
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) {
+    // 正式環境缺少 SESSION_SECRET 一律拒絕：否則金鑰會退化成可預測的固定值，
+    // 等同明文儲存敏感資料。僅在非正式環境允許開發用 fallback 以便本機測試。
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SESSION_SECRET is required to encrypt/decrypt secrets");
+    }
+    return crypto.scryptSync("dev-only-fallback-secret", "subsidy-smebiz-pwd-v1", 32);
+  }
   return crypto.scryptSync(secret, "subsidy-smebiz-pwd-v1", 32);
 }
 
