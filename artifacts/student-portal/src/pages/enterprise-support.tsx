@@ -20,7 +20,7 @@ const WEB66_SERVICE_URL =
 const WEB66_MANUFACTURE_URL =
   "https://www.web66.com.tw/web/MT?command=aetomember&aid=1493&p2627type=2&wmid=122100";
 const SMEBIZ_URL = "https://www.smebiz.org.tw/project-tenacity.php";
-const LINE_HELPER_URL = "https://lin.ee/xTi1XBz";
+const LINE_HELPER_URL = "https://line.me/ti/p/h54X8CtRdz";
 
 interface MatchedItem {
   code: string;
