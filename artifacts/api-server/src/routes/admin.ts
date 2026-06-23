@@ -4460,6 +4460,48 @@ router.get("/admin/subsidy-applications", requireAdminOrSubAdmin, async (_req, r
   }
 });
 
+router.patch("/admin/subsidy-applications/:id", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (isNaN(id)) {
+      res.status(400).json({ message: "無效的 ID" });
+      return;
+    }
+
+    const { status, note } = req.body;
+    const validStatuses = ["submitted", "processing", "completed", "cancelled"];
+    if (status !== undefined && !validStatuses.includes(status)) {
+      res.status(400).json({ message: "無效的狀態值" });
+      return;
+    }
+
+    if (status === undefined && note === undefined) {
+      res.status(400).json({ message: "沒有可更新的欄位" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(subsidyApplicationsTable)
+      .set({
+        ...(status !== undefined && { status }),
+        ...(note !== undefined && { note: note === null || note === "" ? null : note }),
+        updatedAt: new Date(),
+      })
+      .where(eq(subsidyApplicationsTable.id, id))
+      .returning();
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到此記錄" });
+      return;
+    }
+
+    res.json(updated);
+  } catch (err) {
+    console.error("Admin update subsidy application error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.put("/admin/consultations/:id", requireAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);

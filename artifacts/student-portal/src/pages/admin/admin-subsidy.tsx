@@ -14,9 +14,12 @@ interface SubsidyApplication {
   status: string;
   note: string | null;
   createdAt: string;
+  updatedAt?: string;
   userName: string | null;
   userEmail: string | null;
 }
+
+const statusOrder = ["submitted", "processing", "completed", "cancelled"] as const;
 
 const statusLabels: Record<string, string> = {
   submitted: "已送出",
@@ -38,6 +41,8 @@ export default function AdminSubsidy() {
   const [loading, setLoading] = React.useState(true);
   const [search, setSearch] = React.useState("");
   const [revealed, setRevealed] = React.useState<Record<number, boolean>>({});
+  const [savingId, setSavingId] = React.useState<number | null>(null);
+  const [noteDrafts, setNoteDrafts] = React.useState<Record<number, string>>({});
 
   React.useEffect(() => {
     (async () => {
@@ -53,6 +58,47 @@ export default function AdminSubsidy() {
       }
     })();
   }, []);
+
+  async function patchApplication(id: number, payload: { status?: string; note?: string | null }) {
+    setSavingId(id);
+    try {
+      const res = await fetch(`/api/admin/subsidy-applications/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.message || (res.status === 401 ? "登入已過期，請重新登入" : "更新失敗"));
+        return;
+      }
+      const updated = await res.json();
+      setRows((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? { ...r, status: updated.status, note: updated.note, updatedAt: updated.updatedAt }
+            : r,
+        ),
+      );
+    } catch (err) {
+      console.error(err);
+      alert("更新失敗，請稍後再試");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  function handleStatusChange(row: SubsidyApplication, status: string) {
+    if (status === row.status) return;
+    patchApplication(row.id, { status });
+  }
+
+  function handleNoteSave(row: SubsidyApplication) {
+    const draft = noteDrafts[row.id] ?? row.note ?? "";
+    if (draft === (row.note ?? "")) return;
+    patchApplication(row.id, { note: draft });
+  }
 
   if (user?.role !== "admin" && user?.role !== "sub_admin") {
     return <div className="text-center py-20 text-muted-foreground">沒有權限</div>;
@@ -119,6 +165,7 @@ export default function AdminSubsidy() {
                 <th className="text-left px-4 py-3 font-semibold">smebiz 密碼</th>
                 <th className="text-left px-4 py-3 font-semibold">學員</th>
                 <th className="text-center px-4 py-3 font-semibold">狀態</th>
+                <th className="text-left px-4 py-3 font-semibold">備註</th>
                 <th className="text-left px-4 py-3 font-semibold">送出時間</th>
               </tr>
             </thead>
@@ -157,16 +204,48 @@ export default function AdminSubsidy() {
                     <div className="text-xs text-muted-foreground">{r.userEmail}</div>
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <span
-                      className={`inline-block px-2.5 py-1 rounded-lg text-xs font-medium ${
-                        statusColors[r.status] || "bg-gray-100 text-gray-600"
-                      }`}
-                    >
-                      {statusLabels[r.status] || r.status}
-                    </span>
+                    <div className="flex items-center justify-center gap-2">
+                      <select
+                        value={r.status}
+                        disabled={savingId === r.id}
+                        onChange={(e) => handleStatusChange(r, e.target.value)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium border-0 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer disabled:opacity-50 ${
+                          statusColors[r.status] || "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {statusOrder.map((s) => (
+                          <option key={s} value={s}>
+                            {statusLabels[s]}
+                          </option>
+                        ))}
+                      </select>
+                      {savingId === r.id && (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
+                      )}
+                    </div>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">
-                    {new Date(r.createdAt).toLocaleString("zh-TW")}
+                  <td className="px-4 py-3">
+                    <div className="flex items-start gap-2">
+                      <textarea
+                        value={noteDrafts[r.id] ?? r.note ?? ""}
+                        disabled={savingId === r.id}
+                        onChange={(e) =>
+                          setNoteDrafts((s) => ({ ...s, [r.id]: e.target.value }))
+                        }
+                        onBlur={() => handleNoteSave(r)}
+                        rows={1}
+                        placeholder="新增備註..."
+                        className="w-44 min-h-[2.25rem] resize-y rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+                      />
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground text-xs whitespace-nowrap">
+                    <div>{new Date(r.createdAt).toLocaleString("zh-TW")}</div>
+                    {r.updatedAt && r.updatedAt !== r.createdAt && (
+                      <div className="text-[10px] text-muted-foreground/70 mt-0.5">
+                        更新：{new Date(r.updatedAt).toLocaleString("zh-TW")}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
