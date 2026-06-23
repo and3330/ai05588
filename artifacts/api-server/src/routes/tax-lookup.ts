@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { usersTable } from "@workspace/db/schema";
+import { usersTable, subsidyApplicationsTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
+import { encryptSecret } from "../lib/secret-crypto";
 
 const router: IRouter = Router();
 
@@ -196,6 +197,63 @@ router.get("/tax-lookup", async (req, res) => {
   } catch (err) {
     console.error("tax-lookup error:", err);
     res.status(500).json({ message: "伺服器錯誤，請稍後再試" });
+  }
+});
+
+// 補助申辦提交：學員研判符合資格後，於三步驟流程的步驟二送出統編＋smebiz 註冊
+// 密碼。限已登入且國別為台灣；驗證統編檢查碼；密碼加密後落地。
+router.post("/subsidy/apply", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  try {
+    const country = await getUserCountry(userId);
+    if (country !== "台灣") {
+      res.status(403).json({ message: "此功能僅開放台灣地區使用" });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const taxId = String(body.taxId ?? "").trim();
+    const smebizPassword = String(body.smebizPassword ?? "");
+    const companyNameRaw = String(body.companyName ?? "").trim();
+    const categoryRaw = String(body.category ?? "").trim();
+
+    if (!/^\d{8}$/.test(taxId) || !isValidTaxId(taxId)) {
+      res.status(400).json({ message: "統一編號格式錯誤" });
+      return;
+    }
+    if (smebizPassword.trim().length === 0) {
+      res.status(400).json({ message: "請輸入 smebiz 註冊密碼" });
+      return;
+    }
+    if (smebizPassword.length > 256) {
+      res.status(400).json({ message: "smebiz 註冊密碼長度過長" });
+      return;
+    }
+
+    const allowedCategories = categoryRaw
+      .split(/[、,]/)
+      .map((c) => c.trim())
+      .filter((c) => c === "服務業" || c === "製造業");
+    const category = Array.from(new Set(allowedCategories)).join("、");
+
+    await db.insert(subsidyApplicationsTable).values({
+      userId,
+      taxId,
+      companyName: companyNameRaw.length > 0 ? companyNameRaw : null,
+      category,
+      smebizPasswordEnc: encryptSecret(smebizPassword),
+      status: "submitted",
+    });
+
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("subsidy apply error:", err);
+    res.status(500).json({ message: "送出失敗，請稍後再試" });
   }
 });
 

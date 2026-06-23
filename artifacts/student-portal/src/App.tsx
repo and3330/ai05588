@@ -27,6 +27,7 @@ import AdminProgress from "./pages/admin/admin-progress";
 import AdminFinance from "./pages/admin/admin-finance";
 import AdminInvoices from "./pages/admin/admin-invoices";
 import AdminConsultations from "./pages/admin/admin-consultations";
+import AdminSubsidy from "./pages/admin/admin-subsidy";
 import ConsultationPage from "./pages/consultation";
 import SoftwareRecommendations from "./pages/software-recommendations";
 import Announcements from "./pages/announcements";
@@ -248,6 +249,9 @@ function Router() {
       </Route>
       <Route path="/admin/consultations">
         <ProtectedRoute component={AdminConsultations} />
+      </Route>
+      <Route path="/admin/subsidy">
+        <ProtectedRoute component={AdminSubsidy} />
       </Route>
       <Route path="/admin/announcements">
         <ProtectedRoute component={AdminAnnouncements} />

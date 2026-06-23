@@ -264,6 +264,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             { href: "/admin/invoices", label: "發票管理", icon: Receipt },
             { href: "/admin/agreements", label: "合約記錄", icon: FileCheck },
             { href: "/admin/consultations", label: "諮詢管理", icon: CalendarCheck },
+            { href: "/admin/subsidy", label: "補助申辦管理", icon: Building2 },
             { href: "/admin/finance", label: "損益管理", icon: PieChart },
             { href: "/admin/referral-withdrawals", label: "推薦分潤提領", icon: Gift },
             { href: "/admin/referral-commissions", label: "推薦分潤明細", icon: Gift },

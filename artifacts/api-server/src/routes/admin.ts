@@ -1,6 +1,7 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, subsidyApplicationsTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
+import { decryptSecret } from "../lib/secret-crypto";
 import { grantCoursesToUser, revokeCoursesFromUser, parseGrantSource } from "../lib/courseAccess";
 import type { CourseGrantSource } from "@workspace/db/schema";
 import { recordUserEvent } from "../lib/userEvents";
@@ -4421,6 +4422,40 @@ router.get("/admin/consultations", requireAdmin, async (_req, res) => {
     res.json(bookings);
   } catch (err) {
     console.error("Admin get consultations error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+// 補助申辦列表：供小幫手後續跟進與核銷。smebiz 密碼在此即時解密回傳，僅後台
+// 管理員（admin / sub_admin）可見，明文不落地。
+router.get("/admin/subsidy-applications", requireAdminOrSubAdmin, async (_req, res) => {
+  try {
+    const rows = await db
+      .select({
+        id: subsidyApplicationsTable.id,
+        userId: subsidyApplicationsTable.userId,
+        taxId: subsidyApplicationsTable.taxId,
+        companyName: subsidyApplicationsTable.companyName,
+        category: subsidyApplicationsTable.category,
+        smebizPasswordEnc: subsidyApplicationsTable.smebizPasswordEnc,
+        status: subsidyApplicationsTable.status,
+        note: subsidyApplicationsTable.note,
+        createdAt: subsidyApplicationsTable.createdAt,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+      })
+      .from(subsidyApplicationsTable)
+      .leftJoin(usersTable, eq(subsidyApplicationsTable.userId, usersTable.id))
+      .orderBy(desc(subsidyApplicationsTable.createdAt));
+
+    const result = rows.map(({ smebizPasswordEnc, ...rest }) => {
+      const smebizPassword = decryptSecret(smebizPasswordEnc);
+      return { ...rest, smebizPassword, smebizPasswordDecryptable: smebizPassword.length > 0 };
+    });
+
+    res.json(result);
+  } catch (err) {
+    console.error("Admin get subsidy applications error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
