@@ -51,6 +51,14 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     return;
   }
 
+  // Card payments can be confirmed later via webhook, so the order MUST be
+  // durably linked to a pending purchase row before we hand back a checkout
+  // URL. Without it a paid order cannot be matched back and fulfilled.
+  if (!preOrderId) {
+    res.status(400).json({ message: "訂單尚未建立，請重新整理頁面後再試" });
+    return;
+  }
+
   const isSeminarPlan = plan === "seminar";
   const isCfPlan = !!plan && plan.startsWith("ai-video-");
   let cfRow: { code: string; title: string; price: number } | null = null;
@@ -102,6 +110,7 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
         customerEmail: email,
         customerPhone: phone.trim(),
         plan: isCfPlan ? cfRow!.code : isSeminarPlan ? "seminar" : "direct",
+        productName: isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME,
         passwordHash,
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
         ...(appliedPartner ? { partnerCode: appliedPartner.code, partnerDiscount: String(appliedPartner.discountAmount) } : {}),
@@ -115,29 +124,39 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
       try { await incrementPartnerCodeUsage(appliedPartner.code); } catch {}
     }
 
-    if (preOrderId) {
-      const [existingUser] = await db
-        .select({ id: usersTable.id })
-        .from(usersTable)
-        .where(eq(usersTable.email, email))
-        .limit(1);
-
-      if (existingUser) {
-        await db
-          .update(purchasesTable)
-          .set({
-            airwallexPaymentIntentId: paymentIntent.id,
-            paymentGateway: "airwallex",
-            updatedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(purchasesTable.id, preOrderId),
-              eq(purchasesTable.userId, existingUser.id),
-              eq(purchasesTable.status, "pending"),
-            ),
-          );
-      }
+    // Durably tag the pending pre-order row with this payment intent BEFORE
+    // returning the checkout URL. Match the user case-insensitively (emails are
+    // stored verbatim) and require exactly one pending row, else fail fast so we
+    // never hand back a payable order that can't be reconciled on success.
+    const [preOrderUser] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(sql`lower(${usersTable.email}) = lower(${email})`)
+      .limit(1);
+    if (!preOrderUser) {
+      console.error(`Airwallex landing checkout: no user for pre-order ${preOrderId} (${email})`);
+      res.status(400).json({ message: "找不到對應的訂單，請重新整理頁面後再試" });
+      return;
+    }
+    const tagged = await db
+      .update(purchasesTable)
+      .set({
+        airwallexPaymentIntentId: paymentIntent.id,
+        paymentGateway: "airwallex",
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(purchasesTable.id, preOrderId),
+          eq(purchasesTable.userId, preOrderUser.id),
+          eq(purchasesTable.status, "pending"),
+        ),
+      )
+      .returning({ id: purchasesTable.id });
+    if (tagged.length !== 1) {
+      console.error(`Airwallex landing checkout: failed to tag pending pre-order ${preOrderId} for user ${preOrderUser.id} (matched ${tagged.length})`);
+      res.status(400).json({ message: "訂單狀態異常，請重新整理頁面或聯繫客服" });
+      return;
     }
 
     pendingPasswordHashes.set(`airwallex_${paymentIntent.id}`, passwordHash);
