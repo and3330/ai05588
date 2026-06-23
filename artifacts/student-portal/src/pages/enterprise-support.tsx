@@ -12,6 +12,8 @@ import {
   KeyRound,
   Send,
   PartyPopper,
+  Store,
+  FileText,
 } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -347,19 +349,29 @@ export default function EnterpriseSupport() {
                   </h4>
                 </div>
                 <div className="pl-9">
-                  <p className="text-sm text-muted-foreground mb-2">
-                    前往 smebiz 計畫網站，註冊帳號（會請您設定一組登入密碼）並依指示填寫計畫資料。完成 smebiz 註冊後，請於下方填入您的統一編號與
+                  <p className="text-sm text-muted-foreground mb-3">
+                    前往 smebiz 計畫網站後，請點擊頁面上大大的「商家輔助申請」按鈕，註冊帳號（會請您設定一組登入密碼）並依指示填寫計畫資料。完成 smebiz 註冊後，請於下方填入您的統一編號與
                     smebiz 註冊密碼送出，方便小幫手協助後續申辦與核銷。
                   </p>
                   <a
                     href={SMEBIZ_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card hover:bg-muted/60 transition-colors text-sm font-medium text-foreground mb-4"
+                    className="inline-flex items-center justify-center gap-2 w-full px-6 py-4 rounded-xl bg-primary text-primary-foreground text-base font-bold shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity mb-2"
                   >
-                    前往 smebiz 計畫網站
-                    <ExternalLink className="w-4 h-4 text-primary shrink-0" />
+                    <Store className="w-5 h-5 shrink-0" />
+                    商家輔助申請
+                    <ExternalLink className="w-4 h-4 shrink-0" />
                   </a>
+                  <p className="text-xs text-muted-foreground mb-3">
+                    進入網站後，請務必點擊「商家輔助申請」開始登錄。
+                  </p>
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/10 text-sm text-amber-700 dark:text-amber-500 mb-4">
+                    <FileText className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>
+                      依申請流程，需準備並提供<strong>負責人身份證</strong>與<strong>公司大小章</strong>，請事先備妥以加速申辦。
+                    </span>
+                  </div>
 
                   {submitted ? (
                     <div className="flex items-start gap-2 p-4 rounded-xl bg-green-500/10 text-sm text-green-700 dark:text-green-500">
