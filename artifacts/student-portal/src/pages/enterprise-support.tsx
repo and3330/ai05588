@@ -17,10 +17,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 
-const WEB66_SERVICE_URL =
-  "https://www.web66.com.tw/web/MT?command=aetomember&aid=1493&p2627type=1&wmid=131385";
-const WEB66_MANUFACTURE_URL =
-  "https://www.web66.com.tw/web/MT?command=aetomember&aid=1493&p2627type=2&wmid=122100";
+const WEB66_CHECK_URL = "https://www.web66.com.tw/web/QA?command=checkP30Taxno";
 const SMEBIZ_URL = "https://www.smebiz.org.tw/project-tenacity.php";
 const LINE_HELPER_URL = "https://line.me/ti/p/h54X8CtRdz";
 
@@ -122,15 +119,9 @@ export default function EnterpriseSupport() {
     }
   };
 
-  const categories = result?.eligibility?.categories ?? [];
   const web66Links = [
-    categories.includes("服務業")
-      ? { key: "service", label: "服務業", url: WEB66_SERVICE_URL }
-      : null,
-    categories.includes("製造業")
-      ? { key: "manufacture", label: "製造業", url: WEB66_MANUFACTURE_URL }
-      : null,
-  ].filter((x): x is { key: string; label: string; url: string } => x !== null);
+    { key: "web66", label: "開啟 web66 商家登錄查詢頁", url: WEB66_CHECK_URL },
+  ];
 
   const handleSubmitApplication = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,7 +145,7 @@ export default function EnterpriseSupport() {
         body: JSON.stringify({
           taxId: id,
           companyName: result.companyName,
-          category: categories.join("、"),
+          category: (result.eligibility?.categories ?? []).join("、"),
           smebizPassword,
         }),
       });
@@ -318,7 +309,7 @@ export default function EnterpriseSupport() {
                   <h4 className="font-semibold text-foreground">前往 web66 完成商家登錄</h4>
                 </div>
                 <p className="text-sm text-muted-foreground mb-3 pl-9">
-                  依您登記的行業別點選對應的 web66 申辦連結（以服務業為主），依網頁指示完成登錄。
+                  點擊下方按鈕前往 web66 商家登錄查詢頁，依網頁指示完成商家登錄。
                 </p>
                 <div className="flex flex-col gap-2 pl-9">
                   {web66Links.map((link) => (
@@ -330,7 +321,7 @@ export default function EnterpriseSupport() {
                       className="inline-flex items-center justify-between gap-2 px-4 py-3 rounded-xl border border-border bg-card hover:bg-muted/60 transition-colors"
                     >
                       <span className="text-sm font-medium text-foreground">
-                        {link.label} web66 申辦連結
+                        {link.label}
                       </span>
                       <ExternalLink className="w-4 h-4 text-primary shrink-0" />
                     </a>
