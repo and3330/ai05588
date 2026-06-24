@@ -422,7 +422,7 @@ export default function Home() {
 
               {/* Right column: sticky sidebar — price + buy button always pinned at top right */}
               <aside className="hidden lg:block lg:h-full">
-                <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto pb-28">
+                <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto pb-6">
                   <CourseSidebar selectedCode={selectedCode} onSelect={setSelectedCode} />
                 </div>
               </aside>

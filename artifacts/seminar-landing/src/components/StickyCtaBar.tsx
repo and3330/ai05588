@@ -85,7 +85,7 @@ export function StickyCtaBar() {
   }, []);
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 shadow-[0_-4px_24px_rgba(0,0,0,0.1)]">
+    <div className="fixed inset-x-0 bottom-0 z-50 lg:hidden border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 shadow-[0_-4px_24px_rgba(0,0,0,0.1)]">
       <div className="container mx-auto px-3 py-3 sm:px-4">
         <div className="mx-auto max-w-3xl mb-2">
           <CountdownTimerCompact remaining={remaining} />
