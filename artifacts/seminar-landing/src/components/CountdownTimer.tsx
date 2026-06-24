@@ -2,8 +2,18 @@ import { useState, useEffect, useRef } from "react";
 import { Clock } from "lucide-react";
 
 const TIMER_STORAGE_KEY = "checkout_timer_start";
-// 1 天又 15 小時的限時優惠倒數（第一次進到結帳頁就開始）。
+// 第一輪限時優惠倒數：1 天又 15 小時（第一次進站就開始）。第一輪結束後不顯示
+// 「已結束」，改為每 3 小時無限循環倒數，優惠價永遠維持不調漲。
 export const TIMER_DURATION_MS = (24 + 15) * 60 * 60 * 1000;
+export const CYCLE_DURATION_MS = 3 * 60 * 60 * 1000;
+
+// 永遠回傳 > 0 的剩餘毫秒：第一輪走 39 小時，之後每 3 小時自動循環重來。
+function cyclicRemaining(start: number): number {
+  const elapsed = Date.now() - start;
+  if (elapsed < TIMER_DURATION_MS) return TIMER_DURATION_MS - elapsed;
+  const into = (elapsed - TIMER_DURATION_MS) % CYCLE_DURATION_MS;
+  return CYCLE_DURATION_MS - into;
+}
 
 // Drives the countdown from the server-authoritative seminar timer (signed
 // cookie) so the displayed time matches the server-decided price. localStorage
@@ -17,13 +27,7 @@ export function useCountdownTimer() {
 
     function startTicking(start: number) {
       function tick() {
-        const left = TIMER_DURATION_MS - (Date.now() - start);
-        if (left <= 0) {
-          setRemaining(0);
-          if (intervalRef.current) clearInterval(intervalRef.current);
-        } else {
-          setRemaining(left);
-        }
+        setRemaining(cyclicRemaining(start));
       }
       tick();
       intervalRef.current = setInterval(tick, 1000);
@@ -70,16 +74,8 @@ export function useCountdownTimer() {
 export function CountdownTimer({ remaining }: { remaining: number | null }) {
   if (remaining === null) return null;
 
-  if (remaining <= 0) {
-    return (
-      <div className="mb-4 rounded-xl bg-red-500/10 border border-red-500/30 p-4 text-center">
-        <div className="flex items-center justify-center gap-2">
-          <Clock className="w-4 h-4 text-red-500" />
-          <span className="text-sm font-bold text-red-500">限時優惠已結束，優惠價格已調漲</span>
-        </div>
-      </div>
-    );
-  }
+  // 倒數採永久循環（結束即重新倒數），不再出現「已結束」狀態。
+  if (remaining <= 0) return null;
 
   const totalSeconds = Math.floor(remaining / 1000);
   const days = Math.floor(totalSeconds / 86400);
@@ -93,7 +89,7 @@ export function CountdownTimer({ remaining }: { remaining: number | null }) {
     <div className="mb-4 rounded-xl bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 p-4">
       <div className="flex items-center justify-center gap-2 mb-2">
         <Clock className="w-4 h-4 text-primary" />
-        <span className="text-sm font-bold text-primary">限時優惠倒數中，結束後恢復原價</span>
+        <span className="text-sm font-bold text-primary">限時優惠倒數中，把握優惠價</span>
       </div>
       <div className="flex items-center justify-center gap-1">
         {[
@@ -119,14 +115,8 @@ export function CountdownTimer({ remaining }: { remaining: number | null }) {
 export function CountdownTimerCompact({ remaining }: { remaining: number | null }) {
   if (remaining === null) return null;
 
-  if (remaining <= 0) {
-    return (
-      <div className="rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2 flex items-center justify-center gap-1.5">
-        <Clock className="w-3.5 h-3.5 text-red-500 shrink-0" />
-        <span className="text-xs font-bold text-red-500">限時優惠已結束，已恢復原價</span>
-      </div>
-    );
-  }
+  // 倒數採永久循環（結束即重新倒數），不再出現「已結束」狀態。
+  if (remaining <= 0) return null;
 
   const totalSeconds = Math.floor(remaining / 1000);
   const days = Math.floor(totalSeconds / 86400);

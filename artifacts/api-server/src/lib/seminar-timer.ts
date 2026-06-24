@@ -51,14 +51,11 @@ export function getSeminarStart(req: Request): number | null {
   return verify(readCookie(req));
 }
 
-// Whether the seminar urgency window has elapsed for this visitor, decided
-// purely from the signed server cookie. A missing/forged cookie counts as NOT
-// expired, so a tampering client can never push the price below the 6888 base —
-// at worst it looks like a brand-new visitor (who legitimately pays 6888).
-export function isSeminarExpired(req: Request): boolean {
-  const start = getSeminarStart(req);
-  if (start === null) return false;
-  return Date.now() - start >= SEMINAR_TIMER_DURATION_MS;
+// 優惠改為永久循環倒數（前台第一輪 39 小時後改每 3 小時重新倒數），不再有真正
+// 的到期，因此價格永遠維持優惠價 6888，永不調漲到 6988。簽章 cookie 仍保留，
+// 僅供前台計算倒數起點之用。
+export function isSeminarExpired(_req: Request): boolean {
+  return false;
 }
 
 export function seminarBasePrice(req: Request): number {
@@ -84,7 +81,7 @@ export function ensureSeminarTimer(req: Request, res: Response) {
     startMs: start,
     durationMs: SEMINAR_TIMER_DURATION_MS,
     remainingMs,
-    expired: remainingMs <= 0,
-    basePrice: remainingMs <= 0 ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE,
+    expired: false,
+    basePrice: SEMINAR_BASE_PRICE,
   };
 }

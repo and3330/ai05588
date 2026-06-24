@@ -10,6 +10,15 @@ A checkout countdown that raises the price after it expires (e.g. seminar 6888 �
 payment body and trusting it lets a tampering client pick the price — this was caught
 and **rejected** in code review (validation reviews the whole git diff).
 
+**Current seminar state: perpetual loop, no real expiry.** The seminar countdown was
+changed to never end — first window ~39h, then a 3h countdown that loops forever
+(client `cyclicRemaining` always returns > 0). To keep client/server price in sync the
+offer no longer expires: `isSeminarExpired` always returns false, so all 5 gateways +
+`/api/seminar/timer` always charge/return the 6888 base (6988 path is now dormant).
+The signed-cookie machinery below is retained only to give the client a stable
+`startMs`. If you ever re-enable a real raise, restore expiry in `isSeminarExpired`
+AND drop the cyclic loop, or they desync (client shows discount, server charges more).
+
 **Pattern used (`api-server/src/lib/seminar-timer.ts`):**
 - Per-visitor start time stored in an HMAC-signed (`SESSION_SECRET`) httpOnly + Secure
   + SameSite=None cookie (SameSite=None+Secure is required so it survives the Replit
