@@ -17,7 +17,10 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 
-const WEB66_CHECK_URL = "https://www.web66.com.tw/web/QA?command=checkP30Taxno";
+const WEB66_SERVICE_URL =
+  "https://www.web66.com.tw/web/MT?command=aetomember&aid=1493&p2627type=1&wmid=131385";
+const WEB66_MANUFACTURE_URL =
+  "https://www.web66.com.tw/web/MT?command=aetomember&aid=1493&p2627type=2&wmid=122100";
 const SMEBIZ_URL = "https://www.smebiz.org.tw/project-tenacity.php";
 const LINE_HELPER_URL = "https://line.me/ti/p/h54X8CtRdz";
 
@@ -120,7 +123,8 @@ export default function EnterpriseSupport() {
   };
 
   const web66Links = [
-    { key: "web66", label: "開啟 web66 商家登錄查詢頁", url: WEB66_CHECK_URL },
+    { key: "service", label: "服務業 商家登錄", url: WEB66_SERVICE_URL },
+    { key: "manufacture", label: "製造業 商家登錄", url: WEB66_MANUFACTURE_URL },
   ];
 
   const handleSubmitApplication = async (e: React.FormEvent) => {
