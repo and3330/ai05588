@@ -262,9 +262,13 @@ export default function Home() {
       <Navbar />
       <main ref={mainRef}>
         {/* ===== Hero + Sidebar (ai-video template) ===== */}
-        <div className="relative overflow-hidden">
-          <div className="absolute inset-x-0 top-0 h-[900px] bg-gradient-to-b from-primary/5 via-background to-background pointer-events-none" />
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
+        {/* 裝飾光暈的 overflow-hidden 只能包在這層獨立背景容器，不可放在右側
+            sticky 方案欄的祖先元素上，否則 sticky 會失效（無法浮動跟隨）。 */}
+        <div className="relative">
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute inset-x-0 top-0 h-[900px] bg-gradient-to-b from-primary/5 via-background to-background" />
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-primary/10 rounded-full blur-[150px]" />
+          </div>
           <div className="container mx-auto px-3 sm:px-6 lg:px-8 max-w-[1400px] relative">
             <div className="grid lg:grid-cols-[1fr_380px] gap-6 lg:gap-10 lg:items-stretch pt-20 sm:pt-24 lg:pt-28 pb-14">
               {/* Left column: hero + highlights */}
