@@ -125,7 +125,6 @@ export default function EnterpriseSupport() {
 
   const handleSubmitApplication = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!result) return;
     setSubmitError("");
     const id = appTaxId.trim();
     if (!/^\d{8}$/.test(id)) {
@@ -144,8 +143,8 @@ export default function EnterpriseSupport() {
         credentials: "include",
         body: JSON.stringify({
           taxId: id,
-          companyName: result.companyName,
-          category: (result.eligibility?.categories ?? []).join("、"),
+          companyName: result?.companyName ?? null,
+          category: (result?.eligibility?.categories ?? []).join("、"),
           smebizPassword,
         }),
       });
@@ -189,8 +188,8 @@ export default function EnterpriseSupport() {
         <h1 className="text-2xl font-bold text-foreground">台灣企業轉型輔助</h1>
       </div>
       <p className="text-muted-foreground mb-8">
-        輸入公司統一編號，查詢經濟部商工登記公示資料，並依登記營業項目自動研判是否符合 AI
-        產業競爭力輔導（服務業／製造業）申辦資格，作為企業轉型輔導的第一步。
+        可輸入公司統一編號，查詢經濟部商工登記公示資料並由 AI 研判是否符合 AI
+        產業競爭力輔導（服務業／製造業）申辦資格（選填）；或直接依下方三步驟完成申辦。
       </p>
 
       <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3 mb-6">
@@ -220,18 +219,19 @@ export default function EnterpriseSupport() {
         </div>
       )}
 
-      {result && (
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           className="rounded-2xl border border-border bg-card overflow-hidden"
         >
-          <div className="px-5 py-4 border-b border-border bg-muted/40">
-            <p className="text-xs text-muted-foreground">統一編號</p>
-            <p className="text-lg font-bold text-foreground tracking-wide">{result.taxId}</p>
-          </div>
+          {result && (
+            <div className="px-5 py-4 border-b border-border bg-muted/40">
+              <p className="text-xs text-muted-foreground">統一編號</p>
+              <p className="text-lg font-bold text-foreground tracking-wide">{result.taxId}</p>
+            </div>
+          )}
 
-          {result.eligibility && (
+          {result?.eligibility && (
             <div className="px-5 py-4 border-b border-border">
               {!result.eligibility.determinable ? (
                 <div className="flex items-start gap-2 text-sm text-muted-foreground">
@@ -279,6 +279,7 @@ export default function EnterpriseSupport() {
             </div>
           )}
 
+          {result && (
           <dl className="divide-y divide-border">
             {FIELD_LABELS.map(({ key, label }) => {
               const value = result[key] as string | null;
@@ -291,8 +292,8 @@ export default function EnterpriseSupport() {
               );
             })}
           </dl>
-          {result.eligibility?.eligible && (
-            <div className="border-t border-border bg-muted/20">
+          )}
+          <div className="border-t border-border bg-muted/20">
               <div className="px-5 pt-5 pb-1">
                 <h3 className="text-base font-bold text-foreground">補助申辦三步驟</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -381,6 +382,7 @@ export default function EnterpriseSupport() {
                           maxLength={8}
                           value={appTaxId}
                           onChange={(e) => setAppTaxId(e.target.value.replace(/\D/g, ""))}
+                          placeholder="請輸入 8 位數統一編號"
                           className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                         />
                       </div>
@@ -465,11 +467,11 @@ export default function EnterpriseSupport() {
                   </p>
                 )}
                 <p className="pl-9 text-xs text-muted-foreground mt-3">
-                  申辦資格由系統依登記營業項目自動研判，僅供參考，實際資格以官方審核為準。
+                  本頁資訊僅供參考，實際申辦資格以官方審核為準。
                 </p>
               </div>
             </div>
-          )}
+          {result && (
           <div className="px-5 py-3 border-t border-border flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs text-muted-foreground">資料來源：{result.source}</span>
             <a
@@ -482,8 +484,8 @@ export default function EnterpriseSupport() {
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
+          )}
         </motion.div>
-      )}
     </div>
   );
 }
