@@ -99,62 +99,51 @@ const blocks = [
     key: "pain" as const,
     label: "最大痛點",
     icon: AlertTriangle,
-    accent: "text-rose-400",
-    box: "border-rose-500/20 bg-rose-500/[0.04]",
+    accent: "text-red-500",
+    box: "border-red-500/20 bg-red-500/5",
   },
   {
     key: "solution" as const,
     label: "這套課程幫你做什麼",
     icon: Wrench,
-    accent: "text-sky-400",
-    box: "border-sky-500/20 bg-sky-500/[0.04]",
+    accent: "text-primary",
+    box: "border-primary/20 bg-primary/5",
   },
   {
     key: "money" as const,
     label: "最快賺錢方式",
     icon: TrendingUp,
-    accent: "text-emerald-400",
-    box: "border-emerald-500/20 bg-emerald-500/[0.04]",
+    accent: "text-emerald-600",
+    box: "border-emerald-500/20 bg-emerald-500/5",
   },
 ];
 
 export function CareerPainPointsSection() {
   return (
-    <section className="py-24 relative overflow-hidden border-y border-sky-500/15 bg-slate-950 text-slate-100">
-      {/* tech grid + glows */}
-      <div
-        className="absolute inset-0 opacity-[0.18] pointer-events-none"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, rgba(56,189,248,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(16,185,129,0.10) 1px, transparent 1px)",
-          backgroundSize: "44px 44px",
-        }}
-      />
-      <div className="absolute top-0 right-0 w-[520px] h-[520px] bg-sky-500/15 rounded-full blur-[150px] pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[460px] h-[460px] bg-emerald-500/15 rounded-full blur-[140px] pointer-events-none" />
+    <section className="py-24 bg-background relative overflow-hidden">
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/8 rounded-full blur-[150px] pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-[460px] h-[460px] bg-accent/8 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
-          className="text-center mb-12 sm:mb-14"
+          className="text-center mb-16"
         >
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-sky-500/15 to-emerald-500/15 border border-sky-400/30 text-sky-300 text-[11px] sm:text-xs font-bold mb-4">
-            <Bot className="w-3.5 h-3.5" />
-            各行各業適用
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary mb-6">
+            <Bot className="w-4 h-4" />
+            <span className="text-sm font-bold tracking-wide">各行各業適用</span>
           </div>
-          <h2 className="text-3xl md:text-5xl font-black mb-4 leading-tight">
+          <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 leading-tight">
             各行各業都能用
             <br className="sm:hidden" />
-            <span className="bg-gradient-to-r from-sky-400 via-cyan-300 to-emerald-400 bg-clip-text text-transparent">
-              {" "}這套 AI 系統創業！
-            </span>
+            <span className="text-primary"> 這套 AI 系統創業！</span>
           </h2>
-          <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
             一套系統，幫你建立自動化賺錢機器，從此收入不再靠時間換錢！
           </p>
-          <div className="w-24 h-1.5 bg-gradient-to-r from-sky-400 to-emerald-400 mx-auto rounded-full mt-7" />
+          <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
 
         <motion.div
@@ -174,20 +163,20 @@ export function CareerPainPointsSection() {
               <AccordionItem
                 key={c.career}
                 value={`career-${i}`}
-                className="border-b-0 rounded-2xl border border-sky-500/15 bg-white/[0.03] backdrop-blur-sm overflow-hidden transition-colors hover:border-sky-400/40 data-[state=open]:border-sky-400/50 data-[state=open]:bg-white/[0.05]"
+                className="border-b-0 rounded-2xl border border-border bg-card shadow-lg shadow-primary/5 overflow-hidden transition-colors hover:border-primary/40 data-[state=open]:border-primary/50"
               >
                 <AccordionTrigger className="px-4 sm:px-5 py-4 hover:no-underline group">
                   <span className="flex items-center gap-3 min-w-0">
-                    <span className="shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                    <span className="shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/20">
                       <c.icon className="w-5 h-5 text-white" />
                     </span>
-                    <span className="text-base sm:text-lg font-bold text-slate-100 group-hover:text-sky-300 transition-colors">
+                    <span className="text-base sm:text-lg font-bold text-foreground group-hover:text-primary transition-colors">
                       {c.career}
                     </span>
                   </span>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 sm:px-5 pb-5 pt-0">
-                  <div className="space-y-2.5 border-t border-white/10 pt-4">
+                  <div className="space-y-2.5 border-t border-border pt-4">
                     {blocks.map((b) => (
                       <div
                         key={b.key}
@@ -199,7 +188,7 @@ export function CareerPainPointsSection() {
                             {b.label}
                           </span>
                         </div>
-                        <p className="text-sm sm:text-[15px] text-slate-200 leading-relaxed pl-[1.4rem]">
+                        <p className="text-sm sm:text-[15px] text-muted-foreground leading-relaxed pl-[1.4rem]">
                           {c[b.key]}
                         </p>
                       </div>
@@ -220,16 +209,16 @@ export function CareerPainPointsSection() {
           className="max-w-3xl mx-auto mt-10 grid gap-3 sm:grid-cols-3"
         >
           {[
-            { icon: Lightbulb, text: "你負責發想與決定", color: "text-amber-300", ring: "border-amber-400/30" },
-            { icon: Bot, text: "AI 幫你打造網站、系統、自動化流程", color: "text-sky-300", ring: "border-sky-400/30" },
-            { icon: Banknote, text: "系統幫你 24H 自動賺錢！", color: "text-emerald-300", ring: "border-emerald-400/30" },
+            { icon: Lightbulb, text: "你負責發想與決定", color: "text-amber-500", ring: "border-amber-500/30" },
+            { icon: Bot, text: "AI 幫你打造網站、系統、自動化流程", color: "text-primary", ring: "border-primary/30" },
+            { icon: Banknote, text: "系統幫你 24H 自動賺錢！", color: "text-emerald-600", ring: "border-emerald-500/30" },
           ].map((row) => (
             <div
               key={row.text}
-              className={`rounded-2xl border ${row.ring} bg-white/[0.03] p-4 text-center`}
+              className={`rounded-2xl border ${row.ring} bg-card shadow-lg shadow-primary/5 p-4 text-center`}
             >
               <row.icon className={`w-6 h-6 mx-auto mb-2 ${row.color}`} />
-              <p className="text-sm font-bold text-slate-100 leading-snug">{row.text}</p>
+              <p className="text-sm font-bold text-foreground leading-snug">{row.text}</p>
             </div>
           ))}
         </motion.div>
