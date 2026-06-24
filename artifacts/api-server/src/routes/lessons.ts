@@ -146,11 +146,15 @@ router.get("/lessons", async (req, res) => {
         return { ...stripContent(lesson), completed, submitted, unlocked: false, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
       }
 
+      // Unlock must be computed within the same course series, otherwise a
+      // lesson's "previous lesson" could resolve to a different course that
+      // happens to share a lessonNumber.
+      const courseSiblings = lessons.filter((l) => l.courseId === lesson.courseId);
       // Public-preview lessons are always unlocked regardless of enrollment,
       // release date, or prior-lesson completion.
       const userUnlocked = lesson.isPublic
         ? true
-        : !tierLocked && isLessonUnlocked(lesson, lessons, completedSet, submittedSet);
+        : !tierLocked && isLessonUnlocked(lesson, courseSiblings, completedSet, submittedSet);
       return { ...stripContent(lesson), completed, submitted, unlocked: userUnlocked, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
     });
 
@@ -203,14 +207,19 @@ router.get("/lessons/:slug", async (req, res) => {
           .orderBy(asc(lessonsTable.lessonNumber))
       : [target];
 
+    // Course meta (for the response so the client knows which series this
+    // lesson belongs to — used for course-scoped "next lesson" navigation).
+    const [course] = target.courseId
+      ? await db
+          .select({ slug: coursesTable.slug, title: coursesTable.title })
+          .from(coursesTable)
+          .where(eq(coursesTable.id, target.courseId))
+          .limit(1)
+      : [undefined];
+
     // Course enrollment gate. Public-preview lessons bypass this so any
     // logged-in user can watch the free試看 lesson.
     if (target.courseId && !target.isPublic) {
-      const [course] = await db
-        .select({ slug: coursesTable.slug })
-        .from(coursesTable)
-        .where(eq(coursesTable.id, target.courseId))
-        .limit(1);
       const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
       if (course && !enrolledSlugs.has(course.slug)) {
         res.status(403).json({
@@ -288,6 +297,9 @@ router.get("/lessons/:slug", async (req, res) => {
 
     res.json({
       id: fullLesson.id,
+      courseId: fullLesson.courseId,
+      courseSlug: course?.slug ?? null,
+      courseTitle: course?.title ?? null,
       slug: fullLesson.slug,
       lessonNumber: fullLesson.lessonNumber,
       title: fullLesson.title,

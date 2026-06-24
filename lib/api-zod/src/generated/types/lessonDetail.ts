@@ -10,6 +10,9 @@ import type { LessonSlide } from "./lessonSlide";
 
 export interface LessonDetail {
   id: number;
+  courseId?: number | null;
+  courseSlug?: string | null;
+  courseTitle?: string | null;
   slug: string;
   lessonNumber: number;
   title: string;

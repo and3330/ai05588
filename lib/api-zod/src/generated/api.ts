@@ -71,6 +71,7 @@ export const GetMeResponse = zod.object({
  */
 export const GetLessonsResponseItem = zod.object({
   id: zod.number(),
+  courseId: zod.number().nullish(),
   slug: zod.string(),
   lessonNumber: zod.number(),
   title: zod.string(),
@@ -95,6 +96,9 @@ export const GetLessonBySlugParams = zod.object({
 
 export const GetLessonBySlugResponse = zod.object({
   id: zod.number(),
+  courseId: zod.number().nullish(),
+  courseSlug: zod.string().nullish(),
+  courseTitle: zod.string().nullish(),
   slug: zod.string(),
   lessonNumber: zod.number(),
   title: zod.string(),

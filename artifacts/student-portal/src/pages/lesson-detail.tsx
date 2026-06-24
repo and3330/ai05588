@@ -112,7 +112,12 @@ export default function LessonDetail() {
 
   const nextLesson = React.useMemo(() => {
     if (!lesson || !allLessons) return null;
-    const sorted = [...allLessons].sort((a, b) => a.lessonNumber - b.lessonNumber);
+    // Stay within the same course series — never cross over to another course
+    // that happens to share the next lessonNumber. Lessons without a course
+    // (legacy/orphan data) have no series to advance within.
+    if (lesson.courseId == null) return null;
+    const sameCourse = allLessons.filter((l) => l.courseId === lesson.courseId);
+    const sorted = sameCourse.sort((a, b) => a.lessonNumber - b.lessonNumber);
     const idx = sorted.findIndex((l) => l.id === lesson.id);
     return idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1] : null;
   }, [lesson, allLessons]);
@@ -178,10 +183,10 @@ export default function LessonDetail() {
   return (
     <div className="space-y-8 pb-12">
       <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
-        <Link href="/dashboard">
+        <Link href={lesson.courseSlug ? `/courses/${lesson.courseSlug}` : "/dashboard"}>
           <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
             <ArrowLeft className="w-4 h-4" />
-            返回課程總覽
+            {lesson.courseTitle ? `返回「${lesson.courseTitle}」` : "返回課程總覽"}
           </span>
         </Link>
       </motion.div>
@@ -259,6 +264,12 @@ export default function LessonDetail() {
         <div className="absolute top-0 right-0 w-72 h-72 bg-gradient-to-bl from-primary/20 to-secondary/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
         <div className="relative z-10">
           <div className="flex flex-wrap items-center gap-3 mb-4">
+            {lesson.courseTitle && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent/10 text-accent text-sm font-bold rounded-lg">
+                <BookOpen className="w-3.5 h-3.5" />
+                {lesson.courseTitle}
+              </span>
+            )}
             <span className="inline-block px-3 py-1 bg-primary/10 text-primary text-sm font-bold rounded-lg">
               第 {lesson.lessonNumber} 堂
             </span>

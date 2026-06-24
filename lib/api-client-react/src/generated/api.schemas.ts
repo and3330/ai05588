@@ -117,6 +117,7 @@ export interface AssignmentResponse {
 
 export interface LessonSummary {
   id: number;
+  courseId?: number | null;
   slug: string;
   lessonNumber: number;
   title: string;
@@ -158,6 +159,9 @@ export interface LessonSlide {
 
 export interface LessonDetail {
   id: number;
+  courseId?: number | null;
+  courseSlug?: string | null;
+  courseTitle?: string | null;
   slug: string;
   lessonNumber: number;
   title: string;

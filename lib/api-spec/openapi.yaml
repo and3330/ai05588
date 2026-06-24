@@ -1131,6 +1131,9 @@ components:
       properties:
         id:
           type: integer
+        courseId:
+          type: integer
+          nullable: true
         slug:
           type: string
         lessonNumber:
@@ -1197,6 +1200,15 @@ components:
       properties:
         id:
           type: integer
+        courseId:
+          type: integer
+          nullable: true
+        courseSlug:
+          type: string
+          nullable: true
+        courseTitle:
+          type: string
+          nullable: true
         slug:
           type: string
         lessonNumber:

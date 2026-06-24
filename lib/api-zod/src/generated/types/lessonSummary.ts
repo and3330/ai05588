@@ -8,6 +8,7 @@
 
 export interface LessonSummary {
   id: number;
+  courseId?: number | null;
   slug: string;
   lessonNumber: number;
   title: string;
