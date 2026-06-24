@@ -219,7 +219,12 @@ router.get("/tax-lookup", async (req, res) => {
           signal: controller.signal,
         });
         if (!resp.ok) throw new Error(`GCIS responded ${resp.status}`);
-        return await resp.json();
+        // GCIS signals "查無資料" with HTTP 200 + an EMPTY body (not `[]`), which
+        // would make resp.json() throw and be mis-reported as a 502 outage. Treat
+        // an empty/whitespace body as "no records" so the caller returns 查無 (404).
+        const text = (await resp.text()).trim();
+        if (text.length === 0) return [];
+        return JSON.parse(text);
       } finally {
         clearTimeout(timeout);
       }

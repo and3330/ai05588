@@ -24,6 +24,11 @@ infeasible; only the end user's own browser reaches it reliably.
 **Why:** the first-letter heuristic mis-binned many codes; the user asked for an AI judgment
 of whether the company fits 服務業/製造業. web66's official check can't be wired server-side.
 
+**GCIS empty-result quirk:** for a 統編 with no record, the GCIS OData API returns
+**HTTP 200 with an EMPTY body** (not `[]`). Calling `resp.json()` on it throws and gets
+mis-reported as a 502「政府查詢服務暫時無法使用」. Always read the body as text first and
+treat empty/whitespace as `[]` (→ 404 查無此統一編號), so 查無 isn't shown as an outage.
+
 **How to apply:**
 - `determinable` is true ONLY when AI successfully classified from real 營業項目. Empty
   matched in a successful call = genuine 不符合. **Any** path with no usable data (missing
