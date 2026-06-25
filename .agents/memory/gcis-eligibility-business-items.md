@@ -34,7 +34,12 @@ treat empty/whitespace as `[]` (→ 404 查無此統一編號), so 查無 isn't 
   matched in a successful call = genuine 不符合. **Any** path with no usable data (missing
   row, empty `Cmp_Business`, AI/parse error, ARK_API_KEY missing) must return
   determinable=false → 無法判定, never a false 不符合 (that false-negative was caught in review).
-- The eligibility `{determinable,eligible,categories,matchedItems}` shape is a contract with
-  enterprise-support.tsx (frontend `Eligibility` interface) — keep it stable.
-- The learner-facing 3-step flow (web66 商家登錄 → smebiz 計畫 → LINE 小幫手) is unchanged;
-  do NOT add a checkP30Taxno self-check step (it's a pre-check, would become a redundant 4th step).
+- The eligibility `{determinable,eligible,categories,matchedItems}` shape is the api-server
+  tax-lookup response contract. **As of the latest UX, enterprise-support.tsx NO LONGER calls
+  it** — the in-app 統編 lookup + AI 研判 + company-info result card were removed from the page.
+  The backend endpoint still exists (kept for possible reuse), but the page no longer renders
+  any of it; do not assume a frontend `Eligibility`/`CompanyResult` interface still exists there.
+- Current enterprise-support.tsx UX: a top card links users to web66 QA
+  (`www.web66.com.tw/web/QA`) to self-check 資格 in their own browser, then the always-visible
+  3-step flow (web66 商家登錄 服務業/製造業 MT links → smebiz 計畫 → LINE 小幫手). The web66 QA
+  pre-check is intentional now (supersedes the older "no checkP30Taxno self-check step" note).
