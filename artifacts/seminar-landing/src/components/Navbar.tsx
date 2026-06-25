@@ -34,6 +34,7 @@ export function Navbar() {
           </a>
 
           <nav className="hidden md:flex items-center gap-8">
+            <a href={`${basePath}/course/ai-video`} className="text-sm font-bold text-primary-foreground bg-primary px-4 py-1.5 rounded-full shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity">AI 影音實戰</a>
             <a href={homeHref("#preview")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">課程內容</a>
             <a href={homeHref("#instructor")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">講師介紹</a>
             <a href={`${basePath}/showcase`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員作品</a>
@@ -69,6 +70,7 @@ export function Navbar() {
               </button>
             </div>
             <nav className="flex flex-col gap-4">
+              <a onClick={() => setMobileOpen(false)} href={`${basePath}/course/ai-video`} className="text-base font-bold text-primary-foreground bg-primary px-4 py-2.5 rounded-xl text-center shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity">AI 影音實戰</a>
               <a onClick={() => setMobileOpen(false)} href={homeHref("#preview")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">課程內容</a>
               <a onClick={() => setMobileOpen(false)} href={homeHref("#instructor")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">講師介紹</a>
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/showcase`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員作品</a>
