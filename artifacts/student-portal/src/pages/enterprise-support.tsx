@@ -19,7 +19,7 @@ const WEB66_SERVICE_URL =
   "https://www.web66.com.tw/web/MT?command=aetomember&aid=1493&p2627type=1&wmid=131385";
 const WEB66_MANUFACTURE_URL =
   "https://www.web66.com.tw/web/MT?command=aetomember&aid=1493&p2627type=2&wmid=122100";
-const WEB66_QA_URL = "https://www.web66.com.tw/web/QA";
+const WEB66_QA_URL = "https://www.web66.com.tw/web/QA?command=checkP30Taxno";
 const SMEBIZ_URL = "https://www.smebiz.org.tw/project-tenacity.php";
 const LINE_HELPER_URL = "https://line.me/ti/p/h54X8CtRdz";
 
