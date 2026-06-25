@@ -9,6 +9,7 @@ export const purchasesTable = pgTable("purchases", {
   stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   airwallexPaymentIntentId: text("airwallex_payment_intent_id"),
+  gatewayTradeNo: text("gateway_trade_no"),
   paymentGateway: text("payment_gateway").default("stripe"),
   paymentChannel: text("payment_channel"),
   channelFeeRate: text("channel_fee_rate"),

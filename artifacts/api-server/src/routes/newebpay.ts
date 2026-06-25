@@ -376,6 +376,7 @@ router.post("/newebpay/notify", async (req, res) => {
       merchantOrderNo,
       Number(result.Amt ?? 0),
       String(result.PaymentType || ""),
+      String(result.TradeNo || ""),
     );
     res.send("1|OK");
   } catch (err) {
@@ -449,6 +450,7 @@ async function fulfillNewebpayOrder(
   merchantOrderNo: string | undefined,
   paidAmount: number,
   paymentType: string = "",
+  gatewayTradeNo: string = "",
 ) {
   if (!merchantOrderNo) {
     console.error("NewebPay fulfill: missing MerchantOrderNo");
@@ -550,6 +552,7 @@ async function fulfillNewebpayOrder(
       currency: "twd",
       paymentGateway: "newebpay",
       paymentChannel: newebpayChannel(paymentType),
+      gatewayTradeNo: gatewayTradeNo || null,
       updatedAt: new Date(),
     })
     .where(eq(purchasesTable.id, purchase.id));

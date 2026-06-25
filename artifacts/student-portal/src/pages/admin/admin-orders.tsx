@@ -7,6 +7,7 @@ import { HkInvoice } from "./hk-invoice";
 interface Order {
   id: number;
   orderNumber: string;
+  gatewayTradeNo?: string | null;
   productName: string;
   amount: number;
   amountTWD?: number;
@@ -1106,6 +1107,12 @@ function EcpayInvoiceModal({ order, onClose, onIssued }: {
         </div>
         <div className="p-5 space-y-4">
           <div className="bg-muted/50 rounded-xl p-3 text-sm space-y-1">
+            {order.gatewayTradeNo && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">金流交易序號</span>
+                <span className="font-medium text-primary font-mono text-xs">{order.gatewayTradeNo}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">訂單編號</span>
               <span className="font-medium text-foreground">{order.orderNumber}</span>
@@ -1966,7 +1973,19 @@ export default function AdminOrders() {
                       </div>
                     </td>
                     )}
-                    {col("orderNumber") && <td className="px-3 py-3 font-mono text-xs">{order.orderNumber}</td>}
+                    {col("orderNumber") && (
+                      <td className="px-3 py-3 font-mono text-xs">
+                        {order.gatewayTradeNo && (
+                          <div
+                            className="text-[10px] text-primary mb-0.5"
+                            title="金流交易序號（對帳用）"
+                          >
+                            {order.gatewayTradeNo}
+                          </div>
+                        )}
+                        {order.orderNumber}
+                      </td>
+                    )}
                     {col("student") && (
                     <td className="px-3 py-3 relative">
                       <button

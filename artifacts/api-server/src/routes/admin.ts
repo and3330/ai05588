@@ -536,6 +536,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           id: purchasesTable.id,
           stripeCheckoutSessionId: purchasesTable.stripeCheckoutSessionId,
           airwallexPaymentIntentId: purchasesTable.airwallexPaymentIntentId,
+          gatewayTradeNo: purchasesTable.gatewayTradeNo,
           productName: purchasesTable.productName,
           amount: purchasesTable.amount,
           currency: purchasesTable.currency,
@@ -670,6 +671,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       return {
         id: p.id,
         orderNumber: `PUR-${String(p.id).padStart(6, "0")}`,
+        gatewayTradeNo: p.gatewayTradeNo || null,
         productName: p.productName,
         amount: originalAmount,
         amountTWD: amountInTWD,

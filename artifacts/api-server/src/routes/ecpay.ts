@@ -666,6 +666,7 @@ async function handleEcpayInstallmentSuccess(
         paymentChannel: channelLabel,
         channelFeeRate: installment === 3 ? "2.65%" : "3.65%",
         channelFeeAmount: Math.round(amountInCents * (installment === 3 ? 0.0265 : 0.0365)),
+        gatewayTradeNo: body.TradeNo || null,
         planCode: cfPlanCode || null,
         productName,
         updatedAt: new Date(),
@@ -683,6 +684,7 @@ async function handleEcpayInstallmentSuccess(
       paymentChannel: channelLabel,
       channelFeeRate: installment === 3 ? "2.65%" : "3.65%",
       channelFeeAmount: Math.round(amountInCents * (installment === 3 ? 0.0265 : 0.0365)),
+      gatewayTradeNo: body.TradeNo || null,
       planCode: cfPlanCode || null,
     });
   }
