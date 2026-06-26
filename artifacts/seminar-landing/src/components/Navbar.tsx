@@ -34,7 +34,7 @@ export function Navbar() {
           </a>
 
           <nav className="hidden md:flex items-center gap-8">
-            <a href={`${basePath}/course/ai-video`} className="text-sm font-bold text-primary-foreground bg-primary px-4 py-1.5 rounded-full shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity">AI 影音實戰</a>
+            <a href={`${basePath}/course/ai-video`} className="text-sm font-bold text-primary-foreground bg-primary px-4 py-1.5 rounded-full shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity">AI 商業影音實戰</a>
             <a href={homeHref("#preview")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">課程內容</a>
             <a href={homeHref("#instructor")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">講師介紹</a>
             <a href={`${basePath}/showcase`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員作品</a>
@@ -53,7 +53,6 @@ export function Navbar() {
           </div>
         </div>
       </motion.header>
-
       {mobileOpen && (
         <div className="fixed inset-0 z-[100] md:hidden">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
