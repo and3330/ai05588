@@ -7,6 +7,8 @@ import {
   ordersTable,
   purchasesTable,
   usersTable,
+  coursesTable,
+  courseEnrollmentsTable,
 } from "@workspace/db/schema";
 
 const router: IRouter = Router();
@@ -122,6 +124,30 @@ router.get("/products/:slug", async (req, res) => {
   } catch (err) {
     console.error("Product fetch error:", err);
     res.status(500).json({ message: "Failed to fetch product" });
+  }
+});
+
+// ---------- Public: enrolled-student count for a course (real buyers) ----------
+router.get("/course-stats/:slug", async (req, res) => {
+  const slug = req.params.slug;
+  try {
+    const [course] = await db
+      .select({ id: coursesTable.id })
+      .from(coursesTable)
+      .where(eq(coursesTable.slug, slug))
+      .limit(1);
+    if (!course) {
+      res.status(404).json({ message: "Course not found" });
+      return;
+    }
+    const [row] = await db
+      .select({ value: count() })
+      .from(courseEnrollmentsTable)
+      .where(eq(courseEnrollmentsTable.courseId, course.id));
+    res.json({ slug, count: Number(row?.value ?? 0) });
+  } catch (err) {
+    console.error("Course stats error:", err);
+    res.status(500).json({ message: "Failed to fetch course stats" });
   }
 });
 
