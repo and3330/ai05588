@@ -138,6 +138,7 @@ const PLANS: PlanCard[] = [
 ];
 
 const PURCHASE_GOAL = 100;
+const PURCHASE_BASE = 200;
 
 function useCountUp(target: number, duration = 1600) {
   const [value, setValue] = useState(0);
@@ -170,7 +171,7 @@ function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSel
     fetch("/api/course-stats/vibecoding")
       .then((r) => r.json())
       .then((d) => {
-        if (!cancelled && typeof d?.count === "number") setPurchaseCount(d.count);
+        if (!cancelled && typeof d?.count === "number") setPurchaseCount(PURCHASE_BASE + d.count);
       })
       .catch(() => {});
     return () => {
