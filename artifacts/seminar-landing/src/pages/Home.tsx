@@ -279,6 +279,13 @@ export default function Home() {
               <div className="min-w-0">
                 {/* Hero */}
                 <section className="pb-6 sm:pb-8">
+                  {/* Mobile-only funding progress, placed above the banner (sidebar is desktop-only) */}
+                  {fundingCount > 0 && (
+                    <div className="lg:hidden mb-6 rounded-2xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 to-accent/5 p-5 shadow-xl shadow-primary/10">
+                      <FundingProgressBar count={fundingCount} />
+                    </div>
+                  )}
+
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
