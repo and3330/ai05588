@@ -31,7 +31,6 @@ import { RegisterSection } from "../components/RegisterSection";
 import { FAQSection } from "../components/FAQSection";
 import { LineCtaSection } from "../components/LineCtaSection";
 import { MobilePurchaseCta } from "../components/MobilePurchaseCta";
-import { FundingProgressBar, useCourseFundingCount } from "../components/FundingProgressBar";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { useCountdownTimer, CountdownTimerCompact } from "../components/CountdownTimer";
@@ -138,9 +137,50 @@ const PLANS: PlanCard[] = [
   },
 ];
 
-function CourseSidebar({ selectedCode, onSelect, fundingCount }: { selectedCode: string; onSelect: (code: string) => void; fundingCount: number }) {
+const PURCHASE_GOAL = 100;
+const PURCHASE_BASE = 200;
+
+function useCountUp(target: number, duration = 1600) {
+  const [value, setValue] = useState(0);
+  useEffect(() => {
+    if (target <= 0) {
+      setValue(0);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setValue(Math.round(target * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, duration]);
+  return value;
+}
+
+function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSelect: (code: string) => void }) {
   const selected = PLANS.find((p) => p.code === selectedCode) || PLANS[0];
   const remaining = useCountdownTimer();
+  const [purchaseCount, setPurchaseCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/course-stats/vibecoding")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && typeof d?.count === "number") setPurchaseCount(PURCHASE_BASE + d.count);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const animatedCount = useCountUp(purchaseCount);
+  const progressWidth = Math.min(100, purchaseCount > 0 ? (purchaseCount / PURCHASE_GOAL) * 100 : 0);
 
   return (
     <div className="rounded-2xl border-2 border-primary/30 bg-card overflow-hidden shadow-xl shadow-primary/10">
@@ -153,7 +193,30 @@ function CourseSidebar({ selectedCode, onSelect, fundingCount }: { selectedCode:
           用 AI 把一個想法變成可以實際營運、產生收入的事業。
         </p>
 
-        <FundingProgressBar count={fundingCount} />
+        {purchaseCount > 0 && (
+          <div>
+            <div className="flex items-center justify-between text-sm mb-2">
+              <span className="font-bold inline-flex items-center gap-1.5">
+                <Flame className="w-4 h-4 text-orange-500" />
+                已報名人數 <span className="tabular-nums">{animatedCount.toLocaleString()}</span>
+                <span className="text-muted-foreground font-normal">/ {PURCHASE_GOAL} 人</span>
+              </span>
+            </div>
+            <div className="h-2.5 rounded-full bg-muted overflow-hidden">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${progressWidth}%` }}
+                transition={{ duration: 1.2, ease: "easeOut" }}
+                className="h-full bg-gradient-to-r from-primary via-accent to-primary rounded-full"
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1.5">
+              {purchaseCount >= PURCHASE_GOAL
+                ? `募資目標 ${PURCHASE_GOAL} 人已大幅超標,感謝 ${purchaseCount.toLocaleString()} 位學員的支持`
+                : `募資目標 ${PURCHASE_GOAL} 人,已有 ${purchaseCount.toLocaleString()} 位學員加入`}
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="p-5 sm:p-6 space-y-2.5 border-b border-border">
@@ -239,7 +302,6 @@ export default function Home() {
   const mainRef = useRef<HTMLElement>(null);
   const [selectedCode, setSelectedCode] = useState<string>("full");
   const selected = PLANS.find((p) => p.code === selectedCode) || PLANS[0];
-  const fundingCount = useCourseFundingCount();
 
   useEffect(() => {
     const thresholds = [25, 50, 75, 100];
@@ -279,13 +341,6 @@ export default function Home() {
               <div className="min-w-0">
                 {/* Hero */}
                 <section className="pb-6 sm:pb-8">
-                  {/* Mobile-only funding progress, placed above the banner (sidebar is desktop-only) */}
-                  {fundingCount > 0 && (
-                    <div className="lg:hidden mb-6 rounded-2xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 to-accent/5 p-5 shadow-xl shadow-primary/10">
-                      <FundingProgressBar count={fundingCount} />
-                    </div>
-                  )}
-
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -363,13 +418,6 @@ export default function Home() {
 
                 </section>
 
-                {/* Mobile-only funding progress (sidebar is desktop-only) */}
-                {fundingCount > 0 && (
-                  <div className="lg:hidden mb-2 rounded-2xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 to-accent/5 p-5 shadow-xl shadow-primary/10">
-                    <FundingProgressBar count={fundingCount} />
-                  </div>
-                )}
-
                 {/* Highlights */}
                 <section className="py-7 sm:py-10">
                   <div className="mb-5 sm:mb-7 text-center sm:text-left">
@@ -445,7 +493,7 @@ export default function Home() {
               {/* Right column: sticky sidebar — price + buy button always pinned at top right */}
               <aside className="hidden lg:block lg:h-full">
                 <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto pb-6">
-                  <CourseSidebar selectedCode={selectedCode} onSelect={setSelectedCode} fundingCount={fundingCount} />
+                  <CourseSidebar selectedCode={selectedCode} onSelect={setSelectedCode} />
                 </div>
               </aside>
             </div>
