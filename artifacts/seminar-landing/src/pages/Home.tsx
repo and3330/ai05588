@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { motion } from "framer-motion";
 import {
   Play,
@@ -16,25 +16,27 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
-import { TargetAudienceSection } from "../components/TargetAudienceSection";
-import { CareerPainPointsSection } from "../components/CareerPainPointsSection";
-import { MarketTruthSection } from "../components/MarketTruthSection";
-import { CoursePreviewSection } from "../components/CoursePreviewSection";
-import { InstructorSection } from "../components/InstructorSection";
-import { MediaCoverageSection } from "../components/MediaCoverageSection";
-import { PortfolioSection } from "../components/PortfolioSection";
-import { TestimonialsSection } from "../components/TestimonialsSection";
-import { StudentOutcomesSection } from "../components/StudentOutcomesSection";
-import { CurriculumSection } from "../components/CurriculumSection";
-import { ExclusiveResourcesSection } from "../components/ExclusiveResourcesSection";
-import { RegisterSection } from "../components/RegisterSection";
-import { FAQSection } from "../components/FAQSection";
-import { LineCtaSection } from "../components/LineCtaSection";
 import { MobilePurchaseCta } from "../components/MobilePurchaseCta";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { useCountdownTimer, CountdownTimerCompact } from "../components/CountdownTimer";
+import { DeferredVimeo } from "../components/DeferredVimeo";
 import { tracking } from "../lib/tracking";
+
+const TargetAudienceSection = lazy(() => import("../components/TargetAudienceSection").then((m) => ({ default: m.TargetAudienceSection })));
+const CareerPainPointsSection = lazy(() => import("../components/CareerPainPointsSection").then((m) => ({ default: m.CareerPainPointsSection })));
+const MarketTruthSection = lazy(() => import("../components/MarketTruthSection").then((m) => ({ default: m.MarketTruthSection })));
+const CoursePreviewSection = lazy(() => import("../components/CoursePreviewSection").then((m) => ({ default: m.CoursePreviewSection })));
+const InstructorSection = lazy(() => import("../components/InstructorSection").then((m) => ({ default: m.InstructorSection })));
+const MediaCoverageSection = lazy(() => import("../components/MediaCoverageSection").then((m) => ({ default: m.MediaCoverageSection })));
+const PortfolioSection = lazy(() => import("../components/PortfolioSection").then((m) => ({ default: m.PortfolioSection })));
+const TestimonialsSection = lazy(() => import("../components/TestimonialsSection").then((m) => ({ default: m.TestimonialsSection })));
+const StudentOutcomesSection = lazy(() => import("../components/StudentOutcomesSection").then((m) => ({ default: m.StudentOutcomesSection })));
+const CurriculumSection = lazy(() => import("../components/CurriculumSection").then((m) => ({ default: m.CurriculumSection })));
+const ExclusiveResourcesSection = lazy(() => import("../components/ExclusiveResourcesSection").then((m) => ({ default: m.ExclusiveResourcesSection })));
+const RegisterSection = lazy(() => import("../components/RegisterSection").then((m) => ({ default: m.RegisterSection })));
+const FAQSection = lazy(() => import("../components/FAQSection").then((m) => ({ default: m.FAQSection })));
+const LineCtaSection = lazy(() => import("../components/LineCtaSection").then((m) => ({ default: m.LineCtaSection })));
 
 const VIMEO_ID = "1193729748";
 
@@ -350,6 +352,10 @@ export default function Home() {
                     <img
                       src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B46%E6%9C%8829%E6%97%A5%20%E4%B8%8B%E5%8D%8809_39_14.png"
                       alt="AI 創業家｜Nocoding AI 大學 課程橫幅"
+                      width={1200}
+                      height={630}
+                      decoding="async"
+                      fetchPriority="high"
                       className="w-full h-auto block"
                     />
                   </motion.div>
@@ -383,15 +389,7 @@ export default function Home() {
                     transition={{ duration: 0.6, delay: 0.15 }}
                     className="rounded-2xl overflow-hidden shadow-2xl shadow-primary/20 border-4 border-primary/40 ring-4 ring-primary/10 bg-black mx-auto w-full max-w-[360px]"
                   >
-                    <div style={{ padding: "177.78% 0 0 0", position: "relative" }}>
-                      <iframe
-                        src={`https://player.vimeo.com/video/${VIMEO_ID}?badge=0&autopause=0&playsinline=1&dnt=1`}
-                        allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write"
-                        allowFullScreen
-                        style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
-                        title="AI 創業家課程介紹"
-                      />
-                    </div>
+                    <DeferredVimeo videoId={VIMEO_ID} title="AI 創業家課程介紹" />
                   </motion.div>
 
                   <motion.div
@@ -471,22 +469,24 @@ export default function Home() {
 
                 {/* ===== Remaining sections, kept inside the left column so the sidebar stays beside them ===== */}
                 <div className="-mx-3 sm:-mx-6 lg:mx-0 [&_section]:!py-10 sm:[&_section]:!py-14 [&_section]:!min-h-0">
-                  <TargetAudienceSection />
-                  <CareerPainPointsSection />
-                  <MobilePurchaseCta source="home_mobile_mid_painpoints" />
-                  <MarketTruthSection />
-                  <CoursePreviewSection />
-                  <InstructorSection />
-                  <MediaCoverageSection />
-                  <PortfolioSection />
-                  <StudentOutcomesSection />
-                  <CurriculumSection />
-                  <MobilePurchaseCta source="home_mobile_mid_curriculum" />
-                  <ExclusiveResourcesSection />
-                  <TestimonialsSection />
-                  <RegisterSection />
-                  <FAQSection />
-                  <LineCtaSection />
+                  <Suspense fallback={<div className="min-h-[40vh]" />}>
+                    <TargetAudienceSection />
+                    <CareerPainPointsSection />
+                    <MobilePurchaseCta source="home_mobile_mid_painpoints" />
+                    <MarketTruthSection />
+                    <CoursePreviewSection />
+                    <InstructorSection />
+                    <MediaCoverageSection />
+                    <PortfolioSection />
+                    <StudentOutcomesSection />
+                    <CurriculumSection />
+                    <MobilePurchaseCta source="home_mobile_mid_curriculum" />
+                    <ExclusiveResourcesSection />
+                    <TestimonialsSection />
+                    <RegisterSection />
+                    <FAQSection />
+                    <LineCtaSection />
+                  </Suspense>
                 </div>
               </div>
 
