@@ -125,6 +125,8 @@ function ConsultationPageInner() {
   const { data: user } = useGetMe();
   const [loading, setLoading] = React.useState(true);
   const [hasUsedFree, setHasUsedFree] = React.useState(false);
+  const [freeEligible, setFreeEligible] = React.useState(false);
+  const [freeRequiredLesson, setFreeRequiredLesson] = React.useState(14);
   const [bookings, setBookings] = React.useState<Booking[]>([]);
   const [freeLoading, setFreeLoading] = React.useState(false);
   const [checkoutLoading, setCheckoutLoading] = React.useState<string | null>(null);
@@ -142,6 +144,8 @@ function ConsultationPageInner() {
         const data = await res.json();
         setHasUsedFree(data.hasUsedFree);
         setBookings(data.bookings);
+        setFreeEligible(!!data.freeEligible);
+        if (typeof data.freeRequiredLesson === "number") setFreeRequiredLesson(data.freeRequiredLesson);
       }
     } catch (err) {
       console.error(err);
@@ -310,18 +314,38 @@ function ConsultationPageInner() {
                 );
               })()
             ) : (
-              <button
-                onClick={handleFreeClaim}
-                disabled={freeLoading}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-medium text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
-              >
-                {freeLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Sparkles className="w-4 h-4" />
+              <div>
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 mb-3">
+                  這 30 分鐘是針對您課程內容去做更多行銷的講解跟討論方案，建議先學完課程再預約呦！
+                </div>
+                {!freeEligible && (
+                  <div className="flex items-start gap-2 text-sm text-muted-foreground mb-3">
+                    <Lock className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-600" />
+                    <span>
+                      請先看完「AI 創業家」課程第 {freeRequiredLesson} 堂後，即可預約免費諮詢。
+                    </span>
+                  </div>
                 )}
-                預約免費諮詢
-              </button>
+                <button
+                  onClick={handleFreeClaim}
+                  disabled={freeLoading || !freeEligible}
+                  className={cn(
+                    "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition-colors",
+                    freeEligible
+                      ? "bg-primary text-white hover:bg-primary/90 disabled:opacity-50"
+                      : "bg-muted text-muted-foreground cursor-not-allowed"
+                  )}
+                >
+                  {freeLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : freeEligible ? (
+                    <Sparkles className="w-4 h-4" />
+                  ) : (
+                    <Lock className="w-4 h-4" />
+                  )}
+                  預約免費諮詢
+                </button>
+              </div>
             )}
           </div>
         </div>

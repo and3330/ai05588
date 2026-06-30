@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { isSeminarExpired } from "../lib/seminar-timer";
 import Stripe from "stripe";
 import { db } from "@workspace/db";
-import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable } from "@workspace/db/schema";
+import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable, lessonsTable, lessonProgressTable, coursesTable } from "@workspace/db/schema";
 import { eq, and, sql, desc } from "drizzle-orm";
 import { getStripeClient } from "../stripeClient";
 import { getBaseUrl } from "../lib/base-url";
@@ -23,6 +23,36 @@ function getStripe(): Stripe {
 
 const CREDITS_PER_NTD = 1;
 const COURSE_PRODUCT_NAME = "AI創業家｜用AI打造你的第一個賺錢系統";
+
+const FREE_CONSULT_COURSE_SLUG = "vibecoding";
+const FREE_CONSULT_REQUIRED_LESSON = 14;
+
+// 免費 30 分鐘諮詢需先看完 AI 創業家（vibecoding）第 14 堂課。
+// 管理者 / 助教不受限制。回傳是否符合資格。
+async function isFreeConsultEligible(userId: number): Promise<boolean> {
+  const [u] = await db
+    .select({ role: usersTable.role })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  if (u?.role === "admin" || u?.role === "sub_admin") return true;
+
+  const [completed] = await db
+    .select({ lessonId: lessonProgressTable.lessonId })
+    .from(lessonProgressTable)
+    .innerJoin(lessonsTable, eq(lessonsTable.id, lessonProgressTable.lessonId))
+    .innerJoin(coursesTable, eq(coursesTable.id, lessonsTable.courseId))
+    .where(
+      and(
+        eq(lessonProgressTable.userId, userId),
+        eq(coursesTable.slug, FREE_CONSULT_COURSE_SLUG),
+        eq(lessonsTable.lessonNumber, FREE_CONSULT_REQUIRED_LESSON),
+      ),
+    )
+    .limit(1);
+
+  return !!completed;
+}
 
 export const pendingPasswordHashes = new Map<string, string>();
 
@@ -1159,6 +1189,15 @@ router.post("/consultation/free", async (req, res) => {
     return;
   }
 
+  const eligible = await isFreeConsultEligible(req.session.userId);
+  if (!eligible) {
+    res.status(403).json({
+      message: `請先看完「AI 創業家」課程第 ${FREE_CONSULT_REQUIRED_LESSON} 堂後，再預約免費諮詢。`,
+      code: "LESSON_GATE",
+    });
+    return;
+  }
+
   try {
     const existing = await db
       .select()
@@ -1243,8 +1282,14 @@ router.get("/consultation/status", async (req, res) => {
       .orderBy(desc(consultationBookingsTable.createdAt));
 
     const hasUsedFree = bookings.some((b) => b.planType === "free_30min" && b.status !== "cancelled");
+    const freeEligible = await isFreeConsultEligible(req.session.userId);
 
-    res.json({ hasUsedFree, bookings });
+    res.json({
+      hasUsedFree,
+      bookings,
+      freeEligible,
+      freeRequiredLesson: FREE_CONSULT_REQUIRED_LESSON,
+    });
   } catch (err) {
     console.error("Consultation status error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
