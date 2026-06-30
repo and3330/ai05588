@@ -43,3 +43,4 @@
 - [Server-authoritative urgency pricing](server-authoritative-urgency-timer.md) — never trust a client priceExpired flag; decide countdown expiry from a signed cookie; missing/forged=base floor.
 - [Membership expiry](membership-expiry.md) — users.membership_expires_at; extended (never shortened) in grantCourse for ALL grants (newebpay maps to system_backfill so paid-only filter misses it); non-fatal/display-only.
 - [Gateway trade serial capture](gateway-trade-serial-capture.md) — purchases.gateway_trade_no holds NewebPay Result.TradeNo / ECPay body.TradeNo; written only at callback success, so historical rows stay blank.
+- [pg pool error listener](pg-pool-error-listener.md) — shared node-postgres Pool needs an error listener or managed-DB idle drops crash the whole api-server (broke forgot-password for many users).
