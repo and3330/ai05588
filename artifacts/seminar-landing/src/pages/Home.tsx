@@ -288,7 +288,7 @@ function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSel
         <div className="pt-3 border-t border-border text-[11px] text-muted-foreground space-y-1">
           <p className="flex items-center gap-1.5">
             <Gift className="w-3.5 h-3.5 text-primary" />
-            7 天內不滿意全額退費
+            7 天內符合合約條件可退費
           </p>
           <p className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-primary" />

@@ -45,7 +45,7 @@ export function BuyCtaSection() {
 
             <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <ShieldCheck className="w-4 h-4 text-green-400" />
-              <span>SSL 加密付款 ／ 7 天不滿意全額退款</span>
+              <span>SSL 加密付款 ／ 7 天內符合合約條件可退費</span>
             </div>
           </div>
         </motion.div>
