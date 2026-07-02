@@ -77,6 +77,85 @@ const HIGHLIGHTS: {
   },
 ];
 
+const LESSONS: {
+  num: number;
+  theme: string;
+  title: string;
+  desc: string;
+  tools: string[];
+}[] = [
+  {
+    num: 1,
+    theme: "從零到一",
+    title: "環境設定與文字生成影片",
+    desc: "一開始就教你用 Claude Code 安裝 Skill，並實際帶著你用 Skill 快速完成提示詞撰寫，進行 Seedance2 的影片生成。",
+    tools: ["Claude Code", "Skill", "Seedance2"],
+  },
+  {
+    num: 2,
+    theme: "從頭到尾",
+    title: "商務廣告影片的基本製作流程",
+    desc: "延伸上一單元，同樣用 Claude Code 作為提示詞工具，進一步把 AI 圖片生成放入工作流程，以實際商品生成一段廣告影片。也會介紹 Google AI Studio 和 GPT-image2 的使用方法。",
+    tools: ["Claude Code", "Google AI Studio", "GPT-image2"],
+  },
+  {
+    num: 3,
+    theme: "從虛到實",
+    title: "逼真虛擬模特兒與聲音設計",
+    desc: "教你打造一個完整的 AI 模特兒：從五官、髮型、服裝、上妝到聲音的設定。用 GPT-image2 加上 ElevenLabs，讓你的人物有一致性之外還有層次深度。",
+    tools: ["GPT-image2", "ElevenLabs"],
+  },
+  {
+    num: 4,
+    theme: "從天到地",
+    title: "場景設計與虛實混合",
+    desc: "把焦點放在空間，不管室內還是室外，了解各種將人物和背景融合生成的實作方法與小技巧。也會教你如何把真實建築物融合到影片之中。",
+    tools: ["場景融合", "虛實混合"],
+  },
+  {
+    num: 5,
+    theme: "從春到冬",
+    title: "節慶行銷與風格轉換",
+    desc: "節慶與行銷主題千千百百種，要應對快速多變的世界，靠的是掌握提示詞工具的能力。除了通用的提示詞工具 Skill，更進一步教你設計專用的提示詞工具 Skill，想學 Skill 設計絕對不能錯過。",
+    tools: ["提示詞 Skill 設計", "風格轉換"],
+  },
+  {
+    num: 6,
+    theme: "從文到武",
+    title: "AI 編劇腳本與 AI 分鏡",
+    desc: "影像生成 AI 把做影片的門檻降到最低，但影片的天花板是精良打磨的企劃與劇本台詞。教你運用 AI 進行劇本生成與台詞打磨，還有武打戲如何透過圖像分鏡讓動作更流暢。",
+    tools: ["AI 編劇", "圖像分鏡"],
+  },
+  {
+    num: 7,
+    theme: "從靜到動",
+    title: "AI 視覺特效與運鏡模擬",
+    desc: "令人驚豔的特效能快速抓住觀眾目光。AI 平台的模板反而會限制你，這堂課教你利用首尾幀功能，自己設計專屬特效與精彩的運鏡效果。",
+    tools: ["首尾幀", "特效設計", "運鏡"],
+  },
+  {
+    num: 8,
+    theme: "從快到慢",
+    title: "AI 歌曲製作與 MV 實踐",
+    desc: "專注在 Suno AI 的各種功能，從基本操作到進階功能，一堂課把音樂 AI 玩透。再以此為基礎，搭配影像 AI 呈現出精彩的 MV 畫面。",
+    tools: ["Suno AI", "MV 製作"],
+  },
+  {
+    num: 9,
+    theme: "從單到多",
+    title: "AI 多元視覺風格與複合工具",
+    desc: "跳脫真人攝影風格，教你製作受歡迎的特色風格：3D 風、皮克斯風、日本動漫風。也會比較開源與閉源 AI 的優缺點，建立混合模型工作流。內容較深、名詞較多，但會用最簡單的方式說明。",
+    tools: ["3D / 動漫風格", "開源 × 閉源", "混合工作流"],
+  },
+  {
+    num: 10,
+    theme: "從貧到富",
+    title: "AI 影像商業環境與品牌經營",
+    desc: "沒有空泛的變現口號，而是就 AI 影像科技的現狀與發展分享觀察與預測：現在該做什麼、如何經營自己的頻道，並分享接案甘苦談，讓你避開老師踩過的坑。",
+    tools: ["頻道經營", "接案實務"],
+  },
+];
+
 const AWARDS = [
   "Bouquet wiz AI MV 冠軍",
   "愛奇藝「與AI共生」短片大賽 三等獎",
@@ -809,12 +888,53 @@ export default function AiVideoCourse() {
                 <p className="text-sm text-muted-foreground mt-1">每堂課都對應一個可實際商用的場景</p>
               </div>
 
-              <div className="rounded-2xl overflow-hidden border border-border shadow-lg">
-                <img
-                  src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8803_53_01.png"
-                  alt="AI 影音實戰課程大綱"
-                  className="w-full h-auto block"
-                />
+              <div className="space-y-3 sm:space-y-4">
+                {LESSONS.map((l, i) => (
+                  <motion.div
+                    key={l.num}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: "-40px" }}
+                    transition={{ duration: 0.4, delay: Math.min(i * 0.04, 0.2) }}
+                    className="rounded-2xl border-2 border-border bg-card shadow-md hover:border-primary/40 hover:shadow-lg transition-all overflow-hidden"
+                  >
+                    <div className="flex items-stretch">
+                      {/* Left number rail */}
+                      <div className="shrink-0 w-14 sm:w-20 bg-gradient-to-b from-primary/15 to-accent/10 border-r border-border flex flex-col items-center justify-center py-4">
+                        <span className="text-[10px] sm:text-xs font-black text-primary/70 leading-none">L</span>
+                        <span className="text-2xl sm:text-3xl font-black text-primary leading-none mt-0.5">
+                          {l.num}
+                        </span>
+                      </div>
+
+                      {/* Content */}
+                      <div className="flex-1 p-4 sm:p-5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 border border-primary/30 text-primary text-[10px] sm:text-[11px] font-black">
+                            {l.theme}
+                          </span>
+                        </div>
+                        <h3 className="text-base sm:text-lg font-black leading-snug">
+                          {l.title}
+                        </h3>
+                        <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                          {l.desc}
+                        </p>
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {l.tools.map((t) => (
+                            <span
+                              key={t}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/60 border border-border text-[10px] sm:text-[11px] font-bold text-foreground/80"
+                            >
+                              <CheckCircle className="w-3 h-3 text-primary" />
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
               </div>
             </section>
 
