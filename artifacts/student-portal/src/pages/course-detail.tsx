@@ -82,8 +82,27 @@ export default function CourseDetail() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+      <div className="space-y-6 animate-pulse">
+        <div className="h-4 bg-muted rounded w-28" />
+        <div className="rounded-2xl border border-border overflow-hidden">
+          <div className="h-32 bg-muted" />
+          <div className="p-5 space-y-3">
+            <div className="h-6 bg-muted rounded w-1/2" />
+            <div className="h-4 bg-muted rounded w-2/3" />
+          </div>
+        </div>
+        <div className="space-y-3">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="bg-card rounded-xl border border-border p-4 flex items-center gap-4">
+              <div className="w-10 h-10 rounded-full bg-muted shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 bg-muted rounded w-1/3" />
+                <div className="h-3 bg-muted rounded w-1/2" />
+              </div>
+              <div className="w-16 h-8 bg-muted rounded" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

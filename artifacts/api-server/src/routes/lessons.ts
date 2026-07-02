@@ -120,9 +120,11 @@ router.get("/lessons", async (req, res) => {
           .orderBy(asc(lessonsTable.lessonNumber))
       : await baseQuery.orderBy(asc(lessonsTable.lessonNumber));
 
-    const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
-    const userTier = await getUserCourseTier(req.session.userId);
-    const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
+    const [{ completedSet, submittedSet }, userTier, enrolledSlugs] = await Promise.all([
+      getUserProgress(req.session.userId),
+      getUserCourseTier(req.session.userId),
+      getUserEnrolledCourseSlugs(req.session.userId),
+    ]);
     const now = new Date();
 
     // If filtering by course and user isn't enrolled, only show public-preview
