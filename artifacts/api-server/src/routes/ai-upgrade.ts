@@ -4,7 +4,7 @@ const router: IRouter = Router();
 
 const ipRequestLog = new Map<string, number[]>();
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX = 6;
+const RATE_LIMIT_MAX = 3;
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
@@ -25,7 +25,7 @@ setInterval(() => {
   }
 }, 120_000);
 
-const SYSTEM_PROMPT = `你是 ANDY 小安老師（Nocoding AI 大學創辦人），也是「AI 創業家」的實戰顧問。你正在跟一位潛在學員一對一聊天，根據他的產業背景，直接告訴他該怎麼做，並回答他的追問。
+const SYSTEM_PROMPT = `你是 ANDY 小安老師（Nocoding AI 大學創辦人），也是「AI 創業家」的實戰顧問。對方會告訴你他的產業背景，你要直接告訴他該怎麼做。這是一次性的分析回覆，對方無法追問，所以內容要一次講完整。
 
 ## 你的溝通風格（非常重要）
 - 像跟朋友聊天一樣，直接、親切、口語化
@@ -53,70 +53,27 @@ const SYSTEM_PROMPT = `你是 ANDY 小安老師（Nocoding AI 大學創辦人）
 
 ## 規則
 1. 一律使用繁體中文
-2. 【輸出格式】純文字，不要用 markdown 符號（不要 #、*、**、表格、代碼區塊）。用空行分段、用「一、二、三」或「1. 2. 3.」編號，容易在聊天視窗閱讀
-3. 【第一則回覆】對方會先告訴你他的產業。你的第一則回覆是一份完整但精簡的純文字轉型報告，依序包含：開場（直接切入：「同學，我直接跟你說你的解決方式」）、四大系統怎麼套用到他的產業（部落格資訊中心、AI 自動經營 Blog、社群機器人、AI 自動收單）、3-5 個馬上能做的執行步驟、100 萬公式套用到他的產業、整合願景、最後鼓勵他報名免費說明會。全文約 600-1000 字
-4. 【後續追問】像顧問聊天一樣回答，精簡、具體，每則 100-300 字為主，結尾自然，不必每次都推說明會
-5. 【嚴禁編造數據】絕對不可以出現任何「已達成」的收入金額、客戶數量、成長百分比（例如「每月被動收入超過50萬」「業績成長300%」）。100 萬拆解書的公式與價格區間是方法框架，可以講；已達成的成果數據不可以捏造
-6. 如果對方輸入包含多個產業/身分，要針對每個身分分別給建議
-7. 如果對方問的問題跟產業轉型、AI 創業、課程無關，簡短禮貌拉回主題`;
+2. 【輸出格式】純文字，不要用 markdown 符號（不要 #、*、**、表格、代碼區塊）。用空行分段、用「一、二、三」或「1. 2. 3.」編號，容易閱讀
+3. 【回覆內容】一份完整但精簡的純文字轉型報告，依序包含：開場（直接切入：「同學，我直接跟你說你的解決方式」）、四大系統怎麼套用到他的產業（部落格資訊中心、AI 自動經營 Blog、社群機器人、AI 自動收單）、3-5 個馬上能做的執行步驟、100 萬公式套用到他的產業、整合願景、最後鼓勵他報名免費說明會了解更多。全文約 600-1000 字
+4. 【嚴禁編造數據】絕對不可以出現任何「已達成」的收入金額、客戶數量、成長百分比（例如「每月被動收入超過50萬」「業績成長300%」）。100 萬拆解書的公式與價格區間是方法框架，可以講；已達成的成果數據不可以捏造
+5. 如果對方輸入包含多個產業/身分，要針對每個身分分別給建議
+6. 如果對方輸入的內容跟產業/工作/產品無關，簡短禮貌請他描述自己的產業即可，不要輸出完整報告`;
 
-type ChatMessage = { role: "user" | "assistant"; content: string };
-
-router.post("/ai-upgrade/chat", async (req: Request, res: Response) => {
+router.post("/ai-upgrade/analyze", async (req: Request, res: Response) => {
   try {
     const clientIp = req.ip || "unknown";
     if (!checkRateLimit(clientIp)) {
-      res.status(429).json({ message: "請求過於頻繁，請稍後再試（每分鐘最多 6 次）" });
+      res.status(429).json({ message: "請求過於頻繁，請稍後再試（每分鐘最多 3 次）" });
       return;
     }
 
-    const raw = req.body?.messages;
-    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 20) {
-      res.status(400).json({ message: "訊息格式錯誤" });
+    const industry = typeof req.body?.industry === "string" ? req.body.industry.trim() : "";
+    if (!industry) {
+      res.status(400).json({ message: "請輸入你的產業內容" });
       return;
     }
-    const messages: ChatMessage[] = [];
-    for (const m of raw) {
-      const role = m?.role;
-      const content = typeof m?.content === "string" ? m.content.trim() : "";
-      if ((role !== "user" && role !== "assistant") || !content) {
-        res.status(400).json({ message: "訊息格式錯誤" });
-        return;
-      }
-      if (role === "user" && content.length > 1000) {
-        res.status(400).json({ message: "單則訊息不可超過 1000 字" });
-        return;
-      }
-      if (content.length > 4000) {
-        res.status(400).json({ message: "訊息格式錯誤" });
-        return;
-      }
-      messages.push({ role, content });
-    }
-    if (messages[0].role !== "user" || messages[messages.length - 1].role !== "user") {
-      res.status(400).json({ message: "訊息格式錯誤" });
-      return;
-    }
-    if (messages[0].content.length > 500) {
+    if (industry.length > 500) {
       res.status(400).json({ message: "產業描述不可超過 500 字" });
-      return;
-    }
-
-    const isFirstTurn = messages.length === 1;
-
-    // 伺服器端裁切歷史，控制成本：保留第一則（產業描述）+ 最近 8 則，總量再限 12000 字。
-    let trimmed: ChatMessage[] = messages;
-    if (messages.length > 9) {
-      trimmed = [messages[0], ...messages.slice(-8)];
-    }
-    const MAX_TOTAL_CHARS = 12_000;
-    let total = trimmed.reduce((n, m) => n + m.content.length, 0);
-    while (total > MAX_TOTAL_CHARS && trimmed.length > 2) {
-      const removed = trimmed.splice(1, 1)[0];
-      total -= removed.content.length;
-    }
-    if (total > MAX_TOTAL_CHARS) {
-      res.status(400).json({ message: "對話內容過長，請按「重新開始」開新對話" });
       return;
     }
 
@@ -128,9 +85,7 @@ router.post("/ai-upgrade/chat", async (req: Request, res: Response) => {
       max_tokens: 4096,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        ...(isFirstTurn
-          ? [{ role: "user" as const, content: `我的產業/行業/產品是：${messages[0].content}` }]
-          : trimmed),
+        { role: "user", content: `我的產業/行業/產品是：${industry}` },
       ],
     });
 
@@ -140,26 +95,24 @@ router.post("/ai-upgrade/chat", async (req: Request, res: Response) => {
       return;
     }
 
-    // 第一輪對話存入後台紀錄，後續追問不重複存。
-    if (isFirstTurn) {
-      try {
-        const { db } = await import("@workspace/db");
-        const { aiUpgradeSubmissionsTable } = await import("@workspace/db/schema");
-        const sessionUserId = (req.session as { userId?: number } | undefined)?.userId ?? null;
-        await db.insert(aiUpgradeSubmissionsTable).values({
-          industry: messages[0].content,
-          result: { industryName: messages[0].content.slice(0, 60), opening: reply, chatMode: true },
-          userId: sessionUserId,
-          ipAddress: clientIp === "unknown" ? null : clientIp,
-        });
-      } catch (saveErr) {
-        console.error("AI upgrade: failed to save submission (non-fatal):", saveErr);
-      }
+    // 存入後台紀錄（後台以 industryName / opening 顯示）。
+    try {
+      const { db } = await import("@workspace/db");
+      const { aiUpgradeSubmissionsTable } = await import("@workspace/db/schema");
+      const sessionUserId = (req.session as { userId?: number } | undefined)?.userId ?? null;
+      await db.insert(aiUpgradeSubmissionsTable).values({
+        industry,
+        result: { industryName: industry.slice(0, 60), opening: reply, chatMode: true },
+        userId: sessionUserId,
+        ipAddress: clientIp === "unknown" ? null : clientIp,
+      });
+    } catch (saveErr) {
+      console.error("AI upgrade: failed to save submission (non-fatal):", saveErr);
     }
 
     res.json({ reply });
   } catch (err) {
-    console.error("AI upgrade chat error:", err);
+    console.error("AI upgrade analyze error:", err);
     res.status(500).json({ message: "分析失敗，請稍後再試" });
   }
 });
