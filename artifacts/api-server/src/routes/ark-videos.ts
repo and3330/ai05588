@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { usersTable, creditTransactionsTable, generationHistoryTable } from "@workspace/db/schema";
 import { eq, sql, and, gte } from "drizzle-orm";
 import { GenerateArkVideoBody } from "@workspace/api-zod";
+import { archiveResultUrl } from "../lib/generationArchive";
 
 const ARK_VIDEO_API_URL =
   "https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks";
@@ -309,7 +310,8 @@ router.get("/ark/videos/:taskId", async (req, res) => {
     };
 
     if (arkData.status === "succeeded" || arkData.status === "completed") {
-      const videoUrl = arkData.content?.video_url ?? null;
+      const rawVideoUrl = arkData.content?.video_url ?? null;
+      const videoUrl = rawVideoUrl ? await archiveResultUrl(rawVideoUrl, "video") : null;
       await db
         .update(generationHistoryTable)
         .set({

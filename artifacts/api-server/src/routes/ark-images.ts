@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { usersTable, creditTransactionsTable, generationHistoryTable } from "@workspace/db/schema";
 import { eq, sql, and, gte } from "drizzle-orm";
 import { GenerateArkImageBody } from "@workspace/api-zod";
+import { archiveResultUrls } from "../lib/generationArchive";
 
 const ARK_IMAGE_API_URL =
   "https://ark.ap-southeast.bytepluses.com/api/v3/images/generations";
@@ -191,14 +192,16 @@ router.post("/ark/images", async (req, res) => {
         return;
       }
 
+      const archivedUrls = await archiveResultUrls(imageUrls, "image");
+
       await db
         .update(generationHistoryTable)
-        .set({ status: "completed", resultUrls: imageUrls, updatedAt: new Date() })
+        .set({ status: "completed", resultUrls: archivedUrls, updatedAt: new Date() })
         .where(eq(generationHistoryTable.id, generationId));
 
       res.json({
         generationId,
-        images: imageUrls,
+        images: archivedUrls,
         creditsUsed: creditsNeeded,
       });
     } catch (arkErr) {
