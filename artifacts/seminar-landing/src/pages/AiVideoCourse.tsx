@@ -28,7 +28,9 @@ import {
 import { Footer } from "../components/Footer";
 import testimonialChat1 from "@assets/655862997_27244875598435461_2441728370457969401_n_1779182087221.jpg";
 
-const VIMEO_ID = "";
+const VIMEO_ID = "1206405553";
+const VIDEO_COVER_URL =
+  "https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8804_02_30.png";
 
 const HIGHLIGHTS: {
   icon: typeof Sparkles;
@@ -405,6 +407,7 @@ export default function AiVideoCourse() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [loadingData, setLoadingData] = useState(true);
+  const [videoPlaying, setVideoPlaying] = useState(false);
   const [showVibeModal, setShowVibeModal] = useState(false);
 
   useEffect(() => {
@@ -694,18 +697,45 @@ export default function AiVideoCourse() {
                 className="rounded-2xl overflow-hidden shadow-2xl shadow-primary/20 border-4 border-primary/40 ring-4 ring-primary/10 bg-black"
               >
                 <div style={{ padding: "56.25% 0 0 0", position: "relative" }}>
-                  {VIMEO_ID ? (
+                  {VIMEO_ID && videoPlaying ? (
                     <iframe
-                      src={`https://player.vimeo.com/video/${VIMEO_ID}?badge=0&autopause=0&playsinline=1&dnt=1`}
+                      src={`https://player.vimeo.com/video/${VIMEO_ID}?badge=0&autopause=0&playsinline=1&dnt=1&autoplay=1`}
                       allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write"
                       allowFullScreen
                       style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
                       title="AI 影音實戰課程預告"
                     />
+                  ) : VIMEO_ID ? (
+                    <button
+                      type="button"
+                      onClick={() => setVideoPlaying(true)}
+                      aria-label="播放課程預告影片"
+                      className="group absolute inset-0 w-full h-full cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                      style={{ position: "absolute", top: 0, left: 0 }}
+                    >
+                      <img
+                        src={VIDEO_COVER_URL}
+                        alt="AI 影音實戰課程預告"
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-black/30 group-hover:bg-black/40 transition-colors" />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary/90 group-hover:bg-primary group-hover:scale-110 transition-all shadow-2xl shadow-black/40">
+                          <Play className="w-7 h-7 sm:w-9 sm:h-9 text-white translate-x-0.5" fill="currentColor" />
+                        </span>
+                      </div>
+                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 backdrop-blur text-white text-[11px] sm:text-xs font-bold">
+                        點擊播放課程預告
+                      </span>
+                    </button>
                   ) : (
                     <img
-                      src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8804_02_30.png"
+                      src={VIDEO_COVER_URL}
                       alt="AI 影音實戰課程預告"
+                      loading="lazy"
+                      decoding="async"
                       style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
                       className="object-cover"
                     />
