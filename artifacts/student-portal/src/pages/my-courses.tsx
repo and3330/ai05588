@@ -185,8 +185,17 @@ export default function MyCourses() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="w-8 h-8 text-primary animate-spin" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {[0, 1].map((i) => (
+              <div key={i} className="bg-card rounded-2xl border border-border overflow-hidden animate-pulse">
+                <div className="h-36 bg-muted" />
+                <div className="p-5 space-y-3">
+                  <div className="h-5 bg-muted rounded w-2/3" />
+                  <div className="h-4 bg-muted rounded w-1/2" />
+                  <div className="h-10 bg-muted rounded" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : err ? (
           <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm">{err}</div>

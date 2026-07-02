@@ -30,7 +30,8 @@ export default function Login() {
 
   const loginMutation = useLogin({
     mutation: {
-      onSuccess: () => {
+      onSuccess: (data) => {
+        queryClient.setQueryData(getGetMeQueryKey(), { ...data, membershipExpiresAt: null });
         queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
         setLocation("/dashboard");
       },
