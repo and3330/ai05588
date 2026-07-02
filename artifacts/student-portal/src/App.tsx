@@ -46,6 +46,7 @@ import AdminDownloadLogs from "./pages/admin/admin-download-logs";
 import AdminReferralWithdrawals from "./pages/admin/admin-referral-withdrawals";
 import AdminReferralCommissions from "./pages/admin/admin-referral-commissions";
 import AdminAiUpgrade from "./pages/admin/admin-ai-upgrade";
+import AdminGenerations from "./pages/admin/admin-generations";
 import ShowcaseWebsites from "./pages/showcase-websites";
 import SharedToolsPool from "./pages/shared-tools/pool";
 import SharedToolUse from "./pages/shared-tools/use";
@@ -267,6 +268,9 @@ function Router() {
       </Route>
       <Route path="/admin/ai-upgrade">
         <ProtectedRoute component={AdminAiUpgrade} />
+      </Route>
+      <Route path="/admin/generations">
+        <ProtectedRoute component={AdminGenerations} />
       </Route>
       <Route path="/admin/agreements">
         <ProtectedRoute component={AdminAgreements} />

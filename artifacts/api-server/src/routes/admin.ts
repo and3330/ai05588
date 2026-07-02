@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, subsidyApplicationsTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, subsidyApplicationsTable, generationHistoryTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
 import { decryptSecret } from "../lib/secret-crypto";
 import { grantCoursesToUser, revokeCoursesFromUser, parseGrantSource } from "../lib/courseAccess";
 import type { CourseGrantSource } from "@workspace/db/schema";
@@ -7060,6 +7060,81 @@ router.get("/admin/ai-upgrade-submissions", requireAdminOrSubAdmin, async (req: 
     });
   } catch (err) {
     console.error("AI upgrade submissions list error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/generations", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const pageSize = Math.min(200, Math.max(1, Number(req.query.pageSize) || 50));
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const VALID_TOOL_TYPES = ["text-to-image", "text-to-multi-image", "ref-image-to-image", "image-expand-multi", "multi-image-fusion", "text-image-to-video"];
+    const VALID_STATUSES = ["pending", "processing", "completed", "failed"];
+    const rawToolType = typeof req.query.toolType === "string" ? req.query.toolType.trim() : "";
+    const rawStatus = typeof req.query.status === "string" ? req.query.status.trim() : "";
+    if (rawToolType && !VALID_TOOL_TYPES.includes(rawToolType)) {
+      res.status(400).json({ message: "無效的工具類型" });
+      return;
+    }
+    if (rawStatus && !VALID_STATUSES.includes(rawStatus)) {
+      res.status(400).json({ message: "無效的狀態" });
+      return;
+    }
+    const toolType = rawToolType;
+    const status = rawStatus;
+
+    const conditions = [];
+    if (search) {
+      const like = "%" + search.toLowerCase() + "%";
+      conditions.push(
+        sql`(lower(${generationHistoryTable.prompt}) like ${like} or lower(${usersTable.email}) like ${like} or lower(coalesce(${usersTable.name}, '')) like ${like})`
+      );
+    }
+    if (toolType) {
+      conditions.push(sql`${generationHistoryTable.toolType} = ${toolType}`);
+    }
+    if (status) {
+      conditions.push(sql`${generationHistoryTable.status} = ${status}`);
+    }
+    const whereClause = conditions.length ? and(...conditions) : undefined;
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(generationHistoryTable)
+      .leftJoin(usersTable, eq(generationHistoryTable.userId, usersTable.id))
+      .where(whereClause);
+
+    const rows = await db
+      .select({
+        id: generationHistoryTable.id,
+        userId: generationHistoryTable.userId,
+        userEmail: usersTable.email,
+        userName: usersTable.name,
+        toolType: generationHistoryTable.toolType,
+        prompt: generationHistoryTable.prompt,
+        status: generationHistoryTable.status,
+        resultUrls: generationHistoryTable.resultUrls,
+        creditsUsed: generationHistoryTable.creditsUsed,
+        errorMessage: generationHistoryTable.errorMessage,
+        createdAt: generationHistoryTable.createdAt,
+      })
+      .from(generationHistoryTable)
+      .leftJoin(usersTable, eq(generationHistoryTable.userId, usersTable.id))
+      .where(whereClause)
+      .orderBy(desc(generationHistoryTable.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+
+    res.json({
+      records: rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
+      total: count,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(count / pageSize)),
+    });
+  } catch (err) {
+    console.error("Admin generations list error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
