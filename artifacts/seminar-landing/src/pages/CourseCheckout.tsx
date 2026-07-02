@@ -21,8 +21,21 @@ import {
   UserPlus,
   FileText,
   ScrollText,
+  Info,
+  ExternalLink,
 } from "lucide-react";
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "../components/PurchaseAgreement";
+import { Footer } from "../components/Footer";
+
+const VIBE_PLAN_CODE = "ai-video-startup";
+const VIBE_FALLBACK_FEATURES = [
+  "從零到上線：用 AI 完整打造一個商業系統",
+  "Vibecoding 工作流：自然語言 + AI 工具的開發模式",
+  "無代碼建站、金流、客服、行銷一條龍",
+  "AI 創業家完整課程內容，搭配影音實戰一次到位",
+];
+const VIBE_FALLBACK_DESC =
+  "用 AI 打造你的第一個賺錢系統。從產品發想、無代碼建站、自動化行銷到金流串接，完整教你如何把一個想法，用 AI 變成可以實際營運、產生收入的事業。";
 
 const LINE_URL = "https://lin.ee/xTi1XBz";
 
@@ -83,6 +96,7 @@ export default function CourseCheckout() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showVibeModal, setShowVibeModal] = useState(false);
   const [airwallexAvailable, setAirwallexAvailable] = useState(false);
   const [isOverseas, setIsOverseas] = useState(false);
 
@@ -473,6 +487,12 @@ export default function CourseCheckout() {
     }
   }
 
+  const vibePlan = plans.find((p) => p.code === VIBE_PLAN_CODE);
+  const vibeFeatures =
+    vibePlan && vibePlan.features.length > 0 ? vibePlan.features : VIBE_FALLBACK_FEATURES;
+  const vibeDesc =
+    (vibePlan?.description && vibePlan.description.trim()) || VIBE_FALLBACK_DESC;
+
   function goToLine() {
     setShowPaymentModal(false);
     window.open(LINE_URL, "_blank", "noopener,noreferrer");
@@ -537,38 +557,56 @@ export default function CourseCheckout() {
             {plans.map((p) => {
               const selected = p.code === selectedCode;
               const savings = campaign.originalPrice - p.price;
+              const isVibe = p.code === VIBE_PLAN_CODE;
               return (
-                <button
+                <div
                   key={p.code}
-                  type="button"
-                  onClick={() => setSelectedCode(p.code)}
-                  className={`w-full text-left rounded-xl border-2 p-4 transition-all ${
+                  className={`rounded-xl border-2 transition-all ${
                     selected ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="font-black text-base">{p.title}</span>
-                        {p.badge && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500">
-                            {p.badge}
-                          </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCode(p.code)}
+                    className={`w-full text-left p-4 ${isVibe ? "pb-1" : ""} focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-xl`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className="font-black text-base">{p.title}</span>
+                          {p.badge && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500">
+                              {p.badge}
+                            </span>
+                          )}
+                        </div>
+                        {p.description && (
+                          <p className="text-xs text-muted-foreground">{p.description}</p>
                         )}
                       </div>
-                      {p.description && (
-                        <p className="text-xs text-muted-foreground">{p.description}</p>
-                      )}
+                      <div className="text-right shrink-0">
+                        <div className="text-xs text-muted-foreground line-through">NT$ {campaign.originalPrice.toLocaleString()}</div>
+                        <div className="text-xl font-black text-primary">NT$ {p.price.toLocaleString()}</div>
+                        {savings > 0 && (
+                          <div className="text-[10px] text-red-500 font-bold">省 NT$ {savings.toLocaleString()}</div>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-xs text-muted-foreground line-through">NT$ {campaign.originalPrice.toLocaleString()}</div>
-                      <div className="text-xl font-black text-primary">NT$ {p.price.toLocaleString()}</div>
-                      {savings > 0 && (
-                        <div className="text-[10px] text-red-500 font-bold">省 NT$ {savings.toLocaleString()}</div>
-                      )}
+                  </button>
+                  {isVibe && (
+                    <div className="px-4 pb-3">
+                      <button
+                        type="button"
+                        onClick={() => setShowVibeModal(true)}
+                        aria-haspopup="dialog"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded"
+                      >
+                        <Info className="w-3 h-3" />
+                        什麼是 AI 創業家 Vibecoding 課程？
+                      </button>
                     </div>
-                  </div>
-                </button>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -580,6 +618,7 @@ export default function CourseCheckout() {
                 type="text"
                 placeholder="例：王小明"
                 value={name}
+                autoComplete="name"
                 onChange={(e) => setName(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                 required
@@ -591,6 +630,7 @@ export default function CourseCheckout() {
                 type="email"
                 placeholder="例：you@email.com"
                 value={email}
+                autoComplete="email"
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                 required
@@ -614,6 +654,7 @@ export default function CourseCheckout() {
                   type="tel"
                   placeholder="例：912345678"
                   value={phone}
+                  autoComplete="tel-national"
                   onChange={(e) => setPhone(e.target.value)}
                   className="flex-1 px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                   required
@@ -627,6 +668,7 @@ export default function CourseCheckout() {
                   type={showPassword ? "text" : "password"}
                   placeholder="至少 6 個字元"
                   value={password}
+                  autoComplete="new-password"
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full px-4 py-3 pr-12 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                   required
@@ -1025,6 +1067,86 @@ export default function CourseCheckout() {
         )}
       </AnimatePresence>
 
+      {/* Vibecoding info modal */}
+      <AnimatePresence>
+        {showVibeModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            onClick={() => setShowVibeModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-lg rounded-2xl bg-card border-2 border-primary/30 shadow-2xl shadow-primary/20 overflow-hidden max-h-[85vh] overflow-y-auto"
+            >
+              <button
+                type="button"
+                onClick={() => setShowVibeModal(false)}
+                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-muted/60 hover:bg-muted flex items-center justify-center transition-colors z-10"
+                aria-label="關閉"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <div className="p-6 sm:p-8">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-3">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  雙課程合購
+                </div>
+                <h3 className="text-xl sm:text-2xl font-black mb-3">
+                  AI 創業家 Vibecoding 課程
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+                  {vibeDesc}
+                </p>
+                <ul className="space-y-2 mb-5">
+                  {vibeFeatures.map((t) => (
+                    <li key={t} className="flex gap-2 text-sm">
+                      <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <span>{t}</span>
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  href="/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"
+                >
+                  了解更多 AI 創業家課程
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+              <div className="p-4 sm:p-5 border-t border-border bg-muted/20 flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowVibeModal(false)}
+                  className="flex-1 px-4 py-2.5 rounded-xl font-bold text-sm border-2 border-border hover:border-primary/40 transition-all"
+                >
+                  關閉
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCode(VIBE_PLAN_CODE);
+                    setShowVibeModal(false);
+                  }}
+                  className="flex-1 px-4 py-2.5 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg inline-flex items-center justify-center gap-1.5"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  選擇此方案
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Contract Modal */}
       <AnimatePresence>
         {showContractModal && (
@@ -1083,6 +1205,8 @@ export default function CourseCheckout() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <Footer />
     </div>
   );
 }
