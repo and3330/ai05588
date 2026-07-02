@@ -844,6 +844,277 @@ router.get("/admin/orders/region-stats", requireAdminOrSubAdmin, async (_req, re
   }
 });
 
+// ---------- Duplicate order cleanup ----------
+// A "duplicate" = same user + same plan (planCode, falling back to productName).
+// Keep priority: newest paid/completed row; otherwise newest pending row.
+// Only pending/failed rows are ever deletable. paid/completed/refunded are never touched.
+type DupRow = {
+  source: "purchase" | "order";
+  id: number;
+  userId: number | null;
+  userName: string | null;
+  userEmail: string | null;
+  productName: string | null;
+  planCode: string | null;
+  amount: number;
+  status: string;
+  createdAt: Date | null;
+};
+
+const DUP_PAID_STATUSES = new Set(["paid", "completed"]);
+const DUP_DELETABLE_STATUSES = new Set(["pending", "failed"]);
+
+async function computeDuplicateGroups(): Promise<Array<{
+  userId: number;
+  userName: string | null;
+  userEmail: string | null;
+  planKey: string;
+  keep: DupRow;
+  remove: DupRow[];
+}>> {
+  const [purchaseRows, orderRows] = await Promise.all([
+    db
+      .select({
+        id: purchasesTable.id,
+        userId: purchasesTable.userId,
+        productName: purchasesTable.productName,
+        planCode: purchasesTable.planCode,
+        amount: purchasesTable.amount,
+        status: purchasesTable.status,
+        createdAt: purchasesTable.createdAt,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+      })
+      .from(purchasesTable)
+      .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id)),
+    db
+      .select({
+        id: ordersTable.id,
+        userId: ordersTable.userId,
+        productName: ordersTable.productName,
+        planCode: ordersTable.planCode,
+        amount: ordersTable.amount,
+        status: ordersTable.status,
+        createdAt: ordersTable.createdAt,
+        userName: usersTable.name,
+        userEmail: usersTable.email,
+      })
+      .from(ordersTable)
+      .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id)),
+  ]);
+
+  const rows: DupRow[] = [
+    ...purchaseRows.map((r) => ({ ...r, source: "purchase" as const })),
+    ...orderRows.map((r) => ({ ...r, source: "order" as const })),
+  ];
+
+  const groups = new Map<string, DupRow[]>();
+  for (const row of rows) {
+    if (row.userId == null) continue;
+    const planKey = (row.planCode || row.productName || "").trim().toLowerCase();
+    if (!planKey) continue;
+    const key = `${row.userId}::${planKey}`;
+    const list = groups.get(key);
+    if (list) list.push(row);
+    else groups.set(key, [row]);
+  }
+
+  const result: Array<{
+    userId: number;
+    userName: string | null;
+    userEmail: string | null;
+    planKey: string;
+    keep: DupRow;
+    remove: DupRow[];
+  }> = [];
+
+  for (const [key, list] of groups) {
+    if (list.length < 2) continue;
+    const byNewest = (a: DupRow, b: DupRow) =>
+      (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
+    const paidRows = list.filter((r) => DUP_PAID_STATUSES.has(r.status)).sort(byNewest);
+    const pendingRows = list.filter((r) => r.status === "pending").sort(byNewest);
+    const keep = paidRows[0] ?? pendingRows[0];
+    if (!keep) continue;
+    const remove = list.filter(
+      (r) =>
+        !(r.source === keep.source && r.id === keep.id) &&
+        DUP_DELETABLE_STATUSES.has(r.status),
+    );
+    if (!remove.length) continue;
+    const planKey = key.split("::").slice(1).join("::");
+    result.push({
+      userId: keep.userId as number,
+      userName: keep.userName,
+      userEmail: keep.userEmail,
+      planKey,
+      keep,
+      remove,
+    });
+  }
+
+  result.sort((a, b) => (a.userEmail || "").localeCompare(b.userEmail || ""));
+  return result;
+}
+
+router.get("/admin/orders/duplicates", requireAdminOrSubAdmin, async (_req, res) => {
+  try {
+    const groups = await computeDuplicateGroups();
+    res.json({
+      groups,
+      totalRemovable: groups.reduce((s, g) => s + g.remove.length, 0),
+    });
+  } catch (err) {
+    console.error("Admin duplicate preview error:", err);
+    res.status(500).json({ message: "讀取重複訂單失敗" });
+  }
+});
+
+router.post("/admin/orders/duplicates/clean", requireAdmin, async (_req, res) => {
+  try {
+    // Recompute server-side at deletion time — never trust client-provided ids.
+    const groups = await computeDuplicateGroups();
+    const purchaseIds: number[] = [];
+    const orderIds: number[] = [];
+    for (const g of groups) {
+      for (const r of g.remove) {
+        if (r.source === "purchase") purchaseIds.push(r.id);
+        else orderIds.push(r.id);
+      }
+    }
+
+    let deletedPurchases = 0;
+    let deletedOrders = 0;
+    if (purchaseIds.length) {
+      const deleted = await db
+        .delete(purchasesTable)
+        .where(
+          and(
+            inArray(purchasesTable.id, purchaseIds),
+            inArray(purchasesTable.status, ["pending", "failed"] as const),
+          ),
+        )
+        .returning({ id: purchasesTable.id });
+      deletedPurchases = deleted.length;
+    }
+    if (orderIds.length) {
+      const deleted = await db
+        .delete(ordersTable)
+        .where(
+          and(
+            inArray(ordersTable.id, orderIds),
+            inArray(ordersTable.status, ["pending", "failed"] as const),
+          ),
+        )
+        .returning({ id: ordersTable.id });
+      deletedOrders = deleted.length;
+    }
+
+    console.log(
+      `Admin duplicate cleanup: deleted ${deletedPurchases} purchases + ${deletedOrders} orders across ${groups.length} groups`,
+    );
+    res.json({
+      message: `已清除 ${deletedPurchases + deletedOrders} 筆重複訂單（保留 ${groups.length} 筆）`,
+      deletedPurchases,
+      deletedOrders,
+      groupCount: groups.length,
+    });
+  } catch (err) {
+    console.error("Admin duplicate cleanup error:", err);
+    res.status(500).json({ message: "清除重複訂單失敗" });
+  }
+});
+
+// ---------- Bulk payment reminder ----------
+router.post("/admin/purchases/bulk-payment-reminder", requireAdminOrSubAdmin, async (req, res) => {
+  try {
+    const ids: number[] = Array.isArray(req.body?.ids)
+      ? req.body.ids.map((n: unknown) => Number(n)).filter((n: number) => Number.isInteger(n) && n > 0)
+      : [];
+    if (!ids.length) {
+      res.status(400).json({ message: "請先選取訂單" });
+      return;
+    }
+    if (ids.length > 50) {
+      res.status(400).json({ message: "一次最多寄送 50 筆" });
+      return;
+    }
+
+    const rows = await db
+      .select({
+        id: purchasesTable.id,
+        status: purchasesTable.status,
+        amount: purchasesTable.amount,
+        currency: purchasesTable.currency,
+        userEmail: usersTable.email,
+        userName: usersTable.name,
+      })
+      .from(purchasesTable)
+      .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
+      .where(inArray(purchasesTable.id, ids));
+
+    const baseUrl = getBaseUrl();
+    const checkoutUrl = `${baseUrl}/seminar-landing/checkout`;
+
+    let sent = 0;
+    let skipped = 0;
+    let failed = 0;
+    const details: Array<{ id: number; result: "sent" | "skipped" | "failed"; reason?: string }> = [];
+
+    for (const p of rows) {
+      // Only pending orders may receive a payment reminder.
+      if (p.status !== "pending") {
+        skipped++;
+        details.push({
+          id: p.id,
+          result: "skipped",
+          reason: DUP_PAID_STATUSES.has(p.status) ? "已付款" : `狀態為 ${p.status}`,
+        });
+        continue;
+      }
+      if (!p.userEmail) {
+        skipped++;
+        details.push({ id: p.id, result: "skipped", reason: "無 Email" });
+        continue;
+      }
+      const amount = p.currency?.toUpperCase() === "TWD"
+        ? `NT$ ${(p.amount / 100).toLocaleString()}`
+        : `${(p.currency || "TWD").toUpperCase()} ${(p.amount / 100).toFixed(2)}`;
+      const ok = await sendPendingPaymentReminderEmail({
+        to: p.userEmail,
+        name: p.userName || "朋友",
+        orderNumber: `PUR-${String(p.id).padStart(6, "0")}`,
+        amount,
+        checkoutUrl,
+      });
+      if (ok) {
+        sent++;
+        details.push({ id: p.id, result: "sent" });
+      } else {
+        failed++;
+        details.push({ id: p.id, result: "failed", reason: "寄送失敗" });
+      }
+      // Resend free tier allows ~2 req/s; stay under it.
+      await new Promise((r) => setTimeout(r, 600));
+    }
+
+    const notFound = ids.length - rows.length;
+    if (notFound > 0) skipped += notFound;
+
+    console.log(`Admin bulk payment reminder: sent=${sent} skipped=${skipped} failed=${failed}`);
+    res.json({
+      message: `已寄出 ${sent} 封，略過 ${skipped} 筆${failed ? `，失敗 ${failed} 筆` : ""}`,
+      sent,
+      skipped,
+      failed,
+      details,
+    });
+  } catch (err) {
+    console.error("Admin bulk payment reminder error:", err);
+    res.status(500).json({ message: "批量寄送失敗" });
+  }
+});
+
 router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);

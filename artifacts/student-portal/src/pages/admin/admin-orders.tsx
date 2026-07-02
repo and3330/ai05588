@@ -927,6 +927,162 @@ function BatchModal({
   );
 }
 
+type DupRow = {
+  source: "purchase" | "order";
+  id: number;
+  productName: string | null;
+  planCode: string | null;
+  amount: number;
+  status: string;
+  createdAt: string | null;
+};
+
+type DupGroup = {
+  userId: number;
+  userName: string | null;
+  userEmail: string | null;
+  planKey: string;
+  keep: DupRow;
+  remove: DupRow[];
+};
+
+function dupStatusLabel(s: string): string {
+  if (s === "completed" || s === "paid") return "已付款";
+  if (s === "pending") return "待付款";
+  if (s === "failed") return "失敗";
+  if (s === "refunded") return "已退款";
+  return s;
+}
+
+function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
+  isAdmin: boolean;
+  onClose: () => void;
+  onCleaned: () => void;
+}) {
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [groups, setGroups] = React.useState<DupGroup[]>([]);
+  const [totalRemovable, setTotalRemovable] = React.useState(0);
+  const [cleaning, setCleaning] = React.useState(false);
+  const [result, setResult] = React.useState<{ ok: boolean; text: string } | null>(null);
+
+  React.useEffect(() => {
+    let alive = true;
+    fetch(`/api/admin/orders/duplicates`, { credentials: "include" })
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.message || `HTTP ${r.status}`);
+        return data;
+      })
+      .then((data) => {
+        if (!alive) return;
+        setGroups(data.groups || []);
+        setTotalRemovable(data.totalRemovable || 0);
+        setLoading(false);
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setError(e instanceof Error ? e.message : "讀取失敗");
+        setLoading(false);
+      });
+    return () => { alive = false; };
+  }, []);
+
+  async function handleClean() {
+    if (!window.confirm(`確定要清除 ${totalRemovable} 筆重複訂單？\n只會刪除「待付款 / 失敗」的重複紀錄，已付款訂單不受影響。此操作不可復原。`)) return;
+    setCleaning(true);
+    setResult(null);
+    try {
+      const r = await fetch(`/api/admin/orders/duplicates/clean`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setResult({ ok: false, text: data.message || `清除失敗 (${r.status})` });
+      } else {
+        setResult({ ok: true, text: data.message || "已清除" });
+        setGroups([]);
+        setTotalRemovable(0);
+        onCleaned();
+      }
+    } catch (e) {
+      setResult({ ok: false, text: e instanceof Error ? e.message : "清除失敗" });
+    } finally {
+      setCleaning(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="px-6 pt-6 pb-3">
+          <h3 className="text-lg font-bold text-foreground">清除重複訂單</h3>
+          <p className="text-sm text-muted-foreground mt-1">
+            同一位學員 + 同一方案有多筆紀錄時視為重複。有已付款就保留已付款那筆，否則保留最新一筆待付款；只刪除多餘的「待付款 / 失敗」紀錄。
+          </p>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 pb-3">
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            </div>
+          ) : error ? (
+            <div className="text-sm text-red-600 bg-red-50 rounded-xl px-4 py-3">{error}</div>
+          ) : groups.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground text-sm">
+              {result?.ok ? result.text : "目前沒有重複訂單，不需要清理。"}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {groups.map((g, i) => (
+                <div key={i} className="border border-border rounded-xl p-4">
+                  <div className="text-sm font-semibold text-foreground">
+                    {g.userName || "（未命名）"} <span className="text-muted-foreground font-normal">{g.userEmail}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mb-2">方案：{g.keep.planCode || g.keep.productName || g.planKey}</div>
+                  <div className="text-xs bg-green-50 text-green-700 rounded-lg px-3 py-2 mb-1.5">
+                    保留：#{g.keep.id}（{dupStatusLabel(g.keep.status)}・NT$ {(g.keep.amount / 100).toLocaleString()}・{g.keep.createdAt ? new Date(g.keep.createdAt).toLocaleString("zh-TW") : "—"}）
+                  </div>
+                  {g.remove.map((r) => (
+                    <div key={`${r.source}-${r.id}`} className="text-xs bg-red-50 text-red-600 rounded-lg px-3 py-2 mb-1.5">
+                      刪除：#{r.id}（{dupStatusLabel(r.status)}・NT$ {(r.amount / 100).toLocaleString()}・{r.createdAt ? new Date(r.createdAt).toLocaleString("zh-TW") : "—"}）
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {result && groups.length > 0 && (
+          <div className={`mx-6 mb-2 text-sm px-4 py-2.5 rounded-xl ${result.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
+            {result.text}
+          </div>
+        )}
+        <div className="flex gap-3 px-6 pb-6 pt-2">
+          <button
+            onClick={onClose}
+            className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted/50 transition-colors"
+          >
+            關閉
+          </button>
+          {groups.length > 0 && (
+            <button
+              onClick={handleClean}
+              disabled={cleaning || !isAdmin}
+              title={isAdmin ? undefined : "僅主管理員可執行清除"}
+              className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {cleaning ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+              確認清除 {totalRemovable} 筆
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type ColumnKey = "type" | "orderNumber" | "student" | "product" | "amount" | "channel" | "fee" | "invoice" | "net" | "status" | "grant" | "time";
 
 const ALL_COLUMNS: { key: ColumnKey; label: string }[] = [
@@ -1276,6 +1432,9 @@ export default function AdminOrders() {
   const [voidingId, setVoidingId] = React.useState<number | null>(null);
   const [batchOpen, setBatchOpen] = React.useState(false);
   const [manualOrderOpen, setManualOrderOpen] = React.useState(false);
+  const [dupOpen, setDupOpen] = React.useState(false);
+  const [bulkRemindSending, setBulkRemindSending] = React.useState(false);
+  const [bulkRemindMsg, setBulkRemindMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
   const [visibleColumns, setVisibleColumns] = React.useState<Set<ColumnKey>>(loadVisibleColumns);
   const [regionStats, setRegionStats] = React.useState<RegionStats | null>(null);
   const [regionOpen, setRegionOpen] = React.useState(false);
@@ -1621,6 +1780,54 @@ export default function AdminOrders() {
     setResendingId(null);
   };
 
+  const handleBulkReminder = async () => {
+    // Only pending purchase orders may receive a payment reminder.
+    const pendingIds = orders
+      .filter((o) => o.source === "purchase" && o.status === "pending" && selectedIds.has(o.id))
+      .map((o) => o.id);
+    const excluded = selectedIds.size - pendingIds.length;
+    if (!pendingIds.length) {
+      setBulkRemindMsg({ ok: false, text: "選取的訂單中沒有「待付款」訂單，不需寄送" });
+      return;
+    }
+    if (!window.confirm(`確定要向 ${pendingIds.length} 筆「待付款」訂單寄送催付款通知？${excluded > 0 ? `\n（已自動排除 ${excluded} 筆非待付款訂單）` : ""}`)) return;
+    setBulkRemindSending(true);
+    setBulkRemindMsg(null);
+    let sent = 0;
+    let skipped = excluded;
+    let failedCount = 0;
+    try {
+      const CHUNK = 20;
+      for (let i = 0; i < pendingIds.length; i += CHUNK) {
+        const chunk = pendingIds.slice(i, i + CHUNK);
+        setBulkRemindMsg({ ok: true, text: `寄送中… ${Math.min(i + CHUNK, pendingIds.length)}/${pendingIds.length}` });
+        const res = await fetch(`/api/admin/purchases/bulk-payment-reminder`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: chunk }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setBulkRemindMsg({ ok: false, text: data.message || `寄送失敗 (${res.status})，已寄出 ${sent} 封` });
+          setBulkRemindSending(false);
+          return;
+        }
+        sent += data.sent || 0;
+        skipped += data.skipped || 0;
+        failedCount += data.failed || 0;
+      }
+      setBulkRemindMsg({
+        ok: failedCount === 0,
+        text: `已寄出 ${sent} 封${skipped ? `，略過 ${skipped} 筆` : ""}${failedCount ? `，失敗 ${failedCount} 筆` : ""}`,
+      });
+    } catch (e) {
+      setBulkRemindMsg({ ok: false, text: e instanceof Error ? e.message : "寄送失敗" });
+    } finally {
+      setBulkRemindSending(false);
+    }
+  };
+
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -1661,6 +1868,14 @@ export default function AdminOrders() {
             <Coins className="w-4 h-4 text-blue-600" />
             <span className="font-bold text-blue-600 text-sm">{topupCount} 筆充值</span>
           </div>
+          <button
+            onClick={() => setDupOpen(true)}
+            className="px-3 py-2 rounded-xl border border-red-200 bg-white text-sm font-medium text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2"
+            title="找出並清除同一學員同一方案的重複訂單"
+          >
+            <Trash2 className="w-4 h-4" />
+            清除重複訂單
+          </button>
           <button
             onClick={handleExportCsv}
             disabled={filteredOrders.length === 0}
@@ -1881,6 +2096,17 @@ export default function AdminOrders() {
           >
             批量編輯
           </button>
+          <button
+            onClick={handleBulkReminder}
+            disabled={bulkRemindSending}
+            className="px-3 py-1.5 bg-amber-500 text-white rounded-lg text-xs font-medium hover:bg-amber-600 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+          >
+            {bulkRemindSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+            批量寄送催付款
+          </button>
+          {bulkRemindMsg && (
+            <span className={`text-xs ${bulkRemindMsg.ok ? "text-green-700" : "text-red-600"}`}>{bulkRemindMsg.text}</span>
+          )}
           <button
             onClick={() => setSelectedIds(new Set())}
             className="px-3 py-1.5 bg-white border border-border text-muted-foreground rounded-lg text-xs font-medium hover:bg-muted/50 transition-colors"
@@ -2401,6 +2627,17 @@ export default function AdminOrders() {
           selectedIds={Array.from(selectedIds)}
           onClose={() => setBatchOpen(false)}
           onDone={() => {
+            fetchOrders();
+            setSelectedIds(new Set());
+          }}
+        />
+      )}
+
+      {dupOpen && (
+        <DuplicatesModal
+          isAdmin={user?.role === "admin"}
+          onClose={() => setDupOpen(false)}
+          onCleaned={() => {
             fetchOrders();
             setSelectedIds(new Set());
           }}
