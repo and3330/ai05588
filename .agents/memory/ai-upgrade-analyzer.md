@@ -22,3 +22,9 @@ three, or you get either spurious 500s or blank UI.
   one scoped exception — its 100萬 target and product-ladder price tiers are a
   *teaching framework/公式*, allowed, but it must still avoid claiming the user's
   past results and must include a "results vary" disclaimer.
+
+**Output truncation:** the Traditional-Chinese JSON can exceed 8192 output
+tokens (finish_reason=length) → truncated JSON → SyntaxError → intermittent
+"AI 回應格式錯誤". The ARK endpoint accepts max_tokens=16384; keep both the
+initial and retry calls at that budget, and log finish_reason + text length on
+every parse failure so truncation vs malformed output is distinguishable.

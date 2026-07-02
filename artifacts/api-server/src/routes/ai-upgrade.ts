@@ -179,7 +179,7 @@ JSON 格式：
 
     const completion = await arkClient.chat.completions.create({
       model: ARK_CHAT_MODEL,
-      max_tokens: 8192,
+      max_tokens: 16384,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: `我的產業/行業/產品是：${industry}` },
@@ -187,6 +187,7 @@ JSON 格式：
     });
 
     const text = completion.choices?.[0]?.message?.content || "";
+    const finishReason = completion.choices?.[0]?.finish_reason;
 
     function extractJson(raw: string): string {
       let s = raw
@@ -218,10 +219,12 @@ JSON 格式：
     try {
       parsed = tryParse(text);
     } catch {
-      console.error("AI upgrade: JSON parse failed, retrying...");
+      console.error(
+        `AI upgrade: JSON parse failed (finish_reason=${finishReason}, length=${text.length}), retrying...`,
+      );
       const retry = await arkClient.chat.completions.create({
         model: ARK_CHAT_MODEL,
-        max_tokens: 8192,
+        max_tokens: 16384,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: `我的產業/行業/產品是：${industry}` },
@@ -230,7 +233,15 @@ JSON 格式：
         ],
       });
       const retryText = retry.choices?.[0]?.message?.content || "";
-      parsed = tryParse(retryText);
+      const retryFinish = retry.choices?.[0]?.finish_reason;
+      try {
+        parsed = tryParse(retryText);
+      } catch (retryErr) {
+        console.error(
+          `AI upgrade: retry JSON parse also failed (finish_reason=${retryFinish}, length=${retryText.length})`,
+        );
+        throw retryErr;
+      }
     }
 
     if (
