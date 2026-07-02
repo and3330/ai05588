@@ -102,7 +102,7 @@ router.post("/ai-upgrade/analyze", async (req: Request, res: Response) => {
       const sessionUserId = (req.session as { userId?: number } | undefined)?.userId ?? null;
       await db.insert(aiUpgradeSubmissionsTable).values({
         industry,
-        result: { industryName: industry.slice(0, 60), opening: reply, chatMode: true },
+        result: { industryName: industry.slice(0, 60), opening: reply, textMode: true },
         userId: sessionUserId,
         ipAddress: clientIp === "unknown" ? null : clientIp,
       });
