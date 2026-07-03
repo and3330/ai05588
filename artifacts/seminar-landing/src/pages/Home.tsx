@@ -378,7 +378,7 @@ export default function Home() {
                       </span>
                     </h1>
                     <p className="text-sm sm:text-lg text-muted-foreground leading-relaxed">
-                      不用寫程式、不用懂技術。從商業模式、無代碼建站、金流串接到 AI 自動成交，
+                      用 Vibe Coding 無代碼寫程式，不用懂技術。從商業模式、無代碼建站、金流串接到 AI 自動成交，
                       一個人就能蓋出可以實際營運、24 小時自動收錢的事業。
                     </p>
                   </motion.div>
