@@ -90,7 +90,7 @@ function injectMeta(html: string, meta: RouteMeta): string {
   const title = escapeHtmlAttr(meta.title);
   const description = escapeHtmlAttr(meta.description);
   const ogImage = escapeHtmlAttr(meta.ogImage ?? DEFAULT_OG_IMAGE);
-  const url = escapeHtmlAttr(`${SITE_URL}${meta.path}`);
+  const url = escapeHtmlAttr(`${SITE_URL}${meta.path.endsWith("/") ? meta.path : meta.path + "/"}`);
 
   let out = html;
   out = out.replace(/<title>[\s\S]*?<\/title>/, `<title>${title}</title>`);

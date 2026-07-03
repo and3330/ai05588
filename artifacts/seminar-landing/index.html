@@ -17,15 +17,23 @@
     <meta name="author" content="ANDY 小安老師 — Nocoding AI 大學" />
     <script>
       (function(){
-        var u = window.location.origin + '/';
-        var link = document.createElement('link');
-        link.rel = 'canonical';
+        var path = window.location.pathname;
+        if (path !== '/' && !path.endsWith('/')) path += '/';
+        var u = window.location.origin + path;
+        var link = document.querySelector('link[rel="canonical"]');
+        if (!link) {
+          link = document.createElement('link');
+          link.rel = 'canonical';
+          document.head.appendChild(link);
+        }
         link.href = u;
-        document.head.appendChild(link);
-        var meta = document.createElement('meta');
-        meta.setAttribute('property', 'og:url');
+        var meta = document.querySelector('meta[property="og:url"]');
+        if (!meta) {
+          meta = document.createElement('meta');
+          meta.setAttribute('property', 'og:url');
+          document.head.appendChild(meta);
+        }
         meta.content = u;
-        document.head.appendChild(meta);
         document.querySelectorAll('meta[property="og:image"],meta[name="twitter:image"]').forEach(function(m){
           var src = m.getAttribute('content');
           if(src && src.startsWith('/')) m.setAttribute('content', window.location.origin + src);

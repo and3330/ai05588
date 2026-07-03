@@ -23,3 +23,14 @@ place). When you add a route to `ROUTE_META`, add the matching rewrite too.
 **Also:** the dev server (vite dev) does NOT run the prerender plugin, so OG meta
 is only correct in a production build — never debug share titles from the dev
 preview URL. Changes require a redeploy to take effect.
+
+**Trailing-slash canonical form:** because prerendered routes are directories
+(`/<path>/index.html`), production 301s `/vsl` → `/vsl/`. Sitemap `<loc>`,
+canonical, and prerendered og:url must ALL use the trailing-slash form or
+Search Console flags "URL has redirect".
+
+**Canonical upsert rule:** the inline head script must derive canonical/og:url
+from `location.pathname` (normalized to trailing slash), never hardcode
+origin+'/' (that claims homepage canonical on every page), and must UPSERT
+(querySelector first, create only if missing) so prerender-injected og:url
+isn't duplicated.
