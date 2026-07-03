@@ -371,7 +371,7 @@ export default function Home() {
                       AI 創業家｜17 堂完整課程 · 無代碼建站
                     </div>
                     <h1 className="text-[26px] leading-[1.15] sm:text-3xl md:text-5xl font-black mb-3 sm:leading-tight">
-                      用 AI 打造你的
+                      用 Vibe Coding AI 打造你的
                       <br className="md:hidden" />
                       <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
                         {" "}第一個自動賺錢系統
