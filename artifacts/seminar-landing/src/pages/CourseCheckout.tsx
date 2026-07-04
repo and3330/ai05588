@@ -974,8 +974,8 @@ export default function CourseCheckout() {
                 >
                   <CreditCard className="w-6 h-6 shrink-0" />
                   <div className="flex-1 text-left">
-                    <p className="text-base">Stripe 信用卡一次付清</p>
-                    <p className="text-xs text-white/80 font-normal">立即跳轉付款，付款後寄送開課通知</p>
+                    <p className="text-base">信用卡一次付清</p>
+                    <p className="text-xs text-white/80 font-normal">Stripe 安全加密刷卡，付款後寄送開課通知</p>
                   </div>
                   <ArrowRight className="w-5 h-5 shrink-0" />
                 </button>

@@ -1185,8 +1185,8 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                     <CreditCard className="w-6 h-6 text-white" />
                   </div>
                   <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-primary transition-colors">Stripe 信用卡一次付清</p>
-                    <p className="text-xs text-muted-foreground">安全加密線上刷卡，即時開通</p>
+                    <p className="font-bold text-foreground group-hover:text-primary transition-colors">信用卡一次付清</p>
+                    <p className="text-xs text-muted-foreground">Stripe 安全加密線上刷卡，即時開通</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
