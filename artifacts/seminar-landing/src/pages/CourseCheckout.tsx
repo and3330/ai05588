@@ -27,6 +27,8 @@ import {
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "../components/PurchaseAgreement";
 import { Footer } from "../components/Footer";
 
+const SHOW_ECPAY_INSTALLMENTS = false;
+
 const VIBE_PLAN_CODE = "ai-video-startup";
 const VIBE_FALLBACK_FEATURES = [
   "從零到上線：用 AI 完整打造一個商業系統",
@@ -1008,6 +1010,7 @@ export default function CourseCheckout() {
                       <ArrowRight className="w-5 h-5 text-teal-600 shrink-0" />
                     </button>
 
+                    {SHOW_ECPAY_INSTALLMENTS && (<>
                     <button
                       type="button"
                       onClick={() => handleEcpayInstallmentPay(3)}
@@ -1033,6 +1036,7 @@ export default function CourseCheckout() {
                       </div>
                       <ArrowRight className="w-5 h-5 text-indigo-600 shrink-0" />
                     </button>
+                    </>)}
 
                     <button
                       type="button"

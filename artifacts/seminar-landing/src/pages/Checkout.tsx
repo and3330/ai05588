@@ -8,6 +8,8 @@ import { useSimplified } from "../lib/useSimplified";
 import { useCountdownTimer, CountdownTimer } from "../components/CountdownTimer";
 import { CheckoutFaq } from "../components/CheckoutFaq";
 
+const SHOW_ECPAY_INSTALLMENTS = false;
+
 const features = [
   "17 堂完整影音課程",
   "AI 自動賺錢系統全套建置",
@@ -1220,6 +1222,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-teal-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
 
+                {SHOW_ECPAY_INSTALLMENTS && (<>
                 <button
                   onClick={() => handleEcpayInstallmentPayment(3)}
                   className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-blue-500/30 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 transition-all duration-200 group"
@@ -1247,6 +1250,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-indigo-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
                 </button>
+                </>)}
 
                 <button
                   onClick={handleInstallmentPayment}
