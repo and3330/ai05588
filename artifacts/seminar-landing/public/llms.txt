@@ -1,0 +1,24 @@
+# NonCodingAI (雲停駐 / 用 Vibe Coding AI 打造你的第一個自動賺錢系統)
+
+> NonCodingAI teaches non-developers how to use "Vibe Coding" (AI-assisted, no-code/low-code development) to build and launch their own automated online businesses — websites, tools, and income systems — without writing traditional code. The site hosts course marketing pages, a "Vicoding" done-for-you service, a student showcase, an AI transformation diagnostic tool, and public articles.
+
+## Primary pages
+
+- [Home](https://noncodingai.com/): Main landing page for the Vibe Coding AI course — building your first automated income system.
+- [Video Sales Letter](https://noncodingai.com/vsl/): In-depth video walkthrough of the Vibe Coding AI creator program.
+- [Global (English)](https://noncodingai.com/global/): English-language version of the main course landing page for international visitors.
+- [AI Video Course](https://noncodingai.com/course/ai-video/): Course page for using AI to produce commercial/marketing video content.
+- [Services](https://noncodingai.com/services/): Done-for-you "Vicoding" website and tool development service for people who don't want to build it themselves.
+- [Student Showcase](https://noncodingai.com/showcase/): Real websites and products built by students using Vibe Coding AI.
+- [AI Upgrade Diagnostic](https://noncodingai.com/ai-upgrade/): Interactive tool that assesses a business's AI transformation readiness.
+
+## Other resources
+
+- [Terms of Service](https://noncodingai.com/terms/)
+- [Privacy Policy](https://noncodingai.com/privacy/)
+- [Sitemap](https://noncodingai.com/sitemap.xml): Full, authoritative list of indexable public pages; use it to discover article pages and any additional canonical URLs.
+
+## Notes for AI crawlers
+
+- Checkout, payment, and post-purchase confirmation pages (`/buy`, `/checkout`, `/checkout/success`, `/thank-you`, `/capture`) are excluded from indexing (see `robots.txt`) and should not be cited as informational content.
+- Article content is published dynamically under `/articles/{slug}`; consult the sitemap for current article URLs.
