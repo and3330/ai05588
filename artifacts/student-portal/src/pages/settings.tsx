@@ -1,5 +1,6 @@
 import React from "react";
-import { useGetMe } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { BeautifulInput } from "@/components/ui/beautiful-input";
 import { Loader2, Check, AlertCircle, Eye, EyeOff } from "lucide-react";
@@ -18,7 +19,12 @@ function formatExpiry(value?: string | null): string | null {
 
 export default function Settings() {
   const { data: user } = useGetMe();
+  const queryClient = useQueryClient();
   const membershipExpiry = formatExpiry(user?.membershipExpiresAt);
+  const [name, setName] = React.useState("");
+  const [savingName, setSavingName] = React.useState(false);
+  const [nameError, setNameError] = React.useState<string | null>(null);
+  const [nameSuccess, setNameSuccess] = React.useState(false);
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
@@ -27,6 +33,47 @@ export default function Settings() {
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState(false);
+
+  React.useEffect(() => {
+    if (user?.name) setName(user.name);
+  }, [user?.name]);
+
+  const nameChanged = name.trim() !== "" && name.trim() !== (user?.name ?? "");
+
+  async function handleSaveName(e: React.FormEvent) {
+    e.preventDefault();
+    setNameError(null);
+    setNameSuccess(false);
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setNameError("姓名不可為空");
+      return;
+    }
+    setSavingName(true);
+    try {
+      const res = await fetch(`/api/auth/update-name`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNameError(data.message || "修改失敗");
+        return;
+      }
+      queryClient.setQueryData(getGetMeQueryKey(), (old: typeof user) =>
+        old ? { ...old, name: data.name } : old,
+      );
+      queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+      setNameSuccess(true);
+      setTimeout(() => setNameSuccess(false), 4000);
+    } catch {
+      setNameError("網路錯誤，請稍後再試");
+    } finally {
+      setSavingName(false);
+    }
+  }
 
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -92,12 +139,40 @@ export default function Settings() {
             </div>
           </div>
 
-          <BeautifulInput 
-            label="姓名"
-            defaultValue={user?.name}
-            disabled
-          />
-          
+          <form onSubmit={handleSaveName} className="space-y-3">
+            <BeautifulInput
+              label="姓名"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="輸入您的姓名"
+            />
+
+            {nameError && (
+              <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 px-4 py-3 rounded-xl">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                {nameError}
+              </div>
+            )}
+
+            {nameSuccess && (
+              <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 px-4 py-3 rounded-xl">
+                <Check className="w-4 h-4 flex-shrink-0" />
+                姓名已更新成功
+              </div>
+            )}
+
+            <BeautifulButton type="submit" disabled={savingName || !nameChanged}>
+              {savingName ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  儲存中...
+                </span>
+              ) : (
+                "儲存姓名"
+              )}
+            </BeautifulButton>
+          </form>
+
           <BeautifulInput 
             label="電子郵件"
             defaultValue={user?.email}

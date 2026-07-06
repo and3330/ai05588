@@ -231,6 +231,43 @@ router.post("/auth/change-password", async (req, res) => {
   }
 });
 
+router.post("/auth/update-name", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+
+  const { name } = req.body as { name?: string };
+  if (typeof name !== "string" || !name.trim()) {
+    res.status(400).json({ message: "姓名不可為空" });
+    return;
+  }
+  const trimmed = name.trim();
+  if (trimmed.length > 100) {
+    res.status(400).json({ message: "姓名長度不可超過 100 個字元" });
+    return;
+  }
+
+  try {
+    const [updated] = await db
+      .update(usersTable)
+      .set({ name: trimmed })
+      .where(eq(usersTable.id, userId))
+      .returning({ id: usersTable.id, name: usersTable.name });
+
+    if (!updated) {
+      res.status(401).json({ message: "使用者不存在" });
+      return;
+    }
+
+    res.json({ message: "姓名已更新", name: updated.name });
+  } catch (err) {
+    console.error("Update name error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.post("/auth/forgot-password", async (req, res) => {
   try {
     const { email } = req.body as { email?: string };

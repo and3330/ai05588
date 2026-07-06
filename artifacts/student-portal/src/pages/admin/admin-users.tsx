@@ -936,6 +936,9 @@ export default function AdminUsers() {
   const [emailEditId, setEmailEditId] = React.useState<number | null>(null);
   const [emailEditValue, setEmailEditValue] = React.useState("");
   const [savingEmail, setSavingEmail] = React.useState(false);
+  const [nameEditId, setNameEditId] = React.useState<number | null>(null);
+  const [nameEditValue, setNameEditValue] = React.useState("");
+  const [savingName, setSavingName] = React.useState(false);
 
   const isAdmin = currentUser?.role === "admin";
   const isSubAdmin = currentUser?.role === "sub_admin";
@@ -963,6 +966,31 @@ export default function AdminUsers() {
       alert("更新 Email 時發生錯誤");
     } finally {
       setSavingEmail(false);
+    }
+  };
+
+  const handleSaveName = async (userId: number) => {
+    const trimmed = nameEditValue.trim();
+    if (!trimmed) return;
+    setSavingName(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/name`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setUsers((prev) => prev.map((u) => u.id === userId ? { ...u, name: data.name } : u));
+        setNameEditId(null);
+      } else {
+        alert(data.message || "更新失敗");
+      }
+    } catch {
+      alert("更新姓名時發生錯誤");
+    } finally {
+      setSavingName(false);
     }
   };
 
@@ -1667,7 +1695,35 @@ export default function AdminUsers() {
                         <span className="w-4.5 h-4.5 block" />
                       )}
                     </td>
-                    <td className="px-4 py-3 font-medium text-foreground">{u.name}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">
+                      {nameEditId === u.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={nameEditValue}
+                            onChange={(e) => setNameEditValue(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === "Enter") handleSaveName(u.id); if (e.key === "Escape") setNameEditId(null); }}
+                            className="w-full px-2 py-1 rounded border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary/30"
+                            autoFocus
+                          />
+                          <button onClick={() => handleSaveName(u.id)} disabled={savingName} className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors disabled:opacity-50">
+                            {savingName ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                          </button>
+                          <button onClick={() => setNameEditId(null)} className="p-1 text-muted-foreground hover:bg-muted rounded transition-colors">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="group inline-flex items-center gap-1">
+                          {u.name}
+                          {isAdmin && (
+                            <button onClick={() => { setNameEditId(u.id); setNameEditValue(u.name); }} className="opacity-0 group-hover:opacity-100 p-0.5 text-muted-foreground hover:text-primary transition-all">
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                          )}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {emailEditId === u.id ? (
                         <div className="flex items-center gap-1.5">
@@ -1909,7 +1965,33 @@ export default function AdminUsers() {
                     </button>
                   )}
                   <div className="flex-1 flex items-center justify-between min-w-0">
-                    <span className="font-medium text-foreground truncate">{u.name}</span>
+                    {nameEditId === u.id ? (
+                      <div className="flex items-center gap-1.5 flex-1 mr-2">
+                        <input
+                          type="text"
+                          value={nameEditValue}
+                          onChange={(e) => setNameEditValue(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter") handleSaveName(u.id); if (e.key === "Escape") setNameEditId(null); }}
+                          className="flex-1 min-w-0 px-2 py-1 rounded border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-1 focus:ring-primary/30"
+                          autoFocus
+                        />
+                        <button onClick={() => handleSaveName(u.id)} disabled={savingName} className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors disabled:opacity-50">
+                          {savingName ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        <button onClick={() => setNameEditId(null)} className="p-1 text-muted-foreground hover:bg-muted rounded transition-colors">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="group inline-flex items-center gap-1 min-w-0">
+                        <span className="font-medium text-foreground truncate">{u.name}</span>
+                        {isAdmin && (
+                          <button onClick={() => { setNameEditId(u.id); setNameEditValue(u.name); }} className="p-0.5 text-muted-foreground hover:text-primary transition-all flex-shrink-0">
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        )}
+                      </span>
+                    )}
                     <div className="flex items-center gap-2 flex-shrink-0">
                       {u.role === "admin" ? (
                         <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">永久啟用</span>

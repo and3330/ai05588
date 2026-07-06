@@ -6206,6 +6206,42 @@ router.put("/admin/users/:id/email", requireAdmin, async (req: Request, res: Res
   }
 });
 
+router.put("/admin/users/:id/name", requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = parseInt(String(req.params.id));
+    if (Number.isNaN(userId)) {
+      res.status(400).json({ message: "無效的用戶 ID" });
+      return;
+    }
+    const { name } = req.body;
+    if (typeof name !== "string" || !name.trim()) {
+      res.status(400).json({ message: "姓名不可為空" });
+      return;
+    }
+    const trimmed = name.trim();
+    if (trimmed.length > 100) {
+      res.status(400).json({ message: "姓名長度不可超過 100 個字元" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(usersTable)
+      .set({ name: trimmed })
+      .where(eq(usersTable.id, userId))
+      .returning({ id: usersTable.id, name: usersTable.name });
+
+    if (!updated) {
+      res.status(404).json({ message: "找不到該用戶" });
+      return;
+    }
+
+    res.json({ message: "姓名已更新", name: updated.name });
+  } catch (err) {
+    console.error("Update name error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.get("/admin/showcase-websites", requireAdminOrSubAdmin, async (_req: Request, res: Response) => {
   try {
     const rows = await db
