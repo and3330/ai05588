@@ -115,5 +115,69 @@ from = "/privacy/"
 to = "/privacy/index.html"
 
 [[services.production.rewrites]]
+from = "/globalmysg"
+to = "/globalmysg/index.html"
+
+[[services.production.rewrites]]
+from = "/globalmysg/"
+to = "/globalmysg/index.html"
+
+[[services.production.rewrites]]
+from = "/replit-credits"
+to = "/replit-credits/index.html"
+
+[[services.production.rewrites]]
+from = "/replit-credits/"
+to = "/replit-credits/index.html"
+
+[[services.production.rewrites]]
+from = "/checkout"
+to = "/checkout/index.html"
+
+[[services.production.rewrites]]
+from = "/checkout/"
+to = "/checkout/index.html"
+
+[[services.production.rewrites]]
+from = "/checkout/success"
+to = "/checkout/success/index.html"
+
+[[services.production.rewrites]]
+from = "/checkout/success/"
+to = "/checkout/success/index.html"
+
+[[services.production.rewrites]]
+from = "/webout"
+to = "/webout/index.html"
+
+[[services.production.rewrites]]
+from = "/webout/"
+to = "/webout/index.html"
+
+[[services.production.rewrites]]
+from = "/malaysia"
+to = "/malaysia/index.html"
+
+[[services.production.rewrites]]
+from = "/malaysia/"
+to = "/malaysia/index.html"
+
+[[services.production.rewrites]]
+from = "/capture"
+to = "/capture/index.html"
+
+[[services.production.rewrites]]
+from = "/capture/"
+to = "/capture/index.html"
+
+[[services.production.rewrites]]
+from = "/global/checkout"
+to = "/global/checkout/index.html"
+
+[[services.production.rewrites]]
+from = "/global/checkout/"
+to = "/global/checkout/index.html"
+
+[[services.production.rewrites]]
 from = "/*"
 to = "/index.html"

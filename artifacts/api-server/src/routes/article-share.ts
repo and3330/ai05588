@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { announcementsTable } from "@workspace/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -206,8 +206,129 @@ function notFoundPage(slug: string): string {
 </html>`;
 }
 
-router.get("/articles", (_req: Request, res: Response) => {
-  res.redirect(302, "/");
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+router.get("/articles/sitemap.xml", async (_req: Request, res: Response) => {
+  try {
+    const rows = await db
+      .select({
+        slug: announcementsTable.slug,
+        createdAt: announcementsTable.createdAt,
+      })
+      .from(announcementsTable)
+      .where(
+        and(
+          eq(announcementsTable.published, true),
+          eq(announcementsTable.shareable, true),
+        ),
+      );
+
+    const urls = rows
+      .filter((row): row is typeof row & { slug: string } => !!row.slug)
+      .map((row) => {
+        const loc = `${SITE_URL}/articles/${encodeURIComponent(row.slug)}`;
+        const lastmod = new Date(row.createdAt).toISOString().slice(0, 10);
+        return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.6</priority>\n  </url>`;
+      })
+      .join("\n");
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`;
+
+    res
+      .status(200)
+      .set("Content-Type", "application/xml; charset=utf-8")
+      .set("Cache-Control", "public, max-age=0, s-maxage=1800")
+      .send(xml);
+  } catch (err) {
+    console.error("Article sitemap error:", err);
+    res
+      .status(500)
+      .set("Content-Type", "application/xml; charset=utf-8")
+      .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>`);
+  }
+});
+
+router.get("/articles", async (_req: Request, res: Response) => {
+  try {
+    const rows = await db
+      .select({
+        title: announcementsTable.title,
+        slug: announcementsTable.slug,
+        category: announcementsTable.category,
+        content: announcementsTable.content,
+        createdAt: announcementsTable.createdAt,
+      })
+      .from(announcementsTable)
+      .where(
+        and(
+          eq(announcementsTable.published, true),
+          eq(announcementsTable.shareable, true),
+        ),
+      )
+      .orderBy(desc(announcementsTable.createdAt));
+
+    const url = `${SITE_URL}/articles`;
+    const listItems = rows
+      .filter((row): row is typeof row & { slug: string } => !!row.slug)
+      .map((row) => {
+        const categoryLabel = row.category === "knowledge" ? "知識文章" : "最新公告";
+        const href = `/articles/${encodeURIComponent(row.slug)}`;
+        return `<a class="article-item" href="${href}">
+          <span class="badge">${escapeHtml(categoryLabel)}</span>
+          <h2>${escapeHtml(row.title)}</h2>
+          <p class="excerpt">${escapeHtml(buildDescription(row.content))}</p>
+          <span class="meta">${escapeHtml(formatDate(new Date(row.createdAt)))}</span>
+        </a>`;
+      })
+      .join("\n");
+
+    const html = `<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    ${metaHead({
+      title: "文章列表｜Nocoding AI 大學",
+      description: "瀏覽 Nocoding AI 大學發布的最新公告與知識文章，掌握 AI 創業與無代碼開發的最新資訊。",
+      url,
+      image: DEFAULT_OG_IMAGE,
+    })}
+    <style>${PAGE_STYLE}
+    .article-list { display: flex; flex-direction: column; gap: 16px; }
+    .article-item { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid #f3e8ff; border-radius: 16px; padding: 20px 24px; transition: box-shadow 0.15s; }
+    .article-item:hover { box-shadow: 0 4px 16px rgba(124,58,237,0.12); }
+    .article-item h2 { margin: 8px 0; font-size: 20px; color: #111827; }
+    .article-item .excerpt { margin: 0 0 8px; color: #4b5563; font-size: 14px; }
+    .article-item .meta { color: #9ca3af; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    ${siteHeader()}
+    <main>
+      <h1>文章列表</h1>
+      <div class="article-list">
+        ${rows.length > 0 ? listItems : `<p style="color:#6b7280;">目前尚無公開文章。</p>`}
+      </div>
+      ${ctaBlock()}
+    </main>
+    <footer>© ${new Date().getFullYear()} Nocoding AI 大學. All rights reserved.</footer>
+  </body>
+</html>`;
+
+    res
+      .status(200)
+      .set("Content-Type", "text/html; charset=utf-8")
+      .set("Cache-Control", "public, max-age=0, s-maxage=300")
+      .send(html);
+  } catch (err) {
+    console.error("Article archive page error:", err);
+    res.redirect(302, "/");
+  }
 });
 
 router.get("/articles/:slug", async (req: Request, res: Response) => {

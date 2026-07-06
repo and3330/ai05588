@@ -132,6 +132,27 @@ const ROUTE_META: RouteMeta[] = [
     title: "隱私權政策｜Nocoding AI 大學",
     description: "Nocoding AI 大學隱私權保護政策與個人資料處理說明。",
   },
+  {
+    path: "/globalmysg",
+    title: "Nocoding AI Malaysia & Singapore｜AI Business Builder",
+    description:
+      "Build your AI-powered income system without writing code. Join Nocoding AI University's Malaysia & Singapore program and learn to launch a profitable online business in 90 minutes.",
+  },
+  {
+    path: "/replit-credits",
+    title: "Replit 額度領取教學｜Nocoding AI 大學",
+    description: "手把手教你如何領取並使用 Replit 額度，加速你的 AI 無代碼開發流程。",
+  },
+];
+
+const NOINDEX_ROUTES: string[] = [
+  "/checkout",
+  "/checkout/success",
+  "/webout",
+  "/malaysia",
+  "/capture",
+  "/course/ai-video/checkout",
+  "/global/checkout",
 ];
 
 function escapeHtmlAttr(value: string): string {
@@ -210,6 +231,15 @@ function injectMeta(html: string, meta: RouteMeta): string {
   return out;
 }
 
+function injectNoindex(html: string): string {
+  let out = html;
+  out = out.replace(
+    /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/,
+    `<meta name="robots" content="noindex, nofollow" />`,
+  );
+  return out;
+}
+
 function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
   return {
     name: "prerender-route-meta",
@@ -224,7 +254,16 @@ function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
         const target = path.join(routeDir, "index.html");
         fs.writeFileSync(target, injectMeta(indexHtml, meta), "utf-8");
       }
-      console.log(`[prerender-route-meta] wrote ${ROUTE_META.length} per-route HTML files`);
+      const noindexHtml = injectNoindex(indexHtml);
+      for (const routePath of NOINDEX_ROUTES) {
+        const routeDir = path.join(outDirAbs, ...routePath.split("/").filter(Boolean));
+        fs.mkdirSync(routeDir, { recursive: true });
+        const target = path.join(routeDir, "index.html");
+        fs.writeFileSync(target, noindexHtml, "utf-8");
+      }
+      console.log(
+        `[prerender-route-meta] wrote ${ROUTE_META.length} per-route HTML files, ${NOINDEX_ROUTES.length} noindex shells`,
+      );
     },
   };
 }

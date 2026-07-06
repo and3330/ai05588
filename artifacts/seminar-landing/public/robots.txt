@@ -2,7 +2,12 @@ User-agent: *
 Allow: /
 Disallow: /checkout
 Disallow: /checkout/success
+Disallow: /webout
+Disallow: /malaysia
 Disallow: /thank-you
 Disallow: /capture
+Disallow: /global/checkout
+Disallow: /course/ai-video/checkout
 
 Sitemap: https://noncodingai.com/sitemap.xml
+Sitemap: https://noncodingai.com/articles/sitemap.xml
