@@ -10,10 +10,18 @@ interface RouteMeta {
   title: string;
   description: string;
   ogImage?: string;
+  /** Route-specific JSON-LD object(s). Omit when no schema.org type genuinely matches the page. */
+  schema?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 const SITE_URL = "https://noncodingai.com";
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.jpg`;
+
+const ORGANIZATION = {
+  "@type": "Organization",
+  name: "Nocoding AI 大學",
+  url: SITE_URL,
+};
 
 const ROUTE_META: RouteMeta[] = [
   {
@@ -22,6 +30,21 @@ const ROUTE_META: RouteMeta[] = [
     description:
       "用 AI 製作專業級商業影片！從腳本、配音、剪輯到上字幕，一條龍學會用 AI 工具產出高轉換率的廣告影片、社群短片與品牌故事。ANDY 小安老師手把手帶你實作。",
     ogImage: `${SITE_URL}/og-ai-video.jpg`,
+    schema: {
+      "@context": "https://schema.org",
+      "@type": "Course",
+      name: "AI 影音實戰｜從零打造高質感商業影片",
+      description:
+        "用 AI 製作專業級商業影片！從腳本、配音、剪輯到上字幕，一條龍學會用 AI 工具產出高轉換率的廣告影片、社群短片與品牌故事。ANDY 小安老師手把手帶你實作。",
+      provider: ORGANIZATION,
+      instructor: { "@type": "Person", name: "ANDY 小安老師" },
+      inLanguage: "zh-TW",
+      hasCourseInstance: {
+        "@type": "CourseInstance",
+        courseMode: "online",
+        name: "AI 影音實戰線上課程",
+      },
+    },
   },
   {
     path: "/course/ai-video/checkout",
@@ -34,6 +57,21 @@ const ROUTE_META: RouteMeta[] = [
     title: "Nocoding AI Global｜AI Business Builder — 國際版",
     description:
       "Build your AI-powered income system without writing code. Join the global Nocoding AI University and learn to launch a profitable online business in 90 minutes.",
+    schema: {
+      "@context": "https://schema.org",
+      "@type": "Course",
+      name: "Nocoding AI Global｜AI Business Builder",
+      description:
+        "Build your AI-powered income system without writing code. Join the global Nocoding AI University and learn to launch a profitable online business.",
+      provider: ORGANIZATION,
+      instructor: { "@type": "Person", name: "ANDY" },
+      inLanguage: "en",
+      hasCourseInstance: {
+        "@type": "CourseInstance",
+        courseMode: "online",
+        name: "Free Online Seminar",
+      },
+    },
   },
   {
     path: "/vsl",
@@ -45,6 +83,15 @@ const ROUTE_META: RouteMeta[] = [
     path: "/services",
     title: "服務項目｜AI 顧問與企業培訓 — Nocoding AI 大學",
     description: "提供企業 AI 導入顧問、客製化培訓、品牌 AI 系統建置。讓你的團隊用 AI 提升 10 倍效率。",
+    schema: {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      serviceType: "AI 無代碼建站與自動化顧問服務",
+      name: "Vicoding 開發服務",
+      description: "提供企業 AI 導入顧問、客製化培訓、品牌 AI 系統建置，讓團隊用 AI 提升效率。",
+      provider: ORGANIZATION,
+      areaServed: "TW",
+    },
   },
   {
     path: "/showcase",
@@ -55,6 +102,15 @@ const ROUTE_META: RouteMeta[] = [
     path: "/ai-upgrade",
     title: "AI 升級方案｜為你的事業裝上 AI 引擎 — Nocoding AI 大學",
     description: "幫你的網站、行銷、客服全面升級為 AI 驅動。一次完成自動化系統建置，立刻看到成效。",
+    schema: {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      serviceType: "AI 業務升級導入服務",
+      name: "AI 升級方案",
+      description: "幫網站、行銷、客服全面升級為 AI 驅動，一次完成自動化系統建置。",
+      provider: ORGANIZATION,
+      areaServed: "TW",
+    },
   },
   {
     path: "/buy",
@@ -133,6 +189,24 @@ function injectMeta(html: string, meta: RouteMeta): string {
       `<meta property="og:url" content="${url}" />\n    <meta property="og:title"`,
     );
   }
+
+  // Strip the homepage-only JSON-LD (Course + FAQPage) that lives in the shared shell,
+  // then inject this route's own schema (if any) so pages never ship mismatched structured data.
+  out = out.replace(
+    /\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/g,
+    "",
+  );
+  if (meta.schema) {
+    const blocks = Array.isArray(meta.schema) ? meta.schema : [meta.schema];
+    const scripts = blocks
+      .map(
+        (block) =>
+          `<script type="application/ld+json">\n${JSON.stringify(block, null, 2)}\n</script>`,
+      )
+      .join("\n    ");
+    out = out.replace("</head>", `    ${scripts}\n  </head>`);
+  }
+
   return out;
 }
 

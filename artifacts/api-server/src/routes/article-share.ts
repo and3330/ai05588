@@ -66,6 +66,45 @@ function formatDate(date: Date): string {
   }
 }
 
+function articleSchema(opts: {
+  headline: string;
+  description: string;
+  url: string;
+  image: string;
+  datePublished: Date;
+  dateModified: Date;
+}): string {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: opts.headline,
+    description: opts.description,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": opts.url,
+    },
+    datePublished: opts.datePublished.toISOString(),
+    dateModified: opts.dateModified.toISOString(),
+    image: [opts.image],
+    author: {
+      "@type": "Organization",
+      name: "Nocoding AI 大學",
+      url: SITE_URL,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "Nocoding AI 大學",
+      url: SITE_URL,
+      logo: {
+        "@type": "ImageObject",
+        url: `${SITE_URL}/logo.png`,
+      },
+    },
+  };
+  const json = JSON.stringify(data, null, 2).replace(/<\/script/gi, "<\\/script");
+  return `<script type="application/ld+json">\n${json}\n</script>`;
+}
+
 function metaHead(opts: {
   title: string;
   description: string;
@@ -180,6 +219,7 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
         content: announcementsTable.content,
         category: announcementsTable.category,
         createdAt: announcementsTable.createdAt,
+        updatedAt: announcementsTable.updatedAt,
       })
       .from(announcementsTable)
       .where(
@@ -212,6 +252,14 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
       description,
       url,
       image: DEFAULT_OG_IMAGE,
+    })}
+    ${articleSchema({
+      headline: article.title,
+      description,
+      url,
+      image: DEFAULT_OG_IMAGE,
+      datePublished: new Date(article.createdAt),
+      dateModified: new Date(article.updatedAt ?? article.createdAt),
     })}
     <style>${PAGE_STYLE}</style>
   </head>
