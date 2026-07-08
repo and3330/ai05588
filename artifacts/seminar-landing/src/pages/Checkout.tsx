@@ -8,7 +8,7 @@ import { useSimplified } from "../lib/useSimplified";
 import { useCountdownTimer, CountdownTimer } from "../components/CountdownTimer";
 import { CheckoutFaq } from "../components/CheckoutFaq";
 
-const SHOW_ECPAY_INSTALLMENTS = false;
+const SHOW_ECPAY_INSTALLMENTS = true;
 
 const features = [
   "17 堂完整影音課程",

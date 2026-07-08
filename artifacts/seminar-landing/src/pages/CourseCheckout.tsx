@@ -27,7 +27,7 @@ import {
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "../components/PurchaseAgreement";
 import { Footer } from "../components/Footer";
 
-const SHOW_ECPAY_INSTALLMENTS = false;
+const SHOW_ECPAY_INSTALLMENTS = true;
 
 const VIBE_PLAN_CODE = "ai-video-startup";
 const VIBE_FALLBACK_FEATURES = [
