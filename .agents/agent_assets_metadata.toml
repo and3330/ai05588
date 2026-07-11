@@ -239,3 +239,9 @@ id = "IhFDK1BGaDUKSjeOB4rz1"
 uri = "file://attached_assets/richmenu/line_richmenu_2x2.png"
 type = "image"
 title = "LINE 圖文選單 2×2 (2500×1686)"
+
+[[outputs]]
+id = "KLCqZjCHpdQopQKs8vZ-s"
+uri = "file://.local/packages/ai-video-landing.zip"
+type = "unspecified"
+title = "AI 影音課程落地頁模組 (ai-video-landing.zip)"
