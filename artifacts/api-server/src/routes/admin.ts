@@ -7019,7 +7019,7 @@ router.post("/admin/invoices/import", async (req, res) => {
       buyerName: String(inv.buyerName || inv["買受人"] || "") || null,
       buyerEmail: String(inv.buyerEmail || inv["Email"] || inv["email"] || "") || null,
       buyerIdentifier: String(inv.buyerIdentifier || inv["統編"] || "") || null,
-      itemName: String(inv.itemName || inv["品名"] || inv["商品名稱"] || "AI創業家課程"),
+      itemName: String(inv.itemName || inv["品名"] || inv["商品名稱"] || "課程費用"),
       amount: Number(inv.amount || inv["金額"] || 0),
       currency: String(inv.currency || inv["幣別"] || "TWD"),
       source: "manual" as const,
