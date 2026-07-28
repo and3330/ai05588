@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, AlertCircle, Sparkles } from "lucide-react";
+import { Check, AlertCircle, Sparkles, Globe, ExternalLink, Star } from "lucide-react";
 import { openSeminarRegistration } from "../lib/seminar";
 import { PortfolioSection } from "../components/PortfolioSection";
 import { tracking } from "../lib/tracking";
@@ -45,6 +45,92 @@ function SignupCard({ compact = false }: { compact?: boolean }) {
         </p>
       )}
     </div>
+  );
+}
+
+interface ShowcaseWebsite {
+  id: number;
+  url: string;
+  title: string;
+  description: string | null;
+  screenshotUrl: string | null;
+  userName: string | null;
+  featured: boolean;
+}
+
+function StudentShowcaseSection() {
+  const [websites, setWebsites] = useState<ShowcaseWebsite[]>([]);
+
+  useEffect(() => {
+    fetch(`/api/showcase-websites/public?type=student`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: ShowcaseWebsite[]) => setWebsites(Array.isArray(data) ? data.slice(0, 6) : []))
+      .catch(() => setWebsites([]));
+  }, []);
+
+  if (websites.length === 0) return null;
+
+  return (
+    <section className="py-20 relative">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center mb-10">
+          <h2 className="text-2xl md:text-4xl font-black mb-3">學員作品集</h2>
+          <p className="text-muted-foreground">零程式背景的學員，用 AI 做出來的真實網站</p>
+        </div>
+        <div className="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {websites.map((site) => (
+            <motion.a
+              key={site.id}
+              href={site.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-50px" }}
+              transition={{ duration: 0.4 }}
+              className="group block bg-card rounded-2xl border border-border overflow-hidden hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300"
+            >
+              {site.screenshotUrl ? (
+                <div className="aspect-[16/10] overflow-hidden bg-muted">
+                  <img
+                    src={site.screenshotUrl}
+                    alt={site.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover object-top group-hover:scale-[1.04] transition-transform duration-500"
+                  />
+                </div>
+              ) : (
+                <div className="aspect-[16/10] bg-gradient-to-br from-primary/10 to-background flex items-center justify-center">
+                  <Globe className="w-12 h-12 text-primary/30" />
+                </div>
+              )}
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <h3 className="font-bold text-foreground leading-snug line-clamp-1 group-hover:text-primary transition-colors">
+                    {site.title}
+                  </h3>
+                  {site.featured && (
+                    <Star className="w-4 h-4 text-amber-500 fill-amber-500 flex-shrink-0 mt-0.5" />
+                  )}
+                </div>
+                {site.description && (
+                  <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{site.description}</p>
+                )}
+                <div className="flex items-center justify-between">
+                  {site.userName && (
+                    <span className="text-xs text-muted-foreground">by {site.userName}</span>
+                  )}
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-primary ml-auto">
+                    造訪網站
+                    <ExternalLink className="w-3 h-3" />
+                  </span>
+                </div>
+              </div>
+            </motion.a>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -163,8 +249,11 @@ export default function SeminarAd() {
         </div>
       </div>
 
-      {/* 學員作品集 */}
+      {/* 講師作品集 */}
       <PortfolioSection />
+
+      {/* 學員作品集 */}
+      <StudentShowcaseSection />
     </div>
   );
 }
