@@ -64,7 +64,7 @@ function StudentShowcaseSection() {
   useEffect(() => {
     fetch(`/api/showcase-websites/public?type=student`)
       .then((r) => (r.ok ? r.json() : []))
-      .then((data: ShowcaseWebsite[]) => setWebsites(Array.isArray(data) ? data.slice(0, 6) : []))
+      .then((data: ShowcaseWebsite[]) => setWebsites(Array.isArray(data) ? data.slice(0, 12) : []))
       .catch(() => setWebsites([]));
   }, []);
 
@@ -77,8 +77,10 @@ function StudentShowcaseSection() {
           <h2 className="text-2xl md:text-4xl font-black mb-3">學員作品集</h2>
           <p className="text-muted-foreground">零程式背景的學員，用 AI 做出來的真實網站</p>
         </div>
-        <div className="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {websites.map((site) => (
+        <div className="relative -mx-4 sm:-mx-6 lg:-mx-8">
+        <div className="overflow-x-auto snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8 [scrollbar-width:thin] pb-4 cursor-grab active:cursor-grabbing">
+        <div className="flex gap-5 px-4 sm:px-6 lg:px-8 w-max">
+          {websites.map((site, i) => (
             <motion.a
               key={site.id}
               href={site.url}
@@ -87,8 +89,8 @@ function StudentShowcaseSection() {
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }}
-              transition={{ duration: 0.4 }}
-              className="group block bg-card rounded-2xl border border-border overflow-hidden hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300"
+              transition={{ delay: i * 0.05, duration: 0.4 }}
+              className="group snap-start shrink-0 w-[260px] sm:w-[280px] md:w-[300px] block bg-card rounded-2xl border border-border overflow-hidden hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300 hover:-translate-y-1"
             >
               {site.screenshotUrl ? (
                 <div className="aspect-[16/10] overflow-hidden bg-muted">
@@ -128,6 +130,9 @@ function StudentShowcaseSection() {
               </div>
             </motion.a>
           ))}
+        </div>
+        </div>
+        <p className="text-center text-xs text-muted-foreground mt-2">← 左右滑動查看更多作品 →</p>
         </div>
       </div>
     </section>
