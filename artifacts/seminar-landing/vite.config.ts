@@ -25,6 +25,24 @@ const ORGANIZATION = {
 
 const ROUTE_META: RouteMeta[] = [
   {
+    path: "/seminar",
+    title: "免費說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統",
+    description:
+      "不用寫程式，以前要花上百萬的系統，現在用 AI 就能自己做出來。30 分鐘免費線上說明會，帶你看懂形象網站、自動收款、LINE Bot、AI 客服怎麼用 AI 打造。",
+    ogImage: `${SITE_URL}/og-image.jpg`,
+    schema: {
+      "@context": "https://schema.org",
+      "@type": "Event",
+      name: "AI 創業家免費線上說明會",
+      description:
+        "30 分鐘免費線上直播說明會：不用寫程式，用 AI 打造你的第一個賺錢系統。",
+      eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+      organizer: ORGANIZATION,
+      inLanguage: "zh-TW",
+      isAccessibleForFree: true,
+    },
+  },
+  {
     path: "/course/ai-video",
     title: "AI 影音實戰｜從零打造高質感商業影片 — Nocoding AI 大學",
     description:
