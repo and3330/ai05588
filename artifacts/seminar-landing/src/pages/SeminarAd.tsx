@@ -78,13 +78,17 @@ export default function SeminarAd() {
           <h1 className="text-3xl md:text-5xl font-black leading-tight mb-4">
             不用寫程式，
             <br className="md:hidden" />
+            也可以做出
             <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent animate-gradient inline-block">
-              以前要花上百萬的系統
+              以前要花上百萬
             </span>
             <br />
-            現在用 AI 就能自己做出來
+            才能產出的賺錢系統
           </h1>
-          <p className="text-base md:text-lg text-muted-foreground">
+          <p className="text-base md:text-lg font-bold text-foreground/90 mb-2 tracking-wide">
+            電商網站 × 課程網站 × CRM 系統 × LINE BOT 串接 × 課程報名頁 × AI 夥伴
+          </p>
+          <p className="text-sm md:text-base text-muted-foreground">
             AI 創業家｜免費線上說明會，30 分鐘帶你看懂怎麼做
           </p>
         </motion.div>
