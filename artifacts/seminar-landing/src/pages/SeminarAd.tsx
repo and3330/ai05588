@@ -240,18 +240,6 @@ export default function SeminarAd() {
           </motion.div>
         </div>
 
-        {/* Bottom CTA (mobile emphasis) */}
-        <div className="max-w-xl mx-auto mt-16 text-center">
-          <p className="text-muted-foreground mb-4 text-sm">
-            聽完 30 分鐘，你會知道 AI 能幫你做到什麼程度
-          </p>
-          <button
-            onClick={() => openSeminarRegistration("seminar-ad-bottom")}
-            className="w-full sm:w-auto px-12 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-primary-foreground font-black text-lg shadow-lg shadow-primary/30 hover:opacity-90 transition-all"
-          >
-            立即免費報名說明會
-          </button>
-        </div>
       </div>
 
       {/* 講師作品集 */}
