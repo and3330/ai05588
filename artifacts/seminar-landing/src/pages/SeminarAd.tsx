@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { motion } from "framer-motion";
 import { Check, AlertCircle, Sparkles } from "lucide-react";
 import { openSeminarRegistration } from "../lib/seminar";
+import { PortfolioSection } from "../components/PortfolioSection";
 import { tracking } from "../lib/tracking";
 
 const PAIN_POINTS = [
@@ -161,6 +162,9 @@ export default function SeminarAd() {
           </button>
         </div>
       </div>
+
+      {/* 學員作品集 */}
+      <PortfolioSection />
     </div>
   );
 }
