@@ -176,6 +176,66 @@ export default function MyCourses() {
         </Link>
       </motion.div>
 
+      {!loading && !err && !hasAnyEnrollment && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-[2rem] border border-primary/25 bg-gradient-to-br from-primary/5 via-card to-card p-8 sm:p-10"
+        >
+          <div className="flex items-center gap-2 text-primary font-bold text-sm mb-3">
+            <Sparkles className="w-4 h-4" />
+            尚未開通課程
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-display font-bold mb-3">
+            選一門課，開通你的學習後台
+          </h2>
+          <p className="text-muted-foreground max-w-2xl mb-8">
+            購買任一課程後，AI 工具、生成紀錄、社群討論區、資源下載區等功能會自動開通。
+            目前你可以先看看下方課程介紹，或直接聯繫客服。
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+            {[
+              { step: "1", title: "選擇課程", desc: "看課程介紹與方案內容" },
+              { step: "2", title: "完成付款", desc: "支援信用卡、分期與轉帳" },
+              { step: "3", title: "自動開通", desc: "回到後台即可開始上課" },
+            ].map((s) => (
+              <div key={s.step} className="rounded-2xl border border-border bg-background/60 p-5">
+                <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center mb-3">
+                  {s.step}
+                </div>
+                <p className="font-bold mb-1">{s.title}</p>
+                <p className="text-sm text-muted-foreground">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            {courses
+              .filter((c) => !c.comingSoon)
+              .map((c) => (
+                <a
+                  key={c.id}
+                  href={c.landingUrl || LANDING_FALLBACK[c.slug] || "/"}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-sm shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all"
+                >
+                  {c.title}
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+              ))}
+            <a
+              href={LINE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-border font-bold text-sm hover:border-primary/40 transition-all"
+            >
+              <MessageCircle className="w-4 h-4" />
+              問客服
+            </a>
+          </div>
+        </motion.div>
+      )}
+
       <div>
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-display font-bold flex items-center gap-2">

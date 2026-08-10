@@ -126,6 +126,8 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   });
 
   const [hasAiVideoCourse, setHasAiVideoCourse] = React.useState(false);
+  const [hasAnyCourse, setHasAnyCourse] = React.useState(false);
+  const [coursesLoaded, setCoursesLoaded] = React.useState(false);
   const [isTaiwan, setIsTaiwan] = React.useState(false);
 
   React.useEffect(() => {
@@ -143,15 +145,23 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         setHasAiVideoCourse(
           courses.some((c) => c.slug === "ai-video" && c.enrolled),
         );
+        setHasAnyCourse(courses.some((c) => c.enrolled));
       })
-      .catch(() => setHasAiVideoCourse(false));
+      .catch(() => {
+        setHasAiVideoCourse(false);
+        // Fail open: never lock a paying student out because of a network error.
+        setHasAnyCourse(true);
+      })
+      .finally(() => setCoursesLoaded(true));
     fetch("/api/tax-lookup/availability", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : { available: false }))
       .then((d) => setIsTaiwan(Boolean(d.available)))
       .catch(() => setIsTaiwan(false));
   }, [user]);
 
-  if (isLoading || !user) {
+  const isStudentRole = user?.role !== "admin" && user?.role !== "sub_admin";
+
+  if (isLoading || !user || (isStudentRole && !coursesLoaded)) {
     return (
       <div className="min-h-screen w-full flex flex-col items-center justify-center bg-background">
         <Loader2 className="w-12 h-12 text-primary animate-spin mb-4" />
@@ -162,7 +172,20 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
   const isStarterTier = user.courseTier === "starter";
 
-  const studentGroups: NavGroup[] = [
+  // No course purchased yet -> minimal portal that guides them to buy.
+  const noCourseGroups: NavGroup[] = [
+    {
+      title: "開始使用",
+      emoji: "🚀",
+      items: [
+        { href: "/my-courses", label: "我的課程", icon: BookOpen },
+        { href: "/faq", label: "常見問答", icon: HelpCircle },
+        { href: "/settings", label: "個人設定", icon: Settings },
+      ],
+    },
+  ];
+
+  const fullStudentGroups: NavGroup[] = [
     {
       title: "學習中心",
       emoji: "📚",
@@ -318,6 +341,9 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         },
       ]
     : [];
+
+  const studentGroups: NavGroup[] =
+    isStudentRole && !hasAnyCourse ? noCourseGroups : fullStudentGroups;
 
   const allGroups = [...studentGroups, ...adminGroups];
 
