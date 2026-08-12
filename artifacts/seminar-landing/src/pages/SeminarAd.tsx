@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Check, AlertCircle, Sparkles, Globe, ExternalLink, Star } from "lucide-react";
 import { openSeminarRegistration } from "../lib/seminar";
 import { PortfolioSection } from "../components/PortfolioSection";
+import { PriceIncreaseBanner } from "../components/PriceIncreaseBanner";
 import { tracking } from "../lib/tracking";
 
 const PAIN_POINTS = [
@@ -148,7 +149,14 @@ export default function SeminarAd() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div
+      className="min-h-screen bg-background text-foreground"
+      style={{ paddingTop: "var(--price-banner-h, 0px)" }}
+    >
+      <PriceIncreaseBanner
+        source="seminar-ad"
+        onCtaClick={() => openSeminarRegistration("seminar-ad-price-banner")}
+      />
       {/* Banner */}
       <div className="relative">
         <img

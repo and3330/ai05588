@@ -12,6 +12,7 @@ import { TestimonialsSection } from "../components/TestimonialsSection";
 import { Footer } from "../components/Footer";
 import { tracking } from "../lib/tracking";
 import { useCountdownTimer } from "../components/CountdownTimer";
+import { PriceIncreaseBanner } from "../components/PriceIncreaseBanner";
 
 const Checkout = lazy(() => import("./Checkout"));
 
@@ -91,7 +92,17 @@ export default function Vsl() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground">
+    <div
+      className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground"
+      style={{ paddingTop: "var(--price-banner-h, 0px)" }}
+    >
+      <PriceIncreaseBanner
+        source="vsl"
+        onCtaClick={() => {
+          tracking.clickCheckout("vsl_price_banner");
+          checkoutRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
       <section className="relative pt-12 pb-8 sm:pt-16 sm:pb-12 bg-gradient-to-b from-primary/5 via-background to-background">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-[1600px]">
           <motion.div

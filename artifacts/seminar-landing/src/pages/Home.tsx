@@ -16,6 +16,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
+import { PriceIncreaseBanner } from "../components/PriceIncreaseBanner";
 import { MobilePurchaseCta } from "../components/MobilePurchaseCta";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
@@ -327,6 +328,12 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-primary-foreground">
+      <PriceIncreaseBanner
+        source="home"
+        onCtaClick={() =>
+          document.getElementById("register")?.scrollIntoView({ behavior: "smooth", block: "start" })
+        }
+      />
       <Navbar />
       <main ref={mainRef}>
         {/* ===== Hero + Sidebar (ai-video template) ===== */}
