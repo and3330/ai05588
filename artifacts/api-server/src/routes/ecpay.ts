@@ -259,7 +259,7 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
         ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
         : "AI創業家｜用AI打造你的第一個賺錢系統";
     const seminarExpired = isSeminarExpired(req);
-    const basePrice = isCfPlan ? cfRow!.price : planKey === "ai-video" ? 5980 : (seminarExpired ? 6988 : 6888);
+    const basePrice = isCfPlan ? cfRow!.price : planKey === "ai-video" ? 5980 : (seminarExpired ? 9800 : 6888);
 
     const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const amount = appliedPartner?.finalPrice ?? basePrice;

@@ -1,74 +1,34 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Clock } from "lucide-react";
 
-const TIMER_STORAGE_KEY = "checkout_timer_start";
-// 第一輪限時優惠倒數：1 天又 15 小時（第一次進站就開始）。第一輪結束後不顯示
-// 「已結束」，改為每 3 小時無限循環倒數，優惠價永遠維持不調漲。
-export const TIMER_DURATION_MS = (24 + 15) * 60 * 60 * 1000;
-export const CYCLE_DURATION_MS = 3 * 60 * 60 * 1000;
+// 全站統一的優惠截止時間（台北時間 2026/8/16 23:59:59）。
+// 8/17 起課程調漲為 NT$9,800（伺服器端 seminar-timer 同步此期限）。
+export const SEMINAR_DEADLINE_MS = new Date("2026-08-16T23:59:59+08:00").getTime();
 
-// 永遠回傳 > 0 的剩餘毫秒：第一輪走 39 小時，之後每 3 小時自動循環重來。
-function cyclicRemaining(start: number): number {
-  const elapsed = Date.now() - start;
-  if (elapsed < TIMER_DURATION_MS) return TIMER_DURATION_MS - elapsed;
-  const into = (elapsed - TIMER_DURATION_MS) % CYCLE_DURATION_MS;
-  return CYCLE_DURATION_MS - into;
-}
-
-// Drives the countdown from the server-authoritative seminar timer (signed
-// cookie) so the displayed time matches the server-decided price. localStorage
-// is only a fallback when the timer endpoint is unreachable.
+// 所有頁面的倒數計時器都倒數到同一個固定期限；到期後 remaining 為 0，
+// 各計時器 UI 自動隱藏，結帳價格由伺服器依同一期限決定。
 export function useCountdownTimer() {
   const [remaining, setRemaining] = useState<number | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-
-    function startTicking(start: number) {
-      function tick() {
-        setRemaining(cyclicRemaining(start));
-      }
-      tick();
-      intervalRef.current = setInterval(tick, 1000);
-    }
-
-    function startFromLocalStorage() {
-      let startTime = localStorage.getItem(TIMER_STORAGE_KEY);
-      if (!startTime) {
-        const now = Date.now().toString();
-        localStorage.setItem(TIMER_STORAGE_KEY, now);
-        startTime = now;
-      }
-      let start = parseInt(startTime, 10);
-      if (!Number.isFinite(start)) {
-        start = Date.now();
-        localStorage.setItem(TIMER_STORAGE_KEY, start.toString());
-      }
-      startTicking(start);
-    }
-
-    fetch("/api/seminar/timer", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("timer"))))
-      .then((d: { startMs?: number; remainingMs?: number }) => {
-        if (cancelled) return;
-        const start =
-          typeof d.startMs === "number"
-            ? d.startMs
-            : Date.now() - (TIMER_DURATION_MS - (d.remainingMs ?? TIMER_DURATION_MS));
-        startTicking(start);
-      })
-      .catch(() => {
-        if (!cancelled) startFromLocalStorage();
-      });
-
-    return () => {
-      cancelled = true;
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
+    const tick = () => setRemaining(Math.max(0, SEMINAR_DEADLINE_MS - Date.now()));
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
   }, []);
 
   return remaining;
+}
+
+export const SEMINAR_PRICE_BEFORE = 6888;
+export const SEMINAR_PRICE_AFTER = 9800;
+
+// 期限前/後應顯示的課程價格（與伺服器收款邏輯同一組常數與期限）。
+export function useSeminarPricing() {
+  const remaining = useCountdownTimer();
+  const expired = remaining !== null && remaining <= 0;
+  const price = expired ? SEMINAR_PRICE_AFTER : SEMINAR_PRICE_BEFORE;
+  return { remaining, expired, price, priceLabel: `NT$ ${price.toLocaleString()}` };
 }
 
 export function CountdownTimer({ remaining }: { remaining: number | null }) {

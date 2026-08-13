@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { ShoppingCart, ArrowRight } from "lucide-react";
 import { tracking } from "../lib/tracking";
+import { useSeminarPricing } from "./CountdownTimer";
 
 export function BuyFloatingBar() {
   const [show, setShow] = useState(false);
+  const { priceLabel } = useSeminarPricing();
 
   useEffect(() => {
     function onScroll() {
@@ -28,7 +30,7 @@ export function BuyFloatingBar() {
             <div className="text-xs text-muted-foreground">第二波早鳥價</div>
             <div className="flex items-baseline gap-2">
               <span className="text-xs text-muted-foreground line-through">NT$ 29,600</span>
-              <span className="text-xl font-black text-foreground">NT$ 6,888</span>
+              <span className="text-xl font-black text-foreground">{priceLabel}</span>
             </div>
           </div>
           <a
@@ -37,7 +39,7 @@ export function BuyFloatingBar() {
             className="group flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-black text-base bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all"
           >
             <ShoppingCart className="w-5 h-5" />
-            <span className="sm:hidden">立即購買 NT$ 6,888</span>
+            <span className="sm:hidden">立即購買 {priceLabel}</span>
             <span className="hidden sm:inline">立即購買，馬上開始</span>
             <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
           </a>

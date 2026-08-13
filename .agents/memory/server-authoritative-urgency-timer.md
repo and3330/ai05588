@@ -10,14 +10,16 @@ A checkout countdown that raises the price after it expires (e.g. seminar 6888 �
 payment body and trusting it lets a tampering client pick the price — this was caught
 and **rejected** in code review (validation reviews the whole git diff).
 
-**Current seminar state: perpetual loop, no real expiry.** The seminar countdown was
-changed to never end — first window ~39h, then a 3h countdown that loops forever
-(client `cyclicRemaining` always returns > 0). To keep client/server price in sync the
-offer no longer expires: `isSeminarExpired` always returns false, so all 5 gateways +
-`/api/seminar/timer` always charge/return the 6888 base (6988 path is now dormant).
-The signed-cookie machinery below is retained only to give the client a stable
-`startMs`. If you ever re-enable a real raise, restore expiry in `isSeminarExpired`
-AND drop the cyclic loop, or they desync (client shows discount, server charges more).
+**Current seminar state (since 2026-08-13): global fixed calendar deadline.** All
+countdowns (Home sidebar, StickyCtaBar, Checkout, price-increase banner) tick to ONE
+fixed instant — `SEMINAR_DEADLINE_MS` = 2026-08-16T23:59:59+08:00 — duplicated in
+client `CountdownTimer.tsx` and server `seminar-timer.ts`. A fixed calendar deadline
+is safe to compute client-side because the server independently applies the SAME
+constant: `isSeminarExpired` = `Date.now() > SEMINAR_DEADLINE_MS`, and all 5 gateways
+charge `expired ? 9800 : 6888`. The signed-cookie machinery remains but no longer
+affects pricing. **If the deadline or the raised price changes, update BOTH files and
+the gateway literals together** or client display and server charge desync. The old
+per-user cyclic loop (perpetual 3h countdown) was removed.
 
 **Pattern used (`api-server/src/lib/seminar-timer.ts`):**
 - Per-visitor start time stored in an HMAC-signed (`SESSION_SECRET`) httpOnly + Secure

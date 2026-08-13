@@ -3,10 +3,12 @@ import type { Request, Response } from "express";
 
 const COOKIE_NAME = "seminar_timer";
 
-// 24h + 15h urgency window — mirrors the seminar-landing checkout display timer.
+// 全站統一的優惠截止時間（台北時間 2026/8/16 23:59:59）。
+// 8/17 起課程調漲為 NT$9,800。前端 CountdownTimer 倒數到同一個期限。
+export const SEMINAR_DEADLINE_MS = new Date("2026-08-16T23:59:59+08:00").getTime();
 export const SEMINAR_TIMER_DURATION_MS = (24 + 15) * 60 * 60 * 1000;
 export const SEMINAR_BASE_PRICE = 6888;
-export const SEMINAR_EXPIRED_PRICE = 6988;
+export const SEMINAR_EXPIRED_PRICE = 9800;
 
 function secret(): string {
   return process.env.SESSION_SECRET || "dev-only-fallback-secret";
@@ -51,11 +53,10 @@ export function getSeminarStart(req: Request): number | null {
   return verify(readCookie(req));
 }
 
-// 優惠改為永久循環倒數（前台第一輪 39 小時後改每 3 小時重新倒數），不再有真正
-// 的到期，因此價格永遠維持優惠價 6888，永不調漲到 6988。簽章 cookie 仍保留，
-// 僅供前台計算倒數起點之用。
+// 到期改為全站固定日曆期限（不再看個人 cookie）：8/16 23:59:59 台北時間之後
+// 一律視為到期，價格調漲為 SEMINAR_EXPIRED_PRICE。簽章 cookie 保留不影響判斷。
 export function isSeminarExpired(_req: Request): boolean {
-  return false;
+  return Date.now() > SEMINAR_DEADLINE_MS;
 }
 
 export function seminarBasePrice(req: Request): number {
@@ -76,12 +77,12 @@ export function ensureSeminarTimer(req: Request, res: Response) {
       path: "/",
     });
   }
-  const remainingMs = Math.max(0, SEMINAR_TIMER_DURATION_MS - (Date.now() - start));
+  const remainingMs = Math.max(0, SEMINAR_DEADLINE_MS - Date.now());
   return {
     startMs: start,
     durationMs: SEMINAR_TIMER_DURATION_MS,
     remainingMs,
-    expired: false,
-    basePrice: SEMINAR_BASE_PRICE,
+    expired: isSeminarExpired(req),
+    basePrice: seminarBasePrice(req),
   };
 }

@@ -2,9 +2,11 @@ import { motion } from "framer-motion";
 import { Clock, ShieldCheck, ShoppingCart, ArrowRight } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
+import { useSeminarPricing } from "./CountdownTimer";
 
 export function BuyCtaSection() {
   const trackRef = useTrackView(() => tracking.viewContent("buy_cta"));
+  const { priceLabel } = useSeminarPricing();
 
   return (
     <section id="register" ref={trackRef} className="py-24 relative overflow-hidden">
@@ -25,7 +27,7 @@ export function BuyCtaSection() {
             </div>
             <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">你的翻身機會，就在這一步</h2>
             <p className="text-muted-foreground text-lg mb-2">
-              現在加入只要 <span className="text-accent font-black text-3xl px-1">NT$ 6,888</span>
+              現在加入只要 <span className="text-accent font-black text-3xl px-1">{priceLabel}</span>
             </p>
             <p className="text-muted-foreground leading-relaxed">
               17 堂完整影音課程 + 全套素材包 + 終身學員社群 + ANDY 老師親自技術支援

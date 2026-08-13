@@ -4,6 +4,7 @@ import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 import { useRegion } from "../lib/region";
 import { openSeminarRegistration } from "../lib/seminar";
+import { useSeminarPricing } from "./CountdownTimer";
 
 export type PricingMode = "seminar" | "buy";
 
@@ -127,6 +128,9 @@ export function SeminarCard({ onRegister, id }: { onRegister?: () => void; id?: 
 
 export function DirectPurchaseCard({ featured = false, id }: { featured?: boolean; id?: string } = {}) {
   const region = useRegion();
+  const { expired, priceLabel } = useSeminarPricing();
+  // 只有 TWD 直接顯示動態價；海外幣別為換算參考價（實際仍以台幣收款）
+  const displayPrice = region.currency === "TWD" && expired ? priceLabel : region.fullPrice;
   return (
     <motion.div
       id={id}
@@ -150,7 +154,7 @@ export function DirectPurchaseCard({ featured = false, id }: { featured?: boolea
         <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">{region.saving}</span>
       </div>
       <div className="mb-1">
-        <span className="text-4xl font-black text-foreground">{region.fullPrice}</span>
+        <span className="text-4xl font-black text-foreground">{displayPrice}</span>
       </div>
       <p className="text-xs text-muted-foreground mb-6">
         {region.convertNote}

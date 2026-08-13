@@ -111,9 +111,9 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   // 倒數結束後，這頁的價格（含送往後端的收款金額）真的調漲 NT$100。
   const remaining = useCountdownTimer();
   const priceExpired = remaining !== null && remaining <= 0;
-  const basePrice = priceExpired ? 6988 : 6888;
+  const basePrice = priceExpired ? 9800 : 6888;
 
-  // 若倒數在結帳途中歸零，價格會從 6888 變 6988。此時必須作廢用舊價建立的
+  // 若倒數在結帳途中歸零，價格會從 6888 變 9800。此時必須作廢用舊價建立的
   // 預購單（其金額會與實際收款金額不符，導致 ATM 等非即時付款對帳失敗無法開通），
   // 並清掉用舊底價算出的合作碼折扣，確保畫面顯示價與實際收款價一致。
   const prevPriceExpiredRef = useRef(priceExpired);
@@ -122,6 +122,9 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
     prevPriceExpiredRef.current = priceExpired;
     setPreOrderCreated(false);
     setPreOrderId(null);
+    // 關閉付款方式視窗，強制以新價格重新送出、重建預購單
+    setShowPaymentModal(false);
+    setShowContactChoice(false);
     if (partnerApplied) {
       setPartnerApplied(null);
       setPartnerError("優惠時間已變更，請重新套用合作碼");

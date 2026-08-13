@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ShoppingCart, ArrowRight, Play, MessageCircle, Phone, Clock } from "lucide-react";
+import { ShoppingCart, ArrowRight, Play, MessageCircle, Phone } from "lucide-react";
 import { CareerPainPointsSection } from "../components/CareerPainPointsSection";
 import { MarketTruthSection } from "../components/MarketTruthSection";
 import { CoursePreviewSection } from "../components/CoursePreviewSection";
@@ -11,7 +11,7 @@ import { PortfolioSection } from "../components/PortfolioSection";
 import { TestimonialsSection } from "../components/TestimonialsSection";
 import { Footer } from "../components/Footer";
 import { tracking } from "../lib/tracking";
-import { useCountdownTimer } from "../components/CountdownTimer";
+import { useSeminarPricing } from "../components/CountdownTimer";
 import { PriceIncreaseBanner } from "../components/PriceIncreaseBanner";
 
 const Checkout = lazy(() => import("./Checkout"));
@@ -65,16 +65,7 @@ function VslFloatingBar({ onClick, show }: { onClick: () => void; show: boolean 
 export default function Vsl() {
   const checkoutRef = useRef<HTMLDivElement>(null);
   const [showBar, setShowBar] = useState(false);
-  const promoRemaining = useCountdownTimer();
-  const promoExpired = promoRemaining !== null && promoRemaining <= 0;
-  const promoTotalSec = Math.floor((promoRemaining ?? 0) / 1000);
-  const promoCd = {
-    d: Math.floor(promoTotalSec / 86400),
-    h: Math.floor((promoTotalSec % 86400) / 3600),
-    m: Math.floor((promoTotalSec % 3600) / 60),
-    s: promoTotalSec % 60,
-  };
-  const pad2 = (n: number) => String(n).padStart(2, "0");
+  const { expired: seminarExpired } = useSeminarPricing();
 
   useEffect(() => {
     tracking.viewContent("vsl_landing");
@@ -143,72 +134,6 @@ export default function Vsl() {
             </div>
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-            className="mt-6 mx-auto max-w-3xl"
-          >
-            <div className="relative overflow-hidden rounded-2xl border-2 border-pink-400/60 bg-gradient-to-r from-pink-50 via-rose-50 to-pink-50 p-5 sm:p-6 shadow-lg shadow-pink-500/10">
-              <div className="absolute -top-8 -right-8 w-32 h-32 bg-pink-300/30 rounded-full blur-2xl pointer-events-none" />
-              <div className="absolute -bottom-8 -left-8 w-32 h-32 bg-rose-300/30 rounded-full blur-2xl pointer-events-none" />
-              <div className="relative flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-                <div className="text-4xl sm:text-5xl shrink-0">🎉</div>
-                {!promoExpired ? (
-                  <div className="flex-1">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-pink-500 text-white text-[11px] font-bold mb-1.5 tracking-wide">
-                      <Clock className="w-3 h-3" />
-                      限時優惠倒數
-                    </div>
-                    <p className="text-base sm:text-lg font-black text-pink-700 leading-tight">
-                      6 月感恩節優惠活動
-                    </p>
-                    <div className="flex items-center justify-center sm:justify-start gap-1.5 my-2">
-                      {[
-                        { v: promoCd.d, label: "天" },
-                        { v: promoCd.h, label: "時" },
-                        { v: promoCd.m, label: "分" },
-                        { v: promoCd.s, label: "秒" },
-                      ].map((u) => (
-                        <div key={u.label} className="flex flex-col items-center">
-                          <span className="min-w-[2.5rem] px-1.5 py-1 rounded-lg bg-pink-600 text-white font-mono font-black text-lg sm:text-xl tabular-nums">
-                            {pad2(u.v)}
-                          </span>
-                          <span className="text-[10px] text-pink-700/70 mt-0.5">{u.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-sm sm:text-base text-pink-900/80 mt-1">
-                      輸入優惠碼 <span className="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-white border border-pink-300 font-mono font-bold text-pink-700">AI520</span> 折 <span className="font-bold">NT$ 889</span>
-                    </p>
-                    <p className="text-lg sm:text-xl font-black text-pink-600 mt-1.5">
-                      實付僅 <span className="text-2xl sm:text-3xl">NT$ 5,999</span>
-                      <span className="text-xs sm:text-sm font-normal text-pink-900/60 ml-2 line-through">原 6,888</span>
-                    </p>
-                    <p className="text-[11px] sm:text-xs font-bold text-pink-600 mt-2">
-                      優惠倒數結束後，優惠碼 AI520 將立即失效、無法再使用
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex-1">
-                    <div className="inline-block px-2.5 py-0.5 rounded-full bg-gray-400 text-white text-[11px] font-bold mb-1.5 tracking-wide">
-                      優惠已結束
-                    </div>
-                    <p className="text-base sm:text-lg font-black text-gray-700 leading-tight">
-                      6 月感恩節優惠活動已結束
-                    </p>
-                    <p className="text-sm sm:text-base text-gray-600 mt-1">
-                      優惠碼 <span className="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-gray-100 border border-gray-300 font-mono font-bold text-gray-500 line-through">AI520</span> 已失效
-                    </p>
-                    <p className="text-lg sm:text-xl font-black text-gray-700 mt-1.5">
-                      課程原價 <span className="text-2xl sm:text-3xl">NT$ 6,888</span>
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </motion.div>
-
           <div className="text-center mt-6">
             <button
               type="button"
@@ -216,13 +141,13 @@ export default function Vsl() {
               className="group inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-black text-base sm:text-lg bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
             >
               <ShoppingCart className="w-5 h-5" />
-              {promoExpired ? "立即報名" : "立即報名（套用 AI520 折 889）"}
+              立即報名
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </button>
             <p className="text-xs text-muted-foreground mt-3">
-              {promoExpired
-                ? "原價 NT$ 29,600 · 說明會限定 27 折"
-                : "原價 NT$ 29,600 · 說明會限定 27 折 · 感恩節再折 889"}
+              {seminarExpired
+                ? "原價 NT$ 29,600 · 現行優惠價 NT$ 9,800"
+                : "原價 NT$ 29,600 · 說明會限定 27 折 · 8/16 前最優惠價 NT$ 6,888"}
             </p>
           </div>
         </div>
@@ -247,7 +172,7 @@ export default function Vsl() {
             </div>
           }
         >
-          <Checkout source="vsl" autoPartnerCode={promoExpired ? undefined : "AI520"} />
+          <Checkout source="vsl" />
         </Suspense>
       </div>
 

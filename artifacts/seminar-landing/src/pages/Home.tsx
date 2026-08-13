@@ -20,7 +20,7 @@ import { PriceIncreaseBanner } from "../components/PriceIncreaseBanner";
 import { MobilePurchaseCta } from "../components/MobilePurchaseCta";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
-import { useCountdownTimer, CountdownTimerCompact } from "../components/CountdownTimer";
+import { useCountdownTimer, CountdownTimerCompact, SEMINAR_PRICE_AFTER } from "../components/CountdownTimer";
 import { DeferredVimeo } from "../components/DeferredVimeo";
 import { tracking } from "../lib/tracking";
 
@@ -167,6 +167,10 @@ function useCountUp(target: number, duration = 1600) {
 function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSelect: (code: string) => void }) {
   const selected = PLANS.find((p) => p.code === selectedCode) || PLANS[0];
   const remaining = useCountdownTimer();
+  const priceExpired = remaining !== null && remaining <= 0;
+  // 8/16 23:59 後主課程調漲為 9800（與結帳/伺服器同一期限）
+  const planPrice = (p: PlanCard) =>
+    p.code === "full" && priceExpired ? SEMINAR_PRICE_AFTER : p.price;
   const [purchaseCount, setPurchaseCount] = useState(0);
 
   useEffect(() => {
@@ -242,14 +246,16 @@ function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSel
                     <span className="font-bold text-sm leading-tight">{p.title}</span>
                     {p.badge && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/10 text-red-500">
-                        {p.badge}
+                        {p.code === "full" && p.originalPrice
+                          ? `省 NT$${(p.originalPrice - planPrice(p)).toLocaleString()}`
+                          : p.badge}
                       </span>
                     )}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-base font-black text-primary">
-                    {p.price > 0 ? `$${p.price.toLocaleString()}` : "免費"}
+                    {p.price > 0 ? `$${planPrice(p).toLocaleString()}` : "免費"}
                   </div>
                   {p.originalPrice && (
                     <div className="text-[10px] text-muted-foreground line-through">
