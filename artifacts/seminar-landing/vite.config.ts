@@ -92,12 +92,6 @@ const ROUTE_META: RouteMeta[] = [
     },
   },
   {
-    path: "/vsl",
-    title: "免費觀看｜AI 創業家 Vibe Coding 完整介紹影片 — Nocoding AI 大學",
-    description:
-      "立即觀看完整介紹影片，了解 ANDY 小安老師如何用 Vibe Coding 無代碼寫程式打造自動賺錢系統，從零建立你的 AI 創業之路。",
-  },
-  {
     path: "/services",
     title: "服務項目｜AI 顧問與企業培訓 — Nocoding AI 大學",
     description: "提供企業 AI 導入顧問、客製化培訓、品牌 AI 系統建置。讓你的團隊用 AI 提升 10 倍效率。",
