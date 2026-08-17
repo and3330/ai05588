@@ -73,7 +73,7 @@ export async function incrementPartnerCodeUsage(code: string): Promise<void> {
 
 router.get("/partner/validate/:code", async (req, res) => {
   const code = req.params.code;
-  const basePrice = parseInt(String(req.query.basePrice ?? "6888"), 10);
+  const basePrice = parseInt(String(req.query.basePrice ?? "9800"), 10);
   if (!Number.isFinite(basePrice) || basePrice < MIN_FINAL_PRICE || basePrice > 1_000_000) {
     res.status(400).json({ valid: false, message: "basePrice 無效" });
     return;
