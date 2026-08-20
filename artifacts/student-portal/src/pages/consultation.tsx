@@ -1,15 +1,38 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Gift, Clock, Check, Crown, Sparkles, MessageCircle, ArrowRight, CreditCard, Globe, X, Video, Search, UserCheck, Lock } from "lucide-react";
+import { Loader2, Gift, Clock, Check, Crown, Sparkles, MessageCircle, ArrowRight, CreditCard, Globe, X, Video, Search, UserCheck, Lock, ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
 interface Booking {
   id: number;
+  userId?: number;
   planType: string;
   amount: number;
+  currency?: string;
   status: string;
+  officialWebsiteUrl?: string;
+  confirmedStartAt?: string | null;
+  confirmedDurationMinutes?: number | null;
+  confirmedTimezone?: string | null;
+  meetingUrl?: string | null;
+  communicationStatus?: string;
+  unreadCount?: number;
   createdAt: string;
+  updatedAt?: string;
+  userName?: string;
+  userEmail?: string;
+  note?: string;
+}
+
+interface Message {
+  id: number;
+  bookingId: number;
+  senderUserId: number | null;
+  senderType: 'student' | 'staff' | 'system';
+  body: string;
+  createdAt: string;
+  senderName: string | null;
 }
 
 const planLabels: Record<string, string> = {
@@ -35,6 +58,13 @@ const statusColors: Record<string, string> = {
   confirmed: "bg-blue-100 text-blue-700",
   completed: "bg-purple-100 text-purple-700",
   cancelled: "bg-gray-100 text-gray-600",
+};
+
+const studentCommunicationLabels: Record<string, string> = {
+  waiting_staff: "等待顧問回覆",
+  waiting_student: "等待你回覆",
+  scheduled: "時段已排定",
+  closed: "對話已結束",
 };
 
 const PLANS = [
@@ -124,6 +154,7 @@ export default function ConsultationPage() {
 function ConsultationPageInner() {
   const { data: user } = useGetMe();
   const [loading, setLoading] = React.useState(true);
+  const [pageError, setPageError] = React.useState("");
   const [hasUsedFree, setHasUsedFree] = React.useState(false);
   const [freeEligible, setFreeEligible] = React.useState(false);
   const [freeRequiredLesson, setFreeRequiredLesson] = React.useState(14);
@@ -132,7 +163,22 @@ function ConsultationPageInner() {
   const [checkoutLoading, setCheckoutLoading] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState("");
   const [airwallexAvailable, setAirwallexAvailable] = React.useState(false);
-  const [gatewayPlan, setGatewayPlan] = React.useState<string | null>(null);
+
+  // URL Modal State
+  const [urlModalIntent, setUrlModalIntent] = React.useState<string | null>(null);
+  const [websiteUrl, setWebsiteUrl] = React.useState("");
+  const [urlError, setUrlError] = React.useState("");
+
+  // Gateway Modal State
+  const [gatewayPlan, setGatewayPlan] = React.useState<{ planType: string, url: string } | null>(null);
+
+  // Chat/Inbox State
+  const [selectedBooking, setSelectedBooking] = React.useState<Booking | null>(null);
+  const [messages, setMessages] = React.useState<Message[]>([]);
+  const [messageBody, setMessageBody] = React.useState("");
+  const [sendingMsg, setSendingMsg] = React.useState(false);
+  const [msgError, setMsgError] = React.useState("");
+  const messagesEndRef = React.useRef<HTMLDivElement>(null);
 
   const params = new URLSearchParams(window.location.search);
   const paymentStatus = params.get("payment");
@@ -142,13 +188,18 @@ function ConsultationPageInner() {
       const res = await fetch("/api/consultation/status", { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
+        setPageError("");
         setHasUsedFree(data.hasUsedFree);
         setBookings(data.bookings);
         setFreeEligible(!!data.freeEligible);
         if (typeof data.freeRequiredLesson === "number") setFreeRequiredLesson(data.freeRequiredLesson);
+      } else {
+        const data = await res.json().catch(() => null);
+        setPageError(data?.message || "無法載入諮詢資料");
       }
     } catch (err) {
       console.error(err);
+      setPageError("網路連線失敗，請稍後再試");
     } finally {
       setLoading(false);
     }
@@ -162,16 +213,107 @@ function ConsultationPageInner() {
       .catch(() => {});
   }, [fetchStatus]);
 
-  const handleFreeClaim = async () => {
+  const fetchMessages = React.useCallback(async (id: number) => {
+    try {
+      const res = await fetch(`/api/consultation/${id}/messages`, { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        setMessages(Array.isArray(data.messages) ? data.messages : []);
+        setMsgError("");
+      } else {
+        const data = await res.json().catch(() => null);
+        setMsgError(data?.message || "無法載入訊息");
+      }
+    } catch (err) {
+      console.error(err);
+      setMsgError("訊息連線失敗，請稍後再試");
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!selectedBooking) return;
+    fetchMessages(selectedBooking.id);
+    const interval = setInterval(() => {
+      fetchMessages(selectedBooking.id);
+      fetchStatus();
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [selectedBooking, fetchMessages, fetchStatus]);
+
+  React.useEffect(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages]);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!messageBody.trim() || !selectedBooking) return;
+    setSendingMsg(true);
+    setMsgError("");
+    try {
+      const res = await fetch(`/api/consultation/${selectedBooking.id}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ body: messageBody }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        throw new Error(d.message || "發送失敗");
+      }
+      setMessageBody("");
+      fetchMessages(selectedBooking.id);
+      fetchStatus();
+    } catch (err: any) {
+      setMsgError(err.message || "網路錯誤");
+    } finally {
+      setSendingMsg(false);
+    }
+  };
+
+  const handleUrlSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!websiteUrl) {
+      setUrlError("請填寫官方網站網址");
+      return;
+    }
+    try {
+      const parsed = new URL(websiteUrl);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        throw new Error("invalid protocol");
+      }
+    } catch {
+      setUrlError("請輸入有效的網址 (需包含 http:// 或 https://)");
+      return;
+    }
+
+    setUrlError("");
+
+    if (urlModalIntent === "free_30min") {
+      await doFreeClaim(websiteUrl);
+    } else if (urlModalIntent) {
+      if (airwallexAvailable) {
+        setGatewayPlan({ planType: urlModalIntent, url: websiteUrl });
+      } else {
+        await doCheckout(urlModalIntent, websiteUrl, "stripe");
+      }
+    }
+    setUrlModalIntent(null);
+  };
+
+  const doFreeClaim = async (url: string) => {
     setFreeLoading(true);
     try {
       const res = await fetch("/api/consultation/free", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         credentials: "include",
+        body: JSON.stringify({ officialWebsiteUrl: url })
       });
       const data = await res.json();
       if (res.ok) {
-        setSuccessMessage(data.message);
+        setSuccessMessage(data.message || "預約成功！");
         setHasUsedFree(true);
         fetchStatus();
       } else {
@@ -184,15 +326,7 @@ function ConsultationPageInner() {
     }
   };
 
-  const handleCheckout = async (planType: string) => {
-    if (airwallexAvailable) {
-      setGatewayPlan(planType);
-      return;
-    }
-    await doCheckout(planType, "stripe");
-  };
-
-  const doCheckout = async (planType: string, gateway: "stripe" | "airwallex") => {
+  const doCheckout = async (planType: string, url: string, gateway: "stripe" | "airwallex") => {
     setGatewayPlan(null);
     setCheckoutLoading(planType);
     const endpoint = gateway === "airwallex"
@@ -203,7 +337,7 @@ function ConsultationPageInner() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ planType }),
+        body: JSON.stringify({ planType, officialWebsiteUrl: url }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -245,69 +379,224 @@ function ConsultationPageInner() {
     );
   }
 
+  if (selectedBooking) {
+    // Current booking might be updated by polling status
+    const currentBooking = bookings.find(b => b.id === selectedBooking.id) || selectedBooking;
+
+    return (
+      <div>
+        <button
+          onClick={() => setSelectedBooking(null)}
+          className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground mb-6"
+          data-testid="button-back-to-list"
+        >
+          <ArrowLeft className="w-4 h-4" /> 返回諮詢列表
+        </button>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-1 space-y-4">
+            <div className="p-5 rounded-2xl border border-border bg-white shadow-sm">
+              <h3 className="font-bold text-lg mb-4 text-foreground">預約資訊</h3>
+              <div className="space-y-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground mb-1 text-xs uppercase tracking-wider font-bold">方案</p>
+                  <p className="font-medium text-foreground">{planLabels[currentBooking.planType] || currentBooking.planType}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground mb-1 text-xs uppercase tracking-wider font-bold">狀態</p>
+                  <span className={cn("inline-block px-2.5 py-1 rounded-lg text-xs font-bold", statusColors[currentBooking.status] || "bg-gray-100 text-gray-600")}>
+                    {currentBooking.planType === "free_30min" && currentBooking.status === "pending" ? "待確認" : (statusLabels[currentBooking.status] || currentBooking.status)}
+                  </span>
+                  {currentBooking.communicationStatus && (
+                    <p className="mt-2 text-xs font-bold text-primary" data-testid="text-communication-status">
+                      {studentCommunicationLabels[currentBooking.communicationStatus] || currentBooking.communicationStatus}
+                    </p>
+                  )}
+                </div>
+                {currentBooking.officialWebsiteUrl && (
+                  <div>
+                    <p className="text-muted-foreground mb-1 text-xs uppercase tracking-wider font-bold">網站</p>
+                    <a href={currentBooking.officialWebsiteUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline break-all font-medium">
+                      {currentBooking.officialWebsiteUrl}
+                    </a>
+                  </div>
+                )}
+                {currentBooking.confirmedStartAt && (
+                  <div>
+                    <p className="text-muted-foreground mb-1 text-xs uppercase tracking-wider font-bold">確認時間</p>
+                    <p className="font-medium text-foreground">
+                      {new Date(currentBooking.confirmedStartAt).toLocaleString("zh-TW", {
+                        timeZone: currentBooking.confirmedTimezone || "Asia/Taipei",
+                      })}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {currentBooking.confirmedTimezone || "Asia/Taipei"}
+                    </p>
+                  </div>
+                )}
+                {currentBooking.confirmedDurationMinutes && (
+                  <div>
+                    <p className="text-muted-foreground mb-1 text-xs uppercase tracking-wider font-bold">諮詢時長</p>
+                    <p className="font-medium text-foreground">{currentBooking.confirmedDurationMinutes} 分鐘</p>
+                  </div>
+                )}
+                {currentBooking.meetingUrl && (
+                  <div>
+                    <p className="text-muted-foreground mb-1 text-xs uppercase tracking-wider font-bold">會議連結</p>
+                    <a href={currentBooking.meetingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary font-bold hover:bg-primary/20 transition-colors break-all">
+                      <Video className="w-4 h-4 flex-shrink-0" /> 點此加入會議
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 flex flex-col h-[600px] border border-border rounded-2xl bg-white shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-border bg-muted/30">
+              <h3 className="font-bold text-foreground">收件夾</h3>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-slate-50/50">
+              {messages.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-muted-foreground text-sm font-medium">
+                  目前沒有訊息，請在下方留言給老師。
+                </div>
+              ) : (
+                messages.map((m) => {
+                  const isMe = m.senderType === "student";
+                  const isSystem = m.senderType === "system";
+
+                  if (isSystem) {
+                    return (
+                       <div key={m.id} className="flex justify-center my-6">
+                         <span className="bg-muted border border-border px-4 py-1.5 rounded-full text-xs font-bold text-muted-foreground shadow-sm">
+                           {m.body}
+                         </span>
+                       </div>
+                    );
+                  }
+
+                  return (
+                    <div key={m.id} className={cn("flex flex-col max-w-[85%]", isMe ? "ml-auto items-end" : "mr-auto items-start")}>
+                      <div className="text-[11px] text-muted-foreground/80 mb-1.5 px-1 font-bold">
+                        {isMe ? "你" : m.senderName || "老師"} • {new Date(m.createdAt).toLocaleTimeString("zh-TW", { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                      <div className={cn(
+                        "px-4 py-3 rounded-2xl whitespace-pre-wrap text-sm shadow-sm",
+                        isMe
+                          ? "bg-primary text-white rounded-br-sm shadow-primary/20"
+                          : "bg-white border border-border text-foreground rounded-bl-sm font-medium"
+                      )}>
+                        {m.body}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            <div className="p-4 border-t border-border bg-white">
+              {msgError && <div className="text-destructive text-xs mb-2 px-1 font-bold">{msgError}</div>}
+              <form onSubmit={handleSendMessage} className="flex gap-3">
+                <textarea
+                  value={messageBody}
+                  onChange={(e) => setMessageBody(e.target.value)}
+                  placeholder="輸入訊息..."
+                  disabled={sendingMsg || currentBooking.status === "cancelled"}
+                  maxLength={5000}
+                  rows={2}
+                  data-testid="input-chat-message"
+                  className="flex-1 px-4 py-3 rounded-xl border border-input bg-muted/20 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all disabled:opacity-50 resize-none"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingMsg || !messageBody.trim() || currentBooking.status === "cancelled"}
+                  data-testid="button-chat-send"
+                  className="px-6 py-3 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-sm shadow-primary/20"
+                >
+                  {sendingMsg ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : "發送"}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
+      {pageError && (
+        <div className="mb-6 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm font-bold text-destructive" role="alert">
+          {pageError}
+        </div>
+      )}
       <div className="mb-8">
         <h1 className="text-2xl font-display font-bold text-foreground">小安老師一對一預約</h1>
         <OptionalServiceNotice />
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-sm font-medium text-muted-foreground mt-1">
           預約 Andy 小安老師的一對一諮詢服務。所有內容都可以詢問，包括：定位釐清、網站問題、商業診斷、營運方式、企業轉型、企業補助、行銷廣告、品牌經營、IP 打造
         </p>
       </div>
 
       {paymentStatus === "success" && (
-        <div className="mb-6 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-700 text-sm">
-          付款成功！感謝您的購買，請透過 LINE 與老師聯繫安排諮詢時間。
+        <div className="mb-6 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-700 text-sm font-bold shadow-sm">
+          付款成功！感謝您的購買，請在下方諮詢記錄中與老師聯繫安排時間。
         </div>
       )}
       {paymentStatus === "cancel" && (
-        <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 text-sm">
+        <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 text-sm font-bold shadow-sm">
           付款已取消，您可以隨時重新選購方案。
         </div>
       )}
       {successMessage && (
-        <div className="mb-6 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-700 text-sm">
+        <div className="mb-6 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-700 text-sm font-bold shadow-sm">
           {successMessage}
         </div>
       )}
 
-      <div className="mb-8 p-6 rounded-2xl bg-gradient-to-r from-primary/5 to-secondary/5 border border-primary/10">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <Gift className="w-6 h-6 text-primary" />
+      <div className="mb-8 p-6 rounded-2xl bg-gradient-to-r from-primary/5 to-secondary/5 border border-primary/10 shadow-sm">
+        <div className="flex flex-col md:flex-row items-start gap-5">
+          <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <Gift className="w-7 h-7 text-primary" />
           </div>
           <div className="flex-1">
             <h2 className="text-lg font-bold text-foreground mb-1">免費 30 分鐘諮詢</h2>
-            <p className="text-sm text-muted-foreground mb-2">
-              每位學員享有一次免費 30 分鐘諮詢機會，預約後請透過 LINE 與老師安排時間。
+            <p className="text-sm font-medium text-muted-foreground mb-3 leading-relaxed">
+              每位學員享有一次免費 30 分鐘諮詢機會，預約後請在系統內收件夾與老師安排時間。
             </p>
-            <ul className="text-sm text-muted-foreground space-y-1 mb-3">
+            <ul className="text-sm font-medium text-muted-foreground space-y-2 mb-5">
               <li className="flex items-start gap-2">
-                <Search className="w-3.5 h-3.5 text-primary mt-0.5 flex-shrink-0" />
-                網站 SEO 健檢：幫你檢測網站的 SEO 狀況並給出優化建議
+                <Search className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                <span>網站 SEO 健檢：幫你檢測網站的 SEO 狀況並給出優化建議</span>
               </li>
               <li className="flex items-start gap-2">
-                <UserCheck className="w-3.5 h-3.5 text-primary mt-0.5 flex-shrink-0" />
-                Bug 修復協助：幫你找出並修復網站問題
+                <UserCheck className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                <span>Bug 修復協助：幫你找出並修復網站問題</span>
               </li>
               <li className="flex items-start gap-2">
-                <Globe className="w-3.5 h-3.5 text-primary mt-0.5 flex-shrink-0" />
-                商業定位與規劃：聊聊你的項目方向、商業定位與網站規劃
+                <Globe className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                <span>商業定位與規劃：聊聊你的項目方向、商業定位與網站規劃</span>
               </li>
             </ul>
+
             {hasUsedFree ? (
               (() => {
                 const freeBooking = bookings.find((b) => b.planType === "free_30min" && b.status !== "cancelled");
                 if (freeBooking?.status === "pending") {
                   return (
-                    <div className="flex items-center gap-2 text-sm text-amber-600 font-medium">
+                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 text-sm text-amber-700 font-bold border border-amber-200">
                       <Clock className="w-4 h-4" />
                       已送出申請，等待老師確認中
                     </div>
                   );
                 }
                 return (
-                  <div className="flex items-center gap-2 text-sm text-green-600 font-medium">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 text-sm text-green-700 font-bold border border-green-200">
                     <Check className="w-4 h-4" />
                     已使用免費諮詢額度
                   </div>
@@ -315,11 +604,11 @@ function ConsultationPageInner() {
               })()
             ) : (
               <div>
-                <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 mb-3">
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 mb-4 font-bold">
                   這 30 分鐘是針對您課程內容去做更多行銷的講解跟討論方案，建議先學完課程再預約呦！
                 </div>
                 {!freeEligible && (
-                  <div className="flex items-start gap-2 text-sm text-muted-foreground mb-3">
+                  <div className="flex items-start gap-2 text-sm font-medium text-muted-foreground mb-4 bg-muted/50 p-3 rounded-xl border border-border">
                     <Lock className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-600" />
                     <span>
                       請先看完「AI 創業家」課程第 {freeRequiredLesson} 堂後，即可預約免費諮詢。
@@ -327,13 +616,18 @@ function ConsultationPageInner() {
                   </div>
                 )}
                 <button
-                  onClick={handleFreeClaim}
+                  onClick={() => {
+                    setUrlModalIntent("free_30min");
+                    setWebsiteUrl("");
+                    setUrlError("");
+                  }}
                   disabled={freeLoading || !freeEligible}
+                  data-testid="button-claim-free"
                   className={cn(
-                    "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition-colors",
+                    "inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm transition-all shadow-sm",
                     freeEligible
-                      ? "bg-primary text-white hover:bg-primary/90 disabled:opacity-50"
-                      : "bg-muted text-muted-foreground cursor-not-allowed"
+                      ? "bg-primary text-white hover:bg-primary/90 hover:shadow-md hover:shadow-primary/20 disabled:opacity-50"
+                      : "bg-muted text-muted-foreground cursor-not-allowed border border-border"
                   )}
                 >
                   {freeLoading ? (
@@ -351,123 +645,136 @@ function ConsultationPageInner() {
         </div>
       </div>
 
-      <div className="mb-8 rounded-2xl border border-border bg-white overflow-hidden">
-        <div className="px-6 py-5 bg-gradient-to-r from-primary/5 to-accent/5 border-b border-border">
+      <div className="mb-8 rounded-2xl border border-border bg-white overflow-hidden shadow-sm">
+        <div className="px-6 py-5 bg-muted/30 border-b border-border">
           <h2 className="text-lg font-bold text-foreground">為什麼需要一對一預約服務？</h2>
-          <p className="text-sm text-muted-foreground mt-1">課程教的是通用方法，但每個人的狀況不同。以下情況適合預約：</p>
+          <p className="text-sm font-medium text-muted-foreground mt-1">課程教的是通用方法，但每個人的狀況不同。以下情況適合預約：</p>
         </div>
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-6">
           <div className="flex gap-4">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <Video className="w-5 h-5 text-primary" />
+            <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <Video className="w-6 h-6 text-primary" />
             </div>
             <div>
-              <h3 className="font-bold text-foreground text-sm mb-1">視訊陪跑 / 深度檢測</h3>
-              <ul className="text-sm text-muted-foreground space-y-1">
+              <h3 className="font-bold text-foreground mb-2">視訊陪跑 / 深度檢測</h3>
+              <ul className="text-sm font-medium text-muted-foreground space-y-2">
                 <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-green-500 mt-0.5 flex-shrink-0" />
-                  需要小安老師一對一視訊，帶著你一起把事情做好
+                  <Check className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                  <span>需要小安老師一對一視訊，帶著你一起把事情做好</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-green-500 mt-0.5 flex-shrink-0" />
-                  需要老師幫你做更深入的檢測，例如 SEO 專項檢測、網站體檢等
+                  <Check className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                  <span>需要老師幫 convention 幫你做更深入的檢測，例如 SEO 專項檢測、網站體檢等</span>
                 </li>
               </ul>
             </div>
           </div>
 
           <div className="flex gap-4">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center flex-shrink-0">
-              <Lock className="w-5 h-5 text-amber-600" />
+            <div className="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center flex-shrink-0">
+              <Lock className="w-6 h-6 text-secondary" />
             </div>
             <div>
-              <h3 className="font-bold text-foreground text-sm mb-1">專屬預約的私人時間</h3>
-              <ul className="text-sm text-muted-foreground space-y-1">
+              <h3 className="font-bold text-foreground mb-2">專屬預約的私人時間</h3>
+              <ul className="text-sm font-medium text-muted-foreground space-y-2">
                 <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-green-500 mt-0.5 flex-shrink-0" />
-                  這是私下預約的專屬時間，不是透過交流群的公開回覆
+                  <Check className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                  <span>這是私下預約的專屬時間，不是透過交流群的公開回覆</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-green-500 mt-0.5 flex-shrink-0" />
-                  也不是透過 LINE 的文字訊息回覆，而是老師為你安排的完整時段
+                  <Check className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                  <span>也不是透過一般的文字訊息回覆，而是老師為你安排的完整時段</span>
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="rounded-xl bg-muted/50 border border-border/60 px-4 py-3 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground mb-1">💡 關於收費方式</p>
-            <p>以下方案皆為<strong className="text-foreground">線上服務</strong>價格。如需<strong className="text-foreground">實體服務</strong>（面對面諮詢），費用將另外計算，並會產生額外的車馬費，詳情請透過 LINE 與老師確認。</p>
+          <div className="rounded-xl bg-muted border border-border px-5 py-4 text-sm font-medium text-muted-foreground">
+            <p className="font-bold text-foreground mb-1 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" /> 關於收費方式
+            </p>
+            <p className="leading-relaxed">
+              以下方案皆為<strong className="text-foreground font-bold">線上服務</strong>價格。如需<strong className="text-foreground font-bold">實體服務</strong>（面對面諮詢），費用將另外計算，並會產生額外的車馬費，詳情請透過諮詢收件夾與老師確認。
+            </p>
           </div>
         </div>
       </div>
 
-      <h2 className="text-xl font-bold text-foreground mb-4">付費諮詢方案</h2>
+      <h2 className="text-xl font-display font-bold text-foreground mb-5">付費諮詢方案</h2>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
         {PLANS.map((plan) => (
           <div
             key={plan.key}
             className={cn(
-              "relative p-6 rounded-2xl border bg-white transition-shadow hover:shadow-lg",
-              plan.popular ? "border-primary shadow-md ring-2 ring-primary/20" : "border-border",
+              "relative p-6 rounded-2xl border bg-white transition-all hover:shadow-xl hover:-translate-y-1 duration-300 flex flex-col",
+              plan.popular ? "border-primary shadow-lg shadow-primary/5 ring-1 ring-primary/20" : "border-border shadow-sm",
               plan.isEnterprise && "md:col-span-2 lg:col-span-3"
             )}
           >
             {plan.popular && (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-primary text-white text-xs font-bold">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-primary text-white text-xs font-bold shadow-md shadow-primary/20">
                 最受歡迎
               </div>
             )}
 
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-center gap-3 mb-3">
               {plan.isEnterprise ? (
-                <Crown className="w-5 h-5 text-amber-500" />
+                <div className="p-2 rounded-lg bg-amber-50 text-amber-500">
+                  <Crown className="w-5 h-5" />
+                </div>
               ) : (
-                <Clock className="w-5 h-5 text-primary" />
+                <div className="p-2 rounded-lg bg-primary/10 text-primary">
+                  <Clock className="w-5 h-5" />
+                </div>
               )}
-              <h3 className="font-bold text-foreground">{plan.name}</h3>
+              <h3 className="font-bold text-lg text-foreground">{plan.name}</h3>
             </div>
 
-            <div className="text-xs text-muted-foreground mb-3">{plan.hours}</div>
+            <div className="text-sm font-bold text-primary mb-4">{plan.hours}</div>
 
-            <div className="mb-3">
+            <div className="mb-4">
               {plan.originalPrice && (
-                <span className="text-sm text-muted-foreground line-through mr-2">
+                <span className="text-sm font-bold text-muted-foreground line-through mr-2">
                   NT$ {plan.originalPrice.toLocaleString()}
                 </span>
               )}
-              <span className="text-2xl font-bold text-foreground">
+              <span className="text-3xl font-display font-bold text-foreground tracking-tight">
                 NT$ {plan.price.toLocaleString()}
               </span>
-              {plan.isEnterprise && <span className="text-sm text-muted-foreground"> /月</span>}
+              {plan.isEnterprise && <span className="text-sm font-bold text-muted-foreground"> /月</span>}
             </div>
 
-            <p className="text-xs text-muted-foreground mb-4">{plan.description}</p>
+            <p className="text-sm font-medium text-muted-foreground mb-6 h-10">{plan.description}</p>
 
-            <ul className={cn("space-y-2 mb-5", plan.isEnterprise && "grid grid-cols-2 gap-2 space-y-0")}>
+            <ul className={cn("space-y-3 mb-8 flex-1", plan.isEnterprise && "grid grid-cols-2 gap-3 space-y-0")}>
               {plan.features.map((f, i) => (
-                <li key={i} className="flex items-center gap-2 text-sm text-foreground">
-                  <Check className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
-                  {f}
+                <li key={i} className="flex items-start gap-2 text-sm text-foreground font-bold">
+                  <Check className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
+                  <span>{f}</span>
                 </li>
               ))}
             </ul>
 
             <button
-              onClick={() => handleCheckout(plan.key)}
+              onClick={() => {
+                setUrlModalIntent(plan.key);
+                setWebsiteUrl("");
+                setUrlError("");
+              }}
               disabled={checkoutLoading === plan.key}
+              data-testid={`button-buy-plan-${plan.key}`}
               className={cn(
-                "w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition-colors disabled:opacity-50",
+                "w-full inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50",
                 plan.popular
-                  ? "bg-primary text-white hover:bg-primary/90"
+                  ? "bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30"
                   : plan.isEnterprise
-                    ? "bg-amber-500 text-white hover:bg-amber-600"
-                    : "bg-muted text-foreground hover:bg-muted/80"
+                    ? "bg-amber-500 text-white hover:bg-amber-600 shadow-md shadow-amber-500/20"
+                    : "bg-muted text-foreground hover:bg-muted/80 border border-border"
               )}
             >
               {checkoutLoading === plan.key ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
                 <>
                   立即購買
@@ -479,48 +786,120 @@ function ConsultationPageInner() {
         ))}
       </div>
 
-      <div className="p-4 rounded-2xl bg-blue-50 border border-blue-100 text-sm text-blue-700 mb-8">
-        <div className="flex items-center gap-2 mb-1">
-          <MessageCircle className="w-4 h-4" />
-          <span className="font-bold">購買後請透過 LINE 聯繫安排時間</span>
+      <div className="p-5 rounded-2xl bg-blue-50 border border-blue-200 text-sm text-blue-800 mb-8 shadow-sm flex items-start gap-3">
+        <MessageCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+        <div>
+          <p className="font-bold mb-1 text-base">購買後請透過系統收件夾聯繫安排時間</p>
+          <p className="text-blue-700/80 font-bold">
+            付款完成後，系統會自動記錄您的購買。請在下方諮詢記錄中點擊進入對話，安排時段。
+          </p>
         </div>
-        <p className="text-blue-600 text-xs">
-          付款完成後，系統會自動記錄您的購買。請加入老師的 LINE 預約諮詢時段。
-        </p>
       </div>
 
       {bookings.length > 0 && (
         <div>
-          <h2 className="text-lg font-bold text-foreground mb-4">我的諮詢記錄</h2>
-          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/30">
-                  <th className="text-left px-4 py-3 font-semibold">方案</th>
-                  <th className="text-right px-4 py-3 font-semibold">金額</th>
-                  <th className="text-center px-4 py-3 font-semibold">狀態</th>
-                  <th className="text-left px-4 py-3 font-semibold">日期</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bookings.map((b) => (
-                  <tr key={b.id} className="border-b border-border/50">
-                    <td className="px-4 py-3 font-medium">{planLabels[b.planType] || b.planType}</td>
-                    <td className="px-4 py-3 text-right font-bold">
-                      {b.amount === 0 ? "免費" : `NT$ ${b.amount.toLocaleString()}`}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={cn("inline-block px-2.5 py-1 rounded-lg text-xs font-medium", statusColors[b.status] || "bg-gray-100 text-gray-600")}>
-                        {b.planType === "free_30min" && b.status === "pending" ? "待確認" : (statusLabels[b.status] || b.status)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground text-xs">
-                      {new Date(b.createdAt).toLocaleString("zh-TW")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <h2 className="text-xl font-display font-bold text-foreground mb-5">我的諮詢記錄</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {bookings.map((b) => (
+              <div
+                key={b.id}
+                className="p-5 border border-border rounded-2xl bg-white hover:border-primary/40 hover:shadow-md transition-all flex flex-col cursor-pointer group"
+                onClick={() => setSelectedBooking(b)}
+                data-testid={`card-booking-${b.id}`}
+              >
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <h3 className="font-bold text-lg text-foreground mb-1">{planLabels[b.planType] || b.planType}</h3>
+                    <p className="text-xs font-bold text-muted-foreground">{new Date(b.createdAt).toLocaleString("zh-TW")}</p>
+                  </div>
+                  <span className={cn("px-3 py-1 rounded-xl text-xs font-bold", statusColors[b.status] || "bg-gray-100 text-gray-600")}>
+                    {b.planType === "free_30min" && b.status === "pending" ? "待確認" : (statusLabels[b.status] || b.status)}
+                  </span>
+                </div>
+
+                {b.unreadCount && b.unreadCount > 0 ? (
+                  <div className="mb-4">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-primary px-2.5 py-1 rounded-lg shadow-sm">
+                      <MessageCircle className="w-3 h-3" />
+                      {b.unreadCount} 則新訊息
+                    </span>
+                  </div>
+                ) : null}
+
+                {b.communicationStatus && (
+                  <p className="mb-3 text-xs font-bold text-muted-foreground">
+                    {studentCommunicationLabels[b.communicationStatus] || b.communicationStatus}
+                  </p>
+                )}
+
+                <div className="mt-auto pt-4 flex items-center text-sm text-primary font-bold gap-1.5 group-hover:gap-2 transition-all">
+                  查看對話與詳情 <ArrowRight className="w-4 h-4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {urlModalIntent && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setUrlModalIntent(null)}
+        >
+          <div
+            className="bg-card rounded-2xl border border-border shadow-2xl p-7 max-w-md w-full relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setUrlModalIntent(null)}
+              className="absolute top-5 right-5 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <h3 className="text-xl font-display font-bold text-foreground mb-2">
+              {urlModalIntent === "free_30min" ? "預約免費諮詢" : "確認購買方案"}
+            </h3>
+            <p className="text-sm font-bold text-muted-foreground mb-6">
+              {PLANS.find((p) => p.key === urlModalIntent)?.name || (urlModalIntent === "free_30min" ? "免費 30 分鐘" : urlModalIntent)}
+            </p>
+
+            <form onSubmit={handleUrlSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-bold text-foreground mb-2">
+                  官方網站網址 <span className="text-destructive">*</span>
+                </label>
+                <input
+                  type="url"
+                  value={websiteUrl}
+                  onChange={(e) => setWebsiteUrl(e.target.value)}
+                  placeholder="https://yourwebsite.com"
+                  maxLength={2000}
+                  data-testid="input-website-url"
+                  className={cn(
+                    "w-full px-4 py-3 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:border-primary transition-all",
+                    urlError ? "border-destructive focus:ring-destructive/20" : "border-input focus:ring-primary/20"
+                  )}
+                  required
+                />
+                {urlError ? (
+                  <p className="text-xs font-bold text-destructive mt-2">{urlError}</p>
+                ) : (
+                  <p className="text-xs font-bold text-muted-foreground mt-2">
+                    老師將於諮詢前瀏覽您的網站，以提供更好的建議。
+                  </p>
+                )}
+              </div>
+
+              <div className="pt-4">
+                <button
+                  type="submit"
+                  data-testid="button-submit-url"
+                  className="w-full py-3.5 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary/90 shadow-md shadow-primary/20 transition-all"
+                >
+                  繼續
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -531,44 +910,46 @@ function ConsultationPageInner() {
           onClick={() => setGatewayPlan(null)}
         >
           <div
-            className="bg-card rounded-2xl border border-border shadow-2xl p-6 max-w-md w-full relative"
+            className="bg-card rounded-2xl border border-border shadow-2xl p-7 max-w-md w-full relative"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               onClick={() => setGatewayPlan(null)}
-              className="absolute top-4 right-4 text-muted-foreground hover:text-foreground"
+              className="absolute top-5 right-5 text-muted-foreground hover:text-foreground transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
-            <h3 className="text-lg font-bold text-foreground mb-1 text-center">選擇付款方式</h3>
-            <p className="text-sm text-muted-foreground text-center mb-5">
-              {PLANS.find((p) => p.key === gatewayPlan)?.name || gatewayPlan}
+            <h3 className="text-xl font-display font-bold text-foreground mb-2 text-center">選擇付款方式</h3>
+            <p className="text-sm font-bold text-muted-foreground text-center mb-6">
+              {PLANS.find((p) => p.key === gatewayPlan.planType)?.name || gatewayPlan.planType}
             </p>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               <button
-                onClick={() => doCheckout(gatewayPlan, "stripe")}
-                className="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-primary/30 hover:border-primary bg-primary/5 hover:bg-primary/10 transition-all"
+                onClick={() => doCheckout(gatewayPlan.planType, gatewayPlan.url, "stripe")}
+                data-testid="button-pay-stripe"
+                className="w-full flex items-center gap-4 p-5 rounded-2xl border-2 border-primary/20 hover:border-primary bg-white shadow-sm hover:shadow-md transition-all group"
               >
-                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shrink-0">
-                  <CreditCard className="w-5 h-5 text-white" />
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                  <CreditCard className="w-6 h-6 text-white" />
                 </div>
                 <div className="text-left">
-                  <p className="font-bold text-foreground text-sm">信用卡（Stripe）</p>
-                  <p className="text-xs text-muted-foreground">安全加密線上刷卡</p>
+                  <p className="font-bold text-foreground text-base mb-0.5">信用卡（Stripe）</p>
+                  <p className="text-xs font-bold text-muted-foreground">安全加密線上刷卡</p>
                 </div>
               </button>
 
               <button
-                onClick={() => doCheckout(gatewayPlan, "airwallex")}
-                className="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-blue-500/30 hover:border-blue-500 bg-blue-500/5 hover:bg-blue-500/10 transition-all"
+                onClick={() => doCheckout(gatewayPlan.planType, gatewayPlan.url, "airwallex")}
+                data-testid="button-pay-airwallex"
+                className="w-full flex items-center gap-4 p-5 rounded-2xl border-2 border-blue-500/20 hover:border-blue-500 bg-white shadow-sm hover:shadow-md transition-all group"
               >
-                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shrink-0">
-                  <Globe className="w-5 h-5 text-white" />
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                  <Globe className="w-6 h-6 text-white" />
                 </div>
                 <div className="text-left">
-                  <p className="font-bold text-foreground text-sm">國際付款（Airwallex）</p>
-                  <p className="text-xs text-muted-foreground">多幣種、國際信用卡 / 銀聯卡</p>
+                  <p className="font-bold text-foreground text-base mb-0.5">國際付款（Airwallex）</p>
+                  <p className="text-xs font-bold text-muted-foreground">多幣種、國際信用卡 / 銀聯卡</p>
                 </div>
               </button>
             </div>

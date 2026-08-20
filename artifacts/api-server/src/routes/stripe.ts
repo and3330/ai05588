@@ -2,8 +2,8 @@ import { Router, type IRouter } from "express";
 import { isSeminarExpired } from "../lib/seminar-timer";
 import Stripe from "stripe";
 import { db } from "@workspace/db";
-import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable, lessonsTable, lessonProgressTable, coursesTable } from "@workspace/db/schema";
-import { eq, and, sql, desc } from "drizzle-orm";
+import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable, consultationMessagesTable, purchaseAgreementsTable, lessonsTable, lessonProgressTable, coursesTable } from "@workspace/db/schema";
+import { eq, and, sql, desc, isNull, or, gt, inArray } from "drizzle-orm";
 import { getStripeClient } from "../stripeClient";
 import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail, generateUniqueReferralCode } from "./referral";
@@ -12,6 +12,7 @@ import { notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyConsultationBooking } from "../lib/line";
 import { manychatNotifyConsultationBooking } from "../lib/manychat-api";
 import { detectCountryFromPhone } from "../lib/phone-country";
+import { validateOfficialWebsiteUrl } from "../lib/validate-website-url";
 
 const router: IRouter = Router();
 
@@ -1110,9 +1111,17 @@ router.post("/stripe/consultation-checkout", async (req, res) => {
     return;
   }
 
-  const { planType } = req.body as { planType?: string };
+  const { planType, officialWebsiteUrl: rawWebsiteUrl } = req.body as { planType?: string; officialWebsiteUrl?: unknown };
   if (!planType || !CONSULTATION_PLANS[planType]) {
     res.status(400).json({ message: "無效的諮詢方案" });
+    return;
+  }
+
+  let officialWebsiteUrl: string;
+  try {
+    officialWebsiteUrl = validateOfficialWebsiteUrl(rawWebsiteUrl);
+  } catch (validationErr: unknown) {
+    res.status(400).json({ message: validationErr instanceof Error ? validationErr.message : "officialWebsiteUrl 格式不正確" });
     return;
   }
 
@@ -1132,6 +1141,7 @@ router.post("/stripe/consultation-checkout", async (req, res) => {
         currency: "TWD",
         status: "pending",
         paymentGateway: "stripe",
+        officialWebsiteUrl,
       })
       .returning();
 
@@ -1189,6 +1199,15 @@ router.post("/consultation/free", async (req, res) => {
     return;
   }
 
+  const { officialWebsiteUrl: rawWebsiteUrlFree } = req.body as { officialWebsiteUrl?: unknown };
+  let officialWebsiteUrlFree: string;
+  try {
+    officialWebsiteUrlFree = validateOfficialWebsiteUrl(rawWebsiteUrlFree);
+  } catch (validationErr: unknown) {
+    res.status(400).json({ message: validationErr instanceof Error ? validationErr.message : "officialWebsiteUrl 格式不正確" });
+    return;
+  }
+
   const eligible = await isFreeConsultEligible(req.session.userId);
   if (!eligible) {
     res.status(403).json({
@@ -1223,6 +1242,7 @@ router.post("/consultation/free", async (req, res) => {
         amount: 0,
         currency: "TWD",
         status: "pending",
+        officialWebsiteUrl: officialWebsiteUrlFree,
       })
       .returning();
 
@@ -1281,12 +1301,51 @@ router.get("/consultation/status", async (req, res) => {
       .where(eq(consultationBookingsTable.userId, req.session.userId))
       .orderBy(desc(consultationBookingsTable.createdAt));
 
+    // Compute unreadCount per booking: staff/system messages newer than lastStudentReadAt
+    const bookingIds = bookings.map((b) => b.id);
+    let unreadCounts: Record<number, number> = {};
+    if (bookingIds.length > 0) {
+      const unreadRows = await db
+        .select({
+          bookingId: consultationMessagesTable.bookingId,
+          cnt: sql<number>`count(*)::int`,
+        })
+        .from(consultationMessagesTable)
+        .innerJoin(
+          consultationBookingsTable,
+          eq(consultationMessagesTable.bookingId, consultationBookingsTable.id),
+        )
+        .where(
+          and(
+            inArray(consultationMessagesTable.bookingId, bookingIds),
+            or(
+              sql`${consultationMessagesTable.senderType} = 'staff'`,
+              sql`${consultationMessagesTable.senderType} = 'system'`,
+            ),
+            or(
+              isNull(consultationBookingsTable.lastStudentReadAt),
+              gt(consultationMessagesTable.createdAt, consultationBookingsTable.lastStudentReadAt),
+            ),
+          ),
+        )
+        .groupBy(consultationMessagesTable.bookingId);
+
+      for (const row of unreadRows) {
+        unreadCounts[row.bookingId] = row.cnt;
+      }
+    }
+
+    const bookingsWithUnread = bookings.map((b) => ({
+      ...b,
+      unreadCount: unreadCounts[b.id] ?? 0,
+    }));
+
     const hasUsedFree = bookings.some((b) => b.planType === "free_30min" && b.status !== "cancelled");
     const freeEligible = await isFreeConsultEligible(req.session.userId);
 
     res.json({
       hasUsedFree,
-      bookings,
+      bookings: bookingsWithUnread,
       freeEligible,
       freeRequiredLesson: FREE_CONSULT_REQUIRED_LESSON,
     });

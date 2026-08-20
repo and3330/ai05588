@@ -862,36 +862,54 @@ async function handleConsultationCompleted(session: Stripe.Checkout.Session) {
   console.log(`Consultation payment completed: booking=${bookingId}, session=${session.id}`);
 
   try {
-    await db
+    const metadataUserId = Number(session.metadata?.userId || 0);
+    const [transitioned] = await db
       .update(consultationBookingsTable)
       .set({
         status: "paid",
-        stripeCheckoutSessionId: session.id,
+        version: sql`${consultationBookingsTable.version} + 1`,
         updatedAt: new Date(),
       })
-      .where(eq(consultationBookingsTable.id, bookingId));
+      .where(
+        and(
+          eq(consultationBookingsTable.id, bookingId),
+          eq(consultationBookingsTable.stripeCheckoutSessionId, session.id),
+          eq(consultationBookingsTable.paymentGateway, "stripe"),
+          eq(consultationBookingsTable.status, "pending"),
+          eq(consultationBookingsTable.userId, metadataUserId),
+        ),
+      )
+      .returning({
+        userId: consultationBookingsTable.userId,
+        planType: consultationBookingsTable.planType,
+        amount: consultationBookingsTable.amount,
+      });
 
-    const userId = session.metadata?.userId;
-    if (userId) {
+    if (!transitioned) {
+      console.warn(`Consultation payment ignored: booking=${bookingId}, session=${session.id} did not match a pending Stripe booking`);
+      return;
+    }
+
+    if (transitioned.userId) {
       const [consultUser] = await db
         .select({ name: usersTable.name, email: usersTable.email, lineUserId: usersTable.lineUserId })
         .from(usersTable)
-        .where(eq(usersTable.id, Number(userId)))
+        .where(eq(usersTable.id, transitioned.userId))
         .limit(1);
       if (consultUser) {
         notifyConsultationBooking({
           customerName: consultUser.name,
           customerEmail: consultUser.email,
-          planType: session.metadata?.planType || "unknown",
-          amount: Math.round((session.amount_total ?? 0) / 100),
+          planType: transitioned.planType,
+          amount: Math.round(transitioned.amount),
           gateway: "Stripe",
         }).catch((err) => console.error("Slack consultation notification error:", err));
 
         lineNotifyConsultationBooking({
           customerName: consultUser.name,
           customerEmail: consultUser.email,
-          planType: session.metadata?.planType || "unknown",
-          amount: Math.round((session.amount_total ?? 0) / 100),
+          planType: transitioned.planType,
+          amount: Math.round(transitioned.amount),
           gateway: "Stripe",
           memberLineUserId: consultUser.lineUserId,
         }).catch((err) => console.error("LINE consultation notification error:", err));
@@ -899,12 +917,13 @@ async function handleConsultationCompleted(session: Stripe.Checkout.Session) {
         manychatNotifyConsultationBooking({
           email: consultUser.email,
           name: consultUser.name,
-          planType: session.metadata?.planType || "unknown",
+          planType: transitioned.planType,
         }).catch((err) => console.error("ManyChat consultation notify error:", err));
       }
     }
   } catch (err) {
     console.error("Error updating consultation booking:", err);
+    throw err;
   }
 }
 
@@ -1042,8 +1061,20 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
     if (bookingId) {
       await db
         .update(consultationBookingsTable)
-        .set({ status: "cancelled", updatedAt: new Date() })
-        .where(eq(consultationBookingsTable.id, bookingId));
+        .set({
+          status: "cancelled",
+          communicationStatus: "closed",
+          version: sql`${consultationBookingsTable.version} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(consultationBookingsTable.id, bookingId),
+            eq(consultationBookingsTable.stripeCheckoutSessionId, session.id),
+            eq(consultationBookingsTable.paymentGateway, "stripe"),
+            eq(consultationBookingsTable.status, "pending"),
+          ),
+        );
     }
   }
 

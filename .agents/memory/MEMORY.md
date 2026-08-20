@@ -45,3 +45,4 @@
 - [Gateway trade serial capture](gateway-trade-serial-capture.md) — purchases.gateway_trade_no holds NewebPay Result.TradeNo / ECPay body.TradeNo; written only at callback success, so historical rows stay blank.
 - [ARK result URL archival](ark-result-url-archival.md) — ARK image/video URLs expire ~24h; archive to Bunny at completion (fail-open to source URL) or history goes dead.
 - [pg pool error listener](pg-pool-error-listener.md) — shared node-postgres Pool needs an error listener or managed-DB idle drops crash the whole api-server (broke forgot-password for many users).
+- [Consultation booking concurrency](consultation-booking-concurrency.md) — payment callbacks and staff scheduling must use guarded transitions plus optimistic versioning, or stale writes can lose paid state.

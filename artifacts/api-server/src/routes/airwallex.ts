@@ -3,6 +3,7 @@ import { isSeminarExpired } from "../lib/seminar-timer";
 import { db } from "@workspace/db";
 import { usersTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable, creditTransactionsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
+import { validateOfficialWebsiteUrl } from "../lib/validate-website-url";
 import { airwallexRequest, isAirwallexConfigured, buildHostedCheckoutUrl } from "../airwallexClient";
 import { getBaseUrl } from "../lib/base-url";
 import { lookupReferralByEmail } from "./referral";
@@ -298,9 +299,17 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
     return;
   }
 
-  const { planType } = req.body as { planType?: string };
+  const { planType, officialWebsiteUrl: rawWebsiteUrlAw } = req.body as { planType?: string; officialWebsiteUrl?: unknown };
   if (!planType || !CONSULTATION_PLANS[planType]) {
     res.status(400).json({ message: "無效的諮詢方案" });
+    return;
+  }
+
+  let officialWebsiteUrlAw: string;
+  try {
+    officialWebsiteUrlAw = validateOfficialWebsiteUrl(rawWebsiteUrlAw);
+  } catch (validationErr: unknown) {
+    res.status(400).json({ message: validationErr instanceof Error ? validationErr.message : "officialWebsiteUrl 格式不正確" });
     return;
   }
 
@@ -320,6 +329,7 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
         currency: "TWD",
         status: "pending",
         paymentGateway: "airwallex",
+        officialWebsiteUrl: officialWebsiteUrlAw,
       })
       .returning();
 

@@ -1,17 +1,17 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { db, pool } from "@workspace/db";
-import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, subsidyApplicationsTable, generationHistoryTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
+import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, consultationMessagesTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, subsidyApplicationsTable, generationHistoryTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
 import { decryptSecret } from "../lib/secret-crypto";
 import { grantCoursesToUser, revokeCoursesFromUser, parseGrantSource } from "../lib/courseAccess";
 import type { CourseGrantSource } from "@workspace/db/schema";
 import { recordUserEvent } from "../lib/userEvents";
 import OpenAI from "openai";
-import { eq, and, asc, desc, sql, inArray } from "drizzle-orm";
+import { eq, and, asc, desc, sql, inArray, isNull, or, gt } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
 import { VIDEO_COURSE_TOOLS, getVideoToolById } from "../video-course-tools-config";
-import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail, sendHkInvoiceEmail } from "../lib/email";
+import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail, sendHkInvoiceEmail, sendRawEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
@@ -4671,7 +4671,7 @@ router.get("/admin/finance/transactions", requireAdminOrSubAdmin, async (req: Re
   }
 });
 
-router.get("/admin/consultations", requireAdmin, async (_req, res) => {
+router.get("/admin/consultations", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const bookings = await db
       .select({
@@ -4682,7 +4682,20 @@ router.get("/admin/consultations", requireAdmin, async (_req, res) => {
         currency: consultationBookingsTable.currency,
         status: consultationBookingsTable.status,
         stripeCheckoutSessionId: consultationBookingsTable.stripeCheckoutSessionId,
+        airwallexPaymentIntentId: consultationBookingsTable.airwallexPaymentIntentId,
+        paymentGateway: consultationBookingsTable.paymentGateway,
         note: consultationBookingsTable.note,
+        officialWebsiteUrl: consultationBookingsTable.officialWebsiteUrl,
+        confirmedStartAt: consultationBookingsTable.confirmedStartAt,
+        confirmedDurationMinutes: consultationBookingsTable.confirmedDurationMinutes,
+        confirmedTimezone: consultationBookingsTable.confirmedTimezone,
+        meetingUrl: consultationBookingsTable.meetingUrl,
+        confirmedByUserId: consultationBookingsTable.confirmedByUserId,
+        confirmedAt: consultationBookingsTable.confirmedAt,
+        communicationStatus: consultationBookingsTable.communicationStatus,
+        lastStudentReadAt: consultationBookingsTable.lastStudentReadAt,
+        lastStaffReadAt: consultationBookingsTable.lastStaffReadAt,
+        version: consultationBookingsTable.version,
         createdAt: consultationBookingsTable.createdAt,
         updatedAt: consultationBookingsTable.updatedAt,
         userName: usersTable.name,
@@ -4692,7 +4705,39 @@ router.get("/admin/consultations", requireAdmin, async (_req, res) => {
       .leftJoin(usersTable, eq(consultationBookingsTable.userId, usersTable.id))
       .orderBy(desc(consultationBookingsTable.createdAt));
 
-    res.json(bookings);
+    // Compute unreadCount per booking: student messages newer than lastStaffReadAt
+    const bookingIds = bookings.map((b) => b.id);
+    let unreadCounts: Record<number, number> = {};
+    if (bookingIds.length > 0) {
+      const unreadRows = await db
+        .select({
+          bookingId: consultationMessagesTable.bookingId,
+          cnt: sql<number>`count(*)::int`,
+        })
+        .from(consultationMessagesTable)
+        .innerJoin(
+          consultationBookingsTable,
+          eq(consultationMessagesTable.bookingId, consultationBookingsTable.id),
+        )
+        .where(
+          and(
+            inArray(consultationMessagesTable.bookingId, bookingIds),
+            sql`${consultationMessagesTable.senderType} = 'student'`,
+            or(
+              isNull(consultationBookingsTable.lastStaffReadAt),
+              gt(consultationMessagesTable.createdAt, consultationBookingsTable.lastStaffReadAt),
+            ),
+          ),
+        )
+        .groupBy(consultationMessagesTable.bookingId);
+
+      for (const row of unreadRows) {
+        unreadCounts[row.bookingId] = row.cnt;
+      }
+    }
+
+    const result = bookings.map((b) => ({ ...b, unreadCount: unreadCounts[b.id] ?? 0 }));
+    res.json(result);
   } catch (err) {
     console.error("Admin get consultations error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4775,7 +4820,7 @@ router.patch("/admin/subsidy-applications/:id", requireAdminOrSubAdmin, async (r
   }
 });
 
-router.put("/admin/consultations/:id", requireAdmin, async (req, res) => {
+router.put("/admin/consultations/:id", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {
@@ -4783,25 +4828,278 @@ router.put("/admin/consultations/:id", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { status, note } = req.body;
+    const {
+      status,
+      note,
+      confirmedStartAt,
+      confirmedDurationMinutes,
+      confirmedTimezone,
+      meetingUrl,
+      version,
+    } = req.body as {
+      status?: string;
+      note?: string;
+      confirmedStartAt?: string | null;
+      confirmedDurationMinutes?: number | null;
+      confirmedTimezone?: string | null;
+      meetingUrl?: string | null;
+      version?: number;
+    };
+
     const validStatuses = ["pending", "paid", "confirmed", "completed", "cancelled"];
-    if (status && !validStatuses.includes(status)) {
+    if (status !== undefined && !validStatuses.includes(status)) {
       res.status(400).json({ message: "無效的狀態值" });
       return;
     }
+    if (!Number.isInteger(version) || (version ?? 0) < 1) {
+      res.status(400).json({ message: "缺少有效的預約版本，請重新整理後再試" });
+      return;
+    }
 
-    const [updated] = await db
-      .update(consultationBookingsTable)
-      .set({ ...(status && { status }), ...(note !== undefined && { note }), updatedAt: new Date() })
+    // Validate scheduling fields when provided
+    let parsedConfirmedStartAt: Date | null | undefined = undefined;
+    if (confirmedStartAt !== undefined) {
+      if (confirmedStartAt === null) {
+        parsedConfirmedStartAt = null;
+      } else {
+        const d = new Date(confirmedStartAt);
+        if (isNaN(d.getTime())) {
+          res.status(400).json({ message: "confirmedStartAt 日期格式不正確" });
+          return;
+        }
+        parsedConfirmedStartAt = d;
+      }
+    }
+
+    if (confirmedDurationMinutes !== undefined && confirmedDurationMinutes !== null) {
+      if (
+        typeof confirmedDurationMinutes !== "number" ||
+        !Number.isInteger(confirmedDurationMinutes) ||
+        confirmedDurationMinutes < 15 ||
+        confirmedDurationMinutes > 480
+      ) {
+        res.status(400).json({ message: "confirmedDurationMinutes 必須是 15～480 之間的整數" });
+        return;
+      }
+    }
+
+    if (confirmedTimezone !== undefined && confirmedTimezone !== null) {
+      try {
+        Intl.DateTimeFormat(undefined, { timeZone: confirmedTimezone });
+      } catch {
+        res.status(400).json({ message: `confirmedTimezone「${confirmedTimezone}」不是有效的時區識別碼` });
+        return;
+      }
+    }
+
+    const normalizedMeetingUrl =
+      meetingUrl === undefined
+        ? undefined
+        : meetingUrl === null || meetingUrl.trim() === ""
+          ? null
+          : meetingUrl.trim();
+    if (normalizedMeetingUrl) {
+      let parsedMeetingUrl: URL;
+      try {
+        parsedMeetingUrl = new URL(normalizedMeetingUrl);
+      } catch {
+        res.status(400).json({ message: "meetingUrl 格式不正確，請輸入完整網址" });
+        return;
+      }
+      if (parsedMeetingUrl.protocol !== "http:" && parsedMeetingUrl.protocol !== "https:") {
+        res.status(400).json({ message: "meetingUrl 僅支援 http:// 或 https://" });
+        return;
+      }
+    }
+
+    // Fetch current booking to know existing schedule and userId.
+    const [existing] = await db
+      .select()
+      .from(consultationBookingsTable)
       .where(eq(consultationBookingsTable.id, id))
-      .returning();
+      .limit(1);
 
-    if (!updated) {
+    if (!existing) {
       res.status(404).json({ message: "找不到此記錄" });
       return;
     }
 
+    // Validate the effective schedule, including partial updates.
+    const effectiveStartAt =
+      parsedConfirmedStartAt === undefined ? existing.confirmedStartAt : parsedConfirmedStartAt;
+    const effectiveDuration =
+      confirmedDurationMinutes === undefined ? existing.confirmedDurationMinutes : confirmedDurationMinutes;
+    const effectiveTimezone =
+      confirmedTimezone === undefined ? existing.confirmedTimezone : confirmedTimezone;
+
+    if (effectiveStartAt) {
+      if (!effectiveDuration) {
+        res.status(400).json({ message: "設定諮詢時間時，confirmedDurationMinutes 為必填" });
+        return;
+      }
+      if (!effectiveTimezone) {
+        res.status(400).json({ message: "設定諮詢時間時，confirmedTimezone 為必填（例如 Asia/Taipei）" });
+        return;
+      }
+    }
+
+    const callerUserId = req.session.userId!;
+    const now = new Date();
+    const finalStatus = status ?? existing.status;
+    const isFreeBooking = existing.planType === "free_30min";
+
+    const allowedStatusTransitions: Record<string, string[]> = isFreeBooking
+      ? {
+          pending: ["pending", "confirmed", "cancelled"],
+          confirmed: ["pending", "confirmed", "completed", "cancelled"],
+          completed: ["completed"],
+          cancelled: ["cancelled"],
+        }
+      : {
+          pending: ["pending", "cancelled"],
+          paid: ["paid", "confirmed", "cancelled"],
+          confirmed: ["paid", "confirmed", "completed", "cancelled"],
+          completed: ["completed"],
+          cancelled: ["cancelled"],
+        };
+
+    if (
+      status !== undefined &&
+      !allowedStatusTransitions[existing.status]?.includes(status)
+    ) {
+      const message =
+        !isFreeBooking && existing.status === "pending" && status === "paid"
+          ? "付款狀態只能由金流完成通知更新"
+          : "不允許此預約狀態變更";
+      res.status(409).json({ message });
+      return;
+    }
+
+    if (
+      effectiveStartAt &&
+      !isFreeBooking &&
+      existing.status !== "paid" &&
+      existing.status !== "confirmed" &&
+      existing.status !== "completed"
+    ) {
+      res.status(409).json({ message: "付費諮詢必須先完成付款，才能確認時段" });
+      return;
+    }
+
+    if (finalStatus === "confirmed" && !effectiveStartAt) {
+      res.status(400).json({ message: "確認預約前必須設定諮詢時間、時長與時區" });
+      return;
+    }
+
+    const effectiveMeetingUrl =
+      normalizedMeetingUrl === undefined ? existing.meetingUrl : normalizedMeetingUrl;
+    const hasScheduleUpdate =
+      confirmedStartAt !== undefined ||
+      confirmedDurationMinutes !== undefined ||
+      confirmedTimezone !== undefined ||
+      meetingUrl !== undefined;
+    const scheduleChanged = Boolean(
+      hasScheduleUpdate &&
+      (
+        (existing.confirmedStartAt?.getTime() ?? null) !== (effectiveStartAt?.getTime() ?? null) ||
+        existing.confirmedDurationMinutes !== effectiveDuration ||
+        existing.confirmedTimezone !== effectiveTimezone ||
+        (existing.meetingUrl ?? null) !== (effectiveMeetingUrl ?? null)
+      ),
+    );
+
+    // Build update payload
+    type BookingUpdate = Partial<typeof consultationBookingsTable.$inferInsert>;
+    const updatePayload: BookingUpdate = { updatedAt: now };
+
+    if (status !== undefined) updatePayload.status = status as (typeof consultationBookingsTable.$inferInsert)["status"];
+    if (note !== undefined) updatePayload.note = note === null || note === "" ? null : note;
+    if (confirmedStartAt !== undefined) updatePayload.confirmedStartAt = parsedConfirmedStartAt ?? null;
+    if (confirmedDurationMinutes !== undefined) updatePayload.confirmedDurationMinutes = confirmedDurationMinutes ?? null;
+    if (confirmedTimezone !== undefined) updatePayload.confirmedTimezone = confirmedTimezone ?? null;
+    if (meetingUrl !== undefined) updatePayload.meetingUrl = normalizedMeetingUrl;
+
+    // A schedule confirms an active booking, but completed/cancelled states remain final.
+    if (effectiveStartAt && finalStatus !== "completed" && finalStatus !== "cancelled") {
+      if (scheduleChanged || !existing.confirmedAt) {
+        updatePayload.confirmedByUserId = callerUserId;
+        updatePayload.confirmedAt = now;
+      }
+      updatePayload.communicationStatus = "scheduled";
+      updatePayload.status = "confirmed";
+    } else if (finalStatus === "completed" || finalStatus === "cancelled") {
+      updatePayload.communicationStatus = "closed";
+    } else if (parsedConfirmedStartAt === null) {
+      updatePayload.confirmedByUserId = null;
+      updatePayload.confirmedAt = null;
+      updatePayload.communicationStatus =
+        existing.communicationStatus === "waiting_student" ? "waiting_student" : "waiting_staff";
+    }
+
+    const [updated] = await db
+      .update(consultationBookingsTable)
+      .set({
+        ...updatePayload,
+        version: sql`${consultationBookingsTable.version} + 1`,
+      })
+      .where(
+        and(
+          eq(consultationBookingsTable.id, id),
+          eq(consultationBookingsTable.version, version!),
+        ),
+      )
+      .returning();
+
+    if (!updated) {
+      res.status(409).json({ message: "此預約已由金流或其他管理員更新，畫面已重新載入，請確認後再儲存" });
+      return;
+    }
+
     res.json(updated);
+
+    // Best-effort email only when a confirmed schedule actually changes.
+    const confirmedScheduleStart = effectiveStartAt;
+    if (scheduleChanged && confirmedScheduleStart && updated.status === "confirmed") {
+      void (async () => {
+        const [bookingUser] = await db
+          .select({ email: usersTable.email, name: usersTable.name })
+          .from(usersTable)
+          .where(eq(usersTable.id, existing.userId))
+          .limit(1);
+
+        if (!bookingUser?.email) return;
+
+        const baseUrl = getBaseUrl();
+        const studentLink = `${baseUrl}/student-portal/consultation`;
+        const tz = effectiveTimezone || "Asia/Taipei";
+        const formattedTime = confirmedScheduleStart.toLocaleString("zh-TW", { timeZone: tz, dateStyle: "full", timeStyle: "short" });
+        const escName = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+        await sendRawEmail({
+          to: bookingUser.email,
+          subject: "[Nocoding AI 大學] 您的諮詢時間已確認",
+          html: `
+            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #111827;">
+              <h2 style="color: #7c3aed; margin-bottom: 16px;">諮詢時間已確認</h2>
+              <p style="margin: 0 0 12px;">您好 ${escName(bookingUser.name || "")}，</p>
+              <p style="margin: 0 0 12px;">您的諮詢預約（#${id}）已確認以下時間：</p>
+              <div style="background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 8px; padding: 16px; margin: 0 0 16px;">
+                <p style="margin: 0 0 8px;"><strong>時間：</strong>${escName(formattedTime)}（${escName(tz)}）</p>
+                 <p style="margin: 0 0 8px;"><strong>時長：</strong>${effectiveDuration} 分鐘</p>
+                ${updated.meetingUrl ? `<p style="margin: 0;"><strong>會議連結：</strong><a href="${escName(updated.meetingUrl)}" style="color: #7c3aed;">${escName(updated.meetingUrl)}</a></p>` : ""}
+              </div>
+              <p style="margin: 0 0 16px;">
+                <a href="${escName(studentLink)}" style="background: #7c3aed; color: white; padding: 10px 20px; border-radius: 6px; text-decoration: none; display: inline-block;">
+                  前往學員後台查看
+                </a>
+              </p>
+              <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
+              <p style="color: #9ca3af; font-size: 13px;">此信件由 Nocoding AI 大學系統自動發送。</p>
+            </div>
+          `,
+        });
+      })().catch((err) => console.error("Consultation confirm email error:", err));
+    }
   } catch (err) {
     console.error("Admin update consultation error:", err);
     res.status(500).json({ message: "伺服器錯誤" });

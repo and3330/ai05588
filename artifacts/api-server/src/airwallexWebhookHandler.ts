@@ -737,36 +737,54 @@ async function handleAirwallexConsultation(intent: AirwallexPaymentObject) {
   console.log(`Airwallex consultation payment: booking=${bookingId}, intent=${intent.id}`);
 
   try {
-    await db
+    const metadataUserId = parseInt(metadata.userId || "0", 10);
+    const [transitioned] = await db
       .update(consultationBookingsTable)
       .set({
         status: "paid",
-        airwallexPaymentIntentId: intent.id,
+        version: sql`${consultationBookingsTable.version} + 1`,
         updatedAt: new Date(),
       })
-      .where(eq(consultationBookingsTable.id, bookingId));
+      .where(
+        and(
+          eq(consultationBookingsTable.id, bookingId),
+          eq(consultationBookingsTable.airwallexPaymentIntentId, intent.id),
+          eq(consultationBookingsTable.paymentGateway, "airwallex"),
+          eq(consultationBookingsTable.status, "pending"),
+          eq(consultationBookingsTable.userId, metadataUserId),
+        ),
+      )
+      .returning({
+        userId: consultationBookingsTable.userId,
+        planType: consultationBookingsTable.planType,
+        amount: consultationBookingsTable.amount,
+      });
 
-    const awConsultUserId = parseInt(metadata.userId || "0", 10);
-    if (awConsultUserId) {
+    if (!transitioned) {
+      console.warn(`Airwallex consultation payment ignored: booking=${bookingId}, intent=${intent.id} did not match a pending Airwallex booking`);
+      return;
+    }
+
+    if (transitioned.userId) {
       const [awConsultUser] = await db
         .select({ name: usersTable.name, email: usersTable.email, lineUserId: usersTable.lineUserId })
         .from(usersTable)
-        .where(eq(usersTable.id, awConsultUserId))
+        .where(eq(usersTable.id, transitioned.userId))
         .limit(1);
       if (awConsultUser) {
         notifyConsultationBooking({
           customerName: awConsultUser.name,
           customerEmail: awConsultUser.email,
-          planType: metadata.planType || "unknown",
-          amount: Math.round(intent.amount),
+          planType: transitioned.planType,
+          amount: Math.round(transitioned.amount),
           gateway: "Airwallex",
         }).catch((err) => console.error("Slack consultation notification error:", err));
 
         lineNotifyConsultationBooking({
           customerName: awConsultUser.name,
           customerEmail: awConsultUser.email,
-          planType: metadata.planType || "unknown",
-          amount: Math.round(intent.amount),
+          planType: transitioned.planType,
+          amount: Math.round(transitioned.amount),
           gateway: "Airwallex",
           memberLineUserId: awConsultUser.lineUserId,
         }).catch((err) => console.error("LINE consultation notification error:", err));
@@ -774,11 +792,12 @@ async function handleAirwallexConsultation(intent: AirwallexPaymentObject) {
         manychatNotifyConsultationBooking({
           email: awConsultUser.email,
           name: awConsultUser.name,
-          planType: metadata.planType || "unknown",
+          planType: transitioned.planType,
         }).catch((err) => console.error("ManyChat consultation notify error:", err));
       }
     }
   } catch (err) {
     console.error("Error updating consultation booking:", err);
+    throw err;
   }
 }

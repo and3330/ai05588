@@ -337,6 +337,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             { href: "/admin/finance", label: "損益管理", icon: PieChart },
             { href: "/admin/users", label: "學員用戶管理", icon: Users },
             { href: "/admin/subsidy", label: "補助申辦管理", icon: Building2 },
+            { href: "/admin/consultations", label: "諮詢管理", icon: CalendarCheck },
           ],
         },
       ]

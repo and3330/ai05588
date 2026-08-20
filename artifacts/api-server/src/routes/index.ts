@@ -35,6 +35,7 @@ import emailTemplatesRouter from "./email-templates";
 import geoRouter from "./geo";
 import taxLookupRouter from "./tax-lookup";
 import seminarTimerRouter from "./seminar-timer";
+import consultationMessagesRouter from "./consultation-messages";
 
 const router: IRouter = Router();
 
@@ -74,5 +75,6 @@ router.use(emailTemplatesRouter);
 router.use(geoRouter);
 router.use(taxLookupRouter);
 router.use(seminarTimerRouter);
+router.use(consultationMessagesRouter);
 
 export default router;
