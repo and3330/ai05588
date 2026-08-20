@@ -346,10 +346,35 @@ router.post("/airwallex/consultation-checkout", async (req, res) => {
       },
     })) as { id: string; client_secret: string };
 
-    await db
+    const [linkedBooking] = await db
       .update(consultationBookingsTable)
-      .set({ airwallexPaymentIntentId: paymentIntent.id })
-      .where(eq(consultationBookingsTable.id, booking.id));
+      .set({
+        airwallexPaymentIntentId: paymentIntent.id,
+        version: sql`${consultationBookingsTable.version} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(consultationBookingsTable.id, booking.id),
+          eq(consultationBookingsTable.status, "pending"),
+          eq(consultationBookingsTable.version, booking.version),
+        ),
+      )
+      .returning({ id: consultationBookingsTable.id });
+
+    if (!linkedBooking) {
+      try {
+        await airwallexRequest(
+          "POST",
+          `/api/v1/pa/payment_intents/${encodeURIComponent(paymentIntent.id)}/cancel`,
+          { request_id: crypto.randomUUID() },
+        );
+      } catch (cancelErr) {
+        console.error("Failed to cancel orphaned consultation Airwallex intent:", cancelErr);
+      }
+      res.status(409).json({ message: "預約狀態已變更，付款連結未啟用，請重新整理後再試" });
+      return;
+    }
 
     const successUrl = `${studentPortalBase}/consultation?payment=success`;
 

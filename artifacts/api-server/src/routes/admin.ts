@@ -20,6 +20,7 @@ import { manychatNotifyCoursePurchase } from "../lib/manychat-api";
 import { syncToGoogleSheets } from "../lib/google-sheets";
 import { detectCountryFromPhone } from "../lib/phone-country";
 import { captureShowcaseScreenshot } from "./board";
+import { requireSameOrigin } from "../lib/require-same-origin";
 
 const FX_RATES_TO_TWD: Record<string, number> = {
   TWD: 1,
@@ -4744,6 +4745,186 @@ router.get("/admin/consultations", requireAdminOrSubAdmin, async (_req, res) => 
   }
 });
 
+router.post("/admin/consultations/bulk", requireAdminOrSubAdmin, requireSameOrigin, async (req: Request, res: Response) => {
+  try {
+    const action = req.body?.action as unknown;
+    const rawItems = req.body?.items as unknown;
+
+    if (action !== "cancel" && action !== "delete") {
+      res.status(400).json({ message: "action 必須是 cancel 或 delete" });
+      return;
+    }
+    if (!Array.isArray(rawItems) || rawItems.length === 0 || rawItems.length > 500) {
+      res.status(400).json({ message: "請提供 1～500 筆預約資料" });
+      return;
+    }
+
+    const items: Array<{ id: number; version: number }> = [];
+    const seenIds = new Set<number>();
+    for (const rawItem of rawItems) {
+      const id = rawItem?.id;
+      const version = rawItem?.version;
+      if (!Number.isInteger(id) || id < 1 || !Number.isInteger(version) || version < 1) {
+        res.status(400).json({ message: "每筆預約都必須包含有效的 id 與 version" });
+        return;
+      }
+      if (!seenIds.has(id)) {
+        seenIds.add(id);
+        items.push({ id, version });
+      }
+    }
+
+    type BulkResult = {
+      id: number;
+      outcome: "success" | "failed" | "conflict";
+      message: string;
+    };
+
+    const results = await db.transaction(async (tx): Promise<BulkResult[]> => {
+      const existingRows = await tx
+        .select({
+          id: consultationBookingsTable.id,
+          status: consultationBookingsTable.status,
+          version: consultationBookingsTable.version,
+          planType: consultationBookingsTable.planType,
+          stripeCheckoutSessionId: consultationBookingsTable.stripeCheckoutSessionId,
+          airwallexPaymentIntentId: consultationBookingsTable.airwallexPaymentIntentId,
+          communicationStatus: consultationBookingsTable.communicationStatus,
+        })
+        .from(consultationBookingsTable)
+        .where(inArray(consultationBookingsTable.id, items.map((item) => item.id)));
+      const existingById = new Map(existingRows.map((row) => [row.id, row]));
+      const itemResults: BulkResult[] = [];
+
+      for (const item of items) {
+        const existing = existingById.get(item.id);
+        if (!existing) {
+          itemResults.push({ id: item.id, outcome: "failed", message: "找不到此預約" });
+          continue;
+        }
+        if (existing.version !== item.version) {
+          itemResults.push({
+            id: item.id,
+            outcome: "conflict",
+            message: "預約已由金流或其他管理員更新",
+          });
+          continue;
+        }
+
+        if (action === "cancel") {
+          if (existing.status === "cancelled") {
+            if (existing.communicationStatus === "closed") {
+              itemResults.push({ id: item.id, outcome: "success", message: "預約原本已取消" });
+              continue;
+            }
+
+            const [repaired] = await tx
+              .update(consultationBookingsTable)
+              .set({
+                communicationStatus: "closed",
+                version: sql`${consultationBookingsTable.version} + 1`,
+                updatedAt: new Date(),
+              })
+              .where(
+                and(
+                  eq(consultationBookingsTable.id, item.id),
+                  eq(consultationBookingsTable.version, item.version),
+                  eq(consultationBookingsTable.status, "cancelled"),
+                ),
+              )
+              .returning({ id: consultationBookingsTable.id });
+            itemResults.push(
+              repaired
+                ? { id: item.id, outcome: "success", message: "已修正取消狀態並關閉對話" }
+                : { id: item.id, outcome: "conflict", message: "預約已更新，未執行取消" },
+            );
+            continue;
+          }
+          if (existing.status === "completed") {
+            itemResults.push({ id: item.id, outcome: "failed", message: "已完成的預約不可取消" });
+            continue;
+          }
+          if (
+            existing.status === "pending" &&
+            existing.planType !== "free_30min" &&
+            (existing.stripeCheckoutSessionId || existing.airwallexPaymentIntentId)
+          ) {
+            itemResults.push({
+              id: item.id,
+              outcome: "failed",
+              message: "付款結果尚未確認，為避免漏接成功付款，請先逐筆確認金流狀態",
+            });
+            continue;
+          }
+
+          const [cancelled] = await tx
+            .update(consultationBookingsTable)
+            .set({
+              status: "cancelled",
+              communicationStatus: "closed",
+              version: sql`${consultationBookingsTable.version} + 1`,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(consultationBookingsTable.id, item.id),
+                eq(consultationBookingsTable.version, item.version),
+                inArray(consultationBookingsTable.status, ["pending", "paid", "confirmed"]),
+              ),
+            )
+            .returning({ id: consultationBookingsTable.id });
+
+          itemResults.push(
+            cancelled
+              ? { id: item.id, outcome: "success", message: "已取消預約" }
+              : { id: item.id, outcome: "conflict", message: "預約已更新，未執行取消" },
+          );
+          continue;
+        }
+
+        if (existing.status !== "cancelled") {
+          itemResults.push({
+            id: item.id,
+            outcome: "failed",
+            message: "永久刪除前必須先取消預約",
+          });
+          continue;
+        }
+
+        const [deleted] = await tx
+          .delete(consultationBookingsTable)
+          .where(
+            and(
+              eq(consultationBookingsTable.id, item.id),
+              eq(consultationBookingsTable.version, item.version),
+              eq(consultationBookingsTable.status, "cancelled"),
+            ),
+          )
+          .returning({ id: consultationBookingsTable.id });
+
+        itemResults.push(
+          deleted
+            ? { id: item.id, outcome: "success", message: "已永久刪除預約與私密訊息" }
+            : { id: item.id, outcome: "conflict", message: "預約已更新，未執行刪除" },
+        );
+      }
+
+      return itemResults;
+    });
+
+    const summary = {
+      total: results.length,
+      succeeded: results.filter((result) => result.outcome === "success").length,
+      failed: results.filter((result) => result.outcome === "failed").length,
+      conflicts: results.filter((result) => result.outcome === "conflict").length,
+    };
+    res.json({ action, summary, results });
+  } catch (err) {
+    console.error("Admin bulk consultation action error:", err);
+    res.status(500).json({ message: "批量處理諮詢預約失敗" });
+  }
+});
+
 // 補助申辦列表：供小幫手後續跟進與核銷。smebiz 密碼在此即時解密回傳，僅後台
 // 管理員（admin / sub_admin）可見，明文不落地。
 router.get("/admin/subsidy-applications", requireAdminOrSubAdmin, async (_req, res) => {
@@ -4820,7 +5001,7 @@ router.patch("/admin/subsidy-applications/:id", requireAdminOrSubAdmin, async (r
   }
 });
 
-router.put("/admin/consultations/:id", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
+router.put("/admin/consultations/:id", requireAdminOrSubAdmin, requireSameOrigin, async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {

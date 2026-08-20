@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, CalendarCheck, Search, Filter, Gift, Clock, MessageCircle, ArrowRight, Video, Link as LinkIcon, User, Save } from "lucide-react";
+import { ArrowLeft, Loader2, CalendarCheck, Search, Filter, Gift, Clock, MessageCircle, ArrowRight, Video, Link as LinkIcon, User, Save, Ban, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ConsultationBooking {
@@ -35,6 +35,12 @@ interface Message {
   body: string;
   createdAt: string;
   senderName: string | null;
+}
+
+interface BulkActionResult {
+  id: number;
+  outcome: "success" | "failed" | "conflict";
+  message: string;
 }
 
 const planLabels: Record<string, string> = {
@@ -129,6 +135,13 @@ export default function AdminConsultations() {
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [selectedBooking, setSelectedBooking] = React.useState<ConsultationBooking | null>(null);
+  const [selectedIds, setSelectedIds] = React.useState<Set<number>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = React.useState<"cancel" | "delete" | null>(null);
+  const [bulkNotice, setBulkNotice] = React.useState<{
+    tone: "success" | "warning" | "error";
+    message: string;
+    details?: string[];
+  } | null>(null);
 
   const fetchBookings = React.useCallback(async () => {
     try {
@@ -137,6 +150,8 @@ export default function AdminConsultations() {
         const data = await res.json();
         setLoadError("");
         setBookings(data);
+        const existingIds = new Set<number>(data.map((booking: ConsultationBooking) => booking.id));
+        setSelectedIds((current) => new Set([...current].filter((id) => existingIds.has(id))));
       } else {
         const data = await res.json().catch(() => null);
         setLoadError(data?.message || "無法載入諮詢資料");
@@ -170,6 +185,90 @@ export default function AdminConsultations() {
     const matchStatus = statusFilter === "all" || b.status === statusFilter;
     return matchSearch && matchStatus;
   });
+  const filteredIds = filtered.map((booking) => booking.id);
+  const selectedFilteredCount = filteredIds.filter((id) => selectedIds.has(id)).length;
+  const allFilteredSelected = filteredIds.length > 0 && selectedFilteredCount === filteredIds.length;
+  const someFilteredSelected = selectedFilteredCount > 0 && !allFilteredSelected;
+
+  const toggleBooking = (id: number) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleFiltered = () => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (allFilteredSelected) filteredIds.forEach((id) => next.delete(id));
+      else filteredIds.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+
+  const runBulkAction = async (action: "cancel" | "delete") => {
+    const selectedBookings = bookings.filter((booking) => selectedIds.has(booking.id));
+    if (selectedBookings.length === 0) {
+      setSelectedIds(new Set());
+      setBulkNotice({ tone: "error", message: "請先選取要處理的預約" });
+      return;
+    }
+
+    if (action === "cancel") {
+      const confirmed = window.confirm(
+        `確定取消選取的 ${selectedBookings.length} 筆預約嗎？\n\n取消後會保留紀錄並關閉私密對話。付費預約不會自動退款。`,
+      );
+      if (!confirmed) return;
+    } else {
+      const confirmed = window.confirm(
+        `即將永久刪除選取的 ${selectedBookings.length} 筆預約。\n\n只有「已取消」預約會被刪除，且私密訊息也會一併永久移除。此操作無法復原。`,
+      );
+      if (!confirmed) return;
+      const typed = window.prompt("再次確認：請輸入「永久刪除」");
+      if (typed !== "永久刪除") {
+        setBulkNotice({ tone: "warning", message: "未輸入正確確認文字，已取消刪除" });
+        return;
+      }
+    }
+
+    setBulkBusy(action);
+    setBulkNotice(null);
+    try {
+      const res = await fetch("/api/admin/consultations/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action,
+          items: selectedBookings.map((booking) => ({
+            id: booking.id,
+            version: booking.version,
+          })),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.message || "批量處理失敗");
+
+      const results = (data.results || []) as BulkActionResult[];
+      const failedResults = results.filter((result) => result.outcome !== "success");
+      setSelectedIds(new Set(failedResults.map((result) => result.id)));
+      setBulkNotice({
+        tone: failedResults.length === 0 ? "success" : "warning",
+        message: `${action === "cancel" ? "批量取消" : "批量刪除"}完成：成功 ${data.summary.succeeded} 筆、失敗 ${data.summary.failed} 筆、衝突 ${data.summary.conflicts} 筆`,
+        details: failedResults.map((result) => `#${result.id}：${result.message}`),
+      });
+      await fetchBookings();
+    } catch (err) {
+      setBulkNotice({
+        tone: "error",
+        message: err instanceof Error ? err.message : "網路錯誤",
+      });
+    } finally {
+      setBulkBusy(null);
+    }
+  };
 
   if (selectedBooking) {
     // Keep booking data fresh if list updates via polling
@@ -246,6 +345,63 @@ export default function AdminConsultations() {
         </div>
       </div>
 
+      {selectedIds.size > 0 && (
+        <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-bold text-foreground">已選取 {selectedIds.size} 筆預約</p>
+            <p className="mt-0.5 text-xs font-medium text-muted-foreground">刪除前必須先取消；付費預約取消不會自動退款。</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void runBulkAction("cancel")}
+              disabled={bulkBusy !== null}
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-700 transition-colors hover:bg-amber-100 disabled:opacity-50"
+            >
+              {bulkBusy === "cancel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ban className="h-4 w-4" />}
+              批量取消
+            </button>
+            <button
+              type="button"
+              onClick={() => void runBulkAction("delete")}
+              disabled={bulkBusy !== null}
+              className="inline-flex items-center gap-2 rounded-xl bg-destructive px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-destructive/90 disabled:opacity-50"
+            >
+              {bulkBusy === "delete" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              永久刪除
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              disabled={bulkBusy !== null}
+              className="rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-bold text-muted-foreground hover:bg-muted disabled:opacity-50"
+            >
+              清除選取
+            </button>
+          </div>
+        </div>
+      )}
+
+      {bulkNotice && (
+        <div
+          className={cn(
+            "mb-4 rounded-xl border px-4 py-3 text-sm font-bold",
+            bulkNotice.tone === "success" && "border-green-200 bg-green-50 text-green-700",
+            bulkNotice.tone === "warning" && "border-amber-200 bg-amber-50 text-amber-700",
+            bulkNotice.tone === "error" && "border-destructive/20 bg-destructive/10 text-destructive",
+          )}
+          role="status"
+        >
+          <p>{bulkNotice.message}</p>
+          {bulkNotice.details && bulkNotice.details.length > 0 && (
+            <ul className="mt-2 list-inside list-disc space-y-1 text-xs font-medium">
+              {bulkNotice.details.slice(0, 8).map((detail) => <li key={detail}>{detail}</li>)}
+              {bulkNotice.details.length > 8 && <li>另有 {bulkNotice.details.length - 8} 筆未顯示</li>}
+            </ul>
+          )}
+        </div>
+      )}
+
       {loadError && (
         <div className="mb-6 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm font-bold text-destructive" role="alert">
           {loadError}
@@ -266,6 +422,18 @@ export default function AdminConsultations() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/30">
+                <th className="w-12 px-4 py-4 text-center">
+                  <input
+                    type="checkbox"
+                    checked={allFilteredSelected}
+                    ref={(node) => {
+                      if (node) node.indeterminate = someFilteredSelected;
+                    }}
+                    onChange={toggleFiltered}
+                    aria-label="全選目前篩選結果"
+                    className="h-4 w-4 rounded border-input accent-primary"
+                  />
+                </th>
                 <th className="text-left px-5 py-4 font-bold text-muted-foreground uppercase text-xs tracking-wider">學員</th>
                 <th className="text-left px-5 py-4 font-bold text-muted-foreground uppercase text-xs tracking-wider">方案</th>
                 <th className="text-right px-5 py-4 font-bold text-muted-foreground uppercase text-xs tracking-wider">金額</th>
@@ -276,7 +444,16 @@ export default function AdminConsultations() {
             </thead>
             <tbody>
               {filtered.map((b) => (
-                <tr key={b.id} className="border-b border-border/50 hover:bg-muted/10 transition-colors">
+                <tr key={b.id} className={cn("border-b border-border/50 hover:bg-muted/10 transition-colors", selectedIds.has(b.id) && "bg-primary/5")}>
+                  <td className="px-4 py-4 text-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(b.id)}
+                      onChange={() => toggleBooking(b.id)}
+                      aria-label={`選取預約 #${b.id}`}
+                      className="h-4 w-4 rounded border-input accent-primary"
+                    />
+                  </td>
                   <td className="px-5 py-4">
                     <div className="font-bold text-foreground">{b.userName || "—"}</div>
                     <div className="text-xs font-medium text-muted-foreground mt-0.5">{b.userEmail}</div>

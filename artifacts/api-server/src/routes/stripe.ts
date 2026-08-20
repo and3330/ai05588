@@ -1171,10 +1171,31 @@ router.post("/stripe/consultation-checkout", async (req, res) => {
       },
     });
 
-    await db
+    const [linkedBooking] = await db
       .update(consultationBookingsTable)
-      .set({ stripeCheckoutSessionId: session.id })
-      .where(eq(consultationBookingsTable.id, booking.id));
+      .set({
+        stripeCheckoutSessionId: session.id,
+        version: sql`${consultationBookingsTable.version} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(consultationBookingsTable.id, booking.id),
+          eq(consultationBookingsTable.status, "pending"),
+          eq(consultationBookingsTable.version, booking.version),
+        ),
+      )
+      .returning({ id: consultationBookingsTable.id });
+
+    if (!linkedBooking) {
+      try {
+        await stripe.checkout.sessions.expire(session.id);
+      } catch (expireErr) {
+        console.error("Failed to expire orphaned consultation Stripe session:", expireErr);
+      }
+      res.status(409).json({ message: "預約狀態已變更，付款連結未啟用，請重新整理後再試" });
+      return;
+    }
 
     res.json({ url: session.url });
   } catch (err) {

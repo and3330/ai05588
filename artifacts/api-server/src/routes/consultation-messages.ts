@@ -5,9 +5,10 @@ import {
   consultationMessagesTable,
   usersTable,
 } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { sendRawEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
+import { requireSameOrigin } from "../lib/require-same-origin";
 
 const router: IRouter = Router();
 
@@ -115,7 +116,7 @@ router.get("/consultation/:id/messages", async (req, res) => {
 // ---------------------------------------------------------------------------
 // POST /consultation/:id/messages  (booking owner sends message)
 // ---------------------------------------------------------------------------
-router.post("/consultation/:id/messages", async (req, res) => {
+router.post("/consultation/:id/messages", requireSameOrigin, async (req, res) => {
   if (!req.session.userId) {
     res.status(401).json({ message: "未登入" });
     return;
@@ -158,6 +159,19 @@ router.post("/consultation/:id/messages", async (req, res) => {
     }
 
     const message = await db.transaction(async (tx) => {
+      const [activeBooking] = await tx
+        .update(consultationBookingsTable)
+        .set({ communicationStatus: "waiting_staff", updatedAt: new Date() })
+        .where(
+          and(
+            eq(consultationBookingsTable.id, bookingId),
+            eq(consultationBookingsTable.userId, req.session.userId!),
+            ne(consultationBookingsTable.status, "cancelled"),
+          ),
+        )
+        .returning({ id: consultationBookingsTable.id });
+      if (!activeBooking) return null;
+
       const [inserted] = await tx
         .insert(consultationMessagesTable)
         .values({
@@ -168,13 +182,12 @@ router.post("/consultation/:id/messages", async (req, res) => {
         })
         .returning();
 
-      await tx
-        .update(consultationBookingsTable)
-        .set({ communicationStatus: "waiting_staff", updatedAt: new Date() })
-        .where(eq(consultationBookingsTable.id, bookingId));
-
       return inserted;
     });
+    if (!message) {
+      res.status(409).json({ message: "此預約已取消，無法傳送訊息" });
+      return;
+    }
 
     res.json({ message });
 
@@ -272,7 +285,7 @@ router.get("/admin/consultations/:id/messages", async (req, res) => {
 // ---------------------------------------------------------------------------
 // POST /admin/consultations/:id/messages  (admin / sub_admin sends message)
 // ---------------------------------------------------------------------------
-router.post("/admin/consultations/:id/messages", async (req, res) => {
+router.post("/admin/consultations/:id/messages", requireSameOrigin, async (req, res) => {
   if (!req.session.userId) {
     res.status(401).json({ message: "未登入" });
     return;
@@ -321,6 +334,18 @@ router.post("/admin/consultations/:id/messages", async (req, res) => {
     }
 
     const message = await db.transaction(async (tx) => {
+      const [activeBooking] = await tx
+        .update(consultationBookingsTable)
+        .set({ communicationStatus: "waiting_student", updatedAt: new Date() })
+        .where(
+          and(
+            eq(consultationBookingsTable.id, bookingId),
+            ne(consultationBookingsTable.status, "cancelled"),
+          ),
+        )
+        .returning({ id: consultationBookingsTable.id });
+      if (!activeBooking) return null;
+
       const [inserted] = await tx
         .insert(consultationMessagesTable)
         .values({
@@ -331,13 +356,12 @@ router.post("/admin/consultations/:id/messages", async (req, res) => {
         })
         .returning();
 
-      await tx
-        .update(consultationBookingsTable)
-        .set({ communicationStatus: "waiting_student", updatedAt: new Date() })
-        .where(eq(consultationBookingsTable.id, bookingId));
-
       return inserted;
     });
+    if (!message) {
+      res.status(409).json({ message: "此預約已取消，無法傳送訊息" });
+      return;
+    }
 
     res.json({ message });
 
