@@ -7,8 +7,29 @@ import { SocialProofToast } from "../components/SocialProofToast";
 import { useSimplified } from "../lib/useSimplified";
 import { useCountdownTimer, CountdownTimer } from "../components/CountdownTimer";
 import { CheckoutFaq } from "../components/CheckoutFaq";
+import pay4uTutorial1 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_1_1787652600258.jpg";
+import pay4uTutorial2 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_2_1787652600258.jpg";
+import pay4uTutorial3 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_3_1787652600258.jpg";
+import pay4uTutorial4 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_4_1787652600258.jpg";
+import pay4uTutorial5 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_5_1787652600257.jpg";
+import pay4uTutorial6 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_6_1787652600257.jpg";
+import pay4uTutorial7 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_7_1787652600257.jpg";
+import pay4uTutorial8 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_8_1787652600257.jpg";
+import pay4uTutorial9 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_9_1787652600253.jpg";
 
 const SHOW_ECPAY_INSTALLMENTS = true;
+
+const PAY4U_TUTORIAL_IMAGES = [
+  pay4uTutorial1,
+  pay4uTutorial2,
+  pay4uTutorial3,
+  pay4uTutorial4,
+  pay4uTutorial5,
+  pay4uTutorial6,
+  pay4uTutorial7,
+  pay4uTutorial8,
+  pay4uTutorial9,
+];
 
 const features = [
   "17 堂完整影音課程",
@@ -98,6 +119,8 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showContactChoice, setShowContactChoice] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
+  const [showInstallmentTutorial, setShowInstallmentTutorial] = useState(false);
+  const [installmentTutorialStep, setInstallmentTutorialStep] = useState(0);
   const [agreedToContract, setAgreedToContract] = useState(false);
   const [preOrderId, setPreOrderId] = useState<number | null>(null);
   const [preOrderCreated, setPreOrderCreated] = useState(false);
@@ -124,6 +147,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
     setPreOrderId(null);
     // 關閉付款方式視窗，強制以新價格重新送出、重建預購單
     setShowPaymentModal(false);
+    setShowInstallmentTutorial(false);
     setShowContactChoice(false);
     if (partnerApplied) {
       setPartnerApplied(null);
@@ -134,6 +158,17 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   function closePaymentModal() {
     setShowPaymentModal(false);
     setShowContactChoice(false);
+  }
+
+  function openInstallmentTutorial() {
+    setShowPaymentModal(false);
+    setInstallmentTutorialStep(0);
+    setShowInstallmentTutorial(true);
+  }
+
+  function closeInstallmentTutorial() {
+    setShowInstallmentTutorial(false);
+    setShowPaymentModal(true);
   }
 
   useEffect(() => {
@@ -591,7 +626,8 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   }
 
   async function handleInstallmentPayment() {
-    setShowPaymentModal(false);
+    if (loading) return;
+    setShowInstallmentTutorial(false);
     setLoading(true);
     try {
       const effectiveRefCode = referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
@@ -1256,7 +1292,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                 </>)}
 
                 <button
-                  onClick={handleInstallmentPayment}
+                  onClick={openInstallmentTutorial}
                   className="w-full flex items-center gap-4 p-4 rounded-xl border-2 border-green-500/30 hover:border-green-500 bg-green-500/5 hover:bg-green-500/10 transition-all duration-200 group"
                 >
                   <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center shrink-0">
@@ -1294,6 +1330,111 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                 <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
                 所有付款資訊皆受安全加密保護
               </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {showInstallmentTutorial && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md"
+            onClick={closeInstallmentTutorial}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 16 }}
+              transition={{ duration: 0.2 }}
+              className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-lg max-h-[94vh] flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5 border-b border-border">
+                <div>
+                  <p className="font-bold text-foreground">現金無卡分期繳款教學</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    步驟 {installmentTutorialStep + 1} / {PAY4U_TUTORIAL_IMAGES.length}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeInstallmentTutorial}
+                  aria-label="關閉繳款教學"
+                  className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-auto bg-muted/30 p-3 sm:p-4">
+                <img
+                  key={PAY4U_TUTORIAL_IMAGES[installmentTutorialStep]}
+                  src={PAY4U_TUTORIAL_IMAGES[installmentTutorialStep]}
+                  alt={`現金無卡分期繳款教學步驟 ${installmentTutorialStep + 1}`}
+                  className="block mx-auto max-w-full max-h-[64vh] object-contain rounded-xl shadow-sm"
+                />
+              </div>
+
+              <div className="px-4 py-3 sm:px-5 sm:py-4 border-t border-border bg-card">
+                <div className="flex justify-center gap-1.5 mb-3" aria-hidden="true">
+                  {PAY4U_TUTORIAL_IMAGES.map((_, index) => (
+                    <span
+                      key={index}
+                      className={`h-1.5 rounded-full transition-all ${
+                        index === installmentTutorialStep ? "w-6 bg-green-500" : "w-1.5 bg-muted-foreground/30"
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                {installmentTutorialStep < PAY4U_TUTORIAL_IMAGES.length - 1 ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setInstallmentTutorialStep((step) => Math.max(0, step - 1))}
+                      disabled={installmentTutorialStep === 0}
+                      className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-border font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-muted transition-colors"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                      上一步
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInstallmentTutorialStep((step) =>
+                          Math.min(PAY4U_TUTORIAL_IMAGES.length - 1, step + 1),
+                        )
+                      }
+                      className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-sm transition-colors"
+                    >
+                      下一步
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-center text-sm font-semibold text-foreground">是否確定送出現金無卡分期申請？</p>
+                    <button
+                      type="button"
+                      onClick={handleInstallmentPayment}
+                      disabled={loading}
+                      className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle className="w-5 h-5" />}
+                      我了解了！確定送出
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInstallmentTutorialStep(PAY4U_TUTORIAL_IMAGES.length - 2)}
+                      className="w-full px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      返回上一步
+                    </button>
+                  </div>
+                )}
+              </div>
             </motion.div>
           </motion.div>
         )}
