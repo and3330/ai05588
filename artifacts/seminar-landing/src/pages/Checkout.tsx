@@ -1263,7 +1263,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                     <Banknote className="w-6 h-6 text-white" />
                   </div>
                   <div className="text-left">
-                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">和潤中租現金分期</p>
+                    <p className="font-bold text-foreground group-hover:text-green-600 transition-colors">和潤現金無卡分期</p>
                     <p className="text-xs text-muted-foreground">線上申辦無卡分期，免信用卡</p>
                   </div>
                   <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-green-600 ml-auto shrink-0 group-hover:translate-x-1 transition-all" />
