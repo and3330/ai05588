@@ -153,6 +153,9 @@ export default function ConsultationPage() {
 
 function ConsultationPageInner() {
   const { data: user } = useGetMe();
+  const [activeTab, setActiveTab] = React.useState<"services" | "bookings">(() =>
+    new URLSearchParams(window.location.search).get("payment") === "success" ? "bookings" : "services",
+  );
   const [loading, setLoading] = React.useState(true);
   const [pageError, setPageError] = React.useState("");
   const [hasUsedFree, setHasUsedFree] = React.useState(false);
@@ -315,6 +318,7 @@ function ConsultationPageInner() {
       if (res.ok) {
         setSuccessMessage(data.message || "預約成功！");
         setHasUsedFree(true);
+        setActiveTab("bookings");
         fetchStatus();
       } else {
         alert(data.message || "操作失敗");
@@ -390,7 +394,7 @@ function ConsultationPageInner() {
           className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground mb-6"
           data-testid="button-back-to-list"
         >
-          <ArrowLeft className="w-4 h-4" /> 返回諮詢列表
+          <ArrowLeft className="w-4 h-4" /> 返回我的預約
         </button>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -543,9 +547,53 @@ function ConsultationPageInner() {
         </p>
       </div>
 
+      <div
+        className="mb-8 inline-flex w-full sm:w-auto rounded-2xl border border-border bg-muted/40 p-1.5 shadow-sm"
+        role="tablist"
+        aria-label="一對一預約頁面"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "services"}
+          onClick={() => setActiveTab("services")}
+          className={cn(
+            "flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition-all",
+            activeTab === "services"
+              ? "bg-white text-primary shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+          data-testid="tab-consultation-services"
+        >
+          <Sparkles className="w-4 h-4" />
+          預約服務
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "bookings"}
+          onClick={() => setActiveTab("bookings")}
+          className={cn(
+            "flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition-all",
+            activeTab === "bookings"
+              ? "bg-white text-primary shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+          data-testid="tab-my-bookings"
+        >
+          <MessageCircle className="w-4 h-4" />
+          我的預約
+          {bookings.reduce((total, booking) => total + (booking.unreadCount || 0), 0) > 0 && (
+            <span className="min-w-5 h-5 px-1.5 inline-flex items-center justify-center rounded-full bg-primary text-white text-[11px]">
+              {bookings.reduce((total, booking) => total + (booking.unreadCount || 0), 0)}
+            </span>
+          )}
+        </button>
+      </div>
+
       {paymentStatus === "success" && (
         <div className="mb-6 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-700 text-sm font-bold shadow-sm">
-          付款成功！感謝您的購買，請在下方諮詢記錄中與老師聯繫安排時間。
+          付款成功！感謝您的購買，請在「我的預約」中與老師聯繫安排時間。
         </div>
       )}
       {paymentStatus === "cancel" && (
@@ -559,6 +607,8 @@ function ConsultationPageInner() {
         </div>
       )}
 
+      {activeTab === "services" && (
+      <>
       <div className="mb-8 p-6 rounded-2xl bg-gradient-to-r from-primary/5 to-secondary/5 border border-primary/10 shadow-sm">
         <div className="flex flex-col md:flex-row items-start gap-5">
           <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -791,14 +841,23 @@ function ConsultationPageInner() {
         <div>
           <p className="font-bold mb-1 text-base">購買後請透過系統收件夾聯繫安排時間</p>
           <p className="text-blue-700/80 font-bold">
-            付款完成後，系統會自動記錄您的購買。請在下方諮詢記錄中點擊進入對話，安排時段。
+            付款完成後，系統會自動記錄您的購買。請切換至上方「我的預約」，點擊預約進入對話並安排時段。
           </p>
         </div>
       </div>
+      </>
+      )}
 
-      {bookings.length > 0 && (
-        <div>
-          <h2 className="text-xl font-display font-bold text-foreground mb-5">我的諮詢記錄</h2>
+      {activeTab === "bookings" && (
+        <div role="tabpanel" aria-label="我的預約">
+          <div className="mb-6">
+            <h2 className="text-xl font-display font-bold text-foreground">我的預約</h2>
+            <p className="text-sm font-medium text-muted-foreground mt-1">
+              查看預約狀態、老師回覆與已確認的會議資訊。
+            </p>
+          </div>
+
+          {bookings.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {bookings.map((b) => (
               <div
@@ -838,6 +897,25 @@ function ConsultationPageInner() {
               </div>
             ))}
           </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-border bg-muted/20 px-6 py-14 text-center">
+              <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-primary/10 flex items-center justify-center">
+                <MessageCircle className="w-7 h-7 text-primary" />
+              </div>
+              <h3 className="font-bold text-foreground mb-2">目前還沒有預約</h3>
+              <p className="text-sm font-medium text-muted-foreground mb-5">
+                完成預約後，就能在這裡和老師聯繫、安排時間。
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab("services")}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors"
+              >
+                前往預約服務
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
