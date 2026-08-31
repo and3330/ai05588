@@ -25,6 +25,13 @@ const ORGANIZATION = {
 
 const ROUTE_META: RouteMeta[] = [
   {
+    path: "/index2",
+    title: "AI 創業家｜用 AI 打造第一個賺錢系統 — Nocoding AI 大學",
+    description:
+      "不用寫程式，學會用 AI 建立網站、串接自動化與收款流程，打造能實際營運的收入系統。",
+    ogImage: `${SITE_URL}/images/hero-banner.jpg`,
+  },
+  {
     path: "/seminar",
     title: "免費說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統",
     description:

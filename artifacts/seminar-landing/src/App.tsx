@@ -27,6 +27,7 @@ const Global = lazy(() => import("./pages/Global"));
 const GlobalCheckout = lazy(() => import("./pages/GlobalCheckout"));
 const Showcase = lazy(() => import("./pages/Showcase"));
 const SeminarAd = lazy(() => import("./pages/SeminarAd"));
+const Index2 = lazy(() => import("./pages/Index2"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -55,6 +56,7 @@ function Router() {
         <Route path="/webout">{() => <Checkout source="webout" />}</Route>
         <Route path="/vsl" component={Vsl} />
         <Route path="/seminar" component={SeminarAd} />
+        <Route path="/index2" component={Index2} />
         <Route path="/thank-you" component={ThankYou} />
         <Route path="/services" component={Services} />
         <Route path="/showcase" component={Showcase} />
