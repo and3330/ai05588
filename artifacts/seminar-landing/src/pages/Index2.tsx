@@ -208,37 +208,27 @@ function Index2Sidebar() {
 }
 
 function FloatingCta() {
-  const remaining = useCountdownTimer();
-  const priceExpired = remaining !== null && remaining <= 0;
-  const currentPrice = priceExpired ? SEMINAR_PRICE_AFTER : 6888;
-
-  function formatTime(ms: number | null) {
-    if (ms === null || ms <= 0) return "00:00:00";
-    const totalSeconds = Math.floor(ms / 1000);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
-  }
-
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 lg:hidden pb-[env(safe-area-inset-bottom)]">
       <div className="bg-background/95 backdrop-blur-xl border-t border-border shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
         <div className="container mx-auto px-4 py-3">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex flex-col min-w-[70px]">
-              <span className="text-primary text-[10px] font-bold uppercase tracking-wider mb-0.5">優惠倒數</span>
-              <div className="text-foreground font-mono font-black text-sm tracking-widest bg-muted px-2 py-0.5 rounded text-center border border-border">
-                {formatTime(remaining)}
-              </div>
-            </div>
-            <Link 
-              href="/checkout?src=index2" 
-              onClick={() => tracking.clickCheckout("index2_floating")} 
-              className="flex-1 bg-gradient-to-r from-primary to-accent text-white font-black text-center py-3 rounded-xl text-sm shadow-lg shadow-primary/25 active:scale-95 transition-transform flex items-center justify-center gap-2"
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link
+              href="/checkout?src=index2"
+              onClick={() => tracking.clickCheckout("index2_floating_purchase")}
+              className="bg-gradient-to-r from-primary to-accent text-white font-black text-center py-3 rounded-xl text-sm shadow-lg shadow-primary/25 active:scale-95 transition-transform flex items-center justify-center gap-2"
             >
-              報名 NT${currentPrice.toLocaleString()}
+              <ShoppingCart className="w-4 h-4" />
+              直接購買
             </Link>
+            <a
+              href="/#register"
+              onClick={() => tracking.clickCheckout("index2_floating_seminar")}
+              className="bg-background text-foreground border-2 border-primary/30 font-black text-center py-3 rounded-xl text-sm active:scale-95 transition-all flex items-center justify-center gap-2 hover:border-primary hover:text-primary"
+            >
+              <Play className="w-4 h-4" />
+              免費參加講座
+            </a>
           </div>
         </div>
       </div>
