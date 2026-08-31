@@ -69,10 +69,47 @@ function VideoPlayer({ videoId, title, aspect = "16:9" }: { videoId: string, tit
 }
 
 function Index2Sidebar() {
+  const [selectedCode, setSelectedCode] = useState<"full" | "seminar">("full");
   const remaining = useCountdownTimer();
   const priceExpired = remaining !== null && remaining <= 0;
   const currentPrice = priceExpired ? SEMINAR_PRICE_AFTER : 6888;
   const originalPrice = 29600;
+  const plans = [
+    {
+      code: "full" as const,
+      title: "AI 創業家完整課程",
+      price: `$${currentPrice.toLocaleString()}`,
+      originalPrice: `$${originalPrice.toLocaleString()}`,
+      badge: `省 NT$${(originalPrice - currentPrice).toLocaleString()}`,
+      description: "17 堂完整課程＋自動賺錢系統建置＋1V1 顧問＋終身社群",
+      cta: "立即購買，馬上開始",
+      href: "/checkout?src=index2",
+      features: [
+        "17 堂完整影音課程",
+        "AI 自動賺錢系統全套建置",
+        "所有素材包免費贈送",
+        "專屬學員社群終身存取",
+        "ANDY 老師親自技術支援",
+      ],
+    },
+    {
+      code: "seminar" as const,
+      title: "先聽免費說明會",
+      price: "免費",
+      badge: "說明會限定隱藏優惠",
+      description: "30 分鐘線上直播，現場示範系統搭建，會後拿最低價",
+      cta: "先免費聽說明會",
+      href: "/#register",
+      features: [
+        "30 分鐘線上直播",
+        "AI 創業家完整藍圖",
+        "現場示範系統搭建",
+        "說明會獨享隱藏優惠價",
+        "所有素材包全部贈送",
+      ],
+    },
+  ];
+  const selected = plans.find((plan) => plan.code === selectedCode) ?? plans[0];
 
   return (
     <div className="rounded-2xl border-2 border-primary/30 bg-card overflow-hidden shadow-xl shadow-primary/10">
@@ -92,39 +129,66 @@ function Index2Sidebar() {
         </p>
       </div>
 
-      <div className="p-5 sm:p-6 space-y-4 border-b border-border">
+      <div className="p-5 sm:p-6 space-y-3 border-b border-border">
         <CountdownTimerCompact remaining={remaining} />
-
-        <div className="flex items-end justify-between mt-2">
-          <div className="space-y-1">
-             <span className="text-[11px] text-muted-foreground font-bold">說明會限定優惠</span>
-             <div className="flex items-end gap-2">
-               <span className="text-3xl font-black text-primary">NT${currentPrice.toLocaleString()}</span>
-               <span className="text-xs text-muted-foreground line-through mb-1">NT${originalPrice.toLocaleString()}</span>
-             </div>
-          </div>
-        </div>
+        <p className="text-xs font-bold text-muted-foreground">選擇方案</p>
+        {plans.map((plan) => {
+          const selectedPlan = plan.code === selectedCode;
+          return (
+            <button
+              key={plan.code}
+              type="button"
+              onClick={() => setSelectedCode(plan.code)}
+              className={`w-full text-left rounded-xl border-2 p-3 transition-all ${
+                selectedPlan
+                  ? "border-primary bg-primary/5 shadow-sm shadow-primary/10"
+                  : "border-border hover:border-primary/40"
+              }`}
+              aria-pressed={selectedPlan}
+            >
+              <div className="flex items-start justify-between gap-2 mb-1.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-bold text-sm leading-tight">{plan.title}</span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/10 text-red-500">
+                      {plan.badge}
+                    </span>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-base font-black text-primary">{plan.price}</div>
+                  {plan.originalPrice && (
+                    <div className="text-[10px] text-muted-foreground line-through">
+                      {plan.originalPrice}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                {plan.description}
+              </p>
+            </button>
+          );
+        })}
       </div>
 
       <div className="p-5 sm:p-6 space-y-4">
-        <Link
-          href="/checkout?src=index2"
-          onClick={() => tracking.clickCheckout("index2_sidebar")}
+        <a
+          href={selected.href}
+          onClick={() => tracking.clickCheckout(`index2_sidebar_${selected.code}`)}
           className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 sm:py-4 rounded-xl font-black text-sm sm:text-base bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 hover:-translate-y-0.5 transition-all"
         >
-          <ShoppingCart className="w-5 h-5" />
-          立即保留優惠名額
+          {selected.code === "full" ? (
+            <ShoppingCart className="w-5 h-5" />
+          ) : (
+            <Flame className="w-5 h-5" />
+          )}
+          {selected.cta}
           <ArrowRight className="w-5 h-5" />
-        </Link>
+        </a>
         
         <ul className="space-y-2 pt-3 border-t border-border">
-          {[
-            "17 堂完整影音課程",
-            "AI 自動賺錢系統全套建置",
-            "所有素材包免費贈送",
-            "專屬學員社群終身存取",
-            "ANDY 老師親自技術支援"
-          ].map((f) => (
+          {selected.features.map((f) => (
             <li key={f} className="flex gap-1.5 text-xs text-muted-foreground">
               <Check className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
               <span>{f}</span>
@@ -214,7 +278,25 @@ export default function Index2() {
               
               {/* Left Column */}
               <div className="min-w-0 space-y-12 md:space-y-16 lg:order-1">
-                
+
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[11px] sm:text-xs font-bold mb-3 sm:mb-4">
+                    <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                    AI 創業家｜17 堂完整課程 · 無代碼建站
+                  </div>
+                  <h1 className="text-[26px] leading-[1.15] sm:text-3xl md:text-5xl font-black mb-3 sm:leading-tight">
+                    用 Vibe Coding AI 打造你的
+                    <br className="md:hidden" />
+                    <span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">
+                      {" "}第一個自動賺錢系統
+                    </span>
+                  </h1>
+                  <p className="text-sm sm:text-lg text-muted-foreground leading-relaxed">
+                    用 Vibe Coding 無代碼寫程式，不用懂技術。從商業模式、無代碼建站、金流串接到 AI 自動成交，
+                    一個人就能蓋出可以實際營運、24 小時自動收錢的事業。
+                  </p>
+                </div>
+
                 {/* 2a Video Card */}
                 <div className="rounded-2xl border border-border overflow-hidden bg-card shadow-xl shadow-primary/5">
                   <div className="p-4 flex items-center gap-3 border-b border-border bg-gradient-to-br from-primary/5 to-accent/5">

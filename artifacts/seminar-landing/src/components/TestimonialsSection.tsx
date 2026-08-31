@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ExternalLink, Globe } from "lucide-react";
+import { Link } from "wouter";
+import { ArrowRight, ExternalLink, Globe } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 
@@ -50,48 +51,39 @@ export function TestimonialsSection() {
           <div className="w-24 h-1.5 bg-primary mx-auto rounded-full mt-6" />
         </motion.div>
 
-        <div className="relative overflow-hidden group">
+        <div className="relative">
           {/* Fade edges */}
           <div className="pointer-events-none absolute inset-y-0 left-0 w-16 sm:w-24 bg-gradient-to-r from-background to-transparent z-10" />
           <div className="pointer-events-none absolute inset-y-0 right-0 w-16 sm:w-24 bg-gradient-to-l from-background to-transparent z-10" />
 
-          <div className="flex gap-6 w-max animate-testimonials-marquee group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused] items-stretch">
+          <div className="grid grid-rows-2 grid-flow-col auto-cols-[220px] sm:auto-cols-[260px] gap-4 overflow-x-auto pb-4 px-2 snap-x snap-mandatory scrollbar-thin">
             {works.map((work) => (
               <ShowcaseWorkCard key={work.id} work={work} />
             ))}
-            {/* Duplicated half drives the seamless loop; hidden from AT + tab order. */}
-            {works.map((work) => (
-              <ShowcaseWorkCard key={`clone-${work.id}`} work={work} clone />
-            ))}
           </div>
         </div>
-      </div>
 
-      <style>{`
-        @keyframes testimonials-marquee {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
-        }
-        .animate-testimonials-marquee {
-          animation: testimonials-marquee 60s linear infinite;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .animate-testimonials-marquee { animation: none; }
-        }
-      `}</style>
+        <div className="flex justify-center mt-10">
+          <Link
+            href="/showcase"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border border-primary/30 bg-primary/5 text-primary font-bold hover:bg-primary hover:text-primary-foreground hover:-translate-y-0.5 transition-all"
+          >
+            看更多學員作品
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </div>
     </section>
   );
 }
 
-function ShowcaseWorkCard({ work, clone = false }: { work: ShowcaseWork; clone?: boolean }) {
+function ShowcaseWorkCard({ work }: { work: ShowcaseWork }) {
   return (
     <a
       href={work.url}
       target="_blank"
       rel="noopener noreferrer"
-      aria-hidden={clone || undefined}
-      tabIndex={clone ? -1 : undefined}
-      className="group/work block bg-card border border-border rounded-3xl overflow-hidden shrink-0 w-[300px] sm:w-[360px] hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300"
+      className="group/work block w-full bg-card border border-border rounded-2xl overflow-hidden snap-start hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 transition-all duration-300"
     >
       <div className="relative aspect-[16/10] overflow-hidden bg-muted">
         {work.screenshotUrl ? (
@@ -111,16 +103,16 @@ function ShowcaseWorkCard({ work, clone = false }: { work: ShowcaseWork; clone?:
           學員作品
         </span>
       </div>
-      <div className="p-5">
-        <h4 className="text-base font-bold text-foreground leading-snug line-clamp-1 group-hover/work:text-primary transition-colors">
+      <div className="p-4">
+        <h4 className="text-sm font-bold text-foreground leading-snug line-clamp-1 group-hover/work:text-primary transition-colors">
           {work.title}
         </h4>
         {work.description && (
-          <p className="text-sm text-muted-foreground leading-relaxed line-clamp-2 mt-2">
+          <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2 mt-1.5">
             {work.description}
           </p>
         )}
-        <div className="flex items-center justify-between mt-4">
+        <div className="flex items-center justify-between mt-3">
           {work.userName && (
             <span className="text-xs text-muted-foreground">by {work.userName}</span>
           )}
