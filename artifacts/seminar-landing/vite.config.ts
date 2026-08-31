@@ -158,7 +158,7 @@ const ROUTE_META: RouteMeta[] = [
 ];
 
 const NOINDEX_ROUTES: string[] = [
-  "/vsl", // 已改為轉址回首頁；保留 shell 避免靜態 404，並 noindex
+  "/vsl", // 重播銷售頁保留 noindex
   "/checkout",
   "/checkout/success",
   "/webout",
