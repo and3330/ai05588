@@ -349,7 +349,7 @@ export default function Index2() {
 
               {/* Right Column (Sticky Sidebar) */}
               <aside className="lg:order-2">
-                <div className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto pb-6">
+                <div className="pb-6 lg:fixed lg:top-24 lg:right-8 xl:right-[max(2rem,calc((100vw-1400px)/2+2rem))] lg:z-30 lg:w-[380px] lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
                   <Index2Sidebar />
                 </div>
               </aside>
