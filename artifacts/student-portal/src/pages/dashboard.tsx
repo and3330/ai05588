@@ -1,5 +1,5 @@
 import React from "react";
-import MyCourses, { CourseCard, COVER_COLOR, LANDING_FALLBACK, UpsellModal, formatUpsellPrice } from "./my-courses";
+import MyCourses, { CourseCard, COVER_COLOR, UpsellModal } from "./my-courses";
 import { Announcement } from "./announcements";
 import { Link } from "wouter";
 import { 
@@ -79,17 +79,8 @@ function MobileDashboard() {
 
   const credits = user?.credits ?? 0;
   const isLowCredits = credits < 10;
-  const hasAnyEnrollment = courses.some((c) => c.enrolled);
-
   const handleLockedClick = (course: CourseCard) => {
-    if (hasAnyEnrollment) {
-      setUpsellCourse(course);
-    } else {
-      // Scoped access must never guess a checkout route. Legacy courses keep
-      // their established fallback landing behavior.
-      const href = course.landingUrl || (!course.accessLevel ? LANDING_FALLBACK[course.slug] : undefined);
-      if (href) window.location.href = href;
-    }
+    setUpsellCourse(course);
   };
 
   return (
@@ -251,7 +242,7 @@ function MobileDashboard() {
                           </span>
                         </div>
                       ) : (
-                        <span className="text-xs font-bold text-orange-600">{formatUpsellPrice(course.upsellPriceUsd)}</span>
+                        <span className="text-xs font-bold text-orange-600">查看方案</span>
                       )}
                     </div>
                   </div>

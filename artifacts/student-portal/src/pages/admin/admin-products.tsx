@@ -33,6 +33,7 @@ type Plan = {
   isActive: boolean;
   paidCount: number;
   courseAccessLevels?: CourseAccessLevelMapping[];
+  allowedServiceIds?: number[];
 };
 
 type TmplOption = { code: string; name: string; isActive: boolean };
@@ -65,11 +66,62 @@ type Product = {
   currentCount: number;
 };
 
+type Service = {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+  price: number;
+  currency: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ServicePurchase = {
+  id: number;
+  orderId: number;
+  userId: number;
+  serviceId: number;
+  serviceName: string;
+  status: "paid" | "in_progress" | "fulfilled" | "cancelled";
+  purchasedAt: string;
+  updatedAt: string;
+};
+
+const FULFILMENT_STATUSES: Array<{ value: ServicePurchase["status"]; label: string }> = [
+  { value: "paid", label: "已付款，待處理" },
+  { value: "in_progress", label: "處理中" },
+  { value: "fulfilled", label: "已完成" },
+  { value: "cancelled", label: "已取消" },
+];
+
+function formatServiceMoney(priceMinor: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("zh-TW", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(priceMinor / 100);
+  } catch {
+    return `${currency} ${(priceMinor / 100).toLocaleString()}`;
+  }
+}
+
 export default function AdminProducts() {
   const { toast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [templates, setTemplates] = useState<TmplOption[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [servicePurchases, setServicePurchases] = useState<ServicePurchase[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
+  const [servicesError, setServicesError] = useState("");
+  const [serviceDialog, setServiceDialog] = useState<{ open: boolean; mode: "create" | "edit"; data: Partial<Service> & { id?: number } }>({
+    open: false, mode: "create", data: {},
+  });
+  const [serviceSaving, setServiceSaving] = useState(false);
 
   const [productDialog, setProductDialog] = useState<{ open: boolean; mode: "create" | "edit"; data: Partial<Product> & { id?: number } }>({
     open: false, mode: "create", data: {},
@@ -93,7 +145,32 @@ export default function AdminProducts() {
       toast({ title: "錯誤", description: String(e), variant: "destructive" });
     } finally { setLoading(false); }
   }
-  useEffect(() => { load(); }, []);
+
+  async function loadServices() {
+    setServicesLoading(true);
+    try {
+      const [servicesResponse, purchasesResponse] = await Promise.all([
+        fetch("/api/admin/services", { credentials: "include" }),
+        fetch("/api/admin/service-purchases", { credentials: "include" }),
+      ]);
+      const servicesData = await servicesResponse.json().catch(() => ({}));
+      const purchasesData = await purchasesResponse.json().catch(() => ({}));
+      if (!servicesResponse.ok) throw new Error(servicesData.message || "讀取加購服務失敗");
+      if (!purchasesResponse.ok) throw new Error(purchasesData.message || "讀取服務履約紀錄失敗");
+      setServices(Array.isArray(servicesData.services) ? servicesData.services : []);
+      setServicePurchases(Array.isArray(purchasesData.purchases) ? purchasesData.purchases : []);
+      setServicesError("");
+    } catch (e) {
+      setServicesError(e instanceof Error ? e.message : "讀取加購服務失敗");
+    } finally {
+      setServicesLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    loadServices();
+  }, []);
 
   useEffect(() => {
     fetch("/api/admin/email-templates", { credentials: "include" })
@@ -160,6 +237,24 @@ export default function AdminProducts() {
     setProductDialog({ open: true, mode: "edit", data: { ...p, deadline: p.deadline.slice(0, 10) } });
   }
 
+  async function toggleProductActive(product: Product) {
+    const body = {
+      slug: product.slug, title: product.title, subtitle: product.subtitle, brandColor: product.brandColor,
+      targetCount: product.targetCount, baseCount: product.baseCount, deadline: product.deadline,
+      originalPrice: product.originalPrice, currency: product.currency, isActive: !product.isActive,
+    };
+    try {
+      const response = await fetch(`/api/admin/products/${product.id}`, {
+        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || "更新產品狀態失敗");
+      toast({ title: product.isActive ? "產品已停用" : "產品已啟用" });
+      load();
+    } catch (e: any) {
+      toast({ title: "錯誤", description: e.message, variant: "destructive" });
+    }
+  }
+
   async function saveProduct() {
     const d = productDialog.data;
     const body = {
@@ -180,7 +275,7 @@ export default function AdminProducts() {
   }
 
   function openCreatePlan(productId: number) {
-    setPlanDialog({ open: true, mode: "create", productId, data: { code: "", title: "", price: 0, sortOrder: 100, isActive: true, featuresText: "", grantsText: "" } });
+    setPlanDialog({ open: true, mode: "create", productId, data: { code: "", title: "", price: 0, sortOrder: 100, isActive: true, featuresText: "", grantsText: "", allowedServiceIds: [] } });
   }
   function openEditPlan(plan: Plan) {
     setPlanDialog({
@@ -237,11 +332,135 @@ export default function AdminProducts() {
       const r = planDialog.mode === "create"
         ? await fetch(`/api/admin/products/${planDialog.productId}/plans`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
         : await fetch(`/api/admin/plans/${d.id}`, { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!r.ok) throw new Error((await r.json()).message || "失敗");
+      const savedPlan = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(savedPlan.message || "儲存方案失敗");
+      const planId = planDialog.mode === "edit" ? d.id : savedPlan.id;
+      if (!Number.isInteger(planId)) throw new Error("方案已儲存，但找不到方案編號，無法設定可加購服務");
+      const mappingResponse = await fetch(`/api/admin/plans/${planId}/services`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allowedServiceIds: d.allowedServiceIds || [] }),
+      });
+      const mappingData = await mappingResponse.json().catch(() => ({}));
+      if (!mappingResponse.ok) throw new Error(mappingData.message || "方案已儲存，但加購服務設定失敗");
       toast({ title: "已儲存" });
       setPlanDialog({ open: false, mode: "create", productId: 0, data: {} });
       load();
     } catch (e: any) { toast({ title: "錯誤", description: e.message, variant: "destructive" }); }
+  }
+
+  async function togglePlanActive(plan: Plan) {
+    const body: Record<string, unknown> = {
+      code: plan.code, title: plan.title, description: plan.description, price: plan.price,
+      originalPrice: plan.originalPrice, badge: plan.badge, features: plan.features,
+      grantsCourseCodes: plan.grantsCourseCodes, welcomeEmailTemplateCode: plan.welcomeEmailTemplateCode,
+      sortOrder: plan.sortOrder, isActive: !plan.isActive,
+    };
+    if (plan.courseAccessLevels) body.courseAccessLevels = plan.courseAccessLevels;
+    try {
+      const response = await fetch(`/api/admin/plans/${plan.id}`, {
+        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || "更新方案狀態失敗");
+      toast({ title: plan.isActive ? "方案已停用" : "方案已啟用" });
+      load();
+    } catch (e: any) {
+      toast({ title: "錯誤", description: e.message, variant: "destructive" });
+    }
+  }
+
+  function openCreateService() {
+    setServiceDialog({
+      open: true, mode: "create",
+      data: { slug: "", name: "", description: "", price: 0, currency: "TWD", active: true },
+    });
+  }
+
+  function openEditService(service: Service) {
+    setServiceDialog({ open: true, mode: "edit", data: { ...service, price: service.price / 100 } });
+  }
+
+  async function saveService() {
+    const service = serviceDialog.data;
+    const slug = service.slug?.trim();
+    const name = service.name?.trim();
+    const majorPrice = Number(service.price);
+    if (!slug || !name || !Number.isFinite(majorPrice) || majorPrice < 0) {
+      toast({ title: "無法儲存", description: "請填寫服務代碼、名稱與 0 以上的價格。", variant: "destructive" });
+      return;
+    }
+    const price = Math.round(majorPrice * 100);
+    setServiceSaving(true);
+    try {
+      const body = {
+        slug, name, description: service.description?.trim() || null, price,
+        currency: service.currency?.trim().toUpperCase() || "TWD", active: service.active !== false,
+      };
+      const response = await fetch(
+        serviceDialog.mode === "create" ? "/api/admin/services" : `/api/admin/services/${service.id}`,
+        {
+          method: serviceDialog.mode === "create" ? "POST" : "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "儲存加購服務失敗");
+      toast({ title: "加購服務已儲存" });
+      setServiceDialog({ open: false, mode: "create", data: {} });
+      loadServices();
+    } catch (e: any) {
+      toast({ title: "錯誤", description: e.message, variant: "destructive" });
+    } finally {
+      setServiceSaving(false);
+    }
+  }
+
+  async function toggleServiceActive(service: Service) {
+    try {
+      const response = await fetch(`/api/admin/services/${service.id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: !service.active }),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || "更新服務狀態失敗");
+      toast({ title: service.active ? "加購服務已停用" : "加購服務已啟用" });
+      loadServices();
+    } catch (e: any) {
+      toast({ title: "錯誤", description: e.message, variant: "destructive" });
+    }
+  }
+
+  async function deleteService(service: Service) {
+    if (!confirm(`確定要刪除加購服務「${service.name}」？有訂單紀錄的服務不可刪除。`)) return;
+    try {
+      const response = await fetch(`/api/admin/services/${service.id}`, { method: "DELETE", credentials: "include" });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || "刪除加購服務失敗");
+      toast({ title: "加購服務已刪除" });
+      loadServices();
+    } catch (e: any) {
+      toast({ title: "錯誤", description: e.message, variant: "destructive" });
+    }
+  }
+
+  async function updateFulfilmentStatus(purchase: ServicePurchase, status: ServicePurchase["status"]) {
+    if (purchase.status === status) return;
+    try {
+      const response = await fetch(`/api/admin/service-purchases/${purchase.id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || "更新履約狀態失敗");
+      toast({ title: "履約狀態已更新" });
+      loadServices();
+    } catch (e: any) {
+      toast({ title: "錯誤", description: e.message, variant: "destructive" });
+    }
   }
 
   function setCourseAccessLevel(courseId: number, accessLevelId: number | null) {
@@ -299,6 +518,99 @@ export default function AdminProducts() {
           <Button onClick={openCreateProduct}>新增產品</Button>
         </div>
 
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle className="text-lg">加購服務目錄</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">價格以一般顯示金額輸入（例如 TWD 1,200 請填 1200），系統會在送出時轉為付款所需的最小貨幣單位。停用後不再出現在學員購買清單，也不可綁定方案。</p>
+            </div>
+            <Button size="sm" onClick={openCreateService} data-testid="button-create-service">＋ 新增加購服務</Button>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {servicesError && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{servicesError}</p>}
+            {servicesLoading ? (
+              <p className="text-sm text-muted-foreground">讀取加購服務中…</p>
+            ) : services.length === 0 ? (
+              <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">尚無加購服務。請由管理員自行建立，系統不會建立範例服務。</p>
+            ) : (
+              <div className="overflow-x-auto rounded-md border">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="p-2 text-left">名稱 / 代碼</th>
+                      <th className="p-2 text-left">說明</th>
+                      <th className="p-2 text-right">價格（最小單位）</th>
+                      <th className="p-2 text-center">狀態</th>
+                      <th className="p-2 text-right">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {services.map((service) => (
+                      <tr key={service.id} className="border-t">
+                        <td className="p-2">
+                          <div className="font-medium">{service.name}</div>
+                          <div className="font-mono text-xs text-muted-foreground">{service.slug}</div>
+                        </td>
+                        <td className="max-w-xs p-2 text-muted-foreground">{service.description || "—"}</td>
+                        <td className="p-2 text-right">{formatServiceMoney(service.price, service.currency)}</td>
+                        <td className="p-2 text-center">
+                          <Badge variant={service.active ? "secondary" : "destructive"}>{service.active ? "啟用中" : "已停用"}</Badge>
+                        </td>
+                        <td className="space-x-2 whitespace-nowrap p-2 text-right">
+                          <Button variant="outline" size="sm" onClick={() => openEditService(service)} data-testid={`button-edit-service-${service.id}`}>編輯</Button>
+                          <Button variant={service.active ? "outline" : "default"} size="sm" onClick={() => toggleServiceActive(service)} data-testid={`button-toggle-service-active-${service.id}`}>
+                            {service.active ? "停用" : "啟用"}
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => deleteService(service)}>刪除</Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div>
+              <h3 className="mb-2 font-medium">已付款服務履約</h3>
+              {servicesLoading ? null : servicePurchases.length === 0 ? (
+                <p className="rounded-md bg-muted/40 p-4 text-sm text-muted-foreground">目前沒有已付款的加購服務紀錄。</p>
+              ) : (
+                <div className="overflow-x-auto rounded-md border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted">
+                      <tr>
+                        <th className="p-2 text-left">服務</th>
+                        <th className="p-2 text-left">訂單 / 學員</th>
+                        <th className="p-2 text-left">購買時間</th>
+                        <th className="p-2 text-right">履約狀態</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {servicePurchases.map((purchase) => (
+                        <tr key={purchase.id} className="border-t">
+                          <td className="p-2 font-medium">{purchase.serviceName}</td>
+                          <td className="p-2 text-xs text-muted-foreground">訂單 #{purchase.orderId} · 學員 #{purchase.userId}</td>
+                          <td className="p-2 text-xs text-muted-foreground">{new Date(purchase.purchasedAt).toLocaleString("zh-TW")}</td>
+                          <td className="p-2 text-right">
+                            <select
+                              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                              value={purchase.status}
+                              onChange={(event) => updateFulfilmentStatus(purchase, event.target.value as ServicePurchase["status"])}
+                              data-testid={`select-service-purchase-status-${purchase.id}`}
+                            >
+                              {FULFILMENT_STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
         {loading ? <div>讀取中…</div> : products.length === 0 ? <Card><CardContent className="p-6 text-muted-foreground">尚無產品，請先新增。</CardContent></Card> : products.map((p) => (
           <Card key={p.id}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
@@ -312,6 +624,9 @@ export default function AdminProducts() {
                 <div className="text-xs text-muted-foreground">目標 {p.targetCount} / 底數 {p.baseCount} / 實際完成 {p.realCount} / 顯示總數 {p.currentCount}．幣別 {p.currency}．截止 {p.deadline.slice(0, 10)}</div>
               </div>
               <div className="flex gap-2">
+                <Button variant={p.isActive ? "outline" : "default"} size="sm" onClick={() => toggleProductActive(p)} data-testid={`button-toggle-product-active-${p.id}`}>
+                  {p.isActive ? "停用產品" : "啟用產品"}
+                </Button>
                 <Button variant="outline" size="sm" onClick={() => openEditProduct(p)}>編輯產品</Button>
                 <Button size="sm" onClick={() => openCreatePlan(p.id)}>＋ 新增方案</Button>
               </div>
@@ -330,11 +645,12 @@ export default function AdminProducts() {
                       <th className="text-right p-2">已售</th>
                       <th className="text-left p-2">授課</th>
                       <th className="text-left p-2">課程權限</th>
+                      <th className="text-left p-2">可加購項目</th>
                       <th className="text-right p-2">操作</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {p.plans.length === 0 && <tr><td colSpan={10} className="p-4 text-center text-muted-foreground">尚無方案</td></tr>}
+                    {p.plans.length === 0 && <tr><td colSpan={11} className="p-4 text-center text-muted-foreground">尚無方案</td></tr>}
                     {p.plans.map((pl) => (
                       <tr key={pl.id} className="border-t">
                         <td className="p-2">{pl.sortOrder}</td>
@@ -350,8 +666,16 @@ export default function AdminProducts() {
                             ? `已設定 ${pl.courseAccessLevels.length} 門課程`
                             : "沿用既有權限"}
                         </td>
+                        <td className="p-2 text-xs">
+                          {pl.allowedServiceIds?.length
+                            ? services.filter((service) => pl.allowedServiceIds?.includes(service.id)).map((service) => service.name).join("、") || `已設定 ${pl.allowedServiceIds.length} 項`
+                            : "無"}
+                        </td>
                         <td className="p-2 text-right space-x-2">
-                          <Button variant="outline" size="sm" onClick={() => openEditPlan(pl)}>編輯</Button>
+                          <Button variant={pl.isActive ? "outline" : "default"} size="sm" onClick={() => togglePlanActive(pl)} data-testid={`button-toggle-plan-active-${pl.id}`}>
+                            {pl.isActive ? "停用" : "啟用"}
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => openEditPlan(pl)} data-testid={`button-edit-plan-${pl.id}`}>編輯</Button>
                           <Button variant="ghost" size="sm" onClick={() => deletePlan(pl)}>刪除</Button>
                           {p.isActive && pl.isActive && (
                             <Button variant="outline" size="sm" onClick={() => copyCheckoutLink(p.slug, pl.code)}>
@@ -463,6 +787,45 @@ export default function AdminProducts() {
                 </>
               )}
             </div>
+            <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
+              <div>
+                <Label>方案可加購項目（選填）</Label>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  勾選後，學員僅能在這個課程方案的結帳頁加購所選服務。此設定不影響既有學員、課程權限或獨立服務購買。
+                </p>
+              </div>
+              {servicesLoading ? (
+                <p className="text-xs text-muted-foreground">讀取可加購服務中…</p>
+              ) : services.filter((service) => service.active).length === 0 ? (
+                <p className="text-xs text-muted-foreground">沒有啟用中的加購服務。請先在上方服務目錄建立並啟用服務。</p>
+              ) : (
+                <div className="space-y-2">
+                  {services.filter((service) => service.active).map((service) => {
+                    const checked = (planDialog.data.allowedServiceIds || []).includes(service.id);
+                    return (
+                      <label key={service.id} className="flex cursor-pointer items-start gap-2 rounded-md bg-background p-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(event) => setPlanDialog((state) => {
+                            const current = state.data.allowedServiceIds || [];
+                            const allowedServiceIds = event.target.checked
+                              ? [...current, service.id]
+                              : current.filter((id) => id !== service.id);
+                            return { ...state, data: { ...state.data, allowedServiceIds } };
+                          })}
+                          data-testid={`checkbox-plan-service-${service.id}`}
+                        />
+                        <span>
+                          <span className="font-medium">{service.name}</span>
+                          <span className="ml-2 text-xs text-muted-foreground">{formatServiceMoney(service.price, service.currency)}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             <div>
               <Label>歡迎信模板（選填，未設定則使用系統預設）</Label>
               <select
@@ -482,7 +845,75 @@ export default function AdminProducts() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPlanDialog({ open: false, mode: "create", productId: 0, data: {} })}>取消</Button>
-            <Button onClick={savePlan}>儲存</Button>
+            <Button onClick={savePlan} data-testid="button-save-plan">儲存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={serviceDialog.open} onOpenChange={(open) => !open && setServiceDialog({ open: false, mode: "create", data: {} })}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader><DialogTitle>{serviceDialog.mode === "create" ? "新增加購服務" : "編輯加購服務"}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>服務代碼（slug）</Label>
+              <Input
+                value={serviceDialog.data.slug || ""}
+                onChange={(event) => setServiceDialog((state) => ({ ...state, data: { ...state.data, slug: event.target.value } }))}
+                placeholder="website-design"
+                data-testid="input-service-slug"
+              />
+            </div>
+            <div>
+              <Label>服務名稱</Label>
+              <Input
+                value={serviceDialog.data.name || ""}
+                onChange={(event) => setServiceDialog((state) => ({ ...state, data: { ...state.data, name: event.target.value } }))}
+                data-testid="input-service-name"
+              />
+            </div>
+            <div>
+              <Label>服務說明（選填）</Label>
+              <Textarea
+                value={serviceDialog.data.description || ""}
+                onChange={(event) => setServiceDialog((state) => ({ ...state, data: { ...state.data, description: event.target.value } }))}
+                data-testid="input-service-description"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>價格</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={serviceDialog.data.price ?? 0}
+                  onChange={(event) => setServiceDialog((state) => ({ ...state, data: { ...state.data, price: Number(event.target.value) } }))}
+                  data-testid="input-service-price"
+                />
+                <p className="mt-1 text-xs text-muted-foreground">以一般顯示金額輸入；例如 TWD 1,200 請填 1200。</p>
+              </div>
+              <div>
+                <Label>幣別</Label>
+                <Input
+                  value={serviceDialog.data.currency || "TWD"}
+                  maxLength={3}
+                  onChange={(event) => setServiceDialog((state) => ({ ...state, data: { ...state.data, currency: event.target.value } }))}
+                  data-testid="input-service-currency"
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={serviceDialog.data.active !== false}
+                onChange={(event) => setServiceDialog((state) => ({ ...state, data: { ...state.data, active: event.target.checked } }))}
+              />
+              <span className="text-sm font-medium">啟用此服務</span>
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setServiceDialog({ open: false, mode: "create", data: {} })}>取消</Button>
+            <Button onClick={saveService} disabled={serviceSaving} data-testid="button-save-service">{serviceSaving ? "儲存中…" : "儲存服務"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

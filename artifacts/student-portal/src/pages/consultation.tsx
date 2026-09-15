@@ -1,8 +1,9 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { Loader2, Gift, Clock, Check, Crown, Sparkles, MessageCircle, ArrowRight, CreditCard, Globe, X, Video, Search, UserCheck, Lock, ArrowLeft } from "lucide-react";
+import { Loader2, Gift, Clock, Check, Crown, Sparkles, MessageCircle, ArrowRight, CreditCard, Globe, X, Video, Search, UserCheck, Lock, ArrowLeft, ShoppingBag, PackageCheck, Plus, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
+import CreditTopup from "@/pages/credit-topup";
 
 interface Booking {
   id: number;
@@ -33,6 +34,31 @@ interface Message {
   body: string;
   createdAt: string;
   senderName: string | null;
+}
+
+interface Service {
+  id: number;
+  slug: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  currency: string;
+}
+
+interface ServicePurchase {
+  id: number;
+  serviceId: number;
+  serviceName: string;
+  status: "paid" | "in_progress" | "fulfilled" | "cancelled" | string;
+  purchasedAt: string;
+  orderId: number;
+}
+
+interface CommerceCheckoutStatus {
+  orderId: number;
+  status: "pending" | "paid" | "failed" | "refunded";
+  paymentProvider: string;
+  paymentStatus: string;
 }
 
 const planLabels: Record<string, string> = {
@@ -66,6 +92,26 @@ const studentCommunicationLabels: Record<string, string> = {
   scheduled: "時段已排定",
   closed: "對話已結束",
 };
+
+const servicePurchaseStatus: Record<string, { label: string; className: string }> = {
+  paid: { label: "已付款，等待安排", className: "bg-amber-100 text-amber-800" },
+  in_progress: { label: "服務進行中", className: "bg-blue-100 text-blue-800" },
+  fulfilled: { label: "已完成", className: "bg-green-100 text-green-800" },
+  cancelled: { label: "已取消", className: "bg-gray-100 text-gray-700" },
+};
+
+function formatServicePrice(price: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("zh-TW", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(price / 100);
+  } catch {
+    return `${currency} ${(price / 100).toLocaleString()}`;
+  }
+}
 
 const PLANS = [
   {
@@ -153,9 +199,11 @@ export default function ConsultationPage() {
 
 function ConsultationPageInner() {
   const { data: user } = useGetMe();
-  const [activeTab, setActiveTab] = React.useState<"services" | "bookings">(() =>
-    new URLSearchParams(window.location.search).get("payment") === "success" ? "bookings" : "services",
-  );
+  const [activeTab, setActiveTab] = React.useState<"appointment" | "addons" | "bookings">(() => {
+    const initialTab = new URLSearchParams(window.location.search).get("tab");
+    if (initialTab === "addons") return "addons";
+    return new URLSearchParams(window.location.search).get("payment") === "success" ? "bookings" : "appointment";
+  });
   const [loading, setLoading] = React.useState(true);
   const [pageError, setPageError] = React.useState("");
   const [hasUsedFree, setHasUsedFree] = React.useState(false);
@@ -166,6 +214,16 @@ function ConsultationPageInner() {
   const [checkoutLoading, setCheckoutLoading] = React.useState<string | null>(null);
   const [successMessage, setSuccessMessage] = React.useState("");
   const [airwallexAvailable, setAirwallexAvailable] = React.useState(false);
+  const [serviceLoading, setServiceLoading] = React.useState(true);
+  const [serviceError, setServiceError] = React.useState("");
+  const [catalogue, setCatalogue] = React.useState<Service[]>([]);
+  const [purchases, setPurchases] = React.useState<ServicePurchase[]>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = React.useState<number[]>([]);
+  const [serviceCheckoutLoading, setServiceCheckoutLoading] = React.useState(false);
+  const [commerceStatus, setCommerceStatus] = React.useState<CommerceCheckoutStatus | null>(null);
+  const [commerceStatusError, setCommerceStatusError] = React.useState("");
+  const [commercePollingExhausted, setCommercePollingExhausted] = React.useState(false);
+  const [commerceRetry, setCommerceRetry] = React.useState(0);
 
   // URL Modal State
   const [urlModalIntent, setUrlModalIntent] = React.useState<string | null>(null);
@@ -185,6 +243,7 @@ function ConsultationPageInner() {
 
   const params = new URLSearchParams(window.location.search);
   const paymentStatus = params.get("payment");
+  const commerceSessionId = params.get("commerce_session_id");
 
   const fetchStatus = React.useCallback(async () => {
     try {
@@ -215,6 +274,93 @@ function ConsultationPageInner() {
       .then((d) => setAirwallexAvailable(d.available))
       .catch(() => {});
   }, [fetchStatus]);
+
+  const fetchServices = React.useCallback(async () => {
+    setServiceLoading(true);
+    try {
+      const [catalogueResponse, purchasesResponse] = await Promise.all([
+        fetch("/api/services", { credentials: "include" }),
+        fetch("/api/my-services", { credentials: "include" }),
+      ]);
+      const catalogueData = await catalogueResponse.json().catch(() => null);
+      const purchasesData = await purchasesResponse.json().catch(() => null);
+
+      if (!catalogueResponse.ok) {
+        throw new Error(catalogueData?.message || "無法載入加購服務");
+      }
+      if (!purchasesResponse.ok) {
+        throw new Error(purchasesData?.message || "無法載入已購買服務");
+      }
+
+      setCatalogue(Array.isArray(catalogueData?.services) ? catalogueData.services : []);
+      setPurchases(Array.isArray(purchasesData?.purchases) ? purchasesData.purchases : []);
+      setServiceError("");
+    } catch (err) {
+      setServiceError(err instanceof Error ? err.message : "網路連線失敗，請稍後再試");
+    } finally {
+      setServiceLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchServices();
+  }, [fetchServices]);
+
+  const checkCommerceStatus = React.useCallback(async () => {
+    if (!commerceSessionId) return null;
+    try {
+      const response = await fetch(
+        `/api/commerce/checkout-status?session_id=${encodeURIComponent(commerceSessionId)}`,
+        { credentials: "include" },
+      );
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.message || (response.status === 401 ? "登入狀態已失效，請重新登入後再確認付款。" : "無法確認付款狀態"));
+      }
+      if (!data || !["pending", "paid", "failed", "refunded"].includes(data.status)) {
+        throw new Error("付款狀態回應無效，請稍後再試");
+      }
+      const status = data as CommerceCheckoutStatus;
+      setCommerceStatus(status);
+      setCommerceStatusError("");
+      if (status.status === "paid") {
+        await fetchServices();
+      }
+      return status;
+    } catch (error) {
+      setCommerceStatusError(error instanceof Error ? error.message : "確認付款狀態時發生網路錯誤");
+      return null;
+    }
+  }, [commerceSessionId, fetchServices]);
+
+  React.useEffect(() => {
+    if (!commerceSessionId) return;
+    let cancelled = false;
+    let timeout: number | undefined;
+    let attempts = 0;
+    const maxAttempts = 12;
+
+    const poll = async () => {
+      const status = await checkCommerceStatus();
+      if (cancelled) return;
+      attempts += 1;
+      if (status?.status === "paid" || status?.status === "failed" || status?.status === "refunded") return;
+      if (attempts >= maxAttempts) {
+        setCommercePollingExhausted(true);
+        return;
+      }
+      timeout = window.setTimeout(poll, 2500);
+    };
+
+    setCommerceStatus(null);
+    setCommerceStatusError("");
+    setCommercePollingExhausted(false);
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timeout !== undefined) window.clearTimeout(timeout);
+    };
+  }, [checkCommerceStatus, commerceRetry, commerceSessionId]);
 
   const fetchMessages = React.useCallback(async (id: number) => {
     try {
@@ -372,6 +518,40 @@ function ConsultationPageInner() {
       alert(err instanceof Error ? err.message : "網路錯誤，請重試");
     } finally {
       setCheckoutLoading(null);
+    }
+  };
+
+  const toggleService = (serviceId: number) => {
+    setSelectedServiceIds((current) =>
+      current.includes(serviceId)
+        ? current.filter((id) => id !== serviceId)
+        : [...current, serviceId],
+    );
+  };
+
+  const handleServiceCheckout = async () => {
+    if (selectedServiceIds.length === 0 || serviceCheckoutLoading) return;
+
+    setServiceCheckoutLoading(true);
+    setServiceError("");
+    try {
+      const response = await fetch("/api/services/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ serviceIds: selectedServiceIds }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.message || "無法建立信用卡付款");
+      }
+      if (!data?.checkoutUrl) {
+        throw new Error("付款連結尚未建立，請稍後再試");
+      }
+      window.location.assign(data.checkoutUrl);
+    } catch (err) {
+      setServiceError(err instanceof Error ? err.message : "付款失敗，請稍後再試");
+      setServiceCheckoutLoading(false);
     }
   };
 
@@ -555,11 +735,11 @@ function ConsultationPageInner() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === "services"}
-          onClick={() => setActiveTab("services")}
+          aria-selected={activeTab === "appointment"}
+          onClick={() => setActiveTab("appointment")}
           className={cn(
             "flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition-all",
-            activeTab === "services"
+            activeTab === "appointment"
               ? "bg-white text-primary shadow-sm"
               : "text-muted-foreground hover:text-foreground",
           )}
@@ -567,6 +747,22 @@ function ConsultationPageInner() {
         >
           <Sparkles className="w-4 h-4" />
           預約服務
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "addons"}
+          onClick={() => setActiveTab("addons")}
+          className={cn(
+            "flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition-all",
+            activeTab === "addons"
+              ? "bg-white text-primary shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+          data-testid="tab-service-addons"
+        >
+          <ShoppingBag className="w-4 h-4" />
+          加購服務
         </button>
         <button
           type="button"
@@ -591,7 +787,7 @@ function ConsultationPageInner() {
         </button>
       </div>
 
-      {paymentStatus === "success" && (
+      {paymentStatus === "success" && activeTab !== "addons" && !commerceSessionId && (
         <div className="mb-6 p-4 rounded-2xl bg-green-50 border border-green-200 text-green-700 text-sm font-bold shadow-sm">
           付款成功！感謝您的購買，請在「我的預約」中與老師聯繫安排時間。
         </div>
@@ -607,7 +803,7 @@ function ConsultationPageInner() {
         </div>
       )}
 
-      {activeTab === "services" && (
+      {activeTab === "appointment" && (
       <>
       <div className="mb-8 p-6 rounded-2xl bg-gradient-to-r from-primary/5 to-secondary/5 border border-primary/10 shadow-sm">
         <div className="flex flex-col md:flex-row items-start gap-5">
@@ -848,6 +1044,187 @@ function ConsultationPageInner() {
       </>
       )}
 
+      {activeTab === "addons" && (
+        <div role="tabpanel" aria-label="加購服務" className="space-y-8">
+          <div>
+            <h2 className="text-xl font-display font-bold text-foreground">加購服務</h2>
+            <p className="mt-1 text-sm font-medium text-muted-foreground">
+              選擇需要的加購服務，以 Stripe 信用卡安全付款。付款完成後可在下方查看服務進度。
+            </p>
+          </div>
+
+          {commerceSessionId && (
+            <div
+              className={cn(
+                "rounded-2xl border p-4 text-sm font-bold shadow-sm",
+                commerceStatus?.status === "paid"
+                  ? "border-green-200 bg-green-50 text-green-800"
+                  : commerceStatus?.status === "failed" || commerceStatus?.status === "refunded"
+                    ? "border-destructive/20 bg-destructive/10 text-destructive"
+                    : "border-blue-200 bg-blue-50 text-blue-800",
+              )}
+              role="status"
+              data-testid="commerce-checkout-status"
+            >
+              {commerceStatus?.status === "paid" ? (
+                <>付款已確認，您的加購服務已更新到下方購買紀錄。</>
+              ) : commerceStatus?.status === "failed" ? (
+                <>付款未完成，您的信用卡尚未被成功扣款。您可以重新選擇服務並付款。</>
+              ) : commerceStatus?.status === "refunded" ? (
+                <>這筆付款已退款，服務不會列入可履約項目。</>
+              ) : (
+                <>
+                  <span>{commercePollingExhausted ? "付款仍在確認中，請稍後重新確認。" : "正在向付款系統確認信用卡付款，請勿重複購買。"}</span>
+                  {commerceStatusError && <span className="mt-1 block text-destructive">{commerceStatusError}</span>}
+                  {(commerceStatusError || commercePollingExhausted) && (
+                    <button
+                      type="button"
+                      onClick={() => setCommerceRetry((attempt) => attempt + 1)}
+                      className="mt-3 inline-flex rounded-lg border border-current px-3 py-1.5 text-xs font-bold hover:bg-white/50"
+                      data-testid="button-retry-commerce-status"
+                    >
+                      重新確認付款
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {serviceError && (
+            <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm font-bold text-destructive" role="alert">
+              {serviceError}
+            </div>
+          )}
+
+          {serviceLoading ? (
+            <div className="flex items-center justify-center py-14">
+              <Loader2 className="h-7 w-7 animate-spin text-primary" />
+            </div>
+          ) : catalogue.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border bg-muted/20 px-6 py-12 text-center">
+              <ShoppingBag className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+              <h3 className="font-bold text-foreground">目前沒有可加購的服務</h3>
+              <p className="mt-2 text-sm font-medium text-muted-foreground">新的服務上架後會顯示在這裡。</p>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {catalogue.map((service) => {
+                  const selected = selectedServiceIds.includes(service.id);
+                  return (
+                    <article
+                      key={service.id}
+                      className={cn(
+                        "flex flex-col rounded-2xl border bg-white p-5 shadow-sm transition-colors",
+                        selected ? "border-primary ring-1 ring-primary/20" : "border-border",
+                      )}
+                      data-testid={`card-service-${service.id}`}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <h3 className="text-lg font-bold text-foreground">{service.name}</h3>
+                          {service.description && (
+                            <p className="mt-2 whitespace-pre-wrap text-sm font-medium leading-relaxed text-muted-foreground">
+                              {service.description}
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 text-lg font-bold text-foreground">
+                          {formatServicePrice(service.price, service.currency)}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleService(service.id)}
+                        className={cn(
+                          "mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-colors",
+                          selected
+                            ? "bg-primary text-white hover:bg-primary/90"
+                            : "border border-border bg-muted/40 text-foreground hover:bg-muted",
+                        )}
+                        data-testid={`button-toggle-service-${service.id}`}
+                      >
+                        {selected ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                        {selected ? "從清單移除" : "加入購買清單"}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {selectedServiceIds.length > 0 && (() => {
+                const selectedServices = catalogue.filter((service) => selectedServiceIds.includes(service.id));
+                const currency = selectedServices[0]?.currency;
+                const sameCurrency = selectedServices.every((service) => service.currency === currency);
+                const total = selectedServices.reduce((sum, service) => sum + service.price, 0);
+                return (
+                  <div className="sticky bottom-4 z-10 rounded-2xl border border-primary/20 bg-white/95 p-5 shadow-lg backdrop-blur">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-bold text-foreground">已選 {selectedServices.length} 項服務</p>
+                        <p className="mt-1 text-sm font-medium text-muted-foreground">
+                          {sameCurrency ? `合計 ${formatServicePrice(total, currency || "TWD")}` : "服務必須使用相同幣別才能一起付款"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleServiceCheckout}
+                        disabled={!sameCurrency || serviceCheckoutLoading || !user}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                        data-testid="button-checkout-services"
+                      >
+                        {serviceCheckoutLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+                        {serviceCheckoutLoading ? "正在前往付款…" : "使用信用卡付款（Stripe）"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+            </>
+          )}
+
+          <section className="rounded-2xl border border-border bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                <PackageCheck className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="font-bold text-foreground">我的加購服務</h2>
+                <p className="text-sm font-medium text-muted-foreground">付款後的服務與目前處理狀態。</p>
+              </div>
+            </div>
+            {serviceLoading ? null : purchases.length === 0 ? (
+              <p className="rounded-xl bg-muted/40 px-4 py-5 text-sm font-medium text-muted-foreground">您尚未購買任何加購服務。</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {purchases.map((purchase) => {
+                  const status = servicePurchaseStatus[purchase.status] || {
+                    label: purchase.status,
+                    className: "bg-muted text-muted-foreground",
+                  };
+                  return (
+                    <div key={purchase.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between" data-testid={`service-purchase-${purchase.id}`}>
+                      <div>
+                        <p className="font-bold text-foreground">{purchase.serviceName}</p>
+                        <p className="mt-1 text-xs font-medium text-muted-foreground">
+                          購買於 {new Date(purchase.purchasedAt).toLocaleString("zh-TW")} · 訂單 {purchase.orderId}
+                        </p>
+                      </div>
+                      <span className={cn("w-fit rounded-lg px-2.5 py-1 text-xs font-bold", status.className)}>{status.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="border-t border-border pt-8">
+            <CreditTopup embedded />
+          </section>
+        </div>
+      )}
+
       {activeTab === "bookings" && (
         <div role="tabpanel" aria-label="我的預約">
           <div className="mb-6">
@@ -908,7 +1285,7 @@ function ConsultationPageInner() {
               </p>
               <button
                 type="button"
-                onClick={() => setActiveTab("services")}
+                onClick={() => setActiveTab("appointment")}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors"
               >
                 前往預約服務

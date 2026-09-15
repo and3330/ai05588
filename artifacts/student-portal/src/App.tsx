@@ -112,6 +112,15 @@ function ToolPageWrapper() {
   return <ToolPage toolId={params.toolId ?? ""} />;
 }
 
+function LegacyServicesRedirect() {
+  const search = new URLSearchParams(window.location.search);
+  search.set("tab", "addons");
+  // Preserve the Stripe capability token. ConsultationPage uses it only with
+  // the server-side status endpoint; this redirect never treats a query
+  // parameter as proof of payment.
+  return <Redirect to={`/consultation?${search.toString()}`} />;
+}
+
 function Router() {
   return (
     <Switch>
@@ -154,6 +163,9 @@ function Router() {
       </Route>
       <Route path="/consultation">
         <ProtectedRoute component={ConsultationPage} />
+      </Route>
+      <Route path="/services">
+        <ProtectedRoute component={LegacyServicesRedirect} />
       </Route>
       <Route path="/faq">
         <ProtectedRoute component={FaqPage} />

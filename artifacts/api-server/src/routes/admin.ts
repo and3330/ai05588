@@ -3293,9 +3293,12 @@ router.get("/admin/progress", requireAdmin, async (_req, res) => {
         id: lessonsTable.id,
         lessonNumber: lessonsTable.lessonNumber,
         title: lessonsTable.title,
+        courseId: lessonsTable.courseId,
+        courseTitle: coursesTable.title,
       })
       .from(lessonsTable)
-      .orderBy(asc(lessonsTable.lessonNumber));
+      .leftJoin(coursesTable, eq(lessonsTable.courseId, coursesTable.id))
+      .orderBy(asc(coursesTable.sortOrder), asc(coursesTable.id), asc(lessonsTable.lessonNumber), asc(lessonsTable.id));
 
     const students = await db
       .select({

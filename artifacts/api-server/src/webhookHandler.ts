@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { getStripeClient } from "./stripeClient";
 import { db } from "@workspace/db";
-import { purchasesTable, usersTable, ordersTable, creditTransactionsTable, consultationBookingsTable, purchaseAgreementsTable, coursesTable } from "@workspace/db/schema";
+import { purchasesTable, usersTable, ordersTable, orderLinesTable, servicePurchasesTable, creditTransactionsTable, consultationBookingsTable, purchaseAgreementsTable, coursesTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import bcrypt from "bcryptjs";
@@ -12,6 +12,7 @@ import { processReferralCommission, generateUniqueReferralCode, processReferralR
 import { notifyCoursePurchase, notifyConsultationBooking, notifyCreditTopup } from "./lib/slack";
 import { lineNotifyCoursePurchase, lineNotifyConsultationBooking, lineNotifyCreditTopup } from "./lib/line";
 import { manychatNotifyCoursePurchase, manychatNotifyCreditTopup, manychatNotifyConsultationBooking } from "./lib/manychat-api";
+import { matchesPaidServiceOrder } from "./lib/serviceCommercePolicy";
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const stripe = getStripeClient();
@@ -56,6 +57,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.metadata?.type === "landing_purchase") {
           await handleLandingPurchaseCompleted(session);
+        } else if (session.metadata?.type === "service_order") {
+          await handleServiceOrderCompleted(session);
         } else if (session.metadata?.type === "tier_upgrade") {
           await handleTierUpgradeCompleted(session);
         } else if (session.metadata?.type === "consultation") {
@@ -83,6 +86,84 @@ export async function handleStripeWebhook(req: Request, res: Response) {
     console.error("Webhook handler error:", err);
     res.status(500).json({ error: "Webhook processing failed" });
   }
+}
+
+/**
+ * Service orders are created from DB snapshots before Stripe Checkout opens.
+ * The webhook does not use client/metadata amounts or entitlement claims:
+ * session ID, owner, total and currency must all match that pending snapshot.
+ */
+export async function handleServiceOrderCompleted(session: Stripe.Checkout.Session, executor?: any) {
+  if (session.payment_status !== "paid") {
+    throw new Error(`Service checkout ${session.id} is not paid`);
+  }
+  const orderId = Number(session.metadata?.orderId);
+  const metadataUserId = Number(session.metadata?.userId);
+  if (!Number.isInteger(orderId) || orderId <= 0 || !Number.isInteger(metadataUserId) || metadataUserId <= 0) {
+    throw new Error(`Service checkout ${session.id} has invalid order metadata`);
+  }
+
+  const reader = executor ?? db;
+  const [order] = await reader.select().from(ordersTable).where(eq(ordersTable.id, orderId)).limit(1);
+  if (!order) {
+    throw new Error(`Service checkout ${session.id} rejected: order/session/amount/currency mismatch`);
+  }
+
+  const lines: (typeof orderLinesTable.$inferSelect)[] = await reader.select().from(orderLinesTable).where(eq(orderLinesTable.orderId, order.id));
+  if (!matchesPaidServiceOrder({
+    orderKind: order.orderKind, orderUserId: order.userId, orderCurrency: order.currency,
+    orderAmount: order.amountMinor ?? -1, orderSessionId: order.stripeCheckoutSessionId,
+    metadataUserId, sessionId: session.id, sessionCurrency: session.currency,
+    sessionAmount: session.amount_total,
+    lines: lines.map((line) => ({ lineType: line.lineType, amount: line.unitAmount, currency: line.currency, quantity: line.quantity })),
+  })) throw new Error(`Service checkout ${session.id} rejected: immutable line snapshot mismatch`);
+  const courseLine = lines.find((line) => line.lineType === "course_plan");
+  if ((order.orderKind === "course_with_addons") !== !!courseLine ||
+      (order.orderKind === "service" && lines.some((line) => line.lineType !== "service"))) {
+    throw new Error(`Service checkout ${session.id} rejected: invalid order composition`);
+  }
+
+  const fulfill = async (tx: any) => {
+    // Conditional transition is the replay guard. A duplicate webhook can
+    // neither recreate service purchases nor re-grant a course.
+    const [paid] = await tx.update(ordersTable).set({
+      status: "paid", updatedAt: new Date(),
+    }).where(and(
+      eq(ordersTable.id, order.id),
+      eq(ordersTable.status, "pending"),
+      eq(ordersTable.stripeCheckoutSessionId, session.id),
+      eq(ordersTable.userId, metadataUserId),
+    )).returning({ id: ordersTable.id });
+    if (!paid) return false;
+
+    // A standalone service is not an account lifecycle or course-access
+    // purchase. Only a verified course-bearing basket activates that lifecycle.
+    if (courseLine) {
+      await tx.update(usersTable).set({ isActive: true, lifecycleStage: "paid" })
+        .where(eq(usersTable.id, metadataUserId));
+    }
+
+    const serviceLines = lines.filter((line) => line.lineType === "service");
+    if (serviceLines.length) {
+      // A pending->paid conditional update makes a normal replay a no-op.
+      // Any pre-existing line purchase is corruption, not a replay: let the
+      // unique constraint fail so the enclosing transaction stays pending.
+      await tx.insert(servicePurchasesTable).values(serviceLines.map((line) => ({
+        orderId: order.id, orderLineId: line.id, userId: metadataUserId,
+        serviceId: line.serviceId, serviceNameSnapshot: line.titleSnapshot, status: "paid" as const,
+      })));
+    }
+    if (courseLine) {
+      const snapshot = courseLine.courseGrantSnapshot;
+      if (!snapshot || typeof snapshot !== "object") throw new Error(`Course add-on order ${order.id} has no course grant snapshot`);
+      const { grantCoursesFromSnapshot } = await import("./lib/courseAccess");
+      const granted = await grantCoursesFromSnapshot(metadataUserId, snapshot as import("./lib/courseAccess").CourseGrantSnapshot, `stripe:${session.id}`, undefined, tx);
+      if (!granted) throw new Error(`Course add-on order ${order.id} plan grants are invalid`);
+    }
+    return true;
+  };
+  const fulfilled = executor ? await fulfill(executor) : await db.transaction(fulfill);
+  if (fulfilled) console.log(`Service order fulfilled: order=${order.id} session=${session.id}`);
 }
 
 import crypto from "crypto";

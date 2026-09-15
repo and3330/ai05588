@@ -1,5 +1,6 @@
 import { pgTable, serial, integer, text, timestamp } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
+import { ordersTable } from "./orders";
 
 export const purchaseAgreementsTable = pgTable("purchase_agreements", {
   id: serial("id").primaryKey(),
@@ -11,6 +12,7 @@ export const purchaseAgreementsTable = pgTable("purchase_agreements", {
   ipAddress: text("ip_address"),
   signatureData: text("signature_data"),
   stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
+  orderId: integer("order_id").references(() => ordersTable.id, { onDelete: "restrict" }).unique(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

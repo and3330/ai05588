@@ -9,7 +9,7 @@ import { OptionalServiceNotice } from "@/components/ui/optional-service-notice";
 
 const PRESET_AMOUNTS = [50, 100, 300, 500];
 
-export default function CreditTopup() {
+export default function CreditTopup({ embedded = false }: { embedded?: boolean }) {
   const { data: user } = useGetMe();
   const queryClient = useQueryClient();
   const search = useSearch();
@@ -35,7 +35,7 @@ export default function CreditTopup() {
   }, []);
 
   useEffect(() => {
-    if (paymentStatus === "success" && orderNumber) {
+    if (!embedded && paymentStatus === "success" && orderNumber) {
       setVerifying(true);
       (async () => {
         try {
@@ -53,10 +53,10 @@ export default function CreditTopup() {
         }
         setVerifying(false);
       })();
-    } else if (paymentStatus === "cancel") {
+    } else if (!embedded && paymentStatus === "cancel") {
       setPaymentResult({ status: "cancel" });
     }
-  }, [paymentStatus, orderNumber, queryClient]);
+  }, [embedded, paymentStatus, orderNumber, queryClient]);
 
   const effectiveAmount = isCustom ? parseInt(customAmount, 10) || 0 : (selectedAmount ?? 0);
 
@@ -190,7 +190,11 @@ export default function CreditTopup() {
   return (
     <div className="max-w-2xl space-y-8">
       <div>
-        <h1 className="text-3xl font-display font-bold text-foreground">積分充值</h1>
+        {embedded ? (
+          <h2 className="text-xl font-display font-bold text-foreground">積分充值</h2>
+        ) : (
+          <h1 className="text-3xl font-display font-bold text-foreground">積分充值</h1>
+        )}
         <p className="mt-2 text-muted-foreground">充值積分以使用 AI 工具與進階功能。</p>
         <OptionalServiceNotice />
       </div>

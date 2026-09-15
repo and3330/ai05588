@@ -11,6 +11,8 @@ import {
   courseEnrollmentsTable,
   courseAccessLevelsTable,
   productPlanCourseAccessLevelsTable,
+  productPlanServicesTable,
+  servicesTable,
 } from "@workspace/db/schema";
 
 const router: IRouter = Router();
@@ -127,6 +129,21 @@ async function getPlanAccessLevelMappings(planIds: number[]) {
   return result;
 }
 
+async function getPlanServiceIds(planIds: number[], activeOnly = false) {
+  if (!planIds.length) return new Map<number, number[]>();
+  const rows = await db.select({
+    productPlanId: productPlanServicesTable.productPlanId,
+    serviceId: productPlanServicesTable.serviceId,
+  }).from(productPlanServicesTable)
+    .innerJoin(servicesTable, eq(productPlanServicesTable.serviceId, servicesTable.id))
+    .where(activeOnly
+      ? and(inArray(productPlanServicesTable.productPlanId, planIds), eq(servicesTable.isActive, true))
+      : inArray(productPlanServicesTable.productPlanId, planIds));
+  const result = new Map<number, number[]>();
+  for (const row of rows) result.set(row.productPlanId, [...(result.get(row.productPlanId) ?? []), row.serviceId]);
+  return result;
+}
+
 // ---------- Public: product + plans by slug ----------
 router.get("/products/:slug", async (req, res) => {
   const slug = req.params.slug;
@@ -147,7 +164,10 @@ router.get("/products/:slug", async (req, res) => {
       .where(eq(productPlansTable.productId, product.id));
     const plans = allPlans.filter((p) => p.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
 
-    const counts = await countPaidByPlanCodes(allPlans.map((p) => p.code));
+    const [counts, planServices] = await Promise.all([
+      countPaidByPlanCodes(allPlans.map((p) => p.code)),
+      getPlanServiceIds(plans.map((p) => p.id), true),
+    ]);
     const realCount = Object.values(counts).reduce((a, b) => a + b, 0);
     const currentCount = (product.baseCount ?? 0) + realCount;
     const percent = product.targetCount > 0 ? Math.round((currentCount / product.targetCount) * 100) : 0;
@@ -177,6 +197,7 @@ router.get("/products/:slug", async (req, res) => {
         badge: p.badge,
         features: p.features || [],
         sortOrder: p.sortOrder,
+        allowedServiceIds: planServices.get(p.id) ?? [],
       })),
       stats: { realCount, currentCount, percent },
     });
@@ -224,14 +245,17 @@ router.get("/admin/products", requireAdmin, async (_req, res) => {
   try {
     const products = await db.select().from(productsTable);
     const allPlans = await db.select().from(productPlansTable);
-    const accessMappings = await getPlanAccessLevelMappings(allPlans.map((plan) => plan.id));
-    const counts = await countPaidByPlanCodes(allPlans.map((p) => p.code));
+    const [accessMappings, planServices, counts] = await Promise.all([
+      getPlanAccessLevelMappings(allPlans.map((plan) => plan.id)),
+      getPlanServiceIds(allPlans.map((plan) => plan.id)),
+      countPaidByPlanCodes(allPlans.map((p) => p.code)),
+    ]);
 
     const payload = products.map((p) => {
       const plans = allPlans
         .filter((pl) => pl.productId === p.id)
         .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((pl) => ({ ...pl, courseAccessLevels: accessMappings.get(pl.id) ?? [], paidCount: counts[pl.code] || 0 }));
+        .map((pl) => ({ ...pl, courseAccessLevels: accessMappings.get(pl.id) ?? [], allowedServiceIds: planServices.get(pl.id) ?? [], paidCount: counts[pl.code] || 0 }));
       const realCount = plans.reduce((s, x) => s + x.paidCount, 0);
       return {
         ...p,

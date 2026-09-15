@@ -15,6 +15,8 @@ interface Lesson {
   id: number;
   lessonNumber: number;
   title: string;
+  courseId: number | null;
+  courseTitle: string | null;
 }
 
 interface StudentProgress {
@@ -208,6 +210,17 @@ function StudentRow({
   onToggle: () => void;
 }) {
   const completedSet = new Set(student.completedLessonIds);
+  const courseGroups = new Map<number | null, { title: string; lessons: Lesson[] }>();
+  for (const lesson of lessons) {
+    const courseId = lesson.courseId ?? null;
+    if (!courseGroups.has(courseId)) {
+      courseGroups.set(courseId, {
+        title: lesson.courseTitle || (courseId == null ? "尚未歸屬課程的單元" : "未命名課程"),
+        lessons: [],
+      });
+    }
+    courseGroups.get(courseId)!.lessons.push(lesson);
+  }
   const barColor =
     student.progressPercent === 100
       ? "bg-green-500"
@@ -264,13 +277,31 @@ function StudentRow({
           <p className="text-xs text-muted-foreground mb-3">
             註冊時間：{new Date(student.createdAt).toLocaleDateString("zh-TW")}
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {lessons.map((lesson) => {
+          <div className="space-y-5">
+            {Array.from(courseGroups, ([courseId, group]) => {
+              const courseLessons = [...group.lessons].sort(
+                (a, b) => a.lessonNumber - b.lessonNumber || a.id - b.id,
+              );
+              const completed = courseLessons.filter((lesson) => completedSet.has(lesson.id)).length;
+              const percent = Math.round((completed / courseLessons.length) * 100);
+              return (
+                <section key={courseId ?? "unassigned"} className="min-w-0 rounded-xl border border-border p-3 sm:p-4" aria-label={group.title}>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold text-sm text-foreground break-words">{group.title}</h3>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                      已完成 {completed}/{courseLessons.length} 堂 · {percent}%
+                    </span>
+                  </div>
+                  <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className={`h-full rounded-full ${percent === 100 ? "bg-green-500" : "bg-primary"}`} style={{ width: `${percent}%` }} />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {courseLessons.map((lesson) => {
               const done = completedSet.has(lesson.id);
               return (
                 <div
                   key={lesson.id}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${
+                  className={`flex min-w-0 items-center gap-2 px-3 py-2 rounded-lg text-sm ${
                     done
                       ? "bg-green-50 text-green-700"
                       : "bg-muted/50 text-muted-foreground"
@@ -281,12 +312,19 @@ function StudentRow({
                   ) : (
                     <Circle className="w-4 h-4 shrink-0" />
                   )}
-                  <span className="truncate">
+                  <span className="min-w-0 break-words">
                     第{lesson.lessonNumber}堂 {lesson.title}
                   </span>
                 </div>
               );
             })}
+                  </div>
+                </section>
+              );
+            })}
+            {courseGroups.size === 0 && (
+              <p className="text-sm text-muted-foreground">目前沒有課程單元。</p>
+            )}
           </div>
         </div>
       )}

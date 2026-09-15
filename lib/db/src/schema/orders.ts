@@ -12,6 +12,13 @@ export const ordersTable = pgTable("orders", {
   status: text("status", { enum: ["pending", "paid", "failed", "refunded"] }).notNull().default("pending"),
   paymentMethod: text("payment_method"),
   paymentGateway: text("payment_gateway").default("stripe"),
+  // Additive commerce fields; old course/credit orders retain their old shape.
+  orderKind: text("order_kind", { enum: ["credit", "course", "service", "course_with_addons"] }),
+  // New service-commerce total in integer minor units. `amount` is retained
+  // untouched because legacy orders use a mixture of major/minor conventions.
+  amountMinor: integer("amount_minor"),
+  currency: text("currency"),
+  stripeCheckoutSessionId: text("stripe_checkout_session_id").unique(),
   airwallexPaymentIntentId: text("airwallex_payment_intent_id"),
   note: text("note"),
   planCode: text("plan_code"),

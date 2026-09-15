@@ -18,6 +18,13 @@ import { recordUserEvent, type DbExecutor } from "./userEvents";
 export type CourseTier = "starter" | "full";
 export type CourseAccessMode = "legacy" | "scoped";
 
+export type CourseGrantSnapshot =
+  | { version: 1; mode: "legacy"; planCode: string; courseSlugs: string[] }
+  | {
+    version: 1; mode: "scoped"; planCode: string;
+    courses: { courseId: number; courseSlug: string; accessLevelId: number; levelCode: string; levelTitle: string; lessonIds: number[] }[];
+  };
+
 const GRANT_SOURCE_SET = new Set<string>(COURSE_GRANT_SOURCES);
 
 // 會員有效期限基準（台灣時間 +08）：
@@ -99,6 +106,8 @@ export type GrantCourseInput = {
   actorId?: number | null;
   tier?: CourseTier;
   accessMode?: CourseAccessMode;
+  /** Paid immutable snapshots must fail rather than silently skip a missing course. */
+  strictTarget?: boolean;
 };
 
 export type RevokeCourseInput = {
@@ -150,6 +159,7 @@ export async function grantCourse(
 
   if (!c) {
     console.warn(`[courseAccess] grantCourse: course slug "${courseSlug}" not found`);
+    if (input.strictTarget) throw new Error(`course grant target is missing: ${courseSlug}`);
     return { inserted: false };
   }
 
@@ -494,6 +504,62 @@ export async function grantCoursesByPlanCode(
       },
       executor,
     );
+  }
+  return true;
+}
+
+/**
+ * Fulfil an immutable plan snapshot made before payment. Unlike
+ * grantCoursesByPlanCode this deliberately never reads today's plan mapping,
+ * level status, or lesson list after checkout has opened.
+ */
+export async function grantCoursesFromSnapshot(
+  userId: number,
+  snapshot: CourseGrantSnapshot,
+  source: string,
+  actorUserId?: number | null,
+  executor?: DbExecutor,
+): Promise<boolean> {
+  const reader = executor ?? db;
+  if (snapshot.version !== 1 || !snapshot.planCode) throw new Error("invalid course grant snapshot");
+  if (snapshot.mode === "legacy") {
+    if (!Array.isArray(snapshot.courseSlugs) || !snapshot.courseSlugs.length) throw new Error("empty legacy course grant snapshot");
+    for (const courseSlug of snapshot.courseSlugs) {
+      // `grantCourse` is deliberately tolerant for legacy/admin callers. A
+      // paid immutable checkout snapshot is stricter: its target must still
+      // exist or fulfillment must abort atomically rather than mark it paid.
+      const [course] = await reader.select({ id: coursesTable.id }).from(coursesTable)
+        .where(eq(coursesTable.slug, courseSlug)).limit(1);
+      if (!course) throw new Error(`course grant snapshot target is missing: ${courseSlug}`);
+      await grantCourse({
+        userId, courseSlug, source, reason: `${source}|plan=${snapshot.planCode}`, tier: "full",
+        accessMode: "legacy", actorId: actorUserId ?? null, strictTarget: true,
+      }, executor);
+    }
+    return true;
+  }
+  if (!Array.isArray(snapshot.courses) || !snapshot.courses.length) throw new Error("empty scoped course grant snapshot");
+  for (const course of snapshot.courses) {
+    if (!Number.isInteger(course.courseId) || !Number.isInteger(course.accessLevelId) ||
+        !course.courseSlug || !course.levelCode || !course.levelTitle || !Array.isArray(course.lessonIds) || !course.lessonIds.length) {
+      throw new Error("invalid scoped course grant snapshot");
+    }
+    const [target] = await reader.select({ id: coursesTable.id }).from(coursesTable).where(and(
+      eq(coursesTable.id, course.courseId),
+      eq(coursesTable.slug, course.courseSlug),
+    )).limit(1);
+    if (!target) throw new Error(`course grant snapshot target is missing: ${course.courseSlug}`);
+    await reader.insert(courseAccessEntitlementsTable).values({
+      userId, courseId: course.courseId, accessLevelId: course.accessLevelId,
+      levelCode: course.levelCode, levelTitle: course.levelTitle, lessonIds: course.lessonIds,
+      planCode: snapshot.planCode, sourceKey: source,
+    }).onConflictDoNothing({
+      target: [courseAccessEntitlementsTable.userId, courseAccessEntitlementsTable.courseId, courseAccessEntitlementsTable.sourceKey],
+    });
+    await grantCourse({
+      userId, courseSlug: course.courseSlug, source, reason: `${source}|plan=${snapshot.planCode}`,
+      tier: "starter", accessMode: "scoped", actorId: actorUserId ?? null, strictTarget: true,
+    }, executor);
   }
   return true;
 }

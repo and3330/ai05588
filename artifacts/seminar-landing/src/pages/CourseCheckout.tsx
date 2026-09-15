@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -61,6 +61,7 @@ type Plan = {
   originalPrice?: number | null;
   badge: string | null;
   features: string[];
+  allowedServiceIds?: number[];
 };
 
 type Campaign = {
@@ -72,22 +73,33 @@ type Campaign = {
   currency?: string;
 };
 
+type Service = {
+  id: number;
+  slug: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  currency: string;
+};
+
+type ServicesLoadState = "idle" | "loading" | "ready" | "error";
+
 export default function CourseCheckout() {
   const [, navigate] = useLocation();
   const [matchesProductCheckout, routeParams] = useRoute("/course/:productSlug/checkout");
-  // Keep the original ai-video URL on its established, multi-plan checkout.
-  // All other product slugs use the opt-in route below and require ?plan=.
-  const productSlug = matchesProductCheckout ? routeParams?.productSlug : undefined;
+  // wouter routes are case-insensitive, so normalize the slug before asking
+  // the case-sensitive API for the catalogue.
+  const productSlug = matchesProductCheckout ? routeParams?.productSlug?.toLowerCase() : undefined;
   const isGenericCheckout = !!productSlug && productSlug !== "ai-video";
   const params = new URLSearchParams(window.location.search);
   const requestedPlanCode = params.get("plan")?.trim() || "";
-  const initialPlan = isGenericCheckout ? requestedPlanCode : params.get("plan") || "ai-video-bundle";
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [productTitle, setProductTitle] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [selectedCode, setSelectedCode] = useState<string>(initialPlan);
+  const [selectedCode, setSelectedCode] = useState<string>("");
   const [loadingCampaign, setLoadingCampaign] = useState(true);
+  const [catalogueReload, setCatalogueReload] = useState(0);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -107,6 +119,12 @@ export default function CourseCheckout() {
   const [partnerValidating, setPartnerValidating] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [services, setServices] = useState<Service[]>([]);
+  const [servicesLoadState, setServicesLoadState] = useState<ServicesLoadState>("idle");
+  const [servicesError, setServicesError] = useState("");
+  const [selectedAddonIds, setSelectedAddonIds] = useState<number[]>([]);
+  const [showAddonModal, setShowAddonModal] = useState(false);
+  const servicesRequestId = useRef(0);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showVibeModal, setShowVibeModal] = useState(false);
   const [airwallexAvailable, setAirwallexAvailable] = useState(false);
@@ -130,46 +148,64 @@ export default function CourseCheckout() {
   }, []);
 
   useEffect(() => {
-    if (isGenericCheckout) {
-      if (!productSlug || !requestedPlanCode) {
-        setError("此結帳連結缺少必要的方案代碼，未建立任何付款。");
-        setLoadingCampaign(false);
-        return;
-      }
-
-      fetch(`/api/products/${encodeURIComponent(productSlug)}`)
-        .then(async (r) => {
-          const data = await r.json();
-          if (!r.ok) throw new Error(r.status === 404 ? "找不到此產品，未建立任何付款。" : data.message || "無法載入產品資料，未建立任何付款。");
-          if (data.product?.slug !== productSlug) throw new Error("產品資料不符，未建立任何付款。");
-          const requestedPlan = (data.plans || []).find((p: Plan) => p.code === requestedPlanCode);
-          if (!requestedPlan) throw new Error("此結帳連結的方案無效、已下架或不屬於此產品，未建立任何付款。");
-          setCampaign(data.product);
-          setProductTitle(data.product.title);
-          // The generic route exposes only its named plan; it never selects a
-          // fallback plan or price if the requested plan is unavailable.
-          setPlans([requestedPlan]);
-          setSelectedCode(requestedPlan.code);
-        })
-        .catch((loadError) => {
-          setError(loadError instanceof Error ? loadError.message : "無法載入產品資料，未建立任何付款。");
-        })
-        .finally(() => setLoadingCampaign(false));
+    if (!productSlug) {
+      setError("找不到此產品，未建立任何付款。");
+      setLoadingCampaign(false);
       return;
     }
 
-    fetch("/api/crowdfunding/ai-video")
-      .then((r) => r.json())
-      .then((data) => {
-        setCampaign(data.campaign);
-        setPlans(data.plans || []);
-        if (!data.plans?.find((p: Plan) => p.code === selectedCode) && data.plans?.[0]) {
-          setSelectedCode(data.plans[0].code);
+    let cancelled = false;
+    const controller = new AbortController();
+    setLoadingCampaign(true);
+    setError("");
+    // Do not leave a prior catalogue selectable while a new one is loading.
+    setPlans([]);
+    setSelectedCode("");
+
+    fetch(`/api/products/${encodeURIComponent(productSlug)}`, { signal: controller.signal })
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          throw new Error(r.status === 404
+            ? "找不到此產品，未建立任何付款。"
+            : data.message || "無法載入產品資料，未建立任何付款。");
+        }
+        if (data.product?.slug !== productSlug) {
+          throw new Error("產品資料不符，未建立任何付款。");
+        }
+        const activePlans = Array.isArray(data.plans) ? data.plans as Plan[] : [];
+        if (activePlans.length === 0) {
+          throw new Error("此課程目前沒有可購買的方案，未建立任何付款。");
+        }
+        const requestedPlan = requestedPlanCode
+          ? activePlans.find((plan) => plan.code === requestedPlanCode)
+          : undefined;
+        // A supplied plan is only a preselection. It must be an exact active
+        // plan for this product; never replace an invalid URL with another plan.
+        if (requestedPlanCode && !requestedPlan) {
+          throw new Error("此結帳連結的方案無效、已下架或不屬於此產品，未建立任何付款。");
+        }
+        if (cancelled) return;
+        setCampaign(data.product);
+        setProductTitle(data.product.title);
+        setPlans(activePlans);
+        const aiVideoDefault = activePlans.find((plan) => plan.code === "ai-video-bundle");
+        setSelectedCode(requestedPlan?.code || (productSlug === "ai-video" ? aiVideoDefault?.code : undefined) || activePlans[0].code);
+      })
+      .catch((loadError) => {
+        if (!cancelled && loadError instanceof Error && loadError.name !== "AbortError") {
+          setError(loadError.message);
         }
       })
-      .catch(() => setError("無法載入課程資料"))
-      .finally(() => setLoadingCampaign(false));
-  }, [isGenericCheckout, productSlug, requestedPlanCode]);
+      .finally(() => {
+        if (!cancelled) setLoadingCampaign(false);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [productSlug, requestedPlanCode, catalogueReload]);
 
   // Region is chosen manually via the 台灣/海外 toggle (defaults to 台灣).
   // No IP geo-detection — it mislabelled many local visitors as overseas.
@@ -180,15 +216,33 @@ export default function CourseCheckout() {
       .catch(() => {});
   }, []);
 
-  const selectedPlan = isGenericCheckout
-    ? plans.find((p) => p.code === requestedPlanCode)
-    : plans.find((p) => p.code === selectedCode) || plans[0];
+  const selectedPlan = plans.find((p) => p.code === selectedCode);
   const basePrice = selectedPlan?.price ?? 0;
   const finalPrice = partnerApplied ? partnerApplied.finalPrice : basePrice;
-  const pricePrefix = isGenericCheckout ? `${campaign?.currency || "TWD"} ` : "NT$ ";
+  const currency = campaign?.currency || "";
+  const formatPlanMoney = (amount: number) => `${currency ? `${currency} ` : ""}${amount.toLocaleString()}`;
+  // Services and service baskets are integer minor units, whereas product
+  // plans intentionally remain the legacy major-unit price from the API.
+  const formatServiceMoney = (amount: number) => `${currency ? `${currency} ` : ""}${(amount / 100).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
   const summaryOriginalPrice = isGenericCheckout
     ? selectedPlan?.originalPrice ?? campaign?.originalPrice ?? 0
     : campaign?.originalPrice ?? 0;
+  const allowedAddonIds = new Set(selectedPlan?.allowedServiceIds || []);
+  const eligibleServices = services.filter(
+    (service) => allowedAddonIds.has(service.id) && service.currency === currency,
+  );
+  const selectedAddons = eligibleServices.filter((service) => selectedAddonIds.includes(service.id));
+  const addonTotal = selectedAddons.reduce((total, service) => total + service.price, 0);
+  // Partner validation returns the same course-plan finalPrice used by every
+  // legacy gateway. Apply that verified course subtotal before adding services;
+  // the server validates this commercial term again when creating the basket.
+  const discountedCourseSubtotal = Math.round(finalPrice * 100);
+  const basketTotal = discountedCourseSubtotal + addonTotal;
+  const selectedEligibleAddonIds = selectedAddons.map((service) => service.id);
+  const hasSelectedAddons = selectedEligibleAddonIds.length > 0;
 
   function validateForm(): string | null {
     if (!name.trim() || !email.trim() || !countryCode || !phone.trim() || !password) {
@@ -257,6 +311,49 @@ export default function CourseCheckout() {
     }
   }, [selectedCode]);
 
+  // Changing plans can make a previously selected service ineligible. Keep
+  // customer details intact, but never carry an ineligible add-on forward.
+  useEffect(() => {
+    servicesRequestId.current += 1;
+    setSelectedAddonIds((ids) => ids.filter((id) => allowedAddonIds.has(id)));
+    setServices([]);
+    setServicesLoadState("idle");
+    setServicesError("");
+  }, [selectedCode, plans]);
+
+  async function loadServices() {
+    const requestId = ++servicesRequestId.current;
+    setServicesLoadState("loading");
+    setServicesError("");
+    // Do not display a previous response while rechecking the active catalogue.
+    setServices([]);
+    try {
+      const res = await fetch("/api/services");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(data.services)) {
+        throw new Error(data.message || "無法載入可加購服務。");
+      }
+      if (requestId !== servicesRequestId.current) return;
+      const activeServices = data.services as Service[];
+      setServices(activeServices);
+      setSelectedAddonIds((ids) => ids.filter((id) => activeServices.some(
+          (service) => service.id === id
+          && allowedAddonIds.has(id)
+          && service.currency === currency,
+      )));
+      setServicesLoadState("ready");
+    } catch (loadError) {
+      if (requestId !== servicesRequestId.current) return;
+      setServicesLoadState("error");
+      setServicesError(loadError instanceof Error ? loadError.message : "無法載入可加購服務。");
+    }
+  }
+
+  function toggleAddon(serviceId: number) {
+    const id = serviceId;
+    setSelectedAddonIds((ids) => ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -283,11 +380,12 @@ export default function CourseCheckout() {
     if (typeof window.fbq === "function") {
       window.fbq("track", "InitiateCheckout", {
         content_name: selectedPlan?.title || (isGenericCheckout ? productTitle : "AI 影音實戰"),
-        currency: "TWD",
+        currency,
         value: finalPrice,
       });
     }
-    setShowPaymentModal(true);
+    setShowAddonModal(true);
+    void loadServices();
   }
 
   const fullPhone = () => `${countryCode}${phone.trim().replace(/^0+/, "")}`;
@@ -303,7 +401,7 @@ export default function CourseCheckout() {
     if (typeof window.fbq === "function") {
       window.fbq("track", "AddPaymentInfo", {
         content_name: selectedPlan.title,
-        currency: "TWD",
+        currency,
         value: finalPrice,
         payment_method: "stripe",
       });
@@ -338,6 +436,44 @@ export default function CourseCheckout() {
     }
   }
 
+  async function handleAddonBasketPay() {
+    if (!selectedPlan || selectedEligibleAddonIds.length === 0) return;
+    setShowPaymentModal(false);
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/checkout/course", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productSlug,
+          planId: selectedPlan.id,
+          addonIds: selectedEligibleAddonIds,
+          name: name.trim(),
+          email: email.trim(),
+          phone: fullPhone(),
+          password,
+          contractVersion: CONTRACT_VERSION,
+          referralCode: effectiveReferralCode(),
+          partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
+          source: isGenericCheckout ? `product_checkout:${productSlug}` : "ai_video_checkout",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.checkoutUrl) {
+        setError(data.message || "建立信用卡付款連結失敗，未建立任何付款。");
+        setLoading(false);
+        return;
+      }
+      // The server creates the Stripe Checkout Session and controls its return
+      // URL/order verification. No success state is inferred from this browser.
+      window.location.assign(data.checkoutUrl);
+    } catch {
+      setError("網路錯誤，請稍後再試。未建立任何付款。");
+      setLoading(false);
+    }
+  }
+
   async function handleEcpayInstallmentPay(months: 3 | 6) {
     if (!selectedPlan) return;
     setShowPaymentModal(false);
@@ -346,7 +482,7 @@ export default function CourseCheckout() {
     if (typeof window.fbq === "function") {
       window.fbq("track", "AddPaymentInfo", {
         content_name: selectedPlan.title,
-        currency: "TWD",
+        currency,
         value: finalPrice,
         payment_method: `ecpay_installment_${months}`,
       });
@@ -437,7 +573,7 @@ export default function CourseCheckout() {
     if (typeof window.fbq === "function") {
       window.fbq("track", "AddPaymentInfo", {
         content_name: selectedPlan.title,
-        currency: "TWD",
+        currency,
         value: finalPrice,
         payment_method: "newebpay",
       });
@@ -499,7 +635,7 @@ export default function CourseCheckout() {
     if (typeof window.fbq === "function") {
       window.fbq("track", "AddPaymentInfo", {
         content_name: selectedPlan.title,
-        currency: "TWD",
+        currency,
         value: finalPrice,
         payment_method: "airwallex",
       });
@@ -563,15 +699,24 @@ export default function CourseCheckout() {
       <div className="min-h-screen flex items-center justify-center bg-background text-center px-6">
         <div>
           <p className="text-lg font-bold mb-2">{error || "找不到課程方案"}</p>
-          {isGenericCheckout ? (
-            <button onClick={() => window.history.back()} className="text-primary underline">
-              返回上一頁
+          <div className="flex items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={() => setCatalogueReload((value) => value + 1)}
+              className="text-primary underline"
+            >
+              重試
             </button>
-          ) : (
-            <button onClick={() => navigate("/course/ai-video")} className="text-primary underline">
-              返回課程頁
-            </button>
-          )}
+            {isGenericCheckout ? (
+              <button onClick={() => window.history.back()} className="text-primary underline">
+                返回上一頁
+              </button>
+            ) : (
+              <button onClick={() => navigate("/course/ai-video")} className="text-primary underline">
+                返回課程頁
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -621,7 +766,7 @@ export default function CourseCheckout() {
           className="md:col-span-3 rounded-2xl border border-border bg-card p-5 sm:p-7"
         >
           <h1 className="text-2xl font-black mb-1">完成你的報名</h1>
-          <p className="text-sm text-muted-foreground mb-6">選擇方案 → 填寫資料 → 選擇付款方式</p>
+          <p className="text-sm text-muted-foreground mb-6">選擇方案 → 填寫資料 → 選填加購服務 → 選擇付款方式</p>
 
           {/* Plan picker */}
           <div className="space-y-2.5 mb-6">
@@ -640,9 +785,9 @@ export default function CourseCheckout() {
                 >
                   <button
                     type="button"
-                      onClick={() => !isGenericCheckout && setSelectedCode(p.code)}
-                      disabled={isGenericCheckout}
-                    className={`w-full text-left p-4 ${isVibe ? "pb-1" : ""} focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-xl`}
+                      onClick={() => setSelectedCode(p.code)}
+                    data-testid={`course-plan-${p.id}`}
+                      className={`w-full text-left p-4 ${isVibe ? "pb-1" : ""} focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-xl`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -660,11 +805,11 @@ export default function CourseCheckout() {
                       </div>
                       <div className="text-right shrink-0">
                         {(!isGenericCheckout || originalPrice > p.price) && (
-                          <div className="text-xs text-muted-foreground line-through">{pricePrefix}{originalPrice.toLocaleString()}</div>
+                          <div className="text-xs text-muted-foreground line-through">{formatPlanMoney(originalPrice)}</div>
                         )}
-                        <div className="text-xl font-black text-primary">{pricePrefix}{p.price.toLocaleString()}</div>
+                        <div className="text-xl font-black text-primary">{formatPlanMoney(p.price)}</div>
                         {savings > 0 && (
-                          <div className="text-[10px] text-red-500 font-bold">省 NT$ {savings.toLocaleString()}</div>
+                          <div className="text-[10px] text-red-500 font-bold">省 {formatPlanMoney(savings)}</div>
                         )}
                       </div>
                     </div>
@@ -811,6 +956,7 @@ export default function CourseCheckout() {
                     setHasPartnerCode(checked);
                     if (!checked) clearPartnerCode();
                   }}
+                  data-testid="partner-code-toggle"
                   className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer shrink-0"
                 />
                 <span className="flex-1">
@@ -831,6 +977,7 @@ export default function CourseCheckout() {
                       value={partnerCodeInput}
                       onChange={(e) => setPartnerCodeInput(e.target.value.toUpperCase())}
                       disabled={!!partnerApplied}
+                      data-testid="partner-code-input"
                       className="flex-1 min-w-0 px-3 py-2.5 rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm tracking-wider disabled:bg-muted disabled:text-muted-foreground"
                     />
                     {partnerApplied ? (
@@ -846,6 +993,7 @@ export default function CourseCheckout() {
                         type="button"
                         onClick={applyPartnerCode}
                         disabled={partnerValidating || !partnerCodeInput.trim()}
+                        data-testid="partner-code-apply"
                         className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                       >
                         {partnerValidating ? (
@@ -860,7 +1008,7 @@ export default function CourseCheckout() {
                   {partnerApplied && (
                     <p className="text-xs text-green-600 font-medium flex items-center gap-1">
                       <CheckCircle className="w-3 h-3" />
-                      已套用折扣碼 {partnerApplied.code}，折抵 {pricePrefix}{partnerApplied.discountAmount.toLocaleString()}
+                      已套用折扣碼 {partnerApplied.code}，折抵 {formatPlanMoney(partnerApplied.discountAmount)}
                       {partnerApplied.partnerName && <span className="text-muted-foreground font-normal">（{partnerApplied.partnerName}）</span>}
                     </p>
                   )}
@@ -874,6 +1022,7 @@ export default function CourseCheckout() {
                 type="checkbox"
                 checked={agreed}
                 onChange={(e) => setAgreed(e.target.checked)}
+                  data-testid="checkout-terms-agreement"
                 className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer shrink-0"
               />
               <span className="text-xs text-muted-foreground">
@@ -898,6 +1047,7 @@ export default function CourseCheckout() {
                   type="checkbox"
                   checked={agreedToContract}
                   onChange={(e) => setAgreedToContract(e.target.checked)}
+                  data-testid="checkout-contract-agreement"
                   className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer shrink-0 accent-primary"
                 />
                 <span className="text-xs text-muted-foreground leading-relaxed">
@@ -945,29 +1095,29 @@ export default function CourseCheckout() {
               {(!isGenericCheckout || summaryOriginalPrice > (selectedPlan?.price ?? 0)) && (
                 <div className="flex items-baseline justify-between text-sm">
                   <span className="text-muted-foreground">原價</span>
-                  <span className="line-through text-muted-foreground">{pricePrefix}{summaryOriginalPrice.toLocaleString()}</span>
+                  <span className="line-through text-muted-foreground">{formatPlanMoney(summaryOriginalPrice)}</span>
                 </div>
               )}
               <div className="flex items-baseline justify-between">
                 <span className="text-sm font-bold">{isGenericCheckout ? "方案售價" : "募資優惠價"}</span>
-                <span className={`font-black text-primary ${partnerApplied ? "text-lg line-through opacity-60" : "text-3xl"}`}>{pricePrefix}{selectedPlan?.price.toLocaleString()}</span>
+                <span className={`font-black text-primary ${partnerApplied ? "text-lg line-through opacity-60" : "text-3xl"}`}>{formatPlanMoney(selectedPlan?.price ?? 0)}</span>
               </div>
               {partnerApplied && (
                 <div className="flex items-baseline justify-between pt-1">
                   <span className="text-sm font-bold text-green-600 flex items-center gap-1">
                     <Gift className="w-3.5 h-3.5" /> 折扣後
                   </span>
-                  <span className="text-3xl font-black text-green-600">{pricePrefix}{finalPrice.toLocaleString()}</span>
+                  <span className="text-3xl font-black text-green-600">{formatPlanMoney(finalPrice)}</span>
                 </div>
               )}
               {selectedPlan && summaryOriginalPrice > selectedPlan.price && (
                 <div className="inline-block mt-1 px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 text-xs font-bold">
-                  省 {pricePrefix}{(summaryOriginalPrice - selectedPlan.price).toLocaleString()} ・約 {Math.round((selectedPlan.price / summaryOriginalPrice) * 10)} 折
+                  省 {formatPlanMoney(summaryOriginalPrice - selectedPlan.price)} ・約 {Math.round((selectedPlan.price / summaryOriginalPrice) * 10)} 折
                 </div>
               )}
               {partnerApplied && (
                 <div className="mt-1 text-xs text-green-600 font-medium">
-                  合作碼 {partnerApplied.code} 再折 {pricePrefix}{partnerApplied.discountAmount.toLocaleString()}
+                  合作碼 {partnerApplied.code} 再折 {formatPlanMoney(partnerApplied.discountAmount)}
                 </div>
               )}
             </div>
@@ -982,13 +1132,157 @@ export default function CourseCheckout() {
               </ul>
             )}
 
+            {selectedAddons.length > 0 && (
+              <div className="border-t border-border mt-4 pt-4 space-y-2">
+                <p className="text-sm font-bold">已加購服務</p>
+                {selectedAddons.map((service) => (
+                  <div key={String(service.id)} className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="text-muted-foreground">{service.name}</span>
+                    <span className="font-medium shrink-0">{formatServiceMoney(service.price)}</span>
+                  </div>
+                ))}
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="text-muted-foreground">服務小計</span>
+                  <span className="font-medium shrink-0">{formatServiceMoney(addonTotal)}</span>
+                </div>
+              </div>
+            )}
+
             <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between">
               <span className="font-bold">應付總額</span>
-              <span className="text-2xl font-black">{pricePrefix}{finalPrice.toLocaleString()}</span>
+              <span className="text-2xl font-black">{hasSelectedAddons ? formatServiceMoney(basketTotal) : formatPlanMoney(finalPrice)}</span>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Optional service add-ons are loaded from the public catalogue only
+          after the required checkout details and agreements are complete. */}
+      <AnimatePresence>
+        {showAddonModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
+            onClick={() => setShowAddonModal(false)}
+          >
+            <motion.div
+              initial={{ y: 30, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 30, opacity: 0 }}
+              onClick={(event) => event.stopPropagation()}
+              className="w-full sm:max-w-lg bg-background rounded-t-3xl sm:rounded-3xl border border-border shadow-2xl max-h-[92vh] overflow-y-auto"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="addon-heading"
+            >
+              <div className="sticky top-0 bg-background/95 backdrop-blur border-b border-border px-5 py-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">選填</p>
+                  <h3 id="addon-heading" className="text-lg font-black">是否加購服務？</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddonModal(false)}
+                  className="w-8 h-8 rounded-full hover:bg-muted flex items-center justify-center"
+                  aria-label="返回填寫資料"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  以下只顯示目前方案可加購、且仍在販售中的服務。服務不會預先勾選。
+                </p>
+                {servicesLoadState === "loading" && (
+                  <div className="py-10 flex flex-col items-center gap-3 text-sm text-muted-foreground">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    載入可加購服務中…
+                  </div>
+                )}
+                {servicesLoadState === "error" && (
+                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-600">
+                    <p>{servicesError}</p>
+                    <button type="button" onClick={() => void loadServices()} className="mt-2 font-bold underline">
+                      重試載入
+                    </button>
+                  </div>
+                )}
+                {servicesLoadState === "ready" && eligibleServices.length === 0 && (
+                  <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+                    此方案目前沒有可加購的服務。你可以直接繼續選擇付款方式。
+                  </div>
+                )}
+                {servicesLoadState === "ready" && eligibleServices.map((service) => {
+                  const checked = selectedAddonIds.includes(service.id);
+                  return (
+                    <label
+                      key={String(service.id)}
+                      className={`block rounded-xl border-2 p-4 cursor-pointer transition-colors ${
+                        checked ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="flex gap-3">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleAddon(service.id)}
+                          data-testid={`addon-service-${service.id}`}
+                          className="mt-1 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 shrink-0"
+                        />
+                        <span className="flex-1 min-w-0">
+                          <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                            <span className="font-bold">{service.name}</span>
+                            <span className="font-black text-primary shrink-0">{formatServiceMoney(service.price)}</span>
+                          </span>
+                          {service.description && (
+                            <span className="block mt-1 text-sm text-muted-foreground">{service.description}</span>
+                          )}
+                        </span>
+                      </div>
+                    </label>
+                  );
+                })}
+
+                <div className="rounded-xl border border-border bg-muted/20 px-4 py-3 flex items-center justify-between gap-3">
+                  <span className="text-sm font-bold">目前總額</span>
+                  <span className="text-xl font-black">{hasSelectedAddons ? formatServiceMoney(basketTotal) : formatPlanMoney(finalPrice)}</span>
+                </div>
+                <p className="text-xs text-muted-foreground">最終金額、幣別與服務資格由伺服器於建立付款時確認。</p>
+              </div>
+
+              <div className="border-t border-border p-4 sm:p-5 flex flex-col-reverse sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAddonIds([]);
+                    setShowAddonModal(false);
+                    setShowPaymentModal(true);
+                  }}
+                  data-testid="addon-skip"
+                  className="flex-1 px-4 py-3 rounded-xl border-2 border-border font-bold text-sm hover:border-primary/40 transition-colors"
+                >
+                  跳過加購
+                </button>
+                <button
+                  type="button"
+                  disabled={servicesLoadState === "loading"}
+                  onClick={() => {
+                    setShowAddonModal(false);
+                    setShowPaymentModal(true);
+                  }}
+                  data-testid="addon-continue"
+                  className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-black text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {hasSelectedAddons ? "繼續付款" : "繼續選擇付款方式"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Payment Modal */}
       <AnimatePresence>
@@ -1019,6 +1313,67 @@ export default function CourseCheckout() {
               </div>
 
               <div className="p-5 space-y-3">
+                {hasSelectedAddons ? (
+                  <>
+                    <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
+                      <div className="flex items-center gap-2 font-black">
+                        <CreditCard className="w-5 h-5 text-primary" />
+                        含加購服務：信用卡付款
+                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        加購服務訂單會使用 Stripe Checkout 信用卡付款；不會改用其他付款方式。
+                      </p>
+                    </div>
+                    <div className="space-y-2 rounded-xl border border-border p-4 text-sm">
+                      <div className="flex justify-between gap-3">
+                        <span className="text-muted-foreground">課程方案</span>
+                        <span>{formatServiceMoney(discountedCourseSubtotal)}</span>
+                      </div>
+                      {partnerApplied && (
+                        <div className="flex justify-between gap-3 text-green-700">
+                          <span>合作碼 {partnerApplied.code}</span>
+                          <span>已折抵 {formatPlanMoney(partnerApplied.discountAmount)}</span>
+                        </div>
+                      )}
+                      {selectedAddons.map((service) => (
+                        <div key={String(service.id)} className="flex justify-between gap-3">
+                          <span className="text-muted-foreground">{service.name}</span>
+                          <span>{formatServiceMoney(service.price)}</span>
+                        </div>
+                      ))}
+                      <div className="border-t border-border pt-2 flex justify-between gap-3 font-black">
+                        <span>應付總額</span>
+                        <span>{formatServiceMoney(basketTotal)}</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAddonBasketPay}
+                      disabled={loading}
+                      data-testid="addon-stripe-pay"
+                      className="w-full flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-primary to-accent text-white font-bold hover:shadow-lg hover:shadow-primary/30 transition-all disabled:opacity-50"
+                    >
+                      {loading ? <Loader2 className="w-6 h-6 shrink-0 animate-spin" /> : <CreditCard className="w-6 h-6 shrink-0" />}
+                      <div className="flex-1 text-left">
+                        <p className="text-base">前往 Stripe 信用卡付款</p>
+                        <p className="text-xs text-white/80 font-normal">安全加密刷卡，包含課程與已選服務</p>
+                      </div>
+                      <ArrowRight className="w-5 h-5 shrink-0" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPaymentModal(false);
+                        setShowAddonModal(true);
+                      }}
+                      disabled={loading}
+                      className="w-full text-sm font-bold text-primary hover:underline disabled:opacity-50"
+                    >
+                      返回修改加購服務
+                    </button>
+                  </>
+                ) : (
+                  <>
                 <div className="flex flex-col items-center gap-1.5 pb-1">
                   <div className="inline-flex rounded-lg border border-border p-0.5">
                     <button
@@ -1046,6 +1401,7 @@ export default function CourseCheckout() {
                 <button
                   type="button"
                   onClick={handleStripePay}
+                  data-testid="plain-stripe-pay"
                   className="w-full flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-primary to-accent text-white font-bold hover:shadow-lg hover:shadow-primary/30 transition-all"
                 >
                   <CreditCard className="w-6 h-6 shrink-0" />
@@ -1144,6 +1500,8 @@ export default function CourseCheckout() {
                     </div>
                     <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
                   </button>
+                )}
+                  </>
                 )}
               </div>
             </motion.div>
@@ -1272,6 +1630,7 @@ export default function CourseCheckout() {
                     type="checkbox"
                     checked={agreedToContract}
                     onChange={(e) => setAgreedToContract(e.target.checked)}
+                    data-testid="checkout-contract-agreement"
                     className="mt-0.5 w-4 h-4 rounded border-border text-primary focus:ring-primary/50 cursor-pointer accent-primary"
                   />
                   <span className="text-sm text-muted-foreground">

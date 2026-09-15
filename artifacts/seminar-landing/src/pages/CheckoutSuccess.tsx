@@ -26,6 +26,13 @@ interface TrustedProductIdentity {
   planTitle: string;
 }
 
+interface CommerceCheckoutStatus {
+  orderId: number;
+  status: "pending" | "paid" | "failed" | "refunded";
+  paymentProvider: string;
+  paymentStatus: string;
+}
+
 function purchasePlanCode(info: PurchaseInfo | null): string {
   if (!info) return "";
   if (typeof info.planCode === "string") return info.planCode;
@@ -66,6 +73,7 @@ interface VirtualAccount {
 
 export default function CheckoutSuccess() {
   const [info, setInfo] = useState<PurchaseInfo | null>(null);
+  const [commerceStatus, setCommerceStatus] = useState<CommerceCheckoutStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [virtualAccount, setVirtualAccount] = useState<VirtualAccount | null>(null);
 
@@ -73,6 +81,7 @@ export default function CheckoutSuccess() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const commerceSessionId = params.get("commerce_session_id");
     const sessionId = params.get("session_id");
     const isAirwallex = params.get("airwallex") === "1";
     const isEcpay = params.get("ecpay") === "1";
@@ -91,6 +100,48 @@ export default function CheckoutSuccess() {
           amount: params.get("amt") || "",
         });
       }
+    }
+
+    if (commerceSessionId) {
+      let cancelled = false;
+      let retries = 0;
+      let retryTimer: number | undefined;
+
+      const pollCommerceStatus = async () => {
+        try {
+          // The session ID is only an opaque lookup key. The authenticated
+          // server endpoint verifies it belongs to this user before returning
+          // a payment state, so return query parameters never establish paid.
+          const res = await fetch(`/api/commerce/checkout-status?session_id=${encodeURIComponent(commerceSessionId)}`);
+          const data = await res.json().catch(() => null) as CommerceCheckoutStatus | null;
+          if (!res.ok || !data || !Number.isInteger(data.orderId)
+            || !["pending", "paid", "failed", "refunded"].includes(data.status)) {
+            throw new Error("Commerce checkout status is unavailable");
+          }
+          if (cancelled) return;
+          setCommerceStatus(data);
+          if (data.status === "pending" && retries < 10) {
+            retries += 1;
+            retryTimer = window.setTimeout(pollCommerceStatus, 3000);
+            return;
+          }
+          setLoading(false);
+        } catch {
+          if (cancelled) return;
+          if (retries < 10) {
+            retries += 1;
+            retryTimer = window.setTimeout(pollCommerceStatus, 3000);
+            return;
+          }
+          setLoading(false);
+        }
+      };
+
+      void pollCommerceStatus();
+      return () => {
+        cancelled = true;
+        if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      };
     }
 
     if (isNewebpay && tradeNo) {
@@ -183,6 +234,7 @@ export default function CheckoutSuccess() {
     } else {
       setLoading(false);
     }
+    return undefined;
   }, []);
 
   useEffect(() => {
@@ -223,6 +275,42 @@ export default function CheckoutSuccess() {
     );
   }
 
+  if (commerceStatus?.status === "paid") {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <div className="flex-1 flex items-center justify-center px-4 py-16">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="max-w-xl w-full text-center"
+          >
+            <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-8">
+              <CheckCircle className="w-10 h-10 text-green-600" />
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-black text-foreground mb-4">
+              課程與加購付款成功！
+            </h1>
+            <p className="text-lg text-muted-foreground mb-3">
+              付款已由伺服器確認。課程權限與加購服務會依訂單內容開通。
+            </p>
+            <p className="text-sm text-muted-foreground/80 mb-10">
+              訂單編號：{commerceStatus.orderId}
+            </p>
+            <a
+              href="/student-portal/login"
+              className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+            >
+              進入學員後台
+              <ArrowRight className="w-5 h-5" />
+            </a>
+          </motion.div>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
   if (info?.status !== "paid") {
     return (
       <div className="min-h-screen bg-background flex flex-col">
@@ -245,7 +333,9 @@ export default function CheckoutSuccess() {
                 ? virtualAccount.type === "CVS"
                   ? "請至超商繳費"
                   : "請完成 ATM 轉帳"
-                : "付款確認中"}
+                : commerceStatus?.status === "failed" || commerceStatus?.status === "refunded"
+                  ? "付款未完成"
+                  : "付款確認中"}
             </h1>
 
             {virtualAccount ? (
@@ -302,7 +392,11 @@ export default function CheckoutSuccess() {
             ) : (
               <>
                 <p className="text-lg text-muted-foreground mb-3">
-                  我們正在確認您的付款，這可能需要幾分鐘。確認完成後，開通通知與登入資訊將寄送至您的信箱。
+                  {commerceStatus?.status === "failed"
+                    ? "此次付款未完成，尚未開通課程或加購服務。"
+                    : commerceStatus?.status === "refunded"
+                      ? "此筆付款已退款，尚未開通課程或加購服務。"
+                      : "我們正在確認您的付款，這可能需要幾分鐘。確認完成後，開通通知與登入資訊將寄送至您的信箱。"}
                 </p>
                 <p className="text-sm text-muted-foreground/80 mb-3">
                   We're confirming your payment. Once it's confirmed, your account details will be emailed to you.

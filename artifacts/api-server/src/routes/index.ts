@@ -36,6 +36,7 @@ import geoRouter from "./geo";
 import taxLookupRouter from "./tax-lookup";
 import seminarTimerRouter from "./seminar-timer";
 import consultationMessagesRouter from "./consultation-messages";
+import servicesRouter from "./services";
 
 const router: IRouter = Router();
 
@@ -76,5 +77,6 @@ router.use(geoRouter);
 router.use(taxLookupRouter);
 router.use(seminarTimerRouter);
 router.use(consultationMessagesRouter);
+router.use(servicesRouter);
 
 export default router;
