@@ -347,7 +347,7 @@ export default function Home() {
       />
       <Navbar />
       <main ref={mainRef}>
-        {/* ===== Hero + Sidebar (ai-video template) ===== */}
+        {/* ===== Full-width banner, then content + registration ===== */}
         {/* 裝飾光暈的 overflow-hidden 只能包在這層獨立背景容器，不可放在右側
             sticky 方案欄的祖先元素上，否則 sticky 會失效（無法浮動跟隨）。 */}
         <div className="relative">
@@ -357,15 +357,12 @@ export default function Home() {
           </div>
           <div className="container mx-auto px-3 sm:px-6 lg:px-8 max-w-[1400px] relative">
             <div className="grid lg:grid-cols-[1fr_380px] gap-6 lg:gap-10 lg:items-stretch pt-20 sm:pt-24 lg:pt-28 pb-14">
-              {/* Left column: hero + highlights */}
-              <div className="min-w-0">
-                {/* Hero */}
-                <section className="pb-6 sm:pb-8">
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.6 }}
-                    className="mb-6 rounded-2xl overflow-hidden shadow-xl shadow-primary/10 border border-border"
+                    className="lg:col-span-2 min-w-0 rounded-2xl overflow-hidden shadow-xl shadow-primary/10 border border-border"
+                    data-testid="home-full-width-banner"
                   >
                     <img
                       src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B46%E6%9C%8829%E6%97%A5%20%E4%B8%8B%E5%8D%8809_39_14.png"
@@ -378,6 +375,9 @@ export default function Home() {
                     />
                   </motion.div>
 
+              {/* Below the banner: introduction on the left, registration on the right. */}
+              <div className="min-w-0" data-testid="home-course-introduction">
+                <section className="pb-6 sm:pb-8">
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -520,7 +520,7 @@ export default function Home() {
               </div>
 
               {/* Right column: sticky sidebar — price + buy button always pinned at top right */}
-              <aside className="hidden lg:block lg:h-full">
+              <aside className="hidden lg:block lg:h-full" data-testid="home-registration-sidebar">
                 <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto pb-6">
                   <CourseSidebar selectedCode={selectedCode} onSelect={setSelectedCode} />
                 </div>
