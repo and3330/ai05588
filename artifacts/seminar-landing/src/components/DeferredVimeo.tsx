@@ -6,6 +6,7 @@ interface DeferredVimeoProps {
   title?: string;
   /** Vimeo thumbnail URL. If omitted, the player retains its black background. */
   posterUrl?: string;
+  aspectRatio?: "portrait" | "landscape";
 }
 
 /**
@@ -13,11 +14,11 @@ interface DeferredVimeoProps {
  * mounted after the user taps play, so first paint (especially on mobile) does
  * not have to download and run the full Vimeo player.
  */
-export function DeferredVimeo({ videoId, title = "影片介紹", posterUrl }: DeferredVimeoProps) {
+export function DeferredVimeo({ videoId, title = "影片介紹", posterUrl, aspectRatio = "portrait" }: DeferredVimeoProps) {
   const [active, setActive] = useState(false);
 
   return (
-    <div style={{ padding: "177.78% 0 0 0", position: "relative" }}>
+    <div style={{ aspectRatio: aspectRatio === "landscape" ? "16 / 9" : "9 / 16", position: "relative" }}>
       {active ? (
         <iframe
           src={`https://player.vimeo.com/video/${videoId}?badge=0&autopause=0&playsinline=1&dnt=1&autoplay=1`}
@@ -40,7 +41,7 @@ export function DeferredVimeo({ videoId, title = "影片介紹", posterUrl }: De
               alt={title}
               loading="lazy"
               decoding="async"
-              className="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+              className={`absolute inset-0 w-full h-full ${aspectRatio === "landscape" ? "object-contain" : "object-cover"} opacity-90 group-hover:opacity-100 transition-opacity`}
             />
           )}
           <span className="relative z-10 flex items-center justify-center w-16 h-16 rounded-full bg-white/95 shadow-2xl shadow-black/40 group-hover:scale-110 transition-transform">
