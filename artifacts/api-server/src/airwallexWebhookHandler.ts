@@ -120,6 +120,8 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
   const customerName = metadata.customerName || (isGlobal ? "Student" : "學員");
   const customerPhone = metadata.customerPhone || "";
   const purchaseBonusCredits = isGlobal && purchaseTier === "starter" ? 100 : 500;
+  const { planHasScopedAccessLevels } = await import("./lib/courseAccess");
+  const isScopedPlan = await planHasScopedAccessLevels(metadata.plan || null);
 
   if (!customerEmail) {
     console.error("Airwallex landing purchase missing email, intent:", intent.id);
@@ -150,7 +152,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
         .set({
           credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`,
           isActive: true,
-          ...(isGlobal ? { courseTier: purchaseTier } : { courseTier: "full" as const }),
+          ...(!isScopedPlan && (isGlobal ? { courseTier: purchaseTier } : { courseTier: "full" as const })),
         })
         .where(eq(usersTable.id, userId));
       await db.insert(creditTransactionsTable).values({
@@ -166,7 +168,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       addContactToAudience({ email: customerEmail, firstName: customerName }).catch((err) =>
         console.error("Resend contact sync error (airwallex pre-order):", err),
       );
-    } else if (isGlobal) {
+    } else if (!isScopedPlan && isGlobal) {
       const currentTier = (existing[0].courseTier as "none" | "starter" | "full" | null) || "none";
       const newTier = purchaseTier === "full" ? "full" : currentTier === "full" ? "full" : "starter";
       if (newTier !== currentTier) {
@@ -251,7 +253,7 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
         referralCode: newReferralCode,
         referredBy: referrerId,
         isActive: true,
-        ...(isGlobal ? { courseTier: purchaseTier } : { courseTier: "full" as const }),
+        ...(!isScopedPlan ? (isGlobal ? { courseTier: purchaseTier } : { courseTier: "full" as const }) : {}),
       })
       .returning();
 

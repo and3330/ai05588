@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "NODE_ENV=development tsx ./src/index.ts",
     "build": "tsx ./build.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:course-access": "node --import tsx --test src/lib/courseAccessPolicy.test.ts src/lib/courseAccess.integration.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.82.0",

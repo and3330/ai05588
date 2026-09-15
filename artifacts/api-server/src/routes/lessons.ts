@@ -10,7 +10,8 @@ import {
   coursesTable,
 } from "@workspace/db/schema";
 import { eq, asc, and } from "drizzle-orm";
-import { getUserEnrolledCourseSlugs } from "../lib/courseAccess";
+import { getUserEnrolledCourseSlugs, getUserCourseAccess, isLessonAllowedByCourseAccess, type UserCourseAccess } from "../lib/courseAccess";
+import { isScopedLessonUnlocked } from "../lib/courseAccessPolicy";
 
 async function getUserCourseTier(userId: number): Promise<"none" | "starter" | "full"> {
   const [u] = await db.select({ courseTier: usersTable.courseTier, role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
@@ -66,6 +67,25 @@ function isLessonUnlocked(
   if (prevLesson.requireAssignment && !submittedSet.has(prevLesson.id)) return false;
 
   return true;
+}
+
+// Scoped selections may intentionally omit an earlier numbered unit. Their
+// sequence advances through the selected units, while legacy courses retain
+// their historical strict n-1 prerequisite behavior.
+export function isUnlockedForCourseAccess(
+  lesson: { id: number; lessonNumber: number },
+  siblings: { id: number; lessonNumber: number; requireAssignment?: boolean; tierRequired?: "starter" | "full" }[],
+  completedSet: Set<number>,
+  submittedSet: Set<number>,
+  access: UserCourseAccess,
+): boolean {
+  // Snapshot-bearing legacy learners use their effective union (legacy tier
+  // plus snapshot) for sequencing. Pure legacy remains strict n-1 unchanged.
+  if (!access.lessonIds?.size) return isLessonUnlocked(lesson, siblings, completedSet, submittedSet);
+  const effectiveAllowed = new Set(siblings
+    .filter((candidate) => isLessonAllowedByCourseAccess(access, candidate.id, candidate.tierRequired ?? "full"))
+    .map((candidate) => candidate.id));
+  return isScopedLessonUnlocked(lesson, siblings, effectiveAllowed, completedSet, submittedSet);
 }
 
 router.get("/lessons", async (req, res) => {
@@ -127,37 +147,48 @@ router.get("/lessons", async (req, res) => {
     ]);
     const now = new Date();
 
-    // If filtering by course and user isn't enrolled, only show public-preview
-    // lessons (free試看). Other lessons stay hidden behind the enrollment gate.
-    const enrolledForCourse = !courseSlugForAccess || enrolledSlugs.has(courseSlugForAccess);
-    const visibleLessons = enrolledForCourse ? lessons : lessons.filter((l) => l.isPublic);
+    const courseIds = [...new Set(lessons.map((l) => l.courseId).filter((id): id is number => id != null))];
+    const accessByCourse = new Map<number, UserCourseAccess>();
+    await Promise.all(courseIds.map(async (courseId) => {
+      accessByCourse.set(courseId, await getUserCourseAccess(req.session.userId!, courseId));
+    }));
+    // Keep legacy enrollment filtering behavior, but never let an unfiltered
+    // sequential endpoint expose non-public lessons from another course.
+    const visibleLessons = lessons.filter((l) => l.isPublic || !l.courseId || accessByCourse.get(l.courseId)?.enrolled);
 
     const enriched = visibleLessons.map((lesson) => {
       const completed = completedSet.has(lesson.id);
       const submitted = submittedSet.has(lesson.id);
-      const tierLocked = !lesson.isPublic && !lessonAccessibleForTier(
-        lesson.tierRequired as "starter" | "full",
-        userTier,
-      );
-
-      const stripContent = <T extends { vimeoUrl: string | null; googleSlidesUrl: string | null; gammaUrl: string | null }>(l: T) =>
-        tierLocked ? { ...l, vimeoUrl: null, googleSlidesUrl: null, gammaUrl: null } : l;
+      const courseAccess = lesson.courseId ? accessByCourse.get(lesson.courseId) : undefined;
+      const accessForLesson = courseAccess ?? { enrolled: false, mode: null, lessonIds: new Set<number>(), legacyTier: userTier, accessLevel: null };
+      const scopedLocked = !isLessonAllowedByCourseAccess(accessForLesson, lesson.id, lesson.tierRequired as "starter" | "full");
+      // A scoped snapshot is its own authority. In particular, a new scoped
+      // buyer starts with legacy courseTier=none and must still see included
+      // units; conversely global full must not reveal excluded units.
+      const tierLocked = !lesson.isPublic && scopedLocked;
 
       const released = !lesson.releaseDate || lesson.releaseDate <= now;
       if (!released && !lesson.isPublic) {
-        return { ...stripContent(lesson), completed, submitted, unlocked: false, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
+        const accessibleLessons = courseAccess
+          ? lessons.filter((candidate) => candidate.courseId === lesson.courseId && (candidate.isPublic || isLessonAllowedByCourseAccess(courseAccess, candidate.id, candidate.tierRequired as "starter" | "full"))).length
+          : null;
+        return { ...lesson, vimeoUrl: null, googleSlidesUrl: null, gammaUrl: null, completed, submitted, unlocked: false, tierLocked, accessLevel: courseAccess?.accessLevel ?? null, accessibleLessons, releaseDate: lesson.releaseDate?.toISOString() || null };
       }
 
       // Unlock must be computed within the same course series, otherwise a
       // lesson's "previous lesson" could resolve to a different course that
       // happens to share a lessonNumber.
-      const courseSiblings = lessons.filter((l) => l.courseId === lesson.courseId);
       // Public-preview lessons are always unlocked regardless of enrollment,
       // release date, or prior-lesson completion.
       const userUnlocked = lesson.isPublic
         ? true
-        : !tierLocked && isLessonUnlocked(lesson, courseSiblings, completedSet, submittedSet);
-      return { ...stripContent(lesson), completed, submitted, unlocked: userUnlocked, tierLocked, releaseDate: lesson.releaseDate?.toISOString() || null };
+        : !tierLocked && isUnlockedForCourseAccess(lesson, lessons.filter((l) => l.courseId === lesson.courseId), completedSet, submittedSet, accessForLesson);
+      const contentLocked = tierLocked || (!released && !lesson.isPublic) || !userUnlocked;
+      const accessibleLessons = courseAccess
+        ? lessons.filter((candidate) => candidate.courseId === lesson.courseId && (candidate.isPublic || isLessonAllowedByCourseAccess(courseAccess, candidate.id, candidate.tierRequired as "starter" | "full"))).length
+        : null;
+      const safeLesson = contentLocked ? { ...lesson, vimeoUrl: null, googleSlidesUrl: null, gammaUrl: null } : lesson;
+      return { ...safeLesson, completed, submitted, unlocked: userUnlocked, tierLocked, accessLevel: courseAccess?.accessLevel ?? null, accessibleLessons, releaseDate: lesson.releaseDate?.toISOString() || null };
     });
 
     res.json(enriched);
@@ -202,6 +233,8 @@ router.get("/lessons/:slug", async (req, res) => {
             slug: lessonsTable.slug,
             lessonNumber: lessonsTable.lessonNumber,
             requireAssignment: lessonsTable.requireAssignment,
+            isPublic: lessonsTable.isPublic,
+            tierRequired: lessonsTable.tierRequired,
             releaseDate: lessonsTable.releaseDate,
           })
           .from(lessonsTable)
@@ -221,24 +254,27 @@ router.get("/lessons/:slug", async (req, res) => {
 
     // Course enrollment gate. Public-preview lessons bypass this so any
     // logged-in user can watch the free試看 lesson.
+    const courseAccess = target.courseId
+      ? await getUserCourseAccess(req.session.userId, target.courseId)
+      : { enrolled: true, mode: "legacy" as const, lessonIds: null, legacyTier: "full" as const, accessLevel: null };
     if (target.courseId && !target.isPublic) {
-      const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
-      if (course && !enrolledSlugs.has(course.slug)) {
+      if (!courseAccess.enrolled) {
         res.status(403).json({
           message: "您尚未購買此課程",
           code: "NOT_ENROLLED",
-          courseSlug: course.slug,
+          courseSlug: course?.slug ?? null,
         });
         return;
       }
     }
 
     const userTier = await getUserCourseTier(req.session.userId);
-    if (!target.isPublic && !lessonAccessibleForTier(target.tierRequired as "starter" | "full", userTier)) {
+    const scopedLocked = !isLessonAllowedByCourseAccess(courseAccess, target.id, target.tierRequired as "starter" | "full");
+    if (!target.isPublic && scopedLocked) {
       res.status(403).json({
-        message: "此課程需升級至完整版才能觀看 / Upgrade to Full to access this lesson",
-        code: "TIER_LOCKED",
-        requiresUpgrade: true,
+        message: scopedLocked ? "此單元不在您購買的課程權限內" : "此課程需升級至完整版才能觀看 / Upgrade to Full to access this lesson",
+        code: scopedLocked ? "ACCESS_LEVEL_LOCKED" : "TIER_LOCKED",
+        requiresUpgrade: !scopedLocked,
       });
       return;
     }
@@ -254,7 +290,7 @@ router.get("/lessons/:slug", async (req, res) => {
 
     const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
     // Public-preview lessons skip the prior-lesson completion gate.
-    const userUnlocked = target.isPublic || isLessonUnlocked(target, siblings, completedSet, submittedSet);
+    const userUnlocked = target.isPublic || isUnlockedForCourseAccess(target, siblings, completedSet, submittedSet, courseAccess);
 
     if (!userUnlocked) {
       const prevLesson = siblings.find((l) => l.lessonNumber === target.lessonNumber - 1);
@@ -315,6 +351,8 @@ router.get("/lessons/:slug", async (req, res) => {
       vimeoUrl: fullLesson.vimeoUrl,
       googleSlidesUrl: fullLesson.googleSlidesUrl,
       gammaUrl: fullLesson.gammaUrl,
+      accessLevel: courseAccess.accessLevel,
+      accessibleLessons: siblings.filter((lesson) => lesson.isPublic || isLessonAllowedByCourseAccess(courseAccess, lesson.id, lesson.tierRequired as "starter" | "full")).length,
       contents,
       slides,
     });
@@ -345,6 +383,7 @@ router.post("/lessons/:id/complete", async (req, res) => {
         requireAssignment: lessonsTable.requireAssignment,
         releaseDate: lessonsTable.releaseDate,
         tierRequired: lessonsTable.tierRequired,
+        isPublic: lessonsTable.isPublic,
       })
       .from(lessonsTable)
       .where(eq(lessonsTable.id, lessonId))
@@ -367,37 +406,40 @@ router.post("/lessons/:id/complete", async (req, res) => {
           .orderBy(asc(lessonsTable.lessonNumber))
       : [target];
 
-    if (target.courseId) {
+    const courseAccess = target.courseId
+      ? await getUserCourseAccess(req.session.userId, target.courseId)
+      : { enrolled: true, mode: "legacy" as const, lessonIds: null, legacyTier: "full" as const, accessLevel: null };
+    if (target.courseId && !target.isPublic) {
       const [course] = await db
         .select({ slug: coursesTable.slug })
         .from(coursesTable)
         .where(eq(coursesTable.id, target.courseId))
         .limit(1);
-      const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
-      if (course && !enrolledSlugs.has(course.slug)) {
+      if (course && !courseAccess.enrolled) {
         res.status(403).json({ message: "您尚未購買此課程", code: "NOT_ENROLLED" });
         return;
       }
     }
 
     const userTier = await getUserCourseTier(req.session.userId);
-    if (!lessonAccessibleForTier(target.tierRequired as "starter" | "full", userTier)) {
+    const scopedLocked = !isLessonAllowedByCourseAccess(courseAccess, target.id, target.tierRequired as "starter" | "full");
+    if (!target.isPublic && scopedLocked) {
       res.status(403).json({
         message: "This lesson is only available on the Full plan.",
-        code: "TIER_LOCKED",
-        requiresUpgrade: true,
+        code: scopedLocked ? "ACCESS_LEVEL_LOCKED" : "TIER_LOCKED",
+        requiresUpgrade: !scopedLocked,
       });
       return;
     }
 
     const now = new Date();
-    if (target.releaseDate && target.releaseDate > now) {
+    if (!target.isPublic && target.releaseDate && target.releaseDate > now) {
       res.status(403).json({ message: "此課程尚未開放" });
       return;
     }
 
     const { completedSet, submittedSet } = await getUserProgress(req.session.userId);
-    const userUnlocked = isLessonUnlocked(target, siblings, completedSet, submittedSet);
+    const userUnlocked = target.isPublic || isUnlockedForCourseAccess(target, siblings, completedSet, submittedSet, courseAccess);
 
     if (!userUnlocked) {
       res.status(403).json({ message: "此課程尚未解鎖，無法標記完成" });

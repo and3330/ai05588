@@ -27,6 +27,12 @@ function useCourses() {
         enrolled: boolean;
         totalLessons: number;
         completedLessons: number;
+        accessLevel?: {
+          id: number | null;
+          code: string;
+          title: string;
+        } | null;
+        accessibleLessons?: number | null;
       }[]>;
     }
   });
@@ -93,7 +99,15 @@ export default function Settings() {
   }
 
   const activeCourses = courses.filter(c => c.enrolled);
-  const completedCoursesCount = activeCourses.filter(c => c.totalLessons > 0 && c.completedLessons >= c.totalLessons).length;
+  const completedCoursesCount = activeCourses.filter((course) => {
+    const availableLessons = typeof course.accessibleLessons === "number"
+      ? course.accessibleLessons
+      : course.totalLessons;
+    const completedLessons = course.accessLevel
+      ? Math.min(course.completedLessons, availableLessons)
+      : course.completedLessons;
+    return availableLessons > 0 && completedLessons >= availableLessons;
+  }).length;
 
   const menuGroups: MenuGroup[] = [
     {

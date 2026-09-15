@@ -6,9 +6,10 @@ import {
   lessonsTable,
   lessonProgressTable,
   usersTable,
+  courseAccessLevelsTable,
 } from "@workspace/db/schema";
 import { eq, asc, sql, and, inArray } from "drizzle-orm";
-import { getUserEnrolledCourseSlugs, grantCoursesToUser } from "../lib/courseAccess";
+import { getUserEnrolledCourseSlugs, getUserCourseAccess, isLessonAllowedByCourseAccess, grantCoursesToUser } from "../lib/courseAccess";
 
 const router: IRouter = Router();
 
@@ -42,6 +43,25 @@ function requireAdmin(req: any, res: any, next: any) {
     .catch(() => res.status(500).json({ message: "伺服器錯誤" }));
 }
 
+function requireAccessLevelAdmin(req: any, res: any, next: any) {
+  if (!req.session?.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  db.select({ role: usersTable.role })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.session.userId))
+    .limit(1)
+    .then(([u]) => {
+      if (!u || (u.role !== "admin" && u.role !== "sub_admin")) {
+        res.status(403).json({ message: "權限不足" });
+        return;
+      }
+      next();
+    })
+    .catch(() => res.status(500).json({ message: "伺服器錯誤" }));
+}
+
 // Public-authed: list active courses with enrolled flag + progress for the user.
 router.get("/courses", async (req, res) => {
   if (!req.session.userId) {
@@ -59,13 +79,13 @@ router.get("/courses", async (req, res) => {
 
     // Lessons + progress aggregated per course
     const allLessons = await db
-      .select({ id: lessonsTable.id, courseId: lessonsTable.courseId })
+      .select({ id: lessonsTable.id, courseId: lessonsTable.courseId, isPublic: lessonsTable.isPublic, tierRequired: lessonsTable.tierRequired })
       .from(lessonsTable);
-    const lessonsByCourse = new Map<number, number[]>();
+    const lessonsByCourse = new Map<number, { id: number; isPublic: boolean; tierRequired: "starter" | "full" }[]>();
     for (const l of allLessons) {
       if (l.courseId == null) continue;
       const arr = lessonsByCourse.get(l.courseId) ?? [];
-      arr.push(l.id);
+      arr.push({ id: l.id, isPublic: l.isPublic, tierRequired: l.tierRequired as "starter" | "full" });
       lessonsByCourse.set(l.courseId, arr);
     }
 
@@ -74,11 +94,16 @@ router.get("/courses", async (req, res) => {
       .from(lessonProgressTable)
       .where(eq(lessonProgressTable.userId, req.session.userId));
     const completedSet = new Set(progressRows.map((r) => r.lessonId));
+    const accessByCourse = new Map<number, Awaited<ReturnType<typeof getUserCourseAccess>>>();
+    await Promise.all(courses.map(async (course) => {
+      accessByCourse.set(course.id, await getUserCourseAccess(req.session.userId!, course.id));
+    }));
 
     const payload = courses.map((c) => {
-      const lessonIds = lessonsByCourse.get(c.id) ?? [];
-      const totalLessons = lessonIds.length;
-      const completedLessons = lessonIds.filter((id) => completedSet.has(id)).length;
+      const lessonRows = lessonsByCourse.get(c.id) ?? [];
+      const access = accessByCourse.get(c.id);
+      const totalLessons = lessonRows.length;
+      const completedLessons = lessonRows.filter((lesson) => completedSet.has(lesson.id)).length;
       return {
         id: c.id,
         slug: c.slug,
@@ -92,6 +117,8 @@ router.get("/courses", async (req, res) => {
         sortOrder: c.sortOrder,
         upsellPriceUsd: c.upsellPriceUsd,
         enrolled: enrolledSlugs.has(c.slug),
+        accessLevel: access?.accessLevel ?? null,
+        accessibleLessons: access ? lessonRows.filter((lesson) => lesson.isPublic || isLessonAllowedByCourseAccess(access, lesson.id, lesson.tierRequired)).length : 0,
         totalLessons,
         completedLessons,
       };
@@ -102,6 +129,78 @@ router.get("/courses", async (req, res) => {
     console.error("List courses error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
+});
+
+function validLessonIds(value: unknown): value is number[] {
+  return Array.isArray(value) && value.length > 0 && value.every((id) => Number.isInteger(id) && id > 0)
+    && new Set(value).size === value.length;
+}
+
+async function validateCourseLessonIds(courseId: number, lessonIds: number[]): Promise<boolean> {
+  const rows = await db.select({ id: lessonsTable.id }).from(lessonsTable)
+    .where(and(eq(lessonsTable.courseId, courseId), inArray(lessonsTable.id, lessonIds)));
+  return rows.length === lessonIds.length;
+}
+
+// ---------- Admin: opt-in scoped access levels ----------
+router.get("/admin/courses/:courseId/access-levels", requireAccessLevelAdmin, async (req, res) => {
+  const courseId = Number(req.params.courseId);
+  if (!Number.isInteger(courseId)) { res.status(400).json({ message: "無效課程 ID" }); return; }
+  const rows = await db.select().from(courseAccessLevelsTable)
+    .where(eq(courseAccessLevelsTable.courseId, courseId)).orderBy(asc(courseAccessLevelsTable.id));
+  res.json(rows);
+});
+
+router.post("/admin/courses/:courseId/access-levels", requireAccessLevelAdmin, async (req, res) => {
+  const courseId = Number(req.params.courseId);
+  const b = req.body as { code?: string; title?: string; description?: string | null; lessonIds?: unknown; isActive?: boolean };
+  if (!Number.isInteger(courseId) || !b.code || !/^[a-z0-9-]+$/.test(b.code) || !b.title?.trim() || !validLessonIds(b.lessonIds)) {
+    res.status(400).json({ message: "請提供有效代碼、標題與本課程至少一個不重複的 lessonIds" }); return;
+  }
+  if (!await validateCourseLessonIds(courseId, b.lessonIds)) {
+    res.status(400).json({ message: "lessonIds 必須全部屬於此課程" }); return;
+  }
+  try {
+    const [row] = await db.insert(courseAccessLevelsTable).values({
+      courseId, code: b.code, title: b.title.trim(), description: b.description ?? null,
+      lessonIds: b.lessonIds, isActive: b.isActive !== false,
+    }).returning();
+    res.status(201).json(row);
+  } catch (err: any) {
+    if (err?.cause?.code === "23505" || err?.code === "23505") { res.status(409).json({ message: "此課程已使用相同權限代碼" }); return; }
+    console.error("Create course access level error:", err); res.status(500).json({ message: "建立失敗" });
+  }
+});
+
+router.put("/admin/courses/:courseId/access-levels/:levelId", requireAccessLevelAdmin, async (req, res) => {
+  const courseId = Number(req.params.courseId), levelId = Number(req.params.levelId);
+  const b = req.body as { code?: string; title?: string; description?: string | null; lessonIds?: unknown; isActive?: boolean };
+  if (!Number.isInteger(courseId) || !Number.isInteger(levelId)) { res.status(400).json({ message: "無效 ID" }); return; }
+  if (b.code !== undefined && (!/^[a-z0-9-]+$/.test(b.code))) { res.status(400).json({ message: "權限代碼格式無效" }); return; }
+  if (b.title !== undefined && !b.title.trim()) { res.status(400).json({ message: "標題不可為空" }); return; }
+  if (b.lessonIds !== undefined && (!validLessonIds(b.lessonIds) || !await validateCourseLessonIds(courseId, b.lessonIds))) {
+    res.status(400).json({ message: "lessonIds 必須全部屬於此課程且不可為空或重複" }); return;
+  }
+  const patch: Record<string, unknown> = { updatedAt: new Date() };
+  if (b.code !== undefined) patch.code = b.code;
+  if (b.title !== undefined) patch.title = b.title.trim();
+  if (b.description !== undefined) patch.description = b.description;
+  if (b.lessonIds !== undefined) patch.lessonIds = b.lessonIds;
+  if (typeof b.isActive === "boolean") patch.isActive = b.isActive;
+  const [row] = await db.update(courseAccessLevelsTable).set(patch).where(and(
+    eq(courseAccessLevelsTable.id, levelId), eq(courseAccessLevelsTable.courseId, courseId),
+  )).returning();
+  if (!row) { res.status(404).json({ message: "找不到權限等級" }); return; }
+  res.json(row);
+});
+
+router.post("/admin/courses/:courseId/access-levels/:levelId/archive", requireAccessLevelAdmin, async (req, res) => {
+  const courseId = Number(req.params.courseId), levelId = Number(req.params.levelId);
+  if (!Number.isInteger(courseId) || !Number.isInteger(levelId)) { res.status(400).json({ message: "無效 ID" }); return; }
+  const [row] = await db.update(courseAccessLevelsTable).set({ isActive: false, archivedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(courseAccessLevelsTable.id, levelId), eq(courseAccessLevelsTable.courseId, courseId))).returning();
+  if (!row) { res.status(404).json({ message: "找不到權限等級" }); return; }
+  res.json(row);
 });
 
 router.get("/courses/:slug", async (req, res) => {
@@ -121,6 +220,9 @@ router.get("/courses/:slug", async (req, res) => {
     }
     const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
     const enrolled = enrolledSlugs.has(course.slug);
+    const access = await getUserCourseAccess(req.session.userId, course.id);
+    const lessonRows = await db.select({ id: lessonsTable.id, isPublic: lessonsTable.isPublic, tierRequired: lessonsTable.tierRequired })
+      .from(lessonsTable).where(eq(lessonsTable.courseId, course.id));
     res.json({
       id: course.id,
       slug: course.slug,
@@ -133,6 +235,8 @@ router.get("/courses/:slug", async (req, res) => {
       comingSoonMessage: course.comingSoonMessage,
       upsellPriceUsd: course.upsellPriceUsd,
       enrolled,
+      accessLevel: access.accessLevel,
+      accessibleLessons: lessonRows.filter((lesson) => lesson.isPublic || isLessonAllowedByCourseAccess(access, lesson.id, lesson.tierRequired as "starter" | "full")).length,
     });
   } catch (err) {
     console.error("Get course error:", err);

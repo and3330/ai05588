@@ -8,6 +8,8 @@ import {
   purchasesTable,
   creditTransactionsTable,
   purchaseAgreementsTable,
+  productPlansTable,
+  productsTable,
 } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { lookupReferralByEmail } from "./referral";
@@ -197,6 +199,7 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       preOrderId,
       phone,
       partnerCode,
+      productSlug,
     } = req.body as {
       email?: string;
       name?: string;
@@ -208,6 +211,7 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       preOrderId?: number;
       phone?: string;
       partnerCode?: string;
+      productSlug?: string;
     };
 
     if (!email || !name) {
@@ -226,6 +230,14 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       res.status(400).json({ message: "密碼至少需要 6 個字元" });
       return;
     }
+    let trustedProduct: { productSlug: string; productTitle: string; planCode: string; planTitle: string } | null = null;
+    try {
+      const { resolveActiveCheckoutPlan } = await import("../lib/courseAccess");
+      trustedProduct = await resolveActiveCheckoutPlan(productSlug, plan);
+    } catch (err) {
+      res.status(400).json({ message: err instanceof Error ? err.message : "產品方案驗證失敗" });
+      return;
+    }
 
     const installmentNum = Number(installment);
     if (!VALID_INSTALLMENTS.includes(installmentNum as Installment)) {
@@ -233,7 +245,7 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       return;
     }
 
-    const isCfPlan = !!plan && plan.startsWith("ai-video-");
+    const isCfPlan = !!plan && !["seminar", "ai-video", "global-starter", "global-full", "direct"].includes(plan);
     let cfRow: { code: string; title: string; price: number } | null = null;
     if (isCfPlan) {
       const { productPlansTable } = await import("@workspace/db/schema");
@@ -253,7 +265,9 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       }
     }
     const planKey: "seminar" | "ai-video" = plan === "ai-video" || isCfPlan ? "ai-video" : "seminar";
-    const productName = isCfPlan
+    const productName = trustedProduct
+      ? `${trustedProduct.productTitle} · ${trustedProduct.planTitle}`
+      : isCfPlan
       ? `AI 影音實戰 · ${cfRow!.title}`
       : planKey === "ai-video"
         ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
@@ -300,7 +314,7 @@ router.post("/ecpay/installment-checkout", async (req, res) => {
       TradeDesc: productName.slice(0, 200),
       ItemName: productName.slice(0, 200),
       ReturnURL: `${baseUrl}/api/ecpay/installment-notify`,
-      ClientBackURL: `${baseUrl}/checkout/success?ecpay=1&plan=${planKey}&trade_no=${merchantTradeNo}`,
+      ClientBackURL: `${baseUrl}/checkout/success?ecpay=1&plan=${trustedProduct ? encodeURIComponent(trustedProduct.planCode) : planKey}${trustedProduct ? `&product=${encodeURIComponent(trustedProduct.productSlug)}` : ""}&trade_no=${merchantTradeNo}`,
       OrderResultURL: `${baseUrl}/api/ecpay/installment-return`,
       ChoosePayment: "Credit",
       CreditInstallment: String(installmentNum),
@@ -400,6 +414,10 @@ router.get("/ecpay/purchase-info", async (req, res) => {
       res.json({ status: "pending", sessionId: tradeNo });
       return;
     }
+    const [product] = row.planCode ? await db.select({
+      slug: productsTable.slug, title: productsTable.title, planCode: productPlansTable.code, planTitle: productPlansTable.title,
+    }).from(productPlansTable).innerJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
+      .where(eq(productPlansTable.code, row.planCode)).limit(1) : [];
 
     res.json({
       status: row.status === "completed" ? "paid" : row.status,
@@ -409,7 +427,11 @@ router.get("/ecpay/purchase-info", async (req, res) => {
       currency: row.currency || "TWD",
       sessionId: tradeNo,
       plan: row.planCode || "",
+      planCode: product?.planCode || row.planCode || "",
+      planTitle: product?.planTitle || null,
       productName: row.productName || "",
+      productSlug: product?.slug || null,
+      productTitle: product?.title || null,
     });
   } catch (err) {
     console.error("ECPay purchase-info error:", err);
@@ -689,6 +711,8 @@ async function handleEcpayInstallmentSuccess(
     });
   }
 
+  const { planHasScopedAccessLevels } = await import("../lib/courseAccess");
+  const isScopedPlan = await planHasScopedAccessLevels(cfPlanCode);
   // ----- Grant course access (TW purchases always get "full" tier) -----
   try {
     const [currentUser] = await db
@@ -696,7 +720,7 @@ async function handleEcpayInstallmentSuccess(
       .from(usersTable)
       .where(eq(usersTable.id, userId))
       .limit(1);
-    if (currentUser && currentUser.courseTier !== "full") {
+    if (!isScopedPlan && currentUser && currentUser.courseTier !== "full") {
       await db
         .update(usersTable)
         .set({ courseTier: "full" })

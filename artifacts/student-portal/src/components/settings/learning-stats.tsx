@@ -10,6 +10,12 @@ interface CourseData {
   enrolled: boolean;
   totalLessons: number;
   completedLessons: number;
+  accessLevel?: {
+    id: number | null;
+    code: string;
+    title: string;
+  } | null;
+  accessibleLessons?: number | null;
 }
 
 interface LearningStatsProps {
@@ -21,8 +27,8 @@ export function LearningStats({ courses }: LearningStatsProps) {
 
   // Calculate stats
   const activeCourses = courses.filter(c => c.enrolled);
-  const totalUnits = activeCourses.reduce((sum, c) => sum + c.totalLessons, 0);
-  const completedUnits = activeCourses.reduce((sum, c) => sum + c.completedLessons, 0);
+  const totalUnits = activeCourses.reduce((sum, c) => sum + getAvailableLessons(c), 0);
+  const completedUnits = activeCourses.reduce((sum, c) => sum + getCompletedAvailableLessons(c), 0);
   
   const overallPercentage = totalUnits > 0 ? Math.round((completedUnits / totalUnits) * 100) : 0;
 
@@ -76,8 +82,10 @@ export function LearningStats({ courses }: LearningStatsProps) {
         <div className="bg-card rounded-[1.5rem] p-2 shadow-sm border border-border/60 overflow-hidden animate-in slide-in-from-top-2 fade-in duration-200">
           <div className="space-y-1">
             {activeCourses.map((course, idx) => {
-              const progress = course.totalLessons > 0 
-                ? Math.round((course.completedLessons / course.totalLessons) * 100) 
+              const availableLessons = getAvailableLessons(course);
+              const completedLessons = getCompletedAvailableLessons(course);
+              const progress = availableLessons > 0
+                ? Math.round((completedLessons / availableLessons) * 100)
                 : 0;
               const isCompleted = progress === 100;
               const inProgress = progress > 0 && progress < 100;
@@ -105,7 +113,7 @@ export function LearningStats({ courses }: LearningStatsProps) {
                         )}
                         <span className="text-muted-foreground/40">•</span>
                         <span className="text-muted-foreground">
-                          {course.completedLessons} / {course.totalLessons} 單元
+                          {completedLessons} / {availableLessons} 單元
                         </span>
                       </div>
                     </div>
@@ -134,4 +142,17 @@ export function LearningStats({ courses }: LearningStatsProps) {
       )}
     </div>
   );
+}
+
+function getAvailableLessons(course: CourseData) {
+  return typeof course.accessibleLessons === "number"
+    ? course.accessibleLessons
+    : course.totalLessons;
+}
+
+function getCompletedAvailableLessons(course: CourseData) {
+  const availableLessons = getAvailableLessons(course);
+  return course.accessLevel
+    ? Math.min(course.completedLessons, availableLessons)
+    : course.completedLessons;
 }

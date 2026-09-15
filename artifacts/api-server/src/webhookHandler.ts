@@ -106,6 +106,9 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   const customerName = session.metadata?.customerName || (isGlobal ? "Student" : "學員");
   const customerPhone = session.metadata?.customerPhone || "";
   const purchaseBonusCredits = isGlobal && purchaseTier === "starter" ? 100 : 500;
+  // Scoped plans are opt-in and must never mutate the legacy global tier.
+  const { planHasScopedAccessLevels } = await import("./lib/courseAccess");
+  const isScopedPlan = await planHasScopedAccessLevels(session.metadata?.plan || null);
 
   if (!customerEmail) {
     console.error("Landing purchase missing email, session:", session.id);
@@ -134,7 +137,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         .set({
           credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`,
           isActive: true,
-          ...(isGlobal ? { courseTier: purchaseTier } : { courseTier: "full" as const }),
+          ...(!isScopedPlan && (isGlobal ? { courseTier: purchaseTier } : { courseTier: "full" as const })),
         })
         .where(eq(usersTable.id, userId));
       await db.insert(creditTransactionsTable).values({
@@ -153,7 +156,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       );
     } else {
       // Existing user purchasing — set/upgrade tier
-      if (isGlobal) {
+      if (!isScopedPlan && isGlobal) {
         const currentTier = existing[0].courseTier as "none" | "starter" | "full";
         const newTier =
           purchaseTier === "full" ? "full" : currentTier === "full" ? "full" : "starter";
@@ -161,7 +164,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
           await db.update(usersTable).set({ courseTier: newTier }).where(eq(usersTable.id, userId));
           console.log(`Existing user tier updated: ${userId} ${currentTier} → ${newTier}`);
         }
-      } else if (existing[0].courseTier !== "full") {
+      } else if (!isScopedPlan && existing[0].courseTier !== "full") {
         await db.update(usersTable).set({ courseTier: "full" }).where(eq(usersTable.id, userId));
       }
 
@@ -252,7 +255,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
         referralCode: newReferralCode,
         referredBy: referrerId,
         isActive: true,
-        courseTier: isGlobal ? purchaseTier : "full",
+        ...(!isScopedPlan ? { courseTier: isGlobal ? purchaseTier : "full" as const } : {}),
       })
       .returning();
 

@@ -202,7 +202,7 @@ export default function ResourceDownloads() {
   }
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="show" className="space-y-4 sm:space-y-6 pb-24 md:pb-8">
+    <motion.div variants={containerVariants} initial="hidden" animate="show" className="w-full min-w-0 max-w-full space-y-4 sm:space-y-6 pb-24 md:pb-8">
       <AnimatePresence>
         {toast && (
           <motion.div
@@ -374,7 +374,7 @@ export default function ResourceDownloads() {
           )}
         </motion.div>
       ) : (
-        <motion.div variants={itemVariants} className="grid gap-3 sm:gap-4 sm:grid-cols-2">
+        <motion.div variants={itemVariants} className="grid min-w-0 grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2">
           {filtered.map((r) => (
             <ResourceCard
               key={r.id}
@@ -471,9 +471,9 @@ function ResourceCard({
   return (
     <motion.div
       variants={itemVariants}
-      className="group bg-card border border-border/60 rounded-2xl p-4 sm:p-5 hover:border-primary/30 sm:hover:shadow-lg transition-all flex flex-col shadow-sm"
+      className="group w-full min-w-0 max-w-full bg-card border border-border/60 rounded-2xl p-4 sm:p-5 hover:border-primary/30 sm:hover:shadow-lg transition-all flex flex-col shadow-sm"
     >
-      <div className="flex gap-3">
+      <div className="flex min-w-0 gap-3">
         <div className={cn("w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0", colors.iconBg)}>
           <Icon className={cn("w-6 h-6 sm:w-7 sm:h-7", colors.text)} />
         </div>
@@ -498,10 +498,10 @@ function ResourceCard({
                </span>
             )}
           </div>
-          <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug line-clamp-2">{r.title}</h3>
+          <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug line-clamp-2 [overflow-wrap:anywhere]">{r.title}</h3>
           
           {r.description && (
-            <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">{r.description}</p>
+            <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed [overflow-wrap:anywhere]">{r.description}</p>
           )}
 
           <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground sm:hidden">
@@ -522,7 +522,7 @@ function ResourceCard({
             {visibleText ? (
               <div className="space-y-3">
                 <div className={cn("relative rounded-xl border border-border bg-muted/30", expanded ? "" : "max-h-[160px] overflow-hidden")}>
-                  <pre className="p-3 text-[11px] sm:text-xs text-foreground whitespace-pre-wrap break-words font-mono leading-relaxed">
+                  <pre className="min-w-0 max-w-full p-3 text-[11px] sm:text-xs text-foreground whitespace-pre-wrap [overflow-wrap:anywhere] font-mono leading-relaxed">
                     {visibleText}
                   </pre>
                   {!expanded && visibleText.length > 200 && (

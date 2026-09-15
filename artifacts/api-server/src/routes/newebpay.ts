@@ -6,6 +6,8 @@ import {
   usersTable,
   purchasesTable,
   creditTransactionsTable,
+  productPlansTable,
+  productsTable,
 } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { validatePartnerCode, incrementPartnerCodeUsage } from "./partner";
@@ -123,7 +125,7 @@ function parseNewebpayCallback(body: Record<string, any>): NewebpayResult | null
 // ---------------------------------------------------------------------------
 router.post("/newebpay/checkout", async (req, res) => {
   try {
-    const { email, name, plan, phone, referralCode, contractVersion, preOrderId, partnerCode } =
+    const { email, name, plan, phone, referralCode, contractVersion, preOrderId, partnerCode, productSlug } =
       req.body as {
         email?: string;
         name?: string;
@@ -133,6 +135,7 @@ router.post("/newebpay/checkout", async (req, res) => {
         contractVersion?: string;
         preOrderId?: number;
         partnerCode?: string;
+        productSlug?: string;
       };
 
     if (!email || !name) {
@@ -152,6 +155,14 @@ router.post("/newebpay/checkout", async (req, res) => {
       res.status(400).json({ message: "請先閱讀並同意購課合約書" });
       return;
     }
+    let trustedProduct: { productSlug: string; productTitle: string; planCode: string; planTitle: string } | null = null;
+    try {
+      const { resolveActiveCheckoutPlan } = await import("../lib/courseAccess");
+      trustedProduct = await resolveActiveCheckoutPlan(productSlug, plan);
+    } catch (err) {
+      res.status(400).json({ message: err instanceof Error ? err.message : "產品方案驗證失敗" });
+      return;
+    }
 
     const cfg = getNewebpayConfig();
     if (!cfg.configured) {
@@ -160,7 +171,7 @@ router.post("/newebpay/checkout", async (req, res) => {
     }
 
     const isSeminarPlan = plan === "seminar";
-    const isCfPlan = !!plan && plan.startsWith("ai-video-");
+    const isCfPlan = !!plan && !["seminar", "ai-video", "global-starter", "global-full", "direct"].includes(plan);
     let cfRow: { code: string; title: string; price: number } | null = null;
     if (isCfPlan) {
       const { productPlansTable } = await import("@workspace/db/schema");
@@ -179,7 +190,7 @@ router.post("/newebpay/checkout", async (req, res) => {
         return;
       }
     }
-    const productName = isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME;
+    const productName = trustedProduct ? `${trustedProduct.productTitle} · ${trustedProduct.planTitle}` : isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME;
     const seminarExpired = isSeminarExpired(req);
     const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? (seminarExpired ? 9800 : 6888) : 7980;
     const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
@@ -247,7 +258,9 @@ router.post("/newebpay/checkout", async (req, res) => {
       NotifyURL: `${baseUrl}/api/newebpay/notify`,
       ReturnURL: `${baseUrl}/api/newebpay/return`,
       CustomerURL: `${baseUrl}/api/newebpay/customer`,
-      ClientBackURL: `${baseUrl}/checkout`,
+      ClientBackURL: trustedProduct
+        ? `${baseUrl}/checkout/success?product=${encodeURIComponent(trustedProduct.productSlug)}&plan=${encodeURIComponent(trustedProduct.planCode)}`
+        : `${baseUrl}/checkout`,
       CREDIT: "1",
       VACC: "1",
       CVS: "1",
@@ -308,6 +321,10 @@ router.get("/newebpay/purchase-info", async (req, res) => {
       res.json({ status: "pending", sessionId: tradeNo });
       return;
     }
+    const [product] = row.planCode ? await db.select({
+      slug: productsTable.slug, title: productsTable.title, planCode: productPlansTable.code, planTitle: productPlansTable.title,
+    }).from(productPlansTable).innerJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
+      .where(eq(productPlansTable.code, row.planCode)).limit(1) : [];
 
     res.json({
       status: row.status === "completed" ? "paid" : row.status,
@@ -317,7 +334,11 @@ router.get("/newebpay/purchase-info", async (req, res) => {
       currency: row.currency || "TWD",
       sessionId: tradeNo,
       plan: row.planCode || "",
+      planCode: product?.planCode || row.planCode || "",
+      planTitle: product?.planTitle || null,
       productName: row.productName || "",
+      productSlug: product?.slug || null,
+      productTitle: product?.title || null,
     });
   } catch (err) {
     console.error("NewebPay purchase-info error:", err);
@@ -527,8 +548,10 @@ async function fulfillNewebpayOrder(
       .where(eq(usersTable.id, user.id));
   }
 
+  const { planHasScopedAccessLevels } = await import("../lib/courseAccess");
+  const isScopedPlan = await planHasScopedAccessLevels(purchase.planCode);
   // ----- TW purchases always get "full" tier -----
-  if (user.courseTier !== "full") {
+  if (!isScopedPlan && user.courseTier !== "full") {
     await db
       .update(usersTable)
       .set({ courseTier: "full" })

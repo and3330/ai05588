@@ -85,8 +85,10 @@ function MobileDashboard() {
     if (hasAnyEnrollment) {
       setUpsellCourse(course);
     } else {
-      const href = course.landingUrl || LANDING_FALLBACK[course.slug] || "/";
-      window.location.href = href;
+      // Scoped access must never guess a checkout route. Legacy courses keep
+      // their established fallback landing behavior.
+      const href = course.landingUrl || (!course.accessLevel ? LANDING_FALLBACK[course.slug] : undefined);
+      if (href) window.location.href = href;
     }
   };
 
@@ -204,7 +206,13 @@ function MobileDashboard() {
           ) : (
             courses.map(course => {
               const colorClass = COVER_COLOR[course.slug] || "from-blue-500 via-cyan-500 to-teal-500";
-              const progressPct = course.totalLessons > 0 ? Math.round((course.completedLessons / course.totalLessons) * 100) : 0;
+              const availableLessons = typeof course.accessibleLessons === "number"
+                ? course.accessibleLessons
+                : course.totalLessons;
+              const completedLessons = course.accessLevel
+                ? Math.min(course.completedLessons, availableLessons)
+                : course.completedLessons;
+              const progressPct = availableLessons > 0 ? Math.round((completedLessons / availableLessons) * 100) : 0;
               
               const inner = (
                 <div className="w-[260px] shrink-0 bg-card border border-border/50 rounded-2xl overflow-hidden shadow-sm snap-center active:scale-[0.98] transition-transform block">
@@ -238,7 +246,9 @@ function MobileDashboard() {
                               style={{ width: `${progressPct}%` }}
                             />
                           </div>
-                          <span className="text-[10px] font-bold text-muted-foreground">{progressPct}%</span>
+                          <span className="text-[10px] font-bold text-muted-foreground">
+                            {course.accessLevel ? `${completedLessons}/${availableLessons}` : `${progressPct}%`}
+                          </span>
                         </div>
                       ) : (
                         <span className="text-xs font-bold text-orange-600">{formatUpsellPrice(course.upsellPriceUsd)}</span>

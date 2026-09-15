@@ -9,6 +9,8 @@ import {
   usersTable,
   coursesTable,
   courseEnrollmentsTable,
+  courseAccessLevelsTable,
+  productPlanCourseAccessLevelsTable,
 } from "@workspace/db/schema";
 
 const router: IRouter = Router();
@@ -65,6 +67,63 @@ async function countPaidByPlanCodes(planCodes: string[]): Promise<Record<string,
   for (const r of orderRows) {
     if (r.code) result[r.code] = (result[r.code] || 0) + Number(r.value);
   }
+  return result;
+}
+
+type PlanAccessLevelMapping = { courseId: number; accessLevelId: number };
+
+async function validatePlanAccessLevelMappings(
+  mappings: unknown,
+  grantsCourseCodes: unknown,
+): Promise<PlanAccessLevelMapping[]> {
+  if (mappings === undefined) return [];
+  if (!Array.isArray(mappings)) throw new Error("courseAccessLevels 必須為陣列");
+  const normalized = mappings.map((m) => ({
+    courseId: Number(m?.courseId),
+    accessLevelId: Number(m?.accessLevelId),
+  }));
+  if (normalized.some((m) => !Number.isInteger(m.courseId) || !Number.isInteger(m.accessLevelId) || m.courseId <= 0 || m.accessLevelId <= 0)
+    || new Set(normalized.map((m) => m.courseId)).size !== normalized.length) {
+    throw new Error("每門課程只能設定一個有效權限等級");
+  }
+  if (normalized.length === 0) return normalized;
+  const levelIds = normalized.map((m) => m.accessLevelId);
+  const rows = await db.select({
+    id: courseAccessLevelsTable.id, courseId: courseAccessLevelsTable.courseId,
+    isActive: courseAccessLevelsTable.isActive, archivedAt: courseAccessLevelsTable.archivedAt,
+    courseSlug: coursesTable.slug,
+  }).from(courseAccessLevelsTable)
+    .innerJoin(coursesTable, eq(courseAccessLevelsTable.courseId, coursesTable.id))
+    .where(inArray(courseAccessLevelsTable.id, levelIds));
+  const grants = Array.isArray(grantsCourseCodes) ? grantsCourseCodes : [];
+  if (rows.length !== normalized.length || new Set(grants).size !== grants.length || grants.length !== normalized.length || normalized.some((m) => {
+    const level = rows.find((r) => r.id === m.accessLevelId);
+    return !level || level.courseId !== m.courseId || !level.isActive || level.archivedAt !== null || !grants.includes(level.courseSlug);
+  })) {
+    throw new Error("權限等級必須啟用、屬於對應課程，且課程必須列在 grantsCourseCodes");
+  }
+  return normalized;
+}
+
+async function replacePlanAccessLevelMappings(planId: number, mappings: PlanAccessLevelMapping[]) {
+  await db.transaction(async (tx) => {
+    await tx.delete(productPlanCourseAccessLevelsTable).where(eq(productPlanCourseAccessLevelsTable.productPlanId, planId));
+    if (mappings.length) await tx.insert(productPlanCourseAccessLevelsTable).values(
+      mappings.map((m) => ({ productPlanId: planId, courseId: m.courseId, accessLevelId: m.accessLevelId })),
+    );
+  });
+}
+
+async function getPlanAccessLevelMappings(planIds: number[]) {
+  if (!planIds.length) return new Map<number, PlanAccessLevelMapping[]>();
+  const rows = await db.select({
+    productPlanId: productPlanCourseAccessLevelsTable.productPlanId,
+    courseId: productPlanCourseAccessLevelsTable.courseId,
+    accessLevelId: productPlanCourseAccessLevelsTable.accessLevelId,
+  }).from(productPlanCourseAccessLevelsTable)
+    .where(inArray(productPlanCourseAccessLevelsTable.productPlanId, planIds));
+  const result = new Map<number, PlanAccessLevelMapping[]>();
+  for (const row of rows) result.set(row.productPlanId, [...(result.get(row.productPlanId) ?? []), { courseId: row.courseId, accessLevelId: row.accessLevelId }]);
   return result;
 }
 
@@ -144,7 +203,10 @@ router.get("/course-stats/:slug", async (req, res) => {
       .select({ value: count() })
       .from(courseEnrollmentsTable)
       .where(eq(courseEnrollmentsTable.courseId, course.id));
-    res.json({ slug, count: Number(row?.value ?? 0) });
+    const levels = await db.select({ id: courseAccessLevelsTable.id })
+      .from(courseAccessLevelsTable)
+      .where(and(eq(courseAccessLevelsTable.courseId, course.id), eq(courseAccessLevelsTable.isActive, true)));
+    res.json({ slug, count: Number(row?.value ?? 0), activeAccessLevelCount: levels.length });
   } catch (err) {
     console.error("Course stats error:", err);
     res.status(500).json({ message: "Failed to fetch course stats" });
@@ -162,13 +224,14 @@ router.get("/admin/products", requireAdmin, async (_req, res) => {
   try {
     const products = await db.select().from(productsTable);
     const allPlans = await db.select().from(productPlansTable);
+    const accessMappings = await getPlanAccessLevelMappings(allPlans.map((plan) => plan.id));
     const counts = await countPaidByPlanCodes(allPlans.map((p) => p.code));
 
     const payload = products.map((p) => {
       const plans = allPlans
         .filter((pl) => pl.productId === p.id)
         .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((pl) => ({ ...pl, paidCount: counts[pl.code] || 0 }));
+        .map((pl) => ({ ...pl, courseAccessLevels: accessMappings.get(pl.id) ?? [], paidCount: counts[pl.code] || 0 }));
       const realCount = plans.reduce((s, x) => s + x.paidCount, 0);
       return {
         ...p,
@@ -291,6 +354,7 @@ router.post("/admin/products/:id/plans", requireAdmin, async (req, res) => {
   if (!b.title?.trim()) { res.status(400).json({ message: "請填寫方案標題" }); return; }
   if (typeof b.price !== "number" || b.price < 0) { res.status(400).json({ message: "價格必須為非負數字" }); return; }
   try {
+    const mappings = await validatePlanAccessLevelMappings(b.courseAccessLevels, Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : []);
     const [exists] = await db.select({ id: productPlansTable.id }).from(productPlansTable).where(eq(productPlansTable.code, b.code)).limit(1);
     if (exists) { res.status(409).json({ message: "方案代碼已存在" }); return; }
     const [row] = await db.insert(productPlansTable).values({
@@ -307,7 +371,8 @@ router.post("/admin/products/:id/plans", requireAdmin, async (req, res) => {
       sortOrder: typeof b.sortOrder === "number" ? b.sortOrder : 0,
       isActive: b.isActive !== false,
     }).returning();
-    res.json(row);
+    if (b.courseAccessLevels !== undefined) await replacePlanAccessLevelMappings(row.id, mappings);
+    res.json({ ...row, courseAccessLevels: mappings });
   } catch (err) {
     console.error("Admin create plan error:", err);
     res.status(500).json({ message: "建立方案失敗" });
@@ -335,9 +400,28 @@ router.put("/admin/plans/:id", requireAdmin, async (req, res) => {
   if (typeof b.isActive === "boolean") patch.isActive = b.isActive;
   if (typeof b.productId === "number") patch.productId = b.productId;
   try {
+    const [existing] = await db.select().from(productPlansTable).where(eq(productPlansTable.id, id)).limit(1);
+    if (!existing) { res.status(404).json({ message: "找不到方案" }); return; }
+    const finalGrants = Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : existing.grantsCourseCodes;
+    const mappings = b.courseAccessLevels === undefined
+      ? undefined
+      : await validatePlanAccessLevelMappings(b.courseAccessLevels, finalGrants);
+    if (mappings !== undefined) {
+      const currentMappings = (await getPlanAccessLevelMappings([id])).get(id) ?? [];
+      // Do not silently convert an already-sold legacy plan into scoped
+      // fulfillment. New scoped mappings start on an unsold plan; once opted
+      // in, later mapping edits affect future immutable snapshots only.
+      if (currentMappings.length === 0 && mappings.length > 0) {
+        const paid = await countPaidByPlanCodes([existing.code]);
+        if ((paid[existing.code] ?? 0) > 0) {
+          res.status(400).json({ message: "已有成交紀錄的舊方案不可改為範圍權限；請建立新方案" });
+          return;
+        }
+      }
+    }
     const [row] = await db.update(productPlansTable).set(patch).where(eq(productPlansTable.id, id)).returning();
-    if (!row) { res.status(404).json({ message: "找不到方案" }); return; }
-    res.json(row);
+    if (mappings !== undefined) await replacePlanAccessLevelMappings(row.id, mappings);
+    res.json({ ...row, courseAccessLevels: mappings ?? (await getPlanAccessLevelMappings([row.id])).get(row.id) ?? [] });
   } catch (err) {
     console.error("Admin update plan error:", err);
     res.status(500).json({ message: "更新方案失敗" });

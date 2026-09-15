@@ -1,5 +1,6 @@
 import React from "react";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen,
@@ -36,6 +37,12 @@ export interface CourseCard {
   enrolled: boolean;
   totalLessons: number;
   completedLessons: number;
+  accessLevel?: {
+    id: number | null;
+    code: string;
+    title: string;
+  } | null;
+  accessibleLessons?: number | null;
 }
 
 export function formatUpsellPrice(price: number | null | undefined): string {
@@ -44,6 +51,8 @@ export function formatUpsellPrice(price: number | null | undefined): string {
   return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`;
 }
 
+// Legacy course catalog entries did not always persist a landing URL. Keep
+// their established routes intact; scoped access never falls back to these.
 export const LANDING_FALLBACK: Record<string, string> = {
   vibecoding: "/course/vibecoding",
   "ai-video": "/course/ai-video",
@@ -106,9 +115,8 @@ export default function MyCourses() {
     if (hasAnyEnrollment) {
       setUpsellCourse(course);
     } else {
-      // Not a current student — send them to landing page to buy normally.
-      const href = course.landingUrl || LANDING_FALLBACK[course.slug] || "/";
-      window.location.href = href;
+      const href = course.landingUrl || (!course.accessLevel ? LANDING_FALLBACK[course.slug] : undefined);
+      if (href) window.location.href = href;
     }
   };
 
@@ -119,6 +127,7 @@ export default function MyCourses() {
         handleLockedClick={handleLockedClick} 
         loading={loading} 
         err={err} 
+        hasAnyEnrollment={hasAnyEnrollment}
       />
 
       <div className="hidden md:block space-y-8">
@@ -221,17 +230,21 @@ export default function MyCourses() {
 
           <div className="flex flex-wrap gap-3">
             {courses
-              .filter((c) => !c.comingSoon)
-              .map((c) => (
-                <a
-                  key={c.id}
-                  href={c.landingUrl || LANDING_FALLBACK[c.slug] || "/"}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-sm shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all"
-                >
-                  {c.title}
-                  <ArrowRight className="w-4 h-4" />
-                </a>
-              ))}
+              .filter((c) => !c.comingSoon && !!(c.landingUrl || (!c.accessLevel && LANDING_FALLBACK[c.slug])))
+              .map((c) => {
+                const href = c.landingUrl || (!c.accessLevel ? LANDING_FALLBACK[c.slug] : undefined);
+                if (!href) return null;
+                return (
+                  <a
+                    key={c.id}
+                    href={href}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-sm shadow-lg shadow-primary/25 hover:-translate-y-0.5 transition-all"
+                  >
+                    {c.title}
+                    <ArrowRight className="w-4 h-4" />
+                  </a>
+                );
+              })}
             <a
               href={LINE_URL}
               target="_blank"
@@ -303,14 +316,21 @@ function MobileCourseView({
   courses, 
   handleLockedClick, 
   loading, 
-  err 
+  err,
+  hasAnyEnrollment,
 }: { 
   courses: CourseCard[];
   handleLockedClick: (c: CourseCard) => void;
   loading: boolean;
   err: string | null;
+  hasAnyEnrollment: boolean;
 }) {
-  const [activeTab, setActiveTab] = React.useState<"all" | "my">("my");
+  const search = useSearch();
+  const [, navigate] = useLocation();
+  const activeTab = new URLSearchParams(search).get("tab") === "my" ? "my" : "all";
+  const setActiveTab = (tab: "all" | "my") => {
+    navigate(`/my-courses?tab=${tab}`, { replace: true });
+  };
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filter, setFilter] = React.useState("all");
 
@@ -408,16 +428,16 @@ function MobileCourseView({
              <span className="text-sm font-medium">找不到符合的課程</span>
            </div>
          ) : (
-           filtered.map(course => <MobileCourseCard key={course.id} course={course} onLockedClick={() => handleLockedClick(course)} />)
+            filtered.map(course => <MobileCourseCard key={course.id} course={course} onLockedClick={() => handleLockedClick(course)} purchaseAvailable={hasAnyEnrollment || !!course.landingUrl || (!course.accessLevel && !!LANDING_FALLBACK[course.slug])} />)
          )}
       </div>
     </div>
   )
 }
 
-function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLockedClick: () => void }) {
+function MobileCourseCard({ course, onLockedClick, purchaseAvailable }: { course: CourseCard; onLockedClick: () => void; purchaseAvailable: boolean }) {
   const colorClass = COVER_COLOR[course.slug] || "from-blue-500 via-cyan-500 to-teal-500";
-  const progressPct = course.totalLessons > 0 ? Math.round((course.completedLessons / course.totalLessons) * 100) : 0;
+  const { availableLessons, completedLessons, progressPct } = getCourseProgress(course);
   
   const inner = (
     <div className="flex gap-3 px-4 py-4 transition-colors active:bg-muted/40">
@@ -458,7 +478,14 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">未開始</span>
               )
             ) : (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">可加購</span>
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${purchaseAvailable ? "bg-orange-100 text-orange-700" : "bg-muted text-muted-foreground"}`}>
+                {purchaseAvailable ? "可加購" : "暫無購買連結"}
+              </span>
+            )}
+            {course.accessLevel && (
+              <span className="max-w-[92px] truncate text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary" title={course.accessLevel.title}>
+                {course.accessLevel.title}
+              </span>
             )}
             
             {course.totalLessons > 0 && (
@@ -482,11 +509,13 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
-              <span className="text-[10px] font-bold text-muted-foreground shrink-0">{progressPct}%</span>
+                <span className="text-[10px] font-bold text-muted-foreground shrink-0">
+                  {course.accessLevel ? `${completedLessons}/${availableLessons}` : `${progressPct}%`}
+                </span>
             </div>
           ) : (
-            <div className="text-[13px] font-bold text-orange-600">
-              {formatUpsellPrice(course.upsellPriceUsd)}
+            <div className={`text-[13px] font-bold ${purchaseAvailable ? "text-orange-600" : "text-muted-foreground"}`}>
+              {purchaseAvailable ? formatUpsellPrice(course.upsellPriceUsd) : "請聯繫客服"}
             </div>
           )}
         </div>
@@ -497,7 +526,7 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
   if (course.enrolled) {
     return <Link href={`/courses/${course.slug}`} className="block group">{inner}</Link>;
   }
-  return <button onClick={onLockedClick} className="block w-full text-left group">{inner}</button>;
+  return <button onClick={onLockedClick} disabled={!purchaseAvailable} className="block w-full text-left group disabled:cursor-default">{inner}</button>;
 }
 
 function CourseTile({
@@ -510,17 +539,16 @@ function CourseTile({
   canUpsell: boolean;
 }) {
   const colorClass = COVER_COLOR[course.slug] || "from-blue-500 via-cyan-500 to-teal-500";
-  const progressPct =
-    course.totalLessons > 0
-      ? Math.round((course.completedLessons / course.totalLessons) * 100)
-      : 0;
+  const { progressPct } = getCourseProgress(course);
+  const purchaseAvailable = canUpsell || !!course.landingUrl || (!course.accessLevel && !!LANDING_FALLBACK[course.slug]);
 
   if (!course.enrolled) {
     return (
       <button
         type="button"
         onClick={onLockedClick}
-        className="group block w-full text-left rounded-[1.5rem] overflow-hidden bg-card border border-border/50 shadow-lg shadow-black/[0.03] hover:shadow-xl hover:-translate-y-1 transition-all"
+        disabled={!purchaseAvailable}
+        className="group block w-full text-left rounded-[1.5rem] overflow-hidden bg-card border border-border/50 shadow-lg shadow-black/[0.03] hover:shadow-xl hover:-translate-y-1 transition-all disabled:cursor-default disabled:hover:shadow-lg disabled:hover:translate-y-0"
       >
         <CardInner
           course={course}
@@ -528,6 +556,7 @@ function CourseTile({
           progressPct={0}
           notPurchased
           showUpsellBadge={canUpsell}
+          purchaseAvailable={purchaseAvailable}
         />
       </button>
     );
@@ -546,13 +575,16 @@ function CardInner({
   progressPct,
   notPurchased = false,
   showUpsellBadge = false,
+  purchaseAvailable = true,
 }: {
   course: CourseCard;
   colorClass: string;
   progressPct: number;
   notPurchased?: boolean;
   showUpsellBadge?: boolean;
+  purchaseAvailable?: boolean;
 }) {
+  const { availableLessons, completedLessons } = getCourseProgress(course);
   return (
     <>
       <div
@@ -594,6 +626,12 @@ function CardInner({
           {course.subtitle && (
             <p className="text-sm text-muted-foreground mt-1">{course.subtitle}</p>
           )}
+          {course.accessLevel && (
+            <span className="mt-2 inline-flex max-w-full items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-bold text-primary">
+              <Lock className="h-3 w-3 shrink-0" />
+              <span className="truncate">目前權限：{course.accessLevel.title}</span>
+            </span>
+          )}
         </div>
 
         {course.description && !notPurchased && (
@@ -613,7 +651,8 @@ function CardInner({
               )}
             </span>
             <span className="text-primary font-bold text-sm inline-flex items-center group-hover:translate-x-1 transition-transform">
-              {showUpsellBadge ? "立即加購" : "了解詳情"} <ArrowRight className="w-4 h-4 ml-1" />
+              {purchaseAvailable ? (showUpsellBadge ? "立即加購" : "了解詳情") : "暫無購買連結"}
+              {purchaseAvailable && <ArrowRight className="w-4 h-4 ml-1" />}
             </span>
           </div>
         ) : course.comingSoon && course.totalLessons === 0 ? (
@@ -623,9 +662,9 @@ function CardInner({
         ) : (
           <div className="pt-2">
             <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
-              <span>學習進度</span>
+              <span>{course.accessLevel ? `可觀看 ${availableLessons}/${course.totalLessons} 堂` : "學習進度"}</span>
               <span className="font-bold text-foreground">
-                {course.completedLessons}/{course.totalLessons} 堂
+                {completedLessons}/{availableLessons} 堂
               </span>
             </div>
             <div className="h-2 bg-muted rounded-full overflow-hidden">
@@ -643,7 +682,7 @@ function CardInner({
                 </span>
               ) : (
                 <span className="text-xs text-muted-foreground">
-                  {course.completedLessons > 0 ? "繼續學習" : "開始學習"}
+                  {completedLessons > 0 ? "繼續學習" : "開始學習"}
                 </span>
               )}
               <span className="text-primary font-bold text-sm inline-flex items-center group-hover:translate-x-1 transition-transform">
@@ -655,6 +694,23 @@ function CardInner({
       </div>
     </>
   );
+}
+
+function getCourseProgress(course: CourseCard) {
+  // New scoped entitlements provide an explicit number of available lessons.
+  // Keep the historic total-based calculation byte-for-byte equivalent when
+  // those optional fields are absent.
+  const availableLessons = typeof course.accessibleLessons === "number"
+    ? course.accessibleLessons
+    : course.totalLessons;
+  const completedLessons = course.accessLevel
+    ? Math.min(course.completedLessons, availableLessons)
+    : course.completedLessons;
+  return {
+    availableLessons,
+    completedLessons,
+    progressPct: availableLessons > 0 ? Math.round((completedLessons / availableLessons) * 100) : 0,
+  };
 }
 
 export function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => void }) {
@@ -711,12 +767,12 @@ export function UpsellModal({ course, onClose }: { course: CourseCard; onClose: 
     window.open(LINE_URL, "_blank", "noopener,noreferrer");
   };
 
-  return (
+  return createPortal(
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <motion.div
@@ -871,6 +927,7 @@ export function UpsellModal({ course, onClose }: { course: CourseCard; onClose: 
           </button>
         </div>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 }

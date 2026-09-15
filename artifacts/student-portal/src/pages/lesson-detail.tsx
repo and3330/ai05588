@@ -57,6 +57,18 @@ const ICON_MAP: Record<string, React.ElementType> = {
   star: Star,
 };
 
+type CourseAccessLevel = {
+  id: number | null;
+  code: string;
+  title: string;
+};
+
+type LessonOutlineUnit = LessonSummary & {
+  tierLocked?: boolean;
+  accessLevel?: CourseAccessLevel | null;
+  accessibleLessons?: number | null;
+};
+
 const containerVariants = {
   hidden: { opacity: 0 },
   show: {
@@ -87,12 +99,18 @@ export default function LessonDetail() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { data: lesson, isLoading, isError, error } = useGetLessonBySlug(slug);
+  const lessonAccess = lesson as (typeof lesson & {
+    accessLevel?: CourseAccessLevel | null;
+    accessibleLessons?: number | null;
+  }) | undefined;
   const errorPayload =
     (error as { response?: { data?: { code?: string; requiresUpgrade?: boolean; message?: string } } } | null)
       ?.response?.data ?? null;
   const tierLocked =
     errorPayload?.code === "TIER_LOCKED" || errorPayload?.requiresUpgrade === true;
-  const { data: allLessons } = useGetLessons();
+  const accessLevelLocked = errorPayload?.code === "ACCESS_LEVEL_LOCKED";
+  const { data: allLessonsResponse } = useGetLessons();
+  const allLessons = allLessonsResponse as LessonOutlineUnit[] | undefined;
   const [showAssignmentReminder, setShowAssignmentReminder] = React.useState(false);
   const [justCompleted, setJustCompleted] = React.useState(false);
   const [isCourseOutlineOpen, setIsCourseOutlineOpen] = React.useState(false);
@@ -152,25 +170,24 @@ export default function LessonDetail() {
     );
   }
 
-  if (tierLocked) {
+  if (tierLocked || accessLevelLocked) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center mx-auto mb-5">
-          <Star className="w-8 h-8 text-white" />
+          <Lock className="w-8 h-8 text-white" />
         </div>
-        <h1 className="text-3xl font-black mb-3">This lesson requires the Full Plan</h1>
+        <h1 className="text-3xl font-black mb-3">
+          {accessLevelLocked ? "此單元不在目前課程權限內" : "此單元目前無法觀看"}
+        </h1>
         <p className="text-muted-foreground mb-6">
-          You're on the Starter Plan. Upgrade for just $101 more to unlock every advanced lesson, mentorship, and 400 extra credits.
+          {accessLevelLocked
+            ? "你目前購買的課程權限未包含此單元。課程可觀看範圍與既有學習進度均不會因此變更。"
+            : "此單元受目前方案權限限制。請回到我的課程查看可觀看的課程與單元。"}
         </p>
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <Link href="/upgrade">
-            <BeautifulButton variant="primary" size="lg">
-              Upgrade to Full — $101 <ArrowRight className="w-4 h-4 ml-1" />
-            </BeautifulButton>
-          </Link>
+        <div className="flex justify-center">
           <Link href="/dashboard">
-            <BeautifulButton variant="outline" size="lg">
-              Back to courses
+            <BeautifulButton variant="primary" size="lg">
+              返回課程總覽
             </BeautifulButton>
           </Link>
         </div>
@@ -325,6 +342,12 @@ export default function LessonDetail() {
                 {lesson.courseTitle}
               </span>
             )}
+            {lessonAccess?.accessLevel && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-sm font-bold rounded-lg">
+                <Lock className="w-3.5 h-3.5" />
+                目前權限：{lessonAccess.accessLevel.title}
+              </span>
+            )}
             <span className="inline-block px-3 py-1 bg-primary/10 text-primary text-sm font-bold rounded-lg">
               第 {lesson.lessonNumber} 堂
             </span>
@@ -350,7 +373,9 @@ export default function LessonDetail() {
       >
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-muted-foreground">
-            學習進度
+            {lessonAccess?.accessLevel && typeof lessonAccess.accessibleLessons === "number"
+              ? `可觀看 ${lessonAccess.accessibleLessons} 堂單元`
+              : "學習進度"}
           </span>
           <span className="text-sm font-bold text-primary">
             0 / {totalSections} 區塊
@@ -767,7 +792,7 @@ function MobileLessonToolbar({
   courseTitle?: string | null;
   courseSlug?: string | null;
   lessonTitle: string;
-  lessons: LessonSummary[];
+  lessons: LessonOutlineUnit[];
   currentLessonId: number;
   nextLesson: LessonSummary | null;
   open: boolean;
@@ -853,7 +878,7 @@ function LessonCourseNav({
 }: {
   courseTitle?: string | null;
   courseSlug?: string | null;
-  lessons: LessonSummary[];
+  lessons: LessonOutlineUnit[];
   currentLessonId: number;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
@@ -907,14 +932,17 @@ function CourseOutline({
 }: {
   courseTitle?: string | null;
   courseSlug?: string | null;
-  lessons: LessonSummary[];
+  lessons: LessonOutlineUnit[];
   currentLessonId: number;
   onLessonNavigate?: () => void;
   showDuration?: boolean;
   variant?: "card" | "rail";
 }) {
-  const completedCount = lessons.filter((lesson) => lesson.completed).length;
-  const progress = Math.round((completedCount / lessons.length) * 100);
+  const completedCount = lessons.filter((lesson) => lesson.completed && !lesson.tierLocked).length;
+  const accessLevel = lessons.find((lesson) => lesson.accessLevel)?.accessLevel ?? null;
+  const accessibleLessons = lessons.find((lesson) => typeof lesson.accessibleLessons === "number")?.accessibleLessons;
+  const progressTotal = accessLevel && typeof accessibleLessons === "number" ? accessibleLessons : lessons.length;
+  const progress = progressTotal > 0 ? Math.round((completedCount / progressTotal) * 100) : 0;
   const isRail = variant === "rail";
 
   return (
@@ -932,10 +960,13 @@ function CourseOutline({
         <h2 className="mt-1 line-clamp-2 text-lg font-display font-bold text-foreground">
           {courseTitle || "課程內容"}
         </h2>
+        {accessLevel && (
+          <p className="mt-1 truncate text-xs font-semibold text-primary">目前權限：{accessLevel.title}</p>
+        )}
         <div className="mt-4">
           <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>學習進度</span>
-            <span>{completedCount}/{lessons.length}</span>
+            <span>{completedCount}/{progressTotal}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
             <div className="h-full rounded-full bg-gradient-to-r from-primary to-secondary" style={{ width: `${progress}%` }} />
@@ -949,7 +980,13 @@ function CourseOutline({
       >
         {lessons.map((unit) => {
           const isCurrent = unit.id === currentLessonId;
-          const statusLabel = unit.completed ? "已完成" : unit.unlocked ? "可學習" : "尚未解鎖";
+          const statusLabel = unit.completed
+            ? "已完成"
+            : unit.unlocked
+              ? "可學習"
+              : unit.tierLocked
+                ? unit.accessLevel ? "方案未包含" : "方案權限限制"
+                : "需完成前一堂";
           const unitContent = (
             <>
               <span

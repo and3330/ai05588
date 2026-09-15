@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useRoute } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -58,6 +58,7 @@ type Plan = {
   title: string;
   description: string | null;
   price: number;
+  originalPrice?: number | null;
   badge: string | null;
   features: string[];
 };
@@ -65,16 +66,25 @@ type Plan = {
 type Campaign = {
   slug: string;
   title: string;
+  subtitle?: string | null;
   originalPrice: number;
   deadline: string;
+  currency?: string;
 };
 
 export default function CourseCheckout() {
   const [, navigate] = useLocation();
+  const [matchesProductCheckout, routeParams] = useRoute("/course/:productSlug/checkout");
+  // Keep the original ai-video URL on its established, multi-plan checkout.
+  // All other product slugs use the opt-in route below and require ?plan=.
+  const productSlug = matchesProductCheckout ? routeParams?.productSlug : undefined;
+  const isGenericCheckout = !!productSlug && productSlug !== "ai-video";
   const params = new URLSearchParams(window.location.search);
-  const initialPlan = params.get("plan") || "ai-video-bundle";
+  const requestedPlanCode = params.get("plan")?.trim() || "";
+  const initialPlan = isGenericCheckout ? requestedPlanCode : params.get("plan") || "ai-video-bundle";
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [productTitle, setProductTitle] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedCode, setSelectedCode] = useState<string>(initialPlan);
   const [loadingCampaign, setLoadingCampaign] = useState(true);
@@ -105,11 +115,11 @@ export default function CourseCheckout() {
   useEffect(() => {
     if (typeof window.fbq === "function") {
       window.fbq("track", "ViewContent", {
-        content_name: "AI 影音實戰 結帳頁",
-        content_category: "ai_video_checkout",
+        content_name: isGenericCheckout ? "產品結帳頁" : "AI 影音實戰 結帳頁",
+        content_category: isGenericCheckout ? "product_checkout" : "ai_video_checkout",
       });
     }
-  }, []);
+  }, [isGenericCheckout]);
 
   useEffect(() => {
     const stored = localStorage.getItem("referral_code");
@@ -120,6 +130,34 @@ export default function CourseCheckout() {
   }, []);
 
   useEffect(() => {
+    if (isGenericCheckout) {
+      if (!productSlug || !requestedPlanCode) {
+        setError("此結帳連結缺少必要的方案代碼，未建立任何付款。");
+        setLoadingCampaign(false);
+        return;
+      }
+
+      fetch(`/api/products/${encodeURIComponent(productSlug)}`)
+        .then(async (r) => {
+          const data = await r.json();
+          if (!r.ok) throw new Error(r.status === 404 ? "找不到此產品，未建立任何付款。" : data.message || "無法載入產品資料，未建立任何付款。");
+          if (data.product?.slug !== productSlug) throw new Error("產品資料不符，未建立任何付款。");
+          const requestedPlan = (data.plans || []).find((p: Plan) => p.code === requestedPlanCode);
+          if (!requestedPlan) throw new Error("此結帳連結的方案無效、已下架或不屬於此產品，未建立任何付款。");
+          setCampaign(data.product);
+          setProductTitle(data.product.title);
+          // The generic route exposes only its named plan; it never selects a
+          // fallback plan or price if the requested plan is unavailable.
+          setPlans([requestedPlan]);
+          setSelectedCode(requestedPlan.code);
+        })
+        .catch((loadError) => {
+          setError(loadError instanceof Error ? loadError.message : "無法載入產品資料，未建立任何付款。");
+        })
+        .finally(() => setLoadingCampaign(false));
+      return;
+    }
+
     fetch("/api/crowdfunding/ai-video")
       .then((r) => r.json())
       .then((data) => {
@@ -131,7 +169,7 @@ export default function CourseCheckout() {
       })
       .catch(() => setError("無法載入課程資料"))
       .finally(() => setLoadingCampaign(false));
-  }, []);
+  }, [isGenericCheckout, productSlug, requestedPlanCode]);
 
   // Region is chosen manually via the 台灣/海外 toggle (defaults to 台灣).
   // No IP geo-detection — it mislabelled many local visitors as overseas.
@@ -142,9 +180,15 @@ export default function CourseCheckout() {
       .catch(() => {});
   }, []);
 
-  const selectedPlan = plans.find((p) => p.code === selectedCode) || plans[0];
+  const selectedPlan = isGenericCheckout
+    ? plans.find((p) => p.code === requestedPlanCode)
+    : plans.find((p) => p.code === selectedCode) || plans[0];
   const basePrice = selectedPlan?.price ?? 0;
   const finalPrice = partnerApplied ? partnerApplied.finalPrice : basePrice;
+  const pricePrefix = isGenericCheckout ? `${campaign?.currency || "TWD"} ` : "NT$ ";
+  const summaryOriginalPrice = isGenericCheckout
+    ? selectedPlan?.originalPrice ?? campaign?.originalPrice ?? 0
+    : campaign?.originalPrice ?? 0;
 
   function validateForm(): string | null {
     if (!name.trim() || !email.trim() || !countryCode || !phone.trim() || !password) {
@@ -238,7 +282,7 @@ export default function CourseCheckout() {
     }
     if (typeof window.fbq === "function") {
       window.fbq("track", "InitiateCheckout", {
-        content_name: selectedPlan?.title || "AI 影音實戰",
+        content_name: selectedPlan?.title || (isGenericCheckout ? productTitle : "AI 影音實戰"),
         currency: "TWD",
         value: finalPrice,
       });
@@ -274,6 +318,8 @@ export default function CourseCheckout() {
           phone: fullPhone(),
           password,
           plan: selectedPlan.code,
+          productSlug: isGenericCheckout ? productSlug : undefined,
+          source: isGenericCheckout ? `product_checkout:${productSlug}` : undefined,
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
@@ -315,6 +361,7 @@ export default function CourseCheckout() {
           phone: fullPhone(),
           password,
           plan: selectedPlan.code,
+          productSlug: isGenericCheckout ? productSlug : undefined,
           installment: months,
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
@@ -363,10 +410,11 @@ export default function CourseCheckout() {
           phone: fullPhone(),
           password,
           plan: selectedPlan.code,
+          productSlug: isGenericCheckout ? productSlug : undefined,
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
-          source: "ai_video_checkout",
+          source: isGenericCheckout ? `product_checkout:${productSlug}` : "ai_video_checkout",
         }),
       });
       const data = await res.json();
@@ -409,6 +457,7 @@ export default function CourseCheckout() {
           phone: fullPhone(),
           password,
           plan: selectedPlan.code,
+          productSlug: isGenericCheckout ? productSlug : undefined,
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
@@ -470,6 +519,7 @@ export default function CourseCheckout() {
           phone: fullPhone(),
           password,
           plan: selectedPlan.code,
+          productSlug: isGenericCheckout ? productSlug : undefined,
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
@@ -489,7 +539,7 @@ export default function CourseCheckout() {
     }
   }
 
-  const vibePlan = plans.find((p) => p.code === VIBE_PLAN_CODE);
+  const vibePlan = !isGenericCheckout ? plans.find((p) => p.code === VIBE_PLAN_CODE) : undefined;
   const vibeFeatures =
     vibePlan && vibePlan.features.length > 0 ? vibePlan.features : VIBE_FALLBACK_FEATURES;
   const vibeDesc =
@@ -512,10 +562,16 @@ export default function CourseCheckout() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background text-center px-6">
         <div>
-          <p className="text-lg font-bold mb-2">找不到課程方案</p>
-          <button onClick={() => navigate("/course/ai-video")} className="text-primary underline">
-            返回課程頁
-          </button>
+          <p className="text-lg font-bold mb-2">{error || "找不到課程方案"}</p>
+          {isGenericCheckout ? (
+            <button onClick={() => window.history.back()} className="text-primary underline">
+              返回上一頁
+            </button>
+          ) : (
+            <button onClick={() => navigate("/course/ai-video")} className="text-primary underline">
+              返回課程頁
+            </button>
+          )}
         </div>
       </div>
     );
@@ -525,9 +581,15 @@ export default function CourseCheckout() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border">
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
-          <Link href="/course/ai-video" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="w-4 h-4" /> 回課程頁
-          </Link>
+          {isGenericCheckout ? (
+            <button onClick={() => window.history.back()} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="w-4 h-4" /> 返回上一頁
+            </button>
+          ) : (
+            <Link href="/course/ai-video" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="w-4 h-4" /> 回課程頁
+            </Link>
+          )}
           <span className="text-sm font-medium text-muted-foreground hidden sm:inline-flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-primary" /> 加密安全結帳
           </span>
@@ -535,13 +597,21 @@ export default function CourseCheckout() {
       </header>
 
       <div className="max-w-5xl mx-auto px-4 pt-6 sm:pt-8">
-        <div className="rounded-2xl overflow-hidden border border-border shadow-lg">
-          <img
-            src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8804_02_30.png"
-            alt="AI 影音實戰課程結帳橫幅"
-            className="w-full h-auto block"
-          />
-        </div>
+        {isGenericCheckout ? (
+          <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-lg">
+            <p className="text-sm font-medium text-muted-foreground mb-2">產品結帳</p>
+            <h1 className="text-2xl sm:text-3xl font-black">{productTitle}</h1>
+            {campaign.subtitle && <p className="mt-2 text-sm text-muted-foreground">{campaign.subtitle}</p>}
+          </div>
+        ) : (
+          <div className="rounded-2xl overflow-hidden border border-border shadow-lg">
+            <img
+              src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8804_02_30.png"
+              alt="AI 影音實戰課程結帳橫幅"
+              className="w-full h-auto block"
+            />
+          </div>
+        )}
       </div>
 
       <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10 grid md:grid-cols-5 gap-6 md:gap-8">
@@ -558,8 +628,9 @@ export default function CourseCheckout() {
             <label className="block text-sm font-medium mb-1">選擇方案</label>
             {plans.map((p) => {
               const selected = p.code === selectedCode;
-              const savings = campaign.originalPrice - p.price;
-              const isVibe = p.code === VIBE_PLAN_CODE;
+              const originalPrice = isGenericCheckout ? p.originalPrice ?? campaign.originalPrice : campaign.originalPrice;
+              const savings = originalPrice - p.price;
+              const isVibe = !isGenericCheckout && p.code === VIBE_PLAN_CODE;
               return (
                 <div
                   key={p.code}
@@ -569,7 +640,8 @@ export default function CourseCheckout() {
                 >
                   <button
                     type="button"
-                    onClick={() => setSelectedCode(p.code)}
+                      onClick={() => !isGenericCheckout && setSelectedCode(p.code)}
+                      disabled={isGenericCheckout}
                     className={`w-full text-left p-4 ${isVibe ? "pb-1" : ""} focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-xl`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -587,8 +659,10 @@ export default function CourseCheckout() {
                         )}
                       </div>
                       <div className="text-right shrink-0">
-                        <div className="text-xs text-muted-foreground line-through">NT$ {campaign.originalPrice.toLocaleString()}</div>
-                        <div className="text-xl font-black text-primary">NT$ {p.price.toLocaleString()}</div>
+                        {(!isGenericCheckout || originalPrice > p.price) && (
+                          <div className="text-xs text-muted-foreground line-through">{pricePrefix}{originalPrice.toLocaleString()}</div>
+                        )}
+                        <div className="text-xl font-black text-primary">{pricePrefix}{p.price.toLocaleString()}</div>
                         {savings > 0 && (
                           <div className="text-[10px] text-red-500 font-bold">省 NT$ {savings.toLocaleString()}</div>
                         )}
@@ -786,7 +860,7 @@ export default function CourseCheckout() {
                   {partnerApplied && (
                     <p className="text-xs text-green-600 font-medium flex items-center gap-1">
                       <CheckCircle className="w-3 h-3" />
-                      已套用折扣碼 {partnerApplied.code}，折抵 NT$ {partnerApplied.discountAmount.toLocaleString()}
+                      已套用折扣碼 {partnerApplied.code}，折抵 {pricePrefix}{partnerApplied.discountAmount.toLocaleString()}
                       {partnerApplied.partnerName && <span className="text-muted-foreground font-normal">（{partnerApplied.partnerName}）</span>}
                     </p>
                   )}
@@ -868,30 +942,32 @@ export default function CourseCheckout() {
             <h2 className="text-lg font-black mb-3">{selectedPlan?.title || "—"}</h2>
 
             <div className="space-y-1.5 pb-4 border-b border-border">
-              <div className="flex items-baseline justify-between text-sm">
-                <span className="text-muted-foreground">原價</span>
-                <span className="line-through text-muted-foreground">NT$ {campaign.originalPrice.toLocaleString()}</span>
-              </div>
+              {(!isGenericCheckout || summaryOriginalPrice > (selectedPlan?.price ?? 0)) && (
+                <div className="flex items-baseline justify-between text-sm">
+                  <span className="text-muted-foreground">原價</span>
+                  <span className="line-through text-muted-foreground">{pricePrefix}{summaryOriginalPrice.toLocaleString()}</span>
+                </div>
+              )}
               <div className="flex items-baseline justify-between">
-                <span className="text-sm font-bold">募資優惠價</span>
-                <span className={`font-black text-primary ${partnerApplied ? "text-lg line-through opacity-60" : "text-3xl"}`}>NT$ {selectedPlan?.price.toLocaleString()}</span>
+                <span className="text-sm font-bold">{isGenericCheckout ? "方案售價" : "募資優惠價"}</span>
+                <span className={`font-black text-primary ${partnerApplied ? "text-lg line-through opacity-60" : "text-3xl"}`}>{pricePrefix}{selectedPlan?.price.toLocaleString()}</span>
               </div>
               {partnerApplied && (
                 <div className="flex items-baseline justify-between pt-1">
                   <span className="text-sm font-bold text-green-600 flex items-center gap-1">
                     <Gift className="w-3.5 h-3.5" /> 折扣後
                   </span>
-                  <span className="text-3xl font-black text-green-600">NT$ {finalPrice.toLocaleString()}</span>
+                  <span className="text-3xl font-black text-green-600">{pricePrefix}{finalPrice.toLocaleString()}</span>
                 </div>
               )}
-              {selectedPlan && campaign.originalPrice > selectedPlan.price && (
+              {selectedPlan && summaryOriginalPrice > selectedPlan.price && (
                 <div className="inline-block mt-1 px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 text-xs font-bold">
-                  省 NT$ {(campaign.originalPrice - selectedPlan.price).toLocaleString()} ・約 {Math.round((selectedPlan.price / campaign.originalPrice) * 10)} 折
+                  省 {pricePrefix}{(summaryOriginalPrice - selectedPlan.price).toLocaleString()} ・約 {Math.round((selectedPlan.price / summaryOriginalPrice) * 10)} 折
                 </div>
               )}
               {partnerApplied && (
                 <div className="mt-1 text-xs text-green-600 font-medium">
-                  合作碼 {partnerApplied.code} 再折 NT$ {partnerApplied.discountAmount.toLocaleString()}
+                  合作碼 {partnerApplied.code} 再折 {pricePrefix}{partnerApplied.discountAmount.toLocaleString()}
                 </div>
               )}
             </div>
@@ -908,7 +984,7 @@ export default function CourseCheckout() {
 
             <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between">
               <span className="font-bold">應付總額</span>
-              <span className="text-2xl font-black">NT$ {finalPrice.toLocaleString()}</span>
+              <span className="text-2xl font-black">{pricePrefix}{finalPrice.toLocaleString()}</span>
             </div>
           </div>
         </div>
@@ -1038,33 +1114,37 @@ export default function CourseCheckout() {
                     </button>
                     </>)}
 
-                    <button
-                      type="button"
-                      onClick={goToLine}
-                      className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all"
-                    >
-                      <Banknote className="w-6 h-6 text-primary shrink-0" />
-                      <div className="flex-1 text-left">
-                        <p className="text-base font-bold">和潤現金分期</p>
-                        <p className="text-xs text-muted-foreground font-normal">透過 LINE 客服協助申請</p>
-                      </div>
-                      <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
-                    </button>
+                    {!isGenericCheckout && (
+                      <button
+                        type="button"
+                        onClick={goToLine}
+                        className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all"
+                      >
+                        <Banknote className="w-6 h-6 text-primary shrink-0" />
+                        <div className="flex-1 text-left">
+                          <p className="text-base font-bold">和潤現金分期</p>
+                          <p className="text-xs text-muted-foreground font-normal">透過 LINE 客服協助申請</p>
+                        </div>
+                        <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
+                      </button>
+                    )}
                   </>
                 )}
 
-                <button
-                  type="button"
-                  onClick={goToLine}
-                  className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all"
-                >
-                  <Sparkles className="w-6 h-6 text-primary shrink-0" />
-                  <div className="flex-1 text-left">
-                    <p className="text-base font-bold">其他支付方式</p>
-                    <p className="text-xs text-muted-foreground font-normal">微信、支付寶等請洽 LINE 客服</p>
-                  </div>
-                  <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
-                </button>
+                {!isGenericCheckout && (
+                  <button
+                    type="button"
+                    onClick={goToLine}
+                    className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-border hover:border-primary/40 transition-all"
+                  >
+                    <Sparkles className="w-6 h-6 text-primary shrink-0" />
+                    <div className="flex-1 text-left">
+                      <p className="text-base font-bold">其他支付方式</p>
+                      <p className="text-xs text-muted-foreground font-normal">微信、支付寶等請洽 LINE 客服</p>
+                    </div>
+                    <MessageCircle className="w-5 h-5 text-[#06C755] shrink-0" />
+                  </button>
+                )}
               </div>
             </motion.div>
           </motion.div>

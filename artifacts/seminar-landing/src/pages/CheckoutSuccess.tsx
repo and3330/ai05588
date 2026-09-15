@@ -10,8 +10,46 @@ interface PurchaseInfo {
   amount: string;
   currency: string;
   sessionId: string;
-  plan: string;
+  plan?: string | { code?: string; title?: string };
+  planCode?: string;
+  planTitle?: string;
   productName: string;
+  productSlug?: string;
+  productTitle?: string;
+  product?: { slug?: string; title?: string };
+}
+
+interface TrustedProductIdentity {
+  slug: string;
+  title: string;
+  planCode: string;
+  planTitle: string;
+}
+
+function purchasePlanCode(info: PurchaseInfo | null): string {
+  if (!info) return "";
+  if (typeof info.planCode === "string") return info.planCode;
+  if (typeof info.plan === "string") return info.plan;
+  return info.plan?.code || "";
+}
+
+function trustedGenericProduct(info: PurchaseInfo | null): TrustedProductIdentity | null {
+  if (!info) return null;
+  const product = info.product;
+  const slug = typeof info.productSlug === "string" ? info.productSlug : product?.slug;
+  const title = typeof info.productTitle === "string" ? info.productTitle : product?.title;
+  const planCode = typeof info.planCode === "string"
+    ? info.planCode
+    : typeof info.plan === "object" ? info.plan?.code : undefined;
+  const planTitle = typeof info.planTitle === "string"
+    ? info.planTitle
+    : typeof info.plan === "object" ? info.plan?.title : planCode;
+
+  // Identity comes only from the payment-status endpoint, whose lookup is
+  // gateway/DB verified. Do not use return query parameters or browser storage
+  // to decide whether an order is a generic product purchase.
+  if (!slug || !title || !planCode || !planTitle || slug === "ai-video") return null;
+  return { slug, title, planCode, planTitle };
 }
 
 function isGlobalPlan(plan?: string) {
@@ -312,10 +350,13 @@ export default function CheckoutSuccess() {
     );
   }
 
-  const isGlobal = isGlobalPlan(info?.plan);
-  const isStarter = info?.plan === "global-starter";
+  const genericCheckout = trustedGenericProduct(info);
+  const isGenericCheckoutSuccess = !!genericCheckout;
+  const resolvedPlanCode = purchasePlanCode(info);
+  const isGlobal = isGlobalPlan(resolvedPlanCode) && !isGenericCheckoutSuccess;
+  const isStarter = resolvedPlanCode === "global-starter";
 
-  const ewebinarPixelUrl = info && !isGlobal
+  const ewebinarPixelUrl = info && !isGlobal && !isGenericCheckoutSuccess
     ? `https://api.ewebinar.com/v1/conversion/pixel/989?webinarId=23759&email=${encodeURIComponent(info.email)}&amount=${encodeURIComponent(info.amount)}&currency=${encodeURIComponent(info.currency)}&orderId=${encodeURIComponent(info.sessionId)}&productId=nocoding-ai-course&productName=${encodeURIComponent(info.productName)}`
     : null;
 
@@ -414,6 +455,53 @@ export default function CheckoutSuccess() {
               className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm"
             >
               ← Back to home
+            </a>
+          </motion.div>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (genericCheckout) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col">
+        <div className="flex-1 flex items-center justify-center px-4 py-16">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="max-w-2xl w-full text-center"
+          >
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.2, type: "spring", stiffness: 200, damping: 15 }}
+              className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-8"
+            >
+              <CheckCircle className="w-10 h-10 text-green-600" />
+            </motion.div>
+            <h1 className="text-4xl sm:text-5xl font-black text-foreground mb-4">
+              {info?.name ? `${info.name}，` : ""}付款成功！
+            </h1>
+            <p className="text-xl text-muted-foreground mb-2">
+              已完成 <span className="text-primary font-bold">「{genericCheckout.title}」</span> 的付款
+            </p>
+            <p className="text-base text-muted-foreground mb-10">
+              方案：{genericCheckout.planTitle}
+              {info?.email && <>；登入資訊將寄送至 <span className="font-medium text-foreground">{info.email}</span></>}
+            </p>
+            <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm mb-10">
+              <BookOpen className="w-8 h-8 text-primary mx-auto mb-3" />
+              <h3 className="font-bold text-foreground mb-1">登入學員後台</h3>
+              <p className="text-sm text-muted-foreground">付款確認後，可查看此方案已開通的課程內容。</p>
+            </div>
+            <a
+              href="/student-portal/login"
+              className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
+            >
+              進入學員後台
+              <ArrowRight className="w-5 h-5" />
             </a>
           </motion.div>
         </div>

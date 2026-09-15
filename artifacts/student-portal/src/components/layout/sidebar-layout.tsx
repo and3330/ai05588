@@ -24,7 +24,7 @@ const LAST_SEEN_KEY = "nocoding_announcements_last_seen";
 
 const MOBILE_TABS = [
   { href: "/dashboard", match: ["/dashboard"], label: "首頁", icon: Home },
-  { href: "/my-courses", match: ["/my-courses", "/courses", "/lessons"], label: "課程", icon: BookOpen },
+  { href: "/my-courses?tab=all", match: ["/my-courses", "/courses", "/lessons"], label: "課程", icon: BookOpen },
   { href: "/downloads", match: ["/downloads", "/announcements", "/software", "/showcase"], label: "資源", icon: FileDown },
   { href: "/referral", match: ["/referral"], label: "推廣", icon: Gift },
   { href: "/settings", match: ["/settings", "/credit-history"], label: "我的", icon: User },

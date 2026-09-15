@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { isSeminarExpired } from "../lib/seminar-timer";
 import { db } from "@workspace/db";
-import { usersTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable, creditTransactionsTable } from "@workspace/db/schema";
+import { usersTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable, creditTransactionsTable, productPlansTable, productsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { validateOfficialWebsiteUrl } from "../lib/validate-website-url";
 import { airwallexRequest, isAirwallexConfigured, buildHostedCheckoutUrl } from "../airwallexClient";
@@ -27,9 +27,9 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     return;
   }
 
-  const { email, name, plan, password, referralCode, contractVersion, preOrderId, phone } = req.body as {
+  const { email, name, plan, password, referralCode, contractVersion, preOrderId, phone, productSlug } = req.body as {
     email?: string; name?: string; plan?: string; password?: string;
-    referralCode?: string; contractVersion?: string; preOrderId?: number; phone?: string;
+    referralCode?: string; contractVersion?: string; preOrderId?: number; phone?: string; productSlug?: string;
   };
 
   if (!email || !name) {
@@ -51,6 +51,14 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     res.status(400).json({ message: "密碼至少需要 6 個字元" });
     return;
   }
+  let trustedProduct: { productSlug: string; productTitle: string; planCode: string; planTitle: string } | null = null;
+  try {
+    const { resolveActiveCheckoutPlan } = await import("../lib/courseAccess");
+    trustedProduct = await resolveActiveCheckoutPlan(productSlug, plan);
+  } catch (err) {
+    res.status(400).json({ message: err instanceof Error ? err.message : "產品方案驗證失敗" });
+    return;
+  }
 
   // Card payments can be confirmed later via webhook, so the order MUST be
   // durably linked to a pending purchase row before we hand back a checkout
@@ -61,7 +69,7 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const isCfPlan = !!plan && plan.startsWith("ai-video-");
+  const isCfPlan = !!plan && !["seminar", "ai-video", "global-starter", "global-full", "direct"].includes(plan);
   let cfRow: { code: string; title: string; price: number } | null = null;
   if (isCfPlan) {
     const { productPlansTable } = await import("@workspace/db/schema");
@@ -111,13 +119,14 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
         customerEmail: email,
         customerPhone: phone.trim(),
         plan: isCfPlan ? cfRow!.code : isSeminarPlan ? "seminar" : "direct",
-        productName: isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME,
+        productName: trustedProduct ? `${trustedProduct.productTitle} · ${trustedProduct.planTitle}` : isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME,
         passwordHash,
         ...(finalReferralCode ? { referralCode: finalReferralCode } : {}),
         ...(appliedPartner ? { partnerCode: appliedPartner.code, partnerDiscount: String(appliedPartner.discountAmount) } : {}),
         ...(contractVersion ? { contractVersion } : {}),
         clientIp,
         ...(preOrderId ? { preOrderId: String(preOrderId) } : {}),
+        ...(trustedProduct ? { productSlug: trustedProduct.productSlug } : {}),
       },
     })) as { id: string; client_secret: string };
 
@@ -167,8 +176,9 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
       pendingReferralCodes.set(preOrderId, finalReferralCode);
     }
 
-    const successUrl = `${baseUrl}/checkout/success?airwallex=1`;
-    const failUrl = `${baseUrl}/checkout`;
+    const contextQuery = trustedProduct ? `&product=${encodeURIComponent(trustedProduct.productSlug)}&plan=${encodeURIComponent(trustedProduct.planCode)}` : "";
+    const successUrl = `${baseUrl}/checkout/success?airwallex=1${contextQuery}`;
+    const failUrl = trustedProduct ? `${baseUrl}/course/${encodeURIComponent(trustedProduct.productSlug)}/checkout?plan=${encodeURIComponent(trustedProduct.planCode)}` : `${baseUrl}/checkout`;
     const redirectUrl = buildHostedCheckoutUrl({
       intentId: paymentIntent.id,
       clientSecret: paymentIntent.client_secret,
@@ -627,6 +637,7 @@ router.get("/airwallex/landing-purchase-info", async (req, res) => {
         currency: purchasesTable.currency,
         status: purchasesTable.status,
         productName: purchasesTable.productName,
+        planCode: purchasesTable.planCode,
       })
       .from(purchasesTable)
       .where(eq(purchasesTable.airwallexPaymentIntentId, intentId))
@@ -647,7 +658,11 @@ router.get("/airwallex/landing-purchase-info", async (req, res) => {
     const productName = purchase.productName || COURSE_PRODUCT_NAME;
     const isGlobalStarter = productName.includes("Starter Plan");
     const isGlobalFull = productName.includes("Full Plan");
-    const plan = isGlobalStarter ? "global-starter" : isGlobalFull ? "global-full" : "";
+    const plan = purchase.planCode || (isGlobalStarter ? "global-starter" : isGlobalFull ? "global-full" : "");
+    const [product] = purchase.planCode ? await db.select({
+      slug: productsTable.slug, title: productsTable.title, planCode: productPlansTable.code, planTitle: productPlansTable.title,
+    }).from(productPlansTable).innerJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
+      .where(eq(productPlansTable.code, purchase.planCode)).limit(1) : [];
 
     res.json({
       status: purchase.status === "completed" ? "paid" : purchase.status,
@@ -657,7 +672,11 @@ router.get("/airwallex/landing-purchase-info", async (req, res) => {
       currency: (purchase.currency || "TWD").toUpperCase(),
       sessionId: `airwallex:${intentId}`,
       plan,
+      planCode: product?.planCode || purchase.planCode || plan,
+      planTitle: product?.planTitle || null,
       productName,
+      productSlug: product?.slug || null,
+      productTitle: product?.title || null,
     });
   } catch (err) {
     console.error("Airwallex landing purchase info error:", err);

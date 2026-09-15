@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { isSeminarExpired } from "../lib/seminar-timer";
 import Stripe from "stripe";
 import { db } from "@workspace/db";
-import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable, consultationMessagesTable, purchaseAgreementsTable, lessonsTable, lessonProgressTable, coursesTable } from "@workspace/db/schema";
+import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable, consultationMessagesTable, purchaseAgreementsTable, lessonsTable, lessonProgressTable, coursesTable, productPlansTable, productsTable } from "@workspace/db/schema";
 import { eq, and, sql, desc, isNull, or, gt, inArray } from "drizzle-orm";
 import { getStripeClient } from "../stripeClient";
 import { getBaseUrl } from "../lib/base-url";
@@ -230,8 +230,8 @@ router.get("/stripe/verify-payment", async (req, res) => {
 const VALID_CONTRACT_VERSIONS = ["v1.0", "v1.1", "v1.2"];
 
 router.post("/stripe/pre-order", async (req, res) => {
-  const { email, name, plan, password, referralCode, contractVersion, phone, signatureData, source } = req.body as {
-    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string; phone?: string; signatureData?: string; source?: string;
+  const { email, name, plan, password, referralCode, contractVersion, phone, signatureData, source, productSlug } = req.body as {
+    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string; phone?: string; signatureData?: string; source?: string; productSlug?: string;
   };
   const orderSource = typeof source === "string" && source.trim() ? source.trim().slice(0, 50) : null;
 
@@ -267,7 +267,16 @@ router.post("/stripe/pre-order", async (req, res) => {
   }
 
   const isSeminarPlan = plan === "seminar";
-  const isCfPlan = !!plan && plan.startsWith("ai-video-");
+  // DB plans are deliberately not prefix-gated: newly configured scoped
+  // access plans have a real checkout path without changing legacy aliases.
+  const isCfPlan = !!plan && !["seminar", "ai-video", "global-starter", "global-full", "direct"].includes(plan);
+  try {
+    const { resolveActiveCheckoutPlan } = await import("../lib/courseAccess");
+    await resolveActiveCheckoutPlan(productSlug, plan);
+  } catch (err) {
+    res.status(400).json({ message: err instanceof Error ? err.message : "產品方案驗證失敗" });
+    return;
+  }
   let cfRow: { code: string; title: string; price: number } | null = null;
   if (isCfPlan) {
     const { productPlansTable } = await import("@workspace/db/schema");
@@ -365,12 +374,11 @@ router.post("/stripe/pre-order", async (req, res) => {
       await db.update(usersTable).set(phoneUpdate).where(eq(usersTable.id, userId));
     }
 
-    const isCfPlanPre = !!plan && plan.startsWith("ai-video-");
     const [purchase] = await db
       .insert(purchasesTable)
       .values({
         userId,
-        productName: isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME,
+        productName: isCfPlan ? `課程方案 · ${cfRow!.title}` : COURSE_PRODUCT_NAME,
         amount: amount * 100,
         currency: "twd",
         status: "pending",
@@ -425,9 +433,9 @@ export const pendingReferralCodes = new Map<number, string>();
 export const pendingPartnerCodes = new Map<number, string>();
 
 router.post("/stripe/landing-checkout", async (req, res) => {
-  const { email, name, plan, password, referralCode, contractVersion, preOrderId, phone, preferredPaymentMethod } = req.body as {
+  const { email, name, plan, password, referralCode, contractVersion, preOrderId, phone, preferredPaymentMethod, productSlug } = req.body as {
     preferredPaymentMethod?: "card" | "alipay" | "wechat_pay";
-    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string; preOrderId?: number; phone?: string;
+    email?: string; name?: string; plan?: string; password?: string; referralCode?: string; contractVersion?: string; preOrderId?: number; phone?: string; productSlug?: string;
   };
 
   if (!email || !name) {
@@ -457,7 +465,15 @@ router.post("/stripe/landing-checkout", async (req, res) => {
 
   const isSeminarPlan = plan === "seminar";
   const isAiVideoLegacyPlan = plan === "ai-video";
-  const isCrowdfundingPlan = !!plan && plan.startsWith("ai-video-");
+  const isCrowdfundingPlan = !!plan && !["seminar", "ai-video", "global-starter", "global-full", "direct"].includes(plan);
+  let trustedProduct: Awaited<ReturnType<typeof import("../lib/courseAccess").resolveActiveCheckoutPlan>> = null;
+  try {
+    const { resolveActiveCheckoutPlan } = await import("../lib/courseAccess");
+    trustedProduct = await resolveActiveCheckoutPlan(productSlug, plan);
+  } catch (err) {
+    res.status(400).json({ message: err instanceof Error ? err.message : "產品方案驗證失敗" });
+    return;
+  }
 
   let cfPlanRow: { code: string; title: string; description: string | null; price: number } | null = null;
   if (isCrowdfundingPlan) {
@@ -511,12 +527,16 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       : isSeminarPlan
         ? "說明會限定優惠"
         : "直接購買";
-    stripeProductName = isCrowdfundingPlan
+    stripeProductName = trustedProduct
+      ? `${trustedProduct.productTitle} · ${trustedProduct.planTitle}`
+      : isCrowdfundingPlan
       ? `AI 影音實戰 · ${cfPlanRow!.title}`
       : isAiVideoLegacyPlan
         ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
         : `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`;
-    stripeProductDesc = isCrowdfundingPlan
+    stripeProductDesc = trustedProduct
+      ? `產品方案：${trustedProduct.productTitle}`
+      : isCrowdfundingPlan
       ? (cfPlanRow!.description || "AI 影音實戰募資優惠")
       : isAiVideoLegacyPlan
         ? "10 堂完整 AI 影音實戰課程（直播+錄播）· 講師：黃宏瑞 · AI 大學限定優惠"
@@ -548,7 +568,9 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     const cancelUrl = isGlobal
       ? `${baseUrl}/global`
       : isCrowdfundingPlan
-        ? `${baseUrl}/course/ai-video/checkout?plan=${encodeURIComponent(cfPlanRow!.code)}`
+        ? trustedProduct
+          ? `${baseUrl}/course/${encodeURIComponent(trustedProduct.productSlug)}/checkout?plan=${encodeURIComponent(trustedProduct.planCode)}`
+          : `${baseUrl}/course/ai-video/checkout?plan=${encodeURIComponent(cfPlanRow!.code)}`
         : isAiVideoLegacyPlan
           ? `${baseUrl}/course/ai-video`
           : `${baseUrl}/checkout`;
@@ -579,7 +601,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         },
       ],
       mode: "payment",
-      success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}${trustedProduct ? `&product=${encodeURIComponent(trustedProduct.productSlug)}&plan=${encodeURIComponent(trustedProduct.planCode)}` : ""}`,
       cancel_url: cancelUrl,
       metadata: {
         type: "landing_purchase",
@@ -597,6 +619,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
         ...(contractVersion ? { contractVersion } : {}),
         clientIp: (req.headers["x-forwarded-for"]?.toString().split(",")[0]?.trim()) || req.ip || "",
         ...(preOrderId ? { preOrderId: String(preOrderId) } : {}),
+        ...(trustedProduct ? { productSlug: trustedProduct.productSlug } : {}),
       },
     });
 
@@ -888,9 +911,15 @@ router.get("/stripe/landing-purchase-info", async (req, res) => {
     }
 
     const planMeta = session.metadata?.plan || "";
+    const [product] = planMeta ? await db.select({
+      slug: productsTable.slug, title: productsTable.title, planCode: productPlansTable.code, planTitle: productPlansTable.title,
+    }).from(productPlansTable).innerJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
+      .where(eq(productPlansTable.code, planMeta)).limit(1) : [];
     const isGlobal = planMeta === "global-starter" || planMeta === "global-full";
     const sessionCurrency = (session.currency || "twd").toUpperCase();
-    const productName = isGlobal
+    const productName = product
+      ? `${product.title} · ${product.planTitle}`
+      : isGlobal
       ? planMeta === "global-starter"
         ? "Nocoding AI University — Starter Plan"
         : "Nocoding AI University — Full Plan"
@@ -911,7 +940,11 @@ router.get("/stripe/landing-purchase-info", async (req, res) => {
       currency: sessionCurrency,
       sessionId: session.id,
       plan: planMeta,
+      planCode: product?.planCode || planMeta,
+      planTitle: product?.planTitle || null,
       productName,
+      productSlug: product?.slug || null,
+      productTitle: product?.title || null,
     });
   } catch (err) {
     console.error("Landing purchase info error:", err);

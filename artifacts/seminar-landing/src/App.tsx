@@ -67,6 +67,7 @@ function Router() {
         <Route path="/articles/:slug" component={Article} />
         <Route path="/replit-credits" component={ReplitCredits} />
         <Route path="/course/ai-video/checkout" component={CourseCheckout} />
+        <Route path="/course/:productSlug/checkout" component={CourseCheckout} />
         <Route path="/course/ai-video" component={AiVideoCourse} />
         <Route path="/global/checkout" component={GlobalCheckout} />
         <Route path="/global" component={Global} />

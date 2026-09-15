@@ -26,7 +26,15 @@ interface Lesson {
   submitted?: boolean;
   requireAssignment?: boolean;
   tierLocked?: boolean;
+  accessLevel?: AccessLevel | null;
+  accessibleLessons?: number | null;
   releaseDate?: string | null;
+}
+
+interface AccessLevel {
+  id: number | null;
+  code: string;
+  title: string;
 }
 
 interface CourseMeta {
@@ -38,6 +46,8 @@ interface CourseMeta {
   comingSoon: boolean;
   comingSoonMessage: string | null;
   enrolled: boolean;
+  accessLevel?: AccessLevel | null;
+  accessibleLessons?: number | null;
 }
 
 const containerVariants = {
@@ -152,8 +162,9 @@ export default function CourseDetail() {
     );
   }
 
-  const completedCount = lessons.filter((l) => l.completed).length;
+  const completedCount = lessons.filter((l) => l.completed && !l.tierLocked).length;
   const totalCount = lessons.length;
+  const accessibleCount = course.accessibleLessons ?? totalCount;
   const isEmpty = totalCount === 0;
 
   return (
@@ -182,6 +193,13 @@ export default function CourseDetail() {
           {course.description && (
             <p className="mt-4 text-muted-foreground max-w-2xl">{course.description}</p>
           )}
+          {course.accessLevel && (
+            <div className="mt-5 inline-flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm">
+              <Lock className="h-4 w-4 text-primary" />
+              <span className="text-muted-foreground">目前課程權限</span>
+              <span className="font-bold text-primary">{course.accessLevel.title}</span>
+            </div>
+          )}
         </div>
       </motion.div>
 
@@ -207,7 +225,9 @@ export default function CourseDetail() {
               課程內容
             </h2>
             <span className="px-4 py-1.5 rounded-full bg-primary/10 text-primary font-medium text-sm">
-              已完成 {completedCount}/{totalCount} 堂
+              {course.accessLevel
+                ? `可觀看 ${accessibleCount}/${totalCount} 堂．已完成 ${completedCount}/${accessibleCount} 堂`
+                : `已完成 ${completedCount}/${totalCount} 堂`}
             </span>
           </div>
 
@@ -310,7 +330,11 @@ function LessonCard({
           <span className="text-sm font-medium text-muted-foreground">
             {lesson.releaseDate && new Date(lesson.releaseDate) > new Date()
               ? `${new Date(lesson.releaseDate).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })} 開放`
-              : prevRequiresAssignment ? "完成上一堂課並提交作業" : "完成上一堂課解鎖"}
+              : lesson.tierLocked
+                ? lesson.accessLevel
+                  ? `「${lesson.accessLevel.title}」未包含此單元`
+                  : "此方案未包含此單元"
+                : prevRequiresAssignment ? "完成上一堂課並提交作業" : "完成上一堂課解鎖"}
           </span>
         )}
       </div>

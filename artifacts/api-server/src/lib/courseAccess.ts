@@ -5,13 +5,18 @@ import {
   courseEnrollmentEventsTable,
   usersTable,
   productPlansTable,
+  productsTable,
+  productPlanCourseAccessLevelsTable,
+  courseAccessLevelsTable,
+  courseAccessEntitlementsTable,
   COURSE_GRANT_SOURCES,
   type CourseGrantSource,
 } from "@workspace/db/schema";
-import { eq, inArray, and } from "drizzle-orm";
+import { eq, inArray, and, sql } from "drizzle-orm";
 import { recordUserEvent, type DbExecutor } from "./userEvents";
 
 export type CourseTier = "starter" | "full";
+export type CourseAccessMode = "legacy" | "scoped";
 
 const GRANT_SOURCE_SET = new Set<string>(COURSE_GRANT_SOURCES);
 
@@ -93,6 +98,7 @@ export type GrantCourseInput = {
   grantSource?: CourseGrantSource;
   actorId?: number | null;
   tier?: CourseTier;
+  accessMode?: CourseAccessMode;
 };
 
 export type RevokeCourseInput = {
@@ -134,7 +140,7 @@ export async function grantCourse(
   input: GrantCourseInput,
   executor?: DbExecutor,
 ): Promise<{ inserted: boolean }> {
-  const { userId, courseSlug, source, actorId, tier = "full" } = input;
+  const { userId, courseSlug, source, actorId, tier = "full", accessMode = "legacy" } = input;
   const reader = executor ?? db;
   const [c] = await reader
     .select({ id: coursesTable.id, slug: coursesTable.slug, title: coursesTable.title })
@@ -164,6 +170,7 @@ export async function grantCourse(
         userId,
         courseId: c.id,
         tier,
+        accessMode,
         source,
         grantSource,
         grantReason,
@@ -174,6 +181,18 @@ export async function grantCourse(
       })
       .returning({ id: courseEnrollmentsTable.id });
     const didInsert = ret.length > 0;
+    // A later legacy/manual/full grant must dominate a prior scoped enrollment.
+    // We retain immutable scoped snapshots (additive history), but restore the
+    // historical global-tier read path rather than leaving the learner scoped.
+    if (!didInsert && accessMode === "legacy") {
+      await tx.update(courseEnrollmentsTable).set({
+        accessMode: "legacy",
+        tier: sql`CASE WHEN ${courseEnrollmentsTable.tier} = 'full' OR ${tier} = 'full' THEN 'full' ELSE 'starter' END`,
+      }).where(and(
+        eq(courseEnrollmentsTable.userId, userId),
+        eq(courseEnrollmentsTable.courseId, c.id),
+      ));
+    }
 
     await tx.insert(courseEnrollmentEventsTable).values({
       userId,
@@ -355,7 +374,7 @@ export async function grantCoursesByPlanCode(
   if (!planCode) return false;
   const reader = executor ?? db;
   const [plan] = await reader
-    .select({ grantsCourseCodes: productPlansTable.grantsCourseCodes })
+    .select({ id: productPlansTable.id, grantsCourseCodes: productPlansTable.grantsCourseCodes })
     .from(productPlansTable)
     .where(eq(productPlansTable.code, planCode))
     .limit(1);
@@ -363,6 +382,99 @@ export async function grantCoursesByPlanCode(
     console.warn(`[courseAccess] plan code "${planCode}" not found`);
     return false;
   }
+  // A gateway retry for an already-sold scoped snapshot must be harmless even
+  // if the admin archived the level after that sale. Never reinterpret it as a
+  // fresh legacy grant.
+  const existingReplay = await reader.select({ id: courseAccessEntitlementsTable.id })
+    .from(courseAccessEntitlementsTable)
+    .where(and(eq(courseAccessEntitlementsTable.userId, userId), eq(courseAccessEntitlementsTable.sourceKey, source)))
+    .limit(1);
+  if (existingReplay.length) return true;
+  const mappings: {
+    courseId: number; accessLevelId: number; courseSlug: string; levelCode: string;
+    levelTitle: string; lessonIds: number[]; levelIsActive: boolean; archivedAt: Date | null; levelCourseId: number;
+  }[] = await reader
+    .select({
+      courseId: productPlanCourseAccessLevelsTable.courseId,
+      accessLevelId: productPlanCourseAccessLevelsTable.accessLevelId,
+      courseSlug: coursesTable.slug,
+      levelCode: courseAccessLevelsTable.code,
+      levelTitle: courseAccessLevelsTable.title,
+      lessonIds: courseAccessLevelsTable.lessonIds,
+      levelIsActive: courseAccessLevelsTable.isActive,
+      archivedAt: courseAccessLevelsTable.archivedAt,
+      levelCourseId: courseAccessLevelsTable.courseId,
+    })
+    .from(productPlanCourseAccessLevelsTable)
+    .innerJoin(coursesTable, eq(productPlanCourseAccessLevelsTable.courseId, coursesTable.id))
+    .innerJoin(courseAccessLevelsTable, eq(productPlanCourseAccessLevelsTable.accessLevelId, courseAccessLevelsTable.id))
+    .where(eq(productPlanCourseAccessLevelsTable.productPlanId, plan.id));
+
+  // An unmapped plan is intentionally the old route. A mapped plan is all or
+  // nothing: never silently fall through to the legacy full-course grant.
+  if (mappings.length > 0) {
+    const grants: string[] = Array.isArray(plan.grantsCourseCodes) ? plan.grantsCourseCodes as string[] : [];
+    const invalid = mappings.some((m) =>
+      !m.levelIsActive ||
+      m.archivedAt !== null ||
+      m.levelCourseId !== m.courseId ||
+      !Array.isArray(m.lessonIds) ||
+      m.lessonIds.length === 0 ||
+      !grants.includes(m.courseSlug),
+    );
+    if (invalid) {
+      throw new Error(`[courseAccess] invalid scoped configuration for plan "${planCode}"`);
+    }
+    const uniqueCourses = new Set(mappings.map((m) => m.courseId));
+    if (uniqueCourses.size !== mappings.length || new Set(grants).size !== grants.length || grants.length !== mappings.length || grants.some((slug) => !mappings.some((mapping) => mapping.courseSlug === slug))) {
+      throw new Error(`[courseAccess] scoped mappings must exactly cover every granted course for plan "${planCode}"`);
+    }
+
+    const work = async (tx: DbExecutor) => {
+      for (const m of mappings) {
+        // Snapshot level data at purchase time. Future level edits/archive
+        // never reduce prior entitlements.
+        await tx.insert(courseAccessEntitlementsTable).values({
+          userId,
+          courseId: m.courseId,
+          accessLevelId: m.accessLevelId,
+          levelCode: m.levelCode,
+          levelTitle: m.levelTitle,
+          lessonIds: m.lessonIds,
+          planCode,
+          sourceKey: source,
+        }).onConflictDoNothing({
+          target: [courseAccessEntitlementsTable.userId, courseAccessEntitlementsTable.courseId, courseAccessEntitlementsTable.sourceKey],
+        });
+        const inserted = await tx.insert(courseEnrollmentsTable).values({
+          userId,
+          courseId: m.courseId,
+          tier: "starter",
+          accessMode: "scoped",
+          source,
+          grantSource: resolveSource(source, undefined, null).grantSource,
+          grantReason: `${source}|plan=${planCode}`,
+          grantedByActorId: actorUserId ?? null,
+        }).onConflictDoNothing({
+          target: [courseEnrollmentsTable.userId, courseEnrollmentsTable.courseId],
+        }).returning({ id: courseEnrollmentsTable.id });
+        if (inserted.length) {
+          await tx.insert(courseEnrollmentEventsTable).values({
+            userId, courseId: m.courseId, courseSlug: m.courseSlug, eventType: "grant",
+            grantSource: resolveSource(source, undefined, null).grantSource,
+            grantReason: `${source}|plan=${planCode}`, tier: "starter",
+            actorUserId: actorUserId ?? null,
+            payload: { scoped: true, planCode, accessLevelId: m.accessLevelId, levelCode: m.levelCode },
+          });
+        }
+      }
+    };
+    if (executor) await work(executor);
+    else await db.transaction(work);
+    await extendMembershipExpiry(userId, reader);
+    return true;
+  }
+
   const slugs = Array.isArray(plan.grantsCourseCodes) ? plan.grantsCourseCodes : [];
   if (slugs.length === 0) {
     console.warn(`[courseAccess] plan "${planCode}" has no grants_course_codes configured`);
@@ -384,6 +496,128 @@ export async function grantCoursesByPlanCode(
     );
   }
   return true;
+}
+
+export async function planHasScopedAccessLevels(planCode: string | null | undefined): Promise<boolean> {
+  if (!planCode) return false;
+  const [row] = await db
+    .select({ id: productPlanCourseAccessLevelsTable.id })
+    .from(productPlanCourseAccessLevelsTable)
+    .innerJoin(productPlansTable, eq(productPlanCourseAccessLevelsTable.productPlanId, productPlansTable.id))
+    .where(eq(productPlansTable.code, planCode))
+    .limit(1);
+  return !!row;
+}
+
+/** Validate optional generic checkout context server-side; never trust a URL
+ * product slug to choose a plan, price, label, or post-payment destination. */
+export async function resolveActiveCheckoutPlan(
+  productSlug: string | null | undefined,
+  planCode: string | null | undefined,
+): Promise<{ productSlug: string; productTitle: string; planCode: string; planTitle: string } | null> {
+  const legacyAliases = new Set(["seminar", "ai-video", "global-starter", "global-full", "direct"]);
+  if (!planCode) {
+    if (productSlug) throw new Error("產品結帳缺少方案");
+    return null;
+  }
+  const [row] = await db.select({
+    productSlug: productsTable.slug, productTitle: productsTable.title,
+    planCode: productPlansTable.code, planTitle: productPlansTable.title,
+    productActive: productsTable.isActive, planActive: productPlansTable.isActive,
+  }).from(productPlansTable).innerJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
+    .where(eq(productPlansTable.code, planCode)).limit(1);
+  if (!row) {
+    if (productSlug) throw new Error("方案不屬於指定產品或已下架");
+    // This is an intentionally preserved legacy alias, not a DB plan.
+    if (legacyAliases.has(planCode)) return null;
+    return null;
+  }
+  if (!row.productActive || !row.planActive || (productSlug && row.productSlug !== productSlug)) {
+    throw new Error("方案不屬於指定產品或已下架");
+  }
+  await assertScopedPlanConfiguration(planCode);
+  return { productSlug: row.productSlug, productTitle: row.productTitle, planCode: row.planCode, planTitle: row.planTitle };
+}
+
+/** Returns false for a legacy/unmapped plan; throws before charging for any
+ * incomplete scoped configuration. */
+export async function assertScopedPlanConfiguration(planCode: string, executor?: DbExecutor): Promise<boolean> {
+  const reader = executor ?? db;
+  const [plan] = await reader.select({ id: productPlansTable.id, grants: productPlansTable.grantsCourseCodes })
+    .from(productPlansTable).where(eq(productPlansTable.code, planCode)).limit(1);
+  if (!plan) return false;
+  const mappings: { courseId: number; courseSlug: string; levelCourseId: number; active: boolean; archivedAt: Date | null; lessonIds: number[] }[] = await reader.select({
+    courseId: productPlanCourseAccessLevelsTable.courseId, courseSlug: coursesTable.slug,
+    levelCourseId: courseAccessLevelsTable.courseId, active: courseAccessLevelsTable.isActive,
+    archivedAt: courseAccessLevelsTable.archivedAt, lessonIds: courseAccessLevelsTable.lessonIds,
+  }).from(productPlanCourseAccessLevelsTable)
+    .innerJoin(coursesTable, eq(productPlanCourseAccessLevelsTable.courseId, coursesTable.id))
+    .innerJoin(courseAccessLevelsTable, eq(productPlanCourseAccessLevelsTable.accessLevelId, courseAccessLevelsTable.id))
+    .where(eq(productPlanCourseAccessLevelsTable.productPlanId, plan.id));
+  if (!mappings.length) return false;
+  const grants: string[] = Array.isArray(plan.grants) ? plan.grants as string[] : [];
+  const mappedSlugs = new Set(mappings.map((mapping) => mapping.courseSlug));
+  const invalid = mappings.some((mapping) => !mapping.active || mapping.archivedAt !== null || mapping.levelCourseId !== mapping.courseId || !mapping.lessonIds?.length)
+    || new Set(grants).size !== grants.length
+    || grants.length !== mappedSlugs.size
+    || grants.some((slug) => !mappedSlugs.has(slug));
+  if (invalid) throw new Error("範圍權限方案設定無效或已封存");
+  return true;
+}
+
+export type UserCourseAccess = {
+  enrolled: boolean;
+  mode: CourseAccessMode | null;
+  lessonIds: Set<number> | null;
+  legacyTier: "none" | "starter" | "full";
+  accessLevel: { id: number | null; code: string; title: string } | null;
+};
+
+export function isLessonAllowedByCourseAccess(
+  access: UserCourseAccess,
+  lessonId: number,
+  tierRequired: "starter" | "full",
+): boolean {
+  const snapshotAllowed = access.lessonIds?.has(lessonId) ?? false;
+  if (access.mode === "scoped") return snapshotAllowed;
+  if (snapshotAllowed) return true;
+  return access.legacyTier === "full" || (access.legacyTier === "starter" && tierRequired === "starter");
+}
+
+/**
+ * The sole read-side authority for scoped access. In particular, a scoped
+ * enrollment must not inherit users.courseTier === full.
+ */
+export async function getUserCourseAccess(userId: number, courseId: number, executor?: DbExecutor): Promise<UserCourseAccess> {
+  const reader = executor ?? db;
+  const [user] = await reader.select({ role: usersTable.role, courseTier: usersTable.courseTier }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (user?.role === "admin" || user?.role === "sub_admin") {
+    return { enrolled: true, mode: "legacy", lessonIds: null, legacyTier: "full", accessLevel: null };
+  }
+  const [enrollment] = await reader.select({ accessMode: courseEnrollmentsTable.accessMode })
+    .from(courseEnrollmentsTable)
+    .where(and(eq(courseEnrollmentsTable.userId, userId), eq(courseEnrollmentsTable.courseId, courseId))).limit(1);
+  const legacyTier = (user?.courseTier as "none" | "starter" | "full" | undefined) ?? "none";
+  if (!enrollment) return { enrolled: false, mode: null, lessonIds: new Set(), legacyTier, accessLevel: null };
+  const rows = await reader.select({
+    id: courseAccessEntitlementsTable.id,
+    levelId: courseAccessEntitlementsTable.accessLevelId,
+    levelCode: courseAccessEntitlementsTable.levelCode,
+    levelTitle: courseAccessEntitlementsTable.levelTitle,
+    lessonIds: courseAccessEntitlementsTable.lessonIds,
+  }).from(courseAccessEntitlementsTable).where(and(
+    eq(courseAccessEntitlementsTable.userId, userId),
+    eq(courseAccessEntitlementsTable.courseId, courseId),
+  ));
+  const ids = new Set<number>();
+  for (const row of rows) for (const id of row.lessonIds ?? []) ids.add(id);
+  const selected = [...rows].sort((a, b) =>
+    ((b.lessonIds?.length ?? 0) - (a.lessonIds?.length ?? 0)) || (a.id - b.id),
+  )[0];
+  return {
+    enrolled: true, mode: enrollment.accessMode as CourseAccessMode, lessonIds: rows.length ? ids : null, legacyTier,
+    accessLevel: selected ? { id: selected.levelId, code: selected.levelCode, title: selected.levelTitle } : null,
+  };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { pgTable, text, serial, integer, timestamp, boolean, uniqueIndex, jsonb, index, real } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
+import { productPlansTable } from "./products";
 
 export const COURSE_GRANT_SOURCES = [
   "stripe",
@@ -45,6 +46,9 @@ export const courseEnrollmentsTable = pgTable(
       .notNull()
       .references(() => coursesTable.id, { onDelete: "cascade" }),
     tier: text("tier", { enum: ["starter", "full"] }).notNull().default("full"),
+    // Legacy rows keep global tier behavior. Scoped is written only by the
+    // opt-in product-plan access-level fulfillment path.
+    accessMode: text("access_mode", { enum: ["legacy", "scoped"] }).notNull().default("legacy"),
     source: text("source"),
     grantSource: text("grant_source", { enum: COURSE_GRANT_SOURCES }),
     grantReason: text("grant_reason"),
@@ -55,6 +59,63 @@ export const courseEnrollmentsTable = pgTable(
   },
   (t) => ({
     userCourseUnique: uniqueIndex("course_enrollments_user_course_uniq").on(t.userId, t.courseId),
+  }),
+);
+
+export const courseAccessLevelsTable = pgTable(
+  "course_access_levels",
+  {
+    id: serial("id").primaryKey(),
+    courseId: integer("course_id").notNull().references(() => coursesTable.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    lessonIds: jsonb("lesson_ids").$type<number[]>().notNull().default([]),
+    isActive: boolean("is_active").notNull().default(true),
+    archivedAt: timestamp("archived_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    courseCodeUnique: uniqueIndex("course_access_levels_course_code_uniq").on(t.courseId, t.code),
+    courseIdx: index("course_access_levels_course_idx").on(t.courseId),
+  }),
+);
+
+// Mapping deliberately lives separately from legacy grants_course_codes: an
+// absent mapping means the plan follows old behavior exactly.
+export const productPlanCourseAccessLevelsTable = pgTable(
+  "product_plan_course_access_levels",
+  {
+    id: serial("id").primaryKey(),
+    productPlanId: integer("product_plan_id").notNull().references(() => productPlansTable.id, { onDelete: "cascade" }),
+    courseId: integer("course_id").notNull().references(() => coursesTable.id, { onDelete: "cascade" }),
+    accessLevelId: integer("access_level_id").notNull().references(() => courseAccessLevelsTable.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    planCourseUnique: uniqueIndex("product_plan_course_access_levels_plan_course_uniq").on(t.productPlanId, t.courseId),
+  }),
+);
+
+export const courseAccessEntitlementsTable = pgTable(
+  "course_access_entitlements",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+    courseId: integer("course_id").notNull().references(() => coursesTable.id, { onDelete: "cascade" }),
+    accessLevelId: integer("access_level_id").references(() => courseAccessLevelsTable.id, { onDelete: "set null" }),
+    levelCode: text("level_code").notNull(),
+    levelTitle: text("level_title").notNull(),
+    lessonIds: jsonb("lesson_ids").$type<number[]>().notNull().default([]),
+    planCode: text("plan_code").notNull(),
+    sourceKey: text("source_key").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    replayUnique: uniqueIndex("course_access_entitlements_replay_uniq").on(t.userId, t.courseId, t.sourceKey),
+    userCourseIdx: index("course_access_entitlements_user_course_idx").on(t.userId, t.courseId),
   }),
 );
 
@@ -84,3 +145,5 @@ export const courseEnrollmentEventsTable = pgTable(
 export type Course = typeof coursesTable.$inferSelect;
 export type CourseEnrollment = typeof courseEnrollmentsTable.$inferSelect;
 export type CourseEnrollmentEvent = typeof courseEnrollmentEventsTable.$inferSelect;
+export type CourseAccessLevel = typeof courseAccessLevelsTable.$inferSelect;
+export type CourseAccessEntitlement = typeof courseAccessEntitlementsTable.$inferSelect;
