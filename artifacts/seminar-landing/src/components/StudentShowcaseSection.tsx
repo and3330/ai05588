@@ -49,7 +49,7 @@ export function StudentShowcaseSection() {
     const track = trackRef.current;
     if (!track) return;
     track.scrollBy({
-      left: direction * (((track.firstElementChild as HTMLElement | null)?.offsetWidth ?? 300) + 16),
+      left: direction * (((track.firstElementChild as HTMLElement | null)?.offsetWidth ?? 132) + (parseFloat(getComputedStyle(track).columnGap) || 0)),
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   };
@@ -93,19 +93,19 @@ export function StudentShowcaseSection() {
                 ))}
               </div>
             </div>
-            <div id="student-results-track" ref={trackRef} role="region" aria-label="學員作品列表" tabIndex={0} className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <div id="student-results-track" ref={trackRef} role="region" aria-label="學員作品列表" tabIndex={0} className="flex snap-x snap-proximity gap-2 sm:gap-3 overflow-x-auto pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
               {works.map((work) => (
-                <a key={work.id} href={safeUrl(work.url)} target="_blank" rel="noopener noreferrer" data-testid="student-work-card" className="group block w-[82%] min-w-0 shrink-0 snap-start overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/50 sm:w-[calc((100%-1rem)/2)]">
-                  <div className="relative aspect-video overflow-hidden bg-muted">
+                <a key={work.id} href={safeUrl(work.url)} target="_blank" rel="noopener noreferrer" data-testid="student-work-card" className="group block w-[132px] sm:w-[150px] md:w-[160px] min-w-0 shrink-0 snap-start overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/50">
+                  <div className="relative aspect-[16/10] overflow-hidden bg-muted">
                     <div className="absolute inset-0 flex items-center justify-center"><Globe className="h-10 w-10 text-primary/30" /></div>
                     {safeUrl(work.screenshotUrl) && (
                       <img src={safeUrl(work.screenshotUrl)} alt={work.title} loading="lazy" decoding="async" onError={(event) => { event.currentTarget.style.display = "none"; }} className="relative h-full w-full object-cover object-top" />
                     )}
                   </div>
-                  <div className="p-4">
-                    <h4 className="mb-2 line-clamp-2 text-sm font-bold text-foreground group-hover:text-primary">{work.title}</h4>
-                    {work.description && <p className="mb-3 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{work.description}</p>}
-                    <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="p-2.5">
+                    <h4 className="mb-1.5 min-h-8 line-clamp-2 text-xs leading-snug font-bold text-foreground group-hover:text-primary">{work.title}</h4>
+                    {work.description && <p className="mb-2 line-clamp-2 text-[10px] leading-relaxed text-muted-foreground">{work.description}</p>}
+                    <div className="flex items-center justify-between gap-1 text-[10px]">
                       <span className="min-w-0 truncate text-muted-foreground">{work.userName}</span>
                       {safeUrl(work.url) && <span className="inline-flex shrink-0 items-center gap-1 text-primary">查看作品<ExternalLink className="h-3 w-3" /></span>}
                     </div>
