@@ -11,9 +11,16 @@ export function InstructorInterviewsSection() {
         <h2 id="instructor-interviews-title" className="mb-8 text-center text-2xl font-bold text-foreground sm:text-3xl">
           看更多小安老師的採訪
         </h2>
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2" data-testid="instructor-interviews">
+        <p className="mb-3 text-xs text-muted-foreground md:hidden">左右滑動，查看更多採訪</p>
+        <div
+          className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 md:grid md:grid-cols-2 md:overflow-visible md:pb-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          data-testid="instructor-interviews"
+          role="region"
+          aria-label="小安老師採訪影片"
+          tabIndex={0}
+        >
           {interviews.map((video) => (
-            <article key={video.id} className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
+            <article key={video.id} className="w-[90%] min-w-0 shrink-0 snap-start overflow-hidden rounded-xl border border-border bg-card md:w-auto">
               <div className="relative aspect-video bg-black">
                 <iframe
                   src={`https://player.vimeo.com/video/${video.id}?badge=0&autopause=1&playsinline=1&dnt=1`}
