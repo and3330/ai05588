@@ -23,7 +23,6 @@ const StudentShowcaseSection = lazy(() => import("../components/StudentShowcaseS
 const CoursePreviewSection = lazy(() => import("../components/CoursePreviewSection").then((m) => ({ default: m.CoursePreviewSection })));
 const InstructorSection = lazy(() => import("../components/InstructorSection").then((m) => ({ default: m.InstructorSection })));
 const PortfolioSection = lazy(() => import("../components/PortfolioSection").then((m) => ({ default: m.PortfolioSection })));
-const TestimonialsSection = lazy(() => import("../components/TestimonialsSection").then((m) => ({ default: m.TestimonialsSection })));
 const CurriculumSection = lazy(() => import("../components/CurriculumSection").then((m) => ({ default: m.CurriculumSection })));
 const ExclusiveResourcesSection = lazy(() => import("../components/ExclusiveResourcesSection").then((m) => ({ default: m.ExclusiveResourcesSection })));
 const RegisterSection = lazy(() => import("../components/RegisterSection").then((m) => ({ default: m.RegisterSection })));
@@ -238,7 +237,6 @@ export default function Home() {
                     <PortfolioSection />
                     <CurriculumSection />
                     <ExclusiveResourcesSection />
-                    <TestimonialsSection />
                     <RegisterSection freeExperience />
                     <FAQSection />
                     <LineCtaSection />
