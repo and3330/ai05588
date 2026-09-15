@@ -1,20 +1,9 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { Instagram, Wrench, RefreshCw } from "lucide-react";
+import { Instagram } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 
-const takeaways = [
-  {
-    icon: Wrench,
-    title: "實作會員網站與自動化",
-    text: "親手建置能收款、能報名、能自動發信的系統，解決執行卡點。",
-  },
-  {
-    icon: RefreshCw,
-    title: "透過實戰案例迭代",
-    text: "拋開複雜理論，在實際案例中反覆測試與優化，讓 AI 成為你的得力助手。",
-  }
-];
+import { mediaItems } from "../lib/mediaCoverage";
 
 export function InstructorSection() {
   const trackRef = useTrackView(() => tracking.viewInstructor());
@@ -77,23 +66,22 @@ export function InstructorSection() {
                 <p className="border-l-2 border-primary pl-4 font-semibold text-foreground">先理解生意，再讓 AI 成為你的助力。</p>
               </div>
 
-              <div className="flex flex-col gap-4">
-                {takeaways.map((point, i) => (
-                  <div
-                    key={i}
-                    className="flex items-start gap-4 p-4 rounded-2xl bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="p-2 rounded-xl bg-background shrink-0 shadow-sm border border-border/50">
-                      <point.icon className="w-5 h-5 text-primary" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-bold text-foreground mb-1">{point.title}</h4>
-                      <p className="text-sm text-muted-foreground leading-relaxed">
-                        {point.text}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+              <div data-testid="instructor-media-links" className="border-t border-border pt-5">
+                <h3 className="mb-3 text-sm font-semibold text-foreground">媒體報導</h3>
+                <ul className="space-y-3">
+                  {mediaItems.map((item) => (
+                    <li key={item.name}>
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block rounded-sm text-sm leading-relaxed text-primary underline decoration-primary/30 underline-offset-4 transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                      >
+                        {item.name}｜{item.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </motion.div>
           </div>
