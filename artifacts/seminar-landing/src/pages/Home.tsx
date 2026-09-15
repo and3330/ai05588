@@ -290,7 +290,7 @@ export default function Home() {
                     <CurriculumSection />
                     <ExclusiveResourcesSection />
                     <TestimonialsSection />
-                    <RegisterSection />
+                    <RegisterSection freeExperience />
                     <FAQSection />
                     <LineCtaSection />
                   </Suspense>

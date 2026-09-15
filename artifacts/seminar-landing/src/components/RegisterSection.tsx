@@ -4,9 +4,24 @@ import { tracking } from "../lib/tracking";
 import { ZoomableImage } from "./ZoomableImage";
 import { SeminarCard, DirectPurchaseCard } from "./PricingSection";
 import { openSeminarRegistration } from "../lib/seminar";
+import { FreeSeminarCard } from "./FreeSeminarCard";
 
-export function RegisterSection() {
+export function RegisterSection({ freeExperience = false }: { freeExperience?: boolean }) {
   const trackRef = useTrackView(() => tracking.viewContent("register"));
+
+  if (freeExperience) {
+    return (
+      <section id="register" ref={trackRef} className="relative py-12 scroll-mt-28">
+        <div className="container mx-auto px-4">
+          <div id="register-cards" className="mx-auto max-w-xl scroll-mt-28">
+            <div id="register-seminar-card" className="scroll-mt-28">
+              <FreeSeminarCard />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section id="register" ref={trackRef} className="py-24 relative overflow-hidden">
