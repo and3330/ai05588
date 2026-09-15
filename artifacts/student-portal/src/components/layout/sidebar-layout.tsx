@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2 } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2, Home, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 
@@ -21,6 +21,50 @@ interface NavGroup {
 }
 
 const LAST_SEEN_KEY = "nocoding_announcements_last_seen";
+
+const MOBILE_TABS = [
+  { href: "/dashboard", match: ["/dashboard"], label: "首頁", icon: Home },
+  { href: "/my-courses", match: ["/my-courses", "/courses"], label: "課程", icon: BookOpen },
+  { href: "/downloads", match: ["/downloads", "/announcements", "/software", "/showcase"], label: "資源", icon: FileDown },
+  { href: "/referral", match: ["/referral"], label: "推廣", icon: Gift },
+  { href: "/settings", match: ["/settings", "/credit-history"], label: "我的", icon: User },
+];
+
+function MobileBottomTabs() {
+  const [location] = useLocation();
+
+  // Special active state handling since /dashboard redirects to /my-courses.
+  // To prevent both "首頁" and "課程" lighting up, we treat /my-courses as "課程",
+  // and "首頁" remains inactive unless actually on /dashboard.
+  // If we want "首頁" to light up on my-courses instead, we can adjust logic here.
+  const isMatch = (paths: string[]) => {
+    return paths.some((p) => location === p || location.startsWith(p + "/"));
+  };
+
+  return (
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-lg border-t border-border/60 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_20px_-10px_rgba(0,0,0,0.05)]">
+      <nav className="flex items-center justify-between px-2 h-[60px]" aria-label="底部導覽">
+        {MOBILE_TABS.map((tab) => {
+          const active = isMatch(tab.match);
+          return (
+            <Link 
+              key={tab.href} 
+              href={tab.href}
+              className={cn(
+                "flex flex-col items-center justify-center w-full h-full min-w-[64px] transition-colors relative",
+                active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              )}
+              aria-current={active ? "page" : undefined}
+            >
+              <tab.icon className={cn("w-5 h-5 mb-1 transition-all duration-200", active && "scale-110")} strokeWidth={active ? 2.5 : 2} />
+              <span className="text-[10px] font-medium leading-none">{tab.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
 
 function UnreadAnnouncementsBanner() {
   const [location] = useLocation();
@@ -594,12 +638,18 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           </div>
         </div>
         <UnreadAnnouncementsBanner />
-        <main className={cn("flex-1", isLessonView ? "p-4 sm:p-6 lg:p-8" : "p-4 sm:p-6 lg:p-10")}>
+        <main className={cn(
+          "flex-1", 
+          isLessonView ? "p-4 sm:p-6 lg:p-8" : "p-4 sm:p-6 lg:p-10",
+          !isLessonView && "pb-[calc(60px+env(safe-area-inset-bottom)+1rem)] md:pb-4"
+        )}>
           <div className={cn("mx-auto", isLessonView ? "max-w-[1600px]" : "max-w-5xl")}>
             {children}
           </div>
         </main>
       </div>
+      
+      {!isLessonView && <MobileBottomTabs />}
     </div>
   );
 }

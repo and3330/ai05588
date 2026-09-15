@@ -142,6 +142,7 @@ export default function LessonDetail() {
 
   const currentLessonIndex = courseLessons.findIndex((candidate) => candidate.id === lesson?.id);
   const previousLesson = currentLessonIndex > 0 ? courseLessons[currentLessonIndex - 1] : null;
+  const [isDesktopCourseNavCollapsed, setIsDesktopCourseNavCollapsed] = React.useState(false);
 
   if (isLoading) {
     return (
@@ -201,16 +202,30 @@ export default function LessonDetail() {
   const matchingTool = lesson.aiToolId ? getToolById(lesson.aiToolId) : undefined;
   const slides = lesson.slides || [];
 
+  const hasCourseOutline = courseLessons.length > 0;
+
   return (
-    <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div
+      className={
+        hasCourseOutline
+          ? `lg:-m-8 lg:grid lg:items-stretch ${
+              isDesktopCourseNavCollapsed
+                ? "lg:grid-cols-[4rem_minmax(0,1fr)]"
+                : "lg:grid-cols-[18rem_minmax(0,1fr)]"
+            }`
+          : ""
+      }
+    >
       <LessonCourseNav
         courseTitle={lesson.courseTitle}
         courseSlug={lesson.courseSlug}
         lessons={courseLessons}
         currentLessonId={lesson.id}
+        collapsed={isDesktopCourseNavCollapsed}
+        onCollapsedChange={setIsDesktopCourseNavCollapsed}
       />
 
-      <div className="min-w-0 space-y-8 pb-12">
+      <div className={`min-w-0 space-y-8 pb-12 ${hasCourseOutline ? "lg:p-8" : ""}`}>
         <MobileLessonToolbar
           courseTitle={lesson.courseTitle}
           courseSlug={lesson.courseSlug}
@@ -832,22 +847,50 @@ function LessonCourseNav({
   courseSlug,
   lessons,
   currentLessonId,
+  collapsed,
+  onCollapsedChange,
 }: {
   courseTitle?: string | null;
   courseSlug?: string | null;
   lessons: LessonSummary[];
   currentLessonId: number;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
 }) {
   if (lessons.length === 0) return null;
 
   return (
-    <aside className="hidden lg:block lg:sticky lg:top-6" aria-label="課程單元">
-      <CourseOutline
-        courseTitle={courseTitle}
-        courseSlug={courseSlug}
-        lessons={lessons}
-        currentLessonId={currentLessonId}
-      />
+    <aside
+      id="desktop-course-outline"
+      className="hidden lg:sticky lg:top-0 lg:flex lg:h-[calc(100dvh-2.5rem)] lg:min-h-0 lg:flex-col lg:border-r lg:border-border/70 lg:bg-card"
+      aria-label="課程單元"
+    >
+      <div className={`flex h-14 shrink-0 items-center border-b border-border/70 ${collapsed ? "justify-center" : "px-3"}`}>
+        <button
+          type="button"
+          onClick={() => onCollapsedChange(!collapsed)}
+          className={`flex h-10 items-center justify-center gap-2 rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            collapsed ? "w-10" : "px-3"
+          }`}
+          aria-expanded={!collapsed}
+          aria-controls="desktop-course-outline"
+          aria-label={collapsed ? "展開課程單元目錄" : "收合課程單元目錄"}
+          title={collapsed ? "展開課程單元目錄" : "收合課程單元目錄"}
+        >
+          <Menu className="h-5 w-5" />
+          {!collapsed && <span className="text-sm font-semibold">收合目錄</span>}
+        </button>
+      </div>
+
+      {!collapsed && (
+        <CourseOutline
+          courseTitle={courseTitle}
+          courseSlug={courseSlug}
+          lessons={lessons}
+          currentLessonId={currentLessonId}
+          variant="rail"
+        />
+      )}
     </aside>
   );
 }
@@ -859,6 +902,7 @@ function CourseOutline({
   currentLessonId,
   onLessonNavigate,
   showDuration = false,
+  variant = "card",
 }: {
   courseTitle?: string | null;
   courseSlug?: string | null;
@@ -866,13 +910,15 @@ function CourseOutline({
   currentLessonId: number;
   onLessonNavigate?: () => void;
   showDuration?: boolean;
+  variant?: "card" | "rail";
 }) {
   const completedCount = lessons.filter((lesson) => lesson.completed).length;
   const progress = Math.round((completedCount / lessons.length) * 100);
+  const isRail = variant === "rail";
 
   return (
-    <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
-      <div className="border-b border-border/70 bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-5">
+    <div className={`flex min-h-0 flex-col overflow-hidden ${isRail ? "flex-1 bg-card" : "rounded-2xl border border-border/70 bg-card shadow-sm"}`}>
+      <div className={`shrink-0 border-b border-border/70 bg-gradient-to-br from-primary/10 via-background to-secondary/10 ${isRail ? "px-5 py-4" : "p-5"}`}>
         {courseSlug && (
           <Link href="/my-courses">
             <a className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -896,7 +942,10 @@ function CourseOutline({
         </div>
       </div>
 
-      <ol className="max-h-[calc(100vh-20rem)] space-y-1 overflow-y-auto p-2" aria-label="本課程單元列表">
+      <ol
+        className={isRail ? "min-h-0 flex-1 space-y-1 overflow-y-auto p-3" : "max-h-[calc(100vh-20rem)] space-y-1 overflow-y-auto p-2"}
+        aria-label="本課程單元列表"
+      >
         {lessons.map((unit) => {
           const isCurrent = unit.id === currentLessonId;
           const statusLabel = unit.completed ? "已完成" : unit.unlocked ? "可學習" : "尚未解鎖";

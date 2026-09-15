@@ -1,6 +1,8 @@
-import { Redirect } from "wouter";
+import React from "react";
+import MyCourses from "./my-courses";
 
-// Multi-course migration: the dashboard is now the "我的課程" page.
+// Render MyCourses directly instead of redirecting so that the "/dashboard" route
+// can be used as the "首頁" bottom tab, while "/my-courses" remains as "課程".
 export default function Dashboard() {
-  return <Redirect to="/my-courses" />;
+  return <MyCourses />;
 }
