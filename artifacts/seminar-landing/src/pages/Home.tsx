@@ -20,7 +20,7 @@ import { FreeSeminarCard } from "../components/FreeSeminarCard";
 import { tracking } from "../lib/tracking";
 
 const IndustryTestimonialsSection = lazy(() => import("../components/IndustryTestimonialsSection").then((m) => ({ default: m.IndustryTestimonialsSection })));
-const MarketTruthSection = lazy(() => import("../components/MarketTruthSection").then((m) => ({ default: m.MarketTruthSection })));
+const StudentShowcaseSection = lazy(() => import("../components/StudentShowcaseSection").then((m) => ({ default: m.StudentShowcaseSection })));
 const CoursePreviewSection = lazy(() => import("../components/CoursePreviewSection").then((m) => ({ default: m.CoursePreviewSection })));
 const InstructorSection = lazy(() => import("../components/InstructorSection").then((m) => ({ default: m.InstructorSection })));
 const MediaCoverageSection = lazy(() => import("../components/MediaCoverageSection").then((m) => ({ default: m.MediaCoverageSection })));
@@ -281,7 +281,7 @@ export default function Home() {
                 <div className="-mx-3 sm:-mx-6 lg:mx-0 [&_section]:!py-10 sm:[&_section]:!py-14 [&_section]:!min-h-0">
                   <Suspense fallback={<div className="min-h-[40vh]" />}>
                     <IndustryTestimonialsSection />
-                    <MarketTruthSection />
+                    <StudentShowcaseSection />
                     <CoursePreviewSection />
                     <InstructorSection />
                     <MediaCoverageSection />
