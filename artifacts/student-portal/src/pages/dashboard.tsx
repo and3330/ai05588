@@ -9,6 +9,7 @@ import {
 import { useGetMe } from "@workspace/api-client-react";
 import { AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { CommunityDialog } from "@/components/community-dialog";
 
 const SHORTCUTS = [
   { label: "全部課程", icon: BookOpen, href: "/my-courses", color: "text-blue-500", bg: "bg-blue-50" },
@@ -22,6 +23,7 @@ const SHORTCUTS = [
 ];
 
 function MobileDashboard() {
+  const [communityOpen, setCommunityOpen] = React.useState(false);
   const { data: user, isLoading: isUserLoading } = useGetMe();
   const [courses, setCourses] = React.useState<CourseCard[]>([]);
   const [announcements, setAnnouncements] = React.useState<Announcement[]>([]);
@@ -142,6 +144,13 @@ function MobileDashboard() {
               <span className="text-[11px] font-medium text-foreground whitespace-nowrap">{item.label}</span>
             </div>
           );
+          if (item.label === "加入社群") {
+            return (
+              <button key={idx} type="button" onClick={() => setCommunityOpen(true)} aria-haspopup="dialog">
+                {inner}
+              </button>
+            );
+          }
           if (item.external) {
             return (
               <a key={idx} href={item.href} target="_blank" rel="noopener noreferrer">
@@ -308,6 +317,7 @@ function MobileDashboard() {
         </div>
       </div>
 
+      <CommunityDialog open={communityOpen} onOpenChange={setCommunityOpen} />
       <AnimatePresence>
         {upsellCourse && (
           <UpsellModal
