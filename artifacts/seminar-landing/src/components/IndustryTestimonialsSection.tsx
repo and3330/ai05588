@@ -59,7 +59,11 @@ export function IndustryTestimonialsSection() {
           {videos.map((video) => (
             <div key={video.id} data-testid="testimonial-video" className="w-[70%] min-w-0 shrink-0 snap-start sm:w-[calc((100%-2rem)/3)]">
               <div className="overflow-hidden rounded-xl border border-border bg-black">
-                <DeferredVimeo videoId={video.id} title={video.title} />
+                <DeferredVimeo
+                  videoId={video.id}
+                  title={video.title}
+                  posterUrl={`${import.meta.env.BASE_URL}images/vimeo-${video.id}.jpg`}
+                />
               </div>
               <h3 className="mt-3 text-center text-sm font-bold text-foreground">{video.title}</h3>
             </div>

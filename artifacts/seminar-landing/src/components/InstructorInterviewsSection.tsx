@@ -11,7 +11,7 @@ export function InstructorInterviewsSection() {
         <h2 id="instructor-interviews-title" className="mb-8 text-center text-2xl font-bold text-foreground sm:text-3xl">
           看更多小安老師的採訪
         </h2>
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3" data-testid="instructor-interviews">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2" data-testid="instructor-interviews">
           {interviews.map((video) => (
             <article key={video.id} className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
               <div className="relative aspect-video bg-black">
@@ -25,7 +25,7 @@ export function InstructorInterviewsSection() {
                 />
               </div>
               <div className="p-4">
-                <h3 className="text-sm font-bold text-foreground">{video.title}</h3>
+                <h3 className="text-base font-bold text-foreground">{video.title}</h3>
               </div>
             </article>
           ))}
