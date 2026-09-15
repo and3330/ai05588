@@ -4,7 +4,7 @@ import { Play } from "lucide-react";
 interface DeferredVimeoProps {
   videoId: string;
   title?: string;
-  /** Vimeo thumbnail URL. If omitted, a dark gradient placeholder is shown. */
+  /** Vimeo thumbnail URL. If omitted, the player retains its black background. */
   posterUrl?: string;
 }
 
@@ -34,7 +34,7 @@ export function DeferredVimeo({ videoId, title = "影片介紹", posterUrl }: De
           style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
           className="group flex items-center justify-center bg-black overflow-hidden"
         >
-          {posterUrl ? (
+          {posterUrl && (
             <img
               src={posterUrl}
               alt={title}
@@ -42,8 +42,6 @@ export function DeferredVimeo({ videoId, title = "影片介紹", posterUrl }: De
               decoding="async"
               className="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
             />
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/30 via-black to-accent/30" />
           )}
           <span className="relative z-10 flex items-center justify-center w-16 h-16 rounded-full bg-white/95 shadow-2xl shadow-black/40 group-hover:scale-110 transition-transform">
             <Play className="w-7 h-7 text-primary translate-x-0.5" fill="currentColor" />
