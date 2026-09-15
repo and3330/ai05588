@@ -19,7 +19,7 @@ export function IntroVideo() {
       </div>
       <div className="relative aspect-video bg-black">
         <iframe
-          src="https://player.vimeo.com/video/1197120587?badge=0&autopause=1&playsinline=1&dnt=1"
+          src="https://player.vimeo.com/video/1226999921?badge=0&autopause=1&playsinline=1&dnt=1"
           title="AI 創業家前導影片"
           loading="lazy"
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write"
