@@ -125,24 +125,17 @@ export default function Home() {
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.6 }}
                     className="w-full min-w-0 relative overflow-hidden"
-                    style={{ containerType: "inline-size" }}
                     data-testid="home-full-width-banner"
                   >
                     <img
-                      src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B46%E6%9C%8829%E6%97%A5%20%E4%B8%8B%E5%8D%8809_39_14.png"
+                      src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B49%E6%9C%8816%E6%97%A5%20%E4%B8%8A%E5%8D%8802_05_01.png"
                       alt="AI 創業家｜AI大學|AI University 課程橫幅"
-                      width={1200}
-                      height={630}
+                      width={1024}
+                      height={576}
                       decoding="async"
                       fetchPriority="high"
                       className="w-full h-auto block"
                     />
-                    <span aria-hidden="true" className="absolute left-[21%] top-[5.8%] flex h-[6.5%] w-[25%] items-center bg-[#020719] text-[1.65cqw] font-bold text-[#f4e6bd] whitespace-nowrap">
-                      AI大學|AI University
-                    </span>
-                    <span aria-hidden="true" className="absolute left-[3.2%] top-[14%] flex h-[10%] w-[47%] items-center bg-[#020719] text-[3.8cqw] font-black text-[#fff4d7] whitespace-nowrap">
-                      AI大學|AI University
-                    </span>
                   </motion.div>
 
           <div className="container mx-auto px-3 sm:px-6 lg:px-8 max-w-[1400px] relative">
