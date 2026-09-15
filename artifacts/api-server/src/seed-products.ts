@@ -6,7 +6,7 @@ const PRODUCTS = [
   {
     slug: "ai-video",
     title: "【AI 商業影音實戰】從零打造高質感商業影片",
-    subtitle: "10 堂完整直播+錄播課程 · AI 大學限定優惠",
+    subtitle: "10 堂完整直播+錄播課程 · AI大學|AI University限定優惠",
     brandColor: "orange",
     targetCount: 100,
     baseCount: 120,

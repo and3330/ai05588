@@ -68,9 +68,9 @@ export default function Login() {
             transition={{ duration: 0.5 }}
           >
             <div className="flex items-center gap-3 mb-10">
-              <img src="/logo-nobg.png" alt="Nocoding AI 大學" className="w-12 h-12 object-contain" />
-              <span className="font-display font-bold text-2xl text-foreground">
-                Nocoding AI 大學
+              <img src="/logo-nobg.png" alt="AI大學|AI University" className="w-12 h-12 shrink-0 object-contain" />
+              <span className="min-w-0 break-words font-display font-bold text-2xl leading-tight text-foreground">
+                AI大學|AI University
               </span>
             </div>
 
@@ -144,7 +144,7 @@ export default function Login() {
         <div className="absolute inset-0 bg-primary/10 mix-blend-multiply z-10" />
         <img
           src={`${import.meta.env.BASE_URL}images/login-bg.png`}
-          alt="AI 學院背景"
+          alt="AI大學|AI University背景"
           className="absolute inset-0 w-full h-full object-cover"
         />
         {/* Decorative elements */}
@@ -159,7 +159,7 @@ export default function Login() {
             </div>
             <div>
               <p className="font-bold text-foreground">ANDY 小安老師</p>
-              <p className="text-sm text-foreground/70">Nocoding AI 大學 創辦人</p>
+              <p className="text-sm text-foreground/70">AI大學|AI University 創辦人</p>
             </div>
           </div>
         </div>

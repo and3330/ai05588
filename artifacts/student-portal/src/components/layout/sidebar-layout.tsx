@@ -411,9 +411,9 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   const SidebarContent = () => (
     <>
       <div className="flex items-center gap-3 px-6 py-8">
-        <img src="/logo-nobg.png" alt="Nocoding AI 大學" className="w-10 h-10 object-contain" />
-        <span className="font-display font-bold text-xl text-foreground">
-          Nocoding AI 大學
+        <img src="/logo-nobg.png" alt="AI大學|AI University" className="w-10 h-10 shrink-0 object-contain" />
+        <span className="min-w-0 break-words font-display font-bold text-xl leading-tight text-foreground">
+          AI大學|AI University
         </span>
       </div>
 
@@ -579,7 +579,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
-            <span className="font-display font-bold text-lg">AI 大學</span>
+            <span className="min-w-0 break-words font-display font-bold text-lg leading-tight">AI大學|AI University</span>
           </div>
           <button
             type="button"

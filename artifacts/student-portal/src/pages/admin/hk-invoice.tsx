@@ -150,7 +150,7 @@ export function HkInvoice({ order, onClose, onSent }: HkInvoiceProps) {
         <div ref={invoiceRef} className="p-8">
           <div style={{ maxWidth: 680, margin: "0 auto", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", color: "#1a1a1a" }}>
             <div style={{ textAlign: "center", paddingBottom: 24 }}>
-              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: "#7c3aed" }}>Nocoding AI 大學</h1>
+              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: "#7c3aed" }}>AI大學|AI University</h1>
               <p style={{ fontSize: 11, color: "#888", marginTop: 4 }}>KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司</p>
             </div>
 

@@ -550,7 +550,7 @@ function buildMarkdown(
   }
   lines.push("");
   lines.push(`---`);
-  lines.push(`本清單由 Nocoding AI 大學 學員後台自動產生，僅供 SEO 優化參考。`);
+  lines.push(`本清單由 AI大學|AI University 學員後台自動產生，僅供 SEO 優化參考。`);
   lines.push("");
   return lines.join("\n");
 }

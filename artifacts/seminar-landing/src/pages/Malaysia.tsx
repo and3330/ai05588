@@ -318,7 +318,7 @@ export default function Malaysia() {
                     >
                       <img
                         src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8804_13_47.png"
-                        alt="AI 創業家｜Nocoding AI 大學 課程橫幅"
+                        alt="AI 創業家｜AI大學|AI University 課程橫幅"
                         className="w-full h-auto block"
                       />
                     </motion.div>

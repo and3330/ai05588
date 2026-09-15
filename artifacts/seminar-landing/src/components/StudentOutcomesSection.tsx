@@ -72,7 +72,7 @@ export function StudentOutcomesSection() {
             <div className="rounded-2xl border border-primary/40 bg-gradient-to-r from-primary to-accent px-4 py-3 text-center text-sm sm:text-base font-bold text-white shadow-lg shadow-primary/20">
               <span className="inline-flex items-center gap-1.5">
                 <Crown className="h-4 w-4" />
-                Nocoding AI 大學
+                AI大學|AI University
               </span>
             </div>
           </div>

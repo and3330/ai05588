@@ -139,7 +139,7 @@ router.post("/stripe/create-checkout", async (req, res) => {
           price_data: {
             currency: "twd",
             product_data: {
-              name: `Nocoding AI 大學 - 積分充值`,
+              name: `AI大學|AI University - 積分充值`,
               description: `充值 ${credits} 點積分`,
             },
             unit_amount: amount * 100,
@@ -506,13 +506,13 @@ router.post("/stripe/landing-checkout", async (req, res) => {
   if (isGlobalStarter) {
     basePrice = 99;
     currency = "usd";
-    stripeProductName = "Nocoding AI University — Starter Plan";
+    stripeProductName = "AI大學|AI University — Starter Plan";
     stripeProductDesc = "Lessons 1-12 + community + template library + 100 credits";
     planMetadata = "global-starter";
   } else if (isGlobalFull) {
     basePrice = 200;
     currency = "usd";
-    stripeProductName = "Nocoding AI University — Full Plan";
+    stripeProductName = "AI大學|AI University — Full Plan";
     stripeProductDesc = "Full course (all lessons) + community + template library + 500 credits + 1-on-1 mentorship";
     planMetadata = "global-full";
   } else {
@@ -533,13 +533,13 @@ router.post("/stripe/landing-checkout", async (req, res) => {
       ? `AI 影音實戰 · ${cfPlanRow!.title}`
       : isAiVideoLegacyPlan
         ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
-        : `Nocoding AI 大學 — ${COURSE_PRODUCT_NAME}`;
+        : `AI大學|AI University — ${COURSE_PRODUCT_NAME}`;
     stripeProductDesc = trustedProduct
       ? `產品方案：${trustedProduct.productTitle}`
       : isCrowdfundingPlan
       ? (cfPlanRow!.description || "AI 影音實戰募資優惠")
       : isAiVideoLegacyPlan
-        ? "10 堂完整 AI 影音實戰課程（直播+錄播）· 講師：黃宏瑞 · AI 大學限定優惠"
+        ? "10 堂完整 AI 影音實戰課程（直播+錄播）· 講師：黃宏瑞 · AI大學|AI University限定優惠"
         : `完整課程方案（${planLabel}）｜含 6 大素材包 + 終身學員社群`;
     planMetadata = isCrowdfundingPlan ? cfPlanRow!.code : isAiVideoLegacyPlan ? "ai-video" : isSeminarPlan ? "seminar" : "direct";
   }
@@ -921,8 +921,8 @@ router.get("/stripe/landing-purchase-info", async (req, res) => {
       ? `${product.title} · ${product.planTitle}`
       : isGlobal
       ? planMeta === "global-starter"
-        ? "Nocoding AI University — Starter Plan"
-        : "Nocoding AI University — Full Plan"
+        ? "AI大學|AI University — Starter Plan"
+        : "AI大學|AI University — Full Plan"
       : planMeta === "ai-video"
         ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
         : "AI創業家｜用AI打造你的第一個賺錢系統";
@@ -1099,7 +1099,7 @@ router.post("/stripe/upgrade-to-full", async (req, res) => {
           price_data: {
             currency: "usd",
             product_data: {
-              name: "Nocoding AI University — Upgrade to Full Plan",
+              name: "AI大學|AI University — Upgrade to Full Plan",
               description: "Unlock all lessons, mentorship, +400 credits",
             },
             unit_amount: upgradeAmount * 100,
@@ -1185,7 +1185,7 @@ router.post("/stripe/consultation-checkout", async (req, res) => {
           price_data: {
             currency: "twd",
             product_data: {
-              name: `Nocoding AI 大學 — ${plan.name}`,
+              name: `AI大學|AI University — ${plan.name}`,
               description: plan.description,
             },
             unit_amount: plan.amount * 100,

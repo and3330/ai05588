@@ -1,6 +1,6 @@
-# NonCodingAI (雲停駐 / 用 Vibe Coding AI 打造你的第一個自動賺錢系統)
+# AI大學|AI University (雲停駐 / 用 Vibe Coding AI 打造你的第一個自動賺錢系統)
 
-> NonCodingAI teaches non-developers how to use "Vibe Coding" (AI-assisted, no-code/low-code development) to build and launch their own automated online businesses — websites, tools, and income systems — without writing traditional code. The site hosts course marketing pages, a "Vicoding" done-for-you service, a student showcase, an AI transformation diagnostic tool, and public articles.
+> AI大學|AI University teaches non-developers how to use "Vibe Coding" (AI-assisted, no-code/low-code development) to build and launch their own automated online businesses — websites, tools, and income systems — without writing traditional code. The site hosts course marketing pages, a "Vicoding" done-for-you service, a student showcase, an AI transformation diagnostic tool, and public articles.
 
 ## Primary pages
 

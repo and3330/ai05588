@@ -46,7 +46,7 @@ export default function AdminNewsletterCampaigns() {
   const [showEditor, setShowEditor] = React.useState(false);
   const [editingCampaign, setEditingCampaign] = React.useState<Campaign | null>(null);
   const [form, setForm] = React.useState({
-    name: "", subject: "", fromName: "Nocoding AI 大學", fromEmail: "onboarding@resend.dev",
+    name: "", subject: "", fromName: "AI大學|AI University", fromEmail: "onboarding@resend.dev",
     replyTo: "Service@cms-edu.com", htmlContent: "", targetTags: [] as string[],
   });
   const [sending, setSending] = React.useState<number | null>(null);
@@ -88,7 +88,7 @@ export default function AdminNewsletterCampaigns() {
       });
     } else {
       setEditingCampaign(null);
-      setForm({ name: "", subject: "", fromName: "Nocoding AI 大學", fromEmail: "onboarding@resend.dev", replyTo: "Service@cms-edu.com", htmlContent: "", targetTags: [] });
+      setForm({ name: "", subject: "", fromName: "AI大學|AI University", fromEmail: "onboarding@resend.dev", replyTo: "Service@cms-edu.com", htmlContent: "", targetTags: [] });
     }
     setShowEditor(true);
   };

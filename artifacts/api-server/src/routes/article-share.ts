@@ -88,12 +88,12 @@ function articleSchema(opts: {
     image: [opts.image],
     author: {
       "@type": "Organization",
-      name: "Nocoding AI 大學",
+      name: "AI大學|AI University",
       url: SITE_URL,
     },
     publisher: {
       "@type": "Organization",
-      name: "Nocoding AI 大學",
+      name: "AI大學|AI University",
       url: SITE_URL,
       logo: {
         "@type": "ImageObject",
@@ -121,7 +121,7 @@ function metaHead(opts: {
     <meta name="description" content="${description}" />
     <link rel="canonical" href="${url}" />
     <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="Nocoding AI 大學" />
+    <meta property="og:site_name" content="AI大學|AI University" />
     <meta property="og:locale" content="zh_TW" />
     <meta property="og:url" content="${url}" />
     <meta property="og:title" content="${title}" />
@@ -163,7 +163,7 @@ const PAGE_STYLE = `
 
 function siteHeader(): string {
   return `<header class="site"><div class="bar">
-    <a class="brand" href="/"><img src="/logo.png" alt="Nocoding AI 大學" onerror="this.style.display='none'" />Nocoding AI 大學</a>
+    <a class="brand" href="/"><img src="/logo.png" alt="AI大學|AI University" onerror="this.style.display='none'"/>AI大學|AI University</a>
     <a href="/" style="color:#7c3aed;font-weight:500;font-size:14px;text-decoration:none;">了解課程 →</a>
   </div></header>`;
 }
@@ -185,8 +185,8 @@ function notFoundPage(slug: string): string {
 <html lang="zh-Hant">
   <head>
     ${metaHead({
-      title: "找不到此文章 — Nocoding AI 大學",
-      description: "文章可能已被移除或連結無效。歡迎前往 Nocoding AI 大學了解更多。",
+      title: "找不到此文章 — AI大學|AI University",
+      description: "文章可能已被移除或連結無效。歡迎前往 AI大學|AI University了解更多。",
       url,
       image: DEFAULT_OG_IMAGE,
     })}
@@ -201,7 +201,7 @@ function notFoundPage(slug: string): string {
         <p><a class="btn btn-primary" style="background:#7c3aed;color:#fff;" href="/">前往首頁 →</a></p>
       </div>
     </main>
-    <footer>© ${new Date().getFullYear()} Nocoding AI 大學. All rights reserved.</footer>
+    <footer>© ${new Date().getFullYear()} AI大學|AI University. All rights reserved.</footer>
   </body>
 </html>`;
 }
@@ -293,8 +293,8 @@ router.get("/articles", async (_req: Request, res: Response) => {
 <html lang="zh-Hant">
   <head>
     ${metaHead({
-      title: "文章列表｜Nocoding AI 大學",
-      description: "瀏覽 Nocoding AI 大學發布的最新公告與知識文章，掌握 AI 創業與無代碼開發的最新資訊。",
+      title: "文章列表｜AI大學|AI University",
+      description: "瀏覽 AI大學|AI University發布的最新公告與知識文章，掌握 AI 創業與無代碼開發的最新資訊。",
       url,
       image: DEFAULT_OG_IMAGE,
     })}
@@ -316,7 +316,7 @@ router.get("/articles", async (_req: Request, res: Response) => {
       </div>
       ${ctaBlock()}
     </main>
-    <footer>© ${new Date().getFullYear()} Nocoding AI 大學. All rights reserved.</footer>
+    <footer>© ${new Date().getFullYear()} AI大學|AI University. All rights reserved.</footer>
   </body>
 </html>`;
 
@@ -369,7 +369,7 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
 <html lang="zh-Hant">
   <head>
     ${metaHead({
-      title: `${article.title} — Nocoding AI 大學`,
+      title: `${article.title} — AI大學|AI University`,
       description,
       url,
       image: DEFAULT_OG_IMAGE,
@@ -389,11 +389,11 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
     <main>
       <span class="badge">${escapeHtml(categoryLabel)}</span>
       <h1>${escapeHtml(article.title)}</h1>
-      <div class="meta">${escapeHtml(formatDate(new Date(article.createdAt)))} · Nocoding AI 大學</div>
+      <div class="meta">${escapeHtml(formatDate(new Date(article.createdAt)))} · AI大學|AI University</div>
       <article class="card">${renderContent(article.content)}</article>
       ${ctaBlock()}
     </main>
-    <footer>© ${new Date().getFullYear()} Nocoding AI 大學. All rights reserved.</footer>
+    <footer>© ${new Date().getFullYear()} AI大學|AI University. All rights reserved.</footer>
   </body>
 </html>`;
 

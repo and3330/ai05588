@@ -41,7 +41,7 @@ const SAMPLE_CREDENTIALS_BLOCK = `
 
 const SAMPLE_FOOTER = `
   <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-  <p style="color: #9ca3af; font-size: 13px;">此信件由 Nocoding AI 大學系統自動發送。</p>`;
+  <p style="color: #9ca3af; font-size: 13px;">此信件由 AI大學|AI University 系統自動發送。</p>`;
 
 function buildSampleVars(overrides: Partial<WelcomeTemplateVars> = {}): WelcomeTemplateVars {
   return {

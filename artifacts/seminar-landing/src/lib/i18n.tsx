@@ -56,7 +56,7 @@ type Bilingual = { en: string; zh: string };
 
 const translations = {
   // Header / nav
-  brand: { en: "Nocoding AI University", zh: "Nocoding AI 大学" },
+  brand: { en: "AI大學|AI University", zh: "AI大學|AI University" },
   studentLogin: { en: "Student Login", zh: "学员登录" },
   langToggle: { en: "中文", zh: "English" },
 
@@ -286,8 +286,6 @@ const translations = {
   pricingStripTitleHl: { en: "start today", zh: "今天就开始" },
 
   // Footer (Vsl-mirror)
-  footerBrandPrefix: { en: "Nocoding ", zh: "Nocoding " },
-  footerBrandSuffix: { en: " University", zh: " 大学" },
   footerTerms: { en: "Terms", zh: "服务条款" },
   footerPrivacy: { en: "Privacy", zh: "隐私权政策" },
   footerStudentPortal: { en: "Student portal", zh: "学员后台" },
@@ -298,7 +296,7 @@ const translations = {
   finalCtaTitle: { en: "Ready to build?", zh: "准备好开始了吗？" },
   finalCtaSubtitle: { en: "Pick a plan and get instant access to the portal.", zh: "选一个方案，立即开通学员后台。" },
   finalCtaButton: { en: "Get Full Access — $200", zh: "立即取得 Full 方案 — $200" },
-  footer: { en: "© Nocoding AI University. All rights reserved.", zh: "© Nocoding AI University. 保留所有权利。" },
+  footer: { en: "© AI大學|AI University. All rights reserved.", zh: "© AI大學|AI University. 保留所有權利。" },
 
   // Checkout page
   backToPlans: { en: "Back to plans", zh: "返回方案" },

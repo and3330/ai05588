@@ -361,18 +361,25 @@ export default function Home() {
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.6 }}
-                    className="lg:col-span-2 min-w-0 rounded-2xl overflow-hidden shadow-xl shadow-primary/10 border border-border"
+                    className="lg:col-span-2 min-w-0 relative rounded-2xl overflow-hidden shadow-xl shadow-primary/10 border border-border"
+                    style={{ containerType: "inline-size" }}
                     data-testid="home-full-width-banner"
                   >
                     <img
                       src="https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B46%E6%9C%8829%E6%97%A5%20%E4%B8%8B%E5%8D%8809_39_14.png"
-                      alt="AI 創業家｜Nocoding AI 大學 課程橫幅"
+                      alt="AI 創業家｜AI大學|AI University 課程橫幅"
                       width={1200}
                       height={630}
                       decoding="async"
                       fetchPriority="high"
                       className="w-full h-auto block"
                     />
+                    <span aria-hidden="true" className="absolute left-[21%] top-[5.8%] flex h-[6.5%] w-[25%] items-center bg-[#020719] text-[1.65cqw] font-bold text-[#f4e6bd] whitespace-nowrap">
+                      AI大學|AI University
+                    </span>
+                    <span aria-hidden="true" className="absolute left-[3.2%] top-[14%] flex h-[10%] w-[47%] items-center bg-[#020719] text-[3.8cqw] font-black text-[#fff4d7] whitespace-nowrap">
+                      AI大學|AI University
+                    </span>
                   </motion.div>
 
               {/* Below the banner: introduction on the left, registration on the right. */}

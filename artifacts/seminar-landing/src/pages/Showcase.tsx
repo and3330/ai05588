@@ -108,7 +108,7 @@ export default function Showcase() {
               學員的<span className="text-primary">真實作品</span>
             </h1>
             <p className="text-lg text-muted-foreground leading-relaxed">
-              這些網站都是 Nocoding AI 大學的學員，運用所學親手打造並上線的成果。
+              這些網站都是 AI大學|AI University 的學員，運用所學親手打造並上線的成果。
               不需要寫程式，你也能做到。
             </p>
           </motion.div>
@@ -143,7 +143,7 @@ export default function Showcase() {
           <div className="max-w-4xl mx-auto rounded-3xl bg-gradient-to-br from-primary to-violet-600 p-10 sm:p-14 text-center text-white">
             <h2 className="text-2xl sm:text-3xl font-black mb-4">想讓你的作品也出現在這裡？</h2>
             <p className="text-white/85 mb-8 leading-relaxed max-w-2xl mx-auto">
-              加入 Nocoding AI 大學，從零開始學會用 AI 打造專業網站，把你的點子變成真正上線的成果。
+              加入 AI大學|AI University，從零開始學會用 AI 打造專業網站，把你的點子變成真正上線的成果。
             </p>
             <a
               href={`${basePath}/buy`}

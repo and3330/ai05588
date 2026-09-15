@@ -48,7 +48,7 @@ function buildEmailWrapper(title: string, body: string): string {
       <h2 style="color: #7c3aed; margin-bottom: 16px;">${escHtml(title)}</h2>
       ${body}
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-      <p style="color: #9ca3af; font-size: 13px;">此信件由 Nocoding AI 大學系統自動發送。</p>
+       <p style="color: #9ca3af; font-size: 13px;">此信件由 AI大學|AI University 系統自動發送。</p>
     </div>
   `;
 }
@@ -381,7 +381,7 @@ router.post("/admin/consultations/:id/messages", requireSameOrigin, async (req, 
 
       await sendRawEmail({
         to: bookingUser.email,
-        subject: `[Nocoding AI 大學] 顧問回覆了您的訊息`,
+        subject: `[AI大學|AI University] 顧問回覆了您的訊息`,
         html: buildEmailWrapper(
           "顧問傳送了一則訊息給您",
           `

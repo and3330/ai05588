@@ -199,7 +199,7 @@ export function AdAngle4() {
             textAlign: 'center',
           }}
         >
-          <span style={{ fontWeight: 700, color: '#ffffff' }}>ANDY 小安老師</span> 帶你從零開始 | <span style={{ color: '#7c3aed', fontWeight: 700 }}>Nocoding AI 大學</span>
+          <span style={{ fontWeight: 700, color: '#ffffff' }}>ANDY 小安老師</span> 帶你從零開始 | <span style={{ color: '#7c3aed', fontWeight: 700 }}>AI大學|AI University</span>
         </p>
       </div>
     </div>

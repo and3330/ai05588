@@ -479,7 +479,7 @@ export default function CheckoutSuccess() {
             <p className="text-xl text-muted-foreground mb-2">
               You're now enrolled in{" "}
               <span className="text-primary font-bold">
-                Nocoding AI University {isStarter ? "Starter" : "Full"}
+                AI大學|AI University {isStarter ? "Starter" : "Full"}
               </span>
             </p>
             {info?.email && (

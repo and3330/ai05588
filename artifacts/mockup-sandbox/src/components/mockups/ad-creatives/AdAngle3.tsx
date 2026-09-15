@@ -131,7 +131,7 @@ export function AdAngle3() {
           <svg style={{ width: 43, height: 43, marginRight: 16, color: '#7c3aed' }} fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
           </svg>
-          12 堂課 · 從零到自動賺錢系統 | Nocoding AI 大學
+          12 堂課 · 從零到自動賺錢系統 | AI大學|AI University
         </div>
       </div>
     </div>

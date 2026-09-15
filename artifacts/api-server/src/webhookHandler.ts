@@ -376,9 +376,9 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   const planMeta = session.metadata?.plan;
   const productNameForPurchase =
     planMeta === "global-starter"
-      ? "Nocoding AI University — Starter Plan"
+      ? "AI大學|AI University — Starter Plan"
       : planMeta === "global-full"
-        ? "Nocoding AI University — Full Plan"
+        ? "AI大學|AI University — Full Plan"
         : planMeta === "ai-video"
           ? "AI 影音實戰：從零打造高質感商業影片（10 堂完整課程）"
           : "AI創業家｜用AI打造你的第一個賺錢系統";
@@ -438,7 +438,7 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
       await grantCoursesToUser(userId, ["ai-video"], `stripe:${session.id}`);
       welcomeCourseSlugs = ["ai-video"];
     } else {
-      // AI 創業家 / global Nocoding AI University → vibecoding course
+      // AI 創業家 / global AI大學|AI University → vibecoding course
       await grantCoursesToUser(userId, ["vibecoding"], `stripe:${session.id}`);
       welcomeCourseSlugs = ["vibecoding"];
     }
@@ -701,7 +701,7 @@ async function handleTierUpgradeCompleted(session: Stripe.Checkout.Session) {
       userId,
       stripeCheckoutSessionId: session.id,
       stripePaymentIntentId: session.payment_intent as string,
-      productName: "Nocoding AI University — Upgrade to Full Plan",
+      productName: "AI大學|AI University — Upgrade to Full Plan",
       amount: stripeAmount,
       currency: session.currency ?? "usd",
       status: "completed",

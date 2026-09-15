@@ -21,13 +21,13 @@ function getResend(): Resend | null {
   return resendClient;
 }
 
-const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "Nocoding AI 大學 <onboarding@resend.dev>";
+const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "AI大學|AI University <onboarding@resend.dev>";
 const ADMIN_EMAIL = "Service@cms-edu.com";
 const REPLY_TO = "Service@cms-edu.com";
 const UNSUBSCRIBE_URL = "https://lin.ee/xTi1XBz";
 
 let cachedAudienceId: string | null = null;
-const AUDIENCE_NAME = "Nocoding AI 大學";
+const AUDIENCE_NAME = "AI大學|AI University";
 
 async function getOrCreateAudienceId(): Promise<string | null> {
   const resend = getResend();
@@ -152,8 +152,8 @@ function enSmall(text: string): string {
 const FOOTER_BILINGUAL = `
           <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
           <p style="color: #9ca3af; font-size: 13px;">
-            此信件由 Nocoding AI 大學系統自動發送。<br/>
-            <span style="font-size: 12px;">This email was sent automatically by Nocoding AI University.</span><br/><br/>
+            此信件由 AI大學|AI University 系統自動發送。<br/>
+            <span style="font-size: 12px;">This email was sent automatically by AI大學|AI University.</span><br/><br/>
             如需聯繫我們：LINE <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">加入官方LINE</a> 或 WhatsApp <a href="https://wa.me/85251648207" style="color: #7c3aed;">點此聯繫</a><br/>
             <span style="font-size: 12px;">Contact us: <a href="https://lin.ee/xTi1XBz" style="color: #7c3aed;">LINE</a> or <a href="https://wa.me/85251648207" style="color: #7c3aed;">WhatsApp</a></span><br/><br/>
             如不想再收到通知，請透過 <a href="${UNSUBSCRIBE_URL}" style="color: #7c3aed;">LINE</a> 告知我們。<br/>
@@ -412,7 +412,7 @@ export async function sendWelcomeEmail(options: {
 
   const result = await sendEmail({
     to: options.to,
-    subject: "歡迎加入 Nocoding AI 大學 — 你的課程已開通 | Welcome — Your Course Is Now Active",
+    subject: "歡迎加入 AI大學|AI University — 你的課程已開通 | Welcome — Your Course Is Now Active",
     html: htmlBody,
   });
 
@@ -439,7 +439,7 @@ export async function sendAdminPurchaseNotification(options: {
   const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
           <div style="text-align: center; margin-bottom: 24px;">
-            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
+            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">AI大學|AI University</h1>
             <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">新學員購買通知</p>
           </div>
 
@@ -470,7 +470,7 @@ export async function sendAdminPurchaseNotification(options: {
           </div>
 
           <div style="text-align: center; color: #9ca3af; font-size: 12px;">
-            <p>此為系統自動通知，來自 Nocoding AI 大學</p>
+            <p>此為系統自動通知，來自 AI大學|AI University</p>
           </div>
         </div>
   `;
@@ -497,7 +497,7 @@ export async function sendAdminRegistrationNotification(options: {
   const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
           <div style="text-align: center; margin-bottom: 24px;">
-            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
+            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">AI大學|AI University</h1>
             <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">新說明會報名通知</p>
           </div>
 
@@ -524,7 +524,7 @@ export async function sendAdminRegistrationNotification(options: {
           </div>
 
           <div style="text-align: center; color: #9ca3af; font-size: 12px;">
-            <p>此為系統自動通知，來自 Nocoding AI 大學</p>
+            <p>此為系統自動通知，來自 AI大學|AI University</p>
           </div>
         </div>
   `;
@@ -554,7 +554,7 @@ export async function sendAgreementConfirmationEmail(options: {
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 1.8;">
 
           <div style="text-align: center; margin-bottom: 32px;">
-            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
+            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">AI大學|AI University</h1>
             <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">購課合約確認通知 / Course Agreement Confirmation</p>
           </div>
 
@@ -748,7 +748,7 @@ export async function sendPasswordResetEmail(options: {
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 1.8;">
 
           <div style="text-align: center; margin-bottom: 32px;">
-            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">Nocoding AI 大學</h1>
+            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">AI大學|AI University</h1>
             <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">密碼重設通知 / Password Reset</p>
           </div>
 
@@ -781,7 +781,7 @@ export async function sendPasswordResetEmail(options: {
 
   const result = await sendEmail({
     to: options.to,
-    subject: "Nocoding AI 大學 — 密碼重設 | Password Reset",
+    subject: "AI大學|AI University — 密碼重設 | Password Reset",
     html: htmlBody,
   });
 
@@ -918,7 +918,7 @@ export async function sendHkInvoiceEmail(options: {
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 680px; margin: 0 auto; color: #1a1a1a;">
 
       <div style="text-align: center; padding: 32px 0 24px;">
-        <h1 style="margin: 0; font-size: 22px; color: #7c3aed;">Nocoding AI 大學</h1>
+        <h1 style="margin: 0; font-size: 22px; color: #7c3aed;">AI大學|AI University</h1>
         <p style="margin: 4px 0 0; font-size: 12px; color: #888;">KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司</p>
       </div>
 
@@ -1015,7 +1015,7 @@ export async function sendHkInvoiceEmail(options: {
 
   const result = await sendEmail({
     to: options.to,
-    subject: `Invoice ${invoiceNumber} — Nocoding AI 大學 | 課程收據`,
+    subject: `Invoice ${invoiceNumber} — AI大學|AI University | 課程收據`,
     html: htmlBody,
   });
 
@@ -1097,7 +1097,7 @@ export async function sendGlobalWelcomeEmail(options: {
 
           <p style="font-size: 16px;">Hi ${options.name},</p>
 
-          <p>Welcome to <strong>Nocoding AI University</strong> — your <strong>${tierLabel}</strong> is now active.</p>
+          <p>Welcome to <strong>AI大學|AI University</strong> — your <strong>${tierLabel}</strong> is now active.</p>
 
           <p>You just made an important decision: not because you bought a course, but because you chose to take action. In the AI era, starting is more important than perfection.</p>
 
@@ -1136,7 +1136,7 @@ export async function sendGlobalWelcomeEmail(options: {
 
           <p style="margin-top: 24px;">Start with Lesson 1 and follow the assignments — every lesson ends with a concrete result you can show.</p>
 
-          <p style="margin-top: 28px;">See you inside,<br/>Andy Cheng<br/>Founder, Nocoding AI University</p>
+          <p style="margin-top: 28px;">See you inside,<br/>Andy Cheng<br/>Founder, AI大學|AI University</p>
 
           ${FOOTER_BILINGUAL}
         </div>
@@ -1144,7 +1144,7 @@ export async function sendGlobalWelcomeEmail(options: {
 
   const result = await sendEmail({
     to: options.to,
-    subject: `Welcome to Nocoding AI University — Your ${tierLabel} Is Active`,
+    subject: `Welcome to AI大學|AI University — Your ${tierLabel} Is Active`,
     html: htmlBody,
   });
 
@@ -1182,7 +1182,7 @@ export async function sendUpgradeConfirmationEmail(options: {
             <a href="${options.loginUrl}" style="display: inline-block; background: #7c3aed; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold;">Continue Learning</a>
           </p>
 
-          <p style="margin-top: 28px;">Welcome to the Full Plan,<br/>Andy Cheng<br/>Founder, Nocoding AI University</p>
+          <p style="margin-top: 28px;">Welcome to the Full Plan,<br/>Andy Cheng<br/>Founder, AI大學|AI University</p>
 
           ${FOOTER_BILINGUAL}
         </div>
@@ -1190,7 +1190,7 @@ export async function sendUpgradeConfirmationEmail(options: {
 
   const result = await sendEmail({
     to: options.to,
-    subject: "You're now on the Full Plan — Nocoding AI University",
+    subject: "You're now on the Full Plan — AI大學|AI University",
     html: htmlBody,
   });
 

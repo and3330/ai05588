@@ -3900,7 +3900,7 @@ async function buildPlanToProjectMap(): Promise<{
 // 從商品名稱猜出專案——當 plan_code 為空時的 fallback。
 // 涵蓋目前所有歷史訂單的命名規則：
 //   - "AI 影音實戰..." / "ai-video" / "商業影片" → ai-video
-//   - "AI創業家" / "Nocoding AI 大學" / "賺錢系統" → vibecoding
+//   - "AI創業家" / "AI大學|AI University" / "賺錢系統" → vibecoding
 function inferProjectFromName(productName: string | null | undefined): string | null {
   if (!productName) return null;
   const n = productName.toLowerCase();
@@ -5261,7 +5261,7 @@ router.put("/admin/consultations/:id", requireAdminOrSubAdmin, requireSameOrigin
 
         await sendRawEmail({
           to: bookingUser.email,
-          subject: "[Nocoding AI 大學] 您的諮詢時間已確認",
+          subject: "[AI大學|AI University] 您的諮詢時間已確認",
           html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #111827;">
               <h2 style="color: #7c3aed; margin-bottom: 16px;">諮詢時間已確認</h2>
@@ -5278,7 +5278,7 @@ router.put("/admin/consultations/:id", requireAdminOrSubAdmin, requireSameOrigin
                 </a>
               </p>
               <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 28px 0;" />
-              <p style="color: #9ca3af; font-size: 13px;">此信件由 Nocoding AI 大學系統自動發送。</p>
+               <p style="color: #9ca3af; font-size: 13px;">此信件由 AI大學|AI University 系統自動發送。</p>
             </div>
           `,
         });

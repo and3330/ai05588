@@ -3,9 +3,9 @@ export function Footer() {
     <footer className="bg-background py-12 border-t border-border">
       <div className="container mx-auto px-4">
         <div className="flex flex-col md:flex-row justify-between items-center gap-6">
-          <div className="flex items-center gap-2">
-            <img src="/logo-nobg.png" alt="Nocoding AI 大學" className="w-8 h-8 object-contain" />
-            <span className="text-xl font-black tracking-tight text-foreground">Nocoding <span className="text-primary">AI</span> 大學</span>
+          <div className="flex items-center gap-2 whitespace-nowrap">
+            <img src="/logo-nobg.png" alt="AI大學|AI University" className="w-8 h-8 object-contain" />
+            <span className="text-xl font-black tracking-tight text-foreground"><span className="text-primary">AI</span>大學|AI University</span>
           </div>
           
           <div className="flex gap-6">
@@ -18,7 +18,7 @@ export function Footer() {
         </div>
         
         <div className="mt-8 pt-8 border-t border-border/50 text-center md:text-left flex flex-col md:flex-row justify-between text-sm text-muted-foreground">
-          <p>© {new Date().getFullYear()} Nocoding AI 大學 版權所有</p>
+          <p>© {new Date().getFullYear()} AI大學|AI University 版權所有</p>
           <p className="mt-2 md:mt-0">用 AI 賦能每一個創意</p>
         </div>
       </div>

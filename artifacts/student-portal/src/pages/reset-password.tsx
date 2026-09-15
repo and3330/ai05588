@@ -76,9 +76,9 @@ export default function ResetPassword() {
         className="w-full max-w-md"
       >
         <div className="flex items-center gap-3 mb-8">
-          <img src="/logo-nobg.png" alt="Nocoding AI 大學" className="w-10 h-10 object-contain" />
-          <span className="font-display font-bold text-xl text-foreground">
-            Nocoding AI 大學
+          <img src="/logo-nobg.png" alt="AI大學|AI University" className="w-10 h-10 shrink-0 object-contain" />
+          <span className="min-w-0 break-words font-display font-bold text-xl leading-tight text-foreground">
+            AI大學|AI University
           </span>
         </div>
 

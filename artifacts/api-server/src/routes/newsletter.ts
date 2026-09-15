@@ -368,7 +368,7 @@ router.post("/newsletter/campaigns", requireAdmin, async (req, res) => {
     const [campaign] = await db.insert(newsletterCampaignsTable).values({
       name,
       subject,
-      fromName: fromName || "Nocoding AI 大學",
+      fromName: fromName || "AI大學|AI University",
       fromEmail: fromEmail || "onboarding@resend.dev",
       replyTo: replyTo || "Service@cms-edu.com",
       htmlContent: htmlContent || "",
@@ -789,7 +789,7 @@ router.post("/newsletter/campaigns/generate-content", requireAdmin, async (req: 
       apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
     });
 
-    const systemPrompt = `你是 Nocoding AI 大學的電子報撰寫專家。品牌名稱：Nocoding AI 大學。課程：「AI創業家｜用AI打造你的第一個賺錢系統」。老師：ANDY 小安老師（鄭安廷）。
+    const systemPrompt = `你是 AI大學|AI University 的電子報撰寫專家。品牌名稱：AI大學|AI University。課程：「AI創業家｜用AI打造你的第一個賺錢系統」。老師：ANDY 小安老師（鄭安廷）。
 你的任務是根據用戶提供的郵件主旨和簡要描述，生成一封完整的 HTML 電子報郵件。
 
 規則：
@@ -799,7 +799,7 @@ router.post("/newsletter/campaigns/generate-content", requireAdmin, async (req: 
 4. 配色以品牌紫色(#7C3AED)和藍色(#3B82F6)為主，白色背景
 5. 包含品牌 logo 區域、主標題、正文內容、CTA 按鈕、頁尾
 6. CTA 按鈕連結使用 https://noncodingai.com
-7. 頁尾包含：Nocoding AI 大學 · Service@cms-edu.com
+7. 頁尾包含：AI大學|AI University · Service@cms-edu.com
 8. 郵件寬度 600px，居中排版，適合電子郵件客戶端
 9. 只回傳 HTML 代碼，不要任何解釋文字
 10. 不要使用 markdown 代碼區塊包裹，直接輸出 HTML`;

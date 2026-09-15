@@ -260,7 +260,7 @@ router.get("/manychat/lessons", async (_req, res) => {
 // ────────────────────────────────────────────────────────────
 // 5. AI Q&A — main "smart reply" endpoint
 // ────────────────────────────────────────────────────────────
-const SYSTEM_PROMPT = `你是 Nocoding AI 大學的線上客服助理（中文，繁體）。
+const SYSTEM_PROMPT = `你是 AI大學|AI University 的線上客服助理（中文，繁體）。
 你的工作：用親切、簡短、有條理的方式回答學員/潛在學員的問題。
 
 【課程基本資訊】

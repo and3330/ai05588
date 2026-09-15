@@ -62,7 +62,7 @@ export const AdSquare3 = () => {
               marginBottom: 20,
             }}
           >
-            Nocoding AI 大學
+            AI大學|AI University
           </div>
           <div
             style={{

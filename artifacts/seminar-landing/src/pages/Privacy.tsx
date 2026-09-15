@@ -13,7 +13,7 @@ export default function Privacy() {
           <div className="prose-custom space-y-8 text-muted-foreground leading-relaxed">
             <section>
               <h2 className="text-xl font-bold text-foreground mb-3">1. 前言</h2>
-              <p>Nocoding AI 大學（以下稱「本平台」）非常重視您的隱私權。本隱私權政策說明本平台如何蒐集、使用、保護及分享您的個人資料。使用本平台的服務即表示您同意本政策的內容。</p>
+              <p>AI大學|AI University（以下稱「本平台」）非常重視您的隱私權。本隱私權政策說明本平台如何蒐集、使用、保護及分享您的個人資料。使用本平台的服務即表示您同意本政策的內容。</p>
             </section>
 
             <section>

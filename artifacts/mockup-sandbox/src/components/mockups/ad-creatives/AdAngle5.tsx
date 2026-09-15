@@ -144,7 +144,7 @@ export function AdAngle5() {
         >
           12 堂課 · 從零打造 AI 自動賺錢系統<br />
           <span style={{ color: '#7c3aed', fontWeight: 900, fontSize: '4vw', display: 'block', marginTop: '1vw' }}>
-            Nocoding AI 大學
+            AI大學|AI University
           </span>
         </p>
       </div>

@@ -326,8 +326,8 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       ...(metadata.plan ? { planCode: metadata.plan } : {}),
       productName: isGlobal
         ? (purchaseTier === "starter"
-            ? "Nocoding AI University — Starter Plan"
-            : "Nocoding AI University — Full Plan")
+            ? "AI大學|AI University — Starter Plan"
+            : "AI大學|AI University — Full Plan")
         : "AI創業家｜用AI打造你的第一個賺錢系統",
       amount: awAmount,
       currency: intent.currency || "twd",

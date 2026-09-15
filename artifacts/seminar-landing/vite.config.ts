@@ -19,14 +19,14 @@ const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.jpg`;
 
 const ORGANIZATION = {
   "@type": "Organization",
-  name: "Nocoding AI 大學",
+  name: "AI大學|AI University",
   url: SITE_URL,
 };
 
 const ROUTE_META: RouteMeta[] = [
   {
     path: "/index2",
-    title: "AI 創業家｜用 AI 打造第一個賺錢系統 — Nocoding AI 大學",
+    title: "AI 創業家｜用 AI 打造第一個賺錢系統 — AI大學|AI University",
     description:
       "不用寫程式，學會用 AI 建立網站、串接自動化與收款流程，打造能實際營運的收入系統。",
     ogImage: `${SITE_URL}/images/hero-banner.jpg`,
@@ -51,7 +51,7 @@ const ROUTE_META: RouteMeta[] = [
   },
   {
     path: "/course/ai-video",
-    title: "AI 影音實戰｜從零打造高質感商業影片 — Nocoding AI 大學",
+    title: "AI 影音實戰｜從零打造高質感商業影片 — AI大學|AI University",
     description:
       "用 AI 製作專業級商業影片！從腳本、配音、剪輯到上字幕，一條龍學會用 AI 工具產出高轉換率的廣告影片、社群短片與品牌故事。ANDY 小安老師手把手帶你實作。",
     ogImage: `${SITE_URL}/og-ai-video.jpg`,
@@ -73,21 +73,21 @@ const ROUTE_META: RouteMeta[] = [
   },
   {
     path: "/course/ai-video/checkout",
-    title: "AI 影音實戰 — 立即報名｜Nocoding AI 大學",
+    title: "AI 影音實戰 — 立即報名｜AI大學|AI University",
     description: "完成報名，立即開始學習用 AI 製作高質感商業影片。",
     ogImage: `${SITE_URL}/og-ai-video.jpg`,
   },
   {
     path: "/global",
-    title: "Nocoding AI Global｜AI Business Builder — 國際版",
+    title: "AI大學|AI University Global｜AI Business Builder — 國際版",
     description:
-      "Build your AI-powered income system without writing code. Join the global Nocoding AI University and learn to launch a profitable online business in 90 minutes.",
+      "Build your AI-powered income system without writing code. Join AI大學|AI University and learn to launch a profitable online business in 90 minutes.",
     schema: {
       "@context": "https://schema.org",
       "@type": "Course",
-      name: "Nocoding AI Global｜AI Business Builder",
+      name: "AI大學|AI University Global｜AI Business Builder",
       description:
-        "Build your AI-powered income system without writing code. Join the global Nocoding AI University and learn to launch a profitable online business.",
+        "Build your AI-powered income system without writing code. Join AI大學|AI University and learn to launch a profitable online business.",
       provider: ORGANIZATION,
       instructor: { "@type": "Person", name: "ANDY" },
       inLanguage: "en",
@@ -100,7 +100,7 @@ const ROUTE_META: RouteMeta[] = [
   },
   {
     path: "/services",
-    title: "服務項目｜AI 顧問與企業培訓 — Nocoding AI 大學",
+    title: "服務項目｜AI 顧問與企業培訓 — AI大學|AI University",
     description: "提供企業 AI 導入顧問、客製化培訓、品牌 AI 系統建置。讓你的團隊用 AI 提升 10 倍效率。",
     schema: {
       "@context": "https://schema.org",
@@ -114,12 +114,12 @@ const ROUTE_META: RouteMeta[] = [
   },
   {
     path: "/showcase",
-    title: "學員作品集｜真實上線的網站成果 — Nocoding AI 大學",
-    description: "看看 Nocoding AI 大學的學員如何運用所學，不寫程式也能親手打造並上線專業網站。你也可以做到。",
+    title: "學員作品集｜真實上線的網站成果 — AI大學|AI University",
+    description: "看看 AI大學|AI University 的學員如何運用所學，不寫程式也能親手打造並上線專業網站。你也可以做到。",
   },
   {
     path: "/ai-upgrade",
-    title: "AI 升級方案｜為你的事業裝上 AI 引擎 — Nocoding AI 大學",
+    title: "AI 升級方案｜為你的事業裝上 AI 引擎 — AI大學|AI University",
     description: "幫你的網站、行銷、客服全面升級為 AI 驅動。一次完成自動化系統建置，立刻看到成效。",
     schema: {
       "@context": "https://schema.org",
@@ -133,33 +133,33 @@ const ROUTE_META: RouteMeta[] = [
   },
   {
     path: "/buy",
-    title: "立即購買｜AI 創業家 Vibe Coding 完整課程 — Nocoding AI 大學",
+    title: "立即購買｜AI 創業家 Vibe Coding 完整課程 — AI大學|AI University",
     description: "17 堂課用 Vibe Coding 無代碼寫程式，從零建立 AI 自動賺錢系統。立即解鎖完整課程，開始你的 AI 創業之路。",
   },
   {
     path: "/thank-you",
-    title: "感謝你的報名｜Nocoding AI 大學",
+    title: "感謝你的報名｜AI大學|AI University",
     description: "報名完成！我們將盡快與你聯絡，期待在課程中見到你。",
   },
   {
     path: "/terms",
-    title: "服務條款｜Nocoding AI 大學",
-    description: "Nocoding AI 大學服務條款與使用規範。",
+    title: "服務條款｜AI大學|AI University",
+    description: "AI大學|AI University 服務條款與使用規範。",
   },
   {
     path: "/privacy",
-    title: "隱私權政策｜Nocoding AI 大學",
-    description: "Nocoding AI 大學隱私權保護政策與個人資料處理說明。",
+    title: "隱私權政策｜AI大學|AI University",
+    description: "AI大學|AI University 隱私權保護政策與個人資料處理說明。",
   },
   {
     path: "/globalmysg",
-    title: "Nocoding AI Malaysia & Singapore｜AI Business Builder",
+    title: "AI大學|AI University Malaysia & Singapore｜AI Business Builder",
     description:
-      "Build your AI-powered income system without writing code. Join Nocoding AI University's Malaysia & Singapore program and learn to launch a profitable online business in 90 minutes.",
+      "Build your AI-powered income system without writing code. Join AI大學|AI University Malaysia & Singapore program and learn to launch a profitable online business in 90 minutes.",
   },
   {
     path: "/replit-credits",
-    title: "Replit 額度領取教學｜Nocoding AI 大學",
+    title: "Replit 額度領取教學｜AI大學|AI University",
     description: "手把手教你如何領取並使用 Replit 額度，加速你的 AI 無代碼開發流程。",
   },
 ];

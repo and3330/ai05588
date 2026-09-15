@@ -214,7 +214,7 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
           另外 <span className="font-bold text-primary">國際交流陪跑社群的文字互動服務為永久提供</span>，即使課程觀看期結束，也能持續在群內與老師、同學交流請益。
         </p>
         <p>
-          購買後登入 <span className="font-bold">Nocoding AI 大學「我的課程」</span>，就能隨時開始學習。
+          購買後登入 <span className="font-bold">AI大學|AI University「我的課程」</span>，就能隨時開始學習。
         </p>
         <p className="text-sm text-muted-foreground">（預購期間加碼贈送 4 堂直播陪跑課程，名額有限。）</p>
       </div>
@@ -676,7 +676,7 @@ export default function AiVideoCourse() {
               >
                 <div className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-[11px] sm:text-xs font-bold mb-3 sm:mb-4">
                   <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                  AI 大學｜募資限定 · 10 堂完整課程
+                  AI大學|AI University｜募資限定 · 10 堂完整課程
                 </div>
                 <h1 className="text-[26px] leading-[1.15] sm:text-3xl md:text-5xl font-black mb-3 sm:leading-tight">
                   AI 影音實戰：

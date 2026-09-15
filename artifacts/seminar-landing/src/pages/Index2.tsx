@@ -250,7 +250,7 @@ export default function Index2() {
         <section className="w-full bg-background pt-16 md:pt-20">
           <img
             src="/images/hero-banner.jpg"
-            alt="2026 Nocoding AI 大課：用 AI 打造第一個賺錢的收入系統"
+            alt="2026 AI大學|AI University 課程：用 AI 打造第一個賺錢的收入系統"
             className="block w-full h-auto max-w-full"
           />
         </section>
@@ -295,7 +295,7 @@ export default function Index2() {
                     </div>
                     <div>
                       <h3 className="text-foreground font-bold text-sm">ANDY 老師</h3>
-                      <p className="text-muted-foreground text-xs">Nocoding AI 大學</p>
+                      <p className="text-muted-foreground text-xs">AI大學|AI University</p>
                     </div>
                   </div>
                   <VideoPlayer videoId="1193729748" title="AI 創業家課程介紹" aspect="16:9" />

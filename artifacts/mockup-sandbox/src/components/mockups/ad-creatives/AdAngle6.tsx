@@ -137,7 +137,7 @@ export const AdAngle6: React.FC = () => {
             marginTop: 'auto',
           }}
         >
-          Nocoding AI 大學 | 零基礎・零代碼・零門檻
+          AI大學|AI University | 零基礎・零代碼・零門檻
         </div>
       </div>
     </div>

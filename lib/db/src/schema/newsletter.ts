@@ -19,7 +19,7 @@ export const newsletterCampaignsTable = pgTable("newsletter_campaigns", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   subject: text("subject").notNull(),
-  fromName: text("from_name").notNull().default("Nocoding AI 大學"),
+  fromName: text("from_name").notNull().default("AI大學|AI University"),
   fromEmail: text("from_email").notNull().default("onboarding@resend.dev"),
   replyTo: text("reply_to").default("Service@cms-edu.com"),
   htmlContent: text("html_content").notNull().default(""),

@@ -151,7 +151,7 @@ export const AdAngle1 = () => {
               width: '100%',
             }}
           >
-            <span style={{ color: '#7c3aed' }}>Nocoding AI 大學</span>
+            <span style={{ color: '#7c3aed' }}>AI大學|AI University</span>
             <span style={{ margin: '0 22px', color: '#d1d5db' }}>|</span>
             <span>零基礎也能上手</span>
           </div>

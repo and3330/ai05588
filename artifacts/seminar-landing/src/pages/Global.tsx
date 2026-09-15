@@ -623,7 +623,7 @@ function Portfolio() {
 // ===================== Testimonials =====================
 
 const testimonials = [
-  { name: { en: "Mr. Chen", zh: "陈先生" }, role: { en: "Admin company founder", zh: "行政公司创办人" }, image: "images/avatar-1.jpg", quote: { en: "I used to spend a fortune outsourcing websites — communication overhead was huge. With Nocoding AI's method I built a complete booking system in one weekend by myself!", zh: "以前花了好几十万请人做网站，沟通成本极高。现在用 Nocoding AI 的方法，我自己一个周末就搞定了完整的预约系统！" } },
+  { name: { en: "Mr. Chen", zh: "陈先生" }, role: { en: "Admin company founder", zh: "行政公司创办人" }, image: "images/avatar-1.jpg", quote: { en: "I used to spend a fortune outsourcing websites — communication overhead was huge. With AI大學|AI University's method I built a complete booking system in one weekend by myself!", zh: "以前花了好几十万请人做网站，沟通成本极高。现在用 AI大學|AI University 的方法，我自己一个周末就搞定了完整的预约系统！" } },
   { name: { en: "Ms. Lin", zh: "林小姐" }, role: { en: "Freelancer", zh: "自由工作者" }, image: "images/avatar-2.jpg", quote: { en: "I have zero engineering background — with the help of an AI Agent I built a site so professional clients can't believe I made it myself.", zh: "完全没有工程背景的我，透过 AI Agent 的协助，居然能做出这么专业的网站，连客户都不敢相信这是我自己做的。" } },
   { name: { en: "Director Chang", zh: "张总监" }, role: { en: "Marketing agency", zh: "行销代理商" }, image: "images/avatar-3.jpg", quote: { en: "Our delivery speed jumped massively. We can launch client campaign sites much faster, costs are way down, and margins are way up.", zh: "开发效率真的提升太多了！现在我们可以帮客户更快速地上线活动网页，成本大幅降低，利润空间也变大了。" } },
   { name: { en: "Ms. Wang", zh: "王小姐" }, role: { en: "Company admin", zh: "公司行政人员" }, image: "images/avatar-4.jpg", quote: { en: "Internal processes used to fill my whole day. After learning AI automation, forms, notifications and reports all run themselves — one person doing the work of three.", zh: "以前光是处理公司内部流程就忙不完，学了 AI 自动化之后，表单、通知、报表全部自动跑，一个人抵三个人用。" } },
@@ -778,9 +778,9 @@ function GlobalFooter() {
     <footer className="bg-background py-12 border-t border-border">
       <div className="container mx-auto px-4">
         <div className="flex flex-col md:flex-row justify-between items-center gap-6">
-          <div className="flex items-center gap-2">
-            <img src="/logo-nobg.png" alt="Nocoding AI University" className="w-8 h-8 object-contain" />
-            <span className="text-xl font-black tracking-tight text-foreground">{t("footerBrandPrefix")}<span className="text-primary">AI</span>{t("footerBrandSuffix")}</span>
+          <div className="flex items-center gap-2 whitespace-nowrap">
+            <img src="/logo-nobg.png" alt="AI大學|AI University" className="w-8 h-8 object-contain" />
+            <span className="text-xl font-black tracking-tight text-foreground">{t("brand")}</span>
           </div>
           <div className="flex gap-6">
             <a href={`${BASE}terms`} className="text-muted-foreground hover:text-foreground transition-colors">{t("footerTerms")}</a>
@@ -789,7 +789,7 @@ function GlobalFooter() {
           </div>
         </div>
         <div className="mt-8 pt-8 border-t border-border/50 text-center md:text-left flex flex-col md:flex-row justify-between text-sm text-muted-foreground">
-          <p>© {new Date().getFullYear()} Nocoding AI University. {t("footerCopyright")}</p>
+          <p>© {new Date().getFullYear()} AI大學|AI University. {t("footerCopyright")}</p>
           <p className="mt-2 md:mt-0">{t("footerTagline")}</p>
         </div>
       </div>

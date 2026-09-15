@@ -70,11 +70,11 @@ export default function Register() {
             transition={{ duration: 0.5 }}
           >
             <div className="flex items-center gap-3 mb-10">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-secondary to-primary flex items-center justify-center shadow-lg shadow-secondary/30">
+              <div className="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-secondary to-primary flex items-center justify-center shadow-lg shadow-secondary/30">
                 <Sparkles className="w-6 h-6 text-white" />
               </div>
-              <span className="font-display font-bold text-2xl text-foreground">
-                Nocoding AI 大學
+              <span className="min-w-0 break-words font-display font-bold text-2xl leading-tight text-foreground">
+                AI大學|AI University
               </span>
             </div>
 
@@ -153,7 +153,7 @@ export default function Register() {
         <div className="absolute inset-0 bg-secondary/10 mix-blend-multiply z-10" />
         <img
           src={`${import.meta.env.BASE_URL}images/login-bg.png`}
-          alt="AI 學院背景"
+          alt="AI大學|AI University背景"
           className="absolute inset-0 w-full h-full object-cover transform -scale-x-100"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent z-20" />

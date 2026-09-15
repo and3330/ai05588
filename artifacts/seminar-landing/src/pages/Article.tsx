@@ -112,8 +112,8 @@ export default function ArticlePage() {
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
           <Link href="/">
             <a className="flex items-center gap-2 text-purple-700 font-bold text-lg hover:text-purple-800 transition-colors">
-              <img src="/logo.png" alt="Nocoding AI 大學" className="w-8 h-8 rounded-lg" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-              Nocoding AI 大學
+              <img src="/logo.png" alt="AI大學|AI University" className="w-8 h-8 rounded-lg" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+              AI大學|AI University
             </a>
           </Link>
           <Link href="/">
@@ -138,7 +138,7 @@ export default function ArticlePage() {
               <Calendar className="w-4 h-4" />
               {formatDate(article.createdAt)}
               <span className="mx-1">·</span>
-              <span>Nocoding AI 大學</span>
+              <span>AI大學|AI University</span>
             </div>
           </div>
 
@@ -184,14 +184,14 @@ export default function ArticlePage() {
             </div>
             <div className="text-left">
               <div className="font-bold text-gray-800 text-sm">ANDY 小安老師</div>
-              <div className="text-xs text-gray-500">Nocoding AI 大學 創辦人</div>
+              <div className="text-xs text-gray-500">AI大學|AI University 創辦人</div>
             </div>
           </div>
         </div>
       </main>
 
       <footer className="border-t border-purple-100/50 py-8 text-center text-sm text-gray-400">
-        <p>© {new Date().getFullYear()} Nocoding AI 大學. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} AI大學|AI University. All rights reserved.</p>
       </footer>
     </div>
   );

@@ -13,7 +13,7 @@ export default function Terms() {
           <div className="prose-custom space-y-8 text-muted-foreground leading-relaxed">
             <section>
               <h2 className="text-xl font-bold text-foreground mb-3">1. 總則</h2>
-              <p>歡迎使用由 KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司（香港）（台灣地區由育邦文化教育科技股份有限公司代理營運）旗下 Nocoding AI 大學（以下稱「本平台」）所提供的各項服務。當您使用本平台的服務時，即表示您已閱讀、瞭解並同意接受本服務條款的所有內容。若您不同意本條款的任何部分，請勿使用本平台的服務。</p>
+              <p>歡迎使用由 KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司（香港）（台灣地區由育邦文化教育科技股份有限公司代理營運）旗下 AI大學|AI University（以下稱「本平台」）所提供的各項服務。當您使用本平台的服務時，即表示您已閱讀、瞭解並同意接受本服務條款的所有內容。若您不同意本條款的任何部分，請勿使用本平台的服務。</p>
             </section>
 
             <section>

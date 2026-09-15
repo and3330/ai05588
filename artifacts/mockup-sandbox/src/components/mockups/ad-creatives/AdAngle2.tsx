@@ -155,7 +155,7 @@ export const AdAngle2: React.FC = () => {
           <div 
             style={{ fontSize: 38, fontWeight: 700, color: 'rgba(255,255,255,0.6)', letterSpacing: 3 }}
           >
-            Nocoding AI 大學
+            AI大學|AI University
           </div>
         </div>
       </div>

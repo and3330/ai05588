@@ -497,8 +497,8 @@ router.post("/airwallex/landing-checkout-global", async (req, res) => {
         userId: pendingUserId,
         airwallexPaymentIntentId: paymentIntent.id,
         productName: isStarter
-          ? "Nocoding AI University — Starter Plan"
-          : "Nocoding AI University — Full Plan",
+          ? "AI大學|AI University — Starter Plan"
+          : "AI大學|AI University — Full Plan",
         amount: amount * 100,
         currency: "usd",
         status: "pending",
