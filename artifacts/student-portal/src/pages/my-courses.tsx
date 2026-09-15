@@ -14,6 +14,9 @@ import {
   CreditCard,
   ShieldCheck,
   MessageCircle,
+  Search,
+  SlidersHorizontal,
+  PlayCircle,
 } from "lucide-react";
 
 const LINE_URL = "https://lin.ee/xTi1XBz";
@@ -110,8 +113,16 @@ export default function MyCourses() {
   };
 
   return (
-    <div className="space-y-8">
-      <motion.div
+    <>
+      <MobileCourseView 
+        courses={courses} 
+        handleLockedClick={handleLockedClick} 
+        loading={loading} 
+        err={err} 
+      />
+
+      <div className="hidden md:block space-y-8">
+        <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         className="glass-panel p-8 sm:p-10 rounded-[2rem] relative overflow-hidden"
@@ -168,11 +179,9 @@ export default function MyCourses() {
             <p className="text-xs text-muted-foreground mt-0.5">1 積分 = NT$1，用於 AI 工具與進階功能</p>
           </div>
         </div>
-        <Link href="/topup">
-          <button className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition-all hover:-translate-y-0.5 ${isLowCredits ? "bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25" : "border border-border hover:border-primary/30 text-foreground"}`}>
-            {isLowCredits ? <Sparkles className="w-4 h-4" /> : <Coins className="w-4 h-4" />}
-            {isLowCredits ? "立即充值" : "充值積分"}
-          </button>
+        <Link href="/topup" className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition-all hover:-translate-y-0.5 ${isLowCredits ? "bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25" : "border border-border hover:border-primary/30 text-foreground"}`}>
+          {isLowCredits ? <Sparkles className="w-4 h-4" /> : <Coins className="w-4 h-4" />}
+          {isLowCredits ? "立即充值" : "充值積分"}
         </Link>
       </motion.div>
 
@@ -285,8 +294,210 @@ export default function MyCourses() {
           />
         )}
       </AnimatePresence>
+      </div>
+    </>
+  );
+}
+
+function MobileCourseView({ 
+  courses, 
+  handleLockedClick, 
+  loading, 
+  err 
+}: { 
+  courses: CourseCard[];
+  handleLockedClick: (c: CourseCard) => void;
+  loading: boolean;
+  err: string | null;
+}) {
+  const [activeTab, setActiveTab] = React.useState<"all" | "my">("my");
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [filter, setFilter] = React.useState("all");
+
+  React.useEffect(() => {
+    setFilter("all");
+  }, [activeTab]);
+
+  const chips = activeTab === "all" 
+    ? [
+        { id: "all", label: "全部" }, 
+        { id: "available", label: "未開通" }, 
+        { id: "coming", label: "準備中" }
+      ]
+    : [
+        { id: "all", label: "全部" }, 
+        { id: "in_progress", label: "學習中" }, 
+        { id: "not_started", label: "未開始" },
+        { id: "completed", label: "已完成" }
+      ];
+
+  const filtered = courses.filter(c => {
+    if (activeTab === "my" && !c.enrolled) return false;
+    
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchesSearch = c.title.toLowerCase().includes(q) || (c.subtitle && c.subtitle.toLowerCase().includes(q));
+      if (!matchesSearch) return false;
+    }
+
+    if (activeTab === "all") {
+       if (filter === "available") return !c.enrolled && !c.comingSoon;
+       if (filter === "coming") return c.comingSoon;
+    } else {
+       if (filter === "in_progress") return c.enrolled && c.completedLessons > 0 && c.completedLessons < c.totalLessons;
+       if (filter === "completed") return c.enrolled && c.totalLessons > 0 && c.completedLessons === c.totalLessons;
+       if (filter === "not_started") return c.enrolled && c.completedLessons === 0;
+    }
+
+    return true;
+  });
+
+  return (
+    <div className="md:hidden flex flex-col min-h-full">
+      <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-md px-4 pt-4 pb-3 border-b border-border/50 shadow-sm">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="flex bg-muted/70 p-1 rounded-full w-[160px] shrink-0">
+            <button 
+              onClick={() => setActiveTab("all")}
+              className={`flex-1 text-xs font-bold py-1.5 rounded-full transition-colors ${activeTab === 'all' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              所有課程
+            </button>
+            <button 
+              onClick={() => setActiveTab("my")}
+              className={`flex-1 text-xs font-bold py-1.5 rounded-full transition-colors ${activeTab === 'my' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              我的課程
+            </button>
+          </div>
+          <div className="flex-1 relative">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input 
+              type="text" 
+              placeholder="搜尋..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-muted/50 border border-transparent focus:border-primary/30 rounded-full pl-8 pr-3 py-1.5 text-xs outline-none transition-colors"
+            />
+          </div>
+        </div>
+        
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+          {chips.map(c => (
+            <button
+              key={c.id}
+              onClick={() => setFilter(c.id)}
+              className={`whitespace-nowrap px-3.5 py-1.5 text-xs font-medium rounded-full transition-colors ${filter === c.id ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/80'}`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="p-4 space-y-3">
+         {loading ? (
+           <div className="flex justify-center py-12">
+             <Loader2 className="w-8 h-8 animate-spin text-primary/50" />
+           </div>
+         ) : err ? (
+           <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm text-center">{err}</div>
+         ) : filtered.length === 0 ? (
+           <div className="py-12 text-center text-muted-foreground flex flex-col items-center justify-center">
+             <BookOpen className="w-10 h-10 mb-3 opacity-20" />
+             <span className="text-sm font-medium">找不到符合的課程</span>
+           </div>
+         ) : (
+           filtered.map(course => <MobileCourseCard key={course.id} course={course} onLockedClick={() => handleLockedClick(course)} />)
+         )}
+      </div>
+    </div>
+  )
+}
+
+function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLockedClick: () => void }) {
+  const colorClass = COVER_COLOR[course.slug] || "from-blue-500 via-cyan-500 to-teal-500";
+  const progressPct = course.totalLessons > 0 ? Math.round((course.completedLessons / course.totalLessons) * 100) : 0;
+  
+  const inner = (
+    <div className="flex gap-3 p-3 bg-card rounded-2xl border border-border/50 shadow-sm active:scale-[0.98] transition-transform">
+      <div className={`w-[110px] h-[80px] shrink-0 rounded-xl relative overflow-hidden bg-gradient-to-br ${colorClass}`}>
+        {course.coverImageUrl ? (
+          <img src={course.coverImageUrl} className="w-full h-full object-cover" alt={course.title} />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center">
+            <BookOpen className="w-6 h-6 text-white/50" />
+          </div>
+        )}
+        {course.comingSoon && !course.enrolled && (
+          <div className="absolute top-1.5 left-1.5 bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-sm">
+            準備中
+          </div>
+        )}
+        {!course.enrolled && !course.comingSoon && (
+          <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+            <Lock className="w-5 h-5 text-white/90" />
+          </div>
+        )}
+        {course.enrolled && (
+          <div className="absolute inset-0 bg-black/10 flex items-center justify-center">
+            <PlayCircle className="w-8 h-8 text-white drop-shadow-md opacity-80" />
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+        <div>
+          <div className="flex items-center gap-1.5 mb-1.5">
+            {course.enrolled ? (
+              progressPct === 100 ? (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-green-100 text-green-700">已完成</span>
+              ) : progressPct > 0 ? (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">學習中</span>
+              ) : (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">未開始</span>
+              )
+            ) : (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">可加購</span>
+            )}
+            
+            {course.totalLessons > 0 && (
+              <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+                <Clock className="w-3 h-3" /> {course.totalLessons} 堂
+              </span>
+            )}
+          </div>
+          <h3 className="font-bold text-sm text-foreground leading-snug line-clamp-2">{course.title}</h3>
+          {course.subtitle && (
+            <p className="text-[11px] text-muted-foreground truncate mt-0.5">{course.subtitle}</p>
+          )}
+        </div>
+        
+        <div className="mt-2">
+          {course.enrolled ? (
+            <div className="flex items-center gap-2">
+              <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+                <div 
+                  className={`h-full bg-gradient-to-r ${progressPct === 100 ? "from-green-500 to-emerald-500" : "from-primary to-accent"}`}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-bold text-muted-foreground shrink-0">{progressPct}%</span>
+            </div>
+          ) : (
+            <div className="text-[13px] font-bold text-orange-600">
+              {formatUpsellPrice(course.upsellPriceUsd)}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
+
+  if (course.enrolled) {
+    return <Link href={`/courses/${course.slug}`} className="block group">{inner}</Link>;
+  }
+  return <button onClick={onLockedClick} className="block w-full text-left group">{inner}</button>;
 }
 
 function CourseTile({
@@ -323,10 +534,8 @@ function CourseTile({
   }
 
   return (
-    <Link href={`/courses/${course.slug}`}>
-      <a className="group block rounded-[1.5rem] overflow-hidden bg-card border border-border/50 shadow-lg shadow-black/[0.03] hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer">
-        <CardInner course={course} colorClass={colorClass} progressPct={progressPct} />
-      </a>
+    <Link href={`/courses/${course.slug}`} className="group block rounded-[1.5rem] overflow-hidden bg-card border border-border/50 shadow-lg shadow-black/[0.03] hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer">
+      <CardInner course={course} colorClass={colorClass} progressPct={progressPct} />
     </Link>
   );
 }
