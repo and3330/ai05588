@@ -14,7 +14,6 @@ import { Navbar } from "../components/Navbar";
 import { PriceIncreaseBanner } from "../components/PriceIncreaseBanner";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
-import { DeferredVimeo } from "../components/DeferredVimeo";
 import { IntroVideo } from "../components/IntroVideo";
 import { FreeSeminarCard } from "../components/FreeSeminarCard";
 import { tracking } from "../lib/tracking";
@@ -32,13 +31,6 @@ const ExclusiveResourcesSection = lazy(() => import("../components/ExclusiveReso
 const RegisterSection = lazy(() => import("../components/RegisterSection").then((m) => ({ default: m.RegisterSection })));
 const FAQSection = lazy(() => import("../components/FAQSection").then((m) => ({ default: m.FAQSection })));
 const LineCtaSection = lazy(() => import("../components/LineCtaSection").then((m) => ({ default: m.LineCtaSection })));
-
-const HOME_VIDEO_CASES = [
-  { id: "1193729748", label: "AI 創業家課程介紹" },
-  { id: "1177322691", label: "完整說明會重播" },
-  { id: "1193729748", label: "收入系統完整解析" },
-  { id: "1177322691", label: "課程內容與學習方式" },
-];
 
 const HIGHLIGHTS: {
   icon: typeof Sparkles;
@@ -188,18 +180,6 @@ export default function Home() {
                     className="min-w-0"
                   >
                     <IntroVideo />
-                    <div className="flex gap-4 overflow-x-auto pb-5 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                      {HOME_VIDEO_CASES.map((video) => (
-                        <div key={`${video.id}-${video.label}`} className="w-48 sm:w-52 md:w-56 shrink-0 snap-start">
-                          <div className="rounded-2xl overflow-hidden shadow-xl shadow-primary/10 border-2 border-border hover:border-primary/50 hover:-translate-y-1 transition-all duration-300 bg-black">
-                            <DeferredVimeo videoId={video.id} title={video.label} />
-                          </div>
-                          <h3 className="mt-3 text-sm font-bold text-center text-foreground line-clamp-1">
-                            {video.label}
-                          </h3>
-                        </div>
-                      ))}
-                    </div>
                   </motion.div>
 
                   <motion.div

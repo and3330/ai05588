@@ -61,7 +61,7 @@ export function StudentShowcaseSection() {
           <h2 id="student-results-title" className="mb-6 text-3xl font-bold leading-tight text-foreground md:text-4xl">不誇張，老師真的帶著學員實現成果</h2>
           <h3 className="mb-3 text-xl font-bold text-primary">學員成果</h3>
           <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
-            這些成果竟然都是學員透過課程完成的成果，並且都有落地實現。
+            教 AI 的老師很多，我們做得到讓學員有成果。
           </p>
         </div>
 
