@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ShoppingCart, Ticket } from "lucide-react";
+import { LogIn, Ticket } from "lucide-react";
 import { tracking } from "../lib/tracking";
 import { useCountdownTimer, CountdownTimerCompact } from "./CountdownTimer";
 
@@ -94,25 +94,24 @@ export function StickyCtaBar() {
           <button
             type="button"
             onClick={() => {
-              tracking.ctaClick("直接購買", "sticky_bar");
-              scrollToCard("register-purchase-card");
-            }}
-            className="group inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-accent px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/30 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/40 sm:text-base"
-          >
-            <ShoppingCart className="h-5 w-5" />
-            直接購買
-          </button>
-          <button
-            type="button"
-            onClick={() => {
               tracking.ctaClick("免費參加講座", "sticky_bar");
               scrollToCard("register-seminar-card");
             }}
-            className="group inline-flex items-center justify-center gap-2 rounded-xl border-2 border-blue-500/50 bg-card px-4 py-3.5 text-sm font-bold text-foreground transition-all duration-300 hover:-translate-y-0.5 hover:bg-blue-500/10 sm:text-base"
+            className="group inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-accent px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/30 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/40 sm:text-base"
           >
             <Ticket className="h-5 w-5" />
             免費參加講座
           </button>
+          <a
+            href="/student-portal/login"
+            onClick={() => {
+              tracking.ctaClick("登入學員系統", "sticky_bar");
+            }}
+            className="group inline-flex items-center justify-center gap-2 rounded-xl border-2 border-blue-500/50 bg-card px-4 py-3.5 text-sm font-bold text-foreground transition-all duration-300 hover:-translate-y-0.5 hover:bg-blue-500/10 sm:text-base"
+          >
+            <LogIn className="h-5 w-5" />
+            登入學員系統
+          </a>
         </div>
       </div>
     </div>
