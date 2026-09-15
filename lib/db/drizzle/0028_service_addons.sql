@@ -6,7 +6,9 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS currency text;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS stripe_checkout_session_id text;
 ALTER TABLE purchase_agreements ADD COLUMN IF NOT EXISTS order_id integer REFERENCES orders(id) ON DELETE RESTRICT;
 CREATE UNIQUE INDEX IF NOT EXISTS purchase_agreements_order_id_uniq ON purchase_agreements (order_id) WHERE order_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uniq ON users (lower(email));
+-- Case-insensitive email uniqueness is intentionally deferred: existing
+-- production accounts may differ only by casing. Resolve identity collisions
+-- separately before adding that constraint; preserve exact-email uniqueness.
 CREATE UNIQUE INDEX IF NOT EXISTS orders_stripe_checkout_session_id_uniq ON orders (stripe_checkout_session_id) WHERE stripe_checkout_session_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS services (

@@ -20,7 +20,19 @@ matched — no reset email was sent, yet the endpoint still returned the generic
 the same exact-match bug, which would re-lock them out even after a successful
 reset.
 
-**How to apply:** login and forgot-password are now case-insensitive. If you ever
-touch register/checkout, consider normalizing email to lowercase on write AND a
-case-insensitive uniqueness guard, so duplicate mixed-case accounts can't be
-created. The universal safety net remains: read with `lower(email)`.
+**How to apply:** use case-insensitive lookups, but treat identity normalization
+and uniqueness enforcement as a separate, explicitly reviewed change.
+
+## Case-insensitive uniqueness is intentionally deferred
+
+Do not bundle a unique lower(email) index into unrelated commerce migrations.
+
+**Why:** production contains distinct accounts whose email addresses differ only
+by casing. Publish validation rejected the stricter index. The user approved
+deferring that new constraint, retaining exact-email uniqueness and preserving
+every existing account instead of automatically merging or rewriting identities.
+
+**How to apply:** before enforcing normalized uniqueness, inventory collisions
+using read-only queries, review account ownership and associated rights, and get
+explicit approval for any reconciliation. Audit all registration/payment writers
+and race handling together. Production schema changes must still go through Publish.
