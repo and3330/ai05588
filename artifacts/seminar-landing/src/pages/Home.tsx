@@ -15,6 +15,7 @@ import { PriceIncreaseBanner } from "../components/PriceIncreaseBanner";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { DeferredVimeo } from "../components/DeferredVimeo";
+import { IntroVideo } from "../components/IntroVideo";
 import { FreeSeminarCard } from "../components/FreeSeminarCard";
 import { tracking } from "../lib/tracking";
 
@@ -187,6 +188,7 @@ export default function Home() {
                     transition={{ duration: 0.6, delay: 0.15 }}
                     className="min-w-0"
                   >
+                    <IntroVideo />
                     <div className="flex gap-4 overflow-x-auto pb-5 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       {HOME_VIDEO_CASES.map((video) => (
                         <div key={`${video.id}-${video.label}`} className="w-48 sm:w-52 md:w-56 shrink-0 snap-start">
