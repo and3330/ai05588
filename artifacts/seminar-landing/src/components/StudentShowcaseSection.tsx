@@ -78,11 +78,6 @@ export function StudentShowcaseSection() {
           <p className="py-12 text-center text-muted-foreground">目前尚無已公開的學員作品。</p>
         ) : (
           <>
-            {works.some((work) => /範例佔位|待替換/.test(work.description ?? "")) && (
-              <p className="mb-4 rounded-lg border border-amber-300/40 bg-amber-50 p-3 text-sm text-amber-900">
-                目前作品清單包含範例佔位資料，尚待替換為正式學員作品；範例不代表真實學員成果。
-              </p>
-            )}
             <div className="mb-3 flex items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">共 {works.length} 件學員作品 · 左右滑動查看</p>
               <div className="flex gap-2">
