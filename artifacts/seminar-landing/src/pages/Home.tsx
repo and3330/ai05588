@@ -5,7 +5,6 @@ import {
   Sparkles,
   Zap,
   Layers,
-  BookOpen,
   Globe,
   Flame,
   GraduationCap,
@@ -15,6 +14,7 @@ import { PriceIncreaseBanner } from "../components/PriceIncreaseBanner";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { IntroVideo } from "../components/IntroVideo";
+import { BusinessCycle } from "../components/BusinessCycle";
 import { FreeSeminarCard } from "../components/FreeSeminarCard";
 import { tracking } from "../lib/tracking";
 
@@ -175,27 +175,7 @@ export default function Home() {
                     <IntroVideo />
                   </motion.div>
 
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.25 }}
-                    className="mt-4 sm:mt-5 grid grid-cols-2 gap-2 sm:gap-3"
-                  >
-                    <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-card border-2 border-primary/30">
-                      <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-[10px] sm:text-xs text-muted-foreground">課程形式</p>
-                        <p className="text-xs sm:text-sm font-bold truncate">17 堂完整影音 + 直播</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl bg-card border-2 border-accent/30">
-                      <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-accent shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-[10px] sm:text-xs text-muted-foreground">學員社群</p>
-                        <p className="text-xs sm:text-sm font-bold truncate">終身存取 + 1V1 顧問</p>
-                      </div>
-                    </div>
-                  </motion.div>
+                  <BusinessCycle />
 
                 </section>
 
