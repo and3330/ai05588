@@ -22,7 +22,7 @@ import {
 const LINE_URL = "https://lin.ee/xTi1XBz";
 import { useGetMe } from "@workspace/api-client-react";
 
-interface CourseCard {
+export interface CourseCard {
   id: number;
   slug: string;
   title: string;
@@ -38,18 +38,18 @@ interface CourseCard {
   completedLessons: number;
 }
 
-function formatUpsellPrice(price: number | null | undefined): string {
+export function formatUpsellPrice(price: number | null | undefined): string {
   if (price === 0) return "免費";
   const v = typeof price === "number" && price > 0 ? price : 99;
   return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`;
 }
 
-const LANDING_FALLBACK: Record<string, string> = {
+export const LANDING_FALLBACK: Record<string, string> = {
   vibecoding: "/course/vibecoding",
   "ai-video": "/course/ai-video",
 };
 
-const COVER_COLOR: Record<string, string> = {
+export const COVER_COLOR: Record<string, string> = {
   vibecoding: "from-violet-500 via-fuchsia-500 to-pink-500",
   "ai-video": "from-orange-500 via-rose-500 to-red-500",
 };
@@ -657,7 +657,7 @@ function CardInner({
   );
 }
 
-function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => void }) {
+export function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => void }) {
   const [submitting, setSubmitting] = React.useState<null | "stripe" | "airwallex">(null);
   const [err, setErr] = React.useState<string | null>(null);
   const [airwallexAvailable, setAirwallexAvailable] = React.useState(false);

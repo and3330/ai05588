@@ -2,7 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Megaphone, BookOpen, Pin, Loader2, Calendar, ArrowLeft, ChevronRight, Share2, Check, Copy } from "lucide-react";
 
-interface Announcement {
+export interface Announcement {
   id: number;
   title: string;
   content: string;
@@ -114,6 +114,12 @@ export default function Announcements() {
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const idParam = params.get("id");
+    if (idParam && !isNaN(Number(idParam))) {
+      setSelectedId(Number(idParam));
+    }
+
     fetch("/api/announcements", { credentials: "include" })
       .then((r) => r.json())
       .then((data) => setAnnouncements(data))
