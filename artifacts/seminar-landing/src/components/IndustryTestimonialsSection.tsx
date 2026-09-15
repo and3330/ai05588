@@ -1,7 +1,15 @@
 import { useRef } from "react";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { DeferredVimeo } from "./DeferredVimeo";
 
-const slots = Array.from({ length: 6 }, (_, index) => index + 1);
+const videos = [
+  { id: "1226999920", title: "為什麼要上課?" },
+  { id: "1226999922", title: "講師\\顧問+" },
+  { id: "1227004626", title: "POS點餐系統" },
+  { id: "1226999927", title: "客戶管理工具+" },
+  { id: "1227004797", title: "戰鬥陀螺網站" },
+  { id: "1227000011", title: "報價單生產器" },
+];
 
 export function IndustryTestimonialsSection() {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -29,7 +37,7 @@ export function IndustryTestimonialsSection() {
         </div>
 
         <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">左右滑動，查看 6 個影片預留位置</p>
+          <p className="text-xs text-muted-foreground">左右滑動，點擊播放 6 支影片</p>
           <div className="flex gap-2">
             <button type="button" onClick={() => scroll(-1)} aria-label="向左瀏覽見證影片" aria-controls="industry-testimonials-track" className="rounded-full border border-border p-2 text-foreground transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
               <ChevronLeft className="h-4 w-4" />
@@ -45,22 +53,15 @@ export function IndustryTestimonialsSection() {
           ref={trackRef}
           tabIndex={0}
           role="region"
-          aria-label="行業見證影片，尚未上架"
+          aria-label="行業見證影片"
           className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary [scrollbar-color:var(--primary)_transparent]"
         >
-          {slots.map((slot) => (
-            <div key={slot} data-testid="testimonial-placeholder" className="w-[70%] min-w-0 shrink-0 snap-start sm:w-[calc((100%-2rem)/3)]">
-              <div className="relative flex aspect-[9/16] flex-col items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-gradient-to-b from-[#242424] to-[#0d0d0d]">
-                <span className="absolute left-3 top-3 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs text-white/50">
-                  {String(slot).padStart(2, "0")}
-                </span>
-                <span aria-hidden="true" className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-400/20 text-amber-300">
-                  <Play className="h-6 w-6 translate-x-0.5" fill="currentColor" />
-                </span>
-                <p className="text-sm font-medium text-white/65">影片待上架</p>
-                <p className="mt-1 text-xs text-white/35">見證影片 {String(slot).padStart(2, "0")}</p>
+          {videos.map((video) => (
+            <div key={video.id} data-testid="testimonial-video" className="w-[70%] min-w-0 shrink-0 snap-start sm:w-[calc((100%-2rem)/3)]">
+              <div className="overflow-hidden rounded-xl border border-border bg-black">
+                <DeferredVimeo videoId={video.id} title={video.title} />
               </div>
-              <p className="mt-3 text-center text-sm font-bold text-muted-foreground">行業待填寫</p>
+              <h3 className="mt-3 text-center text-sm font-bold text-foreground">{video.title}</h3>
             </div>
           ))}
         </div>

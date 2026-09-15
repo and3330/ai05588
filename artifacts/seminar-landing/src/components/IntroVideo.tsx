@@ -27,16 +27,6 @@ export function IntroVideo() {
           className="absolute inset-0 h-full w-full border-0"
         />
       </div>
-      <div className="border-t border-white/10 px-4 py-2 text-right">
-        <a
-          href="https://vimeo.com/1197120587"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs text-white/60 underline underline-offset-4 hover:text-white"
-        >
-          無法播放？前往 Vimeo 觀看
-        </a>
-      </div>
     </div>
   );
 }

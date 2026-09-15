@@ -25,15 +25,7 @@ export function InstructorInterviewsSection() {
                 />
               </div>
               <div className="p-4">
-                <h3 className="mb-2 text-sm font-bold text-foreground">{video.title}</h3>
-                <a
-                  href={`https://vimeo.com/${video.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-muted-foreground underline underline-offset-4 hover:text-primary"
-                >
-                  前往 Vimeo 觀看
-                </a>
+                <h3 className="text-sm font-bold text-foreground">{video.title}</h3>
               </div>
             </article>
           ))}
