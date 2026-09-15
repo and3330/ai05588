@@ -24,7 +24,7 @@ const LAST_SEEN_KEY = "nocoding_announcements_last_seen";
 
 const MOBILE_TABS = [
   { href: "/dashboard", match: ["/dashboard"], label: "首頁", icon: Home },
-  { href: "/my-courses", match: ["/my-courses", "/courses"], label: "課程", icon: BookOpen },
+  { href: "/my-courses", match: ["/my-courses", "/courses", "/lessons"], label: "課程", icon: BookOpen },
   { href: "/downloads", match: ["/downloads", "/announcements", "/software", "/showcase"], label: "資源", icon: FileDown },
   { href: "/referral", match: ["/referral"], label: "推廣", icon: Gift },
   { href: "/settings", match: ["/settings", "/credit-history"], label: "我的", icon: User },
@@ -637,7 +637,8 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         <main className={cn(
           "flex-1", 
           isLessonView ? "p-4 sm:p-6 lg:p-8" : isCourseCatalog ? "p-0 md:p-6 lg:p-10" : "p-4 sm:p-6 lg:p-10",
-          !isLessonView && "pb-[calc(60px+env(safe-area-inset-bottom)+1rem)] md:pb-4"
+          "max-md:pb-[calc(60px+env(safe-area-inset-bottom)+1rem)]",
+          !isLessonView && "md:pb-4"
         )}>
           <div className={cn("mx-auto", isLessonView ? "max-w-[1600px]" : "max-w-5xl")}>
             {children}
@@ -645,7 +646,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         </main>
       </div>
       
-      {!isLessonView && <MobileBottomTabs />}
+      <MobileBottomTabs />
     </div>
   );
 }
