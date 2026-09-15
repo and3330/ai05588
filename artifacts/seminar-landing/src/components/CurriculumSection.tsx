@@ -6,7 +6,6 @@ import {
   Search, BarChart3, Megaphone, ShieldCheck,
   MessageSquare, Bot, Video, Share2, RefreshCw,
   AlertTriangle, CalendarDays, Check, Flame, Trophy,
-  ShoppingCart, TrendingUp, ArrowRight,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
@@ -86,14 +85,6 @@ const phases: Phase[] = [
       { num: 17, icon: RefreshCw, title: "AI 創業閉環｜打造你的自動賺錢機器", desc: "流量→成交→回購→放大 · 長期營運與擴張策略", result: "完整商業閉環", hot: true },
     ],
   },
-];
-
-const loop: { icon: LucideIcon; title: string; desc: string }[] = [
-  { icon: Users, title: "流量", desc: "吸引精準客戶" },
-  { icon: ShoppingCart, title: "成交", desc: "完成首次購買" },
-  { icon: RefreshCw, title: "回購", desc: "建立信任與忠誠" },
-  { icon: TrendingUp, title: "放大", desc: "擴大營收規模" },
-  { icon: Bot, title: "自動運作", desc: "系統 24 小時運轉" },
 ];
 
 function formatDate(iso: string): string {
@@ -223,34 +214,6 @@ export function CurriculumSection() {
           ))}
         </div>
 
-        {/* closed-loop flow */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-50px" }}
-          transition={{ duration: 0.6 }}
-          className="max-w-5xl mx-auto mt-16 rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-xl shadow-primary/5"
-        >
-          <h3 className="text-center text-xl sm:text-2xl font-bold text-foreground mb-8">
-            完整 <span className="text-primary">AI 創業商業閉環</span>
-          </h3>
-          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center">
-            {loop.map((step, i) => (
-              <div key={step.title} className="flex flex-col items-center gap-3 sm:flex-row">
-                <div className="flex flex-col items-center text-center w-full sm:w-28">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent shadow-lg shadow-primary/20">
-                    <step.icon className="h-7 w-7 text-white" />
-                  </div>
-                  <p className="mt-2.5 font-bold text-foreground">{step.title}</p>
-                  <p className="text-xs text-muted-foreground leading-snug">{step.desc}</p>
-                </div>
-                {i < loop.length - 1 && (
-                  <ArrowRight className="h-5 w-5 shrink-0 rotate-90 text-primary/50 sm:rotate-0" />
-                )}
-              </div>
-            ))}
-          </div>
-        </motion.div>
       </div>
     </section>
   );

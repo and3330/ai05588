@@ -14,7 +14,7 @@ export function InstructorInterviewsSection() {
     const track = trackRef.current;
     if (!track) return;
     track.scrollBy({
-      left: direction * ((track.firstElementChild?.getBoundingClientRect().width ?? 320) + 20),
+      left: direction * ((track.firstElementChild?.getBoundingClientRect().width ?? 240) + 16),
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
   };
@@ -37,25 +37,23 @@ export function InstructorInterviewsSection() {
         <div
           ref={trackRef}
           id="instructor-interviews-track"
-          className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary [scrollbar-color:var(--primary)_transparent]"
           data-testid="instructor-interviews"
           role="region"
           aria-label="小安老師採訪影片"
           tabIndex={0}
         >
           {interviews.map((video) => (
-            <article key={video.id} className="w-[90%] min-w-0 shrink-0 snap-start overflow-hidden rounded-xl border border-border bg-card md:w-[80%]">
-              <div className="relative aspect-video bg-black">
+            <article key={video.id} className="w-[70%] min-w-0 shrink-0 snap-start sm:w-[calc((100%-2rem)/3)]">
+              <div className="overflow-hidden rounded-xl border border-border bg-black">
                 <DeferredVimeo
                   videoId={video.id}
                   title={video.title}
                   posterUrl={`${import.meta.env.BASE_URL}images/vimeo-${video.id}.jpg`}
-                  aspectRatio="landscape"
+                  aspectRatio="portrait"
                 />
               </div>
-              <div className="p-4">
-                <h3 className="text-base font-bold text-foreground">{video.title}</h3>
-              </div>
+              <h3 className="mt-3 text-center text-sm font-bold text-foreground">{video.title}</h3>
             </article>
           ))}
         </div>
