@@ -91,7 +91,7 @@ function MobileDashboard() {
   };
 
   return (
-    <div className="md:hidden pb-4 space-y-6">
+    <div className="md:hidden min-w-0 max-w-full overflow-hidden pb-4 space-y-6">
       {/* (1) Welcome Banner */}
       <div className="bg-primary/5 rounded-3xl p-5 border border-primary/10">
         <div className="flex items-center justify-between mb-4">
@@ -178,7 +178,13 @@ function MobileDashboard() {
           </Link>
         </div>
         
-        <div className="flex gap-3 overflow-x-auto pb-4 -mx-4 px-4 snap-x" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+        <div
+          role="region"
+          aria-label="學院課程，可左右滑動"
+          tabIndex={0}
+          className="flex w-full min-w-0 gap-3 overflow-x-auto overscroll-x-contain pb-4 px-4 snap-x snap-mandatory scroll-px-4"
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
           {loadingCourses ? (
             [0, 1, 2].map(i => (
               <div key={i} className="w-[240px] shrink-0 h-[170px] bg-muted/50 animate-pulse rounded-2xl" />
@@ -244,13 +250,13 @@ function MobileDashboard() {
               
               if (course.enrolled) {
                 return (
-                  <Link key={course.id} href={`/courses/${course.slug}`}>
+                  <Link key={course.id} href={`/courses/${course.slug}`} className="block w-[260px] shrink-0 snap-start">
                     {inner}
                   </Link>
                 );
               }
               return (
-                <button key={course.id} onClick={() => handleLockedClick(course)} className="text-left outline-none block">
+                <button key={course.id} onClick={() => handleLockedClick(course)} className="w-[260px] shrink-0 snap-start text-left block">
                   {inner}
                 </button>
               );
