@@ -223,10 +223,10 @@ export default function LessonDetail() {
         />
 
        <motion.div className="hidden lg:block" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
-        <Link href={lesson.courseSlug ? `/courses/${lesson.courseSlug}` : "/dashboard"}>
+        <Link href="/my-courses">
           <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
             <ArrowLeft className="w-4 h-4" />
-            {lesson.courseTitle ? `返回「${lesson.courseTitle}」` : "返回課程總覽"}
+            返回我的課程
           </span>
         </Link>
       </motion.div>
@@ -758,7 +758,7 @@ function MobileLessonToolbar({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const backHref = courseSlug ? `/courses/${courseSlug}` : "/dashboard";
+  const backHref = "/my-courses";
 
   return (
     <>
@@ -778,7 +778,7 @@ function MobileLessonToolbar({
         <Link href={backHref}>
           <a
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={courseTitle ? `返回「${courseTitle}」` : "返回課程總覽"}
+            aria-label="返回我的課程"
           >
             <ArrowLeft className="h-5 w-5" />
           </a>
@@ -874,10 +874,10 @@ function CourseOutline({
     <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
       <div className="border-b border-border/70 bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-5">
         {courseSlug && (
-          <Link href={`/courses/${courseSlug}`}>
+          <Link href="/my-courses">
             <a className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <ArrowLeft className="h-3.5 w-3.5" />
-              返回課程首頁
+              返回我的課程
             </a>
           </Link>
         )}

@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useParams } from "wouter";
+import { Link, useLocation, useParams } from "wouter";
 import { motion } from "framer-motion";
 import {
   PlayCircle,
@@ -15,6 +15,7 @@ import {
 
 interface Lesson {
   id: number;
+  courseId?: number | null;
   slug: string;
   lessonNumber: number;
   title: string;
@@ -52,6 +53,7 @@ const itemVariants = {
 export default function CourseDetail() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
+  const [, setLocation] = useLocation();
 
   const [course, setCourse] = React.useState<CourseMeta | null>(null);
   const [lessons, setLessons] = React.useState<Lesson[]>([]);
@@ -79,6 +81,28 @@ export default function CourseDetail() {
       .catch((e) => setErr(e.message || "讀取失敗"))
       .finally(() => setLoading(false));
   }, [slug]);
+
+  const entryLesson = React.useMemo(() => {
+    if (!course || !course.enrolled || lessons.length === 0) return null;
+
+    // The endpoint is already course-slug scoped. Keep the optional id check
+    // as an extra guard for responses that include courseId.
+    const scopedLessons = lessons
+      .filter((lesson) => lesson.courseId == null || lesson.courseId === course.id)
+      .sort((a, b) => a.lessonNumber - b.lessonNumber);
+
+    return (
+      scopedLessons.find((lesson) => lesson.unlocked && !lesson.completed) ??
+      scopedLessons.find((lesson) => lesson.unlocked) ??
+      null
+    );
+  }, [course, lessons]);
+
+  React.useEffect(() => {
+    if (!loading && !err && entryLesson) {
+      setLocation(`/lessons/${entryLesson.slug}`, { replace: true });
+    }
+  }, [entryLesson, err, loading, setLocation]);
 
   if (loading) {
     return (
@@ -115,6 +139,15 @@ export default function CourseDetail() {
           </a>
         </Link>
         <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm">{err || "找不到課程"}</div>
+      </div>
+    );
+  }
+
+  if (entryLesson) {
+    return (
+      <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm font-medium text-muted-foreground">正在開啟課程單元...</p>
       </div>
     );
   }
