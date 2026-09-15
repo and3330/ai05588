@@ -1,113 +1,102 @@
-import { motion } from "framer-motion";
-import { Award, Star, Terminal, DollarSign, Rocket, Users, Instagram } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Instagram, Briefcase, Wrench, RefreshCw } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 
-const proofPoints = [
+const takeaways = [
   {
-    icon: DollarSign,
-    text: "親手打造 10+ 套自動賺錢系統，累計 8 位數收入",
-    highlight: true,
+    icon: Briefcase,
+    title: "探索客群與產品定位",
+    text: "從真實市場需求出發，釐清服務對象、產品價值與收費方式，先驗證想法，再投入資源。",
   },
   {
-    icon: Terminal,
-    text: "15 年連續創業者，持有 10+ 家企業股東身份",
+    icon: Wrench,
+    title: "實作會員網站與自動化",
+    text: "親手建置能收款、能報名、能自動發信的系統，解決執行卡點。",
   },
   {
-    icon: Users,
-    text: "成功整合千名會員完整平台系統",
-  },
-  {
-    icon: Star,
-    text: "輔導數十位學員從零到上線賺錢",
-  },
-  {
-    icon: Rocket,
-    text: "橫跨教育、行銷、餐飲、清潔、電商、新創顧問等多元產業",
-  },
-  {
-    icon: Award,
-    text: "前作品集的每一套系統，都是自己用 AI 做的",
-    highlight: true,
-  },
+    icon: RefreshCw,
+    title: "透過實戰案例迭代",
+    text: "拋開複雜理論，在實際案例中反覆測試與優化，讓 AI 成為你的得力助手。",
+  }
 ];
-
 
 export function InstructorSection() {
   const trackRef = useTrackView(() => tracking.viewInstructor());
+  const shouldReduceMotion = useReducedMotion();
+
+  const yOffset = shouldReduceMotion ? 0 : 20;
 
   return (
     <section id="instructor" ref={trackRef} className="py-24 bg-muted/20 border-y border-border/50 overflow-hidden">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-6xl mx-auto bg-card rounded-3xl border border-border p-8 md:p-12 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
+        <div className="max-w-[900px] mx-auto bg-card rounded-3xl border border-border p-5 sm:p-8 shadow-2xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-primary/10 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-center relative z-10">
+          <div className="flex flex-wrap gap-6 sm:gap-8 items-start relative z-10">
+            {/* Photo Column */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              whileInView={{ opacity: 1, scale: 1 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: yOffset }}
+              whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="md:col-span-5"
+              className="w-full max-w-[300px] mx-auto sm:basis-[240px] sm:grow"
             >
-              <div className="relative flex items-end justify-center">
-                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[85%] h-[85%] rounded-full bg-gradient-to-br from-violet-500/20 via-purple-400/15 to-blue-500/10 blur-2xl" />
-                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[70%] h-[30%] rounded-full bg-violet-500/10 blur-xl" />
+              <div className="relative flex items-end justify-center rounded-2xl overflow-hidden bg-gradient-to-b from-violet-500/10 to-blue-500/5 p-4 pb-0 border border-primary/10">
+                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full h-1/2 bg-violet-500/10 blur-xl" />
                 <img
                   src={`${import.meta.env.BASE_URL}images/instructor.jpg?v=2`}
                   alt="ANDY 小安老師"
-                  className="relative z-10 w-full max-w-[340px] h-auto object-contain drop-shadow-2xl"
+                  className="relative z-10 w-full max-w-[280px] h-auto object-contain drop-shadow-xl"
                   onError={(e) => { console.error('Instructor image failed to load'); }}
                 />
               </div>
             </motion.div>
 
+            {/* Text Column */}
             <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: yOffset }}
+              whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="md:col-span-7"
+              className="min-w-0 flex-1 basis-[320px]"
             >
-              <div className="inline-block px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-sm font-semibold mb-4">你的 AI 創業教練</div>
-              <h2 className="text-3xl md:text-5xl font-black text-foreground mb-1">ANDY 小安老師</h2>
-              <div className="flex items-center gap-3 mb-4">
-                <p className="text-lg text-muted-foreground">Andy Cheng</p>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-sm font-semibold mb-4">
+                真正走過創業現場，才懂你卡在哪裡
+              </div>
+              <h2 className="text-3xl md:text-4xl font-black text-foreground mb-2 tracking-tight">ANDY 小安老師</h2>
+              <div className="flex flex-wrap items-center gap-3 mb-6">
+                <p className="text-lg text-muted-foreground font-medium">Andy Cheng</p>
                 <a
                   href="https://www.instagram.com/andy.talking"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white text-sm font-medium hover:opacity-90 transition-opacity"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 text-white text-sm font-medium hover:opacity-90 transition-opacity"
                 >
                   <Instagram className="w-4 h-4" />
                   <span>Instagram</span>
                 </a>
               </div>
 
-              <p className="text-muted-foreground text-sm leading-relaxed mb-5">
-                15 年創業歷程，從教育、餐飲、清潔、行銷到電商，涉足多元產業，持有 10+ 家企業股東身份，持續拓展商業版圖。不只是教你工具，更以真實的多產業創業經驗，帶你看懂商業本質、避開創業陷阱，用 AI 打造屬於你自己的賺錢系統。
-              </p>
-
-              <div className="relative p-5 rounded-2xl bg-gradient-to-r from-primary/5 to-accent/5 border border-primary/20 mb-8">
-                <p className="text-lg text-foreground font-bold leading-relaxed">
-                  「我不是只會教 AI 的老師——我自己就是用 AI 在賺錢。前面那些作品集，每一套系統都是我親手用 AI 打造、正在自動運轉的事業。」
-                </p>
+              <div className="text-foreground/80 text-base leading-relaxed mb-6 space-y-4">
+                <p>從教育、餐飲、清潔，到行銷與電商，小安老師走過不同產業的創業現場。不只是研究工具，而是親自面對找客戶、做產品、經營團隊與建立流程的每一步。</p>
+                <p>創業需要的，往往不是再多學一個工具，而是有人懂你的生意、看得懂你卡住的地方。他把走過的經驗與實際經營的事業系統，整理成能一步步實作的課程，陪你從想法走向落地。</p>
+                <p className="border-l-2 border-primary pl-4 font-semibold text-foreground">先理解生意，再讓 AI 成為你的助力。</p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {proofPoints.map((point, i) => (
+              <div className="flex flex-col gap-4">
+                {takeaways.map((point, i) => (
                   <div
                     key={i}
-                    className={`flex items-start gap-3 p-3 rounded-xl transition-colors ${
-                      point.highlight
-                        ? "bg-primary/5 border border-primary/20"
-                        : "bg-muted/30"
-                    }`}
+                    className="flex items-start gap-4 p-4 rounded-2xl bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors"
                   >
-                    <div className={`p-1.5 rounded-lg shrink-0 ${point.highlight ? "bg-primary/15" : "bg-muted"}`}>
-                      <point.icon className={`w-4 h-4 ${point.highlight ? "text-primary" : "text-muted-foreground"}`} />
+                    <div className="p-2 rounded-xl bg-background shrink-0 shadow-sm border border-border/50">
+                      <point.icon className="w-5 h-5 text-primary" />
                     </div>
-                    <span className={`text-sm leading-snug ${point.highlight ? "text-foreground font-medium" : "text-muted-foreground"}`}>
-                      {point.text}
-                    </span>
+                    <div>
+                      <h4 className="text-base font-bold text-foreground mb-1">{point.title}</h4>
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        {point.text}
+                      </p>
+                    </div>
                   </div>
                 ))}
               </div>
