@@ -297,8 +297,8 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Registration card stays pinned beside the content on desktop and leads the mobile layout. */}
-              <aside className="order-first lg:order-none lg:h-full" data-testid="home-registration-sidebar">
+              {/* Desktop sidebar only; mobile uses the registration card below the content. */}
+              <aside className="hidden lg:block lg:h-full" data-testid="home-registration-sidebar">
                 <div className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pb-6">
                   <FreeSeminarCard />
                 </div>
