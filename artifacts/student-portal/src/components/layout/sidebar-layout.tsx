@@ -632,11 +632,6 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       </div>
 
       <div className="flex-1 flex flex-col overflow-auto">
-        <div className="bg-amber-500 text-white text-sm font-medium overflow-hidden whitespace-nowrap flex-shrink-0">
-          <div className="animate-marquee inline-block py-2">
-            🚧 課程平台擴建營運中！！有 bug 請見諒！！ 🚧&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;🚧 課程平台擴建營運中！！有 bug 請見諒！！ 🚧&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;🚧 課程平台擴建營運中！！有 bug 請見諒！！ 🚧&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-          </div>
-        </div>
         <UnreadAnnouncementsBanner />
         <main className={cn(
           "flex-1", 
