@@ -1,14 +1,9 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { Instagram, Briefcase, Wrench, RefreshCw } from "lucide-react";
+import { Instagram, Wrench, RefreshCw } from "lucide-react";
 import { useTrackView } from "../lib/useTrackView";
 import { tracking } from "../lib/tracking";
 
 const takeaways = [
-  {
-    icon: Briefcase,
-    title: "探索客群與產品定位",
-    text: "從真實市場需求出發，釐清服務對象、產品價值與收費方式，先驗證想法，再投入資源。",
-  },
   {
     icon: Wrench,
     title: "實作會員網站與自動化",
