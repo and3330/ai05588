@@ -24,6 +24,11 @@ import {
   X,
   Presentation,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  Menu,
+  PlayCircle,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -32,10 +37,12 @@ import {
   useCompleteLesson,
   getGetLessonsQueryKey,
   getGetLessonBySlugQueryKey,
+  type LessonSummary,
 } from "@workspace/api-client-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { VimeoPlayer } from "@/components/vimeo-player";
 import { SlideViewer } from "@/components/slide-viewer";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { getToolById } from "@/lib/ai-tools-config";
 
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -88,6 +95,7 @@ export default function LessonDetail() {
   const { data: allLessons } = useGetLessons();
   const [showAssignmentReminder, setShowAssignmentReminder] = React.useState(false);
   const [justCompleted, setJustCompleted] = React.useState(false);
+  const [isCourseOutlineOpen, setIsCourseOutlineOpen] = React.useState(false);
   const completeMutation = useCompleteLesson({
     mutation: {
       onSuccess: () => {
@@ -108,6 +116,7 @@ export default function LessonDetail() {
   React.useEffect(() => {
     setJustCompleted(false);
     setShowAssignmentReminder(false);
+    setIsCourseOutlineOpen(false);
   }, [slug]);
 
   const nextLesson = React.useMemo(() => {
@@ -121,6 +130,18 @@ export default function LessonDetail() {
     const idx = sorted.findIndex((l) => l.id === lesson.id);
     return idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1] : null;
   }, [lesson, allLessons]);
+
+  const courseLessons = React.useMemo(() => {
+    // lessonNumber is only meaningful within a course. Never build a mixed
+    // outline for legacy/orphan lessons or courses that repeat numbering.
+    if (!lesson || lesson.courseId == null || !allLessons) return [];
+    return allLessons
+      .filter((candidate) => candidate.courseId === lesson.courseId)
+      .sort((a, b) => a.lessonNumber - b.lessonNumber);
+  }, [lesson, allLessons]);
+
+  const currentLessonIndex = courseLessons.findIndex((candidate) => candidate.id === lesson?.id);
+  const previousLesson = currentLessonIndex > 0 ? courseLessons[currentLessonIndex - 1] : null;
 
   if (isLoading) {
     return (
@@ -181,8 +202,27 @@ export default function LessonDetail() {
   const slides = lesson.slides || [];
 
   return (
-    <div className="space-y-8 pb-12">
-      <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
+    <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <LessonCourseNav
+        courseTitle={lesson.courseTitle}
+        courseSlug={lesson.courseSlug}
+        lessons={courseLessons}
+        currentLessonId={lesson.id}
+      />
+
+      <div className="min-w-0 space-y-8 pb-12">
+        <MobileLessonToolbar
+          courseTitle={lesson.courseTitle}
+          courseSlug={lesson.courseSlug}
+          lessonTitle={lesson.title}
+          lessons={courseLessons}
+          currentLessonId={lesson.id}
+          nextLesson={nextLesson}
+          open={isCourseOutlineOpen}
+          onOpenChange={setIsCourseOutlineOpen}
+        />
+
+       <motion.div className="hidden lg:block" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
         <Link href={lesson.courseSlug ? `/courses/${lesson.courseSlug}` : "/dashboard"}>
           <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
             <ArrowLeft className="w-4 h-4" />
@@ -666,6 +706,262 @@ export default function LessonDetail() {
           </div>
         </motion.div>
       )}
+
+      {courseLessons.length > 1 && (
+        <nav className="flex flex-col gap-3 border-t border-border/70 pt-6 sm:flex-row sm:items-center sm:justify-between" aria-label="課程單元切換">
+          {previousLesson ? (
+            <Link href={`/lessons/${previousLesson.slug}`}>
+              <a className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <ChevronLeft className="h-4 w-4" />
+                上一堂：{previousLesson.title}
+              </a>
+            </Link>
+          ) : (
+            <span className="hidden sm:block" />
+          )}
+          {nextLesson?.unlocked ? (
+            <Link href={`/lessons/${nextLesson.slug}`}>
+              <a className="inline-flex items-center justify-end gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                下一堂：{nextLesson.title}
+                <ChevronRight className="h-4 w-4" />
+              </a>
+            </Link>
+          ) : nextLesson ? (
+            <span className="inline-flex items-center justify-end gap-2 px-3 py-2 text-sm font-medium text-muted-foreground" aria-label="下一堂課尚未解鎖">
+              <Lock className="h-4 w-4" />
+              下一堂尚未解鎖
+            </span>
+          ) : null}
+        </nav>
+      )}
+      </div>
+    </div>
+  );
+}
+
+function MobileLessonToolbar({
+  courseTitle,
+  courseSlug,
+  lessonTitle,
+  lessons,
+  currentLessonId,
+  nextLesson,
+  open,
+  onOpenChange,
+}: {
+  courseTitle?: string | null;
+  courseSlug?: string | null;
+  lessonTitle: string;
+  lessons: LessonSummary[];
+  currentLessonId: number;
+  nextLesson: LessonSummary | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const backHref = courseSlug ? `/courses/${courseSlug}` : "/dashboard";
+
+  return (
+    <>
+      <header className="sticky top-0 z-20 -mx-4 flex min-h-14 items-center gap-1 border-b border-border/70 bg-background/95 px-3 backdrop-blur sm:-mx-6 sm:px-5 lg:hidden">
+        {lessons.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onOpenChange(true)}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="開啟課程單元目錄"
+            aria-expanded={open}
+            aria-controls="mobile-course-outline"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+        )}
+        <Link href={backHref}>
+          <a
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={courseTitle ? `返回「${courseTitle}」` : "返回課程總覽"}
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </a>
+        </Link>
+        <p className="min-w-0 flex-1 truncate px-1 text-sm font-bold text-foreground">{lessonTitle}</p>
+        {nextLesson?.unlocked && (
+          <Link href={`/lessons/${nextLesson.slug}`}>
+            <a
+              className="flex h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`下一堂：${nextLesson.title}`}
+            >
+              <span>下一堂</span>
+              <ChevronRight className="h-5 w-5" />
+            </a>
+          </Link>
+        )}
+      </header>
+
+      {lessons.length > 0 && (
+        <Sheet open={open} onOpenChange={onOpenChange}>
+          <SheetContent
+            id="mobile-course-outline"
+            side="left"
+            className="flex h-dvh w-[85vw] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none lg:hidden"
+          >
+            <div className="border-b border-border/70 px-5 py-4 pr-12">
+              <SheetTitle>課程單元</SheetTitle>
+              <SheetDescription className="mt-1">
+                選擇已解鎖單元繼續學習
+              </SheetDescription>
+            </div>
+            <div className="min-h-0 flex-1 overflow-hidden p-3">
+              <CourseOutline
+                courseTitle={courseTitle}
+                courseSlug={courseSlug}
+                lessons={lessons}
+                currentLessonId={currentLessonId}
+                onLessonNavigate={() => onOpenChange(false)}
+                showDuration
+              />
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function LessonCourseNav({
+  courseTitle,
+  courseSlug,
+  lessons,
+  currentLessonId,
+}: {
+  courseTitle?: string | null;
+  courseSlug?: string | null;
+  lessons: LessonSummary[];
+  currentLessonId: number;
+}) {
+  if (lessons.length === 0) return null;
+
+  return (
+    <aside className="hidden lg:block lg:sticky lg:top-6" aria-label="課程單元">
+      <CourseOutline
+        courseTitle={courseTitle}
+        courseSlug={courseSlug}
+        lessons={lessons}
+        currentLessonId={currentLessonId}
+      />
+    </aside>
+  );
+}
+
+function CourseOutline({
+  courseTitle,
+  courseSlug,
+  lessons,
+  currentLessonId,
+  onLessonNavigate,
+  showDuration = false,
+}: {
+  courseTitle?: string | null;
+  courseSlug?: string | null;
+  lessons: LessonSummary[];
+  currentLessonId: number;
+  onLessonNavigate?: () => void;
+  showDuration?: boolean;
+}) {
+  const completedCount = lessons.filter((lesson) => lesson.completed).length;
+  const progress = Math.round((completedCount / lessons.length) * 100);
+
+  return (
+    <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
+      <div className="border-b border-border/70 bg-gradient-to-br from-primary/10 via-background to-secondary/10 p-5">
+        {courseSlug && (
+          <Link href={`/courses/${courseSlug}`}>
+            <a className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              返回課程首頁
+            </a>
+          </Link>
+        )}
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">課程單元</p>
+        <h2 className="mt-1 line-clamp-2 text-lg font-display font-bold text-foreground">
+          {courseTitle || "課程內容"}
+        </h2>
+        <div className="mt-4">
+          <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>學習進度</span>
+            <span>{completedCount}/{lessons.length}</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-gradient-to-r from-primary to-secondary" style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+      </div>
+
+      <ol className="max-h-[calc(100vh-20rem)] space-y-1 overflow-y-auto p-2" aria-label="本課程單元列表">
+        {lessons.map((unit) => {
+          const isCurrent = unit.id === currentLessonId;
+          const statusLabel = unit.completed ? "已完成" : unit.unlocked ? "可學習" : "尚未解鎖";
+          const unitContent = (
+            <>
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                  unit.completed
+                    ? "bg-green-500/15 text-green-700"
+                    : isCurrent
+                      ? "bg-primary text-primary-foreground"
+                      : unit.unlocked
+                        ? "bg-primary/10 text-primary"
+                        : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {unit.completed ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : unit.unlocked ? unit.lessonNumber : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{unit.title}</span>
+                <span className="mt-0.5 flex items-center gap-1 text-xs font-medium opacity-75">
+                  {unit.completed ? <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> : unit.unlocked ? <PlayCircle className="h-3 w-3" aria-hidden="true" /> : <Lock className="h-3 w-3" aria-hidden="true" />}
+                  {isCurrent ? "目前學習中" : statusLabel}
+                  {showDuration && unit.duration ? <><span aria-hidden="true">·</span><Clock className="ml-1 h-3 w-3" aria-hidden="true" />{unit.duration}</> : null}
+                </span>
+              </span>
+            </>
+          );
+
+          const className = `flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            isCurrent
+              ? "bg-primary/10 text-primary ring-1 ring-primary/20"
+              : unit.completed
+                ? "text-green-800 hover:bg-green-500/10"
+                : unit.unlocked
+                  ? "text-foreground hover:bg-muted"
+                  : "cursor-not-allowed text-muted-foreground"
+          }`;
+
+          return (
+            <li key={unit.id}>
+              {unit.unlocked && !isCurrent ? (
+                <Link href={`/lessons/${unit.slug}`}>
+                  <a
+                    className={className}
+                    aria-label={`第 ${unit.lessonNumber} 堂：${unit.title}，${statusLabel}`}
+                    onClick={onLessonNavigate}
+                  >
+                    {unitContent}
+                  </a>
+                </Link>
+              ) : (
+                <div
+                  className={className}
+                  aria-current={isCurrent ? "step" : undefined}
+                  aria-label={`第 ${unit.lessonNumber} 堂：${unit.title}，${isCurrent ? "目前學習中" : statusLabel}`}
+                  aria-disabled={!unit.unlocked}
+                >
+                  {unitContent}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

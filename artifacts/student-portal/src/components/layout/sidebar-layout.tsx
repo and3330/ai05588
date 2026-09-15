@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2 } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 
@@ -106,6 +106,10 @@ interface SidebarLayoutProps {
 export function SidebarLayout({ children }: SidebarLayoutProps) {
   const [location, setLocation] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const [isDesktopSidebarCollapsed, setIsDesktopSidebarCollapsed] = React.useState(
+    () => location.startsWith("/lessons/"),
+  );
+  const wasLessonView = React.useRef(location.startsWith("/lessons/"));
   const queryClient = useQueryClient();
   const { lang, setLang } = useLang();
   
@@ -135,6 +139,14 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       setLocation("/login");
     }
   }, [isLoading, isError, setLocation]);
+
+  React.useEffect(() => {
+    const isLessonView = location.startsWith("/lessons/");
+    if (isLessonView && !wasLessonView.current) {
+      setIsDesktopSidebarCollapsed(true);
+    }
+    wasLessonView.current = isLessonView;
+  }, [location]);
 
   React.useEffect(() => {
     if (!user) return;
@@ -442,25 +454,102 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     </>
   );
 
-  return (
-    <div className="min-h-screen bg-background flex flex-col md:flex-row font-sans">
-      <div className="md:hidden flex items-center justify-between p-4 bg-white/80 backdrop-blur-md border-b border-border sticky top-0 z-40">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-white" />
-          </div>
-          <span className="font-display font-bold text-lg">AI 大學</span>
-        </div>
-        <button 
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="p-2 text-foreground/70 hover:bg-muted rounded-lg transition-colors"
+  const CollapsedSidebarContent = () => (
+    <>
+      <div className="flex h-[88px] items-center justify-center border-b border-border/60">
+        <button
+          type="button"
+          onClick={() => setIsDesktopSidebarCollapsed(false)}
+          className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="展開主選單"
+          title="展開主選單"
         >
-          {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          <ChevronRight className="h-5 w-5" />
         </button>
       </div>
 
+      <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-4" aria-label="主選單">
+        {allGroups.flatMap((group) => group.items.map((item) => ({ ...item, groupTitle: group.title }))).map((item) => {
+          const isActive =
+            location === item.href ||
+            (item.href !== "/" && !item.external && location.startsWith(item.href + "/"));
+          const Icon = item.icon;
+          const className = cn(
+            "flex h-11 w-full items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            isActive
+              ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
+              : item.external
+                ? "text-green-700 hover:bg-green-50"
+                : "text-muted-foreground hover:bg-primary/10 hover:text-primary",
+          );
+
+          if (item.external) {
+            return (
+              <a
+                key={`${item.groupTitle}-${item.href}`}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={className}
+                aria-label={item.label}
+                title={item.label}
+              >
+                <Icon className="h-5 w-5" />
+              </a>
+            );
+          }
+
+          return (
+            <Link key={`${item.groupTitle}-${item.href}`} href={item.href}>
+              <span className={className} aria-label={item.label} title={item.label}>
+                <Icon className="h-5 w-5" />
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="border-t border-border/60 p-2">
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={logoutMutation.isPending}
+          className="flex h-11 w-full items-center justify-center rounded-xl text-destructive/80 transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="登出系統"
+          title="登出系統"
+        >
+          {logoutMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogOut className="h-5 w-5" />}
+        </button>
+      </div>
+    </>
+  );
+
+  const isLessonView = location.startsWith("/lessons/");
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col md:flex-row font-sans">
+      {!isLessonView && (
+        <div className="md:hidden flex items-center justify-between p-4 bg-white/80 backdrop-blur-md border-b border-border sticky top-0 z-40">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-display font-bold text-lg">AI 大學</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="p-2 text-foreground/70 hover:bg-muted rounded-lg transition-colors"
+            aria-label={isMobileMenuOpen ? "關閉主選單" : "開啟主選單"}
+            aria-expanded={isMobileMenuOpen}
+          >
+            {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
+      )}
+
       <AnimatePresence>
-        {isMobileMenuOpen && (
+        {!isLessonView && isMobileMenuOpen && (
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -472,8 +561,30 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         )}
       </AnimatePresence>
 
-      <div className="hidden md:flex w-72 flex-col bg-white border-r border-border/60 shadow-xl shadow-black/5 z-10">
-        <SidebarContent />
+      <div
+        className={cn(
+          "hidden md:flex shrink-0 flex-col bg-white border-r border-border/60 shadow-xl shadow-black/5 z-10 transition-[width] duration-200",
+          isDesktopSidebarCollapsed ? "w-16" : "w-72",
+        )}
+      >
+        {isDesktopSidebarCollapsed ? (
+          <CollapsedSidebarContent />
+        ) : (
+          <>
+            <div className="flex justify-end px-3 pt-3">
+              <button
+                type="button"
+                onClick={() => setIsDesktopSidebarCollapsed(true)}
+                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="收合主選單"
+                title="收合主選單"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+            </div>
+            <SidebarContent />
+          </>
+        )}
       </div>
 
       <div className="flex-1 flex flex-col overflow-auto">
@@ -483,8 +594,8 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           </div>
         </div>
         <UnreadAnnouncementsBanner />
-        <main className="flex-1 p-4 sm:p-6 lg:p-10">
-          <div className="max-w-5xl mx-auto">
+        <main className={cn("flex-1", isLessonView ? "p-4 sm:p-6 lg:p-8" : "p-4 sm:p-6 lg:p-10")}>
+          <div className={cn("mx-auto", isLessonView ? "max-w-[1600px]" : "max-w-5xl")}>
             {children}
           </div>
         </main>
