@@ -395,7 +395,7 @@ function MobileCourseView({
         </div>
       </div>
 
-      <div className="p-4 space-y-3">
+      <div className="divide-y divide-border/60">
          {loading ? (
            <div className="flex justify-center py-12">
              <Loader2 className="w-8 h-8 animate-spin text-primary/50" />
@@ -420,7 +420,7 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
   const progressPct = course.totalLessons > 0 ? Math.round((course.completedLessons / course.totalLessons) * 100) : 0;
   
   const inner = (
-    <div className="flex gap-3 p-3 bg-card rounded-2xl border border-border/50 shadow-sm active:scale-[0.98] transition-transform">
+    <div className="flex gap-3 px-4 py-4 transition-colors active:bg-muted/40">
       <div className={`w-[110px] h-[80px] shrink-0 rounded-xl relative overflow-hidden bg-gradient-to-br ${colorClass}`}>
         {course.coverImageUrl ? (
           <img src={course.coverImageUrl} className="w-full h-full object-cover" alt={course.title} />

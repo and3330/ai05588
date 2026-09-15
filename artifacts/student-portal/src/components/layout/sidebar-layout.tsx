@@ -569,9 +569,10 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   );
 
   const isLessonView = location.startsWith("/lessons/");
+  const isCourseCatalog = location === "/my-courses" || location === "/dashboard";
 
   return (
-    <div className="min-h-screen bg-background flex flex-col md:flex-row font-sans">
+    <div className={cn("min-h-screen bg-background flex flex-col md:flex-row font-sans", isCourseCatalog && "h-[100dvh] overflow-hidden md:h-auto md:overflow-visible")}>
       {!isLessonView && (
         <div className="md:hidden flex items-center justify-between p-4 bg-white/80 backdrop-blur-md border-b border-border sticky top-0 z-40">
           <div className="flex items-center gap-2">
@@ -631,11 +632,11 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         )}
       </div>
 
-      <div className="flex-1 flex flex-col overflow-auto">
+      <div className={cn("flex-1 flex flex-col overflow-auto", isCourseCatalog && "min-h-0")}>
         <UnreadAnnouncementsBanner />
         <main className={cn(
           "flex-1", 
-          isLessonView ? "p-4 sm:p-6 lg:p-8" : "p-4 sm:p-6 lg:p-10",
+          isLessonView ? "p-4 sm:p-6 lg:p-8" : isCourseCatalog ? "p-0 md:p-6 lg:p-10" : "p-4 sm:p-6 lg:p-10",
           !isLessonView && "pb-[calc(60px+env(safe-area-inset-bottom)+1rem)] md:pb-4"
         )}>
           <div className={cn("mx-auto", isLessonView ? "max-w-[1600px]" : "max-w-5xl")}>
