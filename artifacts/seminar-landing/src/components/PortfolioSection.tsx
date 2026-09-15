@@ -134,38 +134,40 @@ export function PortfolioSection() {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-100px" }}
-          className="text-center mb-16"
+          className="text-center mb-8"
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary mb-6">
             <ExternalLink className="w-4 h-4" />
             <span className="text-sm font-bold tracking-wide">講師的 AI 作品集</span>
           </div>
           <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6">
-            這些系統，都是<span className="text-primary">一個人用 AI 打造的</span>
+            學員很厲害，<span className="text-primary">但講師更厲害。</span>
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            不請工程師、不請設計師——每一套系統都在自動賺錢。你也可以做到。
+            這些系統透過 AI 轉型，每一套系統創造百萬收入
           </p>
           <div className="w-24 h-1.5 bg-gradient-to-r from-primary to-accent mx-auto rounded-full mt-8" />
         </motion.div>
 
         <div className="relative -mx-4 sm:-mx-6 lg:-mx-8">
-        <div className="overflow-x-auto snap-x snap-mandatory scroll-px-4 sm:scroll-px-6 lg:scroll-px-8 [scrollbar-width:thin] pb-4 cursor-grab active:cursor-grabbing">
-        <div className="flex gap-5 px-4 sm:px-6 lg:px-8 w-max">
+        <div data-testid="instructor-portfolio-track" role="region" aria-label="講師作品列表，可左右捲動" tabIndex={0} className="overflow-x-auto snap-x snap-proximity scroll-px-4 sm:scroll-px-6 lg:scroll-px-8 [scrollbar-width:thin] pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        <div className="flex gap-2 sm:gap-3 px-4 sm:px-6 lg:px-8 w-max">
           {projects.map((project, i) => (
             <motion.div
               key={i}
-              initial={{ opacity: 0, y: 30 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }}
               transition={{ delay: i * 0.05, duration: 0.4 }}
-              className={`group snap-start shrink-0 w-[260px] sm:w-[280px] md:w-[300px] bg-card border border-border rounded-2xl overflow-hidden ${project.borderColor} hover:shadow-lg transition-all duration-300 hover:-translate-y-1`}
+              className={`group snap-start shrink-0 w-[132px] sm:w-[150px] md:w-[160px] bg-card border border-border rounded-xl overflow-hidden ${project.borderColor} hover:shadow-lg transition-all duration-300 hover:-translate-y-1`}
             >
               <div className={`relative w-full aspect-[16/10] bg-gradient-to-br ${project.color} flex items-center justify-center overflow-hidden`}>
                 {project.image ? (
                   <img
                     src={`${import.meta.env.BASE_URL}${project.image}`}
                     alt={project.title}
+                    loading="lazy"
+                    decoding="async"
                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 ) : (
@@ -179,9 +181,9 @@ export function PortfolioSection() {
                 )}
               </div>
 
-              <div className="p-4">
-                <h3 className="text-sm font-bold text-foreground mb-2 leading-snug">{project.title}</h3>
-                <div className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-medium ${project.tagColor}`}>
+              <div className="p-2.5">
+                <h3 className="text-xs font-bold text-foreground mb-1.5 leading-snug line-clamp-2 min-h-8">{project.title}</h3>
+                <div className={`inline-flex max-w-full items-center px-1.5 py-0.5 rounded-lg border text-[10px] leading-snug font-medium ${project.tagColor}`}>
                   {project.result}
                 </div>
                 {project.url ? (
@@ -189,10 +191,10 @@ export function PortfolioSection() {
                     href={project.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2 inline-flex items-center gap-1 text-[11px] text-primary hover:text-primary/80 transition-colors"
+                    className="mt-2 flex min-w-0 items-center gap-1 text-[10px] text-primary hover:text-primary/80 transition-colors"
                   >
-                    <ExternalLink className="w-3 h-3" />
-                    <span>{new URL(project.url).hostname}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{new URL(project.url).hostname}</span>
                   </a>
                 ) : project.urlLabel ? (
                   <div className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
