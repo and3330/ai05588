@@ -1,27 +1,21 @@
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { useEffect, useRef, lazy, Suspense } from "react";
 import { motion } from "framer-motion";
 import {
   Play,
   Sparkles,
   Zap,
   Layers,
-  ShoppingCart,
-  ArrowRight,
   BookOpen,
   Globe,
   Flame,
-  Check,
-  Crown,
-  Gift,
   GraduationCap,
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { PriceIncreaseBanner } from "../components/PriceIncreaseBanner";
-import { MobilePurchaseCta } from "../components/MobilePurchaseCta";
 import { Footer } from "../components/Footer";
 import { SocialProofToast } from "../components/SocialProofToast";
-import { useCountdownTimer, CountdownTimerCompact, SEMINAR_PRICE_AFTER } from "../components/CountdownTimer";
 import { DeferredVimeo } from "../components/DeferredVimeo";
+import { FreeSeminarCard } from "../components/FreeSeminarCard";
 import { tracking } from "../lib/tracking";
 
 const TargetAudienceSection = lazy(() => import("../components/TargetAudienceSection").then((m) => ({ default: m.TargetAudienceSection })));
@@ -93,229 +87,8 @@ const HIGHLIGHTS: {
   },
 ];
 
-interface PlanCard {
-  code: string;
-  title: string;
-  price: number;
-  originalPrice?: number;
-  badge?: string;
-  desc: string;
-  cta: string;
-  href: string;
-  features: string[];
-  primary?: boolean;
-}
-
-const PLANS: PlanCard[] = [
-  {
-    code: "full",
-    title: "AI 創業家完整課程",
-    price: 6888,
-    originalPrice: 29600,
-    badge: "省 NT$22,712",
-    desc: "17 堂完整課程 + 自動賺錢系統建置 + 1V1 顧問 + 終身社群",
-    cta: "立即購買，馬上開始",
-    href: "/checkout",
-    primary: true,
-    features: [
-      "17 堂完整影音課程",
-      "AI 自動賺錢系統全套建置",
-      "所有素材包免費贈送",
-      "專屬學員社群終身存取",
-      "ANDY 老師親自技術支援",
-      "課程持續更新",
-      "1V1 專屬顧問服務",
-    ],
-  },
-  {
-    code: "seminar",
-    title: "先聽免費說明會",
-    price: 0,
-    badge: "說明會限定隱藏優惠",
-    desc: "30 分鐘線上直播，現場示範系統搭建，會後拿最低價",
-    cta: "先免費聽說明會",
-    href: "#register",
-    features: [
-      "30 分鐘線上直播",
-      "AI 創業家完整藍圖",
-      "現場示範系統搭建",
-      "說明會獨享隱藏優惠價",
-      "所有素材包全部贈送",
-    ],
-  },
-];
-
-const PURCHASE_GOAL = 100;
-const PURCHASE_BASE = 200;
-
-function useCountUp(target: number, duration = 1600) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (target <= 0) {
-      setValue(0);
-      return;
-    }
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setValue(Math.round(target * eased));
-      if (t < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, duration]);
-  return value;
-}
-
-function CourseSidebar({ selectedCode, onSelect }: { selectedCode: string; onSelect: (code: string) => void }) {
-  const selected = PLANS.find((p) => p.code === selectedCode) || PLANS[0];
-  const remaining = useCountdownTimer();
-  const priceExpired = remaining !== null && remaining <= 0;
-  // 8/16 23:59 後主課程調漲為 9800（與結帳/伺服器同一期限）
-  const planPrice = (p: PlanCard) =>
-    p.code === "full" && priceExpired ? SEMINAR_PRICE_AFTER : p.price;
-  const [purchaseCount, setPurchaseCount] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/course-stats/vibecoding")
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled && typeof d?.count === "number") setPurchaseCount(PURCHASE_BASE + d.count);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const animatedCount = useCountUp(purchaseCount);
-  const progressWidth = Math.min(100, purchaseCount > 0 ? (purchaseCount / PURCHASE_GOAL) * 100 : 0);
-
-  return (
-    <div className="rounded-2xl border-2 border-primary/30 bg-card overflow-hidden shadow-xl shadow-primary/10">
-      <div className="p-5 sm:p-6 bg-gradient-to-br from-primary/10 to-accent/5 border-b border-border">
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/15 text-primary text-[11px] font-bold mb-2">
-          <Crown className="w-3.5 h-3.5" />
-          AI 創業家｜主課程方案
-        </div>
-        <p className="text-xs text-muted-foreground leading-relaxed mb-3">
-          用 AI 把一個想法變成可以實際營運、產生收入的事業。
-        </p>
-
-        {purchaseCount > 0 && (
-          <div>
-            <div className="flex items-center justify-between text-sm mb-2">
-              <span className="font-bold inline-flex items-center gap-1.5">
-                <Flame className="w-4 h-4 text-orange-500" />
-                已報名人數 <span className="tabular-nums">{animatedCount.toLocaleString()}</span>
-                <span className="text-muted-foreground font-normal">/ {PURCHASE_GOAL} 人</span>
-              </span>
-            </div>
-            <div className="h-2.5 rounded-full bg-muted overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${progressWidth}%` }}
-                transition={{ duration: 1.2, ease: "easeOut" }}
-                className="h-full bg-gradient-to-r from-primary via-accent to-primary rounded-full"
-              />
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              {purchaseCount >= PURCHASE_GOAL
-                ? `募資目標 ${PURCHASE_GOAL} 人已大幅超標,感謝 ${purchaseCount.toLocaleString()} 位學員的支持`
-                : `募資目標 ${PURCHASE_GOAL} 人,已有 ${purchaseCount.toLocaleString()} 位學員加入`}
-            </p>
-          </div>
-        )}
-      </div>
-
-      <div className="p-5 sm:p-6 space-y-2.5 border-b border-border">
-        <CountdownTimerCompact remaining={remaining} />
-        <p className="text-xs font-bold text-muted-foreground mb-1">選擇方案</p>
-        {PLANS.map((p) => {
-          const isSel = p.code === selectedCode;
-          return (
-            <button
-              key={p.code}
-              type="button"
-              onClick={() => onSelect(p.code)}
-              className={`w-full text-left rounded-xl border-2 p-3 transition-all ${
-                isSel ? "border-primary bg-primary/5" : "border-border hover:border-primary/40"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2 mb-1.5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-bold text-sm leading-tight">{p.title}</span>
-                    {p.badge && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/10 text-red-500">
-                        {p.code === "full" && p.originalPrice
-                          ? `省 NT$${(p.originalPrice - planPrice(p)).toLocaleString()}`
-                          : p.badge}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-base font-black text-primary">
-                    {p.price > 0 ? `$${planPrice(p).toLocaleString()}` : "免費"}
-                  </div>
-                  {p.originalPrice && (
-                    <div className="text-[10px] text-muted-foreground line-through">
-                      ${p.originalPrice.toLocaleString()}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <p className="text-[11px] text-muted-foreground leading-snug">{p.desc}</p>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="p-5 sm:p-6 space-y-4">
-        <a
-          href={selected.href}
-          onClick={() => tracking.clickCheckout(`home_sidebar_${selected.code}`)}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl font-black text-sm bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 hover:-translate-y-0.5 transition-all"
-        >
-          <ShoppingCart className="w-4 h-4" />
-          {selected.cta}
-          <ArrowRight className="w-4 h-4" />
-        </a>
-
-        {selected.features.length > 0 && (
-          <ul className="space-y-1.5 pt-3 border-t border-border">
-            {selected.features.map((f) => (
-              <li key={f} className="flex gap-1.5 text-xs text-muted-foreground">
-                <Check className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-                <span>{f}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="pt-3 border-t border-border text-[11px] text-muted-foreground space-y-1">
-          <p className="flex items-center gap-1.5">
-            <Gift className="w-3.5 h-3.5 text-primary" />
-            7 天內符合合約條件可退費
-          </p>
-          <p className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
-            約 US$239
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Home() {
   const mainRef = useRef<HTMLElement>(null);
-  const [selectedCode, setSelectedCode] = useState<string>("full");
-  const selected = PLANS.find((p) => p.code === selectedCode) || PLANS[0];
 
   useEffect(() => {
     const thresholds = [25, 50, 75, 100];
@@ -508,7 +281,6 @@ export default function Home() {
                   <Suspense fallback={<div className="min-h-[40vh]" />}>
                     <TargetAudienceSection />
                     <CareerPainPointsSection />
-                    <MobilePurchaseCta source="home_mobile_mid_painpoints" />
                     <MarketTruthSection />
                     <CoursePreviewSection />
                     <InstructorSection />
@@ -516,7 +288,6 @@ export default function Home() {
                     <PortfolioSection />
                     <StudentOutcomesSection />
                     <CurriculumSection />
-                    <MobilePurchaseCta source="home_mobile_mid_curriculum" />
                     <ExclusiveResourcesSection />
                     <TestimonialsSection />
                     <RegisterSection />
@@ -526,10 +297,10 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Right column: sticky sidebar — price + buy button always pinned at top right */}
-              <aside className="hidden lg:block lg:h-full" data-testid="home-registration-sidebar">
-                <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto pb-6">
-                  <CourseSidebar selectedCode={selectedCode} onSelect={setSelectedCode} />
+              {/* Registration card stays pinned beside the content on desktop and leads the mobile layout. */}
+              <aside className="order-first lg:order-none lg:h-full" data-testid="home-registration-sidebar">
+                <div className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:pb-6">
+                  <FreeSeminarCard />
                 </div>
               </aside>
             </div>
