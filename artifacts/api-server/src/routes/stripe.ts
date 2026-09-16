@@ -13,6 +13,7 @@ import { lineNotifyConsultationBooking } from "../lib/line";
 import { manychatNotifyConsultationBooking } from "../lib/manychat-api";
 import { detectCountryFromPhone } from "../lib/phone-country";
 import { validateOfficialWebsiteUrl } from "../lib/validate-website-url";
+import { evaluateCrossCourseUpsellEligibility } from "../lib/crossCourseUpsellPolicy";
 
 const router: IRouter = Router();
 
@@ -1005,18 +1006,20 @@ router.post("/stripe/cross-course-upsell", async (req, res) => {
       return;
     }
     const enrolled = await getUserEnrolledCourseSlugs(user.id);
-    if (enrolled.has(courseSlug)) {
-      res.status(400).json({ message: "您已擁有此課程" });
-      return;
-    }
-    if (enrolled.size === 0) {
-      res.status(403).json({ message: "學員加購優惠僅限既有學員，請先購買任一門課程" });
+    const eligibility = evaluateCrossCourseUpsellEligibility({
+      userId: req.session.userId,
+      courseSlug,
+      course,
+      enrolledSlugs: enrolled,
+    });
+    if (!eligibility.ok) {
+      res.status(eligibility.status).json({ message: eligibility.message });
       return;
     }
 
     // Price 0 = free unlock. Grant the course immediately, skip payment
     // entirely (payment gateways cannot process a $0 charge).
-    if (course.upsellPriceUsd === 0) {
+    if (eligibility.priceUsd === 0) {
       const { grantCoursesToUser } = await import("../lib/courseAccess");
       await grantCoursesToUser(user.id, [courseSlug], `free_upsell:${user.id}:${courseSlug}`);
       console.log(`Free cross-course upsell granted: user=${user.id} course=${courseSlug}`);
@@ -1027,10 +1030,7 @@ router.post("/stripe/cross-course-upsell", async (req, res) => {
     const stripe = getStripe();
     const baseUrl = getBaseUrl();
     const studentPortalBase = `${baseUrl}/student-portal`;
-    const upsellAmountUsd =
-      typeof course.upsellPriceUsd === "number" && course.upsellPriceUsd > 0
-        ? course.upsellPriceUsd
-        : 99;
+    const upsellAmountUsd = eligibility.priceUsd;
 
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],

@@ -31,6 +31,7 @@ export interface CourseCard {
   comingSoon: boolean;
   comingSoonMessage: string | null;
   upsellPriceUsd: number | null;
+  upsellEligible?: boolean;
   enrolled: boolean;
   totalLessons: number;
   completedLessons: number;
@@ -46,6 +47,16 @@ export function formatUpsellPrice(price: number | null | undefined): string {
   if (price === 0) return "免費";
   if (typeof price !== "number" || price < 0) return "查看方案";
   return Number.isInteger(price) ? `$${price}` : `$${price.toFixed(2)}`;
+}
+
+export function getCrossCourseUpsellPriceUsd(price: number | null | undefined): number {
+  return typeof price === "number" && Number.isFinite(price) && price >= 0 ? price : 99;
+}
+
+export function formatCrossCourseUpsellPriceUsd(price: number | null | undefined): string {
+  const normalizedPrice = getCrossCourseUpsellPriceUsd(price);
+  if (normalizedPrice === 0) return "免費";
+  return `$${Number.isInteger(normalizedPrice) ? normalizedPrice : normalizedPrice.toFixed(2)} USD`;
 }
 
 // Retained for compatibility with consumers that still import this catalog.
@@ -65,46 +76,113 @@ export default function MyCourses() {
   const [loading, setLoading] = React.useState(true);
   const [err, setErr] = React.useState<string | null>(null);
   const [upsellCourse, setUpsellCourse] = React.useState<CourseCard | null>(null);
-  const [upsellSuccess, setUpsellSuccess] = React.useState<string | null>(null);
+  const [upsellAccessConfirmed, setUpsellAccessConfirmed] = React.useState<string | null>(null);
+  const [upsellConfirmation, setUpsellConfirmation] = React.useState<{
+    slug: string;
+    attempt: number;
+    status: "checking" | "pending";
+    error?: string;
+  } | null>(null);
+  const upsellConfirmationId = React.useRef(0);
 
-  const loadCourses = React.useCallback(() => {
-    fetch("/api/courses", { credentials: "include" })
-      .then(async (r) => {
-        if (!r.ok) {
-          const d = await r.json().catch(() => ({}));
-          throw new Error(d.message || "讀取失敗");
-        }
-        return r.json();
-      })
-      .then((data) => setCourses(data))
-      .catch((e) => setErr(e.message || "讀取失敗"))
-      .finally(() => setLoading(false));
+  const loadCourses = React.useCallback(async (): Promise<CourseCard[]> => {
+    setLoading(true);
+    setErr(null);
+    try {
+      const response = await fetch("/api/courses", { credentials: "include", cache: "no-store" });
+      const data = await response.json().catch(() => []);
+      if (!response.ok) {
+        throw new Error(data?.message || "讀取失敗");
+      }
+      const nextCourses = Array.isArray(data) ? data as CourseCard[] : [];
+      setCourses(nextCourses);
+      return nextCourses;
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "讀取失敗");
+      throw error;
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   React.useEffect(() => {
-    loadCourses();
+    void loadCourses().catch(() => {});
   }, [loadCourses]);
 
-  // Handle Stripe return ?upsell=success&slug=xxx
+  const confirmUpsell = React.useCallback(async (slug: string) => {
+    const confirmationId = ++upsellConfirmationId.current;
+    const maxAttempts = 4;
+
+    setUpsellAccessConfirmed(null);
+    setUpsellConfirmation({ slug, attempt: 1, status: "checking" });
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      if (upsellConfirmationId.current !== confirmationId) return;
+      setUpsellConfirmation({ slug, attempt, status: "checking" });
+
+      try {
+        const latestCourses = await loadCourses();
+        if (latestCourses.some((course) => course.slug === slug && course.enrolled)) {
+          if (upsellConfirmationId.current !== confirmationId) return;
+          setUpsellConfirmation(null);
+          setUpsellAccessConfirmed(slug);
+          return;
+        }
+      } catch (error) {
+        if (attempt === maxAttempts && upsellConfirmationId.current === confirmationId) {
+          setUpsellConfirmation({
+            slug,
+            attempt,
+            status: "pending",
+            error: error instanceof Error ? error.message : "暫時無法確認課程權限",
+          });
+          return;
+        }
+      }
+
+      if (attempt < maxAttempts) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 750));
+      }
+    }
+
+    if (upsellConfirmationId.current === confirmationId) {
+      setUpsellConfirmation({
+        slug,
+        attempt: maxAttempts,
+        status: "pending",
+      });
+    }
+  }, [loadCourses]);
+
+  // A checkout return can arrive before the webhook necessarily grants access.
+  // Only show access confirmation after a fresh courses response contains the
+  // purchased course; the bounded confirmation can be retried from the UI.
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("upsell") === "success") {
       const slug = params.get("slug") || "";
-      setUpsellSuccess(slug);
       // Clear query string
       const url = new URL(window.location.href);
       url.searchParams.delete("upsell");
       url.searchParams.delete("slug");
       window.history.replaceState({}, "", url.toString());
-      // Refresh courses to show newly enrolled course
-      loadCourses();
+
+      if (slug) {
+        void confirmUpsell(slug);
+      }
     }
-  }, [loadCourses]);
+  }, [confirmUpsell]);
 
   const credits = user?.credits ?? 0;
   const isLowCredits = credits < 10;
 
-  const hasAnyEnrollment = courses.some((c) => c.enrolled);
+  // upsellEligible is the authoritative server-owned enrollment signal. The
+  // enrolled fallback keeps older course payloads usable until every caller
+  // receives the new field.
+  const hasAnyEnrollment = courses.some(
+    (course) => course.upsellEligible === true
+      || (course.upsellEligible === undefined && course.enrolled),
+  );
 
   const handleLockedClick = (course: CourseCard) => {
     setUpsellCourse(course);
@@ -112,6 +190,66 @@ export default function MyCourses() {
 
   return (
     <>
+      {upsellAccessConfirmed && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          data-testid="status-course-access-confirmed"
+          className="mx-4 mt-4 mb-4 rounded-2xl border border-green-300 bg-green-50 p-5 flex items-start gap-3 md:mx-0 md:mt-0 md:mb-8"
+        >
+          <CheckCircle2 className="w-6 h-6 text-green-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-bold text-green-900">課程權限已確認</p>
+            <p className="text-sm text-green-800 mt-1">
+              已確認此課程已加入「我的課程」，現在可以開始學習。
+            </p>
+          </div>
+          <button
+            onClick={() => setUpsellAccessConfirmed(null)}
+            className="text-green-700 hover:text-green-900 p-1"
+            aria-label="關閉"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </motion.div>
+      )}
+
+      {upsellConfirmation && !upsellAccessConfirmed && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          data-testid="status-upsell-confirmation"
+          className="mx-4 mt-4 mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 flex items-start gap-3 md:mx-0 md:mt-0 md:mb-8"
+        >
+          <Loader2 className="w-6 h-6 text-amber-600 flex-shrink-0 mt-0.5 animate-spin" />
+          <div className="flex-1">
+            <p className="font-bold text-amber-900">
+              {upsellConfirmation.status === "checking" ? "正在確認課程權限…" : "課程權限仍在確認中"}
+            </p>
+            <p className="text-sm text-amber-800 mt-1">
+              {upsellConfirmation.error || "結帳頁面已返回，但課程權限尚未同步。請稍候再確認，系統不會重複扣款。"}
+            </p>
+            {upsellConfirmation.status === "pending" && (
+              <button
+                type="button"
+                onClick={() => void confirmUpsell(upsellConfirmation.slug)}
+                data-testid="button-retry-upsell-confirmation"
+                className="mt-3 rounded-xl border border-amber-400 bg-white px-4 py-2 text-sm font-bold text-amber-900 hover:bg-amber-100 transition-colors"
+              >
+                重新確認
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => setUpsellConfirmation(null)}
+            className="text-amber-700 hover:text-amber-900 p-1"
+            aria-label="關閉"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </motion.div>
+      )}
+
       <MobileCourseView 
         courses={courses} 
         handleLockedClick={handleLockedClick} 
@@ -135,29 +273,6 @@ export default function MyCourses() {
           </p>
         </div>
       </motion.div>
-
-      {upsellSuccess && (
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border border-green-300 bg-green-50 p-5 flex items-start gap-3"
-        >
-          <CheckCircle2 className="w-6 h-6 text-green-600 flex-shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="font-bold text-green-900">加購成功！課程已開通</p>
-            <p className="text-sm text-green-800 mt-1">
-              您新加購的課程已加入「我的課程」，可立即開始學習。
-            </p>
-          </div>
-          <button
-            onClick={() => setUpsellSuccess(null)}
-            className="text-green-700 hover:text-green-900 p-1"
-            aria-label="關閉"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </motion.div>
-      )}
 
       <motion.div
         initial={{ opacity: 0, y: -10 }}
@@ -288,6 +403,12 @@ export default function MyCourses() {
         {upsellCourse && (
           <UpsellModal
             course={upsellCourse}
+            hasAnyEnrollment={hasAnyEnrollment}
+            onCoursesRefresh={loadCourses}
+            onAccessConfirmed={(slug) => {
+              setUpsellConfirmation(null);
+              setUpsellAccessConfirmed(slug);
+            }}
             onClose={() => setUpsellCourse(null)}
           />
         )}
@@ -721,13 +842,27 @@ export function formatPlanPrice(price: number, currency: string): string {
   }
 }
 
-export function UpsellModal({ course, onClose }: { course: CourseCard; onClose: () => void }) {
+export function UpsellModal({
+  course,
+  hasAnyEnrollment,
+  onCoursesRefresh,
+  onAccessConfirmed,
+  onClose,
+}: {
+  course: CourseCard;
+  hasAnyEnrollment: boolean;
+  onCoursesRefresh?: () => CourseCard[] | void | Promise<CourseCard[] | void>;
+  onAccessConfirmed?: (slug: string) => void;
+  onClose: () => void;
+}) {
   const [product, setProduct] = React.useState<ProductForSale | null>(null);
   const [plans, setPlans] = React.useState<ProductPlan[]>([]);
   const [selectedPlanCode, setSelectedPlanCode] = React.useState<string | null>(null);
   const [loadingPlans, setLoadingPlans] = React.useState(true);
   const [saleError, setSaleError] = React.useState<string | null>(null);
+  const [upsellLoading, setUpsellLoading] = React.useState(false);
   const colorClass = COVER_COLOR[course.slug] || "from-blue-500 via-cyan-500 to-teal-500";
+  const upsellPriceUsd = getCrossCourseUpsellPriceUsd(course.upsellPriceUsd);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -736,6 +871,11 @@ export function UpsellModal({ course, onClose }: { course: CourseCard; onClose: 
     setProduct(null);
     setPlans([]);
     setSelectedPlanCode(null);
+
+    if (hasAnyEnrollment) {
+      setLoadingPlans(false);
+      return () => controller.abort();
+    }
 
     fetch(`/api/products/${encodeURIComponent(course.slug)}`, {
       credentials: "include",
@@ -762,7 +902,56 @@ export function UpsellModal({ course, onClose }: { course: CourseCard; onClose: 
       });
 
     return () => controller.abort();
-  }, [course.slug]);
+  }, [course.slug, hasAnyEnrollment]);
+
+  const handleCrossCourseUpsell = async () => {
+    if (upsellLoading) return;
+    setUpsellLoading(true);
+    setSaleError(null);
+
+    try {
+      const response = await fetch("/api/stripe/cross-course-upsell", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ courseSlug: course.slug }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.message || "建立加購付款連結失敗");
+      }
+
+      if (data?.free === true) {
+        let refreshedCourses: CourseCard[] | void = undefined;
+        try {
+          refreshedCourses = await onCoursesRefresh?.();
+        } catch {
+          // The parent refresh records its own error state. The server has
+          // already granted the free course, so close this action modal even
+          // if the follow-up catalogue refresh is temporarily unavailable.
+        }
+        if (
+          Array.isArray(refreshedCourses)
+          && refreshedCourses.some((refreshedCourse) => (
+            refreshedCourse.slug === course.slug && refreshedCourse.enrolled
+          ))
+        ) {
+          onAccessConfirmed?.(course.slug);
+        }
+        onClose();
+        return;
+      }
+
+      if (typeof data?.url !== "string" || !data.url) {
+        throw new Error("付款連結尚未建立，請稍後再試");
+      }
+      window.location.assign(data.url);
+    } catch (error) {
+      setSaleError(error instanceof Error ? error.message : "加購失敗，請稍後再試");
+    } finally {
+      setUpsellLoading(false);
+    }
+  };
 
   const selectedPlan = plans.find((plan) => plan.code === selectedPlanCode) ?? null;
   const checkoutHref = selectedPlan
@@ -831,6 +1020,57 @@ export function UpsellModal({ course, onClose }: { course: CourseCard; onClose: 
             <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-muted/30 p-6 text-sm text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
               載入可購買方案…
+            </div>
+          ) : hasAnyEnrollment ? (
+            <div className="space-y-4 rounded-2xl border border-primary/25 bg-primary/5 p-5">
+              <div className="flex items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-primary">既有學員專屬加購價</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    已有其他課程權限，可用專屬價格加購本課程。
+                  </p>
+                </div>
+                <span className="shrink-0 font-display text-2xl font-bold text-foreground">
+                  <span data-testid="text-upsell-price">
+                    {formatCrossCourseUpsellPriceUsd(course.upsellPriceUsd)}
+                  </span>
+                </span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {upsellPriceUsd === 0
+                  ? "此課程可免費開通，不需要付款。"
+                  : "付款完成並確認權限後，課程會出現在「我的課程」。"}
+              </p>
+              {saleError && (
+                <p role="alert" data-testid="status-cross-course-upsell-error" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                  {saleError}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleCrossCourseUpsell}
+                disabled={upsellLoading}
+                aria-busy={upsellLoading}
+                data-testid="button-cross-course-upsell"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-accent p-4 text-sm font-bold text-white shadow-lg shadow-primary/25 transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+              >
+                {upsellLoading ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    正在建立加購連結…
+                  </>
+                ) : upsellPriceUsd === 0 ? (
+                  <>
+                    免費開通
+                    <ArrowRight className="h-5 w-5" />
+                  </>
+                ) : (
+                  <>
+                    使用 Stripe 前往付款
+                    <ArrowRight className="h-5 w-5" />
+                  </>
+                )}
+              </button>
             </div>
           ) : saleError || !product || plans.length === 0 ? (
             <div className="space-y-4 rounded-2xl border border-border bg-muted/30 p-5">

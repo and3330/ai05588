@@ -23,3 +23,15 @@ the generate guard (`resolveToolForUser`), and any frontend menu gating. Several
   do NOT edit `getUserEnrolledCourseSlugs`, which would silently change gating app-wide.
 - To distinguish course-gated tools on the client, the `/available` response carries `requiredCourseSlug`
   (null for general/built-in/custom tools); filter on it instead of matching category strings.
+
+## Existing-student pricing and archived courses
+
+Existing-student pricing eligibility must include ownership of archived courses,
+even though the visible course catalog contains only active courses.
+
+**Why:** inferring eligibility from visible cards can send an existing learner to
+normal-price checkout while the server considers that same learner eligible for
+the configured USD add-on price.
+
+**How to apply:** use server-authoritative eligibility for all student purchase
+entry points, separately from which courses are currently displayed for sale.

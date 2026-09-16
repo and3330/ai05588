@@ -13,6 +13,7 @@ import { notifyCoursePurchase, notifyConsultationBooking, notifyCreditTopup } fr
 import { lineNotifyCoursePurchase, lineNotifyConsultationBooking, lineNotifyCreditTopup } from "./lib/line";
 import { manychatNotifyCoursePurchase, manychatNotifyCreditTopup, manychatNotifyConsultationBooking } from "./lib/manychat-api";
 import { matchesPaidServiceOrder } from "./lib/serviceCommercePolicy";
+import { validateCrossCourseUpsellPaymentSnapshot } from "./lib/crossCourseUpsellPolicy";
 
 export async function handleStripeWebhook(req: Request, res: Response) {
   const stripe = getStripeClient();
@@ -1021,19 +1022,24 @@ async function handleCrossCourseUpsellCompleted(session: Stripe.Checkout.Session
   const userIdStr = session.metadata?.userId;
   const courseSlug = session.metadata?.courseSlug;
   if (!userIdStr || !courseSlug) {
-    console.error("Cross-course upsell missing metadata", session.id);
-    return;
+    throw new Error(`Cross-course upsell ${session.id} missing user/course metadata`);
   }
-  const userId = parseInt(userIdStr, 10);
-  if (!Number.isFinite(userId)) {
-    console.error("Cross-course upsell invalid userId:", userIdStr);
-    return;
+  const userId = Number(userIdStr);
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    throw new Error(`Cross-course upsell ${session.id} has invalid userId metadata`);
   }
+  if (typeof courseSlug !== "string" || !courseSlug.trim()) {
+    throw new Error(`Cross-course upsell ${session.id} has invalid courseSlug metadata`);
+  }
+  const paymentSnapshot = validateCrossCourseUpsellPaymentSnapshot({
+    metadataAmountUsd: session.metadata?.amountUsd,
+    sessionCurrency: session.currency,
+    sessionAmountTotal: session.amount_total,
+  });
 
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
   if (!user) {
-    console.error(`Cross-course upsell user not found: ${userId}`);
-    return;
+    throw new Error(`Cross-course upsell ${session.id} user not found: ${userId}`);
   }
 
   const existingPurchase = await db
@@ -1043,14 +1049,17 @@ async function handleCrossCourseUpsellCompleted(session: Stripe.Checkout.Session
     .limit(1);
   const alreadyCompleted = existingPurchase.length > 0 && existingPurchase[0].status === "completed";
 
-  const stripeAmount = session.amount_total ?? 0;
+  const stripeAmount = paymentSnapshot.amountCents;
   const stripeFeeAmount = Math.round(stripeAmount * 0.06);
   const [courseRow] = await db
-    .select({ title: coursesTable.title })
+    .select({ id: coursesTable.id, title: coursesTable.title })
     .from(coursesTable)
     .where(eq(coursesTable.slug, courseSlug))
     .limit(1);
-  const courseTitle = courseRow?.title ?? courseSlug;
+  if (!courseRow) {
+    throw new Error(`Cross-course upsell ${session.id} target course does not exist: ${courseSlug}`);
+  }
+  const courseTitle = courseRow.title;
   const productName = `學員加購課程：${courseTitle}`;
 
   if (!alreadyCompleted) {
@@ -1093,15 +1102,17 @@ async function handleCrossCourseUpsellCompleted(session: Stripe.Checkout.Session
     console.log(`Cross-course upsell ${session.id} purchase row already completed; verifying enrollment`);
   }
 
-  // Always (re)attempt enrollment grant — idempotent via unique index.
-  // Ensures retries recover from prior transient grant failures even when purchase already completed.
-  try {
-    const { grantCoursesToUser } = await import("./lib/courseAccess");
-    await grantCoursesToUser(userId, [courseSlug], `stripe_upsell:${session.id}`);
-    console.log(`Cross-course upsell granted: user=${userId} course=${courseSlug}`);
-  } catch (err) {
-    console.error(`Cross-course upsell ${session.id}: failed to grant enrollment`, err);
-  }
+  // Always (re)attempt enrollment grant — idempotent via the existing unique
+  // index. A strict target check and an uncaught error ensure Stripe retries
+  // after a transient failure instead of accepting a paid-but-unenrolled sale.
+  const { grantCourse } = await import("./lib/courseAccess");
+  await grantCourse({
+    userId,
+    courseSlug,
+    source: `stripe_upsell:${session.id}`,
+    strictTarget: true,
+  });
+  console.log(`Cross-course upsell granted: user=${userId} course=${courseSlug}`);
 
   if (alreadyCompleted) return;
 

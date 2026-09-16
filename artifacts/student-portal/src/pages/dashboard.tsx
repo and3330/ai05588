@@ -38,7 +38,7 @@ function MobileDashboard() {
   const loadCourses = React.useCallback(() => {
     setLoadingCourses(true);
     setCoursesError(null);
-    fetch("/api/courses", { credentials: "include" })
+    fetch("/api/courses", { credentials: "include", cache: "no-store" })
       .then(async (r) => {
         if (!r.ok) {
           const d = await r.json().catch(() => ({}));
@@ -79,6 +79,10 @@ function MobileDashboard() {
 
   const credits = user?.credits ?? 0;
   const isLowCredits = credits < 10;
+  const hasAnyEnrollment = courses.some(
+    (course) => course.upsellEligible === true
+      || (course.upsellEligible === undefined && course.enrolled),
+  );
   const handleLockedClick = (course: CourseCard) => {
     setUpsellCourse(course);
   };
@@ -329,6 +333,8 @@ function MobileDashboard() {
         {upsellCourse && (
           <UpsellModal
             course={upsellCourse}
+            hasAnyEnrollment={hasAnyEnrollment}
+            onCoursesRefresh={loadCourses}
             onClose={() => setUpsellCourse(null)}
           />
         )}

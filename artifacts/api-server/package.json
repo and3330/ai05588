@@ -7,6 +7,7 @@
     "dev": "NODE_ENV=development tsx ./src/index.ts",
     "build": "tsx ./build.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:cross-course-upsell": "node --import tsx --test src/lib/crossCourseUpsellPolicy.test.ts",
     "test:course-access": "node --import tsx --test src/lib/courseAccessPolicy.test.ts src/lib/courseAccess.integration.test.ts",
     "test:service-commerce": "node --import tsx --test src/lib/serviceCommercePolicy.test.ts src/lib/serviceCommerce.integration.test.ts"
   },

@@ -117,6 +117,10 @@ router.get("/courses", async (req, res) => {
         sortOrder: c.sortOrder,
         upsellPriceUsd: c.upsellPriceUsd,
         enrolled: enrolledSlugs.has(c.slug),
+        // Keep the upsell CTA available for owners of archived courses too.
+        // `enrolledSlugs` is the authoritative full enrollment set, whereas
+        // this endpoint's catalog itself intentionally contains active rows.
+        upsellEligible: enrolledSlugs.size > 0,
         accessLevel: access?.accessLevel ?? null,
         accessibleLessons: access ? lessonRows.filter((lesson) => lesson.isPublic || isLessonAllowedByCourseAccess(access, lesson.id, lesson.tierRequired)).length : 0,
         totalLessons,
