@@ -21,7 +21,7 @@ export function DeferredVimeo({ videoId, title = "影片介紹", posterUrl, aspe
     <div style={{ aspectRatio: aspectRatio === "landscape" ? "16 / 9" : "9 / 16", position: "relative" }}>
       {active ? (
         <iframe
-          src={`https://player.vimeo.com/video/${videoId}?badge=0&autopause=0&playsinline=1&dnt=1&autoplay=1`}
+          src={`https://player.vimeo.com/video/${videoId}?badge=0&autopause=0&playsinline=1&dnt=1&autoplay=1&muted=0`}
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write"
           allowFullScreen
           style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
