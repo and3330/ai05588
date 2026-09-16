@@ -49,3 +49,4 @@
 - [Same-origin cookie mutations](same-origin-cookie-mutations.md) — SameSite=None supports embeds but requires server-side origin checks derived only from trusted canonical configuration.
 - [Course level legacy preservation](course-level-legacy-preservation.md) — new levels are opt-in; never reclassify old learners or reduce their rights when introducing new offers.
 - [Commerce snapshot completeness](commerce-snapshot-completeness.md) — delayed payment callbacks must fulfill purchased rights, not current catalog rules; commit only when all lines succeed.
+- [Seminar count display](seminar-count-display.md) — checkout offset and always-full progress are intentional; existing enrollment statistics are not an audited paid-buyer count.

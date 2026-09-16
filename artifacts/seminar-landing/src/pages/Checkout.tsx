@@ -7,6 +7,7 @@ import { SocialProofToast } from "../components/SocialProofToast";
 import { useSimplified } from "../lib/useSimplified";
 import { useCountdownTimer, CountdownTimer } from "../components/CountdownTimer";
 import { CheckoutFaq } from "../components/CheckoutFaq";
+import { CourseEnrollmentProgress } from "../components/CourseEnrollmentProgress";
 import pay4uTutorial1 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_1_1787652600258.jpg";
 import pay4uTutorial2 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_2_1787652600258.jpg";
 import pay4uTutorial3 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_3_1787652600258.jpg";
@@ -709,6 +710,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
           <p className="text-lg text-muted-foreground max-w-xl mx-auto">
             不寫程式，用 AI 建立你的收入機器。17 堂課帶你完成完整佈局。
           </p>
+          {!source && <CourseEnrollmentProgress />}
         </motion.div>
 
         <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">

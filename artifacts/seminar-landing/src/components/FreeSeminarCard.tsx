@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CalendarDays,
@@ -11,31 +10,6 @@ import {
 } from "lucide-react";
 import { openSeminarRegistration } from "../lib/seminar";
 import { useRecurringSeminarCountdown } from "../hooks/useRecurringSeminarCountdown";
-
-function useCountUp(target: number | null, duration = 1000) {
-  const [value, setValue] = useState(0);
-
-  useEffect(() => {
-    if (target === null) {
-      setValue(0);
-      return;
-    }
-
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setValue(Math.round(target * eased));
-      if (progress < 1) raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, duration]);
-
-  return value;
-}
 
 function CountdownUnit({ value, label }: { value: number; label: string }) {
   return (
@@ -52,34 +26,6 @@ function CountdownUnit({ value, label }: { value: number; label: string }) {
 
 export function FreeSeminarCard() {
   const remaining = useRecurringSeminarCountdown();
-  const [courseCount, setCourseCount] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    // This endpoint counts paid enrollments for the vibecoding course, not
-    // registrations for the free webinar. Keep that distinction explicit in
-    // the label below and never add a display-only base number.
-    fetch("/api/course-stats/vibecoding")
-      .then((response) => {
-        if (!response.ok) throw new Error("無法取得報名統計");
-        return response.json();
-      })
-      .then((data) => {
-        if (!cancelled && typeof data?.count === "number" && Number.isFinite(data.count)) {
-          setCourseCount(data.count);
-        }
-      })
-      .catch(() => {
-        // The card remains useful when the optional enrollment statistic is unavailable.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const animatedCourseCount = useCountUp(courseCount);
   const totalSeconds = remaining === null ? null : Math.max(0, remaining);
   const days = totalSeconds === null ? 0 : Math.floor(totalSeconds / 86400);
   const hours = totalSeconds === null ? 0 : Math.floor((totalSeconds % 86400) / 3600);
@@ -98,21 +44,10 @@ export function FreeSeminarCard() {
           把 AI 變成一個可實際運行、產生收入的事業
         </p>
 
-        {courseCount !== null && (
-          <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold">
-            <Flame className="h-4 w-4 text-orange-500" />
-            <span>已報名課程人數</span>
-            <span className="tabular-nums">{animatedCourseCount.toLocaleString()}</span>
-          </div>
-        )}
-        {courseCount !== null && (
-          <div className="mt-2">
-            <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-gradient-to-r from-primary to-accent" style={{ width: `${Math.min(100, Math.max(0, courseCount))}%` }} />
-            </div>
-            <p className="mt-1 text-[11px] text-muted-foreground">課程報名目標 100 人</p>
-          </div>
-        )}
+        <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold">
+          <Flame className="h-4 w-4 text-orange-500" />
+          <span>已有 10,516 人加入學習</span>
+        </div>
       </div>
 
       <div className="space-y-4 p-5 sm:p-6">
