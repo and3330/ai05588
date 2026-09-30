@@ -1,5 +1,6 @@
 import React from "react";
 import { Link, useLocation, useParams } from "wouter";
+import { PhysicalClassLink } from "@/components/cohorts/physical-class-link";
 import { motion } from "framer-motion";
 import {
   PlayCircle,
@@ -202,6 +203,8 @@ export default function CourseDetail() {
           )}
         </div>
       </motion.div>
+
+      {course.enrolled && <PhysicalClassLink courseSlug={course.slug} variant="banner" />}
 
       {course.comingSoon && isEmpty && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex gap-4 items-start">

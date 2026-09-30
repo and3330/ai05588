@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CohortSelector, useCohorts, checkoutCohort, isBookable, type Gateway } from "../lib/cohorts";
 import { Link, useLocation, useRoute } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -90,6 +91,23 @@ export default function CourseCheckout() {
   // wouter routes are case-insensitive, so normalize the slug before asking
   // the case-sensitive API for the catalogue.
   const productSlug = matchesProductCheckout ? routeParams?.productSlug?.toLowerCase() : undefined;
+  const cohortState = useCohorts(productSlug || "ai-video");
+  async function payPhysical(gateway: Gateway, installment?: number) {
+    if (!cohortState.selectedId) return false;
+    setShowPaymentModal(false); setLoading(true); setError("");
+    try {
+      const validation = validateForm();
+      if (validation) throw new Error(validation);
+      if (!cohortState.selected || !isBookable(cohortState.selected)) throw new Error("請重新選擇開放報名的梯次");
+      if (gateway === "ecpay" && basketTotal / 100 + cohortState.selected.priceTwd < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
+      await checkoutCohort({ cohortId: cohortState.selected.id, mode: "bundle", planCode: selectedPlan?.code, gateway, installment,
+        addonIds: selectedEligibleAddonIds, name: name.trim(), email: email.trim(), phone: fullPhone(), password,
+        contractVersion: CONTRACT_VERSION, partnerCode: hasPartnerCode ? partnerApplied?.code : undefined,
+        referralCode: effectiveReferralCode(), source: `product_checkout:${productSlug || "ai-video"}` });
+    } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }
+    finally { setLoading(false); }
+    return true;
+  }
   const isGenericCheckout = !!productSlug && productSlug !== "ai-video";
   const params = new URLSearchParams(window.location.search);
   const requestedPlanCode = params.get("plan")?.trim() || "";
@@ -394,6 +412,7 @@ export default function CourseCheckout() {
     referralCodeInput.trim().toUpperCase() || localStorage.getItem("referral_code") || undefined;
 
   async function handleStripePay() {
+    if (await payPhysical("stripe")) return;
     if (!selectedPlan) return;
     setShowPaymentModal(false);
     setLoading(true);
@@ -437,6 +456,7 @@ export default function CourseCheckout() {
   }
 
   async function handleAddonBasketPay() {
+    if (await payPhysical("stripe")) return;
     if (!selectedPlan || selectedEligibleAddonIds.length === 0) return;
     setShowPaymentModal(false);
     setLoading(true);
@@ -475,6 +495,7 @@ export default function CourseCheckout() {
   }
 
   async function handleEcpayInstallmentPay(months: 3 | 6) {
+    if (await payPhysical("ecpay", months)) return;
     if (!selectedPlan) return;
     setShowPaymentModal(false);
     setLoading(true);
@@ -566,6 +587,7 @@ export default function CourseCheckout() {
   }
 
   async function handleNewebpayPay() {
+    if (await payPhysical("newebpay")) return;
     if (!selectedPlan) return;
     setShowPaymentModal(false);
     setLoading(true);
@@ -628,6 +650,7 @@ export default function CourseCheckout() {
   }
 
   async function handleAirwallexPay() {
+    if (await payPhysical("airwallex")) return;
     if (!selectedPlan) return;
     setShowPaymentModal(false);
     setLoading(true);
@@ -832,6 +855,7 @@ export default function CourseCheckout() {
             })}
           </div>
 
+          <CohortSelector state={cohortState} onlineTotal={basketTotal / 100} />
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1.5">姓名</label>

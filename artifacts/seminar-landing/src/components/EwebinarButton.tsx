@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 
-const HIDDEN_PATHS = ["/vsl", "/index2", "/checkout", "/webout", "/thank-you", "/course", "/global", "/buy"];
+const HIDDEN_PATHS = ["/vsl", "/index2", "/checkout", "/physical-class", "/webout", "/thank-you", "/course", "/global", "/buy"];
 
 export function EwebinarFixedBar() {
   const [location] = useLocation();
@@ -25,6 +25,10 @@ export function EwebinarFixedBar() {
       );
       widgets.forEach((el) => {
         const node = el as HTMLElement;
+        // The vendor also adds ewebinar classes to document-level ancestors.
+        // Never hide the document or our application along with its widget.
+        const appRoot = document.getElementById("root");
+        if (node === document.body || node === document.documentElement || (appRoot && node.contains(appRoot))) return;
         if (hidden) {
           node.style.setProperty("display", "none", "important");
           node.style.setProperty("visibility", "hidden", "important");

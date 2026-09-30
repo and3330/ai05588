@@ -53,6 +53,34 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   }
 
   try {
+    if (event.type.startsWith("checkout.session.")) {
+      const session = event.data.object as Stripe.Checkout.Session;
+      const reference = session.metadata?.cohortReference || session.client_reference_id || "";
+      const { finalizeCohortPayment, getCohortIntentByReference } = await import("./lib/cohortCommerce");
+      const cohort = reference ? await getCohortIntentByReference("stripe", reference) : null;
+      if (cohort || session.metadata?.type === "physical_cohort" || session.metadata?.cohortReference
+        || reference.startsWith("COH") || session.client_reference_id?.startsWith("COH")) {
+        if (!webhookSecret) {
+          res.status(400).json({ error: "Cohort webhooks require signature verification" });
+          return;
+        }
+        if (session.client_reference_id && session.metadata?.cohortReference
+          && session.client_reference_id !== session.metadata.cohortReference) {
+          throw new Error("Contradictory cohort payment references");
+        }
+        if (!cohort) throw new Error("Unknown cohort payment reference");
+        if (["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired"].includes(event.type)) {
+          await finalizeCohortPayment({
+            gateway: "stripe", reference, amountTwd: Number(session.amount_total) / 100,
+            currency: session.currency || "", providerPaymentId: session.id,
+            state: session.payment_status === "paid" ? "paid"
+              : ["checkout.session.expired", "checkout.session.async_payment_failed"].includes(event.type) ? "failed" : "pending",
+          });
+        }
+        res.status(200).json({ received: true });
+        return;
+      }
+    }
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;

@@ -1,5 +1,6 @@
 import React from "react";
 import { Link, useLocation, useSearch } from "wouter";
+import { PhysicalClassLink } from "@/components/cohorts/physical-class-link";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -628,7 +629,12 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
   );
 
   if (course.enrolled) {
-    return <Link href={`/courses/${course.slug}`} className="block group">{inner}</Link>;
+    return (
+      <div>
+        <Link href={`/courses/${course.slug}`} className="block group">{inner}</Link>
+        <PhysicalClassLink courseSlug={course.slug} className="mt-1 ml-[calc(110px+0.75rem)]" />
+      </div>
+    );
   }
   return <button onClick={onLockedClick} className="block w-full text-left group">{inner}</button>;
 }
@@ -661,9 +667,12 @@ function CourseTile({
   }
 
   return (
-    <Link href={`/courses/${course.slug}`} className="group block rounded-[1.5rem] overflow-hidden bg-card border border-border/50 shadow-lg shadow-black/[0.03] hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer">
-      <CardInner course={course} colorClass={colorClass} progressPct={progressPct} />
-    </Link>
+    <div className="flex flex-col gap-2">
+      <Link href={`/courses/${course.slug}`} className="group block rounded-[1.5rem] overflow-hidden bg-card border border-border/50 shadow-lg shadow-black/[0.03] hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer">
+        <CardInner course={course} colorClass={colorClass} progressPct={progressPct} />
+      </Link>
+      <PhysicalClassLink courseSlug={course.slug} className="px-3" />
+    </div>
   );
 }
 

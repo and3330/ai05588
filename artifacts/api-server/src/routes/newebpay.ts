@@ -39,7 +39,7 @@ interface NewebpayConfig {
   configured: boolean;
 }
 
-function getNewebpayConfig(): NewebpayConfig {
+export function getNewebpayConfig(): NewebpayConfig {
   const merchantId = process.env.NEWEBPAY_MERCHANT_ID || "";
   const hashKey = process.env.NEWEBPAY_HASH_KEY || "";
   const hashIv = process.env.NEWEBPAY_HASH_IV || "";
@@ -52,7 +52,7 @@ function getNewebpayConfig(): NewebpayConfig {
 }
 
 // AES-256-CBC (key = HashKey 32 bytes, iv = HashIV 16 bytes), PKCS7, hex output.
-function aesEncrypt(plain: string, key: string, iv: string): string {
+export function aesEncrypt(plain: string, key: string, iv: string): string {
   const cipher = crypto.createCipheriv("aes-256-cbc", Buffer.from(key), Buffer.from(iv));
   cipher.setAutoPadding(true);
   return Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]).toString("hex");
@@ -69,7 +69,7 @@ function aesDecrypt(hex: string, key: string, iv: string): string {
   return decoded.replace(/[\x00-\x1f]+$/g, "").trim();
 }
 
-function buildTradeSha(tradeInfoHex: string, key: string, iv: string): string {
+export function buildTradeSha(tradeInfoHex: string, key: string, iv: string): string {
   const raw = `HashKey=${key}&${tradeInfoHex}&HashIV=${iv}`;
   return crypto.createHash("sha256").update(raw, "utf8").digest("hex").toUpperCase();
 }
@@ -364,6 +364,20 @@ router.post("/newebpay/notify", async (req, res) => {
       `NewebPay notify: order=${merchantOrderNo}, status=${parsed.Status}, paymentType=${result.PaymentType}, payTime=${result.PayTime || "-"}`,
     );
 
+    const { finalizeCohortPayment, getCohortIntentByReference } = await import("../lib/cohortCommerce");
+    if (merchantOrderNo && await getCohortIntentByReference("newebpay", merchantOrderNo)) {
+      if (result.MerchantID !== getNewebpayConfig().merchantId) throw new Error("Cohort merchant mismatch");
+      await finalizeCohortPayment({
+        gateway: "newebpay", reference: merchantOrderNo, amountTwd: Number(result.Amt),
+        currency: String(result.Currency || "TWD"), providerPaymentId: result.TradeNo,
+        state: parsed.Status !== "SUCCESS" ? "failed" : result.PayTime ? "paid" : "pending",
+        ...(result.ExpireDate ? { providerExpiresAt: new Date(`${String(result.ExpireDate).replace(/\//g, "-")}T${result.ExpireTime || "23:59:59"}+08:00`) } : {}),
+      });
+      res.send("1|OK");
+      return;
+    }
+    if (merchantOrderNo?.startsWith("COH")) throw new Error("Unknown cohort payment reference");
+
     if (parsed.Status !== "SUCCESS") {
       if (merchantOrderNo) {
         await db
@@ -418,6 +432,14 @@ async function handleNewebpayBrowserReturn(req: Request, res: Response) {
     }
     const result = parsed.Result || {};
     const merchantOrderNo = (result.MerchantOrderNo as string) || "";
+
+    const { getCohortIntentByReference } = await import("../lib/cohortCommerce");
+    const cohortIntent = await getCohortIntentByReference("newebpay", merchantOrderNo);
+    if (cohortIntent) {
+      res.redirect(`/physical-class/status?registrationId=${encodeURIComponent(cohortIntent.id)}`);
+      return;
+    }
+    if (merchantOrderNo.startsWith("COH")) throw new Error("Unknown cohort payment reference");
 
     if (parsed.Status === "SUCCESS") {
       const expire = [result.ExpireDate, result.ExpireTime].filter(Boolean).join(" ");

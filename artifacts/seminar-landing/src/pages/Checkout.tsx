@@ -92,7 +92,27 @@ function formatCurrency(twd: number, currency: CurrencyCode): string {
   return `${m.label} ${Math.round(twd / m.rate).toLocaleString()}`;
 }
 
+import { CohortSelector, useCohorts, checkoutCohort, isBookable, type Gateway } from "../lib/cohorts";
+
 export default function Checkout({ source, autoPartnerCode }: { source?: string; autoPartnerCode?: string } = {}) {
+  const cohortState = useCohorts("vibecoding");
+  async function payPhysical(gateway: Gateway, installment?: number) {
+    if (!cohortState.selectedId) return false;
+    setShowPaymentModal(false);
+    setShowInstallmentTutorial(false);
+    setLoading(true);
+    try {
+      if (!cohortState.selected || !isBookable(cohortState.selected)) throw new Error("請重新選擇開放報名的梯次");
+      if (!agreedToContract) throw new Error("請同意購課合約");
+      if (gateway === "ecpay" && (partnerApplied?.finalPrice ?? basePrice) + cohortState.selected.priceTwd < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
+      await checkoutCohort({ cohortId: cohortState.selected.id, mode: "bundle", planCode: "seminar", gateway, installment,
+        name: name.trim(), email: email.trim(), phone: `${countryCode}${phone.trim().replace(/^0+/, "")}`, password,
+        contractVersion: CONTRACT_VERSION, partnerCode: hasPartnerCode ? partnerApplied?.code : undefined,
+        referralCode: referralCodeInput.trim() || localStorage.getItem("referral_code") || undefined, source: checkoutSource });
+    } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }
+    finally { setLoading(false); }
+    return true;
+  }
   const checkoutSource =
     source ||
     (typeof window !== "undefined"
@@ -309,6 +329,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
       partnerCodeJustApplied = true;
     }
 
+    if (cohortState.selectedId) { setShowPaymentModal(true); return; }
     // Reuse an existing pre-order only when the discount didn't just change.
     if (preOrderCreated && !partnerCodeJustApplied) {
       setShowPaymentModal(true);
@@ -379,6 +400,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   }
 
   async function handleCreditCardPayment() {
+    if (await payPhysical("stripe")) return;
     setShowPaymentModal(false);
     setLoading(true);
     try {
@@ -434,6 +456,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   }
 
   async function handleAirwallexPayment() {
+    if (await payPhysical("airwallex")) return;
     setShowPaymentModal(false);
     setLoading(true);
     try {
@@ -490,6 +513,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   }
 
   async function handleEcpayInstallmentPayment(months: 3 | 6) {
+    if (await payPhysical("ecpay", months)) return;
     setShowPaymentModal(false);
     setLoading(true);
     try {
@@ -559,6 +583,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   }
 
   async function handleNewebpayPayment() {
+    if (await payPhysical("newebpay")) return;
     setShowPaymentModal(false);
     setLoading(true);
     try {
@@ -627,6 +652,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   }
 
   async function handleInstallmentPayment() {
+    if (await payPhysical("pay4u")) return;
     if (loading) return;
     setShowInstallmentTutorial(false);
     setLoading(true);
@@ -818,6 +844,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
 
               <div className="w-full h-px bg-border my-6" />
 
+              <CohortSelector state={cohortState} onlineTotal={partnerApplied?.finalPrice ?? basePrice} />
               <form onSubmit={handleFormSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1.5">你的姓名</label>

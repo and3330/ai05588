@@ -37,6 +37,8 @@ import taxLookupRouter from "./tax-lookup";
 import seminarTimerRouter from "./seminar-timer";
 import consultationMessagesRouter from "./consultation-messages";
 import servicesRouter from "./services";
+import cohortsRouter from "./cohorts";
+import cohortCheckoutRouter from "./cohortCheckout";
 
 const router: IRouter = Router();
 
@@ -78,5 +80,7 @@ router.use(taxLookupRouter);
 router.use(seminarTimerRouter);
 router.use(consultationMessagesRouter);
 router.use(servicesRouter);
+router.use(cohortsRouter);
+router.use(cohortCheckoutRouter);
 
 export default router;

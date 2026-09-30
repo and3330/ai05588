@@ -32,3 +32,4 @@ export * from "./email-templates";
 export * from "./ai-upgrade-submissions";
 export * from "./subsidy-applications";
 export * from "./services";
+export * from "./cohorts";

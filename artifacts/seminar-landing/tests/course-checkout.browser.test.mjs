@@ -57,6 +57,43 @@ async function attachFixtures(page, captured) {
   await page.setRequestInterception(true);
   page.on("request", async (request) => {
     const url = new URL(request.url());
+    if (url.pathname === "/api/cohort-registrations/900/status") {
+      captured.statusAttempts = (captured.statusAttempts || 0) + 1;
+      captured.statusToken = url.searchParams.get("token");
+      const status = captured.statusFixture === "poll" && captured.statusAttempts > 1 ? "confirmed" : captured.statusFixture === "review" ? "needs_review" : "held";
+      await request.respond({ contentType: "application/json", body: JSON.stringify({
+        registration: { id: "900", status, paymentStatus: status === "held" ? "pending" : "paid", needsReview: status === "needs_review",
+          cohortName: "Full class, existing reserved seat", amountTwd: 6000, expiresAt: "2099-01-01T00:00:00.000Z" },
+        checkout: status === "held" ? { type: "redirect", url: `${url.origin}/fixture-gateway` } : undefined,
+      }) });
+      return;
+    }
+    if (url.pathname === "/api/cohorts") {
+      await request.respond({ contentType: "application/json", body: JSON.stringify({ cohorts: captured.cohortFixture ? [{
+        id: 501, courseSlug: "fixture-course", courseTitle: "Fixture course", name: "Taipei fixture",
+        location: "Taipei", priceTwd: captured.cohortPrice ?? 6000, remainingSeats: 3, status: "open",
+        signupDeadline: "2099-01-01T00:00:00.000Z",
+        sessions: [{ startsAt: "2099-02-01T01:00:00.000Z", endsAt: "2099-02-01T04:00:00.000Z" }],
+      }] : [] }) });
+      return;
+    }
+    if (url.pathname === "/api/auth/me") {
+      await request.respond({ contentType: "application/json", body: JSON.stringify({ id: 9, name: "Existing learner", email: "learner@example.com" }) });
+      return;
+    }
+    if (url.pathname === "/api/cohorts/checkout") {
+      captured.cohort = postBody(request);
+      const formGateway = ["ecpay", "newebpay"].includes(captured.cohort.gateway);
+      await request.respond({ contentType: "application/json", body: JSON.stringify(formGateway
+        ? { registrationId: 900, type: "form", action: `${url.origin}/fixture-gateway`, fields: { TradeInfo: "fixture-only", MerchantID: "test" } }
+        : { registrationId: 900, statusToken: "fixture-status-token", type: "redirect", url: `${url.origin}/fixture-gateway` }) });
+      return;
+    }
+    if (url.pathname === "/fixture-gateway") {
+      captured.dispatch = { method: request.method(), body: request.postData() };
+      await request.respond({ contentType: "text/html", body: "<p>Fixture gateway, payment not completed.</p>" });
+      return;
+    }
     if (url.pathname === "/api/products/fixture-course") {
       await request.respond({ contentType: "application/json", body: JSON.stringify({ product, campaign: product, plans }) });
       return;
@@ -66,7 +103,7 @@ async function attachFixtures(page, captured) {
       return;
     }
     if (url.pathname === "/api/airwallex/status") {
-      await request.respond({ contentType: "application/json", body: JSON.stringify({ available: false }) });
+      await request.respond({ contentType: "application/json", body: JSON.stringify({ available: !!captured.cohortFixture }) });
       return;
     }
     if (url.pathname === "/api/partner/validate/FIXTURE") {
@@ -111,7 +148,7 @@ async function attachFixtures(page, captured) {
 async function completeRequiredForm(page) {
   await page.type('input[placeholder="例：王小明"]', "Fixture Buyer");
   await page.type('input[placeholder="例：you@email.com"]', "buyer@example.com");
-  await page.select("select", "+886");
+  await page.select('select[required]', "+886");
   await page.type('input[placeholder="例：912345678"]', "912345678");
   await page.type('input[placeholder="至少 6 個字元"]', "fixture-password");
   await page.click('[data-testid="checkout-terms-agreement"]');
@@ -157,6 +194,7 @@ try {
   assert.equal("addonIds" in captured.plain, false);
   assert.equal(captured.plain?.referralCode, "REF-001");
   assert.equal(captured.plain?.source, "product_checkout:fixture-course");
+  assert.equal(captured.cohort, undefined);
   await plainPage.close();
 
   // Selecting an active eligible service produces the dedicated basket request
@@ -185,6 +223,132 @@ try {
   assert.equal(captured.basket?.source, "product_checkout:fixture-course");
   assert.equal("price" in captured.basket, false);
   await basketPage.close();
+
+  // A physical add-on must retain the selected online plan and eligible service.
+  captured.cohortFixture = true;
+  const bundledPage = await openCheckout(browser, origin, captured);
+  await bundledPage.click('[data-testid="course-plan-12"]');
+  await bundledPage.select('select[aria-label="實體課梯次"]', "501");
+  await completeRequiredForm(bundledPage);
+  await bundledPage.waitForSelector('[data-testid="addon-service-81"]');
+  await bundledPage.click('[data-testid="addon-service-81"]');
+  await bundledPage.click('[data-testid="addon-continue"]');
+  await bundledPage.waitForSelector('[data-testid="addon-stripe-pay"]');
+  await bundledPage.click('[data-testid="addon-stripe-pay"]');
+  await bundledPage.waitForFunction(() => location.pathname === "/fixture-gateway");
+  assert.equal(await bundledPage.evaluate(() => sessionStorage.getItem("cohort-status:900")), "fixture-status-token");
+  assert.equal(captured.cohort.mode, "bundle");
+  assert.equal(captured.cohort.planCode, "pro");
+  assert.equal(captured.cohort.cohortId, 501);
+  assert.deepEqual(captured.cohort.addonIds, [81]);
+  await bundledPage.close();
+
+  for (const [label, gateway, installment] of [
+    ["信用卡一次付清", "stripe", undefined],
+    ["Airwallex 信用卡一次付清", "airwallex", undefined],
+    ["藍新金流付款", "newebpay", undefined],
+    ["綠界信用卡分 3 期", "ecpay", 3],
+    ["綠界信用卡分 6 期", "ecpay", 6],
+  ]) {
+    const page = await openCheckout(browser, origin, captured);
+    await page.select('select[aria-label="實體課梯次"]', "501");
+    await completeRequiredForm(page);
+    await page.waitForSelector('[data-testid="addon-skip"]');
+    await page.click('[data-testid="addon-skip"]');
+    await page.waitForSelector('[data-testid="plain-stripe-pay"]');
+    await page.evaluate(text => {
+      const button = [...document.querySelectorAll("button")].find(b => [...b.querySelectorAll("p")].some(p => p.textContent === text));
+      if (!button) throw new Error(`Missing payment option: ${text}`);
+      button.click();
+    }, label);
+    await page.waitForFunction(() => location.pathname === "/fixture-gateway");
+    assert.equal(captured.cohort.mode, "bundle");
+    assert.equal(captured.cohort.planCode, "starter");
+    assert.equal(captured.cohort.gateway, gateway);
+    assert.equal(captured.cohort.installment, installment);
+    await page.close();
+  }
+
+  // Existing learners send no plan and dispatch all five gateways, including
+  // both installment variants, through the same redirect/form boundary.
+  for (const method of ["stripe", "airwallex", "newebpay", "ecpay:3", "ecpay:6", "pay4u"]) {
+    const page = await browser.newPage();
+    await attachFixtures(page, captured);
+    await page.goto(`${origin}/physical-class?courseSlug=fixture-course&cohortId=501`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('input[type="tel"]');
+    await page.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]')?.value === "501");
+    await page.type('input[type="tel"]', "+886912345678");
+    await page.select('select:not([aria-label])', method);
+    await page.click('input[type="checkbox"]');
+    await page.click('button[type="submit"], form > button');
+    await page.waitForFunction(() => location.pathname === "/fixture-gateway");
+    assert.equal(captured.cohort.mode, "existing");
+    assert.equal(captured.cohort.gateway, method.split(":")[0]);
+    assert.equal("planCode" in captured.cohort, false);
+    assert.equal("password" in captured.cohort, false);
+    assert.equal(captured.cohort.installment, method.includes(":") ? Number(method.split(":")[1]) : undefined);
+    assert.equal(captured.dispatch.method, ["newebpay", "ecpay"].includes(method.split(":")[0]) ? "POST" : "GET");
+    if (captured.dispatch.method === "POST") assert.match(captured.dispatch.body, /TradeInfo=fixture-only/);
+    await page.close();
+  }
+  captured.cohortFixture = false;
+
+  // The existing TWD 5,000 installment minimum is also enforced for physical-only orders.
+  captured.cohortFixture = true;
+  captured.cohortPrice = 800;
+  captured.cohort = undefined;
+  const belowMinimumPage = await browser.newPage();
+  await attachFixtures(belowMinimumPage, captured);
+  await belowMinimumPage.goto(`${origin}/physical-class?courseSlug=fixture-course&cohortId=501`, { waitUntil: "domcontentloaded" });
+  await belowMinimumPage.waitForSelector('input[type="tel"]');
+  await belowMinimumPage.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]')?.value === "501");
+  await belowMinimumPage.type('input[type="tel"]', "+886912345678");
+  await belowMinimumPage.select('select:not([aria-label])', "ecpay:3");
+  await belowMinimumPage.click('input[type="checkbox"]');
+  await belowMinimumPage.click("form > button");
+  await belowMinimumPage.waitForFunction(() => document.body.textContent.includes("最低金額為 TWD 5,000"));
+  assert.equal(captured.cohort, undefined);
+  await belowMinimumPage.close();
+  captured.cohortFixture = false;
+  delete captured.cohortPrice;
+
+  // USD checkout stays separate; the optional physical route never changes its currency.
+  const globalPage = await browser.newPage();
+  await attachFixtures(globalPage, captured);
+  await globalPage.goto(`${origin}/global/checkout?lang=en`, { waitUntil: "domcontentloaded" });
+  await globalPage.waitForSelector('a[href="/physical-class?courseSlug=vibecoding"]');
+  assert.match(await globalPage.$eval("body", b => b.textContent), /charged separately in TWD/);
+  assert.match(await globalPage.$eval("body", b => b.textContent), /\$200/);
+  assert.equal(await globalPage.$('[data-testid="cohort-selector"]'), null);
+  await globalPage.close();
+
+  captured.statusFixture = "poll";
+  captured.statusAttempts = 0;
+  const statusPage = await browser.newPage();
+  await attachFixtures(statusPage, captured);
+  await statusPage.goto(`${origin}/physical-class/status?registrationId=900&token=fixture-status-token&paid=true`, { waitUntil: "domcontentloaded" });
+  await statusPage.waitForFunction(() => document.body.textContent.includes("等待金流確認"));
+  assert.equal(await statusPage.evaluate(() => new URLSearchParams(location.search).has("token")), false);
+  assert.equal(captured.statusToken, "fixture-status-token");
+  await statusPage.waitForFunction(() => document.body.textContent.includes("付款已確認，報名成功"), { timeout: 8000 });
+  await statusPage.close();
+
+  captured.statusFixture = "review";
+  const reviewPage = await browser.newPage();
+  await attachFixtures(reviewPage, captured);
+  await reviewPage.goto(`${origin}/physical-class/status?registrationId=900&paid=true`, { waitUntil: "domcontentloaded" });
+  await reviewPage.waitForFunction(() => document.body.textContent.includes("付款／座位待人工確認"));
+  assert.equal(await reviewPage.evaluate(() => document.body.textContent.includes("付款已確認，報名成功")), false);
+  await reviewPage.close();
+
+  captured.statusFixture = "held";
+  const resumePage = await browser.newPage();
+  await attachFixtures(resumePage, captured);
+  await resumePage.goto(`${origin}/physical-class?registrationId=900&cohortId=501`, { waitUntil: "domcontentloaded" });
+  await resumePage.waitForFunction(() => document.body.textContent.includes("繼續原訂單付款"));
+  await resumePage.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent === "繼續原訂單付款").click());
+  await resumePage.waitForFunction(() => location.pathname === "/fixture-gateway");
+  await resumePage.close();
 
   // An explicitly supplied plan not included in the active catalogue is an
   // error, never a fallback selection.

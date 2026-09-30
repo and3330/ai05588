@@ -1,5 +1,6 @@
 import React from "react";
 import { Link, useParams, useLocation } from "wouter";
+import { PhysicalClassLink } from "@/components/cohorts/physical-class-link";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -262,6 +263,7 @@ export default function LessonDetail() {
           </span>
         </Link>
       </motion.div>
+      {lesson.courseSlug && <PhysicalClassLink courseSlug={lesson.courseSlug} className="text-xs" />}
 
       {lesson.vimeoUrl && (
         <motion.div

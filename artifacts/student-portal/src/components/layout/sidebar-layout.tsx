@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2, Home, User } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2, Home, User, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 
@@ -247,6 +247,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       emoji: "📚",
       items: [
         { href: "/my-courses", label: "我的課程", icon: BookOpen },
+        { href: "/my-cohorts", label: "我的實體課", icon: CalendarDays },
         { href: "/results", label: "我的成果", icon: Award },
         { href: "/tools", label: "AI 課程工具", icon: Wand2 },
         ...(isStarterTier
@@ -326,6 +327,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           emoji: "📚",
           items: [
             { href: "/admin/courses", label: "課程系列", icon: BookOpen },
+            { href: "/admin/cohorts", label: "實體課梯次", icon: CalendarDays },
             { href: "/admin/lessons", label: "課程管理", icon: ShieldCheck },
             { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
             { href: "/admin/progress", label: "學習進度", icon: BarChart3 },

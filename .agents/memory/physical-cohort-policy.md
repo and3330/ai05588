@@ -1,0 +1,27 @@
+---
+name: Physical cohort commerce boundaries
+description: Confirmed scheduling, gateway parity, late payments and currency boundaries for physical classes
+---
+
+Physical class dates are confirmed by staff before opening enrollment. Online
+courses remain independently available; enrolled students pay only the physical
+fee. The user explicitly requires existing payment channels, including ATM,
+rather than a Stripe-only physical-class flow.
+
+**Why:** physical attendance is optional across course series, and users must
+not repurchase online access merely to attend a class.
+
+**How to apply:** reserve seats under a cohort lock and persist gateway context
+before returning checkout. Offline payment issuance is not payment. Late paid
+orders retain paid rights but require seat review rather than exceeding capacity.
+Never claim cancellation refunded money or that a local hold expiry invalidated
+a gateway payment link. Booked schedules are immutable; changes need a separate
+explicit reschedule/notification workflow.
+
+Existing USD global offers have no authoritative combined TWD price. Preserve
+their USD checkout; physical attendance is currently a separate TWD purchase.
+Do not invent a conversion to bundle them without an agreed pricing policy.
+
+Guest checkout status uses a capability token stored in browser session storage,
+not a token embedded in provider return URLs. Password-authenticated resume must
+reissue the token so a different tab/browser can read its payment status.

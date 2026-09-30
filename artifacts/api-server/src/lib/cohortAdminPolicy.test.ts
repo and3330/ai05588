@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assertSafeCohortEdit, csvCell, parseCohortInput, positiveInteger } from "./cohortAdminPolicy";
+
+const input = () => ({
+  courseId: 1, name: "Taipei workshop", location: "Taipei", priceTwd: 3200, capacity: 12,
+  signupDeadline: "2099-01-01T09:00:00+08:00", status: "open",
+  sessions: [{ startsAt: "2099-01-02T09:00:00+08:00", endsAt: "2099-01-02T12:00:00+08:00" }],
+});
+
+test("cohort schedules require confirmed dates, explicit timezone, ordered non-overlapping sessions and pre-class cutoff", () => {
+  const parsed = parseCohortInput(input());
+  assert.equal(parsed.sessions[0].startsAt, "2099-01-02T01:00:00.000Z");
+  assert.throws(() => parseCohortInput({ ...input(), sessions: [] }), /確定日期/);
+  assert.throws(() => parseCohortInput({ ...input(), signupDeadline: "2099-01-01T09:00:00" }), /時區/);
+  assert.throws(() => parseCohortInput({ ...input(), signupDeadline: "2099-01-02T09:00:00+08:00" }), /早於/);
+  assert.throws(() => parseCohortInput({ ...input(), sessions: [...input().sessions, ...input().sessions] }), /重疊/);
+  assert.equal(parseCohortInput({ ...input(), status: "draft", sessions: [] }).sessions.length, 0);
+  assert.throws(() => parseCohortInput(input(), new Date("2100-01-01")), /尚未截止/);
+});
+
+test("prices and capacity are positive integer TWD, never coerced from client strings", () => {
+  for (const invalid of [-1, 0, 1.1, NaN, Infinity, "500", 2147483648]) {
+    assert.throws(() => positiveInteger(invalid, "費用"));
+  }
+});
+
+test("booked cohort schedule/catalog edits cannot rewrite immutable booking promises", () => {
+  const current = parseCohortInput(input());
+  for (const next of [
+    { ...current, location: "Other venue" },
+    { ...current, priceTwd: 100 },
+    { ...current, courseId: 2 },
+    { ...current, name: "Other event" },
+    { ...current, signupDeadline: new Date("2098-01-01") },
+    { ...current, sessions: [] },
+    { ...current, status: "draft" as const },
+  ]) assert.throws(() => assertSafeCohortEdit(current, next, true, 3));
+  assert.throws(() => assertSafeCohortEdit(current, { ...current, capacity: 2 }, true, 3));
+  assert.doesNotThrow(() => assertSafeCohortEdit(current, { ...current, capacity: 20, status: "closed" }, true, 3));
+  assert.doesNotThrow(() => assertSafeCohortEdit(current, { ...current, status: "cancelled" }, true, 3));
+  assert.throws(() => assertSafeCohortEdit({ ...current, status: "cancelled" }, current, true, 0));
+});
+
+test("CSV formula injection is neutralized including leading whitespace and quoted multiline input", () => {
+  for (const value of ["=1+1", "+cmd", "-10", "@SUM(A1)", " \t=IMPORTXML(1)", "\ncommand"]) {
+    assert.ok(csvCell(value).startsWith("\"'"), value);
+  }
+  assert.equal(csvCell('A "quoted" name'), '"A ""quoted"" name"');
+  assert.equal(csvCell(null), '""');
+  assert.equal(csvCell("ordinary@example.test"), '"ordinary@example.test"');
+});

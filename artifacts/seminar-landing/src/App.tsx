@@ -13,6 +13,8 @@ const Buy = lazy(() => import("./pages/Buy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Checkout = lazy(() => import("./pages/Checkout"));
+const PhysicalClass = lazy(() => import("./pages/PhysicalClass"));
+const PhysicalClassStatus = lazy(() => import("./pages/PhysicalClassStatus"));
 const Vsl = lazy(() => import("./pages/Vsl"));
 const CheckoutSuccess = lazy(() => import("./pages/CheckoutSuccess"));
 const ThankYou = lazy(() => import("./pages/ThankYou"));
@@ -53,6 +55,8 @@ function Router() {
         <Route path="/buy" component={Buy} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout">{() => <Checkout />}</Route>
+        <Route path="/physical-class" component={PhysicalClass} />
+        <Route path="/physical-class/status" component={PhysicalClassStatus} />
         <Route path="/webout">{() => <Checkout source="webout" />}</Route>
         <Route path="/vsl" component={Vsl} />
         <Route path="/seminar" component={SeminarAd} />

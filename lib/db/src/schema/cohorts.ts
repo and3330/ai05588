@@ -1,0 +1,76 @@
+import { pgTable, text, serial, integer, timestamp, jsonb, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { coursesTable } from "./courses";
+import { usersTable } from "./users";
+import { ordersTable } from "./orders";
+
+export type CohortSession = { startsAt: string; endsAt: string };
+export type CohortBookingSnapshot = {
+  courseId: number;
+  courseSlug: string;
+  courseTitle: string;
+  cohortName: string;
+  location: string;
+  sessions: CohortSession[];
+  timezone: "Asia/Taipei";
+  priceTwd: number;
+  signupDeadline: string;
+  version: number;
+};
+
+export const physicalCohortsTable = pgTable("physical_cohorts", {
+  id: serial("id").primaryKey(),
+  courseId: integer("course_id").notNull().references(() => coursesTable.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  location: text("location").notNull(),
+  priceTwd: integer("price_twd").notNull(),
+  capacity: integer("capacity").notNull(),
+  signupDeadline: timestamp("signup_deadline", { withTimezone: true }).notNull(),
+  status: text("status", { enum: ["draft", "open", "closed", "cancelled"] }).notNull().default("draft"),
+  sessions: jsonb("sessions").$type<CohortSession[]>().notNull().default([]),
+  notes: text("notes"),
+  version: integer("version").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  courseIdx: index("physical_cohorts_course_idx").on(t.courseId, t.status),
+}));
+
+// One durable intent is also the booking. No payment endpoint creates a hold
+// outside the cohort row lock. Historical snapshots never follow catalog edits.
+export const cohortRegistrationsTable = pgTable("cohort_registrations", {
+  id: text("id").primaryKey(),
+  cohortId: integer("cohort_id").notNull().references(() => physicalCohortsTable.id, { onDelete: "restrict" }),
+  userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
+  mode: text("mode", { enum: ["existing", "bundle"] }).notNull(),
+  gateway: text("gateway", { enum: ["stripe", "ecpay", "newebpay", "airwallex", "pay4u"] }).notNull(),
+  reference: text("reference").notNull(),
+  providerId: text("provider_id"),
+  providerPaymentId: text("provider_payment_id"),
+  amountTwd: integer("amount_twd").notNull(),
+  currency: text("currency").notNull().default("TWD"),
+  status: text("status", { enum: ["held", "confirmed", "expired", "cancelled", "needs_review"] }).notNull().default("held"),
+  paymentStatus: text("payment_status", { enum: ["pending", "paid", "failed"] }).notNull().default("pending"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  snapshot: jsonb("snapshot").$type<CohortBookingSnapshot>().notNull(),
+  courseGrantSnapshot: jsonb("course_grant_snapshot").$type<Record<string, unknown>>(),
+  checkoutData: jsonb("checkout_data").$type<Record<string, unknown>>().notNull().default({}),
+  planCode: text("plan_code"),
+  orderId: integer("order_id").references(() => ordersTable.id, { onDelete: "restrict" }),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  statusTokenHash: text("status_token_hash"),
+  needsReview: boolean("needs_review").notNull().default(false),
+  reviewReason: text("review_reason"),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  referenceUnique: uniqueIndex("cohort_registrations_reference_uniq").on(t.gateway, t.reference),
+  providerUnique: uniqueIndex("cohort_registrations_provider_uniq").on(t.gateway, t.providerId),
+  cohortIdx: index("cohort_registrations_capacity_idx").on(t.cohortId, t.status, t.expiresAt),
+  userIdx: index("cohort_registrations_user_idx").on(t.userId, t.createdAt),
+}));
+
+export type PhysicalCohort = typeof physicalCohortsTable.$inferSelect;
+export type CohortRegistration = typeof cohortRegistrationsTable.$inferSelect;

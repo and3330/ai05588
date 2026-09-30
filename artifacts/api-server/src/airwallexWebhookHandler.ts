@@ -75,6 +75,31 @@ export async function handleAirwallexWebhook(req: Request, res: Response) {
   console.log(`Airwallex webhook: ${event.name}, intent: ${event.data?.object?.id}`);
 
   try {
+    const object = event.data?.object;
+    const reference = object?.merchant_order_id || object?.metadata?.cohortReference || "";
+    const { finalizeCohortPayment, getCohortIntentByReference } = await import("./lib/cohortCommerce");
+    const cohort = reference ? await getCohortIntentByReference("airwallex", reference) : null;
+    if (cohort || object?.metadata?.type === "physical_cohort" || object?.metadata?.cohortReference || reference.startsWith("COH")) {
+      if (!process.env.AIRWALLEX_WEBHOOK_SECRET) {
+        res.status(400).json({ error: "Cohort webhooks require signature verification" });
+        return;
+      }
+      if (object.merchant_order_id && object.metadata?.cohortReference
+        && object.merchant_order_id !== object.metadata.cohortReference) {
+        throw new Error("Contradictory cohort payment references");
+      }
+      if (!cohort) throw new Error("Unknown cohort payment reference");
+      if (event.name.startsWith("payment_intent.")) {
+        await finalizeCohortPayment({
+          gateway: "airwallex", reference, amountTwd: Number(object.amount),
+          currency: object.currency, providerPaymentId: object.id,
+          state: event.name === "payment_intent.succeeded" && object.status === "SUCCEEDED" ? "paid"
+            : ["payment_intent.cancelled", "payment_intent.failed"].includes(event.name) ? "failed" : "pending",
+        });
+      }
+      res.status(200).json({ received: true });
+      return;
+    }
     if (event.name === "payment_intent.succeeded") {
       const intent = event.data.object;
       const metadata = intent.metadata || {};

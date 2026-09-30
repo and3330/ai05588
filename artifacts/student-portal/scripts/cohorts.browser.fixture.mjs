@@ -1,0 +1,288 @@
+// Mocked browser fixture for physical cohorts (admin CRUD + student bookings).
+// All /api/* requests are intercepted in-browser; nothing reaches the backend, DB or payments.
+// Run: node scripts/cohorts.browser.fixture.mjs   (portal dev server must be up)
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import puppeteer from "puppeteer";
+
+const baseUrl = (process.env.STUDENT_PORTAL_E2E_URL || "http://127.0.0.1:80/student-portal").replace(/\/+$/, "");
+const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH || "/repl/tools/bin/chromium";
+const shotDir = fileURLToPath(new URL("../../../screenshots/cohorts/", import.meta.url));
+mkdirSync(shotDir, { recursive: true });
+
+const calls = [];
+const pageErrors = [];
+const DESKTOP = { width: 1366, height: 900 };
+const MOBILE = { width: 390, height: 844 };
+
+const courses = [
+  { id: 11, slug: "ai-web", title: "AI 無代碼建站", subtitle: "fixture", description: null, coverImageUrl: null, landingUrl: null, comingSoon: false, comingSoonMessage: null, upsellPriceUsd: null, upsellEligible: false, enrolled: true, totalLessons: 0, completedLessons: 0, accessLevel: null, accessibleLessons: null },
+  { id: 12, slug: "notion-os", title: "Notion 系統設計", subtitle: "fixture", description: null, coverImageUrl: null, landingUrl: null, comingSoon: false, comingSoonMessage: null, upsellPriceUsd: null, upsellEligible: false, enrolled: false, totalLessons: 8, completedLessons: 0, accessLevel: null, accessibleLessons: null },
+];
+
+const iso = (s) => new Date(s).toISOString();
+function mkCohort(o) {
+  const c = { courseId: 11, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", notes: null, confirmedCount: 0, heldCount: 0, version: 1, timezone: "Asia/Taipei", ...o };
+  c.remainingSeats = Math.max(0, c.capacity - c.confirmedCount - c.heldCount);
+  return c;
+}
+const state = {
+  role: "admin",
+  nextId: 3,
+  conflictOnce: true,
+  cohorts: [
+    mkCohort({ id: 1, name: "台北 6 月週末班", location: "台北市中山區南京東路 100 號", priceTwd: 4800, capacity: 20, signupDeadline: iso("2099-06-01T12:00:00+08:00"), status: "open", confirmedCount: 12, heldCount: 3,
+      sessions: [{ startsAt: iso("2099-06-06T09:30:00+08:00"), endsAt: iso("2099-06-06T17:30:00+08:00") }, { startsAt: iso("2099-06-07T09:30:00+08:00"), endsAt: iso("2099-06-07T17:30:00+08:00") }] }),
+    mkCohort({ id: 2, name: "台中 草稿", location: "台中（暫定）", priceTwd: 4200, capacity: 16, signupDeadline: iso("2099-08-01T12:00:00+08:00"), status: "draft", sessions: [] }),
+  ],
+};
+const registrations = [
+  { id: "3f1c2a9e-0000-4000-8000-000000000001", userId: 501, name: "林怡君", email: "yijun@example.test", phone: "0912-345-678", status: "confirmed", paymentStatus: "paid", createdAt: iso("2099-05-02T10:12:00+08:00"), snapshot: {}, amountTwd: 4800, needsReview: false, reviewReason: null, expiresAt: null },
+  { id: "3f1c2a9e-0000-4000-8000-000000000002", userId: 502, name: "陳柏翰", email: "bohan@example.test", phone: "0922-111-222", status: "held", paymentStatus: "pending", createdAt: iso("2099-05-03T21:40:00+08:00"), snapshot: {}, amountTwd: 4800, needsReview: false, reviewReason: null, expiresAt: iso("2099-05-03T22:10:00+08:00") },
+];
+const s1 = state.cohorts[0].sessions;
+const myRegs = [
+  { id: "a1-uuid-pending", cohortId: 1, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", cohortName: "台北 6 月週末班", location: "台北市中山區南京東路 100 號", sessions: s1, status: "held", paymentStatus: "pending", amountTwd: 4800, expiresAt: iso("2099-05-03T22:10:00+08:00"), createdAt: iso("2099-05-03T21:40:00+08:00"), needsReview: false },
+  { id: "a2-uuid-confirmed", cohortId: 1, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", cohortName: "台北 4 月班", location: "台北市信義區", sessions: s1, status: "confirmed", paymentStatus: "paid", amountTwd: 4800, expiresAt: null, createdAt: iso("2099-03-01T10:00:00+08:00"), needsReview: false, notes: "請攜帶筆電與充電器" },
+  { id: "a3-uuid-review", cohortId: 1, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", cohortName: "高雄 5 月班", location: "高雄市前金區", sessions: s1, status: "needs_review", paymentStatus: "paid", amountTwd: 4500, expiresAt: iso("2099-04-01T10:30:00+08:00"), createdAt: iso("2099-04-01T10:00:00+08:00"), needsReview: true },
+  { id: "a4-uuid-cancelled", cohortId: 1, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", cohortName: "新竹 3 月班", location: "新竹市東區", sessions: s1, status: "cancelled", paymentStatus: "pending", amountTwd: 4500, expiresAt: null, createdAt: iso("2099-02-01T10:00:00+08:00"), needsReview: false },
+  { id: "a5-uuid-expired", cohortId: 1, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", cohortName: "台南 2 月班", location: "台南市", sessions: s1, status: "held", paymentStatus: "pending", amountTwd: 4500, expiresAt: iso("2001-01-01T00:00:00Z"), createdAt: iso("2001-01-01T00:00:00Z"), needsReview: false },
+];
+
+const json = (req, v, status = 200) => req.respond({ status, contentType: "application/json", body: JSON.stringify(v) });
+
+async function intercept(req) {
+  const u = new URL(req.url());
+  if (!u.pathname.startsWith("/api/")) return req.continue();
+  const m = req.method();
+  let body; try { body = req.postData() ? JSON.parse(req.postData()) : undefined; } catch { body = req.postData(); }
+  calls.push({ m, p: u.pathname, q: u.search, body });
+  const p = u.pathname;
+  if (p === "/api/auth/me") return json(req, { id: 1, name: "Fixture", email: "f@example.test", role: state.role, credits: 10, courseTier: "full" });
+  if (p === "/api/courses" && m === "GET") return json(req, courses);
+  if (p === "/api/courses/ai-web") return json(req, courses[0]);
+  if (p === "/api/lessons") return json(req, []);
+  if (p === "/api/admin/courses") return json(req, courses.map(({ id, slug, title }) => ({ id, slug, title })));
+  if (p === "/api/admin/cohorts" && m === "GET") return json(req, { cohorts: state.cohorts });
+  if (p === "/api/admin/cohorts" && m === "POST") {
+    const c = mkCohort({ ...body, id: state.nextId++, version: 1 });
+    state.cohorts.push(c);
+    return json(req, { cohort: c }, 201);
+  }
+  let mm = p.match(/^\/api\/admin\/cohorts\/(\d+)$/);
+  if (mm) {
+    const c = state.cohorts.find((x) => x.id === Number(mm[1]));
+    if (m === "PATCH") {
+      if (c.id === 1 && state.conflictOnce && body.status === "open") {
+        state.conflictOnce = false;
+        c.version += 1; // someone else edited
+        return json(req, { message: "班次已由其他管理員更新，請重新整理" }, 409);
+      }
+      if (body.version !== c.version) return json(req, { message: "班次已由其他管理員更新，請重新整理" }, 409);
+      Object.assign(c, body, { version: c.version + 1 });
+      c.remainingSeats = Math.max(0, c.capacity - c.confirmedCount - c.heldCount);
+      return json(req, { cohort: c });
+    }
+    if (m === "DELETE") {
+      state.cohorts = state.cohorts.filter((x) => x.id !== c.id);
+      return req.respond({ status: 204, body: "" });
+    }
+  }
+  mm = p.match(/^\/api\/admin\/cohorts\/(\d+)\/registrations(\.csv)?$/);
+  if (mm) {
+    if (mm[2]) return req.respond({ status: 200, contentType: "text/csv", body: "\uFEFFid,name\r\n1,test" });
+    return json(req, { registrations: mm[1] === "1" ? registrations : [] });
+  }
+  if (p === "/api/cohorts") return json(req, { cohorts: state.cohorts.filter((c) => c.status === "open" && c.courseSlug === u.searchParams.get("courseSlug")) });
+  if (p === "/api/cohort-registrations/me") return json(req, { registrations: myRegs });
+  return json(req, m === "GET" ? [] : {}, 200);
+}
+
+async function newPage(browser, viewport) {
+  const page = await browser.newPage();
+  await page.setViewport(viewport);
+  await page.emulateTimezone("America/New_York"); // prove Taipei conversion is browser-TZ independent
+  await page.setRequestInterception(true);
+  page.on("request", (r) => void intercept(r).catch(() => {}));
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  return page;
+}
+const waitText = (page, t, timeout = 15000) => page.waitForFunction((x) => document.body.innerText.includes(x), { timeout }, t);
+async function clickText(page, text, root = "body") {
+  const ok = await page.evaluate((t, r) => {
+    const scope = document.querySelector(r) || document.body;
+    const els = [...scope.querySelectorAll("button, a")].filter((e) => e.textContent.trim().includes(t) && e.offsetParent !== null);
+    const el = els[els.length - 1];
+    if (!el) return false; el.click(); return true;
+  }, text, root);
+  assert.ok(ok, `clickable "${text}" not found`);
+}
+async function clickInCard(page, cardTitle, btn) {
+  const ok = await page.evaluate((title, b) => {
+    const card = [...document.querySelectorAll("h3")].find((h) => h.textContent.trim() === title)?.closest(".rounded-2xl");
+    const el = card && [...card.querySelectorAll("button")].find((x) => x.textContent.includes(b));
+    if (!el) return false; el.click(); return true;
+  }, cardTitle, btn);
+  assert.ok(ok, `button ${btn} in ${cardTitle} not found`);
+}
+async function setField(page, selector, value) {
+  await page.evaluate((sel, v) => {
+    const el = document.querySelector(sel);
+    const proto = el.tagName === "SELECT" ? HTMLSelectElement.prototype : el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, v);
+    el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+  }, selector, value);
+}
+const shot = (page, name, fullPage = true) => page.screenshot({ path: `${shotDir}${name}.jpg`, type: "jpeg", quality: 70, fullPage });
+const dlg = '[role="dialog"]';
+
+const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
+try {
+  // ---------- Admin ----------
+  const a = await newPage(browser, DESKTOP);
+  await a.goto(`${baseUrl}/admin/cohorts`, { waitUntil: "domcontentloaded" });
+  await waitText(a, "台北 6 月週末班");
+  await waitText(a, "已確認 12");
+  await shot(a, "admin-list-desktop");
+
+  // create: empty submit shows backend-aligned errors
+  await clickText(a, "新增梯次");
+  await a.waitForSelector(dlg);
+  await clickText(a, "儲存", dlg);
+  await waitText(a, "費用需為大於 0 的整數");
+  await waitText(a, "請設定報名截止時間");
+  // fill a multi-day draft
+  await setField(a, `${dlg} select`, "11");
+  await setField(a, `${dlg} input[placeholder^="例"]`, "台北 9 月兩日班");
+  await setField(a, `${dlg} input[placeholder^="台北市"]`, "台北市大安區復興南路 1 號");
+  const nums = await a.$$(`${dlg} input[inputmode="numeric"]`);
+  await nums[0].evaluate((el) => (el.id = "f-price")); await nums[1].evaluate((el) => (el.id = "f-cap"));
+  await setField(a, "#f-price", "5200"); await setField(a, "#f-cap", "18");
+  const dts = await a.$$(`${dlg} input[type="datetime-local"]`);
+  await dts[0].evaluate((el) => (el.id = "f-deadline"));
+  await setField(a, "#f-deadline", "2099-09-01T23:59");
+  await setField(a, `${dlg} input[aria-label="第 1 場開始"]`, "2099-09-05T09:00");
+  await setField(a, `${dlg} input[aria-label="第 1 場結束"]`, "2099-09-05T17:00");
+  await clickText(a, "新增場次", dlg);
+  await a.waitForSelector(`${dlg} input[aria-label="第 2 場開始"]`);
+  await setField(a, `${dlg} input[aria-label="第 2 場開始"]`, "2099-09-06T09:00");
+  await setField(a, `${dlg} input[aria-label="第 2 場結束"]`, "2099-09-06T17:00");
+  await shot(a, "admin-create-multiday-form", false);
+  await clickText(a, "儲存", dlg);
+  await waitText(a, "已儲存梯次");
+  const post = calls.find((c) => c.m === "POST" && c.p === "/api/admin/cohorts");
+  assert.equal(post.body.status, "draft");
+  assert.equal(post.body.priceTwd, 5200);
+  assert.equal(post.body.signupDeadline, "2099-09-01T15:59:00.000Z");
+  assert.deepEqual(post.body.sessions, [
+    { startsAt: "2099-09-05T01:00:00.000Z", endsAt: "2099-09-05T09:00:00.000Z" },
+    { startsAt: "2099-09-06T01:00:00.000Z", endsAt: "2099-09-06T09:00:00.000Z" },
+  ]);
+  await waitText(a, "台北 9 月兩日班");
+
+  // open the new draft
+  await clickInCard(a, "台北 9 月兩日班", "開放報名");
+  await a.waitForSelector(dlg);
+  await clickText(a, "確認", dlg);
+  await waitText(a, "已將梯次設為「報名中」");
+  const openPatch = calls.filter((c) => c.m === "PATCH").at(-1);
+  assert.equal(openPatch.body.status, "open"); assert.equal(openPatch.body.version, 1);
+
+  // edit existing (draft id 2): change capacity
+  await clickInCard(a, "台中 草稿", "編輯");
+  await a.waitForSelector(dlg);
+  const nums2 = await a.$$(`${dlg} input[inputmode="numeric"]`);
+  await nums2[1].evaluate((el) => (el.id = "e-cap"));
+  await setField(a, "#e-cap", "24");
+  await clickText(a, "儲存", dlg);
+  await waitText(a, "已儲存梯次");
+  assert.equal(calls.filter((c) => c.m === "PATCH").at(-1).body.capacity, 24);
+
+  // opening a draft with no sessions is blocked client-side
+  await clickInCard(a, "台中 草稿", "開放報名");
+  await a.waitForSelector(dlg);
+  await clickText(a, "確認", dlg);
+  await waitText(a, "尚未完整設定");
+  await clickText(a, "返回", dlg);
+
+  // 409 conflict: close then reopen triggers conflict on reopen
+  await clickInCard(a, "台北 6 月週末班", "截止報名");
+  await clickText(a, "確認", dlg);
+  await waitText(a, "已將梯次設為「已截止」");
+  await clickInCard(a, "台北 6 月週末班", "重新開放");
+  await clickText(a, "確認", dlg);
+  await waitText(a, "已被其他人修改");
+  await shot(a, "admin-409-conflict", false);
+
+  // roster + CSV
+  await clickInCard(a, "台北 6 月週末班", "名單");
+  await waitText(a, "林怡君");
+  await shot(a, "admin-roster", false);
+  await clickText(a, "匯出 CSV", dlg);
+  await a.waitForFunction(() => true);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.ok(calls.some((c) => c.p === "/api/admin/cohorts/1/registrations.csv"));
+  await a.keyboard.press("Escape");
+
+  // cancel with no-refund warning
+  await clickInCard(a, "台北 6 月週末班", "取消梯次");
+  await waitText(a, "系統不會自動退款");
+  await shot(a, "admin-cancel-confirm", false);
+  await clickText(a, "確認", dlg);
+  await waitText(a, "已將梯次設為「已取消」");
+
+  // delete unused draft
+  await clickInCard(a, "台中 草稿", "刪除");
+  await clickText(a, "確認", dlg);
+  await waitText(a, "已刪除草稿");
+  const del = calls.find((c) => c.m === "DELETE");
+  assert.equal(del.p, "/api/admin/cohorts/2"); assert.ok(del.q.includes("version="));
+  await shot(a, "admin-after-lifecycle-desktop");
+
+  // mobile admin
+  const am = await newPage(browser, MOBILE);
+  await am.goto(`${baseUrl}/admin/cohorts`, { waitUntil: "domcontentloaded" });
+  await waitText(am, "台北 9 月兩日班");
+  await shot(am, "admin-list-mobile");
+
+  // sub_admin blocked
+  state.role = "sub_admin";
+  const sa = await newPage(browser, DESKTOP);
+  await sa.goto(`${baseUrl}/admin/cohorts`, { waitUntil: "domcontentloaded" });
+  await waitText(sa, "僅限管理員");
+  const navHas = await sa.evaluate(() => [...document.querySelectorAll("a")].some((x) => x.getAttribute("href")?.endsWith("/admin/cohorts")));
+  assert.equal(navHas, false, "sub_admin must not see admin cohorts nav");
+  state.role = "student";
+
+  // ---------- Student ----------
+  for (const [label, vp] of [["mobile", MOBILE], ["desktop", DESKTOP]]) {
+    const s = await newPage(browser, vp);
+    await s.goto(`${baseUrl}/my-cohorts?courseSlug=ai-web`, { waitUntil: "domcontentloaded" });
+    await waitText(s, "待付款（尚未完成）");
+    for (const t of ["報名成功", "付款待人工確認", "已取消", "保留已逾期", "前往完成付款", "報名此梯次"]) await waitText(s, t);
+    const text = await s.evaluate(() => document.body.innerText);
+    assert.ok(!text.includes("Notion 系統設計"), "un-owned course must not list cohorts");
+    const hrefs = await s.evaluate(() => [...document.querySelectorAll("a")].map((x) => x.getAttribute("href")).filter((h) => h?.startsWith("/physical-class")));
+    assert.ok(hrefs.includes("/physical-class?courseSlug=ai-web&cohortId=3"), `open cohort link missing: ${hrefs}`);
+    const resume = await s.evaluate(() => [...document.querySelectorAll("a")].filter((x) => x.textContent.includes("前往完成付款")).map((x) => x.getAttribute("href")));
+    assert.deepEqual(resume, ["/physical-class/status?registrationId=a1-uuid-pending"], `pending must resume existing hold: ${resume}`);
+    assert.ok(!hrefs.includes("/physical-class?courseSlug=ai-web&cohortId=1"), "pending booking must not link to a fresh cohort selection");
+    await shot(s, `student-my-cohorts-${label}`);
+
+    await s.goto(`${baseUrl}/my-courses?tab=all`, { waitUntil: "domcontentloaded" });
+    await waitText(s, "加報實體課");
+    const link = await s.evaluate(() => [...document.querySelectorAll("a")].find((x) => x.textContent.includes("加報實體課"))?.getAttribute("href"));
+    assert.ok(link.endsWith("/my-cohorts?courseSlug=ai-web"), link);
+    await shot(s, `student-my-courses-${label}`);
+
+    await s.goto(`${baseUrl}/courses/ai-web`, { waitUntil: "domcontentloaded" });
+    await waitText(s, "不會重複收費");
+    await shot(s, `student-course-detail-${label}`, false);
+  }
+
+  assert.deepEqual(pageErrors, [], `page errors: ${pageErrors.join("\n")}`);
+  console.log(`cohorts fixture passed; ${calls.length} mocked API calls; screenshots in ${shotDir}`);
+} finally {
+  await browser.close();
+}

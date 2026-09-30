@@ -1,0 +1,125 @@
+import React from "react";
+import { Plus, Trash2, AlertTriangle, Loader2, Save } from "lucide-react";
+import {
+  type CohortFormValues, type CohortStatus, COHORT_STATUS_LABEL, validateCohortForm,
+} from "@/lib/cohorts";
+
+export interface CourseOption { id: number; title: string; slug: string }
+
+const field = "w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
+const label = "block text-xs font-bold text-muted-foreground mb-1";
+
+export function CohortForm({
+  initial, courses, saving, serverError, isNew, hasBookings = false, onSubmit, onCancel,
+}: {
+  initial: CohortFormValues;
+  courses: CourseOption[];
+  saving: boolean;
+  serverError: string | null;
+  isNew: boolean;
+  hasBookings?: boolean;
+  onSubmit: (v: CohortFormValues) => void;
+  onCancel: () => void;
+}) {
+  const [v, setV] = React.useState<CohortFormValues>(initial);
+  const [touched, setTouched] = React.useState(false);
+  const errors = validateCohortForm(v);
+  const set = <K extends keyof CohortFormValues>(k: K, val: CohortFormValues[K]) => setV((p) => ({ ...p, [k]: val }));
+  const setSession = (i: number, k: "startsAt" | "endsAt", val: string) =>
+    setV((p) => ({ ...p, sessions: p.sessions.map((s, j) => (j === i ? { ...s, [k]: val } : s)) }));
+
+  // Status options: new cohorts start as draft/open; lifecycle transitions are separate actions.
+  const statusOptions: CohortStatus[] = isNew ? ["draft", "open"] : [initial.status];
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => { e.preventDefault(); setTouched(true); if (errors.length === 0) onSubmit(v); }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label className={label}>課程</label>
+          <select className={field} value={v.courseId} onChange={(e) => set("courseId", e.target.value)} disabled={!isNew && initial.status !== "draft"}>
+            <option value="">選擇線上課程</option>
+            {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={label}>梯次名稱</label>
+          <input className={field} value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="例：台北 5 月週末班" />
+        </div>
+        <div>
+          <label className={label}>上課地點</label>
+          <input className={field} value={v.location} onChange={(e) => set("location", e.target.value)} placeholder="台北市中山區..." />
+        </div>
+        <div>
+          <label className={label}>實體課費用（TWD）</label>
+          <input className={field} inputMode="numeric" value={v.priceTwd} onChange={(e) => set("priceTwd", e.target.value.replace(/[^\d]/g, ""))} />
+        </div>
+        <div>
+          <label className={label}>名額</label>
+          <input className={field} inputMode="numeric" value={v.capacity} onChange={(e) => set("capacity", e.target.value.replace(/[^\d]/g, ""))} />
+        </div>
+        <div>
+          <label className={label}>報名截止（台北時間）</label>
+          <input type="datetime-local" className={field} value={v.signupDeadline} onChange={(e) => set("signupDeadline", e.target.value)} />
+        </div>
+        <div>
+          <label className={label}>狀態</label>
+          <select className={field} value={v.status} onChange={(e) => set("status", e.target.value as CohortStatus)} disabled={statusOptions.length === 1}>
+            {statusOptions.map((s) => <option key={s} value={s}>{COHORT_STATUS_LABEL[s]}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <span className={label + " mb-0"}>上課場次（台北時間，多日課程請逐日新增；草稿可先留空）</span>
+          <button type="button" onClick={() => set("sessions", [...v.sessions, { startsAt: "", endsAt: "" }])}
+            className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">
+            <Plus className="w-3.5 h-3.5" /> 新增場次
+          </button>
+        </div>
+        <div className="space-y-2">
+          {v.sessions.map((s, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/30 p-2">
+              <span className="w-12 text-xs font-bold text-muted-foreground">第 {i + 1} 天</span>
+              <input type="datetime-local" aria-label={`第 ${i + 1} 場開始`} className={field + " flex-1 min-w-[180px]"} value={s.startsAt} onChange={(e) => setSession(i, "startsAt", e.target.value)} />
+              <span className="text-xs text-muted-foreground">至</span>
+              <input type="datetime-local" aria-label={`第 ${i + 1} 場結束`} className={field + " flex-1 min-w-[180px]"} value={s.endsAt} onChange={(e) => setSession(i, "endsAt", e.target.value)} />
+              <button type="button" aria-label="移除場次" disabled={v.sessions.length === 1}
+                onClick={() => set("sessions", v.sessions.filter((_, j) => j !== i))}
+                className="p-2 rounded-lg text-muted-foreground hover:text-red-600 disabled:opacity-30">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <label className={label}>備註（學員可見）</label>
+        <textarea className={field + " min-h-[70px]"} value={v.notes} onChange={(e) => set("notes", e.target.value)} placeholder="攜帶筆電、停車資訊..." />
+      </div>
+
+      {hasBookings && (
+        <p className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">此梯次已有報名紀錄：課程、日期、地點、價格與截止時間不可變更（可調整名額與備註）。如需變更請建立新梯次。</p>
+      )}
+      {touched && errors.length > 0 && (
+        <ul className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 space-y-1">
+          {errors.map((e) => <li key={e} className="flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />{e}</li>)}
+        </ul>
+      )}
+      {serverError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{serverError}</div>
+      )}
+
+      <div className="flex justify-end gap-2 pt-1">
+        <button type="button" onClick={onCancel} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted">取消</button>
+        <button type="submit" disabled={saving} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-60">
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} 儲存
+        </button>
+      </div>
+    </form>
+  );
+}

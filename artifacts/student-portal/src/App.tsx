@@ -5,6 +5,8 @@ import Dashboard from "./pages/dashboard";
 import MyCourses from "./pages/my-courses";
 import CourseDetail from "./pages/course-detail";
 import AdminCourses from "./pages/admin/admin-courses";
+import AdminCohorts from "./pages/admin/admin-cohorts";
+import MyCohorts from "./pages/my-cohorts";
 import Settings from "./pages/settings";
 import LessonDetail from "./pages/lesson-detail";
 import AssignmentPage from "./pages/assignment";
@@ -214,6 +216,12 @@ function Router() {
       </Route>
       <Route path="/admin/courses">
         <ProtectedRoute component={AdminCourses} />
+      </Route>
+      <Route path="/admin/cohorts">
+        <ProtectedRoute component={AdminCohorts} />
+      </Route>
+      <Route path="/my-cohorts">
+        <ProtectedRoute component={MyCohorts} />
       </Route>
       <Route path="/admin/orders">
         <ProtectedRoute component={AdminOrders} />

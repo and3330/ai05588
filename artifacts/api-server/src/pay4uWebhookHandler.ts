@@ -86,6 +86,24 @@ export async function handlePay4uWebhook(req: Request, res: Response) {
   console.log(`PAY4U webhook: ${STORE_APPLY_NO}, status: ${STATUS} (${statusLabel}), amount: ${ORDER_AMOUNT}`);
 
   try {
+    const { finalizeCohortPayment, getCohortIntentByReference } = await import("./lib/cohortCommerce");
+    const cohort = STORE_APPLY_NO ? await getCohortIntentByReference("pay4u", STORE_APPLY_NO) : null;
+    if (cohort || STORE_APPLY_NO?.startsWith("COH")) {
+      if (!process.env.PAY4U_ACCESS_TOKEN) {
+        res.status(400).json({ error: "Cohort webhooks require signature verification" });
+        return;
+      }
+      if (!cohort) throw new Error("Unknown cohort payment reference");
+      const status = String(STATUS);
+      await finalizeCohortPayment({
+        gateway: "pay4u", reference: STORE_APPLY_NO, amountTwd: Number(ORDER_AMOUNT),
+        currency: "TWD", providerPaymentId: STORE_APPLY_NO,
+        // Approval is financing approval, NOT a completed transaction.
+        state: ["6", "8"].includes(status) ? "paid" : ["3", "5", "7", "9", "10"].includes(status) ? "failed" : "pending",
+      });
+      res.status(200).send("OK");
+      return;
+    }
     if (STATUS === "4") {
       await handlePay4uApproved(STORE_APPLY_NO, ORDER_AMOUNT, CUS_NAME);
     } else if (STATUS === "3" || STATUS === "7" || STATUS === "10") {

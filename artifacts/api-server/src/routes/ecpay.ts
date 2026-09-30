@@ -54,7 +54,7 @@ interface EcpayConfig {
   configured: boolean;
 }
 
-function getEcpayPaymentConfig(): EcpayConfig {
+export function getEcpayPaymentConfig(): EcpayConfig {
   const merchantId = process.env.ECPAY_MERCHANT_ID;
   const hashKey = process.env.ECPAY_HASH_KEY;
   const hashIv = process.env.ECPAY_HASH_IV;
@@ -88,7 +88,7 @@ function ecpayUrlEncode(raw: string): string {
     .toLowerCase();
 }
 
-function buildCheckMacValue(
+export function buildCheckMacValue(
   params: Record<string, string>,
   hashKey: string,
   hashIv: string,
@@ -126,7 +126,7 @@ function generateMerchantTradeNo(): string {
   return `EI${ts}${rand}`.slice(0, 20);
 }
 
-function formatTaiwanDateTime(d: Date): string {
+export function formatTaiwanDateTime(d: Date): string {
   const fmt = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Taipei",
     year: "numeric",
@@ -467,6 +467,21 @@ async function handleEcpayCallback(req: Request, res: Response, source: "notify"
       }
       return;
     }
+
+    const { finalizeCohortPayment, getCohortIntentByReference } = await import("../lib/cohortCommerce");
+    const cohortIntent = await getCohortIntentByReference("ecpay", merchantTradeNo);
+    if (cohortIntent) {
+      if (!cfg.configured || body.MerchantID !== cfg.merchantId || body.SimulatePaid === "1") throw new Error("Cohort payment requires a live authenticated payment");
+      await finalizeCohortPayment({
+        gateway: "ecpay", reference: merchantTradeNo, amountTwd: Number(body.TradeAmt),
+        currency: "TWD", providerPaymentId: body.TradeNo,
+        state: rtnCode === "1" ? "paid" : rtnCode === "10100073" || rtnCode === "2" ? "pending" : "failed",
+      });
+      if (source === "notify") res.send("1|OK");
+      else res.redirect(`/physical-class/status?registrationId=${encodeURIComponent(cohortIntent.id)}`);
+      return;
+    }
+    if (merchantTradeNo?.startsWith("COH") || body.CustomField1 === "physical_cohort") throw new Error("Unknown cohort payment reference");
 
     if (rtnCode === "1") {
       try {

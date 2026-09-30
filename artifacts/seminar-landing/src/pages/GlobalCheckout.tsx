@@ -268,6 +268,15 @@ export default function GlobalCheckout() {
               <ShieldCheck className="w-3.5 h-3.5" /> {t("securedBy")}
             </p>
           </form>
+          <aside className="mt-5 rounded-xl border border-border bg-muted/30 p-4 text-sm space-y-2">
+            <h2 className="font-bold">{lang === "zh" ? "實體課（選購，另外報名）" : "Optional in-person classes — separate booking"}</h2>
+            <p className="text-muted-foreground">{lang === "zh"
+              ? "請先完成線上課程購買，再以學員帳號登入實體課報名頁，選擇已開放的梯次。實體課以新台幣（TWD）另外收費，不包含在本頁美元訂單中；購買線上課程不會自動保留實體課名額。"
+              : "Complete your online course purchase first, then sign in to choose an open in-person class. In-person fees are charged separately in TWD, not included in this USD order. Buying the online course does not reserve a seat."}</p>
+            <a href="/physical-class?courseSlug=vibecoding" className="inline-block font-semibold text-primary underline">
+              {lang === "zh" ? "已完成線上購課？前往實體課報名" : "Already enrolled online? Book an in-person class"}
+            </a>
+          </aside>
         </motion.div>
 
         <div className="md:col-span-2">
