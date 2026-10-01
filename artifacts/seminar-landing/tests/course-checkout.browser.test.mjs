@@ -76,7 +76,9 @@ async function attachFixtures(page, captured) {
         ? captured.cohortsBySlug[slug] || []
         : captured.cohortFixture ? [{
         id: 501, courseSlug: captured.productSlug || "fixture-course", courseTitle: "Fixture course", name: "Taipei fixture",
-        location: "Taipei", priceTwd: captured.cohortPrice ?? 6000, remainingSeats: captured.remainingSeats ?? 3, status: captured.cohortStatus || "open",
+        location: "Taipei", priceTwd: captured.newStudentPrice ?? captured.cohortPrice ?? 10000,
+        newStudentPriceTwd: captured.newStudentPrice ?? captured.cohortPrice ?? 10000, alumniPriceTwd: captured.alumniPrice ?? 8000,
+        remainingSeats: captured.remainingSeats ?? 3, status: captured.cohortStatus || "open",
         signupDeadline: captured.deadline || "2099-01-01T00:00:00.000Z",
         sessions: [{ startsAt: "2099-02-01T01:00:00.000Z", endsAt: "2099-02-01T04:00:00.000Z" }],
       }] : [] }) });
@@ -88,10 +90,20 @@ async function attachFixtures(page, captured) {
     }
     if (url.pathname === "/api/cohorts/checkout") {
       captured.cohort = postBody(request);
+      const body = captured.cohort;
+      const selectedPlan = (captured.plans || plans).find(p => p.code === body.planCode);
+      const included = captured.includedPlan && body.planCode === "pro" || selectedPlan?.includesPhysicalClass;
+      const coursePrice = included && captured.includedPlan ? captured.planPrice ?? 6000 : selectedPlan?.price ?? 0;
+      const calculated = body.mode === "existing" ? captured.alumniPrice ?? 8000
+        : coursePrice - (body.partnerCode ? 100 : 0)
+          + (body.addonIds?.includes(81) ? 1200 : 0)
+          + (included ? 0 : captured.newStudentPrice ?? captured.cohortPrice ?? 10000);
       const formGateway = ["ecpay", "newebpay"].includes(captured.cohort.gateway);
-      await request.respond({ contentType: "application/json", body: JSON.stringify(formGateway
+      await request.respond({ contentType: "application/json", body: JSON.stringify({ ...(formGateway
         ? { registrationId: 900, type: "form", action: `${url.origin}/fixture-gateway`, fields: { TradeInfo: "fixture-only", MerchantID: "test" } }
-        : { registrationId: 900, statusToken: "fixture-status-token", type: "redirect", url: `${url.origin}/fixture-gateway` }) });
+        : { registrationId: 900, statusToken: "fixture-status-token", type: "redirect", url: `${url.origin}/fixture-gateway` }),
+        ...(captured.omitAmount ? {} : { amountTwd: captured.serverAmount ?? calculated }),
+      }) });
       return;
     }
     if (url.pathname === "/fixture-gateway") {
@@ -101,7 +113,7 @@ async function attachFixtures(page, captured) {
     }
     if (url.pathname === `/api/products/${captured.productSlug || "fixture-course"}`) {
       const fixturePlans = captured.plans || (captured.includedPlan ? [
-        plans[0], { ...plans[1], includesPhysicalClass: true, price: captured.planPrice ?? 6000 },
+        plans[0], { ...plans[1], includesPhysicalClass: true, allowPhysicalAddon: false, price: captured.planPrice ?? 6000 },
       ] : plans).map(plan => ({
         ...plan,
         ...(captured.legacyGrants ? {} : { grantsCourseCodes: [captured.productSlug || "fixture-course"] }),
@@ -254,9 +266,9 @@ try {
   await bundledPage.click('[data-testid="course-plan-12"]');
   assert.match(await summaryTotal(), /1,300/);
   await bundledPage.select('select[aria-label="實體課梯次"]', "501");
-  assert.match(await summaryTotal(), /7,300/);
+   assert.match(await summaryTotal(), /11,300/);
   await bundledPage.click('[data-testid="course-plan-11"]');
-  assert.match(await summaryTotal(), /7,200/);
+   assert.match(await summaryTotal(), /11,200/);
   await bundledPage.select('select[aria-label="實體課梯次"]', "");
   assert.match(await summaryTotal(), /1,200/);
   await bundledPage.click('[data-testid="course-plan-12"]');
@@ -264,11 +276,11 @@ try {
   await completeRequiredForm(bundledPage);
   await bundledPage.waitForSelector('[data-testid="addon-service-81"]');
   await bundledPage.click('[data-testid="addon-service-81"]');
-  assert.match(await bundledPage.$eval('[data-testid="addon-payable-total"]', el => el.textContent), /8,500/);
-  assert.match(await summaryTotal(), /8,500/);
+   assert.match(await bundledPage.$eval('[data-testid="addon-payable-total"]', el => el.textContent), /12,500/);
+   assert.match(await summaryTotal(), /12,500/);
   await bundledPage.click('[data-testid="addon-continue"]');
   await bundledPage.waitForSelector('[data-testid="addon-stripe-pay"]');
-  assert.match(await bundledPage.$eval('[data-testid="payment-payable-total"]', el => el.textContent), /8,500/);
+   assert.match(await bundledPage.$eval('[data-testid="payment-payable-total"]', el => el.textContent), /12,500/);
   await bundledPage.click('[data-testid="addon-stripe-pay"]');
   await bundledPage.waitForFunction(() => location.pathname === "/fixture-gateway");
   assert.equal(await bundledPage.evaluate(() => sessionStorage.getItem("cohort-status:900")), "fixture-status-token");
@@ -411,13 +423,89 @@ try {
   assert.equal(await switchingPage.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
   assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /1,200/);
   await switchingPage.select('select[aria-label="實體課梯次"]', "501");
-  assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /7,200/);
+   assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /11,200/);
   await switchingPage.click('[data-testid="course-plan-12"]');
   await switchingPage.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]').value === "");
   assert.equal(await switchingPage.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
   assert.equal(await switchingPage.$eval('button[type="submit"]', el => el.disabled), true);
   assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /6,000/);
   await switchingPage.close();
+
+  // The new plan flag only gates optional seats; old plans default to allowed.
+  // Switching to a disabled plan clears the seat and cannot submit it.
+  {
+    const fixture = { cohortFixture: true, plans: [{ ...plans[0], allowPhysicalAddon: false }, plans[1]] };
+    const page = await openCheckout(browser, origin, fixture, "", false);
+    await page.waitForSelector('[data-testid="physical-addon-disabled"]');
+    assert.equal(await page.$('select[aria-label="實體課梯次"]'), null);
+    await page.click('[data-testid="course-plan-12"]');
+    await page.waitForSelector('select[aria-label="實體課梯次"]');
+    await page.select('select[aria-label="實體課梯次"]', "501");
+    assert.match(await page.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /11,300/);
+    await page.click('[data-testid="course-plan-11"]');
+    await page.waitForSelector('[data-testid="physical-addon-disabled"]');
+    assert.match(await page.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /1,200/);
+    await page.click('[data-testid="course-plan-12"]');
+    await page.waitForSelector('select[aria-label="實體課梯次"]');
+    assert.equal(await page.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
+    await page.click('[data-testid="course-plan-11"]');
+    await completeRequiredForm(page);
+    await page.waitForSelector('[data-testid="addon-skip"]');
+    await page.click('[data-testid="addon-skip"]');
+    await page.waitForSelector('[data-testid="plain-stripe-pay"]');
+    await page.click('[data-testid="plain-stripe-pay"]');
+    await page.waitForFunction(() => location.pathname === "/plain-payment");
+    assert.equal(fixture.cohort, undefined);
+    assert.equal(fixture.plain.plan, "starter");
+    await page.close();
+  }
+
+  // Configured new/alumni prices are independently rendered. All five gateways
+  // stop at the server alumni re-quote, including both form-post gateways.
+  for (const [label, gateway] of gateways.filter(([, gw, months]) => gw !== "ecpay" || months === 3)) {
+    const fixture = { cohortFixture: true, newStudentPrice: 12000, alumniPrice: 9000, serverAmount: 10200 };
+    const page = await openCheckout(browser, origin, fixture);
+    await page.select('select[aria-label="實體課梯次"]', "501");
+    assert.match(await page.$eval('[data-testid="cohort-selector"]', el => el.textContent), /新學員 TWD 12,000／已購課學員 TWD 9,000/);
+    assert.match(await page.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /13,200/);
+    await completeRequiredForm(page);
+    await page.waitForSelector('[data-testid="addon-skip"]');
+    await page.click('[data-testid="addon-skip"]');
+    await page.waitForSelector('[data-testid="plain-stripe-pay"]');
+    await clickGateway(page, label);
+    await page.waitForSelector('[data-testid="cohort-requote"]');
+    assert.equal(fixture.dispatch, undefined);
+    assert.equal(fixture.cohort.gateway, gateway);
+    assert.equal("isAlumni" in fixture.cohort, false);
+    assert.equal("price" in fixture.cohort, false);
+    assert.match(await page.$eval('[data-testid="cohort-requote"]', el => el.textContent), /TWD 10,200/);
+    await page.waitForFunction(() => !document.querySelector('[data-testid="plain-stripe-pay"]'));
+    await page.click('[data-testid="cohort-requote"] button');
+    await page.waitForFunction(() => location.pathname === "/fixture-gateway");
+    assert.equal(fixture.dispatch.method, ["ecpay", "newebpay"].includes(gateway) ? "POST" : "GET");
+    await page.close();
+  }
+
+  // A changed buyer invalidates the quote; missing server amounts fail closed.
+  for (const omitAmount of [false, true]) {
+    const fixture = { cohortFixture: true, serverAmount: 9200, omitAmount };
+    const page = await openCheckout(browser, origin, fixture);
+    await page.select('select[aria-label="實體課梯次"]', "501");
+    await completeRequiredForm(page);
+    await page.waitForSelector('[data-testid="addon-skip"]');
+    await page.click('[data-testid="addon-skip"]');
+    await page.waitForSelector('[data-testid="plain-stripe-pay"]');
+    await page.click('[data-testid="plain-stripe-pay"]');
+    if (omitAmount) {
+      await page.waitForFunction(() => document.body.textContent.includes("伺服器未提供有效應付金額"));
+    } else {
+      await page.waitForSelector('[data-testid="cohort-requote"]');
+      await page.type('input[placeholder="例：you@email.com"]', ".changed");
+      await page.waitForFunction(() => !document.querySelector('[data-testid="cohort-requote"]'));
+    }
+    assert.equal(fixture.dispatch, undefined);
+    await page.close();
+  }
 
   // Revalidate again between service selection and payment selection.
   const modalFixture = { includedPlan: true, cohortFixture: true };
@@ -524,8 +612,71 @@ try {
   const legacyPage = await openCheckout(browser, origin, legacyFixture);
   assert.deepEqual(legacyFixture.cohortRequests, ["fixture-course"]);
   await legacyPage.select('select[aria-label="實體課梯次"]', "501");
-  assert.match(await legacyPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /7,200/);
+   assert.match(await legacyPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /11,200/);
   await legacyPage.close();
+
+  // The legacy /checkout entrance also reads the seminar plan flag, preserves
+  // included seats, and confirms an alumni re-quote before gateway navigation.
+  for (const inclusive of [false, true]) {
+    const fixture = { cohortFixture: true, productSlug: "vibecoding",
+      plans: [{ ...plans[0], code: "seminar", price: inclusive ? 6000 : 9800, includesPhysicalClass: inclusive, allowPhysicalAddon: inclusive ? false : true }],
+    };
+    const page = await browser.newPage();
+    await attachFixtures(page, fixture);
+    await page.goto(`${origin}/checkout`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('select[aria-label="實體課梯次"]');
+    await page.select('select[aria-label="實體課梯次"]', "501");
+    const selector = await page.$eval('[data-testid="cohort-selector"]', el => el.textContent);
+    if (inclusive) {
+      assert.match(selector, /已含於方案/);
+      assert.match(selector, /應付總額：TWD 6,000/);
+    } else {
+      assert.match(selector, /新學員 TWD 10,000／已購課學員 TWD 8,000/);
+      const match = selector.match(/應付總額：TWD ([\d,]+)/);
+      fixture.serverAmount = Number(match[1].replaceAll(",", "")) - 2000;
+    }
+    await page.type('input[placeholder="例：王小明"]', "Legacy Buyer");
+    await page.type('input[placeholder="例：you@email.com"]', "legacy@example.test");
+    await page.select('select[required]:not([aria-label])', "+886");
+    await page.type('input[placeholder="例：912345678"]', "912345678");
+    await page.type('input[placeholder="至少 6 個字元"]', "legacy-password");
+    await page.evaluate(() => [...document.querySelectorAll("form label")].find(el => el.textContent.includes("我已閱讀並同意")).querySelector("input").click());
+    await page.click('button[type="submit"]');
+    await page.waitForFunction(() => [...document.querySelectorAll("button p")].some(el => el.textContent === "信用卡一次付清"));
+    assert.match(await page.$eval('[data-testid="legacy-payment-payable-total"]', el => el.textContent), inclusive ? /已含於方案.*6,000/ : /應付總額（TWD）/);
+    await clickGateway(page, inclusive ? "綠界信用卡分 3 期" : "信用卡一次付清");
+    if (!inclusive) {
+      await page.waitForSelector('[data-testid="cohort-requote"]');
+      assert.equal(fixture.dispatch, undefined);
+      await page.waitForFunction(() => ![...document.querySelectorAll("button p")].some(el => el.textContent === "信用卡一次付清"));
+      await page.click('[data-testid="cohort-requote"] button');
+    }
+    await page.waitForFunction(() => location.pathname === "/fixture-gateway");
+    assert.equal(fixture.cohort.planCode, "seminar");
+    assert.equal(fixture.cohort.mode, "bundle");
+    assert.equal(fixture.dispatch.method, inclusive ? "POST" : "GET");
+    await page.close();
+  }
+  {
+    const fixture = { cohortFixture: true, productSlug: "vibecoding", plans: [{ ...plans[0], code: "seminar", allowPhysicalAddon: false }] };
+    const page = await browser.newPage(); await attachFixtures(page, fixture);
+    await page.goto(`${origin}/checkout`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('[data-testid="physical-addon-disabled"]');
+    assert.equal(await page.$('select[aria-label="實體課梯次"]'), null);
+    assert.equal(fixture.cohort, undefined); await page.close();
+  }
+  {
+    // A successful newer catalogue without a seminar row does not remove the
+    // backend-supported legacy seminar add-on path.
+    const fixture = { cohortFixture: true, productSlug: "vibecoding" };
+    const page = await browser.newPage(); await attachFixtures(page, fixture);
+    await page.goto(`${origin}/checkout`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('select[aria-label="實體課梯次"]');
+    await page.select('select[aria-label="實體課梯次"]', "501");
+    assert.match(await page.$eval('[data-testid="cohort-selector"]', el => el.textContent), /新學員 TWD 10,000／已購課學員 TWD 8,000/);
+    assert.equal(await page.$('[data-testid="physical-addon-disabled"]'), null);
+    await page.close();
+  }
 
   // Existing learners send no plan and dispatch all five gateways, including
   // both installment variants, through the same redirect/form boundary.
@@ -554,6 +705,7 @@ try {
   // The existing TWD 5,000 installment minimum is also enforced for physical-only orders.
   captured.cohortFixture = true;
   captured.cohortPrice = 800;
+   captured.alumniPrice = 800;
   captured.cohort = undefined;
   const belowMinimumPage = await browser.newPage();
   await attachFixtures(belowMinimumPage, captured);
@@ -569,6 +721,7 @@ try {
   await belowMinimumPage.close();
   captured.cohortFixture = false;
   delete captured.cohortPrice;
+   delete captured.alumniPrice;
 
   // USD checkout stays separate; the optional physical route never changes its currency.
   const globalPage = await browser.newPage();

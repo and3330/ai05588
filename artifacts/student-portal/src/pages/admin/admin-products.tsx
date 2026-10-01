@@ -32,6 +32,7 @@ type Plan = {
   sortOrder: number;
   isActive: boolean;
   includesPhysicalClass: boolean;
+  allowPhysicalAddon: boolean;
   paidCount: number;
   courseAccessLevels?: CourseAccessLevelMapping[];
   allowedServiceIds?: number[];
@@ -147,7 +148,7 @@ export default function AdminProducts() {
   });
 
   const [planDialog, setPlanDialog] = useState<{ open: boolean; mode: "create" | "edit"; productId: number; data: Partial<Plan> & { id?: number; featuresText?: string; grantsText?: string; accessLevelsTouched?: boolean; physicalClassError?: string } }>({
-    open: false, mode: "create", productId: 0, data: { includesPhysicalClass: false },
+    open: false, mode: "create", productId: 0, data: { includesPhysicalClass: false, allowPhysicalAddon: true },
   });
   const planProductCurrency = products.find((product) => product.id === planDialog.productId)?.currency?.trim().toUpperCase();
   const canIncludePhysicalClass = planProductCurrency === "TWD";
@@ -164,7 +165,7 @@ export default function AdminProducts() {
       const data: Product[] = await r.json();
       setProducts(data.map((product) => ({
         ...product,
-        plans: product.plans.map((plan) => ({ ...plan, includesPhysicalClass: plan.includesPhysicalClass ?? false })),
+        plans: product.plans.map((plan) => ({ ...plan, includesPhysicalClass: plan.includesPhysicalClass ?? false, allowPhysicalAddon: plan.allowPhysicalAddon ?? true })),
       })));
     } catch (e) {
       toast({ title: "錯誤", description: String(e), variant: "destructive" });
@@ -352,7 +353,7 @@ export default function AdminProducts() {
   }
 
   function openCreatePlan(productId: number) {
-    setPlanDialog({ open: true, mode: "create", productId, data: { code: "", title: "", price: 0, sortOrder: 100, isActive: true, includesPhysicalClass: false, featuresText: "", grantsText: "", allowedServiceIds: [] } });
+    setPlanDialog({ open: true, mode: "create", productId, data: { code: "", title: "", price: 0, sortOrder: 100, isActive: true, includesPhysicalClass: false, allowPhysicalAddon: true, featuresText: "", grantsText: "", allowedServiceIds: [] } });
   }
   function openEditPlan(plan: Plan) {
     setPlanDialog({
@@ -360,6 +361,7 @@ export default function AdminProducts() {
       data: {
         ...plan,
         includesPhysicalClass: plan.includesPhysicalClass ?? false,
+        allowPhysicalAddon: plan.allowPhysicalAddon ?? true,
         featuresText: (plan.features || []).join("\n"),
         grantsText: (plan.grantsCourseCodes || []).join(","),
         accessLevelsTouched: false,
@@ -409,6 +411,7 @@ export default function AdminProducts() {
       welcomeEmailTemplateCode: d.welcomeEmailTemplateCode || null,
       sortOrder: Number(d.sortOrder) || 0, isActive: !!d.isActive,
       includesPhysicalClass: !!d.includesPhysicalClass,
+      allowPhysicalAddon: d.allowPhysicalAddon ?? true,
     };
     // Leave existing legacy plans untouched unless an admin explicitly chooses
     // or clears an access level. This avoids any automatic old-plan remapping.
@@ -442,6 +445,7 @@ export default function AdminProducts() {
       grantsCourseCodes: plan.grantsCourseCodes, welcomeEmailTemplateCode: plan.welcomeEmailTemplateCode,
       sortOrder: plan.sortOrder, isActive: !plan.isActive,
       includesPhysicalClass: !!plan.includesPhysicalClass,
+      allowPhysicalAddon: plan.allowPhysicalAddon ?? true,
     };
     if (plan.courseAccessLevels) body.courseAccessLevels = plan.courseAccessLevels;
     try {
@@ -784,11 +788,12 @@ export default function AdminProducts() {
                       <th className="text-left p-2">授課</th>
                       <th className="text-left p-2">課程權限</th>
                       <th className="text-left p-2">可加購項目</th>
+                      <th className="text-left p-2">實體課</th>
                       <th className="text-right p-2">操作</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {p.plans.length === 0 && <tr><td colSpan={11} className="p-4 text-center text-muted-foreground">尚無方案</td></tr>}
+                    {p.plans.length === 0 && <tr><td colSpan={12} className="p-4 text-center text-muted-foreground">尚無方案</td></tr>}
                     {p.plans.map((pl) => (
                       <tr key={pl.id} className="border-t">
                         <td className="p-2">{pl.sortOrder}</td>
@@ -808,6 +813,9 @@ export default function AdminProducts() {
                           {pl.allowedServiceIds?.length
                             ? services.filter((service) => pl.allowedServiceIds?.includes(service.id)).map((service) => service.name).join("、") || `已設定 ${pl.allowedServiceIds.length} 項`
                             : "無"}
+                        </td>
+                        <td className="p-2 text-xs" data-testid={`text-plan-physical-mode-${pl.id}`}>
+                          {pl.includesPhysicalClass ? "已包含（不另收費）" : !pl.allowPhysicalAddon ? "不開放加購" : p.currency.trim().toUpperCase() !== "TWD" ? "加購僅支援 TWD" : "可加購"}
                         </td>
                         <td className="p-2 text-right space-x-2">
                           <Button variant={pl.isActive ? "outline" : "default"} size="sm" onClick={() => togglePlanActive(pl)} data-testid={`button-toggle-plan-active-${pl.id}`}>
@@ -895,6 +903,30 @@ export default function AdminProducts() {
               </div>
               <p id="plan-includes-physical-class-help" className="text-xs leading-relaxed text-muted-foreground">
                 方案價格已含實體課，學員結帳須選擇梯次，不會另加實體課費用
+              </p>
+              <div className="flex items-center gap-2">
+                <input
+                  id="plan-allow-physical-addon"
+                  type="checkbox"
+                  checked={planDialog.data.allowPhysicalAddon ?? true}
+                  disabled={!!planDialog.data.includesPhysicalClass || !canIncludePhysicalClass}
+                  aria-describedby="plan-allow-physical-addon-help"
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setPlanDialog((s) => ({ ...s, data: { ...s.data, allowPhysicalAddon: checked } }));
+                  }}
+                  data-testid="checkbox-plan-allow-physical-addon"
+                />
+                <Label htmlFor="plan-allow-physical-addon">允許加購實體課</Label>
+              </div>
+              <p id="plan-allow-physical-addon-help" className="text-xs leading-relaxed text-muted-foreground" data-testid="text-plan-allow-physical-addon-help">
+                {planDialog.data.includesPhysicalClass
+                  ? "此方案已包含實體課，不另收費；加購設定暫不適用，取消包含後會恢復原設定。即使關閉加購也不會移除已包含的實體課。"
+                  : !canIncludePhysicalClass
+                    ? "實體課加購僅支援 TWD 幣別；目前保留此設定，但不開放加購。"
+                    : planDialog.data.allowPhysicalAddon === false
+                      ? "此方案不開放加購實體課，結帳僅購買線上課。既有實體課報名不受影響。"
+                      : "此方案結帳可選擇加購實體課，費用依梯次的新生價計算；已擁有該課程權限的學員依舊生價計算。"}
               </p>
               {!canIncludePhysicalClass && <p className="text-xs text-amber-700">包含實體課僅支援 TWD 幣別，請先將產品幣別設為 TWD；已勾選的方案可取消勾選。</p>}
               {planDialog.data.physicalClassError && <p role="alert" className="text-xs text-destructive" data-testid="plan-physical-class-error">{planDialog.data.physicalClassError}</p>}

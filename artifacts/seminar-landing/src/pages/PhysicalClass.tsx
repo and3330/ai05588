@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CohortSelector, useCohorts, checkoutCohort, isBookable, type Gateway } from "../lib/cohorts";
+import { CohortSelector, CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation, alumniPrice, isBookable, type Gateway } from "../lib/cohorts";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import PhysicalClassStatus from "./PhysicalClassStatus";
 
@@ -21,6 +21,7 @@ function PhysicalClassBooking() {
   const [method, setMethod] = useState("stripe");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const payment = useCohortPaymentConfirmation(JSON.stringify([courseSlug, state.selectedId, state.selected, user, phone, agreed, method]));
   useEffect(() => {
     document.title = "實體課報名｜既有學員";
     fetch("/api/auth/me", { credentials: "include" }).then(async r => {
@@ -45,9 +46,9 @@ function PhysicalClassBooking() {
       if (!state.selected || !isBookable(state.selected)) throw new Error("請選擇開放報名梯次");
       if (!agreed) throw new Error("請閱讀並同意合約");
       const [gateway, months] = method.split(":");
-      if (gateway === "ecpay" && state.selected.priceTwd < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
-      await checkoutCohort({ cohortId: state.selected.id, mode: "existing", gateway: gateway as Gateway,
-        installment: months ? Number(months) : undefined, name: user.name, email: user.email, phone: phone.trim(), contractVersion: CONTRACT_VERSION });
+      if (gateway === "ecpay" && alumniPrice(state.selected) < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
+      await payment.pay({ cohortId: state.selected.id, mode: "existing", gateway: gateway as Gateway,
+        installment: months ? Number(months) : undefined, name: user.name, email: user.email, phone: phone.trim(), contractVersion: CONTRACT_VERSION }, alumniPrice(state.selected));
     } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }
     finally { setBusy(false); }
   }
@@ -65,6 +66,7 @@ function PhysicalClassBooking() {
     </form> : <form onSubmit={pay} className="space-y-4">
       <p>已登入：{user.name}（{user.email}）</p>
       <CohortSelector state={state} required />
+      <CohortPaymentConfirmation state={payment} onError={setError} validate={() => !user || !state.selected || !isBookable(state.selected) || !agreed ? "請重新確認登入、梯次與合約" : null} />
       <label className="block">聯絡電話（含國碼）<input className={inputStyle} type="tel" required value={phone} onChange={e => setPhone(e.target.value)} /></label>
       <label className="block">付款方式<select className={inputStyle} value={method} onChange={e => setMethod(e.target.value)}>
         <option value="stripe">Stripe 信用卡一次付清</option>

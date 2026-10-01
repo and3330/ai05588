@@ -3,6 +3,8 @@ export type CohortInput = {
   name: string;
   location: string;
   priceTwd: number;
+  newStudentPriceTwd: number;
+  alumniPriceTwd: number;
   capacity: number;
   signupDeadline: Date;
   status: "draft" | "open" | "closed" | "cancelled";
@@ -60,9 +62,14 @@ export function parseCohortInput(raw: unknown, now = new Date()): CohortInput {
   if (status === "open" && (!sessions.length || signupDeadline <= now)) throw new CohortInputError("開放報名須有確定日期，且尚未截止");
   let notes: string | null = null;
   if (data.notes !== null && data.notes !== undefined && data.notes !== "") notes = text(data.notes, "備註", 5000);
+  const newStudentPriceTwd = positiveInteger(
+    data.newStudentPriceTwd !== undefined ? data.newStudentPriceTwd : data.priceTwd !== undefined ? data.priceTwd : 10000,
+    "新生費用",
+  );
+  const alumniPriceTwd = positiveInteger(data.alumniPriceTwd === undefined ? 8000 : data.alumniPriceTwd, "舊生費用");
   return {
     courseId: positiveInteger(data.courseId, "課程 ID"), name: text(data.name, "班次名稱", 200),
-    location: text(data.location, "上課地點", 1000), priceTwd: positiveInteger(data.priceTwd, "費用"),
+    location: text(data.location, "上課地點", 1000), priceTwd: newStudentPriceTwd, newStudentPriceTwd, alumniPriceTwd,
     capacity: positiveInteger(data.capacity, "名額"), signupDeadline, status, sessions, notes,
   };
 }
@@ -77,7 +84,8 @@ export function assertSafeCohortEdit(
   if (next.capacity < occupiedSeats) throw new CohortInputError("名額不可少於已確認與保留名額", 409);
   if (hasBookings && (
     current.courseId !== next.courseId || current.name !== next.name || current.location !== next.location ||
-    current.priceTwd !== next.priceTwd || current.signupDeadline.getTime() !== next.signupDeadline.getTime() ||
+    current.priceTwd !== next.priceTwd || current.newStudentPriceTwd !== next.newStudentPriceTwd ||
+    current.alumniPriceTwd !== next.alumniPriceTwd || current.signupDeadline.getTime() !== next.signupDeadline.getTime() ||
     JSON.stringify(current.sessions) !== JSON.stringify(next.sessions) || next.status === "draft"
   )) throw new CohortInputError("已有報名紀錄，不可變更課程、日期、地點或價格；請建立新班次", 409);
 }

@@ -39,7 +39,7 @@ function harness() {
     const routes: Record<string, any> = {};
     const router: Record<string, any> = {};
     for (const method of ["get", "post", "put", "patch", "delete", "use"]) {
-      router[method] = (path: string, handler: any) => { routes[`${method} ${path}`] = handler; };
+      router[method] = (path: string, ...handlers: any[]) => { routes[`${method} ${path}`] = handlers.at(-1); };
     }
     const exports: Record<string, any> = {};
     const source = fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
@@ -100,6 +100,46 @@ function response() {
     redirect(body: any) { this.body = body; return this; },
   };
 }
+
+test("fresh and resumed cohort checkout return immutable server amount after provider fields without live calls", async () => {
+  for (const resumed of [false, true]) {
+    const h = harness();
+    const row = { id: "registration-uuid", reference, gateway: "stripe", amountTwd: 13000,
+      expiresAt: new Date("2099-01-01"), name: "Fixture", email: "fixture@example.invalid", phone: "0900000000",
+      snapshot: { courseTitle: "Fixture course", cohortName: "Fixture cohort" },
+      checkoutData: resumed ? { checkout: { type: "redirect", url: "https://example.invalid/resume", amountTwd: 1 } } : {} };
+    let providerCalls = 0;
+    let attached = 0;
+    const { routes } = h.load("routes/cohortCheckout.ts", {
+      "@workspace/db": { db: {
+        transaction: async (fn: (tx: object) => Promise<unknown>) => fn({}),
+        update: () => ({ set: () => ({ where: async () => undefined }) }),
+      } },
+      "@workspace/db/schema": { cohortRegistrationsTable: { id: "id" } },
+      "drizzle-orm": { eq: () => null },
+      "../lib/cohortCommerce": {
+        reserveCohort: async () => row,
+        attachCohortCheckout: async () => { attached++; },
+      },
+      "../lib/cohortGateways": { createCohortGatewayCheckout: async (input: any) => {
+        providerCalls++;
+        assert.equal(input.amountTwd, 13000);
+        return { type: "redirect", url: "https://example.invalid/fresh", amountTwd: 1 };
+      } },
+    });
+    const res = response();
+    await routes["post /cohorts/checkout"]({
+      session: { userId: 42 }, ip: "127.0.0.1",
+      body: { cohortId: 1, mode: "bundle", planCode: "fixture", gateway: "stripe", contractVersion: "v1.2", amountTwd: 1 },
+    }, res);
+    assert.equal(res.code, 200);
+    assert.equal(res.body.amountTwd, 13000);
+    assert.equal(res.body.registrationId, row.id);
+    assert.equal(providerCalls, resumed ? 0 : 1);
+    assert.equal(attached, resumed ? 0 : 1);
+    if (resumed) assert.equal(res.body.resumed, true);
+  }
+});
 
 test("Stripe authenticated callbacks forward exact snapshot values; replay and transient failure remain core-owned", async () => {
   const h = harness();

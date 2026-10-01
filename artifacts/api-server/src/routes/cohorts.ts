@@ -67,7 +67,7 @@ async function listCohorts(adminView: boolean, courseSlug?: string) {
     const counts = await seatCounts(tx, rows.map((r) => r.cohort.id));
     return rows.map(({ cohort, ...course }) => {
       const count = counts.get(cohort.id) ?? { confirmedCount: 0, heldCount: 0 };
-      return { ...cohort, ...course, ...count, timezone: "Asia/Taipei", remainingSeats: Math.max(0, cohort.capacity - count.confirmedCount - count.heldCount) };
+      return { ...cohort, priceTwd: cohort.newStudentPriceTwd, ...course, ...count, timezone: "Asia/Taipei", remainingSeats: Math.max(0, cohort.capacity - count.confirmedCount - count.heldCount) };
     });
   });
 }
@@ -96,11 +96,16 @@ router.patch("/admin/cohorts/:id", admin, requireSameOrigin, run(async (req, res
   const result = await db.transaction(async (tx) => {
     const current = await lockCohort(tx, id);
     if (current.version !== version) throw new CohortInputError("班次已由其他管理員更新，請重新整理", 409);
-    const next = parseCohortInput({ ...current, signupDeadline: current.signupDeadline.toISOString(), ...req.body });
+    const next = parseCohortInput({
+      ...current, priceTwd: current.newStudentPriceTwd, signupDeadline: current.signupDeadline.toISOString(), ...req.body,
+      // A legacy price-only PATCH must override the merged current new price.
+      newStudentPriceTwd: req.body.newStudentPriceTwd !== undefined ? req.body.newStudentPriceTwd
+        : req.body.priceTwd !== undefined ? req.body.priceTwd : current.newStudentPriceTwd,
+    });
     await expireHolds(tx, id);
     const [count] = await tx.select({ total: sql<number>`count(*)::int` }).from(registrations).where(eq(registrations.cohortId, id));
     const seats = (await seatCounts(tx, [id])).get(id) ?? { confirmedCount: 0, heldCount: 0 };
-    assertSafeCohortEdit(current, next, count.total > 0, seats.confirmedCount + seats.heldCount);
+    assertSafeCohortEdit({ ...current, priceTwd: current.newStudentPriceTwd }, next, count.total > 0, seats.confirmedCount + seats.heldCount);
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.id, next.courseId));
     if (!course) throw new CohortInputError("找不到課程", 404);
     if (next.status === "open" && !course.isActive) throw new CohortInputError("課程尚未開放");

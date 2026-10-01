@@ -22,16 +22,16 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const catalog = {
   vibecoding: [
     { id: 1, code: "vibe-online", title: "Vibe online", description: null, price: 12000, features: [], allowedServiceIds: [81], grantsCourseCodes: ["vibecoding"] },
-    { id: 2, code: "vibe-physical", title: "Vibe physical", description: null, price: 18000, features: [], includesPhysicalClass: true, grantsCourseCodes: ["vibecoding"] },
+    { id: 2, code: "vibe-physical", title: "Vibe physical", description: null, price: 18000, features: [], includesPhysicalClass: true, allowPhysicalAddon: false, grantsCourseCodes: ["vibecoding"] },
     { id: 3, code: "vibe-everything", title: "Vibe plus video", description: null, price: 25000, features: [], grantsCourseCodes: ["vibecoding", "ai-video"] },
   ],
   "ai-video": [
     { id: 4, code: "video-online", title: "Video online", description: null, price: 9000, features: [], grantsCourseCodes: ["ai-video"] },
-    { id: 5, code: "video-physical", title: "Video physical", description: null, price: 15000, features: [], includesPhysicalClass: true, grantsCourseCodes: ["ai-video"] },
+    { id: 5, code: "video-physical", title: "Video physical", description: null, price: 15000, features: [], includesPhysicalClass: true, allowPhysicalAddon: false, grantsCourseCodes: ["ai-video"] },
   ],
 };
 let services81Price = 150000;
-const cohort = (id, slug, seats, day = slug === "vibecoding" ? "01" : "08") => ({ id, courseSlug: slug, courseTitle: slug, name: `${slug} class ${id}`, location: "Taipei", priceTwd: 0,
+const cohort = (id, slug, seats, day = slug === "vibecoding" ? "01" : "08") => ({ id, courseSlug: slug, courseTitle: slug, name: `${slug} class ${id}`, location: "Taipei", priceTwd: 10000,
   remainingSeats: seats, status: "open", signupDeadline: "2099-01-01T00:00:00.000Z", sessions: [{ startsAt: `2099-02-${day}T01:00:00.000Z`, endsAt: `2099-02-${day}T04:00:00.000Z` }] });
 
 async function open(browser, cap, opts = {}) {
@@ -48,15 +48,20 @@ async function open(browser, cap, opts = {}) {
     if (url.pathname === "/api/airwallex/status") return json({ available: false });
     if (url.pathname === "/api/cohorts") {
       const slug = url.searchParams.get("courseSlug");
-      return json({ cohorts: cap.noSeats ? [cohort(slug === "vibecoding" ? 701 : 702, slug, 0)] : [cohort(slug === "vibecoding" ? 701 : 702, slug, 4, cap.sameTime ? "01" : undefined)] });
+      return json({ cohorts: [{ ...cohort(slug === "vibecoding" ? 701 : 702, slug, cap.noSeats ? 0 : 4, cap.sameTime ? "01" : undefined),
+        ...(cap.newStudentPrice !== undefined ? { newStudentPriceTwd: cap.newStudentPrice, alumniPriceTwd: cap.alumniPrice ?? 8000 } : {}),
+      }] });
     }
     if (url.pathname === "/api/course-bundles/checkout") {
       cap.body = JSON.parse(req.postData() || "{}");
-      if (cap.serverAmount) return json({ bundleId: "b-1", statusToken: "tok-1", amountTwd: cap.serverAmount, type: "redirect", url: `${url.origin}/fixture-gateway`, checkout: { type: "redirect", url: `${url.origin}/fixture-gateway` } });
+      const itemPlans = cap.body.items.map(i => Object.values(catalog).flat().find(p => p.code === i.planCode));
+      const online = itemPlans.reduce((n, p) => n + p.price, 0);
+      const extras = cap.body.items.reduce((n, i, idx) => n + (i.cohortId && !itemPlans[idx].includesPhysicalClass ? cap.newStudentPrice ?? 10000 : 0) + (i.addonIds?.includes(81) ? services81Price / 100 : 0), 0);
+      const amount = cap.omitAmount ? {} : { amountTwd: cap.serverAmount ?? online + extras - Math.min(cap.offer?.discountTwd ?? 2000, online) };
       const form = ["ecpay", "newebpay"].includes(cap.body.gateway);
-      return json(form
+      return json({ ...amount, ...(form
         ? { bundleId: "b-1", statusToken: "tok-1", type: "form", action: `${url.origin}/fixture-gateway`, fields: { TradeInfo: "fixture" }, checkout: { type: "form", action: `${url.origin}/fixture-gateway`, fields: { TradeInfo: "fixture" } } }
-        : { bundleId: "b-1", statusToken: "tok-1", type: "redirect", url: `${url.origin}/fixture-gateway`, checkout: { type: "redirect", url: `${url.origin}/fixture-gateway` } });
+        : { bundleId: "b-1", statusToken: "tok-1", type: "redirect", url: `${url.origin}/fixture-gateway`, checkout: { type: "redirect", url: `${url.origin}/fixture-gateway` } }) });
     }
     if (url.pathname === "/api/course-bundles/b-1/status") {
       cap.statusToken = url.searchParams.get("token");
@@ -123,6 +128,101 @@ try {
     assert.equal(cap.body.items[1].cohortId, ad === "physical" ? 702 : undefined);
     assert.equal(cap.body.partnerCode, undefined);
     await page.close();
+  }
+
+  // Both noninclusive courses can optionally add seats. Old plan/cohort rows
+  // default to allowed/TWD 10,000, and every gateway retains seats + services.
+  for (const [label, gw, opt] of [["信用卡一次付清", "stripe"], ["綠界信用卡分期", "ecpay", "3 期"], ["藍新金流", "newebpay", "ATM 轉帳"], ["Airwallex", "airwallex"], ["Pay4U 分期", "pay4u", "3 期"]]) {
+    const cap = {}; const page = await open(browser, cap);
+    await pick(page, "vibecoding", "online", "Vibe online"); await pick(page, "ai-video", "online");
+    for (const [slug, id] of [["vibecoding", "701"], ["ai-video", "702"]]) {
+      await page.waitForSelector(`[data-testid="course-card-${slug}"] select`);
+      await page.select(`[data-testid="course-card-${slug}"] select`, id);
+    }
+    await clickText(page, '[data-testid="course-card-vibecoding"]', "Review");
+    assert.equal(await total(page), twd(40500));
+    const summary = await page.$eval('aside [data-testid="dual-summary"]', e => e.textContent);
+    assert.equal((summary.match(/加購實體課/g) || []).length, 2);
+    await fillAndPay(page, label, opt);
+    await page.waitForFunction(() => document.body.textContent?.includes("fixture gateway"));
+    assert.equal(cap.body.gateway, gw);
+    assert.deepEqual(cap.body.items.map(i => i.cohortId), [701, 702]);
+    assert.deepEqual(cap.body.items[0].addonIds, [81]);
+    assert.equal(cap.dispatch, ["ecpay", "newebpay"].includes(gw) ? "POST" : "GET");
+    assert.equal("isAlumni" in cap.body.items[0], false);
+    await page.close();
+  }
+
+  // Optional configured pricing coexists with a package's zero seat surcharge,
+  // even when that included package's allowPhysicalAddon flag is false.
+  {
+    const cap = { newStudentPrice: 12000, alumniPrice: 9000 }; const page = await open(browser, cap);
+    await pick(page, "vibecoding", "online", "Vibe online"); await pick(page, "ai-video", "physical");
+    await page.waitForSelector('[data-testid="course-card-vibecoding"] select');
+    await page.select('[data-testid="course-card-vibecoding"] select', "701");
+    assert.equal(await total(page), twd(37000));
+    assert.match(await page.$eval('[data-testid="physical-addon-vibecoding"]', e => e.textContent), /TWD 12,000／已購課 TWD 9,000/);
+    await fillAndPay(page, "信用卡一次付清");
+    await page.waitForFunction(() => document.body.textContent?.includes("fixture gateway"));
+    await page.close();
+  }
+
+  // A disabled optional plan hides the selector and clears an existing seat,
+  // including reselecting the formerly allowed plan.
+  {
+    catalog.vibecoding.push({ ...catalog.vibecoding[0], id: 11, code: "no-seat", title: "No physical add-on", allowPhysicalAddon: false });
+    const cap = {}; const page = await open(browser, cap);
+    await pick(page, "vibecoding", "online", "Vibe online"); await pick(page, "ai-video", "online");
+    await page.waitForSelector('[data-testid="course-card-vibecoding"] select');
+    await page.select('[data-testid="course-card-vibecoding"] select', "701");
+    assert.equal(await total(page), twd(29000));
+    await clickText(page, '[data-testid="course-card-vibecoding"]', "No physical add-on");
+    await page.waitForSelector('[data-testid="physical-addon-disabled-vibecoding"]');
+    assert.equal(await page.$('[data-testid="course-card-vibecoding"] select'), null);
+    assert.equal(await total(page), twd(19000));
+    await clickText(page, '[data-testid="course-card-vibecoding"]', "Vibe online");
+    await page.waitForSelector('[data-testid="course-card-vibecoding"] select');
+    assert.equal(await page.$eval('[data-testid="course-card-vibecoding"] select', e => e.value), "");
+    await clickText(page, '[data-testid="course-card-vibecoding"]', "No physical add-on");
+    await fillAndPay(page, "信用卡一次付清");
+    await page.waitForFunction(() => document.body.textContent?.includes("fixture gateway"));
+    assert.equal(cap.body.items[0].cohortId, undefined);
+    catalog.vibecoding.pop(); await page.close();
+  }
+
+  // Existing paid identities get a server alumni amount. Lower re-quotes never
+  // silently dispatch; changing a seat invalidates the old confirmation.
+  {
+    const cap = { serverAmount: 35000 }; const page = await open(browser, cap);
+    await pick(page, "vibecoding", "online", "Vibe online"); await pick(page, "ai-video", "online");
+    for (const [slug, id] of [["vibecoding", "701"], ["ai-video", "702"]]) {
+      await page.waitForSelector(`[data-testid="course-card-${slug}"] select`);
+      await page.select(`[data-testid="course-card-${slug}"] select`, id);
+    }
+    assert.equal(await total(page), twd(39000));
+    await fillAndPay(page, "藍新金流", "信用卡");
+    await page.waitForSelector('[data-testid="dual-requote"]');
+    assert.match(await page.$eval('[data-testid="dual-requote"]', e => e.textContent), /35,000/);
+    assert.equal(cap.dispatch, undefined);
+    await page.select('[data-testid="course-card-vibecoding"] select', "");
+    await page.waitForFunction(() => !document.querySelector('[data-testid="dual-requote"]'));
+    assert.equal(cap.dispatch, undefined); await page.close();
+  }
+
+  {
+    const cap = { noSeats: true }; const page = await open(browser, cap);
+    await pick(page, "vibecoding", "online", "Vibe online"); await pick(page, "ai-video", "online");
+    await fillAndPay(page, "信用卡一次付清");
+    await page.waitForFunction(() => document.body.textContent?.includes("fixture gateway"));
+    assert.ok(cap.body.items.every(i => i.cohortId === undefined)); await page.close();
+  }
+
+  {
+    const cap = { omitAmount: true }; const page = await open(browser, cap);
+    await pick(page, "vibecoding", "online", "Vibe online"); await pick(page, "ai-video", "online");
+    await fillAndPay(page, "信用卡一次付清");
+    await page.waitForFunction(() => document.body.textContent?.includes("伺服器未提供有效應付金額"));
+    assert.equal(cap.dispatch, undefined); await page.close();
   }
 
   // Zero discount shows no savings; change resets stale plan/cohort.

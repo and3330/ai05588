@@ -72,7 +72,7 @@ router.post("/cohorts/checkout", requireSameOrigin, async (req, res) => {
     const previousCheckout = registration.checkoutData.checkout;
     if (previousCheckout && typeof previousCheckout === "object") {
       res.json({ registrationId: registration.id, statusToken, expiresAt: registration.expiresAt,
-        resumed: true, amountTwd: registration.amountTwd, ...previousCheckout, checkout: previousCheckout });
+        resumed: true, ...previousCheckout, amountTwd: registration.amountTwd, checkout: previousCheckout });
       return;
     }
     registrationId = registration.id;
@@ -90,7 +90,8 @@ router.post("/cohorts/checkout", requireSameOrigin, async (req, res) => {
       returnUrl,
     });
     await attachCohortCheckout(registration.id, checkout);
-    res.json({ registrationId: registration.id, statusToken, expiresAt: registration.expiresAt, ...checkout, checkout });
+    res.json({ registrationId: registration.id, statusToken, expiresAt: registration.expiresAt,
+      ...checkout, amountTwd: registration.amountTwd, checkout });
   } catch (error) {
     if (registrationId) await failCohortCheckout(registrationId).catch(cleanupError => {
       console.error("Failed to release cohort checkout; hold will expire", cleanupError);

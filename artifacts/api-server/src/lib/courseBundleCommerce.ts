@@ -4,7 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   courseBundlesTable as bundles, commerceSettingsTable, cohortRegistrationsTable as registrations,
   productPlansTable, productsTable, coursesTable, usersTable, servicesTable, productPlanServicesTable,
-  ordersTable, orderLinesTable, purchaseAgreementsTable, servicePurchasesTable, type CourseBundleItem,
+  ordersTable, orderLinesTable, purchaseAgreementsTable, servicePurchasesTable, courseEnrollmentsTable, type CourseBundleItem,
 } from "@workspace/db/schema";
 import { CohortCheckoutError, lockCohort, lockCohortBuyer, sessionsOverlap, expireCohortHolds, occupied, snapshotPlan, reserveDiscount,
   type CohortGateway, type CohortPaymentInput } from "./cohortCommerce";
@@ -86,7 +86,12 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     if (slugs.length !== 1 || !["vibecoding", "ai-video"].includes(slugs[0]) || items.some(i => i.courseSlug === slugs[0])) throw new CohortCheckoutError("請選擇兩個不同的目標課程，每個方案須授權一個課程");
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, slugs[0]));
     if (plan.includesPhysicalClass && !selected.cohortId) throw new CohortCheckoutError("此方案包含實體班，請選擇班次");
+    if (selected.cohortId && !plan.includesPhysicalClass && !plan.allowPhysicalAddon) throw new CohortCheckoutError("此方案不開放加購實體班");
     const cohort = selected.cohortId ? locked.get(selected.cohortId)! : null;
+    const [enrollment] = cohort ? await tx.select({ id: courseEnrollmentsTable.id }).from(courseEnrollmentsTable).where(and(
+      eq(courseEnrollmentsTable.userId, user.id), eq(courseEnrollmentsTable.courseId, course.id),
+    )).limit(1) : [];
+    const isAlumni = !!enrollment;
     if (cohort) {
       if (cohort.courseId !== course.id) throw new CohortCheckoutError("班次與課程方案不符");
       if (cohort.status !== "open" || cohort.signupDeadline.getTime() <= now || !cohort.sessions.length || cohort.sessions.some(s =>
@@ -104,11 +109,12 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     if (addons.length !== ids.length || addons.some(a => a.currency.toUpperCase() !== "TWD" || !Number.isSafeInteger(a.amountMinor) || a.amountMinor < 0 || a.amountMinor % 100)) throw new CohortCheckoutError("加購服務不適用此方案或金額無效");
     const onlineAmountTwd = plan.code === "seminar" && !plan.includesPhysicalClass ? (now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE) : plan.price;
     items.push({ planId: plan.id, planCode: plan.code, planTitle: plan.title, courseSlug: course.slug, courseTitle: course.title,
-      onlineAmountTwd, physicalAmountTwd: cohort && !plan.includesPhysicalClass ? cohort.priceTwd : 0,
+      onlineAmountTwd, physicalAmountTwd: cohort && !plan.includesPhysicalClass ? (isAlumni ? cohort.alumniPriceTwd : cohort.newStudentPriceTwd) : 0,
       addonAmountTwd: addons.reduce((sum,a) => sum + a.amountMinor / 100, 0), addons: addons.map(a => ({ ...a, currency: "TWD" })),
       includesPhysicalClass: plan.includesPhysicalClass, cohortId: cohort?.id ?? null, registrationId: cohort ? crypto.randomUUID() : null,
       grant, cohort: cohort ? { courseId: course.id, courseSlug: course.slug, courseTitle: course.title, cohortName: cohort.name,
-        location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei", priceTwd: cohort.priceTwd,
+        location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei", priceTwd: cohort.newStudentPriceTwd,
+        newStudentPriceTwd: cohort.newStudentPriceTwd, alumniPriceTwd: cohort.alumniPriceTwd, isAlumni,
         includesPhysicalClass: plan.includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version } : null });
   }
   const offer = await readDualCourseOffer(tx);

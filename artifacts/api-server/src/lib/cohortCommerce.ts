@@ -147,6 +147,12 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.id, cohort.courseId));
   const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, input.userId));
   if (!course?.isActive || !user) throw new CohortCheckoutError("課程或帳號無效");
+  // Course-level rights predating this checkout decide alumni eligibility.
+  // Never inspect an originating plan flag or trust a client alumni assertion.
+  const [enrollment] = await tx.select({ id: courseEnrollmentsTable.id }).from(courseEnrollmentsTable).where(and(
+    eq(courseEnrollmentsTable.userId, user.id), eq(courseEnrollmentsTable.courseId, course.id),
+  )).limit(1);
+  const isAlumni = !!enrollment;
   const addonIds = input.addonIds === undefined ? [] : input.addonIds;
   if (!Array.isArray(addonIds) || addonIds.length > 20 || addonIds.some(id => !Number.isSafeInteger(id) || id <= 0) ||
     new Set(addonIds).size !== addonIds.length) throw new CohortCheckoutError("加購服務選項無效");
@@ -159,10 +165,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   let addons: { id: number; name: string; amountMinor: number; currency: string }[] = [];
   let partner: AppliedPartnerCode | null = null;
   if (input.mode === "existing") {
-    const [enrollment] = await tx.select().from(courseEnrollmentsTable).where(and(
-      eq(courseEnrollmentsTable.userId, user.id), eq(courseEnrollmentsTable.courseId, course.id),
-    ));
-    if (!enrollment) throw new CohortCheckoutError("請先購買此班次對應的線上課程", 403);
+    if (!isAlumni) throw new CohortCheckoutError("請先購買此班次對應的線上課程", 403);
     if (input.partnerCode) throw new CohortCheckoutError("實體班費用不適用線上課程優惠碼");
   } else {
     if (!["v1.0", "v1.1", "v1.2"].includes(input.contractVersion ?? "")) throw new CohortCheckoutError("請同意有效的購課合約");
@@ -174,6 +177,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
       await tx.execute(sql`SELECT id FROM products WHERE id = ${plan.productId} FOR UPDATE`);
       const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, plan.productId));
       if (!plan.isActive || !product?.isActive || product.currency.toUpperCase() !== "TWD") throw new CohortCheckoutError("方案未開放或幣別不是 TWD");
+      if (!plan.includesPhysicalClass && !plan.allowPhysicalAddon) throw new CohortCheckoutError("此方案不開放加購實體班");
       grant = await snapshotPlan(tx, plan);
       onlineAmountTwd = plan.price;
       includesPhysicalClass = plan.includesPhysicalClass;
@@ -211,9 +215,9 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const addonAmountTwd = addons.reduce((sum, addon) => sum + addon.amountMinor / 100, 0);
   // The plan price already pays for the seat. Keep the actual cohort catalog
   // price in snapshot.priceTwd, separately from the amount charged for it.
-  const physicalAmountTwd = includesPhysicalClass ? 0 : cohort.priceTwd;
+  const physicalAmountTwd = includesPhysicalClass ? 0 : isAlumni ? cohort.alumniPriceTwd : cohort.newStudentPriceTwd;
   const amountTwd = physicalAmountTwd + onlineAmountTwd + addonAmountTwd;
-  if (![cohort.priceTwd, onlineAmountTwd, amountTwd].every(n => Number.isSafeInteger(n) && n >= 0) || amountTwd <= 0 || amountTwd > 20_000_000) throw new CohortCheckoutError("付款金額無效");
+  if (![cohort.newStudentPriceTwd, cohort.alumniPriceTwd, onlineAmountTwd, amountTwd].every(n => Number.isSafeInteger(n) && n >= 0) || amountTwd <= 0 || amountTwd > 20_000_000) throw new CohortCheckoutError("付款金額無效");
   const offline = ["atm", "vacc", "cvs", "barcode"].includes(method);
   const expiresAt = new Date(Math.min(now + (offline ? 72 : 1) * 3600_000, cohort.signupDeadline.getTime(),
     ...cohort.sessions.map(s => Date.parse(s.startsAt))));
@@ -222,8 +226,9 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const reference = `COH${crypto.randomBytes(8).toString("hex")}`;
   const snapshot = { courseId: course.id, courseSlug: course.slug, courseTitle: course.title,
     cohortName: cohort.name, location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei" as const,
-    priceTwd: cohort.priceTwd, includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version };
-  const checkoutData = { includesPhysicalClass, onlineAmountTwd, physicalAmountTwd, addonAmountTwd, addons, partner,
+    priceTwd: cohort.newStudentPriceTwd, newStudentPriceTwd: cohort.newStudentPriceTwd, alumniPriceTwd: cohort.alumniPriceTwd,
+    isAlumni, includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version };
+  const checkoutData = { isAlumni, includesPhysicalClass, onlineAmountTwd, physicalAmountTwd, addonAmountTwd, addons, partner,
     contractVersion: input.contractVersion ?? null, source: input.source?.slice(0, 100) ?? null,
     referralCode: input.referralCode?.slice(0, 64) ?? null, paymentMethod: input.paymentMethod ?? null };
   const [order] = await tx.insert(ordersTable).values({

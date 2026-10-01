@@ -53,12 +53,17 @@ export function CohortForm({
           <input className={field} value={v.location} onChange={(e) => set("location", e.target.value)} placeholder="台北市中山區..." />
         </div>
         <div>
-          <label className={label}>實體課費用（TWD）</label>
-          <input className={field} inputMode="numeric" value={v.priceTwd} onChange={(e) => set("priceTwd", e.target.value.replace(/[^\d]/g, ""))} />
+          <label htmlFor="cohort-new-student-price" className={label}>新生實體課費用（TWD）</label>
+          <input id="cohort-new-student-price" data-testid="input-cohort-new-student-price" className={field} inputMode="numeric" value={v.newStudentPriceTwd} onChange={(e) => set("newStudentPriceTwd", e.target.value)} aria-describedby="cohort-prices-help" />
         </div>
         <div>
-          <label className={label}>名額</label>
-          <input className={field} inputMode="numeric" value={v.capacity} onChange={(e) => set("capacity", e.target.value.replace(/[^\d]/g, ""))} />
+          <label htmlFor="cohort-alumni-price" className={label}>舊生實體課費用（TWD）</label>
+          <input id="cohort-alumni-price" data-testid="input-cohort-alumni-price" className={field} inputMode="numeric" value={v.alumniPriceTwd} onChange={(e) => set("alumniPriceTwd", e.target.value)} aria-describedby="cohort-prices-help" />
+        </div>
+        <p id="cohort-prices-help" className="sm:col-span-2 text-xs text-muted-foreground">兩個價格獨立設定，皆為新台幣整數（非分）。舊生資格須有目前這門線上課的有效權限；實際資格與費用由結帳系統確認。方案已包含實體課時不另加收費用。</p>
+        <div>
+          <label htmlFor="cohort-capacity" className={label}>名額</label>
+          <input id="cohort-capacity" data-testid="input-cohort-capacity" className={field} inputMode="numeric" value={v.capacity} onChange={(e) => set("capacity", e.target.value.replace(/[^\d]/g, ""))} />
         </div>
         <div>
           <label className={label}>報名截止（台北時間）</label>
@@ -103,7 +108,7 @@ export function CohortForm({
       </div>
 
       {hasBookings && (
-        <p className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">此梯次已有報名紀錄：課程、日期、地點、價格與截止時間不可變更（可調整名額與備註）。如需變更請建立新梯次。</p>
+        <p className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">此梯次已有報名紀錄：課程、日期、地點、新生與舊生價格及截止時間不可變更（可調整名額與備註）。如需變更請建立新梯次。</p>
       )}
       {touched && errors.length > 0 && (
         <ul className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 space-y-1">

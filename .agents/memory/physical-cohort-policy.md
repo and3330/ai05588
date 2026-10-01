@@ -52,3 +52,16 @@ would misrepresent that purchase.
 prices only, never against service add-ons or on top of a partner coupon.
 Zero configured discount means no advertised savings. Preserve course-local
 rights for paid guests rather than raising global account tier to grant access.
+
+Optional physical add-on restrictions apply to the plan being bought, not to
+already-held course rights. Alumni pricing requires an existing enrollment in
+the corresponding course before this checkout; buying another course or
+self-identifying as alumni is insufficient. Included-seat packages still owe
+no physical surcharge.
+
+**Why:** plan restrictions must not retroactively remove historical alumni
+rights, while a new purchase must not qualify itself for the alumni discount.
+
+**How to apply:** determine eligibility server-side before fulfillment and keep
+the quoted price immutable for existing/resumed orders. Show both independently
+configurable prices; default new-student/alumni amounts are NT$10,000/NT$8,000.

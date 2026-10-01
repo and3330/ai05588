@@ -25,11 +25,30 @@ test("prices and capacity are positive integer TWD, never coerced from client st
   }
 });
 
+test("independent new/alumni prices default explicitly and retain the legacy new-price alias", () => {
+  const { priceTwd, ...withoutPrice } = input();
+  const defaults = parseCohortInput(withoutPrice);
+  assert.equal(defaults.newStudentPriceTwd, 10000);
+  assert.equal(defaults.alumniPriceTwd, 8000);
+  assert.equal(defaults.priceTwd, 10000);
+  const legacy = parseCohortInput(input());
+  assert.equal(legacy.newStudentPriceTwd, priceTwd);
+  assert.equal(legacy.alumniPriceTwd, 8000);
+  const explicit = parseCohortInput({ ...input(), newStudentPriceTwd: 11000, alumniPriceTwd: 7000 });
+  assert.equal(explicit.priceTwd, 11000);
+  assert.equal(explicit.alumniPriceTwd, 7000);
+  for (const field of ["newStudentPriceTwd", "alumniPriceTwd"]) {
+    for (const value of [null, 0, -1, 2.5, "8000", true]) assert.throws(() => parseCohortInput({ ...input(), [field]: value }));
+  }
+});
+
 test("booked cohort schedule/catalog edits cannot rewrite immutable booking promises", () => {
   const current = parseCohortInput(input());
   for (const next of [
     { ...current, location: "Other venue" },
     { ...current, priceTwd: 100 },
+    { ...current, newStudentPriceTwd: 11000 },
+    { ...current, alumniPriceTwd: 7000 },
     { ...current, courseId: 2 },
     { ...current, name: "Other event" },
     { ...current, signupDeadline: new Date("2098-01-01") },

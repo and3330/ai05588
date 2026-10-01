@@ -177,7 +177,8 @@ function CohortsManager() {
                 <p className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="w-3.5 h-3.5" />{c.location || "地點未定"}</p>
                 {c.sessions.length === 0 ? <p className="text-xs text-amber-700">尚未設定場次</p> :
                   c.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{i + 1}. {formatSession(s)}</p>)}
-                <p className="text-xs text-muted-foreground">報名截止 {formatTaipeiDateTime(c.signupDeadline)} ・ {formatTwd(c.priceTwd)}</p>
+                <p className="text-xs text-muted-foreground">報名截止 {formatTaipeiDateTime(c.signupDeadline)}</p>
+                <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>新生 {formatTwd(c.newStudentPriceTwd)} ・ 舊生 {formatTwd(c.alumniPriceTwd)}</p>
               </div>
               <div className="mt-3">
                 <div className="flex justify-between text-[11px] text-muted-foreground mb-1">

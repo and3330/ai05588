@@ -15,7 +15,8 @@ export interface Cohort {
   courseTitle: string;
   name: string;
   location: string;
-  priceTwd: number;
+  newStudentPriceTwd: number;
+  alumniPriceTwd: number;
   capacity: number;
   signupDeadline: string;
   status: CohortStatus;
@@ -31,7 +32,8 @@ export interface CohortInput {
   courseId: number;
   name: string;
   location: string;
-  priceTwd: number;
+  newStudentPriceTwd: number;
+  alumniPriceTwd: number;
   capacity: number;
   signupDeadline: string;
   status: CohortStatus;
@@ -158,7 +160,8 @@ export interface CohortFormValues {
   courseId: string;
   name: string;
   location: string;
-  priceTwd: string;
+  newStudentPriceTwd: string;
+  alumniPriceTwd: string;
   capacity: string;
   signupDeadline: string; // local
   status: CohortStatus;
@@ -176,8 +179,10 @@ export function validateCohortForm(v: CohortFormValues, now = Date.now()): strin
   if (!v.courseId) errors.push("請選擇課程");
   if (!v.name.trim()) errors.push("請輸入梯次名稱");
   if (!v.location.trim()) errors.push("請填寫上課地點（可先填暫定地點）");
-  const price = Number(v.priceTwd);
-  if (v.priceTwd === "" || !Number.isInteger(price) || price <= 0) errors.push("費用需為大於 0 的整數");
+  for (const [label, value] of [["新生", v.newStudentPriceTwd], ["舊生", v.alumniPriceTwd]]) {
+    const price = Number(value);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(price) || price <= 0) errors.push(`${label}費用需為大於 0 的 TWD 整數`);
+  }
   const cap = Number(v.capacity);
   if (v.capacity === "" || !Number.isInteger(cap) || cap < 1) errors.push("名額需為 1 以上的整數");
 
@@ -209,7 +214,8 @@ export function formToInput(v: CohortFormValues, version?: number): CohortInput 
     courseId: Number(v.courseId),
     name: v.name.trim(),
     location: v.location.trim(),
-    priceTwd: Number(v.priceTwd || 0),
+    newStudentPriceTwd: Number(v.newStudentPriceTwd),
+    alumniPriceTwd: Number(v.alumniPriceTwd),
     capacity: Number(v.capacity || 0),
     signupDeadline: taipeiLocalToIso(v.signupDeadline) || "",
     status: v.status,
@@ -224,7 +230,8 @@ export function cohortToForm(c: Cohort): CohortFormValues {
     courseId: String(c.courseId),
     name: c.name,
     location: c.location || "",
-    priceTwd: String(c.priceTwd ?? ""),
+    newStudentPriceTwd: String(c.newStudentPriceTwd ?? ""),
+    alumniPriceTwd: String(c.alumniPriceTwd ?? ""),
     capacity: String(c.capacity ?? ""),
     signupDeadline: isoToTaipeiLocal(c.signupDeadline),
     status: c.status,
@@ -234,7 +241,7 @@ export function cohortToForm(c: Cohort): CohortFormValues {
 }
 
 export function emptyCohortForm(): CohortFormValues {
-  return { courseId: "", name: "", location: "", priceTwd: "", capacity: "", signupDeadline: "", status: "draft", sessions: [{ startsAt: "", endsAt: "" }], notes: "" };
+  return { courseId: "", name: "", location: "", newStudentPriceTwd: "10000", alumniPriceTwd: "8000", capacity: "", signupDeadline: "", status: "draft", sessions: [{ startsAt: "", endsAt: "" }], notes: "" };
 }
 
 /** Student-facing registration state classification. */

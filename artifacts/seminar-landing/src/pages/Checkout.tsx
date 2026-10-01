@@ -92,23 +92,44 @@ function formatCurrency(twd: number, currency: CurrencyCode): string {
   return `${m.label} ${Math.round(twd / m.rate).toLocaleString()}`;
 }
 
-import { CohortSelector, useCohorts, checkoutCohort, isBookable, type Gateway } from "../lib/cohorts";
+import { CohortSelector, CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation, canSelectPhysical, newStudentPrice, isBookable, type Gateway } from "../lib/cohorts";
 
 export default function Checkout({ source, autoPartnerCode }: { source?: string; autoPartnerCode?: string } = {}) {
-  const cohortState = useCohorts("vibecoding");
+  const [physicalPlan, setPhysicalPlan] = useState<{ price?: number; includesPhysicalClass?: boolean; allowPhysicalAddon?: boolean; grantsCourseCodes?: string[] } | null>(null);
+  const [physicalPlanError, setPhysicalPlanError] = useState("");
+  const [physicalPlanLoading, setPhysicalPlanLoading] = useState(true);
+  const includesPhysicalClass = physicalPlan?.includesPhysicalClass === true;
+  const physicalAllowed = canSelectPhysical(physicalPlan ?? undefined);
+  const cohortState = useCohorts(physicalAllowed ? physicalPlan?.grantsCourseCodes ?? ["vibecoding"] : [], "", String(includesPhysicalClass));
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/products/vibecoding", { signal: controller.signal }).then(async response => {
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.plans)) throw new Error(data.message || "無法確認實體課加購資格");
+      const plan = data.plans.find((p: { code: string }) => p.code === "seminar");
+      // The backend still supports the legacy seminar code when it has no DB
+      // plan row. Preserve that route and its default-allowed optional seats;
+      // newer catalogue plans must not silently replace the buyer's plan code.
+      setPhysicalPlan(plan ?? { allowPhysicalAddon: true, grantsCourseCodes: ["vibecoding"] });
+    }).catch(e => { if (!controller.signal.aborted) setPhysicalPlanError(e instanceof Error ? e.message : "無法確認實體課加購資格"); })
+      .finally(() => { if (!controller.signal.aborted) setPhysicalPlanLoading(false); });
+    return () => controller.abort();
+  }, []);
   async function payPhysical(gateway: Gateway, installment?: number) {
-    if (!cohortState.selectedId) return false;
+    if (!cohortState.selectedId && !includesPhysicalClass) return false;
     setShowPaymentModal(false);
     setShowInstallmentTutorial(false);
     setLoading(true);
     try {
+      if (!physicalAllowed) throw new Error("此方案不開放加購實體課");
+      if (!name.trim() || !email.trim() || !countryCode || !phone.trim() || password.length < 6) throw new Error("請重新確認所有聯絡資料與密碼");
       if (!cohortState.selected || !isBookable(cohortState.selected)) throw new Error("請重新選擇開放報名的梯次");
       if (!agreedToContract) throw new Error("請同意購課合約");
-      if (gateway === "ecpay" && (partnerApplied?.finalPrice ?? basePrice) + cohortState.selected.priceTwd < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
-      await checkoutCohort({ cohortId: cohortState.selected.id, mode: "bundle", planCode: "seminar", gateway, installment,
+      if (gateway === "ecpay" && physicalPayableTotal < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
+      await physicalPayment.pay({ cohortId: cohortState.selected.id, mode: "bundle", planCode: "seminar", gateway, installment,
         name: name.trim(), email: email.trim(), phone: `${countryCode}${phone.trim().replace(/^0+/, "")}`, password,
         contractVersion: CONTRACT_VERSION, partnerCode: hasPartnerCode ? partnerApplied?.code : undefined,
-        referralCode: referralCodeInput.trim() || localStorage.getItem("referral_code") || undefined, source: checkoutSource });
+        referralCode: referralCodeInput.trim() || localStorage.getItem("referral_code") || undefined, source: checkoutSource }, physicalPayableTotal);
     } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }
     finally { setLoading(false); }
     return true;
@@ -155,7 +176,13 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   // 倒數結束後，這頁的價格（含送往後端的收款金額）真的調漲 NT$100。
   const remaining = useCountdownTimer();
   const priceExpired = remaining !== null && remaining <= 0;
-  const basePrice = priceExpired ? 9800 : 6888;
+  const basePrice = includesPhysicalClass && physicalPlan?.price != null ? physicalPlan.price : priceExpired ? 9800 : 6888;
+  const physicalPayableTotal = (partnerApplied?.finalPrice ?? basePrice) + (includesPhysicalClass || !cohortState.selected ? 0 : newStudentPrice(cohortState.selected));
+  const physicalPayment = useCohortPaymentConfirmation(JSON.stringify([
+    physicalPlan, cohortState.selectedId, cohortState.selected, physicalPayableTotal, name, email, countryCode,
+    phone, password, agreedToContract, partnerApplied, hasPartnerCode, referralCodeInput, checkoutSource,
+  ]));
+  useEffect(() => { cohortState.setSelectedId(""); setShowPaymentModal(false); }, [physicalAllowed, includesPhysicalClass]);
 
   // 若倒數在結帳途中歸零，價格會從 6888 變 9800。此時必須作廢用舊價建立的
   // 預購單（其金額會與實際收款金額不符，導致 ATM 等非即時付款對帳失敗無法開通），
@@ -291,6 +318,13 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (physicalPlanLoading) { setError("正在確認方案，請稍後再試"); return; }
+    if (includesPhysicalClass && (!cohortState.selected || !isBookable(cohortState.selected))) {
+      setError("此方案含實體課，請先選擇開放報名的梯次"); return;
+    }
+    if (cohortState.selectedId && (!physicalAllowed || !cohortState.selected || !isBookable(cohortState.selected))) {
+      setError("請重新確認可加購的實體課梯次"); return;
+    }
 
     const fullPhone = `${countryCode}${phone.trim().replace(/^0+/, '')}`;
     if (!name.trim() || !email.trim() || !countryCode || !phone.trim() || !password) {
@@ -844,7 +878,11 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
 
               <div className="w-full h-px bg-border my-6" />
 
-              <CohortSelector state={cohortState} onlineTotal={partnerApplied?.finalPrice ?? basePrice} />
+              {physicalPlanLoading ? <p role="status" className="my-4 text-sm">正在確認實體課加購資格…</p>
+                : physicalPlanError ? <p role="alert" className="my-4 text-sm">{physicalPlanError}</p>
+                : physicalAllowed ? <CohortSelector state={cohortState} onlineTotal={partnerApplied?.finalPrice ?? basePrice} includedInPlan={includesPhysicalClass} />
+                : <p className="my-4 text-sm text-muted-foreground" data-testid="physical-addon-disabled">此方案不開放加購實體課。</p>}
+              <CohortPaymentConfirmation state={physicalPayment} onError={setError} validate={() => !physicalAllowed || !cohortState.selected || !isBookable(cohortState.selected) || !agreedToContract || !name.trim() || !email.trim() || !countryCode || !phone.trim() || password.length < 6 ? "請重新確認方案、梯次、聯絡資料與購課合約" : null} />
               <form onSubmit={handleFormSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1.5">你的姓名</label>
@@ -1175,6 +1213,12 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
               <p className="text-sm text-muted-foreground text-center mb-6">
                 {showContactChoice ? "請選擇聯繫方式，專人協助你完成付款" : "請選擇你偏好的付款方式"}
               </p>
+
+              {cohortState.selected && <div className="mb-5 rounded-xl border border-border p-3 text-sm space-y-2" data-testid="legacy-payment-payable-total">
+                <div className="flex justify-between gap-3"><span>線上課程與方案</span><span>{formatCurrency(partnerApplied?.finalPrice ?? basePrice, "TWD")}</span></div>
+                <div className="flex justify-between gap-3"><span>實體課：{cohortState.selected.name}</span><span>{includesPhysicalClass ? "已含於方案" : formatCurrency(newStudentPrice(cohortState.selected), "TWD")}</span></div>
+                <div className="flex justify-between border-t border-border pt-2 font-bold"><span>應付總額（TWD）</span><span>{formatCurrency(physicalPayableTotal, "TWD")}</span></div>
+              </div>}
 
               {!showContactChoice && (
                 <div className="flex flex-col items-center gap-1.5 mb-6">

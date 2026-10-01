@@ -21,6 +21,7 @@ export default function MyCohorts() {
   const [regs, setRegs] = React.useState<MyRegistration[] | null>(null);
   const [regErr, setRegErr] = React.useState<string | null>(null);
   const [owned, setOwned] = React.useState<OwnedCourse[] | null>(null);
+  const [ownedErr, setOwnedErr] = React.useState<string | null>(null);
 
   const loadRegs = React.useCallback(() => {
     setRegErr(null); setRegs(null);
@@ -28,14 +29,22 @@ export default function MyCohorts() {
       .then((d) => setRegs(d.registrations || []))
       .catch((e: Error) => setRegErr(e.message));
   }, []);
-  React.useEffect(() => {
-    loadRegs();
-    apiJson<any>("/api/courses").then((d) => {
-      const list: OwnedCourse[] = (Array.isArray(d) ? d : d?.courses || []).filter((c: OwnedCourse) => c.enrolled);
+  const loadOwned = React.useCallback(() => {
+    setOwnedErr(null); setOwned(null);
+    apiJson<OwnedCourse[] | { courses: OwnedCourse[] }>("/api/courses").then((d) => {
+      // Use the API's per-course enrollment, never account-wide tier or the
+      // originating plan's add-on flag. Checkout rechecks eligibility and price.
+      const list = (Array.isArray(d) ? d : d.courses).filter((c) => c.enrolled === true);
       list.sort((a, b) => (a.slug === focusSlug ? -1 : b.slug === focusSlug ? 1 : 0));
       setOwned(list);
-    }).catch(() => setOwned([]));
-  }, [loadRegs, focusSlug]);
+    }).catch((e: Error) => setOwnedErr(e.message));
+  }, [focusSlug]);
+  React.useEffect(() => { loadRegs(); }, [loadRegs]);
+  React.useEffect(() => {
+    loadOwned();
+    window.addEventListener("focus", loadOwned);
+    return () => window.removeEventListener("focus", loadOwned);
+  }, [loadOwned]);
 
   return (
     <div className="space-y-10">
@@ -84,7 +93,9 @@ export default function MyCohorts() {
 
       <section className="space-y-4">
         <h2 className="font-bold text-lg">可加報的梯次</h2>
-        {!owned && <div className="h-24 rounded-2xl bg-muted animate-pulse" />}
+        <p className="text-xs text-muted-foreground">以下舊生價適用於已擁有該門線上課權限的學員，實際資格與金額以結帳時系統確認為準。</p>
+        {ownedErr && <div role="alert" data-testid="error-cohort-course-access" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{ownedErr} <button onClick={loadOwned} data-testid="button-retry-cohort-course-access" className="font-bold underline">重試</button></div>}
+        {!owned && !ownedErr && <div className="h-24 rounded-2xl bg-muted animate-pulse" />}
         {owned && owned.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
             需先購買線上課程才能加報實體課。<Link href="/my-courses" className="ml-1 font-bold text-primary">前往課程</Link>
@@ -102,9 +113,9 @@ function CourseCohorts({ course, highlight }: { course: OwnedCourse; highlight: 
   const load = React.useCallback(() => {
     setErr(null); setCohorts(null);
     apiJson<{ cohorts: Cohort[] }>(`/api/cohorts?courseSlug=${encodeURIComponent(course.slug)}`)
-      .then((d) => setCohorts((d.cohorts || []).filter((x) => x.status === "open")))
+      .then((d) => setCohorts((d.cohorts || []).filter((x) => x.status === "open" && x.courseId === course.id && x.courseSlug === course.slug && course.enrolled === true)))
       .catch((e: Error) => setErr(e.message));
-  }, [course.slug]);
+  }, [course.id, course.slug, course.enrolled]);
   React.useEffect(load, [load]);
 
   return (
@@ -117,16 +128,17 @@ function CourseCohorts({ course, highlight }: { course: OwnedCourse; highlight: 
         {cohorts?.map((k) => {
           const full = k.remainingSeats <= 0;
           const closed = Date.parse(k.signupDeadline) < Date.now();
+          const validPrice = Number.isSafeInteger(k.alumniPriceTwd) && k.alumniPriceTwd > 0;
           return (
-            <div key={k.id} className="rounded-xl border border-border bg-background p-4 flex flex-col gap-2">
-              <div className="flex justify-between gap-2"><b>{k.name}</b><span className="text-sm font-bold">{formatTwd(k.priceTwd)}</span></div>
+            <div key={k.id} data-testid={`card-cohort-${k.id}`} className="rounded-xl border border-border bg-background p-4 flex flex-col gap-2">
+              <div className="flex justify-between gap-2"><b>{k.name}</b><span data-testid={`text-cohort-alumni-price-${k.id}`} className="text-sm font-bold">{validPrice ? `舊生 ${formatTwd(k.alumniPriceTwd)}` : "舊生價格無法讀取"}</span></div>
               <p className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="w-3 h-3" />{k.location}</p>
               {k.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{formatSession(s)}</p>)}
               <p className="text-xs text-muted-foreground">剩餘 {Math.max(0, k.remainingSeats)} 位 ・ 截止 {formatTaipeiDateTime(k.signupDeadline)}</p>
-              {full || closed ? (
-                <span className="mt-1 text-center text-xs font-bold rounded-lg bg-muted py-2 text-muted-foreground">{full ? "已額滿" : "已截止"}</span>
+              {full || closed || !validPrice ? (
+                <span className="mt-1 text-center text-xs font-bold rounded-lg bg-muted py-2 text-muted-foreground">{full ? "已額滿" : closed ? "已截止" : "暫無法報名，請重新整理或聯繫客服"}</span>
               ) : (
-                <a href={physicalClassHref(course.slug, k.id)} className="mt-1 text-center text-sm font-bold rounded-lg bg-primary text-white py-2 hover:bg-primary/90">報名此梯次</a>
+                <a data-testid={`link-cohort-book-${k.id}`} href={physicalClassHref(course.slug, k.id)} className="mt-1 text-center text-sm font-bold rounded-lg bg-primary text-white py-2 hover:bg-primary/90">報名此梯次</a>
               )}
             </div>
           );

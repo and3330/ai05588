@@ -13,6 +13,10 @@ export type CohortBookingSnapshot = {
   sessions: CohortSession[];
   timezone: "Asia/Taipei";
   priceTwd: number;
+  /** Absent on historical snapshots; never backfilled or repriced. */
+  newStudentPriceTwd?: number;
+  alumniPriceTwd?: number;
+  isAlumni?: boolean;
   /** Absent on historical bookings; new reservations snapshot this explicitly. */
   includesPhysicalClass?: boolean;
   signupDeadline: string;
@@ -24,7 +28,9 @@ export const physicalCohortsTable = pgTable("physical_cohorts", {
   courseId: integer("course_id").notNull().references(() => coursesTable.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
   location: text("location").notNull(),
-  priceTwd: integer("price_twd").notNull(),
+  priceTwd: integer("price_twd").notNull().default(10000),
+  newStudentPriceTwd: integer("new_student_price_twd").notNull().default(10000),
+  alumniPriceTwd: integer("alumni_price_twd").notNull().default(8000),
   capacity: integer("capacity").notNull(),
   signupDeadline: timestamp("signup_deadline", { withTimezone: true }).notNull(),
   status: text("status", { enum: ["draft", "open", "closed", "cancelled"] }).notNull().default("draft"),

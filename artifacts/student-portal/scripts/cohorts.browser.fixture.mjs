@@ -23,7 +23,7 @@ const courses = [
 
 const iso = (s) => new Date(s).toISOString();
 function mkCohort(o) {
-  const c = { courseId: 11, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", notes: null, confirmedCount: 0, heldCount: 0, version: 1, timezone: "Asia/Taipei", ...o };
+  const c = { courseId: 11, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", newStudentPriceTwd: 10000, alumniPriceTwd: 8000, notes: null, confirmedCount: 0, heldCount: 0, version: 1, timezone: "Asia/Taipei", ...o };
   c.remainingSeats = Math.max(0, c.capacity - c.confirmedCount - c.heldCount);
   return c;
 }
@@ -32,9 +32,9 @@ const state = {
   nextId: 3,
   conflictOnce: true,
   cohorts: [
-    mkCohort({ id: 1, name: "台北 6 月週末班", location: "台北市中山區南京東路 100 號", priceTwd: 4800, capacity: 20, signupDeadline: iso("2099-06-01T12:00:00+08:00"), status: "open", confirmedCount: 12, heldCount: 3,
+    mkCohort({ id: 1, name: "台北 6 月週末班", location: "台北市中山區南京東路 100 號", newStudentPriceTwd: 10000, alumniPriceTwd: 8000, priceTwd: 10000, capacity: 20, signupDeadline: iso("2099-06-01T12:00:00+08:00"), status: "open", confirmedCount: 12, heldCount: 3,
       sessions: [{ startsAt: iso("2099-06-06T09:30:00+08:00"), endsAt: iso("2099-06-06T17:30:00+08:00") }, { startsAt: iso("2099-06-07T09:30:00+08:00"), endsAt: iso("2099-06-07T17:30:00+08:00") }] }),
-    mkCohort({ id: 2, name: "台中 草稿", location: "台中（暫定）", priceTwd: 4200, capacity: 16, signupDeadline: iso("2099-08-01T12:00:00+08:00"), status: "draft", sessions: [] }),
+    mkCohort({ id: 2, name: "台中 草稿", location: "台中（暫定）", newStudentPriceTwd: 12000, alumniPriceTwd: 7500, priceTwd: 12000, capacity: 16, signupDeadline: iso("2099-08-01T12:00:00+08:00"), status: "draft", sessions: [] }),
   ],
 };
 const registrations = [
@@ -101,7 +101,12 @@ async function intercept(req) {
     if (mm[2]) return req.respond({ status: 200, contentType: "text/csv", body: "\uFEFFid,name\r\n1,test" });
     return json(req, { registrations: mm[1] === "1" ? registrations : [] });
   }
-  if (p === "/api/cohorts") return json(req, { cohorts: state.cohorts.filter((c) => c.status === "open" && c.courseSlug === u.searchParams.get("courseSlug")) });
+  if (p === "/api/cohorts") return json(req, { cohorts: [
+    ...state.cohorts.filter((c) => c.status === "open" && c.courseSlug === u.searchParams.get("courseSlug")),
+    // A defensive course-matching regression: another course's cohort must not
+    // inherit the current course's enrollment even if returned in the same list.
+    mkCohort({ id: 999, courseId: 12, courseSlug: "notion-os", courseTitle: "Notion 系統設計", name: "無權限課程梯次", location: "台北", status: "open", capacity: 20, signupDeadline: iso("2099-09-01T12:00:00+08:00"), sessions: [] }),
+  ] });
   if (p === "/api/cohort-registrations/me") return json(req, { registrations: myRegs });
   return json(req, m === "GET" ? [] : {}, 200);
 }
@@ -156,21 +161,28 @@ try {
   await a.goto(`${baseUrl}/admin/cohorts`, { waitUntil: "domcontentloaded" });
   await waitText(a, "台北 6 月週末班");
   await waitText(a, "已確認 12");
+  assert.match(await a.$eval('[data-testid="text-cohort-prices-1"]', (el) => el.textContent), /新生.*10,000.*舊生.*8,000/);
   await shot(a, "admin-list-desktop");
 
   // create: empty submit shows backend-aligned errors
   await clickText(a, "新增梯次");
   await a.waitForSelector(dlg);
+  assert.equal(await a.$eval('[data-testid="input-cohort-new-student-price"]', (el) => el.value), "10000");
+  assert.equal(await a.$eval('[data-testid="input-cohort-alumni-price"]', (el) => el.value), "8000");
+  await setField(a, '[data-testid="input-cohort-new-student-price"]', "1.5");
+  await setField(a, '[data-testid="input-cohort-alumni-price"]', "-1");
   await clickText(a, "儲存", dlg);
-  await waitText(a, "費用需為大於 0 的整數");
+  await waitText(a, "新生費用需為大於 0 的 TWD 整數");
+  await waitText(a, "舊生費用需為大於 0 的 TWD 整數");
   await waitText(a, "請設定報名截止時間");
+  assert.equal(calls.filter((c) => c.m === "POST" && c.p === "/api/admin/cohorts").length, 0);
   // fill a multi-day draft
   await setField(a, `${dlg} select`, "11");
   await setField(a, `${dlg} input[placeholder^="例"]`, "台北 9 月兩日班");
   await setField(a, `${dlg} input[placeholder^="台北市"]`, "台北市大安區復興南路 1 號");
-  const nums = await a.$$(`${dlg} input[inputmode="numeric"]`);
-  await nums[0].evaluate((el) => (el.id = "f-price")); await nums[1].evaluate((el) => (el.id = "f-cap"));
-  await setField(a, "#f-price", "5200"); await setField(a, "#f-cap", "18");
+  await setField(a, '[data-testid="input-cohort-new-student-price"]', "12345");
+  await setField(a, '[data-testid="input-cohort-alumni-price"]', "6789");
+  await setField(a, '[data-testid="input-cohort-capacity"]', "18");
   const dts = await a.$$(`${dlg} input[type="datetime-local"]`);
   await dts[0].evaluate((el) => (el.id = "f-deadline"));
   await setField(a, "#f-deadline", "2099-09-01T23:59");
@@ -185,13 +197,33 @@ try {
   await waitText(a, "已儲存梯次");
   const post = calls.find((c) => c.m === "POST" && c.p === "/api/admin/cohorts");
   assert.equal(post.body.status, "draft");
-  assert.equal(post.body.priceTwd, 5200);
+  assert.equal(post.body.newStudentPriceTwd, 12345);
+  assert.equal(post.body.alumniPriceTwd, 6789);
+  assert.equal("priceTwd" in post.body, false, "both prices use explicit API fields, not the alias");
   assert.equal(post.body.signupDeadline, "2099-09-01T15:59:00.000Z");
   assert.deepEqual(post.body.sessions, [
     { startsAt: "2099-09-05T01:00:00.000Z", endsAt: "2099-09-05T09:00:00.000Z" },
     { startsAt: "2099-09-06T01:00:00.000Z", endsAt: "2099-09-06T09:00:00.000Z" },
   ]);
   await waitText(a, "台北 9 月兩日班");
+  assert.match(await a.$eval('[data-testid="text-cohort-prices-3"]', (el) => el.textContent), /新生.*12,345.*舊生.*6,789/);
+  await clickInCard(a, "台北 9 月兩日班", "編輯");
+  await a.waitForSelector(dlg);
+  assert.equal(await a.$eval('[data-testid="input-cohort-new-student-price"]', (el) => el.value), "12345");
+  assert.equal(await a.$eval('[data-testid="input-cohort-alumni-price"]', (el) => el.value), "6789");
+  await setField(a, '[data-testid="input-cohort-new-student-price"]', "15000");
+  await clickText(a, "儲存", dlg);
+  await a.waitForSelector(dlg, { hidden: true });
+  const priceEdit = calls.filter((c) => c.m === "PATCH").at(-1);
+  assert.equal(priceEdit.body.newStudentPriceTwd, 15000);
+  assert.equal(priceEdit.body.alumniPriceTwd, 6789, "editing one price preserves the other");
+  await a.waitForFunction(() => document.querySelector('[data-testid="text-cohort-prices-3"]')?.textContent.includes("15,000"));
+  await clickInCard(a, "台北 9 月兩日班", "編輯");
+  await a.waitForSelector(dlg);
+  assert.equal(await a.$eval('[data-testid="input-cohort-new-student-price"]', (el) => el.value), "15000");
+  assert.equal(await a.$eval('[data-testid="input-cohort-alumni-price"]', (el) => el.value), "6789");
+  await a.keyboard.press("Escape");
+  await a.waitForSelector(dlg, { hidden: true });
 
   // open the new draft
   await clickInCard(a, "台北 9 月兩日班", "開放報名");
@@ -199,17 +231,31 @@ try {
   await clickText(a, "確認", dlg);
   await waitText(a, "已將梯次設為「報名中」");
   const openPatch = calls.filter((c) => c.m === "PATCH").at(-1);
-  assert.equal(openPatch.body.status, "open"); assert.equal(openPatch.body.version, 1);
+  assert.equal(openPatch.body.status, "open"); assert.equal(openPatch.body.version, 2);
+  assert.equal(openPatch.body.newStudentPriceTwd, 15000);
+  assert.equal(openPatch.body.alumniPriceTwd, 6789, "status transitions preserve both prices");
 
-  // edit existing (draft id 2): change capacity
+  // edit existing (draft id 2): independently update both prices and capacity
   await clickInCard(a, "台中 草稿", "編輯");
   await a.waitForSelector(dlg);
-  const nums2 = await a.$$(`${dlg} input[inputmode="numeric"]`);
-  await nums2[1].evaluate((el) => (el.id = "e-cap"));
-  await setField(a, "#e-cap", "24");
+  assert.equal(await a.$eval('[data-testid="input-cohort-new-student-price"]', (el) => el.value), "12000");
+  assert.equal(await a.$eval('[data-testid="input-cohort-alumni-price"]', (el) => el.value), "7500");
+  await setField(a, '[data-testid="input-cohort-new-student-price"]', "11111");
+  await setField(a, '[data-testid="input-cohort-alumni-price"]', "8888");
+  await setField(a, '[data-testid="input-cohort-capacity"]', "24");
   await clickText(a, "儲存", dlg);
   await waitText(a, "已儲存梯次");
   assert.equal(calls.filter((c) => c.m === "PATCH").at(-1).body.capacity, 24);
+  assert.equal(calls.filter((c) => c.m === "PATCH").at(-1).body.newStudentPriceTwd, 11111);
+  assert.equal(calls.filter((c) => c.m === "PATCH").at(-1).body.alumniPriceTwd, 8888);
+  await a.waitForSelector(dlg, { hidden: true });
+  await a.waitForFunction(() => document.querySelector('[data-testid="text-cohort-prices-2"]')?.textContent.includes("8,888"));
+  await clickInCard(a, "台中 草稿", "編輯");
+  await a.waitForSelector(dlg);
+  assert.equal(await a.$eval('[data-testid="input-cohort-new-student-price"]', (el) => el.value), "11111");
+  assert.equal(await a.$eval('[data-testid="input-cohort-alumni-price"]', (el) => el.value), "8888");
+  await a.keyboard.press("Escape");
+  await a.waitForSelector(dlg, { hidden: true });
 
   // opening a draft with no sessions is blocked client-side
   await clickInCard(a, "台中 草稿", "開放報名");
@@ -282,6 +328,11 @@ try {
     for (const t of ["報名成功", "付款待人工確認", "已取消", "保留已逾期", "前往完成付款", "報名此梯次"]) await waitText(s, t);
     const text = await s.evaluate(() => document.body.innerText);
     assert.ok(!text.includes("Notion 系統設計"), "un-owned course must not list cohorts");
+    assert.ok(!text.includes("無權限課程梯次"), "another course's cohort must not borrow enrollment");
+    const studentPrice = await s.$eval('[data-testid="text-cohort-alumni-price-3"]', (el) => el.textContent);
+    assert.match(studentPrice, /舊生.*6,789/);
+    assert.ok(!studentPrice.includes("15,000"), "enrolled purchase must not display the new-student/legacy price");
+    assert.ok(!calls.some((c) => c.p === "/api/cohorts" && c.q.includes("courseSlug=notion-os")), "account-wide full tier never grants another course's alumni eligibility");
     const hrefs = await s.evaluate(() => [...document.querySelectorAll("a")].map((x) => x.getAttribute("href")).filter((h) => h?.startsWith("/physical-class")));
     assert.ok(hrefs.includes("/physical-class?courseSlug=ai-web&cohortId=3"), `open cohort link missing: ${hrefs}`);
     const resume = await s.evaluate(() => [...document.querySelectorAll("a")].filter((x) => x.textContent.includes("前往完成付款")).map((x) => x.getAttribute("href")));

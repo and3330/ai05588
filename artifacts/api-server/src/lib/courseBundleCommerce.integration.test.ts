@@ -25,7 +25,7 @@ async function fixture(tx:Tx,capacity=30) {
     grantsCourseCodes:[c.slug],includesPhysicalClass:physical,
   })))).returning();
   const cohorts = await tx.insert(s.physicalCohortsTable).values(courses.map((c,i) => ({
-    courseId:c.id,name:key,location:"Disposable fixture",priceTwd:1000,capacity,status:"open" as const,
+    courseId:c.id,name:key,location:"Disposable fixture",priceTwd:1000,newStudentPriceTwd:1000,alumniPriceTwd:1000,capacity,status:"open" as const,
     signupDeadline:new Date(Date.now()+7*86400_000),
     sessions:[{startsAt:new Date(Date.now()+(8+i)*86400_000).toISOString(),endsAt:new Date(Date.now()+(8+i)*86400_000+3600_000).toISOString()}],
   }))).returning();

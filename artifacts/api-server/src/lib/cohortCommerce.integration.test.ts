@@ -29,7 +29,7 @@ test("cohort reservations: capacity, immutable prices, late settlement and idemp
         name: "Cohort fixture", email: `${key}-${i}@example.invalid`, passwordHash: "not-a-password",
       }))).returning();
       const [cohort] = await tx.insert(s.physicalCohortsTable).values({
-        courseId: course.id, name: "Test cohort", location: "Test", priceTwd: 1000, capacity: 1,
+        courseId: course.id, name: "Test cohort", location: "Test", priceTwd: 1000, newStudentPriceTwd: 1000, alumniPriceTwd: 1000, capacity: 1,
         status: "open", signupDeadline: new Date(Date.now() + 7 * 86400_000),
         sessions: [{ startsAt: new Date(Date.now() + 8 * 86400_000).toISOString(), endsAt: new Date(Date.now() + 8 * 86400_000 + 3600_000).toISOString() }],
       }).returning();
@@ -89,7 +89,7 @@ test("cohort reservations: capacity, immutable prices, late settlement and idemp
       const [activated] = await tx.select().from(s.usersTable).where(eq(s.usersTable.id, users[0].id));
       assert.equal(activated.isActive, true, "paid guests can pass the login activation check");
       const [offlineCohort] = await tx.insert(s.physicalCohortsTable).values({
-        courseId: course.id, name: "Offline fixture", location: "Test", priceTwd: 1000, capacity: 2,
+        courseId: course.id, name: "Offline fixture", location: "Test", priceTwd: 1000, newStudentPriceTwd: 1000, alumniPriceTwd: 1000, capacity: 2,
         status: "open", signupDeadline: new Date(Date.now() + 2 * 86400_000),
         sessions: cohort.sessions.map(session => ({
           startsAt: new Date(Date.parse(session.startsAt) + 86400_000).toISOString(),
@@ -154,7 +154,7 @@ test("included physical plans: all gateways, online guard, matching course and i
         name: "Rollback fixture", email: `${key}-${i}@example.invalid`, passwordHash: "not-a-password",
       }))).returning();
       const [cohort] = await tx.insert(s.physicalCohortsTable).values({
-        courseId: course.id, name: "Uncommitted fixture only", location: "Rollback", priceTwd: 1000, capacity: 7,
+        courseId: course.id, name: "Uncommitted fixture only", location: "Rollback", priceTwd: 1000, newStudentPriceTwd: 1000, alumniPriceTwd: 1000, capacity: 7,
         status: "open", signupDeadline: new Date(Date.now() + 7 * 86400_000),
         sessions: [{ startsAt: new Date(Date.now() + 8 * 86400_000).toISOString(), endsAt: new Date(Date.now() + 9 * 86400_000).toISOString() }],
       }).returning();

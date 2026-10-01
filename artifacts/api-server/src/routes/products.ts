@@ -194,6 +194,7 @@ router.get("/products/:slug", async (req, res) => {
         description: p.description,
         price: p.price,
         includesPhysicalClass: p.includesPhysicalClass,
+        allowPhysicalAddon: p.allowPhysicalAddon,
         grantsCourseCodes: p.grantsCourseCodes,
         originalPrice: p.originalPrice ?? null,
         badge: p.badge,
@@ -282,6 +283,8 @@ router.get("/admin/products/plans-list", requireAdminOrSubAdmin, async (_req, re
         code: productPlansTable.code,
         title: productPlansTable.title,
         price: productPlansTable.price,
+        includesPhysicalClass: productPlansTable.includesPhysicalClass,
+        allowPhysicalAddon: productPlansTable.allowPhysicalAddon,
         productSlug: productsTable.slug,
         productTitle: productsTable.title,
         campaignSlug: productsTable.slug,
@@ -387,6 +390,9 @@ router.post("/admin/products/:id/plans", requireAdmin, async (req, res) => {
   if (b.includesPhysicalClass !== undefined && typeof b.includesPhysicalClass !== "boolean") {
     res.status(400).json({ message: "includesPhysicalClass 必須為布林值" }); return;
   }
+  if (b.allowPhysicalAddon !== undefined && typeof b.allowPhysicalAddon !== "boolean") {
+    res.status(400).json({ message: "allowPhysicalAddon 必須為布林值" }); return;
+  }
   try {
     const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId)).limit(1);
     if (!product) { res.status(404).json({ message: "找不到產品" }); return; }
@@ -407,6 +413,7 @@ router.post("/admin/products/:id/plans", requireAdmin, async (req, res) => {
       features: Array.isArray(b.features) ? b.features : [],
       grantsCourseCodes: Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : [],
       includesPhysicalClass: b.includesPhysicalClass ?? false,
+      allowPhysicalAddon: b.allowPhysicalAddon ?? true,
       welcomeEmailTemplateCode: typeof b.welcomeEmailTemplateCode === "string" && b.welcomeEmailTemplateCode.trim() ? b.welcomeEmailTemplateCode : null,
       sortOrder: typeof b.sortOrder === "number" ? b.sortOrder : 0,
       isActive: b.isActive !== false,
@@ -426,8 +433,12 @@ router.put("/admin/plans/:id", requireAdmin, async (req, res) => {
   if (b.includesPhysicalClass !== undefined && typeof b.includesPhysicalClass !== "boolean") {
     res.status(400).json({ message: "includesPhysicalClass 必須為布林值" }); return;
   }
+  if (b.allowPhysicalAddon !== undefined && typeof b.allowPhysicalAddon !== "boolean") {
+    res.status(400).json({ message: "allowPhysicalAddon 必須為布林值" }); return;
+  }
   const patch: Record<string, any> = { updatedAt: new Date() };
   if (typeof b.includesPhysicalClass === "boolean") patch.includesPhysicalClass = b.includesPhysicalClass;
+  if (typeof b.allowPhysicalAddon === "boolean") patch.allowPhysicalAddon = b.allowPhysicalAddon;
   if (typeof b.title === "string" && b.title.trim()) patch.title = b.title;
   if (b.description !== undefined) patch.description = b.description;
   if (typeof b.price === "number" && b.price >= 0) patch.price = b.price;

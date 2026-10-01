@@ -63,6 +63,7 @@ async function intercept(request) {
 }
 
 const checkbox = '[data-testid="checkbox-plan-includes-physical-class"]';
+const addon = '[data-testid="checkbox-plan-allow-physical-addon"]';
 const dialog = '[role="dialog"]';
 const writes = () => calls.filter((call) => /\/plans(?:\/\d+)?$/.test(call.path) && ["POST", "PUT"].includes(call.method));
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
@@ -74,6 +75,7 @@ try {
   await page.goto(`${baseUrl}/admin/products`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector('[data-testid="button-edit-plan-101"]');
   async function open(testId) {
+    await page.waitForSelector(`[data-testid="${testId}"]`);
     await page.click(`[data-testid="${testId}"]`);
     await page.waitForSelector(checkbox);
   }
@@ -90,45 +92,70 @@ try {
   await open("button-edit-plan-101");
   assert.equal(await page.$eval(checkbox, (input) => input.checked), false, "legacy plans default false");
   assert.equal(await page.$eval(checkbox, (input) => input.disabled), false);
+  assert.equal(await page.$eval(addon, (input) => input.checked), true, "legacy optional add-on defaults true");
+  assert.equal(await page.$eval(addon, (input) => input.disabled), false);
   assert.equal(await page.$eval('label[for="plan-includes-physical-class"]', (label) => label.textContent), "方案包含實體課");
   assert.equal(await page.$eval("#plan-includes-physical-class-help", (help) => help.textContent.trim()), "方案價格已含實體課，學員結帳須選擇梯次，不會另加實體課費用");
+  await page.click(addon);
+  assert.match(await page.$eval("#plan-allow-physical-addon-help", (el) => el.textContent), /不開放加購/);
+  await save();
+  assert.equal(writes().at(-1).body.allowPhysicalAddon, false, "edit explicitly persists optional add-on false");
+  await open("button-edit-plan-101");
+  assert.equal(await page.$eval(addon, (input) => input.checked), false, "edit/save/reopen preserves false");
   await page.click('label[for="plan-includes-physical-class"]');
+  assert.equal(await page.$eval(addon, (input) => input.disabled), true, "included package makes optional toggle inapplicable");
+  assert.equal(await page.$eval(addon, (input) => input.checked), false, "included package does not silently rewrite the optional flag");
+  assert.match(await page.$eval("#plan-allow-physical-addon-help", (el) => el.textContent), /已包含實體課.*不另收費.*不會移除/);
   await page.$eval("#plan-includes-physical-class-help", (element) => element.scrollIntoView({ block: "center" }));
   await page.screenshot({ path: `${screenshotDir}desktop-included.jpg`, type: "jpeg", quality: 85 });
   await save();
   assert.equal(writes().at(-1).body.includesPhysicalClass, true);
+  assert.equal(writes().at(-1).body.allowPhysicalAddon, false, "false optional flag never removes included class");
   await open("button-edit-plan-101");
   assert.equal(await page.$eval(checkbox, (input) => input.checked), true, "edit reload preserves included flag");
+  assert.equal(await page.$eval(addon, (input) => input.checked), false);
   await page.click(checkbox);
   await save();
   assert.equal(writes().at(-1).body.includesPhysicalClass, false, "clear explicitly persists false");
+  assert.equal(writes().at(-1).body.allowPhysicalAddon, false);
   await open("button-edit-plan-101");
   assert.equal(await page.$eval(checkbox, (input) => input.checked), false);
+  assert.equal(await page.$eval(addon, (input) => input.checked), false);
+  assert.equal(await page.$eval(addon, (input) => input.disabled), false, "removing inclusion restores saved optional setting");
   await close();
 
   for (const included of [false, true]) {
-    await open("button-create-plan-10");
-    assert.equal(await page.$eval(checkbox, (input) => input.checked), false);
-    await page.type(`${dialog} input[placeholder="vibecoding-vsl"]`, `fixture-${included}`);
-    const title = await page.$$(`${dialog} input`);
-    await title[1].type(`Fixture ${included}`);
-    if (included) await page.click(checkbox);
-    await save();
-    assert.equal(writes().at(-1).method, "POST");
-    assert.equal(writes().at(-1).body.includesPhysicalClass, included);
-    const id = nextId - 1;
-    await open(`button-edit-plan-${id}`);
-    assert.equal(await page.$eval(checkbox, (input) => input.checked), included);
-    await close();
-    const count = writes().length;
-    await page.click(`[data-testid="button-toggle-plan-active-${id}"]`);
-    await page.waitForFunction((selector) => document.querySelector(selector)?.textContent.includes("啟用"), {}, `[data-testid="button-toggle-plan-active-${id}"]`);
-    assert.equal(writes().length, count + 1);
-    assert.equal(writes().at(-1).body.includesPhysicalClass, included, "activation toggle preserves flag");
+    for (const allowed of [false, true]) {
+      await open("button-create-plan-10");
+      assert.equal(await page.$eval(checkbox, (input) => input.checked), false);
+      assert.equal(await page.$eval(addon, (input) => input.checked), true, "new plans never inherit false");
+      await page.type(`${dialog} input[placeholder="vibecoding-vsl"]`, `fixture-${included}-${allowed}`);
+      const title = await page.$$(`${dialog} input`);
+      await title[1].type(`Fixture ${included}-${allowed}`);
+      if (!allowed) await page.click(addon);
+      if (included) await page.click(checkbox);
+      await save();
+      assert.equal(writes().at(-1).method, "POST");
+      assert.equal(writes().at(-1).body.includesPhysicalClass, included);
+      assert.equal(writes().at(-1).body.allowPhysicalAddon, allowed);
+      const id = nextId - 1;
+      await open(`button-edit-plan-${id}`);
+      assert.equal(await page.$eval(checkbox, (input) => input.checked), included);
+      assert.equal(await page.$eval(addon, (input) => input.checked), allowed);
+      assert.equal(await page.$eval(addon, (input) => input.disabled), included);
+      await close();
+      const count = writes().length;
+      await page.click(`[data-testid="button-toggle-plan-active-${id}"]`);
+      await page.waitForFunction((selector) => document.querySelector(selector)?.textContent.includes("啟用"), {}, `[data-testid="button-toggle-plan-active-${id}"]`);
+      assert.equal(writes().length, count + 1);
+      assert.equal(writes().at(-1).body.includesPhysicalClass, included, "activation toggle preserves flag");
+      assert.equal(writes().at(-1).body.allowPhysicalAddon, allowed, "activation toggle preserves false optional flag");
+    }
   }
 
   await open("button-create-plan-20");
   assert.equal(await page.$eval(checkbox, (input) => input.disabled), true, "non-TWD create checkbox disabled");
+  assert.equal(await page.$eval(addon, (input) => input.disabled), true, "non-TWD optional add-on cannot be enabled");
   await close();
   await open("button-edit-plan-201");
   assert.equal(await page.$eval(checkbox, (input) => input.disabled), true, "non-TWD edit cannot opt in");
@@ -159,7 +186,7 @@ try {
   await save();
   assert.equal(writes().at(-1).body.includesPhysicalClass, true);
   assert.deepEqual(unexpectedApiCalls, []);
-  console.log(`Admin physical-class plan fixture passed: legacy defaults, create/edit true+false, reload preservation, activation preservation, non-TWD blocking/removal, and mobile checkbox. Screenshots: ${screenshotDir}`);
+  console.log(`Admin physical-class plan fixture passed: legacy defaults, included and optional flags independently create/edit/save/reopen true+false, included precedence, activation preservation, non-TWD semantics, and mobile checkbox. Screenshots: ${screenshotDir}`);
 } finally {
   await browser.close();
 }

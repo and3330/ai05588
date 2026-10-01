@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CohortSelector, useCohorts, checkoutCohort, isBookable, type Gateway } from "../lib/cohorts";
+import { CohortSelector, CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation, canSelectPhysical, newStudentPrice, isBookable, type Gateway } from "../lib/cohorts";
 import { Link, useLocation, useRoute } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -65,6 +65,7 @@ type Plan = {
   features: string[];
   allowedServiceIds?: number[];
   includesPhysicalClass?: boolean;
+  allowPhysicalAddon?: boolean;
   grantsCourseCodes?: string[];
 };
 
@@ -108,10 +109,10 @@ export default function CourseCheckout() {
     try {
       if (!cohortState.selected || !isBookable(cohortState.selected)) throw new Error("請重新選擇開放報名的梯次");
       if (gateway === "ecpay" && payableTotal < 500000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
-      await checkoutCohort({ cohortId: cohortState.selected.id, mode: "bundle", planCode: selectedPlan?.code, gateway, installment,
+      await physicalPayment.pay({ cohortId: cohortState.selected.id, mode: "bundle", planCode: selectedPlan?.code, gateway, installment,
         addonIds: selectedEligibleAddonIds, name: name.trim(), email: email.trim(), phone: fullPhone(), password,
         contractVersion: CONTRACT_VERSION, partnerCode: hasPartnerCode ? partnerApplied?.code : undefined,
-        referralCode: effectiveReferralCode(), source: `product_checkout:${productSlug || "ai-video"}` });
+        referralCode: effectiveReferralCode(), source: `product_checkout:${productSlug || "ai-video"}` }, payableTotal / 100);
     } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }
     finally { setLoading(false); }
     return true;
@@ -245,10 +246,11 @@ export default function CourseCheckout() {
   }, []);
 
   const selectedPlan = plans.find((p) => p.code === selectedCode);
-  const cohortState = useCohorts(selectedPlan
-    ? selectedPlan.grantsCourseCodes ?? [productSlug || "ai-video"]
-    : []);
+  const physicalAllowed = canSelectPhysical(selectedPlan);
   const includesPhysicalClass = selectedPlan?.includesPhysicalClass === true;
+  const cohortState = useCohorts(selectedPlan && physicalAllowed
+    ? selectedPlan.grantsCourseCodes ?? [productSlug || "ai-video"]
+    : [], "", String(includesPhysicalClass));
   const requiredCohortMissing = includesPhysicalClass && (
     cohortState.loading || !!cohortState.error || !cohortState.selected || !isBookable(cohortState.selected)
   );
@@ -277,16 +279,22 @@ export default function CourseCheckout() {
   // the server validates this commercial term again when creating the basket.
   const discountedCourseSubtotal = Math.round(finalPrice * 100);
   const basketTotal = discountedCourseSubtotal + addonTotal;
-  const physicalTotal = includesPhysicalClass ? 0 : (cohortState.selected?.priceTwd ?? 0) * 100;
+  const physicalTotal = includesPhysicalClass || !physicalAllowed ? 0 : (cohortState.selected ? newStudentPrice(cohortState.selected) : 0) * 100;
   const payableTotal = basketTotal + physicalTotal;
   const formattedPayableTotal = addonTotal > 0
     ? formatServiceMoney(payableTotal)
     : formatPlanMoney(payableTotal / 100);
   const selectedEligibleAddonIds = selectedAddons.map((service) => service.id);
   const hasSelectedAddons = selectedEligibleAddonIds.length > 0;
+  const physicalPayment = useCohortPaymentConfirmation(JSON.stringify([
+    productSlug, selectedCode, physicalAllowed, includesPhysicalClass, cohortState.selectedId, cohortState.selected,
+    payableTotal, selectedEligibleAddonIds, name, email, countryCode, phone, password,
+    agreed, agreedToContract, partnerApplied, referralCodeInput, hasReferralCode, hasPartnerCode,
+  ]));
 
   function validateForm(): string | null {
     if (!selectedPlan) return "請先選擇方案";
+    if (!physicalAllowed && cohortState.selectedId) return "此方案不開放加購實體課，請重新確認方案";
     if (requiredCohortMissing) return "此方案含實體課，請先選擇開放報名的梯次，或改選純線上方案";
     if (cohortState.selectedId && (cohortState.loading || !!cohortState.error || !cohortState.selected || !isBookable(cohortState.selected))) {
       return "請重新選擇開放報名的梯次";
@@ -362,7 +370,7 @@ export default function CourseCheckout() {
     cohortState.setSelectedId("");
     setShowAddonModal(false);
     setShowPaymentModal(false);
-  }, [includesPhysicalClass]);
+  }, [includesPhysicalClass, physicalAllowed]);
 
   useEffect(() => {
     setError("");
@@ -921,7 +929,10 @@ export default function CourseCheckout() {
             })}
           </div>
 
-          <CohortSelector state={cohortState} onlineTotal={basketTotal / 100} includedInPlan={includesPhysicalClass} />
+          {physicalAllowed
+            ? <CohortSelector state={cohortState} onlineTotal={basketTotal / 100} includedInPlan={includesPhysicalClass} />
+            : <p className="my-4 text-sm text-muted-foreground" data-testid="physical-addon-disabled">此方案不開放加購實體課。</p>}
+          <CohortPaymentConfirmation state={physicalPayment} onError={setError} validate={validateForm} />
           {requiredCohortMissing && (
             <div className="mb-4 text-sm" role="status">
               <p>此方案含實體課，請先選擇開放報名的梯次才能購買。</p>

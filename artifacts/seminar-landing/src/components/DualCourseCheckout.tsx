@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronUp, Loader2, ShieldCheck, Check, Eye, EyeOff, MapPin, Monitor } from "lucide-react";
-import { useCohorts, isBookable, taipeiDate, twd, dispatchCohortPayment, type Gateway, type CohortPayment } from "../lib/cohorts";
+import { useCohorts, isBookable, taipeiDate, twd, dispatchCohortPayment, canSelectPhysical, newStudentPrice, alumniPrice, type Gateway, type CohortPayment } from "../lib/cohorts";
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "./PurchaseAgreement";
 
 export const DUAL_COURSES = [
@@ -11,7 +11,7 @@ type CourseSlug = (typeof DUAL_COURSES)[number]["slug"];
 
 type Plan = {
   id: number; code: string; title: string; description: string | null; price: number;
-  features: string[]; allowedServiceIds?: number[]; includesPhysicalClass?: boolean; grantsCourseCodes?: string[];
+  features: string[]; allowedServiceIds?: number[]; includesPhysicalClass?: boolean; allowPhysicalAddon?: boolean; grantsCourseCodes?: string[];
 };
 type Service = { id: number; name: string; description?: string | null; price: number; currency: string };
 type Delivery = "online" | "physical";
@@ -49,7 +49,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
   const [gateway, setGateway] = useState<Gateway | "">(""); const [optionKey, setOptionKey] = useState("");
   const [error, setError] = useState(""); const [submitting, setSubmitting] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const [requote, setRequote] = useState<{ amountTwd: number; pay: CohortPayment } | null>(null);
+  const [quote, setRequote] = useState<{ key: string; amountTwd: number; pay: CohortPayment } | null>(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -86,8 +86,8 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
     return c && "plans" in c ? c.plans.find(p => p.code === sel[slug].planCode) : undefined;
   };
   const vPlan = planOf("vibecoding"); const aPlan = planOf("ai-video");
-  const vCohorts = useCohorts(vPlan?.includesPhysicalClass ? grants(vPlan, "vibecoding") : []);
-  const aCohorts = useCohorts(aPlan?.includesPhysicalClass ? grants(aPlan, "ai-video") : []);
+  const vCohorts = useCohorts(canSelectPhysical(vPlan) ? grants(vPlan!, "vibecoding") : [], "", vPlan?.code);
+  const aCohorts = useCohorts(canSelectPhysical(aPlan) ? grants(aPlan!, "ai-video") : [], "", aPlan?.code);
   const cohortsOf = { vibecoding: vCohorts, "ai-video": aCohorts };
 
   const conflict = useMemo(() => {
@@ -117,20 +117,30 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
     const addons = eligible.filter(s => sel[slug].addonIds.includes(s.id));
     const addonTwd = addons.reduce((t, s) => t + s.price, 0) / 100;
     const needsCohort = !!plan?.includesPhysicalClass;
-    const cohortOk = !needsCohort || (!!cs.selected && isBookable(cs.selected) && !cs.loading && !cs.error);
-    return { slug, label, plan, cs, eligible, addons, addonTwd, needsCohort, cohortOk, subtotal: (plan?.price ?? 0) + addonTwd };
+    const physicalAllowed = canSelectPhysical(plan);
+    const hasCohort = physicalAllowed && !!cs.selectedId;
+    const cohortOk = (!needsCohort && !hasCohort) || (!!cs.selected && isBookable(cs.selected) && !cs.loading && !cs.error);
+    const physicalTwd = hasCohort && !needsCohort && cs.selected ? newStudentPrice(cs.selected) : 0;
+    return { slug, label, plan, cs, eligible, addons, addonTwd, needsCohort, physicalAllowed, hasCohort, cohortOk, physicalTwd, subtotal: (plan?.price ?? 0) + addonTwd + physicalTwd };
   });
   const gross = items.reduce((t, i) => t + i.subtotal, 0);
   const discount = offer?.enabled && offer.discountTwd > 0 && items.every(i => i.plan) && !conflict ? Math.min(offer.discountTwd, items.reduce((t, i) => t + (i.plan?.price ?? 0), 0)) : 0;
   const total = gross - discount;
 
   const option = GATEWAYS.find(x => x.id === gateway)?.options?.find(o => o.key === optionKey);
+  const quoteKey = JSON.stringify([items.map(i => [i.plan, i.cs.selectedId, i.cs.selected, i.addons]), total, offer, name, email, cc, phone, password, agreed, agreedContract, gateway, optionKey]);
+  const currentQuoteKey = useRef(quoteKey);
+  currentQuoteKey.current = quoteKey;
+  const requote = quote?.key === quoteKey ? quote : null;
+  useEffect(() => { setRequote(null); }, [quoteKey]);
   function validate(): string | null {
     if (!offer) return offerError || "正在確認雙課程方案狀態";
     if (!offer.enabled) return "雙課程購買目前未開放，請改為購買單一課程";
     for (const i of items) {
       if (!i.plan) return `請完成「${i.label}」的方案選擇`;
+      if (!i.physicalAllowed && i.cs.selectedId) return `「${i.label}」的方案不開放加購實體課`;
       if (i.needsCohort && !i.cohortOk) return `「${i.label}」含實體課，請選擇開放報名的梯次`;
+      if (i.hasCohort && !i.cohortOk) return `「${i.label}」加購的梯次已無法報名，請重新選擇`;
     }
     if (conflict) return conflict;
     if (!name.trim() || !email.trim() || !cc || !phone.trim() || !password) return "請填寫所有聯絡資料（包含手機國碼）";
@@ -153,7 +163,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
       const res = await fetch("/api/course-bundles/checkout", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          items: items.map(i => ({ planCode: i.plan!.code, cohortId: i.needsCohort ? i.cs.selected!.id : undefined, addonIds: i.addons.length ? i.addons.map(a => a.id) : undefined })),
+          items: items.map(i => ({ planCode: i.plan!.code, cohortId: i.hasCohort ? i.cs.selected!.id : undefined, addonIds: i.addons.length ? i.addons.map(a => a.id) : undefined })),
           gateway, installment: option?.installment, paymentMethod: option?.paymentMethod,
           name: name.trim(), email: email.trim(), phone: `${cc}${phone.trim().replace(/^0+/, "")}`, password,
           contractVersion: CONTRACT_VERSION, referralCode: localStorage.getItem("referral_code") || undefined, source: "dual_course_checkout",
@@ -161,12 +171,14 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "建立付款失敗，未完成任何扣款");
+      if (currentQuoteKey.current !== quoteKey) throw new Error("結帳內容已變更，請重新確認後付款");
+      if (!Number.isSafeInteger(data.amountTwd) || data.amountTwd <= 0) throw new Error("伺服器未提供有效應付金額，未前往付款");
       const id = data.bundleId ?? data.registrationId;
       if (id != null && data.statusToken) { try { sessionStorage.setItem(`bundle-status:${id}`, data.statusToken); } catch { /* token also in session */ } }
       const pay: CohortPayment = { ...(data.checkout?.type ? data.checkout : data), registrationId: undefined, statusToken: undefined };
       // Never charge a price the buyer did not see: stop and ask on server re-quote.
-      if (typeof data.amountTwd === "number" && data.amountTwd !== total) {
-        setRequote({ amountTwd: data.amountTwd, pay }); setSubmitting(false); return;
+      if (data.amountTwd !== total) {
+        setRequote({ key: quoteKey, amountTwd: data.amountTwd, pay }); setSubmitting(false); return;
       }
       dispatchCohortPayment(pay);
     } catch (err) { setError(err instanceof Error ? err.message : "付款失敗"); setSubmitting(false); }
@@ -179,7 +191,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
           <p className="font-bold">{i.label}</p>
           {i.plan ? <>
             <div className="flex justify-between"><span>{i.plan.title}</span><span>{twd(i.plan.price)}</span></div>
-            {i.needsCohort && <div className="flex justify-between text-muted-foreground"><span>實體梯次：{i.cs.selected ? i.cs.selected.name : "尚未選擇"}</span><span>已含</span></div>}
+            {(i.needsCohort || i.hasCohort) && <div className="flex justify-between text-muted-foreground"><span>{i.needsCohort ? "實體梯次" : "+ 加購實體課"}：{i.cs.selected ? i.cs.selected.name : "尚未選擇"}</span><span>{i.needsCohort ? "已含" : twd(i.physicalTwd)}</span></div>}
             {i.addons.map(a => <div key={a.id} className="flex justify-between text-muted-foreground"><span>+ {a.name}</span><span>{twd(a.price / 100)}</span></div>)}
           </> : <p className="text-muted-foreground">尚未選擇方案</p>}
         </div>
@@ -231,17 +243,19 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
                       </label>
                     ))}
                   </div>}
-                  {item.needsCohort && <div className="space-y-2">
-                    <label className="block text-sm font-bold">選擇實體課梯次（必選，已含於方案）</label>
+                  {item.plan && !item.physicalAllowed && <p className="text-sm text-muted-foreground" data-testid={`physical-addon-disabled-${slug}`}>此方案不開放加購實體課。</p>}
+                  {item.physicalAllowed && <div className="space-y-2" data-testid={`physical-addon-${slug}`}>
+                    <label className="block text-sm font-bold">{item.needsCohort ? "選擇實體課梯次（必選，已含於方案）" : "加購實體課（選填）"}</label>
+                    {!item.needsCohort && <p className="text-xs text-muted-foreground">新學員加購價；已購課學員適用優惠價，資格與應付金額由伺服器確認。</p>}
                     {item.cs.loading ? <div className="h-11 rounded-lg bg-muted animate-pulse" role="status" aria-label="載入梯次" />
                       : item.cs.error ? <p role="alert" className="text-sm">{item.cs.error} <button type="button" className="underline" onClick={item.cs.retry}>重試</button></p>
                       : <>
                         <select aria-label={`${label} 實體課梯次`} value={item.cs.selectedId} onChange={e => { item.cs.setSelectedId(e.target.value); setError(""); }} className="w-full rounded-lg border border-border p-3 bg-background">
-                          <option value="">請選擇梯次</option>
+                          <option value="">{item.needsCohort ? "請選擇梯次" : "不加購，僅購買線上課程"}</option>
                           {item.cs.cohorts.map(co => <option key={co.id} value={co.id} disabled={!isBookable(co)}>
-                            {co.name} · {co.sessions[0] ? taipeiDate(co.sessions[0].startsAt) : "日期未設定"} · {co.location} · {isBookable(co) ? `剩 ${co.remainingSeats} 位` : "額滿／已截止"}</option>)}
+                            {co.name} · {co.sessions[0] ? taipeiDate(co.sessions[0].startsAt) : "日期未設定"} · {co.location} · {item.needsCohort ? "已含於方案" : `${twd(newStudentPrice(co))}／已購課 ${twd(alumniPrice(co))}`} · {isBookable(co) ? `剩 ${co.remainingSeats} 位` : "額滿／已截止"}</option>)}
                         </select>
-                        {!item.cs.cohorts.some(isBookable) && <p role="alert" className="text-sm text-muted-foreground">目前沒有開放報名梯次，請改選純線上或稍後再試。</p>}
+                        {!item.cs.cohorts.some(isBookable) && <p role={item.needsCohort ? "alert" : undefined} className="text-sm text-muted-foreground">{item.needsCohort ? "目前沒有開放報名梯次，請改選純線上或稍後再試。" : "目前沒有開放報名梯次，仍可照常購買線上課程。"}</p>}
                         {item.cs.selected && <p className="text-xs text-muted-foreground">{item.cs.selected.location} · 報名截止 {taipeiDate(item.cs.selected.signupDeadline)}（台北時間）</p>}
                       </>}
                   </div>}
@@ -291,7 +305,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
         {requote && <div role="alert" className="rounded-xl border border-primary bg-primary/5 p-4 text-sm space-y-3" data-testid="dual-requote">
           <p>伺服器確認的應付金額為 <b>{twd(requote.amountTwd)}</b>，與頁面顯示的 {twd(total)} 不同（優惠或價格可能剛更新）。尚未付款。</p>
           <div className="flex gap-2">
-            <button type="button" className="rounded-lg bg-primary text-primary-foreground px-4 py-2 font-bold" onClick={() => { try { dispatchCohortPayment(requote.pay); } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); } }}>以 {twd(requote.amountTwd)} 繼續付款</button>
+            <button type="button" className="rounded-lg bg-primary text-primary-foreground px-4 py-2 font-bold" onClick={() => { try { const validation = validate(); if (validation) throw new Error(validation); if (currentQuoteKey.current !== requote.key) throw new Error("結帳內容已變更，請重新確認後付款"); dispatchCohortPayment(requote.pay); } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); } }}>以 {twd(requote.amountTwd)} 繼續付款</button>
             <button type="button" className="rounded-lg border border-border px-4 py-2" onClick={() => { setRequote(null); setReload(r => r + 1); }}>重新整理價格</button>
           </div>
         </div>}
