@@ -137,6 +137,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   if (input.contractVersion !== undefined && !["v1.0", "v1.1", "v1.2"].includes(input.contractVersion)) throw new CohortCheckoutError("購課合約版本無效");
   let grant: CourseGrantSnapshot | null = null;
   let onlineAmountTwd = 0;
+  let includesPhysicalClass = false;
   let planId: number | null = null;
   let addons: { id: number; name: string; amountMinor: number; currency: string }[] = [];
   let partner: AppliedPartnerCode | null = null;
@@ -158,6 +159,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
       if (!plan.isActive || !product?.isActive || product.currency.toUpperCase() !== "TWD") throw new CohortCheckoutError("方案未開放或幣別不是 TWD");
       grant = await snapshotPlan(tx, plan);
       onlineAmountTwd = plan.price;
+      includesPhysicalClass = plan.includesPhysicalClass;
       planId = plan.id;
       if (addonIds.length) {
         await tx.execute(sql`SELECT id FROM product_plan_services WHERE product_plan_id = ${plan.id} FOR UPDATE`);
@@ -180,8 +182,9 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
       onlineAmountTwd = code === "seminar" ? (now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE) : 5980;
     } else throw new CohortCheckoutError("找不到課程方案");
     if (addonIds.length && !planId) throw new CohortCheckoutError("此舊版方案尚未設定可加購服務，請移除加購或選擇正式課程方案");
-    // The seminar calendar price is authoritative even if a legacy catalog row exists.
-    if (code === "seminar") onlineAmountTwd = now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE;
+    // Preserve legacy seminar calendar pricing; an explicitly inclusive plan
+    // instead sells its own total price, with no additional physical charge.
+    if (code === "seminar" && !includesPhysicalClass) onlineAmountTwd = now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE;
     const slugs = grant.mode === "legacy" ? grant.courseSlugs : grant.courses.map(c => c.courseSlug);
     if (!slugs.includes(course.slug)) throw new CohortCheckoutError("此方案不包含班次對應課程");
     partner = await reserveDiscount(tx, input.partnerCode, onlineAmountTwd, code);
@@ -189,7 +192,10 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
     onlineAmountTwd = partner?.finalPrice ?? onlineAmountTwd;
   }
   const addonAmountTwd = addons.reduce((sum, addon) => sum + addon.amountMinor / 100, 0);
-  const amountTwd = cohort.priceTwd + onlineAmountTwd + addonAmountTwd;
+  // The plan price already pays for the seat. Keep the actual cohort catalog
+  // price in snapshot.priceTwd, separately from the amount charged for it.
+  const physicalAmountTwd = includesPhysicalClass ? 0 : cohort.priceTwd;
+  const amountTwd = physicalAmountTwd + onlineAmountTwd + addonAmountTwd;
   if (![cohort.priceTwd, onlineAmountTwd, amountTwd].every(n => Number.isSafeInteger(n) && n >= 0) || amountTwd <= 0 || amountTwd > 20_000_000) throw new CohortCheckoutError("付款金額無效");
   const offline = ["atm", "vacc", "cvs", "barcode"].includes(method);
   const expiresAt = new Date(Math.min(now + (offline ? 72 : 1) * 3600_000, cohort.signupDeadline.getTime(),
@@ -199,8 +205,8 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const reference = `COH${crypto.randomBytes(8).toString("hex")}`;
   const snapshot = { courseId: course.id, courseSlug: course.slug, courseTitle: course.title,
     cohortName: cohort.name, location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei" as const,
-    priceTwd: cohort.priceTwd, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version };
-  const checkoutData = { onlineAmountTwd, physicalAmountTwd: cohort.priceTwd, addonAmountTwd, addons, partner,
+    priceTwd: cohort.priceTwd, includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version };
+  const checkoutData = { includesPhysicalClass, onlineAmountTwd, physicalAmountTwd, addonAmountTwd, addons, partner,
     contractVersion: input.contractVersion ?? null, source: input.source?.slice(0, 100) ?? null,
     referralCode: input.referralCode?.slice(0, 64) ?? null, paymentMethod: input.paymentMethod ?? null };
   const [order] = await tx.insert(ordersTable).values({
@@ -213,7 +219,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   // line remains in the durable registration/order snapshot, not a fake catalog plan.
   if (planId !== null) await tx.insert(orderLinesTable).values([
     { orderId: order.id, lineType: "course_plan" as const, productPlanId: planId,
-      titleSnapshot: `${course.title} · ${cohort.name}`, unitAmount: (onlineAmountTwd + cohort.priceTwd) * 100,
+      titleSnapshot: `${course.title} · ${cohort.name}`, unitAmount: (onlineAmountTwd + physicalAmountTwd) * 100,
       currency: "TWD", quantity: 1, courseGrantSnapshot: grant },
     ...addons.map(addon => ({ orderId: order.id, lineType: "service" as const, serviceId: addon.id,
       titleSnapshot: addon.name, unitAmount: addon.amountMinor, currency: addon.currency, quantity: 1 })),

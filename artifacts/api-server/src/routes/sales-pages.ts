@@ -41,6 +41,8 @@ router.get("/sales-pages/by-path", async (req, res) => {
           .map((pl) => ({
             id: pl.id, code: pl.code, title: pl.title, description: pl.description,
             price: pl.price, originalPrice: pl.originalPrice, badge: pl.badge,
+            includesPhysicalClass: pl.includesPhysicalClass,
+            grantsCourseCodes: pl.grantsCourseCodes,
             features: pl.features || [], sortOrder: pl.sortOrder,
           }));
       }

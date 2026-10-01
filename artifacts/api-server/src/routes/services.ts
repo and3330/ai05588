@@ -20,6 +20,7 @@ import { getBaseUrl } from "../lib/base-url";
 import { generateUniqueReferralCode } from "./referral";
 import { incrementPartnerCodeUsage, validatePartnerCode } from "./partner";
 import type { CourseGrantSnapshot } from "../lib/courseAccess";
+import { assertOnlineOnlyCheckoutAllowed, PhysicalClassCheckoutRequiredError } from "../lib/courseAccess";
 import { authenticatedSessionUserId } from "../lib/serviceCommercePolicy";
 
 const router: IRouter = Router();
@@ -266,6 +267,11 @@ router.post("/checkout/course", async (req, res) => {
     return;
   }
   try {
+    // Reject before creating a guest account; repeat under the plan lock below
+    // so a catalog edit cannot bypass the seat-reserving checkout.
+    const [selectedPlan] = await db.select({ includesPhysicalClass: productPlansTable.includesPhysicalClass })
+      .from(productPlansTable).where(eq(productPlansTable.id, planId)).limit(1);
+    if (selectedPlan) assertOnlineOnlyCheckoutAllowed(selectedPlan);
     const contractVersion = typeof body.contractVersion === "string" ? body.contractVersion : "";
     const signatureData = typeof body.signatureData === "string" ? body.signatureData : null;
     if (!VALID_CONTRACT_VERSIONS.has(contractVersion) || (signatureData && !/^data:image\/(png|jpeg|webp);base64,/.test(signatureData))) {
@@ -332,12 +338,14 @@ router.post("/checkout/course", async (req, res) => {
         const [plan] = await tx.select({
           id: productPlansTable.id, code: productPlansTable.code, title: productPlansTable.title,
           price: productPlansTable.price, grantsCourseCodes: productPlansTable.grantsCourseCodes, isActive: productPlansTable.isActive,
+          includesPhysicalClass: productPlansTable.includesPhysicalClass,
           productCurrency: productsTable.currency, productActive: productsTable.isActive, courseActive: coursesTable.isActive,
         }).from(productPlansTable)
           .innerJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
           .innerJoin(coursesTable, eq(coursesTable.slug, productsTable.slug))
           .where(and(eq(productPlansTable.id, planId), eq(productsTable.slug, body.productSlug))).limit(1);
         if (!plan || !plan.isActive || !plan.productActive || !plan.courseActive) throw new Error("課程、產品或方案不存在或已下架");
+        assertOnlineOnlyCheckoutAllowed(plan);
         const mapped = await tx.select({
           id: servicesTable.id, name: servicesTable.name, price: servicesTable.price, currency: servicesTable.currency,
         }).from(productPlanServicesTable).innerJoin(servicesTable, eq(productPlanServicesTable.serviceId, servicesTable.id))
@@ -375,6 +383,10 @@ router.post("/checkout/course", async (req, res) => {
   } catch (error: any) {
     if (error?.code === "23505") {
       res.status(409).json({ message: "帳號或訂單資料重複，請登入後重試" });
+      return;
+    }
+    if (error instanceof PhysicalClassCheckoutRequiredError) {
+      res.status(400).json({ message: error.message });
       return;
     }
     console.error("Course service basket error:", error);

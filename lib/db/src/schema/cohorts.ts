@@ -13,6 +13,8 @@ export type CohortBookingSnapshot = {
   sessions: CohortSession[];
   timezone: "Asia/Taipei";
   priceTwd: number;
+  /** Absent on historical bookings; new reservations snapshot this explicitly. */
+  includesPhysicalClass?: boolean;
   signupDeadline: string;
   version: number;
 };

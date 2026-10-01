@@ -31,6 +31,7 @@ type Plan = {
   welcomeEmailTemplateCode: string | null;
   sortOrder: number;
   isActive: boolean;
+  includesPhysicalClass: boolean;
   paidCount: number;
   courseAccessLevels?: CourseAccessLevelMapping[];
   allowedServiceIds?: number[];
@@ -127,9 +128,11 @@ export default function AdminProducts() {
     open: false, mode: "create", data: {},
   });
 
-  const [planDialog, setPlanDialog] = useState<{ open: boolean; mode: "create" | "edit"; productId: number; data: Partial<Plan> & { id?: number; featuresText?: string; grantsText?: string; accessLevelsTouched?: boolean } }>({
-    open: false, mode: "create", productId: 0, data: {},
+  const [planDialog, setPlanDialog] = useState<{ open: boolean; mode: "create" | "edit"; productId: number; data: Partial<Plan> & { id?: number; featuresText?: string; grantsText?: string; accessLevelsTouched?: boolean; physicalClassError?: string } }>({
+    open: false, mode: "create", productId: 0, data: { includesPhysicalClass: false },
   });
+  const planProductCurrency = products.find((product) => product.id === planDialog.productId)?.currency?.trim().toUpperCase();
+  const canIncludePhysicalClass = planProductCurrency === "TWD";
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [accessLevelOptions, setAccessLevelOptions] = useState<Record<number, CourseAccessLevelOption[]>>({});
   const [accessLevelsLoading, setAccessLevelsLoading] = useState(false);
@@ -140,7 +143,11 @@ export default function AdminProducts() {
     try {
       const r = await fetch("/api/admin/products", { credentials: "include" });
       if (!r.ok) throw new Error("讀取失敗");
-      setProducts(await r.json());
+      const data: Product[] = await r.json();
+      setProducts(data.map((product) => ({
+        ...product,
+        plans: product.plans.map((plan) => ({ ...plan, includesPhysicalClass: plan.includesPhysicalClass ?? false })),
+      })));
     } catch (e) {
       toast({ title: "錯誤", description: String(e), variant: "destructive" });
     } finally { setLoading(false); }
@@ -275,13 +282,14 @@ export default function AdminProducts() {
   }
 
   function openCreatePlan(productId: number) {
-    setPlanDialog({ open: true, mode: "create", productId, data: { code: "", title: "", price: 0, sortOrder: 100, isActive: true, featuresText: "", grantsText: "", allowedServiceIds: [] } });
+    setPlanDialog({ open: true, mode: "create", productId, data: { code: "", title: "", price: 0, sortOrder: 100, isActive: true, includesPhysicalClass: false, featuresText: "", grantsText: "", allowedServiceIds: [] } });
   }
   function openEditPlan(plan: Plan) {
     setPlanDialog({
       open: true, mode: "edit", productId: plan.productId,
       data: {
         ...plan,
+        includesPhysicalClass: plan.includesPhysicalClass ?? false,
         featuresText: (plan.features || []).join("\n"),
         grantsText: (plan.grantsCourseCodes || []).join(","),
         accessLevelsTouched: false,
@@ -291,6 +299,12 @@ export default function AdminProducts() {
 
   async function savePlan() {
     const d = planDialog.data;
+    if (d.includesPhysicalClass && !canIncludePhysicalClass) {
+      const physicalClassError = "包含實體課的方案僅支援 TWD 幣別，請先將產品幣別設為 TWD，或取消「方案包含實體課」。";
+      setPlanDialog((s) => ({ ...s, data: { ...s.data, physicalClassError } }));
+      toast({ title: "無法儲存", description: physicalClassError, variant: "destructive" });
+      return;
+    }
     const grantsCourseCodes = (d.grantsText || "").split(",").map((s) => s.trim()).filter(Boolean);
     const mappings = d.courseAccessLevels || [];
     const invalidMapping = mappings.some((mapping) => {
@@ -324,6 +338,7 @@ export default function AdminProducts() {
       grantsCourseCodes,
       welcomeEmailTemplateCode: d.welcomeEmailTemplateCode || null,
       sortOrder: Number(d.sortOrder) || 0, isActive: !!d.isActive,
+      includesPhysicalClass: !!d.includesPhysicalClass,
     };
     // Leave existing legacy plans untouched unless an admin explicitly chooses
     // or clears an access level. This avoids any automatic old-plan remapping.
@@ -356,6 +371,7 @@ export default function AdminProducts() {
       originalPrice: plan.originalPrice, badge: plan.badge, features: plan.features,
       grantsCourseCodes: plan.grantsCourseCodes, welcomeEmailTemplateCode: plan.welcomeEmailTemplateCode,
       sortOrder: plan.sortOrder, isActive: !plan.isActive,
+      includesPhysicalClass: !!plan.includesPhysicalClass,
     };
     if (plan.courseAccessLevels) body.courseAccessLevels = plan.courseAccessLevels;
     try {
@@ -628,7 +644,7 @@ export default function AdminProducts() {
                   {p.isActive ? "停用產品" : "啟用產品"}
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => openEditProduct(p)}>編輯產品</Button>
-                <Button size="sm" onClick={() => openCreatePlan(p.id)}>＋ 新增方案</Button>
+                <Button size="sm" onClick={() => openCreatePlan(p.id)} data-testid={`button-create-plan-${p.id}`}>＋ 新增方案</Button>
               </div>
             </CardHeader>
             <CardContent>
@@ -737,6 +753,29 @@ export default function AdminProducts() {
               <div><Label>售價</Label><Input type="number" value={planDialog.data.price ?? 0} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, price: Number(e.target.value) } }))} /></div>
               <div><Label>原價 (可空)</Label><Input type="number" value={planDialog.data.originalPrice ?? ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, originalPrice: e.target.value === "" ? null : Number(e.target.value) } }))} /></div>
               <div><Label>排序</Label><Input type="number" value={planDialog.data.sortOrder ?? 0} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, sortOrder: Number(e.target.value) } }))} /></div>
+            </div>
+            <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
+              <div className="flex items-center gap-2">
+                <input
+                  id="plan-includes-physical-class"
+                  type="checkbox"
+                  checked={!!planDialog.data.includesPhysicalClass}
+                  disabled={!canIncludePhysicalClass && !planDialog.data.includesPhysicalClass}
+                  aria-describedby="plan-includes-physical-class-help"
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    if (checked && !canIncludePhysicalClass) return;
+                    setPlanDialog((s) => ({ ...s, data: { ...s.data, includesPhysicalClass: checked, physicalClassError: undefined } }));
+                  }}
+                  data-testid="checkbox-plan-includes-physical-class"
+                />
+                <Label htmlFor="plan-includes-physical-class">方案包含實體課</Label>
+              </div>
+              <p id="plan-includes-physical-class-help" className="text-xs leading-relaxed text-muted-foreground">
+                方案價格已含實體課，學員結帳須選擇梯次，不會另加實體課費用
+              </p>
+              {!canIncludePhysicalClass && <p className="text-xs text-amber-700">包含實體課僅支援 TWD 幣別，請先將產品幣別設為 TWD；已勾選的方案可取消勾選。</p>}
+              {planDialog.data.physicalClassError && <p role="alert" className="text-xs text-destructive" data-testid="plan-physical-class-error">{planDialog.data.physicalClassError}</p>}
             </div>
             <div><Label>徽章 (badge)</Label><Input value={planDialog.data.badge || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, badge: e.target.value } }))} placeholder="最划算" /></div>
             <div><Label>特色（每行一項）</Label><Textarea rows={4} value={planDialog.data.featuresText || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, featuresText: e.target.value } }))} /></div>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import puppeteer from "puppeteer";
@@ -69,10 +69,15 @@ async function attachFixtures(page, captured) {
       return;
     }
     if (url.pathname === "/api/cohorts") {
-      await request.respond({ contentType: "application/json", body: JSON.stringify({ cohorts: captured.cohortFixture ? [{
-        id: 501, courseSlug: "fixture-course", courseTitle: "Fixture course", name: "Taipei fixture",
-        location: "Taipei", priceTwd: captured.cohortPrice ?? 6000, remainingSeats: 3, status: "open",
-        signupDeadline: "2099-01-01T00:00:00.000Z",
+      const slug = url.searchParams.get("courseSlug");
+      captured.cohortRequests ??= [];
+      captured.cohortRequests.push(slug);
+      await request.respond({ contentType: "application/json", body: JSON.stringify({ cohorts: captured.cohortsBySlug
+        ? captured.cohortsBySlug[slug] || []
+        : captured.cohortFixture ? [{
+        id: 501, courseSlug: captured.productSlug || "fixture-course", courseTitle: "Fixture course", name: "Taipei fixture",
+        location: "Taipei", priceTwd: captured.cohortPrice ?? 6000, remainingSeats: captured.remainingSeats ?? 3, status: captured.cohortStatus || "open",
+        signupDeadline: captured.deadline || "2099-01-01T00:00:00.000Z",
         sessions: [{ startsAt: "2099-02-01T01:00:00.000Z", endsAt: "2099-02-01T04:00:00.000Z" }],
       }] : [] }) });
       return;
@@ -94,8 +99,16 @@ async function attachFixtures(page, captured) {
       await request.respond({ contentType: "text/html", body: "<p>Fixture gateway, payment not completed.</p>" });
       return;
     }
-    if (url.pathname === "/api/products/fixture-course") {
-      await request.respond({ contentType: "application/json", body: JSON.stringify({ product, campaign: product, plans }) });
+    if (url.pathname === `/api/products/${captured.productSlug || "fixture-course"}`) {
+      const fixturePlans = captured.plans || (captured.includedPlan ? [
+        plans[0], { ...plans[1], includesPhysicalClass: true, price: captured.planPrice ?? 6000 },
+      ] : plans).map(plan => ({
+        ...plan,
+        ...(captured.legacyGrants ? {} : { grantsCourseCodes: [captured.productSlug || "fixture-course"] }),
+      }));
+      await request.respond({ contentType: "application/json", body: JSON.stringify({
+        product: { ...product, slug: captured.productSlug || product.slug }, plans: fixturePlans,
+      }) });
       return;
     }
     if (url.pathname === "/api/services") {
@@ -108,7 +121,7 @@ async function attachFixtures(page, captured) {
     }
     if (url.pathname === "/api/partner/validate/FIXTURE") {
       await request.respond({ contentType: "application/json", body: JSON.stringify({
-        valid: true, code: "FIXTURE", discountAmount: 100, finalPrice: 1200, partnerName: "Fixture Partner",
+        valid: true, code: "FIXTURE", discountAmount: 100, finalPrice: Number(url.searchParams.get("basePrice")) - 100, partnerName: "Fixture Partner",
       }) });
       return;
     }
@@ -137,6 +150,12 @@ async function attachFixtures(page, captured) {
       }) });
       return;
     }
+    if (url.pathname.startsWith("/api/")) {
+      captured.unexpectedApi ??= [];
+      captured.unexpectedApi.push(url.pathname);
+      await request.respond({ status: 400, contentType: "application/json", body: JSON.stringify({ message: "Unexpected fixture API" }) });
+      return;
+    }
     if (url.hostname === "127.0.0.1") {
       await request.continue();
       return;
@@ -148,7 +167,7 @@ async function attachFixtures(page, captured) {
 async function completeRequiredForm(page) {
   await page.type('input[placeholder="例：王小明"]', "Fixture Buyer");
   await page.type('input[placeholder="例：you@email.com"]', "buyer@example.com");
-  await page.select('select[required]', "+886");
+   await page.select('select[required]:not([aria-label])', "+886");
   await page.type('input[placeholder="例：912345678"]', "912345678");
   await page.type('input[placeholder="至少 6 個字元"]', "fixture-password");
   await page.click('[data-testid="checkout-terms-agreement"]');
@@ -160,8 +179,11 @@ async function openCheckout(browser, origin, captured, suffix = "", waitForPlans
   const page = await browser.newPage();
   await attachFixtures(page, captured);
   await page.evaluateOnNewDocument(() => localStorage.setItem("referral_code", "REF-001"));
-  await page.goto(`${origin}/course/fixture-course/CHECKOUT${suffix}`, { waitUntil: "domcontentloaded" });
-  if (waitForPlans) await page.waitForSelector('[data-testid="course-plan-11"]');
+   await page.goto(`${origin}/course/${captured.productSlug || "fixture-course"}/CHECKOUT${suffix}`, { waitUntil: "domcontentloaded" });
+   if (waitForPlans) {
+     await page.waitForSelector('[data-testid="course-plan-11"]');
+     await page.waitForSelector('select[aria-label="實體課梯次"]');
+   }
   return page;
 }
 
@@ -262,6 +284,7 @@ try {
     ["藍新金流付款", "newebpay", undefined],
     ["綠界信用卡分 3 期", "ecpay", 3],
     ["綠界信用卡分 6 期", "ecpay", 6],
+    ["Pay4U 付款", "pay4u", undefined],
   ]) {
     const page = await openCheckout(browser, origin, captured);
     await page.select('select[aria-label="實體課梯次"]', "501");
@@ -281,6 +304,228 @@ try {
     assert.equal(captured.cohort.installment, installment);
     await page.close();
   }
+
+  // Included packages on Vibecoding and the shared route never add the cohort
+  // price. Every gateway preserves services and uses the cohort checkout.
+  const gateways = [
+    ["信用卡一次付清", "stripe", undefined],
+    ["Airwallex 信用卡一次付清", "airwallex", undefined],
+    ["藍新金流付款", "newebpay", undefined],
+    ["綠界信用卡分 3 期", "ecpay", 3],
+    ["綠界信用卡分 6 期", "ecpay", 6],
+    ["Pay4U 付款", "pay4u", undefined],
+  ];
+  async function clickGateway(page, label) {
+    await page.evaluate(text => {
+      const button = [...document.querySelectorAll("button")].find(b => [...b.querySelectorAll("p")].some(p => p.textContent === text));
+      if (!button) throw new Error(`Missing payment option: ${text}`);
+      button.click();
+    }, label);
+  }
+  for (const [index, [label, gateway, installment]] of gateways.entries()) {
+    const fixture = { includedPlan: true, cohortFixture: true, productSlug: index % 2 ? "fixture-course" : "vibecoding" };
+    const page = await openCheckout(browser, origin, fixture, "?plan=pro");
+    assert.match(await page.$eval('[data-testid="course-plan-12"]', el => el.textContent), /含實體課/);
+    assert.equal(await page.$eval('button[type="submit"]', el => el.disabled), true);
+    await page.evaluate(() => document.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    await page.waitForFunction(() => document.body.textContent.includes("此方案含實體課，請先選擇開放報名的梯次，或改選純線上方案"));
+    assert.equal(await page.$('[data-testid="addon-skip"]'), null);
+    await page.select('select[aria-label="實體課梯次"]', "501");
+    const selectorText = await page.$eval('[data-testid="cohort-selector"]', el => el.textContent);
+    assert.match(selectorText, /已含於方案/);
+    assert.doesNotMatch(selectorText, /加購實體課|TWD 12,000/);
+    if (index === 0) {
+      await page.setViewport({ width: 1280, height: 1000 });
+      const screenshotDir = new URL("../screenshots/", import.meta.url).pathname;
+      mkdirSync(screenshotDir, { recursive: true });
+      await page.screenshot({ path: join(screenshotDir, "included-plan-fixture.png"), fullPage: true });
+    }
+    await page.click('[data-testid="partner-code-toggle"]');
+    await page.type('[data-testid="partner-code-input"]', "fixture");
+    await page.click('[data-testid="partner-code-apply"]');
+    await page.waitForFunction(() => document.body.textContent.includes("已套用折扣碼"));
+    await completeRequiredForm(page);
+    await page.waitForSelector('[data-testid="addon-service-81"]');
+    await page.click('[data-testid="addon-service-81"]');
+    for (const testId of ["checkout-payable-total", "addon-payable-total"]) {
+      assert.match(await page.$eval(`[data-testid="${testId}"]`, el => el.textContent), /7,100\.00/);
+    }
+    await page.click('[data-testid="addon-continue"]');
+    await page.waitForSelector('[data-testid="plain-stripe-pay"]');
+    assert.match(await page.$eval('[data-testid="payment-payable-total"]', el => el.textContent), /7,100\.00/);
+    await clickGateway(page, label);
+    await page.waitForFunction(() => location.pathname === "/fixture-gateway");
+    assert.equal(fixture.cohort.cohortId, 501);
+    assert.equal(fixture.cohort.planCode, "pro");
+    assert.equal(fixture.cohort.mode, "bundle");
+    assert.equal(fixture.cohort.gateway, gateway);
+    assert.equal(fixture.cohort.installment, installment);
+    assert.equal(fixture.cohort.partnerCode, "FIXTURE");
+    assert.deepEqual(fixture.cohort.addonIds, [81]);
+    assert.equal(fixture.plain, undefined);
+    assert.equal(fixture.basket, undefined);
+    assert.equal(fixture.dispatch.method, ["ecpay", "newebpay"].includes(gateway) ? "POST" : "GET");
+    await page.close();
+  }
+
+  // A required cohort cleared after the modal opens cannot fall through to any
+  // legacy gateway, including the Stripe service-basket path.
+  for (const [label] of gateways) {
+    const fixture = { includedPlan: true, cohortFixture: true };
+    const page = await openCheckout(browser, origin, fixture, "?plan=pro");
+    await page.select('select[aria-label="實體課梯次"]', "501");
+    await completeRequiredForm(page);
+    await page.waitForSelector('[data-testid="addon-skip"]');
+    await page.click('[data-testid="addon-skip"]');
+    await page.waitForSelector('[data-testid="plain-stripe-pay"]');
+    await page.select('select[aria-label="實體課梯次"]', "");
+    await clickGateway(page, label);
+    await page.waitForFunction(() => document.body.textContent.includes("此方案含實體課，請先選擇開放報名的梯次，或改選純線上方案"));
+    assert.equal(fixture.cohort, undefined);
+    assert.equal(fixture.plain, undefined);
+    assert.equal(fixture.basket, undefined);
+    assert.equal((fixture.unexpectedApi || []).some(path => /checkout|pre-order/.test(path)), false);
+    await page.close();
+  }
+
+  // No seats, closed/deadline-passed, or absent cohorts prevent submission.
+  for (const unavailable of [{ cohortFixture: false }, { remainingSeats: 0 }, { cohortStatus: "closed" }, { deadline: "2000-01-01T00:00:00.000Z" }]) {
+    const fixture = { includedPlan: true, cohortFixture: true, ...unavailable };
+    const page = await openCheckout(browser, origin, fixture, "?plan=pro");
+    await page.waitForFunction(() => document.body.textContent.includes("此方案暫時無法購買"));
+    assert.equal(await page.$eval('button[type="submit"]', el => el.disabled), true);
+    await page.evaluate(() => document.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    assert.equal(await page.$('[data-testid="addon-skip"]'), null);
+    await page.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent === "改選純線上方案").click());
+    assert.equal(await page.$eval('button[type="submit"]', el => el.disabled), false);
+    assert.match(await page.$eval('[data-testid="cohort-selector"]', el => el.textContent), /加購實體課（選填）/);
+    assert.equal(fixture.cohort, undefined);
+    await page.close();
+  }
+
+  const switchingFixture = { includedPlan: true, cohortFixture: true };
+  const switchingPage = await openCheckout(browser, origin, switchingFixture, "?plan=pro");
+  await switchingPage.select('select[aria-label="實體課梯次"]', "501");
+  await switchingPage.click('[data-testid="course-plan-11"]');
+  await switchingPage.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]').value === "");
+  assert.equal(await switchingPage.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
+  assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /1,200/);
+  await switchingPage.select('select[aria-label="實體課梯次"]', "501");
+  assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /7,200/);
+  await switchingPage.click('[data-testid="course-plan-12"]');
+  await switchingPage.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]').value === "");
+  assert.equal(await switchingPage.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
+  assert.equal(await switchingPage.$eval('button[type="submit"]', el => el.disabled), true);
+  assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /6,000/);
+  await switchingPage.close();
+
+  // Revalidate again between service selection and payment selection.
+  const modalFixture = { includedPlan: true, cohortFixture: true };
+  const modalPage = await openCheckout(browser, origin, modalFixture, "?plan=pro");
+  await modalPage.select('select[aria-label="實體課梯次"]', "501");
+  await completeRequiredForm(modalPage);
+  await modalPage.waitForSelector('[data-testid="addon-service-81"]');
+  await modalPage.select('select[aria-label="實體課梯次"]', "");
+  await modalPage.click('[data-testid="addon-continue"]');
+  await modalPage.waitForFunction(() => document.body.textContent.includes("此方案含實體課，請先選擇開放報名的梯次，或改選純線上方案"));
+  assert.equal(await modalPage.$('[data-testid="plain-stripe-pay"]'), null);
+  assert.equal(modalFixture.cohort, undefined);
+  await modalPage.close();
+
+  // Minimum uses discounted package + services, never the cohort's list price.
+  for (const planPrice of [3899, 3900]) {
+    const fixture = { includedPlan: true, cohortFixture: true, planPrice };
+    const page = await openCheckout(browser, origin, fixture, "?plan=pro");
+    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.click('[data-testid="partner-code-toggle"]');
+    await page.type('[data-testid="partner-code-input"]', "fixture");
+    await page.click('[data-testid="partner-code-apply"]');
+    await page.waitForFunction(() => document.body.textContent.includes("已套用折扣碼"));
+    await completeRequiredForm(page);
+    await page.waitForSelector('[data-testid="addon-service-81"]');
+    await page.click('[data-testid="addon-service-81"]');
+    await page.click('[data-testid="addon-continue"]');
+    await page.waitForSelector('[data-testid="plain-stripe-pay"]');
+    await clickGateway(page, "綠界信用卡分 3 期");
+    if (planPrice === 3899) {
+      await page.waitForFunction(() => document.body.textContent.includes("最低金額為 TWD 5,000"));
+      assert.equal(fixture.cohort, undefined);
+    } else {
+      await page.waitForFunction(() => location.pathname === "/fixture-gateway");
+      assert.deepEqual(fixture.cohort.addonIds, [81]);
+    }
+    await page.close();
+  }
+
+  // Course eligibility comes from plan grants, not the product slug. Merge
+  // multiple grant catalogues, filter mismatched API rows, and deduplicate.
+  const grantCohort = (id, courseSlug) => ({
+    id, courseSlug, courseTitle: courseSlug, name: `Grant fixture ${id}`,
+    location: "Taipei", priceTwd: 8000, remainingSeats: 3, status: "open",
+    signupDeadline: "2099-01-01T00:00:00.000Z",
+    sessions: [{ startsAt: "2099-02-01T01:00:00.000Z", endsAt: "2099-02-01T04:00:00.000Z" }],
+  });
+  const grantPlans = [
+    { ...plans[0], includesPhysicalClass: true, grantsCourseCodes: ["ai-video"], price: 6000 },
+    { ...plans[1], includesPhysicalClass: true, grantsCourseCodes: ["vibecoding", "ai-video", "vibecoding"], price: 6000 },
+    { ...plans[0], id: 13, code: "empty", title: "No grants", includesPhysicalClass: true, grantsCourseCodes: [] },
+  ];
+  const cohortsBySlug = {
+    "ai-video": [grantCohort(601, "ai-video"), grantCohort(601, "ai-video"), grantCohort(999, "ungranted")],
+    vibecoding: [grantCohort(602, "vibecoding")],
+    "fixture-course": [grantCohort(777, "fixture-course")],
+  };
+  for (const [plan, cohortId] of [["starter", "601"], ["pro", "602"]]) {
+    const fixture = { plans: grantPlans, cohortsBySlug };
+    const page = await openCheckout(browser, origin, fixture, `?plan=${plan}`);
+    const options = await page.$$eval('select[aria-label="實體課梯次"] option', rows => rows.map(row => row.value));
+    assert.deepEqual(options, plan === "starter" ? ["", "601"] : ["", "601", "602"]);
+    assert.equal(fixture.cohortRequests.includes("fixture-course"), false);
+    await page.select('select[aria-label="實體課梯次"]', cohortId);
+    await completeRequiredForm(page);
+    await page.waitForSelector('[data-testid="addon-skip"]');
+    await page.click('[data-testid="addon-skip"]');
+    await page.waitForSelector('[data-testid="plain-stripe-pay"]');
+    await page.click('[data-testid="plain-stripe-pay"]');
+    await page.waitForFunction(() => location.pathname === "/fixture-gateway");
+    assert.equal(fixture.cohort.cohortId, Number(cohortId));
+    assert.equal(fixture.cohort.planCode, plan);
+    assert.equal(fixture.plain, undefined);
+    await page.close();
+  }
+
+  const grantSwitchFixture = { plans: grantPlans, cohortsBySlug };
+  const grantSwitchPage = await openCheckout(browser, origin, grantSwitchFixture, "?plan=pro");
+  await grantSwitchPage.select('select[aria-label="實體課梯次"]', "602");
+  await grantSwitchPage.click('[data-testid="course-plan-11"]');
+  await grantSwitchPage.waitForFunction(() => {
+    const select = document.querySelector('select[aria-label="實體課梯次"]');
+    return select?.value === "" && select.options.length === 2;
+  });
+  assert.equal(await grantSwitchPage.$eval('button[type="submit"]', el => el.disabled), true);
+  await grantSwitchPage.select('select[aria-label="實體課梯次"]', "601");
+  await grantSwitchPage.click('[data-testid="course-plan-13"]');
+  await grantSwitchPage.waitForFunction(() => document.body.textContent.includes("此方案暫時無法購買"));
+  assert.equal(await grantSwitchPage.$eval('button[type="submit"]', el => el.disabled), true);
+  assert.deepEqual(await grantSwitchPage.$$eval('select[aria-label="實體課梯次"] option', rows => rows.map(row => row.value)), [""]);
+  assert.equal(grantSwitchFixture.cohortRequests.includes("fixture-course"), false);
+  assert.equal(grantSwitchFixture.cohortRequests.includes(null), false);
+  await grantSwitchPage.click('[data-testid="course-plan-12"]');
+  await grantSwitchPage.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]')?.options.length === 3);
+  assert.equal(await grantSwitchPage.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
+  // Unrelated form updates don't refetch freshly-allocated grant arrays.
+  const requestCount = grantSwitchFixture.cohortRequests.length;
+  await grantSwitchPage.type('input[placeholder="例：王小明"]', "No refetch loop");
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(grantSwitchFixture.cohortRequests.length, requestCount);
+  await grantSwitchPage.close();
+
+  const legacyFixture = { cohortFixture: true, legacyGrants: true };
+  const legacyPage = await openCheckout(browser, origin, legacyFixture);
+  assert.deepEqual(legacyFixture.cohortRequests, ["fixture-course"]);
+  await legacyPage.select('select[aria-label="實體課梯次"]', "501");
+  assert.match(await legacyPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /7,200/);
+  await legacyPage.close();
 
   // Existing learners send no plan and dispatch all five gateways, including
   // both installment variants, through the same redirect/form boundary.

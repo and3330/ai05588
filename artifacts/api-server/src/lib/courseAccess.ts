@@ -575,21 +575,32 @@ export async function planHasScopedAccessLevels(planCode: string | null | undefi
   return !!row;
 }
 
+export class PhysicalClassCheckoutRequiredError extends Error {
+  constructor() { super("此方案已包含實體課，請先選擇對應班次後結帳"); }
+}
+
+export function assertOnlineOnlyCheckoutAllowed(plan: { includesPhysicalClass: boolean }): void {
+  if (plan.includesPhysicalClass) throw new PhysicalClassCheckoutRequiredError();
+}
+
 /** Validate optional generic checkout context server-side; never trust a URL
  * product slug to choose a plan, price, label, or post-payment destination. */
 export async function resolveActiveCheckoutPlan(
   productSlug: string | null | undefined,
   planCode: string | null | undefined,
+  executor?: DbExecutor,
 ): Promise<{ productSlug: string; productTitle: string; planCode: string; planTitle: string } | null> {
   const legacyAliases = new Set(["seminar", "ai-video", "global-starter", "global-full", "direct"]);
   if (!planCode) {
     if (productSlug) throw new Error("產品結帳缺少方案");
     return null;
   }
-  const [row] = await db.select({
+  const reader = executor ?? db;
+  const [row] = await reader.select({
     productSlug: productsTable.slug, productTitle: productsTable.title,
     planCode: productPlansTable.code, planTitle: productPlansTable.title,
     productActive: productsTable.isActive, planActive: productPlansTable.isActive,
+    includesPhysicalClass: productPlansTable.includesPhysicalClass,
   }).from(productPlansTable).innerJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
     .where(eq(productPlansTable.code, planCode)).limit(1);
   if (!row) {
@@ -601,7 +612,8 @@ export async function resolveActiveCheckoutPlan(
   if (!row.productActive || !row.planActive || (productSlug && row.productSlug !== productSlug)) {
     throw new Error("方案不屬於指定產品或已下架");
   }
-  await assertScopedPlanConfiguration(planCode);
+  assertOnlineOnlyCheckoutAllowed(row);
+  await assertScopedPlanConfiguration(planCode, reader);
   return { productSlug: row.productSlug, productTitle: row.productTitle, planCode: row.planCode, planTitle: row.planTitle };
 }
 

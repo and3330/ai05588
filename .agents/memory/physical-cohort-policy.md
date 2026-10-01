@@ -25,3 +25,15 @@ Do not invent a conversion to bundle them without an agreed pricing policy.
 Guest checkout status uses a capability token stored in browser session storage,
 not a token embedded in provider return URLs. Password-authenticated resume must
 reissue the token so a different tab/browser can read its payment status.
+
+Plans may explicitly include a physical seat in their advertised package price.
+These packages require choosing a confirmed, available cohort at checkout; never
+charge the cohort's standalone fee again or sell the package without its seat.
+Existing online-only offers and alumni upgrade pricing remain unchanged.
+
+**Why:** the owner wants to create complete online/physical packages rather than
+present every physical class as an extra charge.
+
+**How to apply:** match eligible cohorts to the plan's granted courses, not the
+product's marketing slug. A differently named or multi-course product is valid.
+Do not invent package prices or activate example offers on the owner's behalf.

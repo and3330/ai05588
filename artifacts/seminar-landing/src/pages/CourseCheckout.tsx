@@ -63,6 +63,8 @@ type Plan = {
   badge: string | null;
   features: string[];
   allowedServiceIds?: number[];
+  includesPhysicalClass?: boolean;
+  grantsCourseCodes?: string[];
 };
 
 type Campaign = {
@@ -91,15 +93,20 @@ export default function CourseCheckout() {
   // wouter routes are case-insensitive, so normalize the slug before asking
   // the case-sensitive API for the catalogue.
   const productSlug = matchesProductCheckout ? routeParams?.productSlug?.toLowerCase() : undefined;
-  const cohortState = useCohorts(productSlug || "ai-video");
   async function payPhysical(gateway: Gateway, installment?: number) {
-    if (!cohortState.selectedId) return false;
+    // Every gateway enters here before its online fallback. A missing required
+    // cohort (or a stale selection) must consume the attempt, never fall through.
+    const validation = validateForm();
+    if (validation) {
+      setShowPaymentModal(false);
+      setError(validation);
+      return true;
+    }
+    if (!cohortState.selectedId && !includesPhysicalClass) return false;
     setShowPaymentModal(false); setLoading(true); setError("");
     try {
-      const validation = validateForm();
-      if (validation) throw new Error(validation);
       if (!cohortState.selected || !isBookable(cohortState.selected)) throw new Error("請重新選擇開放報名的梯次");
-      if (gateway === "ecpay" && basketTotal / 100 + cohortState.selected.priceTwd < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
+      if (gateway === "ecpay" && payableTotal < 500000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
       await checkoutCohort({ cohortId: cohortState.selected.id, mode: "bundle", planCode: selectedPlan?.code, gateway, installment,
         addonIds: selectedEligibleAddonIds, name: name.trim(), email: email.trim(), phone: fullPhone(), password,
         contractVersion: CONTRACT_VERSION, partnerCode: hasPartnerCode ? partnerApplied?.code : undefined,
@@ -235,6 +242,14 @@ export default function CourseCheckout() {
   }, []);
 
   const selectedPlan = plans.find((p) => p.code === selectedCode);
+  const cohortState = useCohorts(selectedPlan
+    ? selectedPlan.grantsCourseCodes ?? [productSlug || "ai-video"]
+    : []);
+  const includesPhysicalClass = selectedPlan?.includesPhysicalClass === true;
+  const requiredCohortMissing = includesPhysicalClass && (
+    cohortState.loading || !!cohortState.error || !cohortState.selected || !isBookable(cohortState.selected)
+  );
+  const onlinePlan = plans.find((plan) => !plan.includesPhysicalClass);
   const basePrice = selectedPlan?.price ?? 0;
   const finalPrice = partnerApplied ? partnerApplied.finalPrice : basePrice;
   const currency = campaign?.currency || "";
@@ -259,7 +274,7 @@ export default function CourseCheckout() {
   // the server validates this commercial term again when creating the basket.
   const discountedCourseSubtotal = Math.round(finalPrice * 100);
   const basketTotal = discountedCourseSubtotal + addonTotal;
-  const physicalTotal = (cohortState.selected?.priceTwd ?? 0) * 100;
+  const physicalTotal = includesPhysicalClass ? 0 : (cohortState.selected?.priceTwd ?? 0) * 100;
   const payableTotal = basketTotal + physicalTotal;
   const formattedPayableTotal = addonTotal > 0
     ? formatServiceMoney(payableTotal)
@@ -268,6 +283,11 @@ export default function CourseCheckout() {
   const hasSelectedAddons = selectedEligibleAddonIds.length > 0;
 
   function validateForm(): string | null {
+    if (!selectedPlan) return "請先選擇方案";
+    if (requiredCohortMissing) return "此方案含實體課，請先選擇開放報名的梯次，或改選純線上方案";
+    if (cohortState.selectedId && (cohortState.loading || !!cohortState.error || !cohortState.selected || !isBookable(cohortState.selected))) {
+      return "請重新選擇開放報名的梯次";
+    }
     if (!name.trim() || !email.trim() || !countryCode || !phone.trim() || !password) {
       return "請填寫所有欄位（包含手機國碼）";
     }
@@ -333,6 +353,29 @@ export default function CourseCheckout() {
       setPartnerError("方案已變更，請重新套用合作碼");
     }
   }, [selectedCode]);
+
+  // Do not turn an included seat into a paid add-on on switching to online.
+  useEffect(() => {
+    cohortState.setSelectedId("");
+    setShowAddonModal(false);
+    setShowPaymentModal(false);
+  }, [includesPhysicalClass]);
+
+  useEffect(() => {
+    setError("");
+  }, [cohortState.selectedId, selectedCode]);
+
+  function openPaymentModal(skipAddons = false) {
+    const validation = validateForm();
+    if (validation) {
+      setError(validation);
+      setShowAddonModal(false);
+      return;
+    }
+    if (skipAddons) setSelectedAddonIds([]);
+    setShowAddonModal(false);
+    setShowPaymentModal(true);
+  }
 
   // Changing plans can make a previously selected service ineligible. Keep
   // customer details intact, but never carry an ineligible add-on forward.
@@ -821,6 +864,7 @@ export default function CourseCheckout() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap mb-1">
                           <span className="font-black text-base">{p.title}</span>
+                          {p.includesPhysicalClass && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">含實體課</span>}
                           {p.badge && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500">
                               {p.badge}
@@ -860,7 +904,13 @@ export default function CourseCheckout() {
             })}
           </div>
 
-          <CohortSelector state={cohortState} onlineTotal={basketTotal / 100} />
+          <CohortSelector state={cohortState} onlineTotal={basketTotal / 100} includedInPlan={includesPhysicalClass} />
+          {requiredCohortMissing && (
+            <div className="mb-4 text-sm" role="status">
+              <p>此方案含實體課，請先選擇開放報名的梯次才能購買。</p>
+              {onlinePlan && <button type="button" className="text-primary underline mt-2" onClick={() => setSelectedCode(onlinePlan.code)}>改選純線上方案</button>}
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1.5">姓名</label>
@@ -1099,7 +1149,7 @@ export default function CourseCheckout() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || requiredCohortMissing}
               className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-black text-base bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
@@ -1180,7 +1230,7 @@ export default function CourseCheckout() {
             {cohortState.selected && (
               <div className="border-t border-border mt-4 pt-4 flex justify-between gap-3 text-sm">
                 <span>實體課：{cohortState.selected.name}</span>
-                <span className="shrink-0">{formatPlanMoney(physicalTotal / 100)}</span>
+                <span className="shrink-0">{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span>
               </div>
             )}
             <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between" data-testid="checkout-payable-total" aria-live="polite">
@@ -1285,17 +1335,14 @@ export default function CourseCheckout() {
                   <span className="text-sm font-bold">目前總額</span>
                   <span className="text-xl font-black" data-testid="addon-payable-total">{formattedPayableTotal}</span>
                 </div>
+                {cohortState.selected && <p className="text-sm">實體課：{cohortState.selected.name} · {includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</p>}
                 <p className="text-xs text-muted-foreground">最終金額、幣別與服務資格由伺服器於建立付款時確認。</p>
               </div>
 
               <div className="border-t border-border p-4 sm:p-5 flex flex-col-reverse sm:flex-row gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedAddonIds([]);
-                    setShowAddonModal(false);
-                    setShowPaymentModal(true);
-                  }}
+                  onClick={() => openPaymentModal(true)}
                   data-testid="addon-skip"
                   className="flex-1 px-4 py-3 rounded-xl border-2 border-border font-bold text-sm hover:border-primary/40 transition-colors"
                 >
@@ -1304,10 +1351,7 @@ export default function CourseCheckout() {
                 <button
                   type="button"
                   disabled={servicesLoadState === "loading"}
-                  onClick={() => {
-                    setShowAddonModal(false);
-                    setShowPaymentModal(true);
-                  }}
+                  onClick={() => openPaymentModal()}
                   data-testid="addon-continue"
                   className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-black text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -1348,7 +1392,7 @@ export default function CourseCheckout() {
               </div>
 
               <div className="p-5 space-y-3">
-                {hasSelectedAddons ? (
+                {hasSelectedAddons && !includesPhysicalClass ? (
                   <>
                     <div className="rounded-xl border border-primary/30 bg-primary/5 p-4">
                       <div className="flex items-center gap-2 font-black">
@@ -1379,7 +1423,7 @@ export default function CourseCheckout() {
                       {cohortState.selected && (
                         <div className="flex justify-between gap-3">
                           <span>實體課：{cohortState.selected.name}</span>
-                          <span>{formatPlanMoney(physicalTotal / 100)}</span>
+                          <span>{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span>
                         </div>
                       )}
                       <div className="border-t border-border pt-2 flex justify-between gap-3 font-black" data-testid="payment-payable-total">
@@ -1415,6 +1459,12 @@ export default function CourseCheckout() {
                   </>
                 ) : (
                   <>
+                <div className="rounded-xl border border-border p-4 space-y-2 text-sm">
+                  <div className="flex justify-between gap-3"><span>{selectedPlan?.title}</span><span>{formatPlanMoney(finalPrice)}</span></div>
+                  {cohortState.selected && <div className="flex justify-between gap-3"><span>實體課：{cohortState.selected.name}</span><span>{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span></div>}
+                  {selectedAddons.map(service => <div key={service.id} className="flex justify-between gap-3"><span>{service.name}</span><span>{formatServiceMoney(service.price)}</span></div>)}
+                  <div className="border-t border-border pt-2 flex justify-between gap-3 font-black" data-testid="payment-payable-total"><span>應付總額</span><span>{formattedPayableTotal}</span></div>
+                </div>
                 <div className="flex flex-col items-center gap-1.5 pb-1">
                   <div className="inline-flex rounded-lg border border-border p-0.5">
                     <button
@@ -1510,6 +1560,13 @@ export default function CourseCheckout() {
                       <ArrowRight className="w-5 h-5 text-indigo-600 shrink-0" />
                     </button>
                     </>)}
+
+                    {(includesPhysicalClass || cohortState.selected) && (
+                      <button type="button" onClick={() => void payPhysical("pay4u")} className="w-full p-4 rounded-2xl border-2 border-border text-left">
+                        <p className="text-base font-bold">Pay4U 付款</p>
+                        <p className="text-xs text-muted-foreground">前往 Pay4U 完成付款</p>
+                      </button>
+                    )}
 
                     {!isGenericCheckout && (
                       <button

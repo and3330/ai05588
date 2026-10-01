@@ -193,6 +193,8 @@ router.get("/products/:slug", async (req, res) => {
         title: p.title,
         description: p.description,
         price: p.price,
+        includesPhysicalClass: p.includesPhysicalClass,
+        grantsCourseCodes: p.grantsCourseCodes,
         originalPrice: p.originalPrice ?? null,
         badge: p.badge,
         features: p.features || [],
@@ -360,6 +362,11 @@ router.put("/admin/products/:id", requireAdmin, async (req, res) => {
   if (typeof b.currency === "string") patch.currency = b.currency;
   if (typeof b.isActive === "boolean") patch.isActive = b.isActive;
   try {
+    if (typeof b.currency === "string" && b.currency.toUpperCase() !== "TWD") {
+      const [included] = await db.select({ id: productPlansTable.id }).from(productPlansTable)
+        .where(and(eq(productPlansTable.productId, id), eq(productPlansTable.includesPhysicalClass, true))).limit(1);
+      if (included) { res.status(400).json({ message: "包含實體課的方案僅支援 TWD，請先取消方案的包含實體課設定" }); return; }
+    }
     const [row] = await db.update(productsTable).set(patch).where(eq(productsTable.id, id)).returning();
     if (!row) { res.status(404).json({ message: "找不到產品" }); return; }
     res.json({ ...row, deadline: row.deadline.toISOString() });
@@ -377,7 +384,15 @@ router.post("/admin/products/:id/plans", requireAdmin, async (req, res) => {
   if (!b.code || !/^[a-z0-9-]+$/.test(b.code)) { res.status(400).json({ message: "方案代碼必須為小寫英數字與連字號" }); return; }
   if (!b.title?.trim()) { res.status(400).json({ message: "請填寫方案標題" }); return; }
   if (typeof b.price !== "number" || b.price < 0) { res.status(400).json({ message: "價格必須為非負數字" }); return; }
+  if (b.includesPhysicalClass !== undefined && typeof b.includesPhysicalClass !== "boolean") {
+    res.status(400).json({ message: "includesPhysicalClass 必須為布林值" }); return;
+  }
   try {
+    const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId)).limit(1);
+    if (!product) { res.status(404).json({ message: "找不到產品" }); return; }
+    if (b.includesPhysicalClass === true && product.currency.toUpperCase() !== "TWD") {
+      res.status(400).json({ message: "包含實體課的方案僅支援 TWD" }); return;
+    }
     const mappings = await validatePlanAccessLevelMappings(b.courseAccessLevels, Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : []);
     const [exists] = await db.select({ id: productPlansTable.id }).from(productPlansTable).where(eq(productPlansTable.code, b.code)).limit(1);
     if (exists) { res.status(409).json({ message: "方案代碼已存在" }); return; }
@@ -391,6 +406,7 @@ router.post("/admin/products/:id/plans", requireAdmin, async (req, res) => {
       badge: b.badge ?? null,
       features: Array.isArray(b.features) ? b.features : [],
       grantsCourseCodes: Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : [],
+      includesPhysicalClass: b.includesPhysicalClass ?? false,
       welcomeEmailTemplateCode: typeof b.welcomeEmailTemplateCode === "string" && b.welcomeEmailTemplateCode.trim() ? b.welcomeEmailTemplateCode : null,
       sortOrder: typeof b.sortOrder === "number" ? b.sortOrder : 0,
       isActive: b.isActive !== false,
@@ -407,7 +423,11 @@ router.put("/admin/plans/:id", requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ message: "無效的方案 ID" }); return; }
   const b = req.body as any;
+  if (b.includesPhysicalClass !== undefined && typeof b.includesPhysicalClass !== "boolean") {
+    res.status(400).json({ message: "includesPhysicalClass 必須為布林值" }); return;
+  }
   const patch: Record<string, any> = { updatedAt: new Date() };
+  if (typeof b.includesPhysicalClass === "boolean") patch.includesPhysicalClass = b.includesPhysicalClass;
   if (typeof b.title === "string" && b.title.trim()) patch.title = b.title;
   if (b.description !== undefined) patch.description = b.description;
   if (typeof b.price === "number" && b.price >= 0) patch.price = b.price;
@@ -426,6 +446,13 @@ router.put("/admin/plans/:id", requireAdmin, async (req, res) => {
   try {
     const [existing] = await db.select().from(productPlansTable).where(eq(productPlansTable.id, id)).limit(1);
     if (!existing) { res.status(404).json({ message: "找不到方案" }); return; }
+    if (b.includesPhysicalClass ?? existing.includesPhysicalClass) {
+      const [product] = await db.select().from(productsTable)
+        .where(eq(productsTable.id, patch.productId ?? existing.productId)).limit(1);
+      if (!product || product.currency.toUpperCase() !== "TWD") {
+        res.status(400).json({ message: "包含實體課的方案僅支援 TWD" }); return;
+      }
+    }
     const finalGrants = Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : existing.grantsCourseCodes;
     const mappings = b.courseAccessLevels === undefined
       ? undefined

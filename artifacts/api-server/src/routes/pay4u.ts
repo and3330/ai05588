@@ -78,6 +78,14 @@ router.post("/pay4u/landing-checkout", async (req, res) => {
     return;
   }
 
+  try {
+    const { resolveActiveCheckoutPlan } = await import("../lib/courseAccess");
+    await resolveActiveCheckoutPlan(req.body.productSlug, plan);
+  } catch (error) {
+    res.status(400).json({ message: error instanceof Error ? error.message : "方案無效" });
+    return;
+  }
+
   const isSeminarPlan = plan === "seminar";
   const seminarExpired = isSeminarExpired(req);
   const basePrice = isSeminarPlan ? (seminarExpired ? 9800 : 6888) : 7980;
