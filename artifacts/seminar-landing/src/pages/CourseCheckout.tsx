@@ -259,6 +259,11 @@ export default function CourseCheckout() {
   // the server validates this commercial term again when creating the basket.
   const discountedCourseSubtotal = Math.round(finalPrice * 100);
   const basketTotal = discountedCourseSubtotal + addonTotal;
+  const physicalTotal = (cohortState.selected?.priceTwd ?? 0) * 100;
+  const payableTotal = basketTotal + physicalTotal;
+  const formattedPayableTotal = addonTotal > 0
+    ? formatServiceMoney(payableTotal)
+    : formatPlanMoney(payableTotal / 100);
   const selectedEligibleAddonIds = selectedAddons.map((service) => service.id);
   const hasSelectedAddons = selectedEligibleAddonIds.length > 0;
 
@@ -1172,9 +1177,15 @@ export default function CourseCheckout() {
               </div>
             )}
 
-            <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between">
+            {cohortState.selected && (
+              <div className="border-t border-border mt-4 pt-4 flex justify-between gap-3 text-sm">
+                <span>實體課：{cohortState.selected.name}</span>
+                <span className="shrink-0">{formatPlanMoney(physicalTotal / 100)}</span>
+              </div>
+            )}
+            <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between" data-testid="checkout-payable-total" aria-live="polite">
               <span className="font-bold">應付總額</span>
-              <span className="text-2xl font-black">{hasSelectedAddons ? formatServiceMoney(basketTotal) : formatPlanMoney(finalPrice)}</span>
+              <span className="text-2xl font-black">{formattedPayableTotal}</span>
             </div>
           </div>
         </div>
@@ -1272,7 +1283,7 @@ export default function CourseCheckout() {
 
                 <div className="rounded-xl border border-border bg-muted/20 px-4 py-3 flex items-center justify-between gap-3">
                   <span className="text-sm font-bold">目前總額</span>
-                  <span className="text-xl font-black">{hasSelectedAddons ? formatServiceMoney(basketTotal) : formatPlanMoney(finalPrice)}</span>
+                  <span className="text-xl font-black" data-testid="addon-payable-total">{formattedPayableTotal}</span>
                 </div>
                 <p className="text-xs text-muted-foreground">最終金額、幣別與服務資格由伺服器於建立付款時確認。</p>
               </div>
@@ -1365,9 +1376,15 @@ export default function CourseCheckout() {
                           <span>{formatServiceMoney(service.price)}</span>
                         </div>
                       ))}
-                      <div className="border-t border-border pt-2 flex justify-between gap-3 font-black">
+                      {cohortState.selected && (
+                        <div className="flex justify-between gap-3">
+                          <span>實體課：{cohortState.selected.name}</span>
+                          <span>{formatPlanMoney(physicalTotal / 100)}</span>
+                        </div>
+                      )}
+                      <div className="border-t border-border pt-2 flex justify-between gap-3 font-black" data-testid="payment-payable-total">
                         <span>應付總額</span>
-                        <span>{formatServiceMoney(basketTotal)}</span>
+                        <span>{formattedPayableTotal}</span>
                       </div>
                     </div>
                     <button

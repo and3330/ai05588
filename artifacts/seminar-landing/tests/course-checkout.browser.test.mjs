@@ -227,13 +227,26 @@ try {
   // A physical add-on must retain the selected online plan and eligible service.
   captured.cohortFixture = true;
   const bundledPage = await openCheckout(browser, origin, captured);
+  const summaryTotal = () => bundledPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent);
+  assert.match(await summaryTotal(), /1,200/);
+  await bundledPage.click('[data-testid="course-plan-12"]');
+  assert.match(await summaryTotal(), /1,300/);
+  await bundledPage.select('select[aria-label="實體課梯次"]', "501");
+  assert.match(await summaryTotal(), /7,300/);
+  await bundledPage.click('[data-testid="course-plan-11"]');
+  assert.match(await summaryTotal(), /7,200/);
+  await bundledPage.select('select[aria-label="實體課梯次"]', "");
+  assert.match(await summaryTotal(), /1,200/);
   await bundledPage.click('[data-testid="course-plan-12"]');
   await bundledPage.select('select[aria-label="實體課梯次"]', "501");
   await completeRequiredForm(bundledPage);
   await bundledPage.waitForSelector('[data-testid="addon-service-81"]');
   await bundledPage.click('[data-testid="addon-service-81"]');
+  assert.match(await bundledPage.$eval('[data-testid="addon-payable-total"]', el => el.textContent), /8,500/);
+  assert.match(await summaryTotal(), /8,500/);
   await bundledPage.click('[data-testid="addon-continue"]');
   await bundledPage.waitForSelector('[data-testid="addon-stripe-pay"]');
+  assert.match(await bundledPage.$eval('[data-testid="payment-payable-total"]', el => el.textContent), /8,500/);
   await bundledPage.click('[data-testid="addon-stripe-pay"]');
   await bundledPage.waitForFunction(() => location.pathname === "/fixture-gateway");
   assert.equal(await bundledPage.evaluate(() => sessionStorage.getItem("cohort-status:900")), "fixture-status-token");
