@@ -17,6 +17,7 @@ function serialize(row: typeof registrations.$inferSelect) {
     status: row.status, paymentStatus: row.paymentStatus, amountTwd: row.amountTwd, currency: row.currency,
     snapshot: row.snapshot, courseSlug: row.snapshot.courseSlug, courseTitle: row.snapshot.courseTitle,
     cohortName: row.snapshot.cohortName, location: row.snapshot.location, sessions: row.snapshot.sessions,
+    bundleId: row.checkoutData.bundleId ?? null,
     expiresAt: row.expiresAt, needsReview: row.needsReview,
     reviewReason: row.reviewReason, paidAt: row.paidAt, createdAt: row.createdAt };
 }

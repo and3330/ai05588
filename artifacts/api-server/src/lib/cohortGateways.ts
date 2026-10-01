@@ -76,9 +76,10 @@ export async function createCohortGatewayCheckout(input: CohortGatewayCheckoutIn
     const { getNewebpayConfig, aesEncrypt, buildTradeSha } = await import("../routes/newebpay");
     const cfg = getNewebpayConfig();
     if (!cfg.configured) throw new Error("NewebPay is not configured");
-    const aliases: Record<string, string> = { atm: "VACC", vacc: "VACC", cvs: "CVS", credit: "CREDIT", linepay: "LINEPAY", applepay: "APPLEPAY", googlepay: "GOOGLEPAY", webatm: "WEBATM", barcode: "BARCODE", taiwanpay: "TAIWANPAY" };
-    const method = input.paymentMethod ? aliases[input.paymentMethod.toLowerCase().replace(/[_ -]/g, "")] : undefined;
-    if (input.paymentMethod && !method) throw new Error("Unsupported NewebPay payment method");
+    const aliases: Record<string, string> = { atm: "VACC", vacc: "VACC", cvs: "CVS", credit: "CREDIT", card: "CREDIT", linepay: "LINEPAY", applepay: "APPLEPAY", googlepay: "GOOGLEPAY", webatm: "WEBATM", barcode: "BARCODE", taiwanpay: "TAIWANPAY" };
+    const requestedMethod = input.paymentMethod?.toLowerCase().replace(/[_ -]/g, "");
+    const method = requestedMethod ? aliases[requestedMethod] : undefined;
+    if (requestedMethod && requestedMethod !== "creditoratm" && !method) throw new Error("Unsupported NewebPay payment method");
     if (input.installment && ![3, 6, 12, 18, 24, 30].includes(input.installment)) throw new Error("Invalid NewebPay installment");
     // Offline code deadlines are date-granular. Round DOWN, never beyond reservation.
     const taiwanDay = new Date(expiresAt.getTime() + 8 * 3600_000).toISOString().slice(0, 10);

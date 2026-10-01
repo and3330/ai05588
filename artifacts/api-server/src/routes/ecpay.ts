@@ -478,7 +478,7 @@ async function handleEcpayCallback(req: Request, res: Response, source: "notify"
         state: rtnCode === "1" ? "paid" : rtnCode === "10100073" || rtnCode === "2" ? "pending" : "failed",
       });
       if (source === "notify") res.send("1|OK");
-      else res.redirect(`/physical-class/status?registrationId=${encodeURIComponent(cohortIntent.id)}`);
+      else res.redirect(`/physical-class/status?${"items" in cohortIntent ? "bundleId" : "registrationId"}=${encodeURIComponent(cohortIntent.id)}`);
       return;
     }
     if (merchantTradeNo?.startsWith("COH") || body.CustomField1 === "physical_cohort") throw new Error("Unknown cohort payment reference");

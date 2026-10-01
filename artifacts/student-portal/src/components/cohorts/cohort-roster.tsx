@@ -67,12 +67,17 @@ export function CohortRoster({ cohort }: { cohort: Cohort }) {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-t border-border">
-                  <td className="px-3 py-2 font-medium">{r.name || `#${r.userId}`}</td>
+                <tr key={r.id} data-testid={`roster-registration-${r.id}`} className="border-t border-border">
+                  <td className="px-3 py-2 font-medium whitespace-nowrap">{r.name || `#${r.userId}`}</td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">{r.email}<br />{r.phone}</td>
                   <td className="px-3 py-2"><span className={`text-[11px] font-bold px-2 py-0.5 rounded ${STATUS_STYLE[r.status] || "bg-muted"}`}>{r.status}</span></td>
                   <td className="px-3 py-2 text-xs">{r.paymentStatus}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{formatTwd(r.amountTwd)}</td>
+                  <td className="px-3 py-2">
+                    <div className="whitespace-nowrap">{r.bundleId ? "合購訂單總額 " : ""}{formatTwd(r.amountTwd)}</div>
+                    {r.bundleId && (
+                      <p className="mt-1 min-w-40 max-w-xs break-all text-xs text-muted-foreground">合購訂單 {r.bundleId}：共用付款，非此梯次單獨費用，各列金額不可加總。</p>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-xs whitespace-nowrap">{formatTaipeiDateTime(r.createdAt)}</td>
                 </tr>
               ))}

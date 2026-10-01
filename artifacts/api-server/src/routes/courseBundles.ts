@@ -1,0 +1,114 @@
+import crypto from "node:crypto";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { db } from "@workspace/db";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { usersTable, courseBundlesTable as bundles, commerceSettingsTable } from "@workspace/db/schema";
+import { CohortCheckoutError } from "../lib/cohortCommerce";
+import { reserveCourseBundle, validateBundleInput, readDualCourseOffer, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
+import { createCohortGatewayCheckout } from "../lib/cohortGateways";
+import { requireSameOrigin } from "../lib/require-same-origin";
+import { getBaseUrl } from "../lib/base-url";
+import { generateUniqueReferralCode } from "./referral";
+
+const router: IRouter = Router();
+const hash = (s:string) => crypto.createHash("sha256").update(s).digest("hex");
+function serialize(row:Bundle) {
+  return { id:row.id,bundleId:row.id,status:row.status,paymentStatus:row.paymentStatus,amountTwd:row.amountTwd,currency:row.currency,
+    items:row.items.map(({grant,...item}) => item),discountTwd:row.discountTwd,expiresAt:row.expiresAt,needsReview:row.needsReview,
+    reviewReason:row.reviewReason,paidAt:row.paidAt,createdAt:row.createdAt };
+}
+const run = (fn:(req:Request,res:Response)=>Promise<unknown>) => async (req:Request,res:Response) => {
+  try { await fn(req,res); } catch(error) {
+    if (!(error instanceof CohortCheckoutError)) console.error("Course bundle request failed", error instanceof Error ? error.name : "unknown");
+    res.status(error instanceof CohortCheckoutError ? error.status : 503).json({message:error instanceof CohortCheckoutError ? error.message : "無法處理課程訂單，請稍後重試或聯絡客服"});
+  }
+};
+async function admin(req:Request,res:Response,next:NextFunction) {
+  if (!req.session.userId) { res.status(401).json({message:"未登入"}); return; }
+  try {
+    const [user] = await db.select({role:usersTable.role}).from(usersTable).where(eq(usersTable.id,req.session.userId));
+    if (user?.role !== "admin") { res.status(403).json({message:"沒有管理員權限"}); return; }
+    next();
+  } catch { res.status(503).json({message:"無法驗證管理員權限"}); }
+}
+router.get("/course-bundles/offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await readDualCourseOffer()); }));
+router.get("/admin/dual-course-offer",admin,run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await readDualCourseOffer()); }));
+router.put("/admin/dual-course-offer",requireSameOrigin,admin,run(async (req,res) => {
+  const {enabled,discountTwd} = req.body ?? {};
+  if (typeof enabled !== "boolean" || !Number.isSafeInteger(discountTwd) || discountTwd < 0) throw new CohortCheckoutError("請提供啟用狀態與非負整數折扣金額");
+  const value = {enabled,discountTwd};
+  await db.insert(commerceSettingsTable).values({key:"dual_course_offer",value}).onConflictDoUpdate({
+    target:commerceSettingsTable.key,set:{value,updatedAt:new Date()},
+  });
+  res.json(value);
+}));
+router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => {
+  let bundleId:string|undefined;
+  try {
+    const b = req.body ?? {};
+    for (const key of ["paymentMethod","name","email","phone","password","contractVersion","partnerCode","coupon","couponCode","discountCode","referralCode","source"]) {
+      if (b[key] !== undefined && (typeof b[key] !== "string" || b[key].length > 500)) throw new CohortCheckoutError("結帳欄位格式無效");
+    }
+    validateBundleInput(b);
+    let passwordHash:string|undefined;
+    const email = b.email?.trim().toLowerCase();
+    if (!req.session.userId) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !b.name?.trim() || !b.phone?.trim() || !b.password || b.password.length < 6) throw new CohortCheckoutError("請完成姓名、Email、手機與密碼");
+      passwordHash = await (await import("bcryptjs")).hash(b.password,10);
+    }
+    const statusToken = crypto.randomBytes(32).toString("hex");
+    const row = await db.transaction(async tx => {
+      let userId = req.session.userId;
+      if (!userId) {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${email},0))`);
+        const [existing] = await tx.select().from(usersTable).where(sql`lower(${usersTable.email}) = ${email}`);
+        if (existing) {
+          if (existing.isActive || !await (await import("bcryptjs")).compare(b.password,existing.passwordHash)) throw new CohortCheckoutError("此 Email 已有帳號，請先登入；未付款帳號請輸入原密碼",401);
+          userId = existing.id;
+        } else {
+          const [referrer] = b.referralCode ? await tx.select({id:usersTable.id}).from(usersTable).where(eq(usersTable.referralCode,b.referralCode.trim().toUpperCase())) : [];
+          const [user] = await tx.insert(usersTable).values({email,name:b.name.trim(),phone:b.phone.trim(),passwordHash:passwordHash!,
+            referralCode:await generateUniqueReferralCode(),referredBy:referrer?.id ?? null,isActive:false}).returning();
+          userId = user.id;
+        }
+      }
+      if (req.session.userId && b.referralCode?.trim()) {
+        const [referrer] = await tx.select({id:usersTable.id}).from(usersTable).where(eq(usersTable.referralCode,b.referralCode.trim().toUpperCase()));
+        if (referrer && referrer.id !== userId) await tx.update(usersTable).set({referredBy:referrer.id}).where(and(eq(usersTable.id,userId),sql`${usersTable.referredBy} IS NULL`));
+      }
+      return reserveCourseBundle(tx,{...b,userId,statusTokenHash:hash(statusToken),ipAddress:req.ip ?? null});
+    });
+    const previous = row.checkoutData.checkout;
+    if (previous && typeof previous === "object") {
+      res.json({bundleId:row.id,registrationId:row.id,statusToken,expiresAt:row.expiresAt,amountTwd:row.amountTwd,resumed:true,...previous,checkout:previous}); return;
+    }
+    bundleId = row.id;
+    const returnUrl = `${getBaseUrl()}/physical-class/status?bundleId=${encodeURIComponent(row.id)}`;
+    await db.update(bundles).set({checkoutData:{...row.checkoutData,returnUrl},updatedAt:new Date()}).where(eq(bundles.id,row.id));
+    const checkout = await createCohortGatewayCheckout({registrationId:row.id,reference:row.reference,gateway:row.gateway,
+      amountTwd:row.amountTwd,title:row.items.map(i=>`${i.courseTitle} · ${i.planTitle}`).join(" + "),
+      name:row.name,email:row.email,phone:row.phone ?? "",paymentMethod:b.paymentMethod,installment:b.installment,expiresAt:row.expiresAt,returnUrl});
+    await db.transaction(tx => attachBundleCheckout(tx,row.id,checkout));
+    res.json({bundleId:row.id,registrationId:row.id,statusToken,expiresAt:row.expiresAt,amountTwd:row.amountTwd,...checkout,checkout});
+  } catch(error) {
+    if (bundleId) await failBundleCheckout(bundleId).catch(() => console.error("Bundle cleanup failed; holds will expire"));
+    throw error;
+  }
+}));
+router.get("/course-bundles/me",run(async (req,res) => {
+  if (!req.session.userId) throw new CohortCheckoutError("請先登入",401);
+  const rows = await db.select().from(bundles).where(eq(bundles.userId,req.session.userId)).orderBy(desc(bundles.createdAt));
+  const current = [];
+  for (const row of rows) current.push(await db.transaction(tx => refreshBundle(tx,row)));
+  res.setHeader("Cache-Control","no-store");
+  res.json({bundles:current.map(serialize)});
+}));
+router.get("/course-bundles/:id/status",run(async (req,res) => {
+  const [row] = await db.select().from(bundles).where(eq(bundles.id,String(req.params.id)));
+  const token = typeof req.query.token === "string" && req.query.token.length <= 200 ? req.query.token : "";
+  if (!row || (row.userId !== req.session.userId && (!token || !row.statusTokenHash || hash(token) !== row.statusTokenHash))) throw new CohortCheckoutError("找不到訂單",404);
+  const current = await db.transaction(tx => refreshBundle(tx,row));
+  res.setHeader("Cache-Control","no-store");
+  res.json({bundle:serialize(current),...(current.status === "held" && current.paymentStatus === "pending" && current.expiresAt > new Date() && current.checkoutData.checkout ? {checkout:current.checkoutData.checkout} : {})});
+}));
+export default router;

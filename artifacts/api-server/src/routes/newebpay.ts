@@ -436,7 +436,7 @@ async function handleNewebpayBrowserReturn(req: Request, res: Response) {
     const { getCohortIntentByReference } = await import("../lib/cohortCommerce");
     const cohortIntent = await getCohortIntentByReference("newebpay", merchantOrderNo);
     if (cohortIntent) {
-      res.redirect(`/physical-class/status?registrationId=${encodeURIComponent(cohortIntent.id)}`);
+      res.redirect(`/physical-class/status?${"items" in cohortIntent ? "bundleId" : "registrationId"}=${encodeURIComponent(cohortIntent.id)}`);
       return;
     }
     if (merchantOrderNo.startsWith("COH")) throw new Error("Unknown cohort payment reference");

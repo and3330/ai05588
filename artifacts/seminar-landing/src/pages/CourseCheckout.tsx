@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "../components/PurchaseAgreement";
 import { Footer } from "../components/Footer";
+import { DualCourseCheckout } from "../components/DualCourseCheckout";
 
 const SHOW_ECPAY_INSTALLMENTS = true;
 
@@ -125,6 +126,8 @@ export default function CourseCheckout() {
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [loadingCampaign, setLoadingCampaign] = useState(true);
   const [catalogueReload, setCatalogueReload] = useState(0);
+  const dualEligible = productSlug === "vibecoding" || productSlug === "ai-video";
+  const [purchaseMode, setPurchaseMode] = useState<"single" | "dual">(() => (dualEligible && params.get("mode") === "dual" ? "dual" : "single"));
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -830,6 +833,20 @@ export default function CourseCheckout() {
         )}
       </div>
 
+      {dualEligible && (
+        <div className="max-w-5xl mx-auto px-4 pt-6" data-testid="purchase-mode">
+          <p className="text-sm font-bold mb-2">選擇購買方式</p>
+          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="購買方式">
+            {([["single", "單一課程", "只購買本課程"], ["dual", "雙課程", "Vibecoding + AI 影音實戰"]] as const).map(([m, t, d]) => (
+              <button key={m} type="button" role="radio" aria-checked={purchaseMode === m} onClick={() => { setPurchaseMode(m); setError(""); setShowPaymentModal(false); setShowAddonModal(false); }}
+                className={`rounded-2xl border p-4 text-left transition ${purchaseMode === m ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}>
+                <span className="block font-black">{t}</span><span className="block text-xs text-muted-foreground mt-1">{d}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {purchaseMode === "dual" && dualEligible ? <DualCourseCheckout onBackToSingle={() => setPurchaseMode("single")} /> : <>
       <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10 grid md:grid-cols-5 gap-6 md:gap-8">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
@@ -1747,6 +1764,7 @@ export default function CourseCheckout() {
         )}
       </AnimatePresence>
 
+      </>}
       <Footer />
     </div>
   );

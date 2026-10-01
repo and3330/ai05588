@@ -49,6 +49,13 @@ const myRegs = [
   { id: "a4-uuid-cancelled", cohortId: 1, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", cohortName: "新竹 3 月班", location: "新竹市東區", sessions: s1, status: "cancelled", paymentStatus: "pending", amountTwd: 4500, expiresAt: null, createdAt: iso("2099-02-01T10:00:00+08:00"), needsReview: false },
   { id: "a5-uuid-expired", cohortId: 1, courseSlug: "ai-web", courseTitle: "AI 無代碼建站", cohortName: "台南 2 月班", location: "台南市", sessions: s1, status: "held", paymentStatus: "pending", amountTwd: 4500, expiresAt: iso("2001-01-01T00:00:00Z"), createdAt: iso("2001-01-01T00:00:00Z"), needsReview: false },
 ];
+const bundleId = "fixture-shared-bundle";
+const bundleRegs = [
+  { ...myRegs[0], id: "bundle-vibecoding-seat", bundleId, courseSlug: "vibecoding", courseTitle: "Vibecoding", cohortName: "合購 Vibecoding 梯次", amountTwd: 12345 },
+  { ...myRegs[0], id: "bundle-ai-video-seat", bundleId, courseSlug: "ai-video", courseTitle: "AI 影片", cohortName: "合購 AI 影片梯次", amountTwd: 12345 },
+];
+myRegs.push(...bundleRegs);
+registrations.push({ ...registrations[1], id: "bundle-roster-seat", bundleId, name: "合購學員", amountTwd: 12345 });
 
 const json = (req, v, status = 200) => req.respond({ status, contentType: "application/json", body: JSON.stringify(v) });
 
@@ -119,6 +126,11 @@ async function clickText(page, text, root = "body") {
   assert.ok(ok, `clickable "${text}" not found`);
 }
 async function clickInCard(page, cardTitle, btn) {
+  // Save toasts can appear before the refreshed cohort list finishes loading.
+  await page.waitForFunction((title, b) => {
+    const card = [...document.querySelectorAll("h3")].find((h) => h.textContent.trim() === title)?.closest(".rounded-2xl");
+    return card && [...card.querySelectorAll("button")].some((x) => x.textContent.includes(b));
+  }, { timeout: 15000 }, cardTitle, btn);
   const ok = await page.evaluate((title, b) => {
     const card = [...document.querySelectorAll("h3")].find((h) => h.textContent.trim() === title)?.closest(".rounded-2xl");
     const el = card && [...card.querySelectorAll("button")].find((x) => x.textContent.includes(b));
@@ -218,6 +230,13 @@ try {
   // roster + CSV
   await clickInCard(a, "台北 6 月週末班", "名單");
   await waitText(a, "林怡君");
+  await waitText(a, "合購訂單總額");
+  const bundledRosterAmount = await a.$eval('[data-testid="roster-registration-bundle-roster-seat"] td:nth-child(5)', (element) => element.textContent);
+  assert.match(bundledRosterAmount, /合購訂單總額.*12,345/);
+  assert.match(bundledRosterAmount, /fixture-shared-bundle.*共用付款.*各列金額不可加總/);
+  const legacyRosterAmount = await a.$eval('[data-testid="roster-registration-3f1c2a9e-0000-4000-8000-000000000001"] td:nth-child(5)', (element) => element.textContent);
+  assert.match(legacyRosterAmount, /4,800/);
+  assert.ok(!legacyRosterAmount.includes("合購訂單總額"), "standalone roster amounts remain unchanged");
   await shot(a, "admin-roster", false);
   await clickText(a, "匯出 CSV", dlg);
   await a.waitForFunction(() => true);
@@ -266,9 +285,39 @@ try {
     const hrefs = await s.evaluate(() => [...document.querySelectorAll("a")].map((x) => x.getAttribute("href")).filter((h) => h?.startsWith("/physical-class")));
     assert.ok(hrefs.includes("/physical-class?courseSlug=ai-web&cohortId=3"), `open cohort link missing: ${hrefs}`);
     const resume = await s.evaluate(() => [...document.querySelectorAll("a")].filter((x) => x.textContent.includes("前往完成付款")).map((x) => x.getAttribute("href")));
-    assert.deepEqual(resume, ["/physical-class/status?registrationId=a1-uuid-pending"], `pending must resume existing hold: ${resume}`);
+    assert.deepEqual(resume, [
+      "/physical-class/status?registrationId=a1-uuid-pending",
+      "/physical-class/status?bundleId=fixture-shared-bundle",
+      "/physical-class/status?bundleId=fixture-shared-bundle",
+    ], `legacy booking resumes hold; both bundle seats resume one parent payment: ${resume}`);
+    for (const registration of bundleRegs) {
+      const selector = `[data-testid="registration-${registration.id}"]`;
+      const row = await s.$eval(selector, (element) => ({ text: element.textContent, href: element.querySelector("a")?.getAttribute("href") }));
+      assert.match(row.text, /合購訂單總額.*12,345/);
+      assert.match(row.text, /共用一筆付款.*非此梯次單獨費用.*請勿將各列金額加總/);
+      assert.ok(!row.text.includes("實體課費用"), "parent total cannot be mistaken for an individual seat charge");
+      assert.equal(row.href, "/physical-class/status?bundleId=fixture-shared-bundle");
+      assert.ok(!hrefs.some((href) => href.includes(`registrationId=${registration.id}`)), "children never receive independent payment links");
+    }
+    const legacyBookingText = await s.$eval('[data-testid="registration-a1-uuid-pending"]', (element) => element.textContent);
+    assert.match(legacyBookingText, /實體課費用.*4,800/);
+    assert.ok(!legacyBookingText.includes("合購訂單總額"));
+    for (const id of ["a2-uuid-confirmed", "a3-uuid-review", "a4-uuid-cancelled", "a5-uuid-expired"]) {
+      assert.equal(await s.$(`[data-testid="registration-${id}"] a`), null, "nonpending rows cannot initiate payment");
+    }
     assert.ok(!hrefs.includes("/physical-class?courseSlug=ai-web&cohortId=1"), "pending booking must not link to a fresh cohort selection");
     await shot(s, `student-my-cohorts-${label}`);
+
+    // A late-paid bundle still has two visible reservations, but neither can pay independently.
+    bundleRegs.forEach((registration) => Object.assign(registration, { status: "needs_review", paymentStatus: "paid", needsReview: true }));
+    await s.reload({ waitUntil: "domcontentloaded" });
+    for (const registration of bundleRegs) {
+      const selector = `[data-testid="registration-${registration.id}"]`;
+      await s.waitForSelector(selector);
+      assert.match(await s.$eval(selector, (element) => element.textContent), /付款待人工確認/);
+      assert.equal(await s.$(`${selector} a`), null, "review bundle child must not initiate another payment");
+    }
+    bundleRegs.forEach((registration) => Object.assign(registration, { status: "held", paymentStatus: "pending", needsReview: false }));
 
     await s.goto(`${baseUrl}/my-courses?tab=all`, { waitUntil: "domcontentloaded" });
     await waitText(s, "加報實體課");

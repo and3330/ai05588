@@ -42,6 +42,7 @@ export interface CohortInput {
 
 export interface AdminRegistration {
   id: string;
+  bundleId?: string | null;
   userId: number;
   name: string | null;
   email: string | null;
@@ -58,6 +59,7 @@ export interface AdminRegistration {
 
 export interface MyRegistration {
   id: string;
+  bundleId?: string | null;
   cohortId: number;
   courseSlug: string;
   courseTitle: string;
@@ -252,7 +254,8 @@ export function physicalClassHref(courseSlug: string, cohortId: number): string 
   return `/physical-class?courseSlug=${encodeURIComponent(courseSlug)}&cohortId=${cohortId}`;
 }
 
-/** Resume an existing held booking (same seat, cached checkout) on the seminar status page. Never re-selects a cohort. */
-export function physicalClassStatusHref(registrationId: string): string {
+/** Bundle children are seat reservations, never independently payable. Resume the parent when present. */
+export function physicalClassStatusHref(registrationId: string, bundleId?: string | null): string {
+  if (bundleId) return `/physical-class/status?bundleId=${encodeURIComponent(bundleId)}`;
   return `/physical-class/status?registrationId=${encodeURIComponent(registrationId)}`;
 }

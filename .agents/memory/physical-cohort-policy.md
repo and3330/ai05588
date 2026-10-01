@@ -37,3 +37,18 @@ present every physical class as an extra charge.
 **How to apply:** match eligible cohorts to the plan's granted courses, not the
 product's marketing slug. A differently named or multi-course product is valid.
 Do not invent package prices or activate example offers on the owner's behalf.
+
+Dual-course sales use two independent course selections, not a separate offer
+for every online/physical combination. Both physical seats must be reserved
+atomically, and overlapping sessions are rejected across all reservation paths.
+The shared order owns payment; child seat registrations must never initiate
+independent charges or have their parent totals summed.
+
+**Why:** a buyer can choose either or both physical classes, but pays once for
+the complete selection. Partial seat reservation or separate child payments
+would misrepresent that purchase.
+
+**How to apply:** apply the configured dual discount once against course-plan
+prices only, never against service add-ons or on top of a partner coupon.
+Zero configured discount means no advertised savings. Preserve course-local
+rights for paid guests rather than raising global account tier to grant access.

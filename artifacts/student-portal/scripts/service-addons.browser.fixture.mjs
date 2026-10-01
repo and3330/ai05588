@@ -73,6 +73,7 @@ async function intercept(request) {
       }],
     }]);
   }
+  if (url.pathname === "/api/admin/dual-course-offer" && request.method() === "GET") return json(request, { enabled: false, discountTwd: 0 });
   if (url.pathname === "/api/admin/services" && request.method() === "GET") return json(request, { services });
   if (url.pathname === "/api/admin/service-purchases") return json(request, { purchases: [] });
   if (url.pathname === "/api/admin/email-templates") return json(request, { templates: [] });

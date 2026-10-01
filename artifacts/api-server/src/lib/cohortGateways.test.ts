@@ -298,6 +298,16 @@ test("five gateway checkout adapters reuse persisted refs, numeric TWD and safe 
     assert.equal(params.get(method === "atm" ? "VACC" : method.toUpperCase()), "1");
     assert.equal(params.get("MerchantOrderNo"), reference);
   }
+  for (const method of ["card", "credit_or_atm"]) {
+    const result = await module.exports.createCohortGatewayCheckout({
+      ...input, gateway: "newebpay", paymentMethod: method, expiresAt: new Date(Date.now() + 72 * 3600000),
+    });
+    const decipher = crypto.createDecipheriv("aes-256-cbc", env.NEWEBPAY_HASH_KEY, env.NEWEBPAY_HASH_IV);
+    const plain = Buffer.concat([decipher.update(Buffer.from(result.fields.TradeInfo, "hex")), decipher.final()]).toString();
+    const params = new URLSearchParams(plain);
+    assert.equal(params.get("CREDIT"), "1");
+    assert.equal(params.get("VACC"), method === "credit_or_atm" ? "1" : "0");
+  }
   await assert.rejects(module.exports.createCohortGatewayCheckout({ ...input, gateway: "stripe", amountTwd: 5001 }), /does not match/);
   await assert.rejects(module.exports.createCohortGatewayCheckout({ ...input, gateway: "stripe", registrationId: "another-id" }), /does not match/);
   h.state.persisted = false;

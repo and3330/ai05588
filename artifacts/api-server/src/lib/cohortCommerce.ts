@@ -18,11 +18,20 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export class CohortCheckoutError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
+/** Both legacy single-seat and multi-course checkout acquire this first. */
+export async function lockCohortBuyer(tx: Tx, userId: number) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`cohort-buyer:${userId}`}, 0))`);
+}
+export function sessionsOverlap(a: { startsAt: string; endsAt: string }[], b: { startsAt: string; endsAt: string }[]) {
+  return a.some(x => b.some(y => Date.parse(x.startsAt) < Date.parse(y.endsAt) && Date.parse(y.startsAt) < Date.parse(x.endsAt)));
+}
 export async function getCohortIntentByReference(gateway: string, reference: string) {
   const [row] = await db.select().from(registrations).where(and(
     eq(registrations.gateway, gateway as CohortGateway), eq(registrations.reference, reference),
   ));
-  return row ?? null;
+  // Basket seats are never independent payable intents.
+  if (row?.checkoutData.bundleId) return null;
+  return row ?? (await import("./courseBundleCommerce")).getBundleIntentByReference(gateway, reference);
 }
 export async function lockCohort(tx: Tx, id: number) {
   await tx.execute(sql`SELECT id FROM physical_cohorts WHERE id = ${id} FOR UPDATE`);
@@ -36,14 +45,14 @@ export async function expireCohortHolds(tx: Tx, cohortId: number) {
     eq(registrations.paymentStatus, "pending"), sql`${registrations.expiresAt} <= clock_timestamp()`,
   ));
 }
-async function occupied(tx: Tx, cohortId: number) {
+export async function occupied(tx: Tx, cohortId: number) {
   const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(registrations).where(and(
     eq(registrations.cohortId, cohortId),
     sql`(${registrations.status} = 'confirmed' OR (${registrations.status} = 'held' AND ${registrations.expiresAt} > clock_timestamp()))`,
   ));
   return row.n;
 }
-async function reserveDiscount(tx: Tx, code: string | undefined, price: number, planCode: string): Promise<AppliedPartnerCode | null> {
+export async function reserveDiscount(tx: Tx, code: string | undefined, price: number, planCode: string): Promise<AppliedPartnerCode | null> {
   if (!code?.trim()) return null;
   const normalized = code.trim().toUpperCase();
   await tx.execute(sql`SELECT id FROM partner_codes WHERE code = ${normalized} FOR UPDATE`);
@@ -61,7 +70,7 @@ async function reserveDiscount(tx: Tx, code: string | undefined, price: number, 
   await tx.update(partnerCodesTable).set({ usedCount: row.usedCount + 1, updatedAt: now }).where(eq(partnerCodesTable.id, row.id));
   return { code: normalized, partnerName: row.partnerName, discountType, discountValue: row.discountValue, discountAmount: price - finalPrice, finalPrice };
 }
-async function snapshotPlan(tx: Tx, plan: typeof productPlansTable.$inferSelect): Promise<CourseGrantSnapshot> {
+export async function snapshotPlan(tx: Tx, plan: typeof productPlansTable.$inferSelect): Promise<CourseGrantSnapshot> {
   const slugs = plan.grantsCourseCodes;
   if (!slugs.length || new Set(slugs).size !== slugs.length) throw new CohortCheckoutError("方案課程授權無效");
   const targets = await tx.select().from(coursesTable).where(inArray(coursesTable.slug, slugs));
@@ -91,6 +100,7 @@ export interface ReserveCohortInput {
 }
 /** Caller owns the transaction; every capacity mutation serializes on the cohort row. */
 export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
+  await lockCohortBuyer(tx, input.userId);
   const method = (input.paymentMethod ?? "").toLowerCase().replace(/[_ -]/g, "");
   if (["stripe", "airwallex"].includes(input.gateway) && input.installment) throw new CohortCheckoutError("此付款方式不支援分期，請選擇其他金流");
   if (input.gateway !== "newebpay" && method && !["card", "credit"].includes(method)) throw new CohortCheckoutError("此金流不支援所選付款方式");
@@ -127,6 +137,13 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
     throw new CohortCheckoutError("已有此班次的報名，請查看報名紀錄", 409);
   }
   if (await occupied(tx, cohort.id) >= cohort.capacity) throw new CohortCheckoutError("班次名額已滿", 409);
+  const otherRegistrations = await tx.select({ snapshot: registrations.snapshot }).from(registrations).where(and(
+    eq(registrations.userId, input.userId),
+    sql`(${registrations.status} IN ('confirmed','needs_review') OR (${registrations.status} = 'held' AND ${registrations.expiresAt} > clock_timestamp()))`,
+  ));
+  if (otherRegistrations.some(row => sessionsOverlap(row.snapshot.sessions, cohort.sessions))) {
+    throw new CohortCheckoutError("班次時間衝突或已有報名", 409);
+  }
   const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.id, cohort.courseId));
   const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, input.userId));
   if (!course?.isActive || !user) throw new CohortCheckoutError("課程或帳號無效");
@@ -239,10 +256,12 @@ export interface CohortPaymentInput {
   providerPaymentId?: string; state: "paid" | "pending" | "failed"; providerExpiresAt?: Date | string;
 }
 export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPaymentInput): Promise<boolean> {
+  if (await (await import("./courseBundleCommerce")).finalizeBundlePaymentInTransaction(tx, input)) return true;
   const [found] = await tx.select().from(registrations).where(and(
     eq(registrations.gateway, input.gateway as CohortGateway), eq(registrations.reference, input.reference),
   ));
   if (!found) return false;
+  if (found.checkoutData.bundleId) throw new CohortCheckoutError("合購訂單須由主付款一次完成", 409);
   const cohort = await lockCohort(tx, found.cohortId);
   await tx.execute(sql`SELECT id FROM cohort_registrations WHERE id = ${found.id} FOR UPDATE`);
   const [row] = await tx.select().from(registrations).where(eq(registrations.id, found.id));

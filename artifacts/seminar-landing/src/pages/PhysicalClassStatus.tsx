@@ -4,17 +4,21 @@ import { dispatchCohortPayment, taipeiDate, twd, type CohortPayment } from "../l
 type Registration = {
   id: string; status: string; paymentStatus: string; needsReview?: boolean; reviewReason?: string;
   cohortName?: string; courseTitle?: string; location?: string; amountTwd?: number; expiresAt?: string;
-  sessions?: { startsAt: string; endsAt: string }[]; checkout?: CohortPayment;
+  sessions?: { startsAt: string; endsAt: string }[]; checkout?: CohortPayment; discountTwd?: number;
+  items?: { planCode: string; courseTitle?: string; planTitle?: string; onlineAmountTwd?: number; physicalAmountTwd?: number; addonAmountTwd?: number; includesPhysicalClass?: boolean;
+    cohort?: { cohortName?: string; location?: string; sessions?: { startsAt: string; endsAt: string }[] } | null; addons?: { name?: string }[] }[];
 };
 
 export default function PhysicalClassStatus() {
   const params = new URLSearchParams(window.location.search);
-  const id = params.get("registrationId") || "";
+  const bundleId = params.get("bundleId") || "";
+  const id = bundleId || params.get("registrationId") || "";
+  const storeKey = bundleId ? `bundle-status:${id}` : `cohort-status:${id}`;
   const [token] = useState(() => {
     const supplied = params.get("token") || params.get("statusToken") || "";
     try {
-      if (supplied && id) sessionStorage.setItem(`cohort-status:${id}`, supplied);
-      return supplied || sessionStorage.getItem(`cohort-status:${id}`) || "";
+      if (supplied && id) sessionStorage.setItem(storeKey, supplied);
+      return supplied || sessionStorage.getItem(storeKey) || "";
     } catch { return supplied; }
   });
   const [registration, setRegistration] = useState<Registration | null>(null);
@@ -40,11 +44,13 @@ export default function PhysicalClassStatus() {
     async function poll() {
       if (!id) { setError("缺少報名編號，請從付款通知或我的實體課開啟"); setLoading(false); return; }
       try {
-        const response = await fetch(`/api/cohort-registrations/${encodeURIComponent(id)}/status${token ? `?token=${encodeURIComponent(token)}` : ""}`, { credentials: "include", cache: "no-store", referrerPolicy: "no-referrer", signal: controller.signal });
+        const base = bundleId ? `/api/course-bundles/${encodeURIComponent(id)}/status` : `/api/cohort-registrations/${encodeURIComponent(id)}/status`;
+        const response = await fetch(`${base}${token ? `?token=${encodeURIComponent(token)}` : ""}`, { credentials: "include", cache: "no-store", referrerPolicy: "no-referrer", signal: controller.signal });
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || "無法讀取報名狀態，請登入原購課帳號或使用付款返回連結");
-        if (!data.registration || typeof data.registration.status !== "string") throw new Error("報名狀態資料格式錯誤");
-        const row: Registration = data.registration;
+        const raw = bundleId ? data.bundle : data.registration;
+        if (!raw || typeof raw.status !== "string") throw new Error("報名狀態資料格式錯誤");
+        const row: Registration = bundleId ? { ...raw, id: String(raw.bundleId ?? raw.id) } : raw;
         setRegistration(row);
         const held = row.status === "held" && row.paymentStatus === "pending" && !!row.expiresAt && Date.parse(row.expiresAt) > Date.now();
         setCheckout(held ? data.checkout || row.checkout : undefined);
@@ -73,7 +79,14 @@ export default function PhysicalClassStatus() {
     {registration && <section className="rounded-xl border border-border p-5 space-y-3">
       <h2 className="text-xl font-bold">{review ? "付款／座位待人工確認" : confirmed ? "付款已確認，報名成功" : pending ? "等待金流確認，尚未完成報名" : "報名未完成或保留已失效"}</h2>
       {review && <p>{registration.reviewReason || "請聯絡客服確認座位與付款處理；目前不能視為報名成功。"}</p>}
-      <p>{registration.courseTitle} · {registration.cohortName}</p><p>{registration.location}</p>
+      {registration.items ? <div className="space-y-3" data-testid="bundle-items">{registration.items.map((it, i) => <div key={i} className="rounded-lg border border-border p-3 text-sm space-y-1">
+        <p className="font-bold">{it.courseTitle} · {it.planTitle || it.planCode}</p>
+        {it.onlineAmountTwd != null && <p>課程：{twd(it.onlineAmountTwd)}</p>}
+        {it.cohort ? <p>實體梯次：{it.cohort.cohortName} · {it.cohort.location}{it.includesPhysicalClass ? "（已含）" : it.physicalAmountTwd ? ` · ${twd(it.physicalAmountTwd)}` : ""}</p> : <p>純線上</p>}
+        {it.cohort?.sessions?.map((s, j) => <p key={j} className="text-muted-foreground">{taipeiDate(s.startsAt)} ～ {taipeiDate(s.endsAt)}</p>)}
+        {!!it.addons?.length && <p>加購：{it.addons.map(a => a.name).join("、")}{it.addonAmountTwd ? `（${twd(it.addonAmountTwd)}）` : ""}</p>}
+      </div>)}{!!registration.discountTwd && <p>雙課程優惠：- {twd(registration.discountTwd)}</p>}</div>
+      : <><p>{registration.courseTitle} · {registration.cohortName}</p><p>{registration.location}</p></>}
       {registration.amountTwd != null && <p>訂單金額：{twd(registration.amountTwd)}</p>}
       {registration.sessions?.map((s, i) => <p key={i}>{taipeiDate(s.startsAt)} ～ {taipeiDate(s.endsAt)}（Asia/Taipei）</p>)}
       {pending && registration.expiresAt && <p>名額保留至 {taipeiDate(registration.expiresAt)}（Asia/Taipei）</p>}

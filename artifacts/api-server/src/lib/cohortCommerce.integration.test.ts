@@ -90,7 +90,11 @@ test("cohort reservations: capacity, immutable prices, late settlement and idemp
       assert.equal(activated.isActive, true, "paid guests can pass the login activation check");
       const [offlineCohort] = await tx.insert(s.physicalCohortsTable).values({
         courseId: course.id, name: "Offline fixture", location: "Test", priceTwd: 1000, capacity: 2,
-        status: "open", signupDeadline: new Date(Date.now() + 2 * 86400_000), sessions: cohort.sessions,
+        status: "open", signupDeadline: new Date(Date.now() + 2 * 86400_000),
+        sessions: cohort.sessions.map(session => ({
+          startsAt: new Date(Date.parse(session.startsAt) + 86400_000).toISOString(),
+          endsAt: new Date(Date.parse(session.endsAt) + 86400_000).toISOString(),
+        })),
       }).returning();
       const offline = await commerce.reserveCohort(tx, { ...input, cohortId: offlineCohort.id,
         userId: users[1].id, mode: "existing", gateway: "newebpay", paymentMethod: "atm" });

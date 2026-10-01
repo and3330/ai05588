@@ -535,6 +535,12 @@ export async function grantCoursesFromSnapshot(
         userId, courseSlug, source, reason: `${source}|plan=${snapshot.planCode}`, tier: "full",
         accessMode: "legacy", actorId: actorUserId ?? null, strictTarget: true,
       }, executor);
+      // A new guest may have global courseTier=none. Persist full rights only
+      // on this purchased course, without widening unrelated scoped/legacy
+      // enrollments or rewriting the historical account tier.
+      await reader.update(courseEnrollmentsTable).set({ snapshotTier: "full" }).where(and(
+        eq(courseEnrollmentsTable.userId, userId), eq(courseEnrollmentsTable.courseId, course.id),
+      ));
     }
     return true;
   }
@@ -663,8 +669,9 @@ export function isLessonAllowedByCourseAccess(
 }
 
 /**
- * The sole read-side authority for scoped access. In particular, a scoped
- * enrollment must not inherit users.courseTier === full.
+ * The sole read-side authority for course access. Scoped enrollments never
+ * inherit global full rights. Legacy snapshot purchases add a course-local
+ * tier while historical rows retain the account-tier behavior unchanged.
  */
 export async function getUserCourseAccess(userId: number, courseId: number, executor?: DbExecutor): Promise<UserCourseAccess> {
   const reader = executor ?? db;
@@ -672,10 +679,12 @@ export async function getUserCourseAccess(userId: number, courseId: number, exec
   if (user?.role === "admin" || user?.role === "sub_admin") {
     return { enrolled: true, mode: "legacy", lessonIds: null, legacyTier: "full", accessLevel: null };
   }
-  const [enrollment] = await reader.select({ accessMode: courseEnrollmentsTable.accessMode })
+  const [enrollment] = await reader.select({ accessMode: courseEnrollmentsTable.accessMode, snapshotTier: courseEnrollmentsTable.snapshotTier })
     .from(courseEnrollmentsTable)
     .where(and(eq(courseEnrollmentsTable.userId, userId), eq(courseEnrollmentsTable.courseId, courseId))).limit(1);
-  const legacyTier = (user?.courseTier as "none" | "starter" | "full" | undefined) ?? "none";
+  const accountTier = (user?.courseTier as "none" | "starter" | "full" | undefined) ?? "none";
+  const legacyTier = enrollment?.accessMode === "legacy" && enrollment.snapshotTier === "full" ? "full" :
+    enrollment?.accessMode === "legacy" && enrollment.snapshotTier === "starter" && accountTier === "none" ? "starter" : accountTier;
   if (!enrollment) return { enrolled: false, mode: null, lessonIds: new Set(), legacyTier, accessLevel: null };
   const rows = await reader.select({
     id: courseAccessEntitlementsTable.id,

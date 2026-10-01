@@ -39,6 +39,7 @@ async function intercept(request) {
   if (path === "/api/announcements") return json(request, []);
   if (path === "/api/tax-lookup/availability") return json(request, { available: false });
   if (path === "/api/admin/products") return json(request, products);
+  if (path === "/api/admin/dual-course-offer" && method === "GET") return json(request, { enabled: false, discountTwd: 0 });
   if (path === "/api/admin/services") return json(request, { services: [] });
   if (path === "/api/admin/service-purchases") return json(request, { purchases: [] });
   if (path === "/api/admin/email-templates") return json(request, { templates: [] });

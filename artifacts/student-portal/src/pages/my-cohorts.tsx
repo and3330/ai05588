@@ -56,7 +56,7 @@ export default function MyCohorts() {
           const meta = STATE_META[state];
           const Icon = meta.icon;
           return (
-            <div key={r.id} className="rounded-2xl border border-border bg-card p-5">
+            <div key={r.id} data-testid={`registration-${r.id}`} className="rounded-2xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-xs text-muted-foreground">{r.courseTitle}</p>
@@ -67,12 +67,15 @@ export default function MyCohorts() {
               <div className="mt-3 grid gap-1 text-sm">
                 <p className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="w-3.5 h-3.5" />{r.location}</p>
                 {r.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">第 {i + 1} 天　{formatSession(s)}</p>)}
-                <p className="text-xs text-muted-foreground">實體課費用 {formatTwd(r.amountTwd)} ・ 報名於 {formatTaipeiDateTime(r.createdAt)}</p>
+                <p className="text-xs text-muted-foreground">{r.bundleId ? "合購訂單總額" : "實體課費用"} {formatTwd(r.amountTwd)} ・ 報名於 {formatTaipeiDateTime(r.createdAt)}</p>
+                {r.bundleId && (
+                  <p className="text-xs text-muted-foreground break-all">合購訂單 {r.bundleId}：同一訂單的報名共用一筆付款，非此梯次單獨費用，請勿將各列金額加總。</p>
+                )}
               </div>
               <p className="mt-3 text-xs rounded-lg bg-muted/50 px-3 py-2">{meta.hint(r)}</p>
               {r.notes && <p className="mt-2 text-xs text-muted-foreground whitespace-pre-line">{r.notes}</p>}
               {state === "pending" && (
-                <a href={physicalClassStatusHref(r.id)} className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline">前往完成付款 <ArrowRight className="w-4 h-4" /></a>
+                <a href={physicalClassStatusHref(r.id, r.bundleId)} className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline">前往完成付款{r.bundleId ? "（合購訂單）" : ""} <ArrowRight className="w-4 h-4" /></a>
               )}
             </div>
           );

@@ -49,6 +49,9 @@ export const courseEnrollmentsTable = pgTable(
     // Legacy rows keep global tier behavior. Scoped is written only by the
     // opt-in product-plan access-level fulfillment path.
     accessMode: text("access_mode", { enum: ["legacy", "scoped"] }).notNull().default("legacy"),
+    // Explicit course-local rights from an immutable paid snapshot. NULL keeps
+    // historical global-tier behavior; never infer this from legacy default tier.
+    snapshotTier: text("snapshot_tier", { enum: ["starter", "full"] }),
     source: text("source"),
     grantSource: text("grant_source", { enum: COURSE_GRANT_SOURCES }),
     grantReason: text("grant_reason"),

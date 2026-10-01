@@ -41,4 +41,14 @@ test("booking classification", () => {
 
 test("pending resume link targets status page by registration UUID", () => {
   assert.equal(physicalClassStatusHref("3f1c2a9e-0000-4000-8000-000000000001"), "/physical-class/status?registrationId=3f1c2a9e-0000-4000-8000-000000000001");
+  assert.equal(physicalClassStatusHref("legacy-child", null), "/physical-class/status?registrationId=legacy-child");
+});
+
+test("two pending bundle children resume one parent payment, never the child payment", () => {
+  const bundleId = "fixture-shared-bundle";
+  for (const id of ["fixture-vibecoding-seat", "fixture-ai-video-seat"]) {
+    assert.equal(physicalClassStatusHref(id, bundleId), "/physical-class/status?bundleId=fixture-shared-bundle");
+  }
+  assert.equal(physicalClassStatusHref("unused-child", "bundle id/?"), "/physical-class/status?bundleId=bundle%20id%2F%3F");
+  assert.equal(physicalClassStatusHref("legacy id/?"), "/physical-class/status?registrationId=legacy%20id%2F%3F");
 });

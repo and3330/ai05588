@@ -1,0 +1,273 @@
+import crypto from "node:crypto";
+import { db } from "@workspace/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  courseBundlesTable as bundles, commerceSettingsTable, cohortRegistrationsTable as registrations,
+  productPlansTable, productsTable, coursesTable, usersTable, servicesTable, productPlanServicesTable,
+  ordersTable, orderLinesTable, purchaseAgreementsTable, servicePurchasesTable, type CourseBundleItem,
+} from "@workspace/db/schema";
+import { CohortCheckoutError, lockCohort, lockCohortBuyer, sessionsOverlap, expireCohortHolds, occupied, snapshotPlan, reserveDiscount,
+  type CohortGateway, type CohortPaymentInput } from "./cohortCommerce";
+import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
+import { SEMINAR_DEADLINE_MS, SEMINAR_BASE_PRICE, SEMINAR_EXPIRED_PRICE } from "./seminar-timer";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Bundle = typeof bundles.$inferSelect;
+export type BundleInput = {
+  items: { planCode: string; cohortId?: number; addonIds?: number[] }[];
+  userId: number; gateway: CohortGateway; installment?: number; paymentMethod?: string;
+  contractVersion: string; source?: string; referralCode?: string; partnerCode?: string; coupon?: string; couponCode?: string; discountCode?: string;
+  statusTokenHash: string; ipAddress?: string | null;
+};
+export async function readDualCourseOffer(tx: Tx | typeof db = db) {
+  const [row] = await tx.select().from(commerceSettingsTable).where(eq(commerceSettingsTable.key, "dual_course_offer"));
+  return row?.value ?? { enabled: true, discountTwd: 0 };
+}
+export async function getBundleIntentByReference(gateway: string, reference: string) {
+  const [row] = await db.select().from(bundles).where(and(eq(bundles.gateway, gateway as CohortGateway), eq(bundles.reference, reference)));
+  return row ?? null;
+}
+export function validateBundleInput(input: BundleInput) {
+  if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 2) throw new CohortCheckoutError("請選擇一至兩個課程方案");
+  for (const item of input.items) {
+    if (!item || typeof item.planCode !== "string" || !item.planCode || item.planCode.length > 150 ||
+      (item.cohortId !== undefined && (!Number.isSafeInteger(item.cohortId) || item.cohortId <= 0))) throw new CohortCheckoutError("課程方案或班次無效");
+    const ids = item.addonIds === undefined ? [] : item.addonIds;
+    if (!Array.isArray(ids) || ids.length > 20 || ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length) throw new CohortCheckoutError("加購服務選項無效");
+  }
+  if (!["stripe", "ecpay", "newebpay", "airwallex", "pay4u"].includes(input.gateway)) throw new CohortCheckoutError("付款方式無效");
+  if (!["v1.0", "v1.1", "v1.2"].includes(input.contractVersion)) throw new CohortCheckoutError("請同意有效的購課合約");
+  if (input.items.length === 2 && [input.partnerCode,input.coupon,input.couponCode,input.discountCode].some(code=>code?.trim())) throw new CohortCheckoutError("雙課優惠不可與優惠碼併用");
+  const method = (input.paymentMethod ?? "").toLowerCase().replace(/[_ -]/g, "");
+  if (input.installment !== undefined && (!Number.isSafeInteger(input.installment) || input.installment <= 0)) throw new CohortCheckoutError("分期期數無效");
+  if (["stripe", "airwallex"].includes(input.gateway) && input.installment) throw new CohortCheckoutError("此金流不支援分期");
+  if (input.gateway !== "newebpay" && method && !["card", "credit"].includes(method)) throw new CohortCheckoutError("此金流不支援所選付款方式");
+  if (input.gateway === "ecpay" && input.installment && ![3, 6].includes(input.installment)) throw new CohortCheckoutError("綠界僅支援 3 或 6 期");
+  if (input.gateway === "pay4u" && input.installment && input.installment !== 3) throw new CohortCheckoutError("Pay4U 僅支援 3 期");
+  if (input.gateway === "newebpay" && input.installment && (! [3, 6, 12, 18, 24, 30].includes(input.installment) || (method && !["credit", "card"].includes(method)))) throw new CohortCheckoutError("分期付款條件無效");
+}
+export { sessionsOverlap } from "./cohortCommerce";
+export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<Bundle> {
+  validateBundleInput(input);
+  await lockCohortBuyer(tx, input.userId);
+  const requestKey = crypto.createHash("sha256").update(JSON.stringify({
+    items: input.items.map(i => ({ planCode: i.planCode, cohortId: i.cohortId ?? null, addonIds: [...(i.addonIds ?? [])].sort((a,b) => a-b) })).sort((a,b) => a.planCode.localeCompare(b.planCode)),
+    gateway: input.gateway, installment: input.installment ?? null, paymentMethod: input.paymentMethod ?? null,
+    contractVersion: input.contractVersion, partnerCode: input.partnerCode ?? null,
+  })).digest("hex");
+  const [previous] = await tx.select().from(bundles).where(and(eq(bundles.userId, input.userId), eq(bundles.requestKey, requestKey),
+    eq(bundles.status, "held"), eq(bundles.paymentStatus, "pending"), sql`${bundles.expiresAt} > clock_timestamp()`));
+  if (previous) {
+    if (!previous.checkoutData.checkout) throw new CohortCheckoutError("付款連結正在建立，請稍後重試", 409);
+    const [resumed] = await tx.update(bundles).set({ statusTokenHash: input.statusTokenHash, updatedAt: new Date() }).where(eq(bundles.id, previous.id)).returning();
+    return resumed;
+  }
+  const cohortIds = input.items.flatMap(i => i.cohortId ? [i.cohortId] : []).sort((a,b) => a-b);
+  if (new Set(cohortIds).size !== cohortIds.length) throw new CohortCheckoutError("不可重複選擇班次");
+  const locked = new Map<number, Awaited<ReturnType<typeof lockCohort>>>();
+  for (const id of cohortIds) { locked.set(id, await lockCohort(tx, id)); await expireCohortHolds(tx, id); }
+  // Catalog locks have stable ordering even when buyers submit opposite item order.
+  for (const code of [...new Set(input.items.map(i => i.planCode))].sort()) await tx.execute(sql`SELECT id FROM product_plans WHERE code = ${code} FOR UPDATE`);
+  const plans = await tx.select().from(productPlansTable).where(inArray(productPlansTable.code, input.items.map(i => i.planCode)));
+  for (const id of [...new Set(plans.map(p => p.productId))].sort((a,b) => a-b)) await tx.execute(sql`SELECT id FROM products WHERE id = ${id} FOR UPDATE`);
+  for (const plan of [...plans].sort((a,b) => a.id-b.id)) await tx.execute(sql`SELECT id FROM product_plan_services WHERE product_plan_id = ${plan.id} FOR UPDATE`);
+  for (const id of [...new Set(input.items.flatMap(i => i.addonIds ?? []))].sort((a,b) => a-b)) await tx.execute(sql`SELECT id FROM services WHERE id = ${id} FOR UPDATE`);
+  const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, input.userId));
+  if (!user) throw new CohortCheckoutError("帳號無效", 401);
+  const now = Date.now();
+  const items: CourseBundleItem[] = [];
+  for (const selected of input.items) {
+    const plan = plans.find(p => p.code === selected.planCode);
+    if (!plan) throw new CohortCheckoutError("找不到課程方案");
+    const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, plan.productId));
+    if (!plan.isActive || !product?.isActive || product.currency.toUpperCase() !== "TWD" || plan.code.startsWith("global-")) throw new CohortCheckoutError("此方案未開放或不是 TWD");
+    const grant = await snapshotPlan(tx, plan);
+    const slugs = grant.mode === "legacy" ? grant.courseSlugs : grant.courses.map(c => c.courseSlug);
+    if (slugs.length !== 1 || !["vibecoding", "ai-video"].includes(slugs[0]) || items.some(i => i.courseSlug === slugs[0])) throw new CohortCheckoutError("請選擇兩個不同的目標課程，每個方案須授權一個課程");
+    const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, slugs[0]));
+    if (plan.includesPhysicalClass && !selected.cohortId) throw new CohortCheckoutError("此方案包含實體班，請選擇班次");
+    const cohort = selected.cohortId ? locked.get(selected.cohortId)! : null;
+    if (cohort) {
+      if (cohort.courseId !== course.id) throw new CohortCheckoutError("班次與課程方案不符");
+      if (cohort.status !== "open" || cohort.signupDeadline.getTime() <= now || !cohort.sessions.length || cohort.sessions.some(s =>
+        !Number.isFinite(Date.parse(s.startsAt)) || !Number.isFinite(Date.parse(s.endsAt)) || Date.parse(s.startsAt) <= now || Date.parse(s.endsAt) <= Date.parse(s.startsAt))) throw new CohortCheckoutError("班次已截止或尚未開放", 409);
+      if (await occupied(tx, cohort.id) >= cohort.capacity) throw new CohortCheckoutError("班次名額已滿", 409);
+      const existing = await tx.select().from(registrations).where(and(eq(registrations.userId, user.id),
+        sql`(${registrations.status} IN ('confirmed','needs_review') OR (${registrations.status} = 'held' AND ${registrations.expiresAt} > clock_timestamp()))`));
+      if (existing.some(r => r.cohortId === cohort.id || sessionsOverlap(r.snapshot.sessions, cohort.sessions)) ||
+        items.some(i => i.cohort && sessionsOverlap(i.cohort.sessions, cohort.sessions))) throw new CohortCheckoutError("班次時間衝突或已有報名", 409);
+    }
+    const ids = selected.addonIds ?? [];
+    const addons = ids.length ? await tx.select({ id: servicesTable.id, name: servicesTable.name, amountMinor: servicesTable.price, currency: servicesTable.currency })
+      .from(productPlanServicesTable).innerJoin(servicesTable, eq(servicesTable.id, productPlanServicesTable.serviceId))
+      .where(and(eq(productPlanServicesTable.productPlanId, plan.id), inArray(servicesTable.id, ids), eq(servicesTable.isActive, true))) : [];
+    if (addons.length !== ids.length || addons.some(a => a.currency.toUpperCase() !== "TWD" || !Number.isSafeInteger(a.amountMinor) || a.amountMinor < 0 || a.amountMinor % 100)) throw new CohortCheckoutError("加購服務不適用此方案或金額無效");
+    const onlineAmountTwd = plan.code === "seminar" && !plan.includesPhysicalClass ? (now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE) : plan.price;
+    items.push({ planId: plan.id, planCode: plan.code, planTitle: plan.title, courseSlug: course.slug, courseTitle: course.title,
+      onlineAmountTwd, physicalAmountTwd: cohort && !plan.includesPhysicalClass ? cohort.priceTwd : 0,
+      addonAmountTwd: addons.reduce((sum,a) => sum + a.amountMinor / 100, 0), addons: addons.map(a => ({ ...a, currency: "TWD" })),
+      includesPhysicalClass: plan.includesPhysicalClass, cohortId: cohort?.id ?? null, registrationId: cohort ? crypto.randomUUID() : null,
+      grant, cohort: cohort ? { courseId: course.id, courseSlug: course.slug, courseTitle: course.title, cohortName: cohort.name,
+        location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei", priceTwd: cohort.priceTwd,
+        includesPhysicalClass: plan.includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version } : null });
+  }
+  const offer = await readDualCourseOffer(tx);
+  if (items.length === 2 && !offer.enabled) throw new CohortCheckoutError("雙課合購目前未開放", 409);
+  const partner = items.length === 1 ? await reserveDiscount(tx, input.partnerCode, items[0].onlineAmountTwd, items[0].planCode) : null;
+  if (partner) items[0].onlineAmountTwd = partner.finalPrice;
+  const subtotal = items.reduce((n,i) => n+i.onlineAmountTwd+i.physicalAmountTwd+i.addonAmountTwd, 0);
+  const discountTwd = items.length === 2 ? Math.min(offer.discountTwd, items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;
+  const amountTwd = subtotal-discountTwd;
+  if (!items.every(i => [i.onlineAmountTwd,i.physicalAmountTwd,i.addonAmountTwd].every(n => Number.isSafeInteger(n) && n >= 0)) ||
+    !Number.isSafeInteger(amountTwd) || amountTwd <= 0 || amountTwd > 20_000_000) throw new CohortCheckoutError("付款金額無效");
+  const offline = input.gateway === "newebpay" && ["atm", "vacc", "cvs", "barcode", "credit_or_atm"].includes((input.paymentMethod ?? "").toLowerCase());
+  const expiresAt = new Date(Math.min(now + (offline ? 72 : 1) * 3600_000, ...[...locked.values()].flatMap(c => [c.signupDeadline.getTime(), ...c.sessions.map(s => Date.parse(s.startsAt))])));
+  if (expiresAt.getTime()-now < (input.gateway === "stripe" ? 32 : 5)*60_000) throw new CohortCheckoutError("班次即將截止，已停止付款");
+  const id = crypto.randomUUID(), reference = `COH${crypto.randomBytes(8).toString("hex")}`;
+  const checkoutData = { source: input.source ?? null, referralCode: input.referralCode ?? null, contractVersion: input.contractVersion, partner,
+    paymentMethod: input.paymentMethod ?? null, installment: input.installment ?? null };
+  const [order] = await tx.insert(ordersTable).values({ userId: user.id, orderNumber: reference,
+    productName: items.map(i => `${i.courseTitle} · ${i.planTitle}`).join(" + "), amount: amountTwd, amountMinor: amountTwd*100, currency: "TWD",
+    status: "pending", paymentGateway: input.gateway, paymentMethod: input.paymentMethod ?? "card",
+    note: JSON.stringify({ bundleId: id, items, discountTwd, ...checkoutData }) }).returning();
+  let remainingDiscount = discountTwd;
+  for (const item of items) {
+    const allocated = Math.min(remainingDiscount, item.onlineAmountTwd); remainingDiscount -= allocated;
+    await tx.insert(orderLinesTable).values([{ orderId: order.id, lineType: "course_plan", productPlanId: item.planId,
+      titleSnapshot: `${item.courseTitle} · ${item.planTitle}`, unitAmount: (item.onlineAmountTwd+item.physicalAmountTwd-allocated)*100,
+      currency: "TWD", quantity: 1, courseGrantSnapshot: item.grant },
+    ...item.addons.map(a => ({ orderId: order.id, lineType: "service" as const, serviceId: a.id, titleSnapshot: a.name,
+      unitAmount: a.amountMinor, currency: "TWD", quantity: 1 }))]);
+    if (item.cohort && item.cohortId && item.registrationId) await tx.insert(registrations).values({
+      id: item.registrationId, cohortId: item.cohortId, userId: user.id, mode: "bundle", gateway: input.gateway,
+      // This is the parent payment amount, not a second charge. The existing
+      // registration constraint requires a positive payment context.
+      reference: `COH${crypto.randomBytes(8).toString("hex")}`, amountTwd, expiresAt, snapshot: item.cohort,
+      courseGrantSnapshot: item.grant, checkoutData: { bundleId: id, parentPaymentAmountTwd: amountTwd }, planCode: item.planCode, orderId: order.id,
+      name: user.name, email: user.email, phone: user.phone,
+    });
+  }
+  await tx.insert(purchaseAgreementsTable).values({ userId: user.id, orderId: order.id, contractVersion: input.contractVersion, ipAddress: input.ipAddress });
+  const [bundle] = await tx.insert(bundles).values({ id, userId: user.id, orderId: order.id, gateway: input.gateway,
+    reference, amountTwd, discountTwd, items, requestKey, checkoutData, name: user.name, email: user.email, phone: user.phone,
+    statusTokenHash: input.statusTokenHash, expiresAt }).returning();
+  return bundle;
+}
+
+async function lockBundle(tx: Tx, found: Bundle) {
+  const cohorts = new Map<number, Awaited<ReturnType<typeof lockCohort>>>();
+  for (const id of found.items.flatMap(i => i.cohortId ? [i.cohortId] : []).sort((a,b) => a-b)) {
+    cohorts.set(id, await lockCohort(tx, id)); await expireCohortHolds(tx, id);
+  }
+  await tx.execute(sql`SELECT id FROM course_bundles WHERE id = ${found.id} FOR UPDATE`);
+  const [row] = await tx.select().from(bundles).where(eq(bundles.id, found.id));
+  return { row, cohorts };
+}
+export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPaymentInput): Promise<boolean> {
+  const [found] = await tx.select().from(bundles).where(and(eq(bundles.gateway, input.gateway as CohortGateway), eq(bundles.reference, input.reference)));
+  if (!found) return false;
+  const { row, cohorts } = await lockBundle(tx, found);
+  if (!Number.isSafeInteger(input.amountTwd) || input.amountTwd !== row.amountTwd || input.currency.toUpperCase() !== "TWD") throw new CohortCheckoutError("付款金額或幣別不符", 409);
+  if (input.state === "paid" && !input.providerPaymentId) throw new CohortCheckoutError("缺少付款交易編號", 409);
+  if ((["stripe","airwallex"].includes(row.gateway) && row.providerId && input.providerPaymentId && row.providerId !== input.providerPaymentId) ||
+    (row.providerPaymentId && input.providerPaymentId && row.providerPaymentId !== input.providerPaymentId)) throw new CohortCheckoutError("付款交易編號不符", 409);
+  if (row.paymentStatus === "paid") return true;
+  const seatIds = row.items.flatMap(i => i.registrationId ? [i.registrationId] : []);
+  if (input.state !== "paid") {
+    const expiry = input.providerExpiresAt ? new Date(input.providerExpiresAt) : row.expiresAt;
+    if (!Number.isFinite(expiry.getTime())) throw new CohortCheckoutError("付款期限無效");
+    const expiresAt = new Date(Math.min(expiry.getTime(), row.expiresAt.getTime()));
+    const changes = { expiresAt, updatedAt: new Date(), ...(input.state === "failed" ? { status: "cancelled" as const, paymentStatus: "failed" as const } : {}) };
+    await tx.update(bundles).set(changes).where(eq(bundles.id,row.id));
+    if (seatIds.length) await tx.update(registrations).set(changes).where(inArray(registrations.id,seatIds));
+    if (input.state === "failed") await tx.update(ordersTable).set({status:"failed",updatedAt:new Date()}).where(eq(ordersTable.id,row.orderId));
+    return true;
+  }
+  const lines = await tx.select().from(orderLinesTable).where(eq(orderLinesTable.orderId,row.orderId));
+  const courseLines = lines.filter(l => l.lineType === "course_plan"), serviceLines = lines.filter(l => l.lineType === "service");
+  if (courseLines.length !== row.items.length || serviceLines.length !== row.items.reduce((n,i) => n+i.addons.length,0) ||
+    lines.reduce((n,l) => n+l.unitAmount*l.quantity,0) !== row.amountTwd*100 ||
+    lines.some(l => l.currency !== "TWD" || l.quantity !== 1 || !Number.isSafeInteger(l.unitAmount) || l.unitAmount < 0) ||
+    row.items.some(i => !courseLines.some(l => (l.productPlanId === null || l.productPlanId === i.planId) &&
+      l.titleSnapshot === `${i.courseTitle} · ${i.planTitle}` && JSON.stringify(l.courseGrantSnapshot) === JSON.stringify(i.grant)))) throw new CohortCheckoutError("訂單明細不完整或金額不符",409);
+  const unmatchedServices=[...serviceLines];
+  for (const addon of row.items.flatMap(i=>i.addons)) {
+    const index=unmatchedServices.findIndex(l=>(l.serviceId === null || l.serviceId === addon.id) && l.titleSnapshot === addon.name && l.unitAmount === addon.amountMinor);
+    if (index < 0) throw new CohortCheckoutError("加購服務明細與原訂單不符",409);
+    unmatchedServices.splice(index,1);
+  }
+  const seats = seatIds.length ? await tx.select().from(registrations).where(inArray(registrations.id,seatIds)) : [];
+  if (seats.length !== seatIds.length || seats.some(s => s.orderId !== row.orderId || s.userId !== row.userId || s.checkoutData.bundleId !== row.id)) throw new CohortCheckoutError("班次預約資料不完整",409);
+  const now = new Date();
+  let valid = row.status === "held" && row.expiresAt > now;
+  for (const seat of seats) {
+    const cohort = cohorts.get(seat.cohortId)!;
+    valid = valid && seat.status === "held" && seat.expiresAt > now && cohort.status === "open" && cohort.signupDeadline > now &&
+      cohort.version === seat.snapshot.version && JSON.stringify(cohort.sessions) === JSON.stringify(seat.snapshot.sessions) && await occupied(tx,cohort.id) <= cohort.capacity;
+  }
+  // All fulfillment is in this transaction; any missing grant/service rolls every write back.
+  for (const item of row.items) await grantCoursesFromSnapshot(row.userId,item.grant as CourseGrantSnapshot,`${row.gateway}:bundle:${row.reference}`,null,tx);
+  if (serviceLines.length) await tx.insert(servicePurchasesTable).values(serviceLines.map(l => ({
+    orderId:row.orderId,orderLineId:l.id,userId:row.userId,serviceId:l.serviceId,serviceNameSnapshot:l.titleSnapshot,status:"paid" as const,
+  }))).onConflictDoNothing({target:servicePurchasesTable.orderLineId});
+  if (serviceLines.length) {
+    const fulfilled=await tx.select().from(servicePurchasesTable).where(inArray(servicePurchasesTable.orderLineId,serviceLines.map(l=>l.id)));
+    if (fulfilled.length !== serviceLines.length || serviceLines.some(line=>!fulfilled.some(p=>
+      p.orderLineId === line.id && p.orderId === row.orderId && p.userId === row.userId && p.serviceId === line.serviceId &&
+      p.serviceNameSnapshot === line.titleSnapshot && p.status !== "cancelled"))) throw new CohortCheckoutError("加購服務履約紀錄衝突",409);
+  }
+  const needsReview = seats.length > 0 && !valid;
+  const changes = { paymentStatus:"paid" as const,status:needsReview ? "needs_review" as const : "confirmed" as const,
+    needsReview,reviewReason:needsReview ? "付款已收到，但名額保留已失效或班次異動；需人工確認全部座位，尚未退款" : null,
+    paidAt:now,updatedAt:now };
+  if (seatIds.length) await tx.update(registrations).set(changes).where(inArray(registrations.id,seatIds));
+  await tx.update(bundles).set({...changes,providerPaymentId:input.providerPaymentId,providerId:row.providerId ?? input.providerPaymentId}).where(eq(bundles.id,row.id));
+  await tx.update(ordersTable).set({status:"paid",updatedAt:now}).where(eq(ordersTable.id,row.orderId));
+  await tx.update(usersTable).set({isActive:true,lifecycleStage:"paid"}).where(eq(usersTable.id,row.userId));
+  return true;
+}
+export async function attachBundleCheckout(tx: Tx,id:string,checkout:{type:string;providerId?:string;[key:string]:unknown}) {
+  const [found] = await tx.select().from(bundles).where(eq(bundles.id,id));
+  if (!found) throw new CohortCheckoutError("找不到訂單",404);
+  const {row} = await lockBundle(tx,found);
+  if (checkout.providerId && ((row.providerId && row.providerId !== checkout.providerId) ||
+    (["stripe","airwallex"].includes(row.gateway) && row.providerPaymentId && row.providerPaymentId !== checkout.providerId))) throw new CohortCheckoutError("付款連結與已綁定交易不符",409);
+  await tx.update(bundles).set({providerId:checkout.providerId ?? row.providerId,checkoutData:{...row.checkoutData,checkout},updatedAt:new Date()}).where(eq(bundles.id,id));
+}
+export async function failBundleCheckout(id:string) {
+  await db.transaction(async tx => {
+    const [found] = await tx.select().from(bundles).where(eq(bundles.id,id));
+    if (!found) return;
+    const {row} = await lockBundle(tx,found);
+    if (row.paymentStatus !== "pending") return;
+    await finalizeBundlePaymentInTransaction(tx,{gateway:row.gateway,reference:row.reference,amountTwd:row.amountTwd,currency:row.currency,state:"failed"});
+  });
+}
+export async function refreshBundle(tx: Tx,found:Bundle) {
+  const {row,cohorts} = await lockBundle(tx,found);
+  // Admin cancellation locks one cohort only. Derive the paid parent's review
+  // state here under the normal sorted-cohorts -> parent lock order, rather
+  // than making that admin path acquire parent/other-cohort locks in reverse.
+  const seatIds=row.items.flatMap(item=>item.registrationId ? [item.registrationId] : []);
+  if (row.paymentStatus === "paid" && seatIds.length) {
+    const seats=await tx.select().from(registrations).where(inArray(registrations.id,seatIds));
+    const changed=seats.find(seat=>{
+      const cohort=cohorts.get(seat.cohortId);
+      return seat.status !== "confirmed" || seat.paymentStatus !== "paid" || seat.needsReview || !cohort ||
+        cohort.status === "cancelled" || cohort.version !== seat.snapshot.version ||
+        JSON.stringify(cohort.sessions) !== JSON.stringify(seat.snapshot.sessions);
+    });
+    if ((changed || seats.length !== seatIds.length) && (row.status !== "needs_review" || !row.needsReview)) {
+      const [review]=await tx.update(bundles).set({
+        status:"needs_review",needsReview:true,updatedAt:new Date(),
+        reviewReason:changed?.reviewReason || "付款已收到，但班次或座位狀態已異動；需人工確認，尚未退款",
+      }).where(eq(bundles.id,row.id)).returning();
+      return review;
+    }
+  }
+  if (row.status === "held" && row.paymentStatus === "pending" && row.expiresAt <= new Date()) {
+    const [expired] = await tx.update(bundles).set({status:"expired",updatedAt:new Date()}).where(eq(bundles.id,row.id)).returning();
+    return expired;
+  }
+  return row;
+}

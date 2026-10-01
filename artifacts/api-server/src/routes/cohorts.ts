@@ -133,6 +133,8 @@ async function adminRegistrations(id: number) {
       id: registrations.id, userId: registrations.userId, name: registrations.name, email: registrations.email,
       phone: registrations.phone, status: registrations.status, paymentStatus: registrations.paymentStatus,
       createdAt: registrations.createdAt, snapshot: registrations.snapshot, amountTwd: registrations.amountTwd,
+      bundleId: sql<string | null>`${registrations.checkoutData}->>'bundleId'`,
+      amountScope: sql<string>`CASE WHEN ${registrations.checkoutData}->>'bundleId' IS NOT NULL THEN 'parent_order_total_not_seat_charge' ELSE 'registration_total' END`,
       needsReview: registrations.needsReview, reviewReason: registrations.reviewReason, expiresAt: registrations.expiresAt,
     }).from(registrations).where(eq(registrations.cohortId, id)).orderBy(desc(registrations.createdAt));
   });
@@ -143,7 +145,7 @@ router.get("/admin/cohorts/:id/registrations", admin, run(async (req, res) => {
 router.get("/admin/cohorts/:id/registrations.csv", admin, run(async (req, res) => {
   const id = routeId(req);
   const rows = await adminRegistrations(id);
-  const columns = ["id", "userId", "name", "email", "phone", "status", "paymentStatus", "createdAt", "amountTwd", "needsReview", "reviewReason", "snapshot"] as const;
+  const columns = ["id", "userId", "name", "email", "phone", "status", "paymentStatus", "createdAt", "bundleId", "amountTwd", "amountScope", "needsReview", "reviewReason", "snapshot"] as const;
   const csv = [columns.map(csvCell).join(","), ...rows.map((row) => columns.map((key) =>
     csvCell(key === "snapshot" ? JSON.stringify(row[key]) : row[key] instanceof Date ? row[key].toISOString() : row[key]),
   ).join(","))].join("\r\n");

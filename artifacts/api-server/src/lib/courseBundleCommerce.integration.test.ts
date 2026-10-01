@@ -1,0 +1,404 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import test, { after } from "node:test";
+import { db, pool } from "@workspace/db";
+import * as s from "@workspace/db/schema";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { reserveCourseBundle, finalizeBundlePaymentInTransaction, attachBundleCheckout, failBundleCheckout, readDualCourseOffer, refreshBundle, sessionsOverlap, validateBundleInput, type BundleInput } from "./courseBundleCommerce";
+import { finalizeCohortPaymentInTransaction, getCohortIntentByReference, reserveCohort } from "./cohortCommerce";
+import { getUserCourseAccess, isLessonAllowedByCourseAccess } from "./courseAccess";
+
+after(async () => { await pool.end(); });
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+function guard() { assert.notEqual(process.env.NODE_ENV,"production"); assert.notEqual(process.env.REPLIT_DEPLOYMENT,"1"); }
+async function rollback(fn:(tx:Tx)=>Promise<void>) {
+  guard(); const marker = Symbol("rollback");
+  try { await db.transaction(async tx => { await fn(tx); throw marker; }); } catch(error) { if (error !== marker) throw error; }
+}
+async function fixture(tx:Tx,capacity=30) {
+  const key = `bundle-fixture-${crypto.randomUUID()}`;
+  const courses = await tx.select().from(s.coursesTable).where(inArray(s.coursesTable.slug,["vibecoding","ai-video"]));
+  assert.equal(courses.length,2,"The two authentic target course records must exist");
+  const [product] = await tx.insert(s.productsTable).values({slug:key,title:"Disposable bundle test",originalPrice:10000,currency:"TWD",deadline:new Date("2099-01-01")}).returning();
+  const plans = await tx.insert(s.productPlansTable).values(courses.flatMap((c,i) => [false,true].map(physical => ({
+    productId:product.id,code:`${key}-${i}-${physical}`,title:`Fixture ${c.slug} ${physical}`,price:physical ? 6000 : 4000,
+    grantsCourseCodes:[c.slug],includesPhysicalClass:physical,
+  })))).returning();
+  const cohorts = await tx.insert(s.physicalCohortsTable).values(courses.map((c,i) => ({
+    courseId:c.id,name:key,location:"Disposable fixture",priceTwd:1000,capacity,status:"open" as const,
+    signupDeadline:new Date(Date.now()+7*86400_000),
+    sessions:[{startsAt:new Date(Date.now()+(8+i)*86400_000).toISOString(),endsAt:new Date(Date.now()+(8+i)*86400_000+3600_000).toISOString()}],
+  }))).returning();
+  const [service] = await tx.insert(s.servicesTable).values({slug:key,name:"Original service",price:25000,currency:"TWD"}).returning();
+  await tx.insert(s.productPlanServicesTable).values(plans.map(p => ({productPlanId:p.id,serviceId:service.id})));
+  const users = await tx.insert(s.usersTable).values(Array.from({length:24},(_,i) => ({
+    name:"Disposable fixture",email:`${key}-${i}@example.invalid`,passwordHash:"not-a-password",isActive:false,
+  }))).returning();
+  await tx.insert(s.commerceSettingsTable).values({key:"dual_course_offer",value:{enabled:true,discountTwd:500}})
+    .onConflictDoUpdate({target:s.commerceSettingsTable.key,set:{value:{enabled:true,discountTwd:500}}});
+  function input(userIndex=0,physical=[false,false],gateway:BundleInput["gateway"]="stripe"):BundleInput {
+    return {userId:users[userIndex].id,gateway,contractVersion:"v1.2",statusTokenHash:"fixture-token",
+      items:courses.map((c,i) => ({planCode:plans.find(p => p.grantsCourseCodes[0] === c.slug && p.includesPhysicalClass === physical[i])!.code,
+        ...(physical[i] ? {cohortId:cohorts[i].id} : {}),addonIds:[service.id]}))};
+  }
+  return {key,courses,product,plans,cohorts,service,users,input};
+}
+
+test("all four baskets × five gateways: immutable lines, zero surcharge, atomic grants and idempotency (rollback)",async () => {
+  await rollback(async tx => {
+    const f = await fixture(tx);
+    let index=0;
+    for (const physical of [[false,false],[false,true],[true,false],[true,true]]) {
+      for (const gateway of ["stripe","ecpay","newebpay","airwallex","pay4u"] as const) {
+        const row = await reserveCourseBundle(tx,f.input(index++,physical,gateway));
+        assert.equal(row.items.filter(i => i.cohort).length,physical.filter(Boolean).length);
+        assert.equal(row.amountTwd,physical.reduce((n,p) => n+(p ? 6000 : 4000),0)+500-500);
+        assert.equal(row.discountTwd,500);
+        assert.ok(row.items.every(i => i.physicalAmountTwd === 0));
+        const providerId = `fixture-${row.id}`;
+        await attachBundleCheckout(tx,row.id,{type:"redirect",url:"https://example.invalid/never-called",providerId});
+        const payment = {gateway,reference:row.reference,amountTwd:row.amountTwd,currency:"TWD",state:"paid" as const,providerPaymentId:providerId};
+        assert.equal(await finalizeCohortPaymentInTransaction(tx,{...payment,reference:`${row.reference}unknown`}),false);
+        assert.equal(await finalizeCohortPaymentInTransaction(tx,{...payment,gateway:gateway === "stripe" ? "ecpay" : "stripe"}),false);
+        await assert.rejects(finalizeBundlePaymentInTransaction(tx,{...payment,amountTwd:row.amountTwd+1}),/金額/);
+        await assert.rejects(finalizeBundlePaymentInTransaction(tx,{...payment,currency:"USD"}),/幣別/);
+        await assert.rejects(finalizeBundlePaymentInTransaction(tx,{...payment,providerPaymentId:undefined}),/交易編號/);
+        if (gateway === "stripe" || gateway === "airwallex") await assert.rejects(finalizeBundlePaymentInTransaction(tx,{...payment,providerPaymentId:"wrong"}),/交易編號/);
+        // Unified callback dispatcher, not a bespoke untested fulfillment path.
+        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment),true);
+        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment),true);
+        await finalizeCohortPaymentInTransaction(tx,{...payment,state:"failed"});
+        await assert.rejects(attachBundleCheckout(tx,row.id,{type:"redirect",providerId:"wrong-provider",url:"https://example.invalid/wrong"}),/交易不符/);
+        if (row.items.some(i=>i.cohort)) {
+          const [seat]=await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.orderId,row.orderId));
+          await assert.rejects(finalizeCohortPaymentInTransaction(tx,{...payment,reference:seat.reference}),/主付款/);
+        }
+        const [paid] = await tx.select().from(s.courseBundlesTable).where(eq(s.courseBundlesTable.id,row.id));
+        assert.equal(paid.status,"confirmed");
+        assert.equal((await tx.select().from(s.courseEnrollmentsTable).where(eq(s.courseEnrollmentsTable.userId,row.userId))).length,2);
+        const [buyer]=await tx.select().from(s.usersTable).where(eq(s.usersTable.id,row.userId));
+        assert.equal(buyer.courseTier,"none","paid rights must not blindly widen the account tier");
+        for (const course of f.courses) {
+          const access=await getUserCourseAccess(row.userId,course.id,tx);
+          assert.equal(access.enrolled,true);
+          assert.equal(isLessonAllowedByCourseAccess(access,1,"full"),true,"the actual lesson authorization authority grants paid legacy course content");
+        }
+        assert.equal((await tx.select().from(s.servicePurchasesTable).where(eq(s.servicePurchasesTable.orderId,row.orderId))).length,2);
+        assert.equal((await tx.select().from(s.orderLinesTable).where(eq(s.orderLinesTable.orderId,row.orderId))).length,4);
+      }
+    }
+  });
+});
+
+test("validation, reserve rollback, no coupon stacking, exact retry and paid snapshot integrity (rollback)",async () => {
+  await rollback(async tx => {
+    const f = await fixture(tx);
+    const input=f.input(0,[true,true]);
+    await assert.rejects(reserveCourseBundle(tx,{...input,partnerCode:"NO-STACK"}),/不可/);
+    await assert.rejects(reserveCourseBundle(tx,{...input,items:[input.items[0],input.items[0]]}),/重複/);
+    await assert.rejects(reserveCourseBundle(tx,{...input,items:input.items.map(i=>({planCode:i.planCode}))}),/選擇班次/);
+    await assert.rejects(reserveCourseBundle(tx,{...input,items:[{...input.items[0],addonIds:[-1]},input.items[1]]}),/加購/);
+    const online=f.input(0);
+    await assert.rejects(reserveCourseBundle(tx,{...online,items:[online.items[0],online.items[0]]}),/不同/);
+    const [unmapped]=await tx.insert(s.servicesTable).values({slug:`${f.key}-unmapped`,name:"Unmapped fixture",price:50000,currency:"TWD"}).returning();
+    await assert.rejects(reserveCourseBundle(tx,{...online,items:[{...online.items[0],addonIds:[unmapped.id]},online.items[1]]}),/加購/);
+    await tx.update(s.physicalCohortsTable).set({capacity:1}).where(eq(s.physicalCohortsTable.id,f.cohorts[1].id));
+    const occupying=f.input(1,[true,true]);
+    await reserveCourseBundle(tx,{...occupying,items:[occupying.items[1]]});
+    await assert.rejects(tx.transaction(sub=>reserveCourseBundle(sub,input)),/名額已滿/);
+    assert.equal((await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.userId,input.userId))).length,0);
+    assert.equal((await tx.select().from(s.ordersTable).where(eq(s.ordersTable.userId,input.userId))).length,0);
+    const overlapping=f.cohorts[0].sessions.map(s=>({startsAt:new Date(Date.parse(s.startsAt)+30*60_000).toISOString(),endsAt:new Date(Date.parse(s.endsAt)+30*60_000).toISOString()}));
+    await tx.update(s.physicalCohortsTable).set({capacity:30,sessions:overlapping}).where(eq(s.physicalCohortsTable.id,f.cohorts[1].id));
+    await assert.rejects(tx.transaction(sub=>reserveCourseBundle(sub,input)),/時間衝突/);
+    await tx.update(s.physicalCohortsTable).set({sessions:f.cohorts[1].sessions}).where(eq(s.physicalCohortsTable.id,f.cohorts[1].id));
+    const row=await reserveCourseBundle(tx,input);
+    await assert.rejects(reserveCourseBundle(tx,input),/正在建立/);
+    await attachBundleCheckout(tx,row.id,{type:"redirect",url:"https://example.invalid/fixture",providerId:"original-provider"});
+    const resumed=await reserveCourseBundle(tx,{...input,items:[...input.items].reverse(),statusTokenHash:"new-token"});
+    assert.equal(resumed.id,row.id); assert.equal(resumed.statusTokenHash,"new-token");
+    await tx.update(s.productPlansTable).set({isActive:false,price:99999,grantsCourseCodes:[]}).where(inArray(s.productPlansTable.id,f.plans.map(p=>p.id)));
+    await tx.update(s.servicesTable).set({isActive:false,name:"Changed",price:999900}).where(eq(s.servicesTable.id,f.service.id));
+    const payment={gateway:row.gateway,reference:row.reference,amountTwd:row.amountTwd,currency:"TWD",state:"paid" as const,providerPaymentId:"original-provider"};
+    // Force a failure after the first grant; savepoint proves neither course escapes.
+    await assert.rejects(tx.transaction(async sub => {
+      const badItems=[...row.items.map(i=>({...i}))];
+      badItems[1].grant={version:1,mode:"legacy",planCode:badItems[1].planCode,courseSlugs:["missing-fixture-course"]};
+      await sub.update(s.courseBundlesTable).set({items:badItems}).where(eq(s.courseBundlesTable.id,row.id));
+      await sub.update(s.orderLinesTable).set({courseGrantSnapshot:badItems[1].grant}).where(and(eq(s.orderLinesTable.orderId,row.orderId),eq(s.orderLinesTable.productPlanId,badItems[1].planId)));
+      await finalizeBundlePaymentInTransaction(sub,payment);
+    }));
+    assert.equal((await tx.select().from(s.courseEnrollmentsTable).where(eq(s.courseEnrollmentsTable.userId,row.userId))).length,0);
+    assert.equal((await tx.select().from(s.servicePurchasesTable).where(eq(s.servicePurchasesTable.orderId,row.orderId))).length,0);
+    const [pending]=await tx.select().from(s.courseBundlesTable).where(eq(s.courseBundlesTable.id,row.id));
+    assert.equal(pending.paymentStatus,"pending");
+    await assert.rejects(tx.transaction(async sub=>{
+      const [line]=await sub.select().from(s.orderLinesTable).where(and(eq(s.orderLinesTable.orderId,row.orderId),eq(s.orderLinesTable.lineType,"service")));
+      await sub.insert(s.servicePurchasesTable).values({orderId:row.orderId,orderLineId:line.id,userId:f.users[3].id,serviceId:line.serviceId,serviceNameSnapshot:line.titleSnapshot,status:"paid"});
+      await finalizeBundlePaymentInTransaction(sub,payment);
+    }),/履約紀錄衝突/);
+    assert.equal((await tx.select().from(s.courseEnrollmentsTable).where(eq(s.courseEnrollmentsTable.userId,row.userId))).length,0);
+    assert.equal((await tx.select().from(s.servicePurchasesTable).where(eq(s.servicePurchasesTable.orderId,row.orderId))).length,0);
+    await finalizeBundlePaymentInTransaction(tx,payment);
+    const purchases=await tx.select().from(s.servicePurchasesTable).where(eq(s.servicePurchasesTable.orderId,row.orderId));
+    assert.ok(purchases.every(p=>p.serviceNameSnapshot==="Original service"));
+    assert.equal(purchases.length,2);
+  });
+});
+
+test("late payment keeps both courses and both services, never partly confirms seats (rollback)",async () => {
+  await rollback(async tx => {
+    const f=await fixture(tx,1);
+    const row=await reserveCourseBundle(tx,f.input(0,[true,true]));
+    await tx.update(s.courseBundlesTable).set({expiresAt:new Date(0)}).where(eq(s.courseBundlesTable.id,row.id));
+    await tx.update(s.cohortRegistrationsTable).set({expiresAt:new Date(0)}).where(eq(s.cohortRegistrationsTable.orderId,row.orderId));
+    const replacement=await reserveCourseBundle(tx,f.input(1,[true,true]));
+    await finalizeBundlePaymentInTransaction(tx,{gateway:row.gateway,reference:row.reference,amountTwd:row.amountTwd,currency:"TWD",state:"paid",providerPaymentId:"late-provider"});
+    const [paid]=await tx.select().from(s.courseBundlesTable).where(eq(s.courseBundlesTable.id,row.id));
+    assert.equal(paid.status,"needs_review");
+    const seats=await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.orderId,row.orderId));
+    assert.ok(seats.every(s=>s.status==="needs_review" && s.paymentStatus==="paid"));
+    assert.equal((await tx.select().from(s.courseEnrollmentsTable).where(eq(s.courseEnrollmentsTable.userId,row.userId))).length,2);
+    assert.equal((await tx.select().from(s.servicePurchasesTable).where(eq(s.servicePurchasesTable.orderId,row.orderId))).length,2);
+    assert.equal((await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.orderId,replacement.orderId))).filter(s=>s.status==="held").length,2);
+  });
+});
+
+test("offer default, disabled dual, discount cap and noninclusive physical upgrade use authoritative amounts (rollback)",async()=>{
+  await rollback(async tx=>{
+    const f=await fixture(tx);
+    await tx.delete(s.commerceSettingsTable).where(eq(s.commerceSettingsTable.key,"dual_course_offer"));
+    assert.deepEqual(await readDualCourseOffer(tx),{enabled:true,discountTwd:0});
+    const undiscounted=await reserveCourseBundle(tx,f.input(0));
+    assert.equal(undiscounted.discountTwd,0);
+    assert.equal(undiscounted.amountTwd,8500);
+    await tx.insert(s.commerceSettingsTable).values({key:"dual_course_offer",value:{enabled:false,discountTwd:500}});
+    await assert.rejects(reserveCourseBundle(tx,f.input(1)),/未開放/);
+    const single=f.input(1);
+    const one=await reserveCourseBundle(tx,{...single,items:[single.items[0]]});
+    assert.equal(one.amountTwd,4250);
+    assert.equal(one.discountTwd,0);
+    await tx.update(s.commerceSettingsTable).set({value:{enabled:true,discountTwd:999999}}).where(eq(s.commerceSettingsTable.key,"dual_course_offer"));
+    const upgrade=f.input(2);
+    const capped=await reserveCourseBundle(tx,{...upgrade,items:upgrade.items.map((i,index)=>({...i,cohortId:f.cohorts[index].id}))});
+    assert.equal(capped.discountTwd,8000);
+    assert.equal(capped.amountTwd,2500,"services and optional seat surcharges are never discounted");
+    assert.ok(capped.items.every(i=>i.physicalAmountTwd===1000 && !i.includesPhysicalClass));
+  });
+});
+
+test("mixed scoped/legacy bundle grants usable guest lessons without widening scoped or historical rights (rollback)",async()=>{
+  await rollback(async tx=>{
+    const f=await fixture(tx);
+    const input=f.input(0);
+    const plan=f.plans.find(p=>p.code===input.items[0].planCode)!;
+    const lessons=await tx.select().from(s.lessonsTable).where(eq(s.lessonsTable.courseId,f.courses[0].id)).limit(2);
+    assert.equal(lessons.length,2);
+    const [level]=await tx.insert(s.courseAccessLevelsTable).values({courseId:f.courses[0].id,code:f.key,title:"Fixture limited lesson",lessonIds:[lessons[0].id]}).returning();
+    await tx.insert(s.productPlanCourseAccessLevelsTable).values({productPlanId:plan.id,courseId:f.courses[0].id,accessLevelId:level.id});
+    const [historicalCourse]=await tx.insert(s.coursesTable).values({slug:f.key,title:"Unrelated historical fixture",isActive:true}).returning();
+    await tx.insert(s.courseEnrollmentsTable).values({userId:f.users[0].id,courseId:historicalCourse.id,tier:"full",accessMode:"legacy"});
+    const row=await reserveCourseBundle(tx,input);
+    await finalizeCohortPaymentInTransaction(tx,{gateway:row.gateway,reference:row.reference,amountTwd:row.amountTwd,currency:"TWD",state:"paid",providerPaymentId:"mixed-provider"});
+    const scoped=await getUserCourseAccess(row.userId,f.courses[0].id,tx);
+    assert.equal(scoped.mode,"scoped");
+    assert.equal(isLessonAllowedByCourseAccess(scoped,lessons[0].id,"full"),true,"included full-tier lesson is usable");
+    assert.equal(isLessonAllowedByCourseAccess(scoped,lessons[1].id,"starter"),false,"unbought scoped lesson remains denied");
+    const legacy=await getUserCourseAccess(row.userId,f.courses[1].id,tx);
+    assert.equal(isLessonAllowedByCourseAccess(legacy,lessons[1].id,"full"),true,"legacy course paid rights are effective for a global-none guest");
+    assert.equal((await getUserCourseAccess(row.userId,historicalCourse.id,tx)).legacyTier,"none","unrelated historical default-full enrollment is NOT widened");
+    await tx.update(s.usersTable).set({courseTier:"starter"}).where(eq(s.usersTable.id,row.userId));
+    assert.equal((await getUserCourseAccess(row.userId,historicalCourse.id,tx)).legacyTier,"starter","preexisting account rights are preserved");
+    assert.equal((await getUserCourseAccess(row.userId,f.courses[1].id,tx)).legacyTier,"full","purchased local full rights remain additive");
+    assert.equal(isLessonAllowedByCourseAccess(await getUserCourseAccess(row.userId,f.courses[0].id,tx),lessons[1].id,"starter"),false);
+  });
+});
+
+test("single-to-bundle and bundle-to-single TIME conflicts reject in both directions (rollback)",async()=>{
+  await rollback(async tx=>{
+    const f=await fixture(tx);
+    const [extra]=await tx.insert(s.physicalCohortsTable).values({
+      courseId:f.cohorts[0].courseId,name:f.key,location:"Overlap fixture",priceTwd:1000,capacity:30,status:"open",
+      signupDeadline:f.cohorts[0].signupDeadline,sessions:f.cohorts[0].sessions.map(s=>({
+        startsAt:new Date(Date.parse(s.startsAt)+30*60_000).toISOString(),endsAt:new Date(Date.parse(s.endsAt)+30*60_000).toISOString(),
+      })),
+    }).returning();
+    const input=f.input(0,[true,true]);
+    await reserveCourseBundle(tx,input);
+    const single={userId:input.userId,cohortId:extra.id,mode:"bundle" as const,gateway:"stripe" as const,contractVersion:"v1.2",planCode:input.items[0].planCode};
+    await assert.rejects(tx.transaction(sub=>reserveCohort(sub,single)),/時間衝突/);
+    const second=f.input(1,[true,true]);
+    await reserveCohort(tx,{...single,userId:second.userId});
+    await assert.rejects(tx.transaction(sub=>reserveCourseBundle(sub,second)),/時間衝突/);
+    for(const userId of [input.userId,second.userId]) assert.equal((await tx.select().from(s.ordersTable).where(eq(s.ordersTable.userId,userId))).length,1);
+  });
+});
+
+test("paid bundle status reflects admin seat cancellation without changing paid rights or snapshots (rollback)",async()=>{
+  await rollback(async tx=>{
+    const f=await fixture(tx);
+    const row=await reserveCourseBundle(tx,f.input(0,[true,true]));
+    const payment={gateway:row.gateway,reference:row.reference,amountTwd:row.amountTwd,currency:"TWD",state:"paid" as const,providerPaymentId:"cancelled-seat-provider"};
+    await finalizeCohortPaymentInTransaction(tx,payment);
+    assert.equal((await refreshBundle(tx,row)).status,"confirmed");
+    const {cancelCohortRegistrations}=await import("../routes/cohorts");
+    await tx.update(s.physicalCohortsTable).set({status:"cancelled"}).where(eq(s.physicalCohortsTable.id,f.cohorts[0].id));
+    await cancelCohortRegistrations(tx,f.cohorts[0].id);
+    const reviewed=await refreshBundle(tx,row);
+    assert.equal(reviewed.status,"needs_review");
+    assert.equal(reviewed.needsReview,true);
+    assert.equal(reviewed.paymentStatus,"paid");
+    assert.match(reviewed.reviewReason!,/取消.*尚未退款/);
+    assert.deepEqual(reviewed.items,row.items,"original purchased schedules and amounts remain immutable");
+    await finalizeCohortPaymentInTransaction(tx,payment);
+    assert.equal((await refreshBundle(tx,row)).status,"needs_review","callback replay cannot restore cancelled success");
+    assert.equal((await tx.select().from(s.courseEnrollmentsTable).where(eq(s.courseEnrollmentsTable.userId,row.userId))).length,2);
+    assert.equal((await tx.select().from(s.servicePurchasesTable).where(eq(s.servicePurchasesTable.orderId,row.orderId))).length,2);
+    const [order]=await tx.select().from(s.ordersTable).where(eq(s.ordersTable.id,row.orderId));
+    assert.equal(order.status,"paid");
+  });
+});
+
+test("two separate connections competing in opposite item order reserve both final seats or neither",async () => {
+  guard();
+  let f:Awaited<ReturnType<typeof fixture>>|undefined;
+  let originalOffer:typeof s.commerceSettingsTable.$inferSelect|undefined;
+  try {
+    [originalOffer]=await db.select().from(s.commerceSettingsTable).where(eq(s.commerceSettingsTable.key,"dual_course_offer"));
+    f=await db.transaction(tx=>fixture(tx,1));
+    const data=f;
+    let ready=0; let release!:()=>void;
+    const barrier=new Promise<void>(resolve=>{release=resolve;});
+    const pids:number[]=[];
+    const results=await Promise.allSettled([0,1].map(i=>db.transaction(async tx=>{
+      await tx.execute(sql`SET LOCAL lock_timeout = '8s'`);
+      const pid=await tx.execute(sql`SELECT pg_backend_pid() AS pid`); pids.push(Number(pid.rows[0].pid));
+      if(++ready===2) release(); await barrier;
+      const input=data.input(i,[true,true]);
+      if(i) input.items.reverse();
+      return reserveCourseBundle(tx,input);
+    })));
+    assert.equal(new Set(pids).size,2);
+    assert.equal(results.filter(r=>r.status==="fulfilled").length,1);
+    const rejected=results.find(r=>r.status==="rejected"); assert.ok(rejected?.status==="rejected");
+    assert.match(rejected.reason.message,/名額已滿/);
+    const rows=await db.select().from(s.courseBundlesTable).where(inArray(s.courseBundlesTable.userId,data.users.map(u=>u.id)));
+    assert.equal(rows.length,1);
+    const intent=await getCohortIntentByReference(rows[0].gateway,rows[0].reference);
+    assert.equal(intent?.id,rows[0].id,"all gateway callbacks can resolve the durable parent reference");
+    assert.ok(intent && "items" in intent);
+    const seats=await db.select().from(s.cohortRegistrationsTable).where(inArray(s.cohortRegistrationsTable.cohortId,data.cohorts.map(c=>c.id)));
+    assert.equal(seats.length,2); assert.equal(new Set(seats.map(s=>s.userId)).size,1);
+    for (const seat of seats) assert.equal(await getCohortIntentByReference(seat.gateway,seat.reference),null,"child seats cannot be independently paid");
+    assert.equal((await db.select().from(s.ordersTable).where(inArray(s.ordersTable.userId,data.users.map(u=>u.id)))).length,1);
+    const {default:adminRouter}=await import("../routes/cohorts");
+    const adminRoute=(path:string)=>(adminRouter as any).stack.find((l:any)=>l.route?.path===path).route.stack.at(-1).handle;
+    const rosterResponse={body:undefined as any,json(body:unknown){this.body=body;return this;},send(body:unknown){this.body=body;return this;},setHeader(){}};
+    await adminRoute("/admin/cohorts/:id/registrations")({params:{id:String(data.cohorts[0].id)}},rosterResponse,()=>{});
+    assert.equal(rosterResponse.body.registrations[0].bundleId,rows[0].id);
+    assert.equal(rosterResponse.body.registrations[0].amountTwd,rows[0].amountTwd);
+    assert.equal(rosterResponse.body.registrations[0].amountScope,"parent_order_total_not_seat_charge");
+    await adminRoute("/admin/cohorts/:id/registrations.csv")({params:{id:String(data.cohorts[0].id)}},rosterResponse,()=>{});
+    assert.match(rosterResponse.body,/bundleId.*amountTwd.*amountScope/);
+    assert.ok(rosterResponse.body.includes(rows[0].id));
+    assert.ok(rosterResponse.body.includes("parent_order_total_not_seat_charge"));
+    await db.transaction(tx=>attachBundleCheckout(tx,rows[0].id,{type:"redirect",url:"https://example.invalid/resume-only",providerId:"fixture-provider"}));
+    const {default:router}=await import("../routes/courseBundles");
+    const route=(path:string)=>(router as any).stack.find((l:any)=>l.route?.path===path).route.stack.at(-1).handle;
+    const response=()=>({code:200,body:undefined as any,status(code:number){this.code=code;return this;},json(body:unknown){this.body=body;return this;},setHeader(){}});
+    const status=async (token?:string,userId?:number)=>{
+      const res=response();
+      await route("/course-bundles/:id/status")({params:{id:rows[0].id},session:{userId},query:{token}},res);
+      return res;
+    };
+    assert.equal((await status()).code,404);
+    assert.equal((await status("invalid-token")).code,404);
+    assert.equal((await status(undefined,rows[0].userId)).body.bundle.id,rows[0].id);
+    const password="disposable-fixture-password";
+    await db.update(s.usersTable).set({passwordHash:await (await import("bcryptjs")).hash(password,4)}).where(eq(s.usersTable.id,rows[0].userId));
+    const guest=async (submittedPassword:string)=>{
+      const res=response();
+      const userIndex=data.users.findIndex(u=>u.id===rows[0].userId);
+      await route("/course-bundles/checkout")({session:{},ip:"127.0.0.1",body:{...data.input(userIndex,[true,true]),
+        email:data.users[userIndex].email,name:"Disposable fixture",phone:"0900000000",password:submittedPassword}},res);
+      return res;
+    };
+    assert.equal((await guest("wrong-password")).code,401);
+    const resumed=await guest(password);
+    assert.equal(resumed.code,200); assert.equal(resumed.body.resumed,true); assert.equal(resumed.body.bundleId,rows[0].id);
+    assert.match(resumed.body.statusToken,/^[a-f0-9]{64}$/);
+    const visible=await status(resumed.body.statusToken);
+    assert.equal(visible.code,200);
+    assert.equal(visible.body.checkout.url,"https://example.invalid/resume-only");
+    assert.equal(visible.body.bundle.email,undefined,"status never leaks buyer identity");
+    assert.ok(visible.body.bundle.items.every((i:any)=>i.grant===undefined),"no private entitlement internals");
+    // Simulate provider-creation cleanup without calling a real gateway.
+    await failBundleCheckout(rows[0].id);
+    const cancelled=await status(resumed.body.statusToken);
+    assert.equal(cancelled.body.bundle.status,"cancelled");
+    assert.equal(cancelled.body.checkout,undefined);
+    const cancelledSeats=await db.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.orderId,rows[0].orderId));
+    assert.ok(cancelledSeats.every(s=>s.status==="cancelled" && s.paymentStatus==="failed"));
+    const [overlapping]=await db.insert(s.physicalCohortsTable).values({
+      courseId:data.cohorts[0].courseId,name:data.key,location:"Cross-path fixture",priceTwd:1000,capacity:1,status:"open",
+      signupDeadline:data.cohorts[0].signupDeadline,sessions:data.cohorts[0].sessions.map(s=>({
+        startsAt:new Date(Date.parse(s.startsAt)+30*60_000).toISOString(),endsAt:new Date(Date.parse(s.endsAt)+30*60_000).toISOString(),
+      })),
+    }).returning();
+    data.cohorts.push(overlapping);
+    let crossReady=0; let crossRelease!:()=>void;
+    const crossBarrier=new Promise<void>(resolve=>{crossRelease=resolve;});
+    const crossPids:number[]=[];
+    const crossInput=data.input(2,[true,true]);
+    const crossResults=await Promise.allSettled([false,true].map(single=>db.transaction(async tx=>{
+      await tx.execute(sql`SET LOCAL lock_timeout = '8s'`);
+      const pid=await tx.execute(sql`SELECT pg_backend_pid() AS pid`); crossPids.push(Number(pid.rows[0].pid));
+      if(++crossReady===2) crossRelease(); await crossBarrier;
+      if(single) return reserveCohort(tx,{userId:crossInput.userId,cohortId:overlapping.id,mode:"bundle",gateway:"stripe",
+        contractVersion:"v1.2",planCode:crossInput.items[0].planCode});
+      return reserveCourseBundle(tx,crossInput);
+    })));
+    assert.equal(new Set(crossPids).size,2);
+    assert.equal(crossResults.filter(r=>r.status==="fulfilled").length,1,"same buyer cannot reserve overlapping times across legacy and bundle APIs");
+    const crossRejected=crossResults.find(r=>r.status==="rejected"); assert.ok(crossRejected?.status==="rejected");
+    assert.match(crossRejected.reason.message,/時間衝突/);
+    const crossOrders=await db.select().from(s.ordersTable).where(eq(s.ordersTable.userId,crossInput.userId));
+    assert.equal(crossOrders.length,1,"loser path leaves no order, agreement, lines or seats");
+    const crossSeats=await db.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.userId,crossInput.userId));
+    assert.equal(new Set(crossSeats.map(r=>r.orderId)).size,1);
+  } finally {
+    if(f) {
+      const data=f;
+      await db.transaction(async tx=>{
+        const rows=await tx.select().from(s.ordersTable).where(inArray(s.ordersTable.userId,data.users.map(u=>u.id)));
+        const orderIds=rows.map(r=>r.id);
+        await tx.delete(s.courseBundlesTable).where(inArray(s.courseBundlesTable.userId,data.users.map(u=>u.id)));
+        await tx.delete(s.cohortRegistrationsTable).where(inArray(s.cohortRegistrationsTable.cohortId,data.cohorts.map(c=>c.id)));
+        if(orderIds.length) {
+          await tx.delete(s.purchaseAgreementsTable).where(inArray(s.purchaseAgreementsTable.orderId,orderIds));
+          await tx.delete(s.orderLinesTable).where(inArray(s.orderLinesTable.orderId,orderIds));
+          await tx.delete(s.ordersTable).where(inArray(s.ordersTable.id,orderIds));
+        }
+        await tx.delete(s.physicalCohortsTable).where(inArray(s.physicalCohortsTable.id,data.cohorts.map(c=>c.id)));
+        await tx.delete(s.productPlanServicesTable).where(inArray(s.productPlanServicesTable.productPlanId,data.plans.map(p=>p.id)));
+        await tx.delete(s.productPlansTable).where(inArray(s.productPlansTable.id,data.plans.map(p=>p.id)));
+        await tx.delete(s.productsTable).where(eq(s.productsTable.id,data.product.id));
+        await tx.delete(s.servicesTable).where(eq(s.servicesTable.id,data.service.id));
+        await tx.delete(s.usersTable).where(inArray(s.usersTable.id,data.users.map(u=>u.id)));
+        if(originalOffer) await tx.update(s.commerceSettingsTable).set({value:originalOffer.value,updatedAt:originalOffer.updatedAt}).where(eq(s.commerceSettingsTable.key,"dual_course_offer"));
+        else await tx.delete(s.commerceSettingsTable).where(eq(s.commerceSettingsTable.key,"dual_course_offer"));
+      });
+    }
+  }
+});
+
+test("policy boundary: adjacency is not overlap and malformed arrays/coupons reject",()=>{
+  assert.equal(sessionsOverlap([{startsAt:"2099-01-01T00:00:00Z",endsAt:"2099-01-01T01:00:00Z"}],
+    [{startsAt:"2099-01-01T01:00:00Z",endsAt:"2099-01-01T02:00:00Z"}]),false);
+  assert.equal(sessionsOverlap([{startsAt:"2099-01-01T23:30:00Z",endsAt:"2099-01-02T01:00:00Z"}],
+    [{startsAt:"2099-01-02T00:30:00Z",endsAt:"2099-01-02T02:00:00Z"}]),true,"overlap across calendar midnight");
+  assert.equal(sessionsOverlap([{startsAt:"2099-01-01T08:00:00+08:00",endsAt:"2099-01-01T09:00:00+08:00"}],
+    [{startsAt:"2099-01-01T00:30:00Z",endsAt:"2099-01-01T02:00:00Z"}]),true,"compare instants, not date strings");
+  assert.throws(()=>validateBundleInput({items:null} as unknown as BundleInput));
+  assert.throws(()=>validateBundleInput({items:[null]} as unknown as BundleInput));
+});
