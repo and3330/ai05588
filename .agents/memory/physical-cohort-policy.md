@@ -65,3 +65,15 @@ rights, while a new purchase must not qualify itself for the alumni discount.
 **How to apply:** determine eligibility server-side before fulfillment and keep
 the quoted price immutable for existing/resumed orders. Show both independently
 configurable prices; default new-student/alumni amounts are NT$10,000/NT$8,000.
+
+Public standalone physical enrollment is sold without online-course access.
+Show both AI創業家 and AI影音實戰, even when a course has no open cohorts.
+Existing-student discounts require authenticated ownership of the matching
+online course, not merely a submitted email.
+
+**Why:** the owner separately promotes physical classes to new buyers and
+existing students; physical payment must not silently grant online rights.
+
+**How to apply:** keep standalone fulfillment separate from online bundles,
+use configured regular/alumni prices, and retain original guest/account
+verification rather than public email-existence checks.

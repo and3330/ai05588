@@ -141,6 +141,115 @@ test("fresh and resumed cohort checkout return immutable server amount after pro
   }
 });
 
+test("standalone identity proof, server identity, source and five-gateway routing cannot be tampered", async () => {
+  for (const gateway of ["stripe", "ecpay", "newebpay", "airwallex", "pay4u"]) {
+    for (const kind of ["wrong-password", "existing-password", "new-email", "session"]) {
+      const h = harness();
+      const reserved: any[] = [], inserted: any[] = [], routed: any[] = [];
+      const existing = { id: 42, isActive: true, passwordHash: "original-hash" };
+      const tx = {
+        execute: async () => undefined,
+        select: () => ({ from: () => ({ where: async () => kind === "new-email" ? [] : [existing] }) }),
+        insert: () => ({ values: (value: any) => {
+          inserted.push(value); return { returning: async () => [{ id: 99 }] };
+        } }),
+      };
+      const core = {
+        CohortCheckoutError: class extends Error { constructor(message: string, public status = 400) { super(message); } },
+        reserveCohort: async (_tx: any, input: any) => {
+          reserved.push(input);
+          return { id: "registration-uuid", gateway: input.gateway, reference, amountTwd: 10000,
+            expiresAt: new Date("2099-01-01"), name: "Verified", email: "verified@example.invalid", phone: "0900000000",
+            snapshot: { courseTitle: "Physical", cohortName: "Cohort" }, checkoutData: {} };
+        },
+        attachCohortCheckout: async () => undefined,
+      };
+      const { routes } = h.load("routes/cohortCheckout.ts", {
+        "@workspace/db": { db: { transaction: async (fn: any) => fn(tx),
+          update: () => ({ set: () => ({ where: async () => undefined }) }) } },
+        "@workspace/db/schema": { usersTable: { email: "email" }, cohortRegistrationsTable: { id: "id" } },
+        "drizzle-orm": { eq: () => null, sql: () => null },
+        "bcryptjs": { hash: async () => "new-hash", compare: async (password: string) => password === "original-password" },
+        "./referral": { generateUniqueReferralCode: async () => "UNIQUE" },
+        "../lib/cohortCommerce": core,
+        "../lib/cohortGateways": { createCohortGatewayCheckout: async (input: any) => {
+          routed.push(input); return { type: "redirect", url: "https://example.invalid/pay" };
+        } },
+      });
+      const res = response();
+      await routes["post /cohorts/checkout"]({
+        session: kind === "session" ? { userId: 77 } : {}, ip: "127.0.0.1",
+        body: { cohortId: 1, mode: "standalone", gateway, contractVersion: "v1.2",
+          email: "Victim@Example.invalid", name: "Forged name", phone: "0900000000",
+          password: kind === "wrong-password" ? "incorrect-password" : "original-password",
+          userId: 123, isAlumni: true, amountTwd: 1, source: "forged-source",
+          ...(gateway === "newebpay" ? { paymentMethod: "atm" } : {}) },
+      }, res);
+      if (kind === "wrong-password") {
+        assert.equal(res.code, 401);
+        assert.equal(reserved.length, 0);
+        assert.equal(routed.length, 0);
+      } else {
+        assert.equal(res.code, 200);
+        assert.equal(reserved[0].userId, kind === "session" ? 77 : kind === "new-email" ? 99 : 42);
+        assert.equal(reserved[0].source, "physical-public");
+        assert.equal(routed[0].gateway, gateway);
+        assert.equal(routed[0].amountTwd, 10000);
+        assert.equal(routed[0].email, "verified@example.invalid");
+        if (gateway === "newebpay") assert.equal(routed[0].paymentMethod, "atm");
+        if (kind === "new-email") {
+          assert.equal(inserted[0].email, "victim@example.invalid");
+          assert.equal(inserted[0].isActive, false);
+        }
+      }
+    }
+  }
+});
+
+test("cohort checkout rate limit runs before password and provider work", async () => {
+  const h = harness();
+  const { routes } = h.load("routes/cohortCheckout.ts", {
+    "../lib/cohortCommerce": { CohortCheckoutError: class extends Error {
+      constructor(message: string, public status = 400) { super(message); }
+    } },
+  });
+  let res = response();
+  for (let i = 0; i < 21; i++) {
+    res = response();
+    await routes["post /cohorts/checkout"]({ session: {}, ip: "127.0.0.1",
+      body: { cohortId: 1, mode: "standalone", gateway: "stripe", email: "test@example.invalid" } }, res);
+  }
+  assert.equal(res.code, 429);
+});
+
+test("eligibility is session-only, uses raw enrollment rows, and ignores submitted email", async () => {
+  const h = harness();
+  let reads = 0;
+  const enrollments = { userId: "enrollment-user", courseId: "enrollment-course" };
+  const { routes } = h.load("routes/cohortCheckout.ts", {
+    "@workspace/db": { db: { select: () => ({ from: (table: any) => {
+      reads++;
+      assert.equal(table, enrollments);
+      return { innerJoin: () => ({ where: async (condition: any) => {
+        assert.deepEqual(condition, ["enrollment-user", 77]);
+        return [{ slug: "vibecoding" }, { slug: "vibecoding" }];
+      } }) };
+    } }) } },
+    "@workspace/db/schema": { courseEnrollmentsTable: enrollments, coursesTable: { slug: "slug", id: "id" } },
+    "drizzle-orm": { eq: (a: any, b: any) => [a, b] },
+  });
+  const request = (userId?: number) => ({ session: { userId }, query: { email: "victim@example.invalid" } });
+  let res = { ...response(), setHeader() {} };
+  await routes["get /cohorts/eligibility"](request(), res);
+  assert.equal(res.code, 401);
+  assert.equal(reads, 0);
+  res = { ...response(), setHeader() {} };
+  await routes["get /cohorts/eligibility"](request(77), res);
+  assert.equal(res.code, 200);
+  assert.equal(reads, 1);
+  assert.deepEqual(Array.from(res.body.enrolledCourseSlugs), ["vibecoding"]);
+});
+
 test("Stripe authenticated callbacks forward exact snapshot values; replay and transient failure remain core-owned", async () => {
   const h = harness();
   const handle = h.load("webhookHandler.ts").exports.handleStripeWebhook;

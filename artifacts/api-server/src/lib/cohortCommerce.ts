@@ -93,13 +93,18 @@ export async function snapshotPlan(tx: Tx, plan: typeof productPlansTable.$infer
   return { version: 1, mode: "scoped", planCode: plan.code, courses: mappings.map(({ active, archived, levelCourseId, ...m }) => m) };
 }
 export interface ReserveCohortInput {
-  cohortId: number; userId: number; mode: "existing" | "bundle"; gateway: CohortGateway;
+  cohortId: number; userId: number; mode: "existing" | "bundle" | "standalone"; gateway: CohortGateway;
   planCode?: string; paymentMethod?: string; installment?: number; contractVersion?: string;
   partnerCode?: string; referralCode?: string; source?: string; addonIds?: unknown;
   ipAddress?: string | null; statusTokenHash?: string;
 }
 /** Caller owns the transaction; every capacity mutation serializes on the cohort row. */
 export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
+  if (!["existing", "bundle", "standalone"].includes(input.mode)) throw new CohortCheckoutError("報名模式無效");
+  if (input.mode === "standalone") {
+    if (!["v1.0", "v1.1", "v1.2"].includes(input.contractVersion ?? "")) throw new CohortCheckoutError("請同意有效的購課合約");
+    if (input.planCode || input.partnerCode) throw new CohortCheckoutError("實體單獨報名不適用線上課程方案或優惠碼");
+  }
   await lockCohortBuyer(tx, input.userId);
   const method = (input.paymentMethod ?? "").toLowerCase().replace(/[_ -]/g, "");
   if (["stripe", "airwallex"].includes(input.gateway) && input.installment) throw new CohortCheckoutError("此付款方式不支援分期，請選擇其他金流");
@@ -120,6 +125,9 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
     inArray(registrations.status, ["held", "confirmed", "needs_review"]),
   ));
   if (duplicate) {
+    if (input.mode === "standalone" && duplicate.mode !== "standalone") {
+      throw new CohortCheckoutError("已有其他方案的班次報名，請從原報名紀錄繼續付款", 409);
+    }
     if (duplicate.status === "held" && duplicate.paymentStatus === "pending" && duplicate.expiresAt.getTime() > now) {
       if (!duplicate.checkoutData.checkout) throw new CohortCheckoutError("付款連結正在建立，請稍後重試", 409);
       // Resume the original immutable basket, not a second purchase or a new provider intent.
@@ -167,7 +175,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   if (input.mode === "existing") {
     if (!isAlumni) throw new CohortCheckoutError("請先購買此班次對應的線上課程", 403);
     if (input.partnerCode) throw new CohortCheckoutError("實體班費用不適用線上課程優惠碼");
-  } else {
+  } else if (input.mode === "bundle") {
     if (!["v1.0", "v1.1", "v1.2"].includes(input.contractVersion ?? "")) throw new CohortCheckoutError("請同意有效的購課合約");
     const code = input.planCode ?? "";
     if (!code || code.startsWith("global-")) throw new CohortCheckoutError("此方案不支援 TWD 實體合併結帳");
@@ -234,7 +242,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const [order] = await tx.insert(ordersTable).values({
     userId: user.id, orderNumber: reference, productName: `${course.title} · ${cohort.name}`,
     amount: amountTwd, amountMinor: amountTwd * 100, currency: "TWD", status: "pending",
-    paymentGateway: input.gateway, paymentMethod: input.paymentMethod ?? "card", planCode: input.planCode,
+    paymentGateway: input.gateway, paymentMethod: input.paymentMethod ?? "card", planCode: input.mode === "standalone" ? null : input.planCode,
     note: JSON.stringify({ cohortRegistrationId: id, snapshot, ...checkoutData, courseGrantSnapshot: grant }),
   }).returning();
   // Existing-student and legacy baskets have no product_plan_id; their physical
@@ -246,7 +254,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
     ...addons.map(addon => ({ orderId: order.id, lineType: "service" as const, serviceId: addon.id,
       titleSnapshot: addon.name, unitAmount: addon.amountMinor, currency: addon.currency, quantity: 1 })),
   ]);
-  if (input.mode === "bundle") await tx.insert(purchaseAgreementsTable).values({
+  if (input.mode === "bundle" || input.mode === "standalone") await tx.insert(purchaseAgreementsTable).values({
     userId: user.id, orderId: order.id, contractVersion: input.contractVersion!, ipAddress: input.ipAddress,
   });
   const [registration] = await tx.insert(registrations).values({
@@ -293,7 +301,9 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
     cohort.signupDeadline > now && cohort.version === row.snapshot.version &&
     JSON.stringify(cohort.sessions) === JSON.stringify(row.snapshot.sessions) &&
     await occupied(tx, cohort.id) <= cohort.capacity;
-  if (row.courseGrantSnapshot) await grantCoursesFromSnapshot(row.userId,
+  // Physical-only intents must never acquire online rights, even if legacy
+  // metadata is accidentally populated by a future caller.
+  if (row.mode !== "standalone" && row.courseGrantSnapshot) await grantCoursesFromSnapshot(row.userId,
     row.courseGrantSnapshot as CourseGrantSnapshot, `${row.gateway}:cohort:${row.reference}`, null, tx);
   if (row.orderId) {
     const lines = await tx.select().from(orderLinesTable).where(eq(orderLinesTable.orderId, row.orderId));

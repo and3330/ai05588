@@ -95,6 +95,60 @@ test("server enrollment determines new/alumni amounts before grants in every res
   });
 });
 
+test("standalone physical-only new/alumni pricing for both courses and all gateways never grants online rights (rollback)", async () => {
+  await rollback(async tx => {
+    const f = await fixture(tx);
+    for (const [g, gateway] of gateways.entries()) {
+      for (let c = 0; c < f.courses.length; c++) {
+        const base = g * 10 + c * 2;
+        // Another-course enrollment and admin implicit rights do not count.
+        await tx.update(s.usersTable).set({ role: "admin" }).where(eq(s.usersTable.id, f.users[base].id));
+        await tx.insert(s.courseEnrollmentsTable).values([
+          { userId: f.users[base].id, courseId: f.courses[1 - c].id, source: "fixture" },
+          { userId: f.users[base + 1].id, courseId: f.courses[c].id, source: "fixture" },
+        ]);
+        for (const alumni of [false, true]) {
+          const user = f.users[base + Number(alumni)];
+          const input = { cohortId: f.cohorts[c].id, userId: user.id, mode: "standalone" as const,
+            gateway, contractVersion: "v1.2", source: "physical-public",
+            ...(gateway === "newebpay" ? { paymentMethod: "atm" } : {}) };
+          await assert.rejects(reserveCohort(tx, { ...input, contractVersion: undefined }), /合約/);
+          await assert.rejects(reserveCohort(tx, { ...input, planCode: f.plans[c].code }), /線上課程/);
+          await assert.rejects(reserveCohort(tx, { ...input, addonIds: [1] }), /加購/);
+          const seat = await reserveCohort(tx, { ...input, isAlumni: !alumni, amountTwd: 1,
+            courseGrantSnapshot: { mode: "legacy", courseSlugs: [f.courses[c].slug] } } as typeof input);
+          assert.equal(seat.amountTwd, alumni ? 8000 : 10000);
+          assert.equal(seat.snapshot.isAlumni, alumni);
+          assert.equal(seat.courseGrantSnapshot, null);
+          assert.equal(seat.planCode, null);
+          assert.equal(seat.checkoutData.onlineAmountTwd, 0);
+          assert.equal(seat.checkoutData.source, "physical-public");
+          const agreements = await tx.select().from(s.purchaseAgreementsTable).where(eq(s.purchaseAgreementsTable.orderId, seat.orderId!));
+          assert.equal(agreements.length, 1);
+          if (gateway === "newebpay") {
+            assert.ok(seat.expiresAt.getTime() > Date.now() + 71 * 3600_000);
+            await finalizeCohortPaymentInTransaction(tx, { gateway, reference: seat.reference, amountTwd: seat.amountTwd,
+              currency: "TWD", state: "pending", providerPaymentId: "atm-fixture" });
+            const [pending] = await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.id, seat.id));
+            assert.equal(pending.paymentStatus, "pending");
+          }
+          await attachCohortCheckoutInTransaction(tx, seat.id, { type: "redirect", providerId: `provider-${seat.id}` });
+          assert.equal((await reserveCohort(tx, input)).id, seat.id);
+          const before = await tx.select().from(s.courseEnrollmentsTable).where(eq(s.courseEnrollmentsTable.userId, user.id));
+          await finalizeCohortPaymentInTransaction(tx, { gateway, reference: seat.reference, amountTwd: seat.amountTwd,
+            currency: "TWD", state: "paid", providerPaymentId: gateway === "newebpay" ? "atm-fixture" : `provider-${seat.id}` });
+          assert.deepEqual(await tx.select().from(s.courseEnrollmentsTable).where(eq(s.courseEnrollmentsTable.userId, user.id)), before);
+          const [afterUser] = await tx.select().from(s.usersTable).where(eq(s.usersTable.id, user.id));
+          assert.equal(afterUser.courseTier, user.courseTier);
+          assert.equal(afterUser.membershipExpiresAt, user.membershipExpiresAt);
+          const [paid] = await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.id, seat.id));
+          assert.equal(paid.status, "confirmed");
+        }
+      }
+    }
+  });
+});
+
 test("disabled addon blocks tampered new checkout baskets but never historical enrollment or inclusive packages (rollback)", async () => {
   await rollback(async tx => {
     const f = await fixture(tx);

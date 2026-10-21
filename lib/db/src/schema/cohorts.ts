@@ -1,4 +1,5 @@
-import { pgTable, text, serial, integer, timestamp, jsonb, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, jsonb, boolean, index, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { coursesTable } from "./courses";
 import { usersTable } from "./users";
 import { ordersTable } from "./orders";
@@ -49,7 +50,7 @@ export const cohortRegistrationsTable = pgTable("cohort_registrations", {
   id: text("id").primaryKey(),
   cohortId: integer("cohort_id").notNull().references(() => physicalCohortsTable.id, { onDelete: "restrict" }),
   userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
-  mode: text("mode", { enum: ["existing", "bundle"] }).notNull(),
+  mode: text("mode", { enum: ["existing", "bundle", "standalone"] }).notNull(),
   gateway: text("gateway", { enum: ["stripe", "ecpay", "newebpay", "airwallex", "pay4u"] }).notNull(),
   reference: text("reference").notNull(),
   providerId: text("provider_id"),
@@ -74,6 +75,7 @@ export const cohortRegistrationsTable = pgTable("cohort_registrations", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
+  modeCheck: check("cohort_registrations_mode_check", sql`${t.mode} IN ('existing', 'bundle', 'standalone')`),
   referenceUnique: uniqueIndex("cohort_registrations_reference_uniq").on(t.gateway, t.reference),
   providerUnique: uniqueIndex("cohort_registrations_provider_uniq").on(t.gateway, t.providerId),
   cohortIdx: index("cohort_registrations_capacity_idx").on(t.cohortId, t.status, t.expiresAt),

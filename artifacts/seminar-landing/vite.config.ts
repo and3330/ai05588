@@ -25,6 +25,12 @@ const ORGANIZATION = {
 
 const ROUTE_META: RouteMeta[] = [
   {
+    path: "/physical-classes",
+    title: "實體課報名｜AI 創業家・AI 影音實戰 台灣實作工作坊 — AI大學|AI University",
+    description:
+      "台灣 AI 實體實作課：查看已確認日期、地點與剩餘名額的開放梯次，線上預約座位。已購課學員登入可享學員優惠價。",
+  },
+  {
     path: "/index2",
     title: "AI 創業家｜用 AI 打造第一個賺錢系統 — AI大學|AI University",
     description:
