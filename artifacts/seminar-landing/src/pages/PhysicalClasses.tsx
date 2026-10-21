@@ -3,6 +3,7 @@ import {
   CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation,
   newStudentPrice, alumniPrice, isBookable, twd, type Cohort, type Gateway,
 } from "../lib/cohorts";
+import { PhysicalClassesHero, PhysicalClassesStory } from "../components/PhysicalClassesStory";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 
 // Public standalone physical-class enrollment. Only real OPEN cohorts from
@@ -65,7 +66,7 @@ export default function PhysicalClasses() {
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "error">("idle");
 
   useEffect(() => {
-    document.title = "實體課報名｜AI 創業家・AI 影音實戰 — AI大學|AI University";
+    document.title = "AI 創業家 2.0 實體課｜為你的網站配置 AI 員工 — AI大學|AI University";
     fetch("/api/auth/me", { credentials: "include" }).then(async r => {
       if (r.ok) setUser(await r.json());
       else if (r.status !== 401) throw new Error("無法確認登入狀態，請重新整理");
@@ -156,22 +157,10 @@ export default function PhysicalClasses() {
 
   return <main className="min-h-[100dvh] bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
     <a href="#booking" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">跳到報名表</a>
-    <header className="relative overflow-hidden border-b border-[hsl(240_20%_12%/0.12)]">
-      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/15 blur-3xl" />
-      <div className="relative mx-auto max-w-6xl px-5 pb-12 pt-10 md:pb-16 md:pt-14">
-        <a href="/" className="text-sm font-bold tracking-wide text-primary hover:underline">AI大學｜AI University</a>
-        <p className="mt-8 font-mono text-xs uppercase tracking-[0.25em] text-[hsl(240_10%_40%)]">Taiwan · In-person workshops</p>
-        <h1 className="mt-3 text-4xl font-black leading-[1.1] md:text-6xl">實體課，<br className="md:hidden" />帶著電腦來，<span className="text-primary">帶著作品走。</span></h1>
-        <p className="mt-5 max-w-2xl text-base leading-relaxed text-[hsl(240_10%_30%)] md:text-lg">以下只列出已確認日期、地點與名額的開放梯次。選一場、留一個座位，現場跟著老師做完。實體課獨立報名，不含線上課程購買。</p>
-        <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm">
-          <div><dt className="text-[hsl(240_10%_40%)]">原價</dt><dd className="font-bold">一般報名價</dd></div>
-          <div><dt className="text-[hsl(240_10%_40%)]">學員優惠價</dt><dd className="font-bold">登入後由系統確認同課程學員資格</dd></div>
-          <div><dt className="text-[hsl(240_10%_40%)]">時區</dt><dd className="font-bold">台北時間</dd></div>
-        </dl>
-      </div>
-    </header>
+    <PhysicalClassesHero />
+    <PhysicalClassesStory />
 
-    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-10 lg:grid-cols-[1fr_400px]">
+    <div id="cohorts" className="mx-auto grid max-w-6xl scroll-mt-6 gap-10 px-5 py-10 lg:grid-cols-[1fr_400px]">
       <section aria-labelledby="catalog-h" className="space-y-10">
         <h2 id="catalog-h" className="sr-only">開放梯次</h2>
         {state.loading ? <div role="status" aria-label="正在載入梯次" className="space-y-4">

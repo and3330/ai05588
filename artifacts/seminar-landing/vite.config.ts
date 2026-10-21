@@ -26,9 +26,9 @@ const ORGANIZATION = {
 const ROUTE_META: RouteMeta[] = [
   {
     path: "/physical-classes",
-    title: "實體課報名｜AI 創業家・AI 影音實戰 台灣實作工作坊 — AI大學|AI University",
+    title: "AI 創業家 2.0 實體課｜為你的網站配置 AI 員工 — AI大學|AI University",
     description:
-      "台灣 AI 實體實作課：查看已確認日期、地點與剩餘名額的開放梯次，線上預約座位。已購課學員登入可享學員優惠價。",
+      "6 小時實體工作坊：帶著已建好的網站與筆電，從商業模式推出 30–90 天計畫、寫出職務說明，把 AI 員工放上你的平台。查看開放梯次與剩餘名額，已購課學員登入可享優惠價。",
   },
   {
     path: "/index2",

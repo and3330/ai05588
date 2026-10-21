@@ -77,3 +77,14 @@ existing students; physical payment must not silently grant online rights.
 **How to apply:** keep standalone fulfillment separate from online bundles,
 use configured regular/alumni prices, and retain original guest/account
 verification rather than public email-existence checks.
+
+AI創業家 physical-class positioning: online 1.0 teaches full website/system
+construction with community Q&A; physical 2.0 starts with an existing website.
+The six-hour workshop develops business model → short-term goals → AI employee
+job descriptions → implemented AI roles, targeting the next 30–90 days of
+operations. This curriculum is not a description of the video course.
+
+**Why:** the owner supplied this course positioning for the public landing page.
+
+**How to apply:** preserve the 1.0/2.0 distinction and course scope; present
+autonomy as a learning/implementation goal, not a guaranteed unattended outcome.
