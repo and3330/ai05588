@@ -179,5 +179,21 @@ from = "/global/checkout/"
 to = "/global/checkout/index.html"
 
 [[services.production.rewrites]]
+from = "/physical-classes"
+to = "/physical-classes/index.html"
+
+[[services.production.rewrites]]
+from = "/physical-classes/"
+to = "/physical-classes/index.html"
+
+[[services.production.rewrites]]
+from = "/physical-classes/register"
+to = "/physical-classes/register/index.html"
+
+[[services.production.rewrites]]
+from = "/physical-classes/register/"
+to = "/physical-classes/register/index.html"
+
+[[services.production.rewrites]]
 from = "/*"
 to = "/index.html"

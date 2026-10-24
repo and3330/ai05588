@@ -1,134 +1,272 @@
-// Presentational landing narrative for /physical-classes.
-// Curriculum content is scoped to AI 創業家 only. No dates/prices here —
-// all cohort data stays backend-driven in PhysicalClasses.tsx.
+// Presentational narrative for /physical-classes (introduction only) and the
+// compact header for /physical-classes/register. No dates/prices here — all
+// cohort data stays backend-driven in PhysicalClassRegister.tsx.
+import { Link } from "wouter";
 
 const INK = "text-[hsl(240_20%_12%)]";
 const MUTED = "text-[hsl(240_10%_32%)]";
+const DARK = "bg-[hsl(240_20%_12%)] text-[hsl(36_40%_96%)]";
+const LINE = "border-[hsl(240_20%_12%/0.12)]";
 
-const STEPS = [
-  { n: "01", t: "拆解整個網站的商業模式", d: "你的網站賣什麼、賣給誰、錢從哪裡進來、哪一段最卡。先把整台機器攤開看清楚。" },
-  { n: "02", t: "推出短期目標與計畫", d: "從商業模式往回推：接下來 30 到 90 天要達成什麼，每週要推進哪些事。" },
-  { n: "03", t: "寫出每個職位的工作說明", d: "像真的在招人一樣，定義客服、內容、行銷、營運各自負責什麼、交出什麼、誰來審核。" },
-  { n: "04", t: "把 AI 員工實際放上平台", d: "依照工作說明，把 AI 員工接進你的網站與流程，讓它們開始照計畫運作。" },
+/** Registration route, preserving any incoming query (e.g. ?cohortId=). */
+export function registerHref() {
+  const q = typeof window !== "undefined" ? window.location.search : "";
+  return `/physical-classes/register${q}`;
+}
+
+export const SECTIONS = [
+  { id: "shift", label: "轉變" },
+  { id: "outcomes", label: "四個成果" },
+  { id: "team", label: "AI 員工" },
+  { id: "day", label: "課程流程" },
+  { id: "prereq", label: "報名條件" },
+  { id: "faq", label: "常見問題" },
 ];
 
+function Eyebrow({ children, light }: { children: React.ReactNode; light?: boolean }) {
+  return <p className={`font-mono text-xs uppercase tracking-[0.22em] ${light ? "text-primary-foreground/70" : "text-primary"}`}>{children}</p>;
+}
+
 export function PhysicalClassesHero() {
-  return <header className="relative overflow-hidden border-b border-[hsl(240_20%_12%/0.12)]">
-    <div aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-primary/15 blur-3xl" />
-    <div className="relative mx-auto max-w-6xl px-5 pb-14 pt-10 md:pb-24 md:pt-14">
+  return <header className={`relative overflow-hidden border-b ${LINE}`}>
+    <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[32rem] w-[32rem] rounded-full bg-primary/15 blur-3xl" />
+    <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-8 md:pb-24 md:pt-12">
       <nav aria-label="網站" className="flex items-center justify-between gap-4">
         <a href="/" className="text-sm font-bold tracking-wide text-primary hover:underline">AI大學｜AI University</a>
-        <a href="#cohorts" className="rounded-full border border-[hsl(240_20%_12%/0.3)] px-4 py-1.5 text-sm font-bold hover:bg-[hsl(240_20%_12%)] hover:text-[hsl(36_40%_96%)]">查看梯次</a>
+        <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[hsl(240_10%_40%)]">Physical Class · 2.0</span>
       </nav>
-      <div className="mt-12 grid gap-10 md:mt-16 md:grid-cols-[1.4fr_1fr] md:items-end">
+      <div className="mt-12 grid gap-12 md:mt-16 md:grid-cols-[1.35fr_1fr] md:items-center">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.25em] text-primary">AI 創業家 2.0 · 實體工作坊</p>
-          <h1 className={`mt-4 text-[2.5rem] font-black leading-[1.08] md:text-7xl ${INK}`}>
-            網站做好了，<br />公司<span className="whitespace-nowrap text-primary">還沒上班</span>。
+          <Eyebrow>6 小時實體工作坊 · AI 創業家 2.0</Eyebrow>
+          <h1 className={`mt-5 text-[2.3rem] font-black leading-[1.1] md:text-[4.1rem] ${INK}`}>
+            升級 Vibe Coding 2.0<br /><span className="text-primary">AI 創業家實作班</span>
           </h1>
-          <p className={`mt-6 max-w-xl text-base leading-relaxed md:text-lg ${MUTED}`}>
-            你已經把網站蓋起來——它代表你的線上公司。這堂 6 小時的實體課，帶你把這間公司真正營運起來：
-            從商業模式推出計畫，寫好職務說明，再把 AI 員工放上你的平台。
+          <p className={`mt-5 text-xl font-black md:text-2xl ${INK}`}>讓 AI 員工帶你真正解放雙手</p>
+          <p className={`mt-5 max-w-xl text-base leading-relaxed md:text-lg ${MUTED}`}>
+            網站已經蓋好，但每一則詢問、每一篇貼文、每一筆訂單還是你自己處理？這堂課不是再教一個工具，
+            而是帶你把「什麼都自己來」的工作方式，換成一支在線上替你做事、由你把關的 AI 員工團隊。
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#cohorts" className="rounded-2xl bg-primary px-6 py-3.5 font-black text-primary-foreground transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">選一場實體課</a>
-            <a href="#method" className="rounded-2xl border-2 border-[hsl(240_20%_12%)] px-6 py-3.5 font-bold">這 6 小時做什麼</a>
+            <Link href={registerHref()} className="rounded-2xl bg-primary px-6 py-3.5 font-black text-primary-foreground transition hover:-translate-y-0.5">立即報名</Link>
+            <a href="#outcomes" className={`rounded-2xl border-2 border-[hsl(240_20%_12%)] px-6 py-3.5 font-bold ${INK}`}>6 小時帶走什麼</a>
           </div>
         </div>
-        <figure aria-label="課程結構示意" className="rounded-3xl bg-[hsl(240_20%_12%)] p-6 text-[hsl(36_40%_96%)] md:p-7">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] opacity-70">Your online company</p>
-          <ol className="mt-4 space-y-3 text-sm">
-            {["商業模式", "30–90 天計畫", "職務說明", "AI 員工上線"].map((s, i) => <li key={s} className="flex items-center gap-3">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/30 font-mono text-xs">{i + 1}</span>
-              <span className="font-bold">{s}</span>
-              {i < 3 && <span aria-hidden className="ml-auto h-px w-10 bg-white/25" />}
+        <figure aria-label="組織示意" className={`rounded-3xl p-6 md:p-7 ${DARK}`}>
+          <p className="font-mono text-xs uppercase tracking-[0.2em] opacity-60">org chart · your online company</p>
+          <div className="mt-5 rounded-2xl border border-white/20 p-4 text-center">
+            <p className="text-xs opacity-60">決策與審核</p>
+            <p className="text-lg font-black">你（老闆）</p>
+          </div>
+          <div aria-hidden className="mx-auto h-6 w-px bg-white/30" />
+          <ul className="grid grid-cols-2 gap-2 text-sm">
+            {["客服專員", "內容編輯", "行銷企劃", "營運助理"].map(r => <li key={r} className="rounded-xl bg-white/[0.07] px-3 py-3 text-center">
+              <span className="block font-mono text-[10px] uppercase tracking-widest text-primary">AI</span>
+              <span className="font-bold">{r}</span>
             </li>)}
-          </ol>
-          <figcaption className="mt-5 border-t border-white/15 pt-4 text-xs leading-relaxed opacity-80">人負責方向與審核，AI 員工負責執行。</figcaption>
+          </ul>
+          <figcaption className="mt-5 border-t border-white/15 pt-4 text-xs leading-relaxed opacity-75">角色為課堂示範範例，實際配置依你的商業模式設計。</figcaption>
         </figure>
       </div>
     </div>
   </header>;
 }
 
+const BEFORE = ["客人半夜留言，隔天才回", "貼文想到才發，一斷就是兩週", "訂單、名單、報表全靠手動整理", "想請人，但薪水與教育成本壓不下來"];
+const AFTER = ["AI 客服先依你寫好的規則回覆，再交給你確認", "AI 內容編輯依排程產出草稿，你審核後發佈", "AI 營運助理彙整資料，你只看重點", "先用 AI 員工跑通流程，再決定哪裡要請真人"];
+
+const OUTCOMES = [
+  { n: "01", t: "了解商業模式", d: "把你的網站拆開：賣什麼、賣給誰、錢從哪裡進來、哪一段最卡。先看懂生意，才知道該請哪種員工。" },
+  { n: "02", t: "設定自己員工的工作說明書", d: "像真的在招人一樣，為每個 AI 員工寫下職責、輸入、產出、語氣、禁區，以及哪些事一定要交給你審核。" },
+  { n: "03", t: "帶走一套完全可行的員工架設內容", d: "課堂上產出的職務設定、指令與流程文件都是你自己的版本，回家可以直接照著架設，不是抄一份通用範本。" },
+  { n: "04", t: "完成 30 天到 90 天短期目標", d: "現場訂出 30–90 天的目標與每週推進計畫；目標本身是在課後的日子裡，由你帶著 AI 員工逐步執行完成。" },
+];
+
+const ROLES = [
+  { r: "AI 客服專員", job: "回答常見問題、整理詢問、把需要判斷的案件轉給你", you: "確認報價、退款與例外情況" },
+  { r: "AI 內容編輯", job: "依品牌語氣產出文章、貼文與電子報草稿", you: "審稿、決定發佈與否" },
+  { r: "AI 行銷企劃", job: "依 30–90 天目標拆出活動企劃與素材清單", you: "選方向、控預算" },
+  { r: "AI 營運助理", job: "彙整名單、訂單與週報，標出異常", you: "看重點、做決定" },
+];
+
+const FLOW = [
+  { t: "訪客在網站留言詢問", who: "觸發" },
+  { t: "AI 客服依工作說明書回覆常見問題", who: "AI" },
+  { t: "超出規則的問題標記並轉交", who: "AI" },
+  { t: "你檢查、補充、拍板", who: "你" },
+  { t: "AI 營運助理把結果寫進週報", who: "AI" },
+];
+
+const DAY = [
+  { h: "第 1 段", t: "商業模式拆解", d: "用你自己的網站當教材，畫出營收路徑與瓶頸。" },
+  { h: "第 2 段", t: "組織設計", d: "決定第一批要上線的 AI 員工與彼此的交接方式。" },
+  { h: "第 3 段", t: "寫工作說明書", d: "逐一完成職責、規則、產出格式與審核點。" },
+  { h: "第 4 段", t: "架設與試跑", d: "把員工設定實際放進你的流程，現場試跑、修正。" },
+  { h: "第 5 段", t: "30–90 天計畫", d: "訂下短期目標與每週節奏，帶著行動清單離開。" },
+];
+
+const FAQ = [
+  { q: "上完 6 小時，30–90 天目標就完成了嗎？", a: "不是。課堂上完成的是目標設定與執行計畫，以及可以照著做的員工架設內容；目標是在接下來的 30 到 90 天，由你帶著 AI 員工實際推進完成。" },
+  { q: "AI 員工可以完全不用管、自動幫我賺錢嗎？", a: "不行，我們也不做這種承諾。AI 員工能接手大量重複工作，但方向、品質與最後決定仍需要你審核，成效也取決於你的生意與執行。" },
+  { q: "課程會串接哪些平台或工具？", a: "頁面上的角色與流程是示範範例，不代表保證支援特定平台的整合。現場會依你網站的實際狀況討論可行的做法。" },
+  { q: "我還沒有網站可以來嗎？", a: "這堂課以你已經做好的網站為材料，現場不從零建站。若還沒有網站，建議先完成 1.0 線上課。" },
+  { q: "我買過線上課，有優惠嗎？", a: "有。在報名頁登入後，系統會確認你是否為同課程學員並套用學員優惠價，金額以伺服器確認為準。" },
+];
+
 export function PhysicalClassesStory() {
   return <div className={INK}>
-    {/* 1.0 vs 2.0 */}
-    <section aria-labelledby="versions-h" className="mx-auto max-w-6xl px-5 py-16 md:py-24">
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">1.0 → 2.0</p>
-      <h2 id="versions-h" className="mt-3 max-w-3xl text-3xl font-black leading-tight md:text-5xl">線上課讓你把網站蓋起來。<br />實體課讓網站開始做事。</h2>
-      <div className="mt-10 grid gap-4 md:grid-cols-[1fr_1.25fr]">
-        <article className="rounded-3xl border border-[hsl(240_20%_12%/0.15)] p-6 md:p-8">
-          <p className="font-mono text-sm font-bold">1.0 · 線上課</p>
-          <h3 className="mt-2 text-xl font-black">完整系統與網站建置</h3>
-          <ul className={`mt-4 space-y-2 text-sm leading-relaxed ${MUTED}`}>
-            <li>錄播課程，依自己的進度遠端學習</li>
-            <li>沒有老師現場帶，問題透過社群提問</li>
-            <li>學完的成果：一個屬於你的網站</li>
-          </ul>
+    {/* Shift: before / after */}
+    <section id="shift" aria-labelledby="shift-h" className="scroll-mt-6 mx-auto max-w-6xl px-5 py-16 md:py-24">
+      <Eyebrow>從自己做，到帶團隊</Eyebrow>
+      <h2 id="shift-h" className="mt-3 max-w-3xl text-3xl font-black leading-tight md:text-5xl">你不缺工具，<br />你缺的是一支替你上班的團隊。</h2>
+      <p className={`mt-5 max-w-2xl leading-relaxed ${MUTED}`}>大多數網站主卡在同一個地方：網站在，但所有事情都還壓在自己身上。請真人員工成本高、教育時間長；而 AI 員工可以先從明確、重複的工作開始接手。</p>
+      <div className="mt-10 grid gap-4 md:grid-cols-2">
+        <article className={`rounded-3xl border ${LINE} bg-[hsl(36_50%_99%)] p-6 md:p-8`}>
+          <p className="font-mono text-sm font-bold text-[hsl(240_10%_40%)]">現在 · 什麼都自己來</p>
+          <ul className="mt-5 space-y-3">{BEFORE.map(b => <li key={b} className={`flex gap-3 text-sm leading-relaxed ${MUTED}`}><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[hsl(240_10%_55%)]" />{b}</li>)}</ul>
         </article>
         <article className="rounded-3xl bg-primary p-6 text-primary-foreground md:p-8">
-          <p className="font-mono text-sm font-bold opacity-90">2.0 · 實體課（本頁）</p>
+          <p className="font-mono text-sm font-bold opacity-90">之後 · AI 員工做，你把關</p>
+          <ul className="mt-5 space-y-3">{AFTER.map(b => <li key={b} className="flex gap-3 text-sm leading-relaxed"><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary-foreground" />{b}</li>)}</ul>
+        </article>
+      </div>
+      <div className="mt-14 grid gap-4 md:grid-cols-[1fr_1.25fr]">
+        <article className={`rounded-3xl border ${LINE} p-6 md:p-8`}>
+          <p className="font-mono text-sm font-bold">1.0 · 線上課</p>
+          <h3 className="mt-2 text-xl font-black">完整系統與網站建置</h3>
+          <p className={`mt-3 text-sm leading-relaxed ${MUTED}`}>錄播課程依自己進度學習，問題透過社群提問。學完的成果：一個屬於你的網站。</p>
+        </article>
+        <article className={`rounded-3xl p-6 md:p-8 ${DARK}`}>
+          <p className="font-mono text-sm font-bold text-primary">2.0 · 實體課（本頁）</p>
           <h3 className="mt-2 text-2xl font-black">為你的線上公司配置 AI 員工</h3>
-          <ul className="mt-4 space-y-2 text-sm leading-relaxed opacity-95">
-            <li>帶著已經做好的網站來，它就是你的線上公司</li>
-            <li>6 小時現場實作，老師在場一起做</li>
-            <li>把 AI 員工加進平台，讓公司開始營運</li>
-          </ul>
+          <p className="mt-3 text-sm leading-relaxed opacity-80">帶著做好的網站來，6 小時老師在場一起做，把網站從「一個頁面」變成「一間有人上班的公司」。</p>
         </article>
       </div>
     </section>
 
-    {/* Method */}
-    <section id="method" aria-labelledby="method-h" className="scroll-mt-6 bg-[hsl(240_20%_12%)] text-[hsl(36_40%_96%)]">
+    {/* Outcomes */}
+    <section id="outcomes" aria-labelledby="out-h" className={`scroll-mt-6 ${DARK}`}>
       <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] opacity-70">6 小時，一條思路</p>
-        <h2 id="method-h" className="mt-3 max-w-3xl text-3xl font-black leading-tight md:text-5xl">不是先學工具，<br />是先想清楚公司要怎麼跑。</h2>
-        <p className="mt-5 max-w-2xl leading-relaxed opacity-80">多數人一拿到 AI 就急著叫它做事，結果做了一堆不知道對不對的東西。這堂課的順序反過來：先看懂生意，再決定要請哪些員工。</p>
+        <p className="font-mono text-xs uppercase tracking-[0.22em] text-primary">6 小時 · 四個具體成果</p>
+        <h2 id="out-h" className="mt-3 max-w-3xl text-3xl font-black leading-tight md:text-5xl">不是聽完一堆概念，<br />是帶著四樣東西離開。</h2>
         <ol className="mt-12 grid gap-px overflow-hidden rounded-3xl bg-white/15 md:grid-cols-2">
-          {STEPS.map(s => <li key={s.n} className="bg-[hsl(240_20%_12%)] p-6 md:p-8">
-            <span className="font-mono text-4xl font-black text-primary md:text-5xl">{s.n}</span>
-            <h3 className="mt-4 text-xl font-black">{s.t}</h3>
-            <p className="mt-2 text-sm leading-relaxed opacity-80">{s.d}</p>
+          {OUTCOMES.map(o => <li key={o.n} className="bg-[hsl(240_20%_12%)] p-6 md:p-9">
+            <span className="font-mono text-5xl font-black text-primary">{o.n}</span>
+            <h3 className="mt-4 text-xl font-black md:text-2xl">{o.t}</h3>
+            <p className="mt-3 text-sm leading-relaxed opacity-75">{o.d}</p>
           </li>)}
         </ol>
       </div>
     </section>
 
-    {/* Outcome + honesty */}
-    <section aria-labelledby="goal-h" className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-2 md:py-24">
-      <div>
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">課程目標</p>
-        <h2 id="goal-h" className="mt-3 text-3xl font-black leading-tight md:text-4xl">離開教室時，你手上有接下來 30–90 天的營運計畫。</h2>
+    {/* Team roles + workflow */}
+    <section id="team" aria-labelledby="team-h" className="scroll-mt-6 mx-auto max-w-6xl px-5 py-16 md:py-24">
+      <Eyebrow>示範範例 · 你的第一批 AI 員工</Eyebrow>
+      <h2 id="team-h" className="mt-3 max-w-3xl text-3xl font-black leading-tight md:text-5xl">每個員工都有職責，<br />也都有要交給你的那一步。</h2>
+      <p className={`mt-4 max-w-2xl text-sm ${MUTED}`}>以下為課堂示範用的角色與流程範例，不代表保證支援特定平台整合；實際配置依你的網站與商業模式設計。</p>
+      <div className={`mt-10 overflow-hidden rounded-3xl border ${LINE}`}>
+        {ROLES.map((r, i) => <div key={r.r} className={`grid gap-2 p-5 md:grid-cols-[200px_1fr_1fr] md:gap-6 md:p-6 ${i ? `border-t ${LINE}` : ""} bg-[hsl(36_50%_99%)]`}>
+          <p className="font-black">{r.r}</p>
+          <p className={`text-sm ${MUTED}`}><span className="mr-2 font-mono text-[10px] uppercase tracking-widest text-primary">做</span>{r.job}</p>
+          <p className="text-sm"><span className="mr-2 font-mono text-[10px] uppercase tracking-widest text-[hsl(240_10%_40%)]">你審</span>{r.you}</p>
+        </div>)}
       </div>
-      <div className={`space-y-4 leading-relaxed ${MUTED}`}>
-        <p>你會知道接下來這段時間公司要做什麼、由哪個 AI 員工負責、你在哪些環節審核。隨著流程跑順，AI 員工能自己完成的部分會越來越多。</p>
-        <p className="rounded-2xl border-l-4 border-primary bg-[hsl(36_50%_99%)] p-4 text-sm">說清楚：這不是「放著就會賺錢」的保證。AI 員工越來越自主，但方向、品質與最後決定仍需要你來把關。</p>
-      </div>
+      <h3 className="mt-14 text-xl font-black md:text-2xl">一個流程範例：網站詢問</h3>
+      <ol className="mt-6 grid gap-3 md:grid-cols-5">
+        {FLOW.map((f, i) => <li key={f.t} className={`rounded-2xl p-4 ${f.who === "你" ? "bg-primary text-primary-foreground" : f.who === "AI" ? DARK : `border ${LINE}`}`}>
+          <p className="font-mono text-[11px] uppercase tracking-widest opacity-70">{String(i + 1).padStart(2, "0")} · {f.who}</p>
+          <p className="mt-2 text-sm font-bold leading-snug">{f.t}</p>
+        </li>)}
+      </ol>
     </section>
 
-    {/* Prerequisites */}
-    <section aria-labelledby="prereq-h" className="border-y border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]">
-      <div className="mx-auto max-w-6xl px-5 py-14 md:py-20">
-        <h2 id="prereq-h" className="text-2xl font-black md:text-3xl">報名前請確認</h2>
-        <ul className="mt-8 grid gap-6 md:grid-cols-3">
-          <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">一個已經做好的網站</p><p className={`mt-1 text-sm ${MUTED}`}>課程以你自己的網站為材料，現場不從零建站。</p></li>
-          <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">自己的筆電</p><p className={`mt-1 text-sm ${MUTED}`}>全程實作，請帶能登入你網站後台的電腦。</p></li>
-          <li><p className="font-mono text-xs text-primary">說明</p><p className="mt-1 text-lg font-black">本頁只報名實體課</p><p className={`mt-1 text-sm ${MUTED}`}>不含線上課程購買。已購線上課的學員登入後由系統確認優惠資格。</p></li>
-        </ul>
-        <p className={`mt-8 text-xs ${MUTED}`}>以上課程內容說明適用於「AI 創業家」實體課。「AI 影音實戰」梯次的內容請以梯次資訊與備註為準。</p>
-      </div>
-    </section>
-
-    {/* CTA band */}
-    <section aria-labelledby="cta-h" className="mx-auto max-w-6xl px-5 pt-16 md:pt-20">
-      <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
+    {/* Day timeline */}
+    <section id="day" aria-labelledby="day-h" className={`scroll-mt-6 border-y ${LINE} bg-[hsl(36_50%_99%)]`}>
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 md:grid-cols-[1fr_1.4fr] md:py-24">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">開放梯次</p>
-          <h2 id="cta-h" className="mt-2 text-3xl font-black md:text-4xl">選一場，帶著網站來。</h2>
-          <p className={`mt-2 max-w-xl text-sm ${MUTED}`}>以下只列出已確認日期、地點與名額的梯次，時間皆為台北時間。原價為一般報名價；學員優惠價需登入後由系統確認同課程學員資格。</p>
+          <Eyebrow>課程流程</Eyebrow>
+          <h2 id="day-h" className="mt-3 text-3xl font-black leading-tight md:text-4xl">先想清楚公司怎麼跑，再讓員工上工。</h2>
+          <p className={`mt-4 text-sm leading-relaxed ${MUTED}`}>順序與時間分配為規劃方向，現場依學員進度調整。全程老師在場，你做的是自己的網站。</p>
+        </div>
+        <ol className="relative space-y-6 border-l-2 border-primary/40 pl-6">
+          {DAY.map(d => <li key={d.t} className="relative">
+            <span aria-hidden className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full bg-primary" />
+            <p className="font-mono text-xs text-primary">{d.h}</p>
+            <p className="text-lg font-black">{d.t}</p>
+            <p className={`text-sm ${MUTED}`}>{d.d}</p>
+          </li>)}
+        </ol>
+      </div>
+    </section>
+
+    {/* Prereq + oversight */}
+    <section id="prereq" aria-labelledby="prereq-h" className="scroll-mt-6 mx-auto max-w-6xl px-5 py-16 md:py-24">
+      <Eyebrow>報名前請確認</Eyebrow>
+      <h2 id="prereq-h" className="mt-3 text-3xl font-black md:text-4xl">帶網站、帶筆電、帶著要當老闆的心態。</h2>
+      <ul className="mt-10 grid gap-8 md:grid-cols-3">
+        <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">一個已經做好的網站</p><p className={`mt-1 text-sm ${MUTED}`}>課程以你自己的網站為材料，現場不從零建站。</p></li>
+        <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">自己的筆電</p><p className={`mt-1 text-sm ${MUTED}`}>全程實作，請帶能登入你網站後台的電腦。</p></li>
+        <li><p className="font-mono text-xs text-primary">說明</p><p className="mt-1 text-lg font-black">報名頁只報名實體課</p><p className={`mt-1 text-sm ${MUTED}`}>不含線上課程購買。已購線上課的學員登入後由系統確認優惠資格。</p></li>
+      </ul>
+      <p className="mt-10 rounded-2xl border-l-4 border-primary bg-[hsl(36_50%_99%)] p-5 text-sm leading-relaxed">
+        說清楚：這堂課不保證收入，也不是「完全無人看管」的自動化。AI 員工會越來越能自己完成工作，但方向、品質與最後決定，始終需要你來把關。
+      </p>
+      <p className={`mt-4 text-xs ${MUTED}`}>本頁內容說明適用於「AI 創業家」實體課。報名頁同時提供「AI 影音實戰」梯次，其內容請以梯次資訊與備註為準。</p>
+    </section>
+
+    {/* FAQ */}
+    <section id="faq" aria-labelledby="faq-h" className={`scroll-mt-6 border-t ${LINE}`}>
+      <div className="mx-auto max-w-3xl px-5 py-16 md:py-24">
+        <Eyebrow>常見問題</Eyebrow>
+        <h2 id="faq-h" className="mt-3 text-3xl font-black md:text-4xl">報名前，先把話說清楚。</h2>
+        <div className="mt-8 space-y-3">
+          {FAQ.map(f => <details key={f.q} className={`group rounded-2xl border ${LINE} bg-[hsl(36_50%_99%)] p-5`}>
+            <summary className="cursor-pointer list-none font-bold marker:hidden">{f.q}</summary>
+            <p className={`mt-3 text-sm leading-relaxed ${MUTED}`}>{f.a}</p>
+          </details>)}
         </div>
       </div>
     </section>
+
+    {/* Final CTA */}
+    <section aria-labelledby="final-h" className="mx-auto max-w-6xl px-5 pb-10">
+      <div className="rounded-[2rem] bg-primary p-8 text-primary-foreground md:p-14">
+        <h2 id="final-h" className="max-w-2xl text-3xl font-black leading-tight md:text-5xl">讓 AI 員工帶你<br />真正解放雙手。</h2>
+        <p className="mt-4 max-w-xl text-sm opacity-90 md:text-base">下一頁可查看開放梯次、剩餘名額與價格，並完成報名。</p>
+        <Link href={registerHref()} className="mt-8 inline-block rounded-2xl bg-[hsl(36_40%_96%)] px-7 py-4 font-black text-[hsl(240_20%_12%)] transition hover:-translate-y-0.5">前往報名頁</Link>
+      </div>
+    </section>
   </div>;
+}
+
+/** Persistent bottom navigation: section anchors + primary register CTA. */
+export function PhysicalClassesFloatingNav() {
+  return <nav aria-label="頁面導覽" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 md:px-6">
+    <div className={`mx-auto flex max-w-4xl items-center gap-2 rounded-2xl p-2 shadow-[0_18px_40px_-18px_hsl(240_30%_10%/0.6)] ${DARK}`}>
+      <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {SECTIONS.map(s => <li key={s.id} className="shrink-0">
+          <a href={`#${s.id}`} className="block rounded-xl px-3 py-2 text-sm font-bold opacity-80 transition hover:bg-white/10 hover:opacity-100">{s.label}</a>
+        </li>)}
+      </ul>
+      <Link href={registerHref()} data-testid="floating-register" className="shrink-0 rounded-xl bg-primary px-4 py-2.5 text-sm font-black text-primary-foreground md:px-6">立即報名</Link>
+    </div>
+  </nav>;
+}
+
+/** Spacer so the fixed nav never covers the end of the page. */
+export function FloatingNavSpacer() {
+  return <div aria-hidden className="h-[calc(5.5rem+env(safe-area-inset-bottom))]" />;
+}
+
+export function RegisterHeader() {
+  return <header className={`border-b ${LINE}`}>
+    <div className="mx-auto max-w-6xl px-5 pb-10 pt-8 md:pb-14">
+      <nav aria-label="網站" className="flex items-center justify-between gap-4">
+        <Link href="/physical-classes" className="text-sm font-bold text-primary hover:underline">← 回課程介紹</Link>
+        <a href="/" className="text-sm font-bold tracking-wide text-[hsl(240_10%_40%)] hover:underline">AI大學｜AI University</a>
+      </nav>
+      <p className="mt-10 font-mono text-xs uppercase tracking-[0.22em] text-primary">報名 · 實體課</p>
+      <h1 className={`mt-3 text-3xl font-black leading-tight md:text-5xl ${INK}`}>選一場，帶著網站來。</h1>
+      <p className={`mt-3 max-w-2xl text-sm leading-relaxed ${MUTED}`}>以下只列出已確認日期、地點與名額的梯次，時間皆為台北時間。原價為一般報名價；學員優惠價需登入後由系統確認同課程學員資格。</p>
+    </div>
+  </header>;
 }

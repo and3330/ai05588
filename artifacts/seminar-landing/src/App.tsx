@@ -15,6 +15,7 @@ const Privacy = lazy(() => import("./pages/Privacy"));
 const Checkout = lazy(() => import("./pages/Checkout"));
 const PhysicalClass = lazy(() => import("./pages/PhysicalClass"));
 const PhysicalClasses = lazy(() => import("./pages/PhysicalClasses"));
+const PhysicalClassRegister = lazy(() => import("./pages/PhysicalClassRegister"));
 const PhysicalClassStatus = lazy(() => import("./pages/PhysicalClassStatus"));
 const Vsl = lazy(() => import("./pages/Vsl"));
 const CheckoutSuccess = lazy(() => import("./pages/CheckoutSuccess"));
@@ -57,6 +58,7 @@ function Router() {
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout">{() => <Checkout />}</Route>
         <Route path="/physical-class" component={PhysicalClass} />
+        <Route path="/physical-classes/register" component={PhysicalClassRegister} />
         <Route path="/physical-classes" component={PhysicalClasses} />
         <Route path="/physical-class/status" component={PhysicalClassStatus} />
         <Route path="/webout">{() => <Checkout source="webout" />}</Route>

@@ -26,9 +26,15 @@ const ORGANIZATION = {
 const ROUTE_META: RouteMeta[] = [
   {
     path: "/physical-classes",
-    title: "AI 創業家 2.0 實體課｜為你的網站配置 AI 員工 — AI大學|AI University",
+    title: "升級 Vibe Coding 2.0 AI 創業家實作班｜讓 AI 員工帶你真正解放雙手 — AI大學|AI University",
     description:
-      "6 小時實體工作坊：帶著已建好的網站與筆電，從商業模式推出 30–90 天計畫、寫出職務說明，把 AI 員工放上你的平台。查看開放梯次與剩餘名額，已購課學員登入可享優惠價。",
+      "6 小時實體工作坊：了解商業模式、設定 AI 員工工作說明書、帶走可執行的員工架設內容，並訂出 30–90 天短期目標與計畫。需自備已建好的網站與筆電。",
+  },
+  {
+    path: "/physical-classes/register",
+    title: "報名實體課｜升級 Vibe Coding 2.0 AI 創業家實作班 — AI大學|AI University",
+    description:
+      "查看 AI 創業家與 AI 影音實戰實體課開放梯次、剩餘名額與價格，登入或建立帳號後完成報名付款。已購課學員登入可享優惠價。",
   },
   {
     path: "/index2",

@@ -65,183 +65,214 @@ id = "UftQeh2RuoxYCbCfhAZqL"
 uri = "file://exports/Ad1-痛點.png"
 type = "image"
 title = "Angle 1 — 痛點：花太多錢請人做網站"
+logical_id = "94b31a21-ac0e-4f55-abc4-17906ee4a8c6"
 
 [[outputs]]
 id = "NmArJUIbEar5sSDPpD9-D"
 uri = "file://exports/Ad2-成果.png"
 type = "image"
 title = "Angle 2 — 成果：30 分鐘 AI 建好網站"
+logical_id = "8a5e017d-06c7-4628-ac68-f9367dab4792"
 
 [[outputs]]
 id = "5hhx5Gy_-mCjyM12dYmU1"
 uri = "file://exports/Ad3-身份.png"
 type = "image"
 title = "Angle 3 — 身份：不會寫程式也能創業"
+logical_id = "9bc5cbc1-9439-4ea8-8e59-2e61b01cacf0"
 
 [[outputs]]
 id = "w0Fe92rowVQ9S1uzzywH7"
 uri = "file://exports/Ad4-AI生態系.png"
 type = "image"
 title = "Angle 4 — AI 生態系：一人打造大平台"
+logical_id = "4f09b08d-1b4d-4f0b-b4d2-31950a5c945e"
 
 [[outputs]]
 id = "qaZdBdgm8c471_4wBEDgV"
 uri = "file://exports/Ad5-緊迫感.png"
 type = "image"
 title = "Angle 5 — 緊迫感：學不會 AI 就被淘汰"
+logical_id = "794602f1-9d56-4cd8-bdaa-9c04b0999ee2"
 
 [[outputs]]
 id = "nCrWmfaZafijQEBJa4Fgp"
 uri = "file://exports/Ad6-創業家.png"
 type = "image"
 title = "Angle 6 — 創業家：人人都是創業家"
+logical_id = "76477cb3-1ae9-4fc6-a0ad-a67dfcfcdfac"
 
 [[outputs]]
 id = "8raG7YWaLdcWpm06SH2bY"
 uri = "file://exports/mobile-full-page.png"
 type = "image"
 title = "手機版完整長圖截圖 (iPhone 390px, 2x 高解析度)"
+logical_id = "cc247f77-2f99-4c22-8d96-cd7618aca29d"
 
 [[outputs]]
 id = "8OLu868p2UOvDNxLRK8e9"
 uri = "file://docs/sales-script.md"
 type = "text"
 title = "AI 一人公司 銷講逐字腳本（90-120 分鐘）"
+logical_id = "6bef330e-cbed-4e74-a58b-74efb03814a3"
 
 [[outputs]]
 id = "tMj6eizbVsiB7C59gv69X"
 uri = "file://docs/promo-video-script.md"
 type = "text"
 title = "課程介紹影片腳本（完整拍攝版）"
+logical_id = "25e4502b-d2a9-41ab-8995-0ee1e0b39d5e"
 
 [[outputs]]
 id = "e4Q0i9R0pHt5GKlhUramf"
 uri = "file://docs/ad-copies.md"
 type = "text"
 title = "廣告文案集（Facebook / IG / LINE / Google / 短影片）"
+logical_id = "a81872e3-b606-4041-976c-75e2e3b4fe52"
 
 [[outputs]]
 id = "cJinYZ39_9rFdsYRfDToD"
 uri = "file://attached_assets/ad-square-ai-entrepreneur.png"
 type = "image"
 title = "廣告圖 1：AI 創業家"
+logical_id = "ea35f524-93ce-4086-8383-bcc6acd77d69"
 
 [[outputs]]
 id = "YFWNPgyalS1yRynUDnEI8"
 uri = "file://attached_assets/ad-square-passive-income.png"
 type = "image"
 title = "廣告圖 2：被動收入"
+logical_id = "d48ab4dd-85ab-4360-aaf3-a34417e8dc2b"
 
 [[outputs]]
 id = "UhvQC6iFd8sYpkPtTAp9u"
 uri = "file://attached_assets/ad-square-system-overview.png"
 type = "image"
 title = "廣告圖 3：系統總覽"
+logical_id = "6b1dcb40-5520-4c1e-bbbe-85cfc8d50029"
 
 [[outputs]]
 id = "t41W5v17eKunKhqofkLlE"
 uri = "file://attached_assets/ad-square-crossroads.png"
 type = "image"
 title = "廣告圖 4：抉擇十字路口"
+logical_id = "3d58782c-cb4f-4eaf-9b7c-310dd6f99836"
 
 [[outputs]]
 id = "Jx_AScUxCopOtv-00I6NQ"
 uri = "file://attached_assets/ad-square-transformation.png"
 type = "image"
 title = "廣告圖 5：前後對比"
+logical_id = "c13c7502-d314-4213-baf4-6811011dd455"
 
 [[outputs]]
 id = "TaexJ0eWp89HGhhRKczP7"
 uri = "file://screenshots/ad-sq1.jpg"
 type = "image"
 title = "方形廣告 1：AI 創業家"
+logical_id = "441e7b53-77e9-409e-8ccd-17dc5fb7c2d8"
 
 [[outputs]]
 id = "-zhNDkx4ALrQF3NU0h6EW"
 uri = "file://screenshots/ad-sq2.jpg"
 type = "image"
 title = "方形廣告 2：被動收入"
+logical_id = "afa28c97-904a-403d-963a-54a219858d03"
 
 [[outputs]]
 id = "G0VOcJKOWHMlNkyWWfdFz"
 uri = "file://screenshots/ad-sq3.jpg"
 type = "image"
 title = "方形廣告 3：系統總覽"
+logical_id = "4b20c201-aafe-4b40-8590-29bc72be1ebe"
 
 [[outputs]]
 id = "ZXxYM1Kg7Doq5huYbaXa8"
 uri = "file://screenshots/ad-sq4.jpg"
 type = "image"
 title = "方形廣告 4：抉擇"
+logical_id = "dccbea39-c751-461c-a3b6-f9021bfb2215"
 
 [[outputs]]
 id = "JtRF_kj3_A6XQSi2uXlSU"
 uri = "file://screenshots/ad-sq5.jpg"
 type = "image"
 title = "方形廣告 5：前後對比"
+logical_id = "8fdce8c4-7153-45c7-9679-f43d19bf1fa7"
 
 [[outputs]]
 id = "C8lkHZItCp6Vbj4An86SJ"
 uri = "file://artifacts/mockup-sandbox/src/components/mockups/ad-creatives/海外廣告文案.md"
 type = "text"
 title = "完整廣告文案（香港+馬來西亞+通用版）— 根據說明會內容撰寫"
+logical_id = "1fa2bb07-f216-46c4-86aa-eaefef39c0e7"
 
 [[outputs]]
 id = "iHbpGChm4A5jMs1UuAYps"
 uri = "file://google-sheets-integration-kit.tar.gz"
 type = "unspecified"
 title = "Google Sheets CRM 同步整合教學包"
+logical_id = "37dc544c-202b-4240-99f0-80c892581e05"
 
 [[outputs]]
 id = "bH6vCUulZoPUihfPSJTzR"
 uri = "file://google-sheets-integration-kit/README-設定教學.md"
 type = "text"
 title = "設定教學文件（可直接預覽）"
+logical_id = "4daea968-555e-48fa-9847-42e8a66451f3"
 
 [[outputs]]
 id = "D2JXtWYUZGxRgp58nCy1X"
 uri = "file://line-integration-kit.tar.gz"
 type = "unspecified"
 title = "LINE 整合教學包（AI 客服 + 推播通知）"
+logical_id = "5f218612-022a-4389-b1b3-c3f1f72b0d21"
 
 [[outputs]]
 id = "Je-7kyG9r8Wgd0KCrhXNx"
 uri = "file://line-integration-kit/README-設定教學.md"
 type = "text"
 title = "設定教學文件（可直接預覽）"
+logical_id = "fa0a1b34-5e79-4670-90b5-c64b788e6bff"
 
 [[outputs]]
 id = "pwCwV4ldOnGjpNxX6j4eu"
 uri = "file://attached_assets/說明會逐字稿_完整版.md"
 type = "text"
 title = "AI 一人公司 — 說明會完整逐字稿"
+logical_id = "37542505-f8bf-4551-845d-3b072d4e12f9"
 
 [[outputs]]
 id = "6zOPBmzQEYeSyplzYxOYG"
 uri = "file://attached_assets/銷講逐字腳本_六段式完整版.md"
 type = "text"
 title = "AI 一人公司 — 六段式銷講逐字腳本（完整版）"
+logical_id = "39d9b2c0-fa08-417e-93ca-fc57d2bd8f2e"
 
 [[outputs]]
 id = "tIyGRe7Qx6LY9jvPVAV4b"
 uri = "file://docs/ERP_INTEGRATION_SPEC.md"
 type = "text"
 title = "Nocoding AI 大學 - ERP 對接規格書"
+logical_id = "1462a10c-58fb-4130-8707-b75e509e077b"
 
 [[outputs]]
 id = "bdQE_gbdcd7P64j3h533r"
 uri = "file://docs/MANYCHAT_INTEGRATION_GUIDE.md"
 type = "text"
 title = "ManyChat 串接完整設定文件"
+logical_id = "156d46dd-1961-4a36-b66c-22bf5757ea5c"
 
 [[outputs]]
 id = "IhFDK1BGaDUKSjeOB4rz1"
 uri = "file://attached_assets/richmenu/line_richmenu_2x2.png"
 type = "image"
 title = "LINE 圖文選單 2×2 (2500×1686)"
+logical_id = "aa2c9b83-e160-4a40-a202-ab768eb7cee2"
 
 [[outputs]]
 id = "KLCqZjCHpdQopQKs8vZ-s"
 uri = "file://.local/packages/ai-video-landing.zip"
 type = "unspecified"
 title = "AI 影音課程落地頁模組 (ai-video-landing.zip)"
+logical_id = "b2787ca4-ae51-43d2-8273-2008841980a0"
