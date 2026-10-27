@@ -26,9 +26,9 @@ const ORGANIZATION = {
 const ROUTE_META: RouteMeta[] = [
   {
     path: "/physical-classes",
-    title: "升級 Vibe Coding 2.0 AI 創業家實作班｜讓 AI 員工帶你真正解放雙手 — AI大學|AI University",
+    title: "AI員工印鈔機｜一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！ — AI大學|AI University",
     description:
-      "6 小時實體工作坊：了解商業模式、設定 AI 員工工作說明書、帶走可執行的員工架設內容，並訂出 30–90 天短期目標與計畫。需自備已建好的網站與筆電。",
+      "6小時直播實戰課：用 GORKBOT 建立獨立工作的 AI 員工，了解商業模式、寫好工作說明書、帶走可行的員工架設內容，並訂出課後執行的 30–90 天短期計畫。需準備網站、電腦與網路。不保證獲利。",
   },
   {
     path: "/physical-classes/register",

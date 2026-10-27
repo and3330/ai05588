@@ -33,18 +33,18 @@ export function PhysicalClassesHero() {
     <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-8 md:pb-24 md:pt-12">
       <nav aria-label="網站" className="flex items-center justify-between gap-4">
         <a href="/" className="text-sm font-bold tracking-wide text-primary hover:underline">AI大學｜AI University</a>
-        <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[hsl(240_10%_40%)]">Physical Class · 2.0</span>
+        <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[hsl(240_10%_40%)]">Live Class · GORKBOT</span>
       </nav>
       <div className="mt-12 grid gap-12 md:mt-16 md:grid-cols-[1.35fr_1fr] md:items-center">
         <div>
-          <Eyebrow>6 小時實體工作坊 · AI 創業家 2.0</Eyebrow>
+          <Eyebrow>6小時直播實戰課 · GORKBOT</Eyebrow>
           <h1 className={`mt-5 text-[2.3rem] font-black leading-[1.1] md:text-[4.1rem] ${INK}`}>
-            升級 Vibe Coding 2.0<br /><span className="text-primary">AI 創業家實作班</span>
+            <span className="text-primary">AI員工印鈔機</span>
           </h1>
-          <p className={`mt-5 text-xl font-black md:text-2xl ${INK}`}>讓 AI 員工帶你真正解放雙手</p>
+          <p className={`mt-5 text-xl font-black md:text-2xl ${INK}`}>一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
           <p className={`mt-5 max-w-xl text-base leading-relaxed md:text-lg ${MUTED}`}>
-            網站已經蓋好，但每一則詢問、每一篇貼文、每一筆訂單還是你自己處理？這堂課不是再教一個工具，
-            而是帶你把「什麼都自己來」的工作方式，換成一支在線上替你做事、由你把關的 AI 員工團隊。
+            網站已經蓋好，但每一則詢問、每一篇貼文、每一筆訂單還是你自己處理？這堂課用 GORKBOT 帶你建立真正獨立工作的 AI 員工：
+            每位員工有自己的職務、工作說明書、任務與目標，由你指揮、由你把關。
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href={registerHref()} className="rounded-2xl bg-primary px-6 py-3.5 font-black text-primary-foreground transition hover:-translate-y-0.5">立即報名</Link>
@@ -52,7 +52,7 @@ export function PhysicalClassesHero() {
           </div>
         </div>
         <figure aria-label="組織示意" className={`rounded-3xl p-6 md:p-7 ${DARK}`}>
-          <p className="font-mono text-xs uppercase tracking-[0.2em] opacity-60">org chart · your online company</p>
+          <p className="font-mono text-xs uppercase tracking-[0.2em] opacity-60">org chart · GORKBOT team</p>
           <div className="mt-5 rounded-2xl border border-white/20 p-4 text-center">
             <p className="text-xs opacity-60">決策與審核</p>
             <p className="text-lg font-black">你（老闆）</p>
@@ -60,11 +60,11 @@ export function PhysicalClassesHero() {
           <div aria-hidden className="mx-auto h-6 w-px bg-white/30" />
           <ul className="grid grid-cols-2 gap-2 text-sm">
             {["客服專員", "內容編輯", "行銷企劃", "營運助理"].map(r => <li key={r} className="rounded-xl bg-white/[0.07] px-3 py-3 text-center">
-              <span className="block font-mono text-[10px] uppercase tracking-widest text-primary">AI</span>
+              <span className="block font-mono text-[10px] uppercase tracking-widest text-primary">GORKBOT</span>
               <span className="font-bold">{r}</span>
             </li>)}
           </ul>
-          <figcaption className="mt-5 border-t border-white/15 pt-4 text-xs leading-relaxed opacity-75">角色為課堂示範範例，實際配置依你的商業模式設計。</figcaption>
+          <figcaption className="mt-5 border-t border-white/15 pt-4 text-xs leading-relaxed opacity-75">角色為直播示範範例，實際配置依你的商業模式設計。</figcaption>
         </figure>
       </div>
     </div>
@@ -72,20 +72,20 @@ export function PhysicalClassesHero() {
 }
 
 const BEFORE = ["客人半夜留言，隔天才回", "貼文想到才發，一斷就是兩週", "訂單、名單、報表全靠手動整理", "想請人，但薪水與教育成本壓不下來"];
-const AFTER = ["AI 客服先依你寫好的規則回覆，再交給你確認", "AI 內容編輯依排程產出草稿，你審核後發佈", "AI 營運助理彙整資料，你只看重點", "先用 AI 員工跑通流程，再決定哪裡要請真人"];
+const AFTER = ["AI 客服先依你寫好的工作說明書回覆，再交給你確認", "AI 內容編輯依排程產出草稿，你審核後發佈", "AI 營運助理彙整資料，你只看重點", "先用 AI 員工跑通流程，再決定哪裡要請真人"];
 
 const OUTCOMES = [
   { n: "01", t: "了解商業模式", d: "把你的網站拆開：賣什麼、賣給誰、錢從哪裡進來、哪一段最卡。先看懂生意，才知道該請哪種員工。" },
   { n: "02", t: "設定自己員工的工作說明書", d: "像真的在招人一樣，為每個 AI 員工寫下職責、輸入、產出、語氣、禁區，以及哪些事一定要交給你審核。" },
-  { n: "03", t: "帶走一套完全可行的員工架設內容", d: "課堂上產出的職務設定、指令與流程文件都是你自己的版本，回家可以直接照著架設，不是抄一份通用範本。" },
-  { n: "04", t: "完成 30 天到 90 天短期目標", d: "現場訂出 30–90 天的目標與每週推進計畫；目標本身是在課後的日子裡，由你帶著 AI 員工逐步執行完成。" },
+  { n: "03", t: "帶走一套完全可行的員工架設內容", d: "直播中產出的 GORKBOT 員工職務設定、任務與流程文件都是你自己的版本，課後可以直接照著架設，不是抄一份通用範本。" },
+  { n: "04", t: "完成 30 天到 90 天短期目標", d: "課程中訂出 30–90 天的目標與每週推進計畫；目標本身是在課後的日子裡，由你帶著 AI 員工逐步執行完成。" },
 ];
 
 const ROLES = [
-  { r: "AI 客服專員", job: "回答常見問題、整理詢問、把需要判斷的案件轉給你", you: "確認報價、退款與例外情況" },
-  { r: "AI 內容編輯", job: "依品牌語氣產出文章、貼文與電子報草稿", you: "審稿、決定發佈與否" },
-  { r: "AI 行銷企劃", job: "依 30–90 天目標拆出活動企劃與素材清單", you: "選方向、控預算" },
-  { r: "AI 營運助理", job: "彙整名單、訂單與週報，標出異常", you: "看重點、做決定" },
+  { r: "GORKBOT 客服專員", job: "回答常見問題、整理詢問、把需要判斷的案件轉給你", you: "確認報價、退款與例外情況" },
+  { r: "GORKBOT 內容編輯", job: "依品牌語氣產出文章、貼文與電子報草稿", you: "審稿、決定發佈與否" },
+  { r: "GORKBOT 行銷企劃", job: "依 30–90 天目標拆出活動企劃與素材清單", you: "選方向、控預算" },
+  { r: "GORKBOT 營運助理", job: "彙整名單、訂單與週報，標出異常", you: "看重點、做決定" },
 ];
 
 const FLOW = [
@@ -100,15 +100,16 @@ const DAY = [
   { h: "第 1 段", t: "商業模式拆解", d: "用你自己的網站當教材，畫出營收路徑與瓶頸。" },
   { h: "第 2 段", t: "組織設計", d: "決定第一批要上線的 AI 員工與彼此的交接方式。" },
   { h: "第 3 段", t: "寫工作說明書", d: "逐一完成職責、規則、產出格式與審核點。" },
-  { h: "第 4 段", t: "架設與試跑", d: "把員工設定實際放進你的流程，現場試跑、修正。" },
-  { h: "第 5 段", t: "30–90 天計畫", d: "訂下短期目標與每週節奏，帶著行動清單離開。" },
+  { h: "第 4 段", t: "架設與試跑", d: "把員工設定實際放進你的流程，直播中跟著試跑、修正。" },
+  { h: "第 5 段", t: "30–90 天計畫", d: "訂下 30–90 天短期目標與每週節奏，帶著行動清單下課。" },
 ];
 
 const FAQ = [
   { q: "上完 6 小時，30–90 天目標就完成了嗎？", a: "不是。課堂上完成的是目標設定與執行計畫，以及可以照著做的員工架設內容；目標是在接下來的 30 到 90 天，由你帶著 AI 員工實際推進完成。" },
   { q: "AI 員工可以完全不用管、自動幫我賺錢嗎？", a: "不行，我們也不做這種承諾。AI 員工能接手大量重複工作，但方向、品質與最後決定仍需要你審核，成效也取決於你的生意與執行。" },
-  { q: "課程會串接哪些平台或工具？", a: "頁面上的角色與流程是示範範例，不代表保證支援特定平台的整合。現場會依你網站的實際狀況討論可行的做法。" },
-  { q: "我還沒有網站可以來嗎？", a: "這堂課以你已經做好的網站為材料，現場不從零建站。若還沒有網站，建議先完成 1.0 線上課。" },
+  { q: "課程會串接哪些平台或工具？", a: "頁面上的角色與流程是示範範例，不代表保證支援特定平台的整合。課程以 GORKBOT 員工的角色、工作說明書、任務與目標設定為主，不額外承諾其他工具整合。" },
+  { q: "這是實體課嗎？要到現場嗎？", a: "不是。本課為 6小時直播實戰課，在家準備好電腦與網路即可全程跟著做。" },
+  { q: "我還沒有網站可以來嗎？", a: "這堂課以你已經做好的網站為材料，課程中不從零建站。若還沒有網站，建議先完成 1.0 線上課。" },
   { q: "我買過線上課，有優惠嗎？", a: "有。在報名頁登入後，系統會確認你是否為同課程學員並套用學員優惠價，金額以伺服器確認為準。" },
 ];
 
@@ -136,9 +137,9 @@ export function PhysicalClassesStory() {
           <p className={`mt-3 text-sm leading-relaxed ${MUTED}`}>錄播課程依自己進度學習，問題透過社群提問。學完的成果：一個屬於你的網站。</p>
         </article>
         <article className={`rounded-3xl p-6 md:p-8 ${DARK}`}>
-          <p className="font-mono text-sm font-bold text-primary">2.0 · 實體課（本頁）</p>
-          <h3 className="mt-2 text-2xl font-black">為你的線上公司配置 AI 員工</h3>
-          <p className="mt-3 text-sm leading-relaxed opacity-80">帶著做好的網站來，6 小時老師在場一起做，把網站從「一個頁面」變成「一間有人上班的公司」。</p>
+          <p className="font-mono text-sm font-bold text-primary">AI員工印鈔機 · 直播課（本頁）</p>
+          <h3 className="mt-2 text-2xl font-black">用 GORKBOT 組一支獨立上工的 AI 員工團隊</h3>
+          <p className="mt-3 text-sm leading-relaxed opacity-80">準備好網站、電腦與網路，6 小時直播跟著實戰，把網站從「一個頁面」變成「一間有人上班的公司」。</p>
         </article>
       </div>
     </section>
@@ -147,7 +148,7 @@ export function PhysicalClassesStory() {
     <section id="outcomes" aria-labelledby="out-h" className={`scroll-mt-6 ${DARK}`}>
       <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
         <p className="font-mono text-xs uppercase tracking-[0.22em] text-primary">6 小時 · 四個具體成果</p>
-        <h2 id="out-h" className="mt-3 max-w-3xl text-3xl font-black leading-tight md:text-5xl">不是聽完一堆概念，<br />是帶著四樣東西離開。</h2>
+        <h2 id="out-h" className="mt-3 max-w-3xl text-3xl font-black leading-tight md:text-5xl">不是聽完一堆概念，<br />是帶著四樣東西下課。</h2>
         <ol className="mt-12 grid gap-px overflow-hidden rounded-3xl bg-white/15 md:grid-cols-2">
           {OUTCOMES.map(o => <li key={o.n} className="bg-[hsl(240_20%_12%)] p-6 md:p-9">
             <span className="font-mono text-5xl font-black text-primary">{o.n}</span>
@@ -160,9 +161,9 @@ export function PhysicalClassesStory() {
 
     {/* Team roles + workflow */}
     <section id="team" aria-labelledby="team-h" className="scroll-mt-6 mx-auto max-w-6xl px-5 py-16 md:py-24">
-      <Eyebrow>示範範例 · 你的第一批 AI 員工</Eyebrow>
+      <Eyebrow>示範範例 · 你的第一批 GORKBOT 員工</Eyebrow>
       <h2 id="team-h" className="mt-3 max-w-3xl text-3xl font-black leading-tight md:text-5xl">每個員工都有職責，<br />也都有要交給你的那一步。</h2>
-      <p className={`mt-4 max-w-2xl text-sm ${MUTED}`}>以下為課堂示範用的角色與流程範例，不代表保證支援特定平台整合；實際配置依你的網站與商業模式設計。</p>
+      <p className={`mt-4 max-w-2xl text-sm ${MUTED}`}>以下為直播示範用的 GORKBOT 員工角色與流程範例；每位員工能獨立執行被交辦的任務，但仍由你審核關鍵決定，不代表保證支援特定平台整合；實際配置依你的網站與商業模式設計。</p>
       <div className={`mt-10 overflow-hidden rounded-3xl border ${LINE}`}>
         {ROLES.map((r, i) => <div key={r.r} className={`grid gap-2 p-5 md:grid-cols-[200px_1fr_1fr] md:gap-6 md:p-6 ${i ? `border-t ${LINE}` : ""} bg-[hsl(36_50%_99%)]`}>
           <p className="font-black">{r.r}</p>
@@ -185,7 +186,7 @@ export function PhysicalClassesStory() {
         <div>
           <Eyebrow>課程流程</Eyebrow>
           <h2 id="day-h" className="mt-3 text-3xl font-black leading-tight md:text-4xl">先想清楚公司怎麼跑，再讓員工上工。</h2>
-          <p className={`mt-4 text-sm leading-relaxed ${MUTED}`}>順序與時間分配為規劃方向，現場依學員進度調整。全程老師在場，你做的是自己的網站。</p>
+          <p className={`mt-4 text-sm leading-relaxed ${MUTED}`}>順序與時間分配為規劃方向，依直播進度調整。全程線上直播實戰，你在自己的電腦上做自己的網站與員工。</p>
         </div>
         <ol className="relative space-y-6 border-l-2 border-primary/40 pl-6">
           {DAY.map(d => <li key={d.t} className="relative">
@@ -201,16 +202,16 @@ export function PhysicalClassesStory() {
     {/* Prereq + oversight */}
     <section id="prereq" aria-labelledby="prereq-h" className="scroll-mt-6 mx-auto max-w-6xl px-5 py-16 md:py-24">
       <Eyebrow>報名前請確認</Eyebrow>
-      <h2 id="prereq-h" className="mt-3 text-3xl font-black md:text-4xl">帶網站、帶筆電、帶著要當老闆的心態。</h2>
+      <h2 id="prereq-h" className="mt-3 text-3xl font-black md:text-4xl">準備網站、電腦與網路，帶著要當老闆的心態。</h2>
       <ul className="mt-10 grid gap-8 md:grid-cols-3">
-        <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">一個已經做好的網站</p><p className={`mt-1 text-sm ${MUTED}`}>課程以你自己的網站為材料，現場不從零建站。</p></li>
-        <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">自己的筆電</p><p className={`mt-1 text-sm ${MUTED}`}>全程實作，請帶能登入你網站後台的電腦。</p></li>
-        <li><p className="font-mono text-xs text-primary">說明</p><p className="mt-1 text-lg font-black">報名頁只報名實體課</p><p className={`mt-1 text-sm ${MUTED}`}>不含線上課程購買。已購線上課的學員登入後由系統確認優惠資格。</p></li>
+        <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">一個已經做好的網站</p><p className={`mt-1 text-sm ${MUTED}`}>課程以你自己的網站為材料，課程中不從零建站。</p></li>
+        <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">電腦＋穩定網路</p><p className={`mt-1 text-sm ${MUTED}`}>6 小時直播全程實作，請使用能登入你網站後台的電腦並確保網路穩定。</p></li>
+        <li><p className="font-mono text-xs text-primary">說明</p><p className="mt-1 text-lg font-black">報名頁只報名本課程</p><p className={`mt-1 text-sm ${MUTED}`}>不含線上課程購買。已購線上課的學員登入後由系統確認優惠資格。</p></li>
       </ul>
       <p className="mt-10 rounded-2xl border-l-4 border-primary bg-[hsl(36_50%_99%)] p-5 text-sm leading-relaxed">
-        說清楚：這堂課不保證收入，也不是「完全無人看管」的自動化。AI 員工會越來越能自己完成工作，但方向、品質與最後決定，始終需要你來把關。
+        說清楚：課名叫「印鈔機」，但這堂課不保證收入或獲利，也不是「完全無人看管」的自動化。AI 員工會越來越能自己完成工作，但方向、品質與最後決定，始終需要你來把關。
       </p>
-      <p className={`mt-4 text-xs ${MUTED}`}>本頁內容說明適用於「AI 創業家」實體課。報名頁同時提供「AI 影音實戰」梯次，其內容請以梯次資訊與備註為準。</p>
+      <p className={`mt-4 text-xs ${MUTED}`}>本頁內容說明適用於「AI員工印鈔機」直播課。報名頁同時提供「AI 影音實戰」梯次，其內容請以梯次資訊與備註為準。</p>
     </section>
 
     {/* FAQ */}
@@ -230,7 +231,7 @@ export function PhysicalClassesStory() {
     {/* Final CTA */}
     <section aria-labelledby="final-h" className="mx-auto max-w-6xl px-5 pb-10">
       <div className="rounded-[2rem] bg-primary p-8 text-primary-foreground md:p-14">
-        <h2 id="final-h" className="max-w-2xl text-3xl font-black leading-tight md:text-5xl">讓 AI 員工帶你<br />真正解放雙手。</h2>
+        <h2 id="final-h" className="max-w-2xl text-3xl font-black leading-tight md:text-5xl">一人指揮 AI 大軍，<br />從埋頭苦幹到帶隊開賺！</h2>
         <p className="mt-4 max-w-xl text-sm opacity-90 md:text-base">下一頁可查看開放梯次、剩餘名額與價格，並完成報名。</p>
         <Link href={registerHref()} className="mt-8 inline-block rounded-2xl bg-[hsl(36_40%_96%)] px-7 py-4 font-black text-[hsl(240_20%_12%)] transition hover:-translate-y-0.5">前往報名頁</Link>
       </div>

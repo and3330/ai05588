@@ -4,7 +4,7 @@ import { PhysicalClassesHero, PhysicalClassesStory, PhysicalClassesFloatingNav, 
 // Introduction only. Registration lives at /physical-classes/register.
 export default function PhysicalClasses() {
   useEffect(() => {
-    document.title = "升級 Vibe Coding 2.0 AI 創業家實作班｜讓 AI 員工帶你真正解放雙手 — AI大學|AI University";
+    document.title = "AI員工印鈔機｜一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！ — AI大學|AI University";
     if (window.location.hash) {
       const el = document.getElementById(window.location.hash.slice(1));
       if (el) requestAnimationFrame(() => el.scrollIntoView());

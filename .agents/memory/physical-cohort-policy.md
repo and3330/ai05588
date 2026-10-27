@@ -89,13 +89,16 @@ operations. This curriculum is not a description of the video course.
 **How to apply:** preserve the 1.0/2.0 distinction and course scope; present
 autonomy as a learning/implementation goal, not a guaranteed unattended outcome.
 
-The owner refined the public pitch to “升級 Vibe Coding 2.0 AI 創業家實作班”
-and “讓 AI 員工帶你真正解放雙手”. Emphasize building AI employee teams,
-not just websites. Keep the rich introduction separate from the next-page
-registration form, with a bottom floating section navigation and signup CTA.
+The current public pitch is “AI員工印鈔機” and
+“一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！”, a six-hour live-online
+course using GORKBOT (owner's exact spelling and stated current system) to
+build independent AI employees. Keep the rich introduction separate from
+the next-page registration form, with bottom floating navigation and signup CTA.
 
 **Why:** the owner explicitly requested AI-employee-focused positioning and
 separate introduction/registration steps rather than a long embedded form.
 
 **How to apply:** retain the four outcomes: business model, employee job
 descriptions, implementable employee setup, and 30–90 day short-term goals.
+Do not infer backend/live-delivery changes from sales-copy requests: the owner
+explicitly deferred backend changes while repositioning this sales page.
