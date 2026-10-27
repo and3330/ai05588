@@ -80,7 +80,7 @@ verification rather than public email-existence checks.
 
 AI創業家 physical-class positioning: online 1.0 teaches full website/system
 construction with community Q&A; physical 2.0 starts with an existing website.
-The six-hour workshop develops business model → short-term goals → AI employee
+The workshop develops business model → short-term goals → AI employee
 job descriptions → implemented AI roles, targeting the next 30–90 days of
 operations. This curriculum is not a description of the video course.
 
@@ -90,7 +90,7 @@ operations. This curriculum is not a description of the video course.
 autonomy as a learning/implementation goal, not a guaranteed unattended outcome.
 
 The current public pitch is “AI員工印鈔機” and
-“一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！”, a six-hour live-online
+“一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！”, a one-day live-online
 course using GORKBOT (owner's exact spelling and stated current system) to
 build independent AI employees. Keep the rich introduction separate from
 the next-page registration form, with bottom floating navigation and signup CTA.
@@ -102,3 +102,14 @@ separate introduction/registration steps rather than a long embedded form.
 descriptions, implementable employee setup, and 30–90 day short-term goals.
 Do not infer backend/live-delivery changes from sales-copy requests: the owner
 explicitly deferred backend changes while repositioning this sales page.
+
+Teaching details supplied by the owner: Zoom, Chinese instruction, 09:30–16:30
+online teacher-guided practice. Live sessions subsequently become video lessons
+in the student portal so students who miss live teaching can learn afterward.
+
+**Why:** the owner clarified delivery and replay availability after the initial
+six-hour description; avoid conflicting duration claims.
+
+**How to apply:** describe one-day practice and display the time with Taipei
+timezone. Do not invent replay publication deadlines or access expiry, and do
+not imply that changing sales copy configures Zoom or uploads recordings.

@@ -37,7 +37,7 @@ export function PhysicalClassesHero() {
       </nav>
       <div className="mt-12 grid gap-12 md:mt-16 md:grid-cols-[1.35fr_1fr] md:items-center">
         <div>
-          <Eyebrow>6小時直播實戰課 · GORKBOT</Eyebrow>
+          <Eyebrow>Zoom 中文直播 · 一日陪跑實作 · GORKBOT</Eyebrow>
           <h1 className={`mt-5 text-[2.3rem] font-black leading-[1.1] md:text-[4.1rem] ${INK}`}>
             <span className="text-primary">AI員工印鈔機</span>
           </h1>
@@ -46,9 +46,14 @@ export function PhysicalClassesHero() {
             網站已經蓋好，但每一則詢問、每一篇貼文、每一筆訂單還是你自己處理？這堂課用 GORKBOT 帶你建立真正獨立工作的 AI 員工：
             每位員工有自己的職務、工作說明書、任務與目標，由你指揮、由你把關。
           </p>
+          <dl className={`mt-6 grid gap-3 rounded-2xl border ${LINE} bg-white/60 p-4 text-sm sm:grid-cols-2`}>
+            <div><dt className={MUTED}>上課時間（台北時間）</dt><dd className="mt-1 font-bold">09:30–16:30，老師線上全天陪跑</dd></div>
+            <div><dt className={MUTED}>授課方式</dt><dd className="mt-1 font-bold">Zoom 線上直播・中文教學</dd></div>
+            <div className="sm:col-span-2"><dt className={MUTED}>錯過直播也能學</dt><dd className="mt-1 leading-relaxed">直播課程後續會轉成學員後台的影音課程，沒跟到即時直播，也能回到後台學習。</dd></div>
+          </dl>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href={registerHref()} className="rounded-2xl bg-primary px-6 py-3.5 font-black text-primary-foreground transition hover:-translate-y-0.5">立即報名</Link>
-            <a href="#outcomes" className={`rounded-2xl border-2 border-[hsl(240_20%_12%)] px-6 py-3.5 font-bold ${INK}`}>6 小時帶走什麼</a>
+            <a href="#outcomes" className={`rounded-2xl border-2 border-[hsl(240_20%_12%)] px-6 py-3.5 font-bold ${INK}`}>一天帶走什麼</a>
           </div>
         </div>
         <figure aria-label="組織示意" className={`rounded-3xl p-6 md:p-7 ${DARK}`}>
@@ -105,10 +110,12 @@ const DAY = [
 ];
 
 const FAQ = [
-  { q: "上完 6 小時，30–90 天目標就完成了嗎？", a: "不是。課堂上完成的是目標設定與執行計畫，以及可以照著做的員工架設內容；目標是在接下來的 30 到 90 天，由你帶著 AI 員工實際推進完成。" },
+  { q: "上完一日實作課，30–90 天目標就完成了嗎？", a: "不是。課堂上完成的是目標設定與執行計畫，以及可以照著做的員工架設內容；目標是在接下來的 30 到 90 天，由你帶著 AI 員工實際推進完成。" },
   { q: "AI 員工可以完全不用管、自動幫我賺錢嗎？", a: "不行，我們也不做這種承諾。AI 員工能接手大量重複工作，但方向、品質與最後決定仍需要你審核，成效也取決於你的生意與執行。" },
   { q: "課程會串接哪些平台或工具？", a: "頁面上的角色與流程是示範範例，不代表保證支援特定平台的整合。課程以 GORKBOT 員工的角色、工作說明書、任務與目標設定為主，不額外承諾其他工具整合。" },
-  { q: "這是實體課嗎？要到現場嗎？", a: "不是。本課為 6小時直播實戰課，在家準備好電腦與網路即可全程跟著做。" },
+  { q: "在哪裡上課？使用什麼語言？", a: "本課透過 Zoom 線上直播，以中文授課，不需要到現場。請準備好電腦與穩定網路，跟著老師在線上實作。" },
+  { q: "上課時間是幾點？老師會陪著做嗎？", a: "上課時段為台北時間早上 09:30 至下午 16:30。老師會在線上陪跑，帶你用一整天集中完成課程實作內容。" },
+  { q: "如果沒有跟到即時直播，還能學習嗎？", a: "可以。直播課程後續都會轉成學員後台的影音課程；沒跟到即時直播，或想再次複習，都可以到後台學習。" },
   { q: "我還沒有網站可以來嗎？", a: "這堂課以你已經做好的網站為材料，課程中不從零建站。若還沒有網站，建議先完成 1.0 線上課。" },
   { q: "我買過線上課，有優惠嗎？", a: "有。在報名頁登入後，系統會確認你是否為同課程學員並套用學員優惠價，金額以伺服器確認為準。" },
 ];
@@ -139,7 +146,7 @@ export function PhysicalClassesStory() {
         <article className={`rounded-3xl p-6 md:p-8 ${DARK}`}>
           <p className="font-mono text-sm font-bold text-primary">AI員工印鈔機 · 直播課（本頁）</p>
           <h3 className="mt-2 text-2xl font-black">用 GORKBOT 組一支獨立上工的 AI 員工團隊</h3>
-          <p className="mt-3 text-sm leading-relaxed opacity-80">準備好網站、電腦與網路，6 小時直播跟著實戰，把網站從「一個頁面」變成「一間有人上班的公司」。</p>
+          <p className="mt-3 text-sm leading-relaxed opacity-80">準備好網站、電腦與網路，在 Zoom 跟著老師中文直播實作，把網站從「一個頁面」變成「一間有人上班的公司」。老師線上陪跑，不用一個人摸索。</p>
         </article>
       </div>
     </section>
@@ -147,7 +154,7 @@ export function PhysicalClassesStory() {
     {/* Outcomes */}
     <section id="outcomes" aria-labelledby="out-h" className={`scroll-mt-6 ${DARK}`}>
       <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
-        <p className="font-mono text-xs uppercase tracking-[0.22em] text-primary">6 小時 · 四個具體成果</p>
+        <p className="font-mono text-xs uppercase tracking-[0.22em] text-primary">一日實作 · 四個具體成果</p>
         <h2 id="out-h" className="mt-3 max-w-3xl text-3xl font-black leading-tight md:text-5xl">不是聽完一堆概念，<br />是帶著四樣東西下課。</h2>
         <ol className="mt-12 grid gap-px overflow-hidden rounded-3xl bg-white/15 md:grid-cols-2">
           {OUTCOMES.map(o => <li key={o.n} className="bg-[hsl(240_20%_12%)] p-6 md:p-9">
@@ -186,7 +193,8 @@ export function PhysicalClassesStory() {
         <div>
           <Eyebrow>課程流程</Eyebrow>
           <h2 id="day-h" className="mt-3 text-3xl font-black leading-tight md:text-4xl">先想清楚公司怎麼跑，再讓員工上工。</h2>
-          <p className={`mt-4 text-sm leading-relaxed ${MUTED}`}>順序與時間分配為規劃方向，依直播進度調整。全程線上直播實戰，你在自己的電腦上做自己的網站與員工。</p>
+          <p className={`mt-4 text-sm leading-relaxed ${MUTED}`}>台北時間 09:30–16:30，透過 Zoom 由老師以中文線上陪跑。留一整天專注實作，在自己的電腦上完成網站與 AI 員工的課程內容；各段順序與時間分配依直播進度調整。</p>
+          <p className={`mt-4 text-sm leading-relaxed ${MUTED}`}>直播結束後，課程會轉成學員後台的影音課程。錯過即時直播，或實作時想再看一次，都能回到後台接續學習。</p>
         </div>
         <ol className="relative space-y-6 border-l-2 border-primary/40 pl-6">
           {DAY.map(d => <li key={d.t} className="relative">
@@ -205,7 +213,7 @@ export function PhysicalClassesStory() {
       <h2 id="prereq-h" className="mt-3 text-3xl font-black md:text-4xl">準備網站、電腦與網路，帶著要當老闆的心態。</h2>
       <ul className="mt-10 grid gap-8 md:grid-cols-3">
         <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">一個已經做好的網站</p><p className={`mt-1 text-sm ${MUTED}`}>課程以你自己的網站為材料，課程中不從零建站。</p></li>
-        <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">電腦＋穩定網路</p><p className={`mt-1 text-sm ${MUTED}`}>6 小時直播全程實作，請使用能登入你網站後台的電腦並確保網路穩定。</p></li>
+        <li><p className="font-mono text-xs text-primary">必備</p><p className="mt-1 text-lg font-black">電腦＋穩定網路</p><p className={`mt-1 text-sm ${MUTED}`}>請準備能使用 Zoom 並登入你網站後台的電腦，確保網路穩定，留好 09:30–16:30 的實作時間。</p></li>
         <li><p className="font-mono text-xs text-primary">說明</p><p className="mt-1 text-lg font-black">報名頁只報名本課程</p><p className={`mt-1 text-sm ${MUTED}`}>不含線上課程購買。已購線上課的學員登入後由系統確認優惠資格。</p></li>
       </ul>
       <p className="mt-10 rounded-2xl border-l-4 border-primary bg-[hsl(36_50%_99%)] p-5 text-sm leading-relaxed">
