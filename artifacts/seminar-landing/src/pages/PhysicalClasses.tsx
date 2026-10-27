@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { PhysicalClassesHero, PhysicalClassesStory, PhysicalClassesFloatingNav, FloatingNavSpacer } from "../components/PhysicalClassesStory";
+import { PhysicalClassesHero, PhysicalClassesStory, PhysicalClassesFloatingNav, FloatingNavSpacer } from "../components/PhysicalClassesSales";
 
 // Introduction only. Registration lives at /physical-classes/register.
 export default function PhysicalClasses() {
@@ -10,7 +10,7 @@ export default function PhysicalClasses() {
       if (el) requestAnimationFrame(() => el.scrollIntoView());
     }
   }, []);
-  return <main className="min-h-[100dvh] scroll-smooth bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
+  return <main className="min-h-[100dvh] scroll-smooth pc-root bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
     <PhysicalClassesHero />
     <PhysicalClassesStory />
     <FloatingNavSpacer />

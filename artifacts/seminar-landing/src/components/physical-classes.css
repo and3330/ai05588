@@ -1,0 +1,20 @@
+/* Local styles for /physical-classes only. */
+.pc-root { --pc-ink: 240 20% 12%; --pc-paper: 36 40% 96%; --pc-deep: 258 48% 18%; overflow-x: clip; }
+.pc-root :focus-visible { outline: 3px solid hsl(var(--primary)); outline-offset: 3px; border-radius: 6px; }
+/* picture/img fill the reserved slot */
+.pc-banner picture, .pc-banner img { display: block; width: 100%; height: 100%; }
+.pc-banner { aspect-ratio: 3 / 1; max-height: 96px; }
+@media (min-width: 768px) { /* picture/img fill the reserved slot */
+.pc-banner picture, .pc-banner img { display: block; width: 100%; height: 100%; }
+.pc-banner { aspect-ratio: 6 / 1; max-height: 120px; } }
+.pc-rise { animation: pc-rise .7s cubic-bezier(.2,.7,.2,1) both; }
+.pc-rise-2 { animation-delay: .08s; } .pc-rise-3 { animation-delay: .16s; }
+@keyframes pc-rise { from { transform: translateY(14px); } to { transform: none; } }
+.pc-ruled { background-image: repeating-linear-gradient(to bottom, transparent 0 39px, hsl(var(--pc-ink) / .07) 39px 40px); }
+.pc-root details > summary::-webkit-details-marker { display: none; }
+.pc-root details[open] .pc-plus { transform: rotate(45deg); }
+.pc-plus { transition: transform .2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  html:has(.pc-root) { scroll-behavior: auto !important; }
+  .pc-root *, .pc-root *::before, .pc-root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

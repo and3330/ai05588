@@ -113,3 +113,13 @@ six-hour description; avoid conflicting duration claims.
 **How to apply:** describe one-day practice and display the time with Taipei
 timezone. Do not invent replay publication deadlines or access expiry, and do
 not imply that changing sales copy configures Zoom or uploads recordings.
+
+Sales-page redesigns must retain AI大學 branding rather than importing an
+unrelated look from a reference. The owner requested Taste Skill as UI/UX
+guidance and a top banner space for their own artwork, not generated imagery.
+
+**Why:** the owner rejected the earlier generic sales-page styling and explicitly
+asked for a brand-consistent redesign with space for their supplied banner.
+
+**How to apply:** preserve brand purple and readable Traditional Chinese
+typography; leave a clear, modest banner slot until artwork is supplied.
