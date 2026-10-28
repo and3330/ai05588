@@ -12,7 +12,7 @@ import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/Purcha
 // Contract: .local/physical-public-contract.md (mode "standalone").
 
 const COURSES = [
-  { slug: "ai-staff-gorkbot", title: "AI員工印刷術", sub: "GORKBOT軍團一日實戰班", tag: "AI 員工・任務流程・一日實作" },
+  { slug: "ai-staff-gorkbot", title: "AI 超級主理人", sub: "打造你的第一支 AI 數位軍團", tag: "AI 員工・任務流程・一日實作" },
   { slug: "vibecoding", title: "AI 創業家", sub: "Vibe Coding 實作班", tag: "建站・自動化・收款" },
   { slug: "ai-video", title: "AI 影音實戰", sub: "商業影片實作班", tag: "腳本・生成・剪輯" },
 ] as const;

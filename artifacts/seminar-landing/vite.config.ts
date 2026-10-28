@@ -26,7 +26,7 @@ const ORGANIZATION = {
 const ROUTE_META: RouteMeta[] = [
   {
     path: "/physical-classes",
-    title: "AI員工印鈔術｜一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！ — AI大學|AI University",
+    title: "AI 超級主理人｜打造你的第一支 AI 數位軍團 — AI大學|AI University",
     description:
       "Zoom 中文直播，台北時間 09:30–16:30 老師線上全天陪跑。用 GORKBOT 打造獨立 AI 員工，完成商業模式、工作說明書與架設實作，規劃 30–90 天目標。錯過直播可至學員後台學習後續影音課程。不保證獲利。",
   },

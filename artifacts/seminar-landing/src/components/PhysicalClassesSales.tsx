@@ -44,7 +44,7 @@ export function PhysicalClassesHero() {
     <div className="pc-rise min-w-0">
       <Pill icon={Sparkles}>AI大學 直播實作課 · GORKBOT</Pill>
       <h1 className="mt-3 text-[2rem] font-black leading-[1.15] sm:text-4xl md:text-5xl">
-        AI員工<span className="bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">印鈔術</span>
+        AI 超級主理人<span className="block mt-2 text-[0.65em] bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">｜打造你的第一支 AI 數位軍團</span>
       </h1>
       <p className="mt-3 text-lg font-black leading-snug sm:text-xl">一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
       <p className={`mt-3 text-sm leading-relaxed sm:text-base ${MUTED}`}>網站做好了，事情還是全靠自己？用 GORKBOT 建立有職務、有工作說明書的 AI 員工，由你指揮、由你把關。</p>
@@ -154,7 +154,7 @@ export function PhysicalClassesStory() {
       </ul>
       <div data-testid="founder-results" className={`${CARD} mt-6 p-5 sm:p-6`}>
         <Pill icon={Sparkles}>前導課程 · AI創業家學員成果</Pill>
-        <p className={`mt-3 text-sm leading-relaxed ${MUTED}`}>以下為 AI創業家（VibeCoding 線上課）學員公開的網站作品，並非「AI員工印鈔術」的課程成果。</p>
+        <p className={`mt-3 text-sm leading-relaxed ${MUTED}`}>以下為 AI創業家（VibeCoding 線上課）學員公開的網站作品，並非「AI 超級主理人」的課程成果。</p>
         <p data-testid="community-count" className="mt-3 text-sm font-bold">
           AI創業家學習社群：已有 <span className="text-primary">{formatCommunityCount()}</span> 人加入學習
           <span className={`block text-xs font-normal ${MUTED}`}>與首頁相同的展示人數，非即時統計、非付費學員數</span>
@@ -248,7 +248,7 @@ export function FloatingNavSpacer() {
 /** Registration info (right column, sticky on desktop). Only verified course facts; dates/prices/seats live on the next page. */
 export function PhysicalClassesRegisterCard() {
   const rows = [
-    ["課程", "AI員工印鈔術｜成為AI大老闆"],
+    ["課程", "AI 超級主理人｜打造你的第一支 AI 數位軍團"],
     ["工具", "GORKBOT"],
     ["授課", "Zoom 中文直播（不用到現場）"],
     ["時間", "台北時間 09:30–16:30，老師全天線上陪跑"],
@@ -259,7 +259,7 @@ export function PhysicalClassesRegisterCard() {
   return <div data-testid="register-card" className="overflow-hidden rounded-2xl border-2 border-primary/30 bg-[hsl(36_50%_99%)] shadow-xl shadow-primary/10">
     <div className="border-b border-[hsl(240_20%_12%/0.14)] bg-primary/10 p-5">
       <p className="font-mono text-[11px] uppercase tracking-widest text-primary">課程報名資訊</p>
-      <h2 className="mt-1 text-2xl font-black leading-tight">AI員工印鈔術</h2>
+      <h2 className="mt-1 text-2xl font-black leading-tight">AI 超級主理人｜打造你的第一支 AI 數位軍團</h2>
       <p className="mt-1 text-sm font-bold">一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
     </div>
     <dl className="divide-y divide-[hsl(240_20%_12%/0.1)] px-5">

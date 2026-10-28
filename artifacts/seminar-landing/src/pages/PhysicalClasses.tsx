@@ -8,7 +8,7 @@ import { Navbar } from "../components/Navbar";
 // Note: no overflow-hidden/auto on any ancestor of the sticky aside (pc-root uses overflow-x: clip, which keeps sticky working).
 export default function PhysicalClasses() {
   useEffect(() => {
-    document.title = "AI員工印鈔術｜一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！ — AI大學|AI University";
+    document.title = "AI 超級主理人｜打造你的第一支 AI 數位軍團 — AI大學|AI University";
     if (window.location.hash) {
       const el = document.getElementById(window.location.hash.slice(1));
       if (el) requestAnimationFrame(() => el.scrollIntoView());

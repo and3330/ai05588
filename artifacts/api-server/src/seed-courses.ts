@@ -1,6 +1,6 @@
 import { db } from "@workspace/db";
 import { coursesTable } from "@workspace/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 const CANONICAL_COURSES = [
   {
@@ -29,8 +29,8 @@ export async function seedCourses() {
     // Insert once so publishing creates the same course; future admin edits win.
     await db.insert(coursesTable).values({
       slug: "ai-staff-gorkbot",
-      title: "AI員工印刷術｜GORKBOT軍團一日實戰班",
-      subtitle: "一人指揮 AI 大軍，成為 AI 大老闆",
+      title: "AI 超級主理人｜打造你的第一支 AI 數位軍團",
+      subtitle: "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！",
       description: "Zoom 中文一日實戰課，台北時間 09:30–16:30。從商業模式、AI 員工工作說明書到任務流程，規劃未來 30–90 天的短期目標；直播後提供後台影音學習。",
       landingUrl: "/physical-classes",
       coverImageUrl: "/images/ai-staff-banner.webp",
@@ -39,6 +39,15 @@ export async function seedCourses() {
       sortOrder: 3,
       isActive: true,
     }).onConflictDoNothing({ target: coursesTable.slug });
+    // Rename the previous seeded name only; preserve subsequent admin overrides.
+    await db.update(coursesTable).set({
+      title: "AI 超級主理人｜打造你的第一支 AI 數位軍團",
+      subtitle: "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！",
+      updatedAt: new Date(),
+    }).where(and(eq(coursesTable.slug, "ai-staff-gorkbot"), inArray(coursesTable.title, [
+      "AI員工印刷術｜GORKBOT軍團一日實戰班",
+      "AI員工印鈔術｜GORKBOT軍團一日實戰班",
+    ])));
     for (const c of CANONICAL_COURSES) {
       const [existing] = await db
         .select({ id: coursesTable.id })

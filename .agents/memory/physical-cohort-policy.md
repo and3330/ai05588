@@ -89,7 +89,7 @@ operations. This curriculum is not a description of the video course.
 **How to apply:** preserve the 1.0/2.0 distinction and course scope; present
 autonomy as a learning/implementation goal, not a guaranteed unattended outcome.
 
-The current public pitch is “AI員工印鈔機” and
+The current public course name is “AI 超級主理人｜打造你的第一支 AI 數位軍團” and the subtitle is
 “一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！”, a one-day live-online
 course using GORKBOT (owner's exact spelling and stated current system) to
 build independent AI employees. Keep the rich introduction separate from
