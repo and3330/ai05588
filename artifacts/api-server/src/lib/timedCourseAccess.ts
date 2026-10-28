@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { coursesTable, courseAccessLevelsTable, courseEnrollmentsTable, timedCourseAccessTable as rights,
+import { usersTable, coursesTable, courseAccessLevelsTable, courseEnrollmentsTable, timedCourseAccessTable as rights,
   staffContentSettingsTable, type StaffContentConfig } from "@workspace/db/schema";
 import type { DbExecutor } from "./userEvents";
 
@@ -17,6 +17,9 @@ export async function readStaffContent(reader: DbExecutor = db) {
   return { ...value, version: row?.updatedAt.getTime() ?? 0 };
 }
 export async function hasStudentHistory(userId: number, reader: DbExecutor = db) {
+  const [user] = await reader.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  // Staff already receive all course rights without physical enrollment rows.
+  if (user?.role === "admin" || user?.role === "sub_admin") return true;
   const [enrollment] = await reader.select({ id: courseEnrollmentsTable.id }).from(courseEnrollmentsTable).where(eq(courseEnrollmentsTable.userId, userId)).limit(1);
   if (enrollment) return true;
   const [purchase] = await reader.select({ id: rights.id }).from(rights).where(eq(rights.userId, userId)).limit(1);

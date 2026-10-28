@@ -57,6 +57,12 @@ test("timed content expires, excludes monthly live, renews and preserves indepen
         title: "Annual", price: 3600, grantsCourseCodes: timed.STAFF_COURSES, isActive: true })
         .onConflictDoUpdate({ target: s.productPlansTable.code, set: { price: 3600, isActive: true, productId: product.id } });
       const [newUser] = await tx.insert(s.usersTable).values({ name: "New", email: `${key}-new@example.invalid`, passwordHash: "x" }).returning();
+      assert.equal(await timed.hasStudentHistory(newUser.id, tx), false);
+      for (const role of ["admin", "sub_admin"] as const) {
+        await tx.update(s.usersTable).set({ role }).where(eq(s.usersTable.id, newUser.id));
+        assert.equal(await timed.hasStudentHistory(newUser.id, tx), true, `${role} qualifies without enrollment rows`);
+      }
+      await tx.update(s.usersTable).set({ role: "student" }).where(eq(s.usersTable.id, newUser.id));
       const order = { userId: newUser.id, items: [{ planCode: timed.MONTHLY_LIVE_PLAN }], gateway: "stripe" as const, contractVersion: "v1.2", statusTokenHash: "fixture" };
       await assert.rejects(commerce.reserveCourseBundle(tx, order), /僅供學員/);
       const [plan] = await tx.insert(s.productPlansTable).values({ productId: product.id, code: `${key}-package`, title: "Package",
