@@ -20,7 +20,7 @@ function safeUrl(value: string | null): string | undefined {
   }
 }
 
-export function StudentShowcaseSection() {
+export function StudentShowcaseSection({ title = "不誇張，老師真的帶著學員實現成果", label = "學員成果", description = "教 AI 的老師很多，我們做得到讓學員有成果。", headingId = "student-results-title", className = "bg-background py-24" }: { title?: string; label?: string; description?: string; headingId?: string; className?: string } = {}) {
   const [works, setWorks] = useState<StudentWork[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -55,13 +55,13 @@ export function StudentShowcaseSection() {
   };
 
   return (
-    <section className="bg-background py-24" aria-labelledby="student-results-title">
+    <section className={className} aria-labelledby={headingId}>
       <div className="container mx-auto min-w-0 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto mb-8 max-w-3xl text-center">
-          <h2 id="student-results-title" className="mb-6 text-3xl font-bold leading-tight text-foreground md:text-4xl">不誇張，老師真的帶著學員實現成果</h2>
-          <h3 className="mb-3 text-xl font-bold text-primary">學員成果</h3>
+          <h2 id={headingId} className="mb-6 text-3xl font-bold leading-tight text-foreground md:text-4xl">{title}</h2>
+          <h3 className="mb-3 text-xl font-bold text-primary">{label}</h3>
           <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
-            教 AI 的老師很多，我們做得到讓學員有成果。
+            {description}
           </p>
         </div>
 

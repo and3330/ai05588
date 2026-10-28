@@ -134,3 +134,12 @@ asked for a brand-consistent redesign with space for their supplied banner.
 
 **How to apply:** preserve brand purple and readable Traditional Chinese
 typography; leave a clear, modest banner slot until artwork is supplied.
+
+The AI員工 sales page's left content must follow AI創業家's clean card-and-border
+presentation, with concise copy rather than dense editorial blocks.
+
+**Why:** the owner explicitly rejected the text-heavy left column and repeated
+that it should look like AI創業家, not just share its two-column layout.
+
+**How to apply:** favor short summaries, white/pale cards and clear grouping;
+retain factual qualifications and real student-work attribution when shortening.

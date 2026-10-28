@@ -7,7 +7,8 @@
   .pc-banner { aspect-ratio: 6 / 1; max-height: 120px; }
 }
 .pc-banner[data-state="image"] { aspect-ratio: auto; max-height: none; }
-.pc-banner[data-state="image"] picture { display: block; max-width: 1152px; margin-inline: auto; }
+.pc-banner[data-state="image"] picture { display: block; width: 100%; }
+.pc-root section[id] { scroll-margin-top: 96px; }
 .pc-banner[data-state="image"] img { display: block; width: 100%; height: auto; object-fit: contain; }
 .pc-rise { animation: pc-rise .7s cubic-bezier(.2,.7,.2,1) both; }
 .pc-rise-2 { animation-delay: .08s; } .pc-rise-3 { animation-delay: .16s; }

@@ -9,6 +9,7 @@ import {
   MonitorPlay,
 } from "lucide-react";
 import { openSeminarRegistration } from "../lib/seminar";
+import { formatCommunityCount } from "../lib/communityStats";
 import { useRecurringSeminarCountdown } from "../hooks/useRecurringSeminarCountdown";
 
 function CountdownUnit({ value, label }: { value: number; label: string }) {
@@ -46,7 +47,7 @@ export function FreeSeminarCard() {
 
         <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold">
           <Flame className="h-4 w-4 text-orange-500" />
-          <span>已有 10,516 人加入學習</span>
+          <span>已有 {formatCommunityCount()} 人加入學習</span>
         </div>
       </div>
 

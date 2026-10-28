@@ -9,8 +9,9 @@ const LINE = "border-[hsl(240_20%_12%/0.12)]";
 
 /** Registration route, preserving any incoming query (e.g. ?cohortId=). */
 export function registerHref() {
-  const q = typeof window !== "undefined" ? window.location.search : "";
-  return `/physical-classes/register${q}`;
+  const q = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+  q.set("courseSlug", "ai-staff-gorkbot");
+  return `/physical-classes/register?${q.toString()}`;
 }
 
 export const SECTIONS = [

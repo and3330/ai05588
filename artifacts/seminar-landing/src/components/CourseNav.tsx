@@ -30,7 +30,7 @@ export function CourseNav({ basePath, mobile = false, onNavigate }: {
     <div className={mobile ? "mt-2 flex flex-col gap-1 border-l-2 border-primary/20 pl-3" : "absolute left-0 top-full z-10 mt-3 flex min-w-60 flex-col gap-1 rounded-2xl border border-border bg-background p-2 shadow-xl"}>
       {[
         { label: "AI創業家｜VibeCoding賺錢系統", path: "/" },
-        { label: "AI員工印鈔數｜成為AI大老闆", path: "/physical-classes" },
+        { label: "AI員工印鈔術｜成為AI大老闆", path: "/physical-classes" },
         { label: "AI商業影音實戰班", path: "/course/ai-video" },
       ].map(course => <a key={course.path} href={`${basePath}${course.path}`}
         onClick={() => { if (ref.current) ref.current.open = false; onNavigate?.(); }}

@@ -26,6 +26,19 @@ const CANONICAL_COURSES = [
 
 export async function seedCourses() {
   try {
+    // Insert once so publishing creates the same course; future admin edits win.
+    await db.insert(coursesTable).values({
+      slug: "ai-staff-gorkbot",
+      title: "AI員工印刷術｜GORKBOT軍團一日實戰班",
+      subtitle: "一人指揮 AI 大軍，成為 AI 大老闆",
+      description: "Zoom 中文一日實戰課，台北時間 09:30–16:30。從商業模式、AI 員工工作說明書到任務流程，規劃未來 30–90 天的短期目標；直播後提供後台影音學習。",
+      landingUrl: "/physical-classes",
+      coverImageUrl: "/images/ai-staff-banner.webp",
+      comingSoon: true,
+      comingSoonMessage: "直播梯次與影音課程準備中，請以報名頁公告為準。",
+      sortOrder: 3,
+      isActive: true,
+    }).onConflictDoNothing({ target: coursesTable.slug });
     for (const c of CANONICAL_COURSES) {
       const [existing] = await db
         .select({ id: coursesTable.id })

@@ -12,6 +12,7 @@ import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/Purcha
 // Contract: .local/physical-public-contract.md (mode "standalone").
 
 const COURSES = [
+  { slug: "ai-staff-gorkbot", title: "AI員工印刷術", sub: "GORKBOT軍團一日實戰班", tag: "AI 員工・任務流程・一日實作" },
   { slug: "vibecoding", title: "AI 創業家", sub: "Vibe Coding 實作班", tag: "建站・自動化・收款" },
   { slug: "ai-video", title: "AI 影音實戰", sub: "商業影片實作班", tag: "腳本・生成・剪輯" },
 ] as const;
@@ -46,7 +47,9 @@ async function readJson(r: Response) { try { return await r.json(); } catch { re
 
 export default function PhysicalClassRegister() {
   const params = new URLSearchParams(window.location.search);
-  const state = useCohorts(SLUGS, params.get("cohortId") || "", "public");
+  const requestedCourse = params.get("courseSlug");
+  const visibleCourses = requestedCourse ? COURSES.filter(c => c.slug === requestedCourse) : COURSES;
+  const state = useCohorts(requestedCourse ? visibleCourses.map(c => c.slug) : SLUGS, params.get("cohortId") || "", "public");
   const open = useMemo(() => state.cohorts.filter(c => c.status === "open"), [state.cohorts]);
   const selected = state.selected && state.selected.status === "open" ? state.selected : undefined;
 
@@ -158,6 +161,9 @@ export default function PhysicalClassRegister() {
   return <main className="min-h-[100dvh] bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
     <a href="#booking" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">跳到報名表</a>
     <RegisterHeader />
+    {requestedCourse && visibleCourses.length === 1 && <p className="mx-auto max-w-6xl px-5 pt-6 text-lg font-bold text-primary">
+      報名課程：{visibleCourses[0].title}｜{visibleCourses[0].sub}
+    </p>}
 
     <div id="cohorts" className="mx-auto grid max-w-6xl scroll-mt-6 gap-10 px-5 py-10 lg:grid-cols-[1fr_400px]">
       <section aria-labelledby="catalog-h" className="space-y-10">
@@ -175,7 +181,7 @@ export default function PhysicalClassRegister() {
             <a href="/seminar" className="rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground">免費說明會</a>
             <a href="/student-portal/my-cohorts" className="rounded-xl border border-[hsl(240_20%_12%/0.3)] px-5 py-2.5 font-bold">我的報名梯次</a>
           </div>
-        </div> : COURSES.map(course => {
+        </div> : visibleCourses.map(course => {
           const list = open.filter(c => c.courseSlug === course.slug);
           return <section key={course.slug} aria-labelledby={`c-${course.slug}`}>
             <div className="mb-4 flex items-end justify-between gap-4 border-b-2 border-[hsl(240_20%_12%)] pb-3">
