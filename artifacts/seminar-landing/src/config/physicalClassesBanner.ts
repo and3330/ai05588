@@ -5,7 +5,7 @@
 //   alt: describe the art (required when src is set)
 // Leave src empty to show the compact branded placeholder strip.
 export const PHYSICAL_CLASSES_BANNER: { src: string; mobileSrc?: string; alt: string; href?: string } = {
-  src: "/images/ai-staff-banner.webp",
+  src: "https://gork.b-cdn.net/GrokBot%20AI%20%E5%93%A1%E5%B7%A5%E8%BE%A6%E5%85%AC%E5%AE%A4%E5%AF%A6%E6%88%B0%E7%8F%AD.png",
   mobileSrc: "",
-  alt: "GrokBot 實戰班：AI員工印鈔機。小安老師帶你招募、訓練 AI 員工，完成實戰任務，並規劃未來 30–90 天的 AI 團隊分工。",
+  alt: "GrokBot AI 員工辦公室實戰班課程 Banner",
 };

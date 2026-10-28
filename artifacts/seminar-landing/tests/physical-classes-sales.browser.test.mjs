@@ -1,6 +1,6 @@
 // Regression test for /physical-classes sales page. All /api calls are mocked; no payment.
 import assert from "node:assert/strict";
-import { createReadStream, existsSync, mkdirSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, statSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import puppeteer from "puppeteer";
@@ -35,6 +35,10 @@ async function newPage(width, reduced = false, showcase = "ok") {
       if (u.pathname === "/api/showcase-websites/public") { const m = page.__showcase ?? "ok"; if (m === "error") return r.respond({ status: 500, body: "x" }); return r.respond({ contentType: "application/json", body: JSON.stringify(m === "empty" ? [] : [{ id: 1, title: "學員網站一", url: "https://example.com/a", screenshotUrl: null, description: "d", userName: "王小明" }, { id: 2, title: "學員網站二", url: "https://example.com/b", screenshotUrl: null, description: null, userName: "林美玲" }]) }); }
       if (u.pathname === "/api/cohorts") return r.respond({ contentType: "application/json", body: JSON.stringify({ cohorts: [] }) });
       return r.respond({ contentType: "application/json", body: "{}" });
+    }
+    // Keep layout regressions offline; the real CDN artwork is checked in live preview.
+    if (u.hostname === "gork.b-cdn.net" && u.pathname.endsWith(".png")) {
+      return r.respond({ contentType: "image/webp", body: readFileSync(join(publicDir, "images/ai-staff-banner.webp")) });
     }
     if (u.hostname !== "127.0.0.1") return r.respond({ status: 204, body: "" });
     r.continue();
