@@ -84,7 +84,14 @@ try {
       const cta = document.querySelector("[data-testid=final-register]").getBoundingClientRect();
       return { navTop: nav.top, ctaBottom: cta.bottom };
     });
-    assert.ok(cover.ctaBottom <= cover.navTop, `${w}: floating nav covers final CTA`);
+    if (w < 1024) {
+      assert.ok(cover.ctaBottom <= cover.navTop, `${w}: floating nav covers final CTA`);
+      const actions = await page.$$eval('[data-testid=floating-nav] a', as => as.map(a => a.textContent.trim()));
+      assert.deepEqual(actions, ["查看課程梯次", "登入學員系統"]);
+      assert.equal(await page.$eval('[data-testid=floating-nav] a:last-child', a => a.getAttribute("href")), "/student-portal/login");
+    } else {
+      assert.equal(await page.$eval('[data-testid=floating-nav]', e => getComputedStyle(e).display), "none");
+    }
     // Every register link preserves query
     const hrefs = await page.$$eval('a[href*="/physical-classes/register"]', as => as.map(a => a.getAttribute("href")));
     assert.ok(hrefs.length >= 4); for (const h of hrefs) assert.equal(h, "/physical-classes/register?cohortId=42&utm=x&courseSlug=ai-staff-gorkbot");
@@ -96,10 +103,10 @@ try {
   await page.goto(`${base}/physical-classes?cohortId=42`, { waitUntil: "networkidle0" });
   const anim = await page.$eval("h1", e => getComputedStyle(e.closest(".pc-rise")).animationName);
   assert.equal(anim, "none", "reduced motion should disable animation");
-  await page.click('[data-testid=floating-nav] a[href="#day"]');
+  await page.click('a[href="#outcomes"]');
   await new Promise(r => setTimeout(r, 200));
-  assert.ok(page.url().endsWith("#day"));
-  const top = await page.$eval("#day", e => e.getBoundingClientRect().top); assert.ok(top >= 84 && top <= 110, `anchor clears header: ${top}`);
+  assert.ok(page.url().endsWith("#outcomes"));
+  const top = await page.$eval("#outcomes", e => e.getBoundingClientRect().top); assert.ok(top >= 84 && top <= 110, `anchor clears header: ${top}`);
   await page.keyboard.press("Tab");
   const focused = await page.evaluate(() => { const a = document.activeElement; return a && getComputedStyle(a).outlineStyle; });
   assert.ok(focused && focused !== "none", "focus outline visible");

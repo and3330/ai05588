@@ -93,10 +93,13 @@ The current public pitch is “AI員工印鈔機” and
 “一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！”, a one-day live-online
 course using GORKBOT (owner's exact spelling and stated current system) to
 build independent AI employees. Keep the rich introduction separate from
-the next-page registration form, with bottom floating navigation and signup CTA.
+the next-page registration form. Bottom navigation is mobile-only, with
+「查看課程梯次」 on the left and 「登入學員系統」 on the right; no desktop bottom bar.
 
 **Why:** the owner explicitly requested AI-employee-focused positioning and
 separate introduction/registration steps rather than a long embedded form.
+They later rejected the section-navigation pill and requested the AI創業家-style
+two-action mobile bar instead.
 
 **How to apply:** retain the four outcomes: business model, employee job
 descriptions, implementable employee setup, and 30–90 day short-term goals.

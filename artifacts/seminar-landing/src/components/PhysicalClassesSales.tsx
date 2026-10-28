@@ -4,7 +4,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowRight, ArrowDown, Check, Bot, Video, Clock, PlayCircle, Briefcase, FileText, Package, Target, Users, ShieldCheck, AlertTriangle, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown } from "lucide-react";
-import { registerHref, SECTIONS } from "./PhysicalClassesStory";
+import { registerHref } from "./PhysicalClassesStory";
 import { StudentShowcaseSection } from "./StudentShowcaseSection";
 import { formatCommunityCount } from "../lib/communityStats";
 import "./physical-classes.css";
@@ -230,23 +230,19 @@ function jumpTo(e: MouseEvent<HTMLAnchorElement>, id: string) {
   history.replaceState(history.state, "", `${location.pathname}${location.search}#${id}`);
 }
 
-/** Persistent bottom navigation: section anchors + primary register CTA. */
+/** Mobile-only course and student actions. */
 export function PhysicalClassesFloatingNav() {
-  return <nav aria-label="頁面導覽" data-testid="floating-nav" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 md:px-6">
-    <div className="mx-auto flex max-w-4xl items-center gap-2 rounded-full bg-[hsl(240_20%_12%)] p-1.5 text-[hsl(36_40%_96%)] shadow-[0_18px_40px_-18px_hsl(240_30%_10%/0.6)]">
-      <ul className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto pl-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {SECTIONS.map(s => <li key={s.id} className="shrink-0">
-          <a href={`#${s.id}`} onClick={e => jumpTo(e, s.id)} className="block rounded-full px-3 py-2 text-sm font-bold opacity-80 transition hover:bg-white/10 hover:opacity-100">{s.label}</a>
-        </li>)}
-      </ul>
-      <Link href={registerHref()} data-testid="floating-register" className="shrink-0 rounded-full bg-primary px-4 py-2.5 text-sm font-black text-primary-foreground md:px-6">立即報名</Link>
+  return <nav aria-label="課程與學員入口" data-testid="floating-nav" className="fixed inset-x-0 bottom-0 z-50 lg:hidden border-t border-border bg-background/95 backdrop-blur shadow-[0_-4px_24px_rgba(0,0,0,0.1)]">
+    <div className="mx-auto grid max-w-xl grid-cols-2 gap-3 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <Link href={registerHref()} data-testid="floating-register" className="flex items-center justify-center rounded-xl bg-primary px-3 py-3.5 text-sm font-bold text-primary-foreground hover:opacity-90">查看課程梯次</Link>
+      <a href="/student-portal/login" className="flex items-center justify-center rounded-xl border-2 border-blue-500/50 bg-card px-3 py-3.5 text-sm font-bold text-foreground hover:bg-blue-500/10">登入學員系統</a>
     </div>
   </nav>;
 }
 
 /** Spacer so the fixed nav never covers the end of the page. */
 export function FloatingNavSpacer() {
-  return <div aria-hidden className="h-[calc(5rem+env(safe-area-inset-bottom))]" />;
+  return <div aria-hidden className="h-[calc(5.5rem+env(safe-area-inset-bottom))] lg:hidden" />;
 }
 
 /** Registration info (right column, sticky on desktop). Only verified course facts; dates/prices/seats live on the next page. */
