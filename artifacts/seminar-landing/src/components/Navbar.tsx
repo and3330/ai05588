@@ -34,8 +34,9 @@ export function Navbar() {
             <span className="text-xl font-black tracking-tight"><span className="text-primary">AI</span>大學|AI University</span>
           </a>
 
-          <nav className="hidden md:flex items-center gap-8">
+          <nav aria-label="主選單" className="hidden xl:flex items-center gap-5 whitespace-nowrap">
             <a href={`${basePath}/course/ai-video`} className="text-sm font-bold text-primary-foreground bg-primary px-4 py-1.5 rounded-full shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity">AI 商業影音實戰</a>
+            <a href={`${basePath}/physical-classes`} className="text-sm font-bold text-primary hover:opacity-80 transition-opacity">AI員工印鈔術</a>
             <a href={homeHref("#preview")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">課程內容</a>
             <a href={homeHref("#instructor")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">講師介紹</a>
             <a href={`${basePath}/showcase`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員作品</a>
@@ -46,7 +47,7 @@ export function Navbar() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
-              className="md:hidden p-2 rounded-lg hover:bg-muted transition-colors"
+              className="xl:hidden p-2 rounded-lg hover:bg-muted transition-colors"
               aria-label="開啟選單"
             >
               <Menu className="w-5 h-5 text-foreground" />
@@ -55,7 +56,7 @@ export function Navbar() {
         </div>
       </motion.header>
       {mobileOpen && (
-        <div className="fixed inset-0 z-[100] md:hidden">
+        <div className="fixed inset-0 z-[100] xl:hidden">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
           <motion.div
             initial={{ x: "100%" }}
@@ -65,12 +66,13 @@ export function Navbar() {
           >
             <div className="flex items-center justify-between mb-8">
               <span className="font-bold text-foreground">選單</span>
-              <button onClick={() => setMobileOpen(false)} className="p-2 rounded-lg hover:bg-muted transition-colors">
+              <button aria-label="關閉選單" onClick={() => setMobileOpen(false)} className="p-2 rounded-lg hover:bg-muted transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <nav className="flex flex-col gap-4">
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/course/ai-video`} className="text-base font-bold text-primary-foreground bg-primary px-4 py-2.5 rounded-xl text-center shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity">AI 影音實戰</a>
+              <a onClick={() => setMobileOpen(false)} href={`${basePath}/physical-classes`} className="text-base font-bold text-primary hover:opacity-80 transition-opacity py-2">AI員工印鈔術</a>
               <a onClick={() => setMobileOpen(false)} href={homeHref("#preview")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">課程內容</a>
               <a onClick={() => setMobileOpen(false)} href={homeHref("#instructor")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">講師介紹</a>
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/showcase`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員作品</a>
