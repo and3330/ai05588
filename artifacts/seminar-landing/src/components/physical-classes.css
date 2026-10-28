@@ -1,12 +1,14 @@
 /* Local styles for /physical-classes only. */
 .pc-root { --pc-ink: 240 20% 12%; --pc-paper: 36 40% 96%; --pc-deep: 258 48% 18%; overflow-x: clip; }
 .pc-root :focus-visible { outline: 3px solid hsl(var(--primary)); outline-offset: 3px; border-radius: 6px; }
-/* picture/img fill the reserved slot */
-.pc-banner picture, .pc-banner img { display: block; width: 100%; height: 100%; }
+/* Empty/error slots stay compact; supplied artwork is never cropped. */
 .pc-banner { aspect-ratio: 3 / 1; max-height: 96px; }
-@media (min-width: 768px) { /* picture/img fill the reserved slot */
-.pc-banner picture, .pc-banner img { display: block; width: 100%; height: 100%; }
-.pc-banner { aspect-ratio: 6 / 1; max-height: 120px; } }
+@media (min-width: 768px) {
+  .pc-banner { aspect-ratio: 6 / 1; max-height: 120px; }
+}
+.pc-banner[data-state="image"] { aspect-ratio: auto; max-height: none; }
+.pc-banner[data-state="image"] picture { display: block; max-width: 1152px; margin-inline: auto; }
+.pc-banner[data-state="image"] img { display: block; width: 100%; height: auto; object-fit: contain; }
 .pc-rise { animation: pc-rise .7s cubic-bezier(.2,.7,.2,1) both; }
 .pc-rise-2 { animation-delay: .08s; } .pc-rise-3 { animation-delay: .16s; }
 @keyframes pc-rise { from { transform: translateY(14px); } to { transform: none; } }

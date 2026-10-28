@@ -49,8 +49,14 @@ try {
       "了解商業模式", "設定自己員工的工作說明書", "帶走一套完全可行的員工架設內容", "完成 30 天到 90 天短期目標"]) assert.ok(text.includes(s), `${w}: missing ${s}`);
     const h1 = await page.$eval("h1", e => e.textContent); assert.equal(h1.replace(/\s/g, ""), "AI員工印鈔機");
     for (const id of ["shift", "outcomes", "team", "day", "prereq", "faq"]) assert.ok(await page.$(`#${id}`), `section ${id}`);
-    const banner = await page.$eval("[data-testid=top-banner]", e => ({ s: e.dataset.state, h: e.getBoundingClientRect().height }));
-    assert.equal(banner.s, "empty"); assert.ok(banner.h > 40 && banner.h <= 200, `banner height ${banner.h}`);
+    const banner = await page.$eval("[data-testid=top-banner]", e => {
+      const img = e.querySelector("img");
+      const r = img.getBoundingClientRect();
+      return { s: e.dataset.state, loaded: img.complete && img.naturalWidth > 0, ratio: r.width / r.height, naturalRatio: img.naturalWidth / img.naturalHeight };
+    });
+    assert.equal(banner.s, "image");
+    assert.ok(banner.loaded, "supplied banner must load");
+    assert.ok(Math.abs(banner.ratio - banner.naturalRatio) < 0.01, "banner must preserve full artwork");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `${w}: horizontal overflow ${overflow}`);
     // Fixed bar must not cover footer at page end
@@ -88,14 +94,14 @@ try {
   // Opaque first paint: hero text never faded
   const op = await page.$eval("h1", e => getComputedStyle(e.closest(".pc-rise")).opacity); assert.equal(op, "1");
   // Banner image mode via injected fixture (production config untouched)
-  for (const [w, img, expect] of [[1440, "/favicon-32.png", "image"], [390, "/__missing-banner.jpg", "error"]]) {
+  for (const [w, img, expect] of [[1440, "/images/ai-staff-banner.webp", "image"], [390, "/__missing-banner.jpg", "error"], [390, "", "empty"]]) {
     const bp = await newPage(w);
     await bp.evaluateOnNewDocument(src => { window.__PC_BANNER_FIXTURE__ = { src, mobileSrc: src, alt: "fixture banner" }; }, img);
     await bp.goto(`${base}/physical-classes`, { waitUntil: "networkidle0" });
     await bp.waitForFunction(e => document.querySelector("[data-testid=top-banner]")?.dataset.state === e, { timeout: 5000 }, expect);
     if (expect === "image") {
-      const fit = await bp.$eval("[data-testid=top-banner]", el => { const a = el.getBoundingClientRect(), b = el.querySelector("img").getBoundingClientRect(); return [a.width - b.width, a.height - b.height, a.height]; });
-      assert.ok(Math.abs(fit[0]) < 1 && Math.abs(fit[1]) < 1 && fit[2] <= 120, `image must fill slot ${fit}`);
+      const fit = await bp.$eval("[data-testid=top-banner]", el => { const a = el.getBoundingClientRect(), img = el.querySelector("img"), b = img.getBoundingClientRect(); return { fits: b.width <= a.width, heightDiff: a.height - b.height, ratioDiff: b.width / b.height - img.naturalWidth / img.naturalHeight }; });
+      assert.ok(fit.fits && Math.abs(fit.heightDiff) < 1 && Math.abs(fit.ratioDiff) < 0.01, "image must remain uncropped");
     } else assert.ok((await bp.$eval("[data-testid=top-banner]", e => e.textContent)).includes("Banner 預留區"));
     await bp.close();
   }
