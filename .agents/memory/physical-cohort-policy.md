@@ -104,6 +104,23 @@ exclude monthly-live content unless separately purchased. Preserve independently
 owned historical rights. Do not infer a workshop-seat expiry from the
 course-content validity rule without confirming it separately.
 
+The owner authorized implementing the one-year content package and separate
+annual monthly-live add-on. Monthly live is NT$3,600 paid upfront (300/month),
+without automatic recurring charges. Renewals retain unexpired time.
+
+Public registration must not display alumni price amounts to guests. Offer a
+student login next to pricing, return to registration after login, then show
+alumni pricing only for eligible students.
+
+**Why:** the owner wants public-facing new-student pricing, not a public price comparison.
+
+**Why:** annual upfront purchase was the agreed offer; a subscription autocharge
+or renewal that discards remaining days would change those terms.
+
+**How to apply:** maintain purchase-specific expiry, preserve other ownership,
+and require staff to confirm recorded/live content classification before enabling
+new package sales. A workshop livestream is not the recurring monthly-live service.
+
 Optional physical add-on restrictions apply to the plan being bought, not to
 already-held course rights. Alumni pricing requires an existing enrollment in
 the corresponding course before this checkout; buying another course or

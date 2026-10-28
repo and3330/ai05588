@@ -10,6 +10,8 @@ export type CourseBundleItem = {
   registrationId: string | null; grant: Record<string, unknown>;
   seatDeliveryMode?: "physical" | "live";
   isAlumni?: boolean;
+  contentAccessKind?: "recordings" | "monthly_live";
+  contentValidityMonths?: number;
   addons: { id: number; name: string; amountMinor: number; currency: string }[];
 };
 export const courseBundlesTable = pgTable("course_bundles", {

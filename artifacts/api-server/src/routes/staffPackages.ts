@@ -6,6 +6,7 @@ import { coursesTable, productsTable, productPlansTable as plans, courseEnrollme
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
 import { redeemCourseSeat } from "../lib/courseSeats";
+import { hasStudentHistory, MONTHLY_LIVE_PLAN, readStaffContent } from "../lib/timedCourseAccess";
 
 const router = Router();
 const modes = ["physical", "live"] as const;
@@ -42,10 +43,14 @@ async function readPackages(tx: Tx | typeof db = db) {
 router.get("/staff-packages", run(async (req, res) => {
   const result = await readPackages();
   const [course] = await db.select().from(coursesTable).where(eq(coursesTable.slug, "ai-staff-gorkbot"));
-  const enrolled = req.session.userId ? await db.select({ id: courseEnrollmentsTable.id })
-    .from(courseEnrollmentsTable).where(eq(courseEnrollmentsTable.userId, req.session.userId)).limit(1) : [];
+  const [monthly] = await db.select({ active: plans.isActive, productActive: productsTable.isActive }).from(plans)
+    .innerJoin(productsTable, eq(productsTable.id, plans.productId)).where(eq(plans.code, MONTHLY_LIVE_PLAN));
+  const config = await readStaffContent();
   res.setHeader("Cache-Control", "no-store");
-  res.json({ packages: course?.isActive ? result.packages.filter(p => p.isActive) : [], isAlumni: enrolled.length > 0 });
+  res.json({ packages: course?.isActive && config.version > 0 ? result.packages.filter(p => p.isActive) : [],
+    isAlumni: req.session.userId ? await hasStudentHistory(req.session.userId) : false,
+    monthlyLiveOffer: { planCode: MONTHLY_LIVE_PLAN, priceTwd: 3600, months: 12,
+      isActive: !!course?.isActive && config.monthlyLiveEnabled && !!monthly?.active && !!monthly?.productActive } });
 }));
 router.get("/admin/staff-packages", admin, run(async (_req, res) => {
   res.setHeader("Cache-Control", "no-store"); res.json(await readPackages());
@@ -95,3 +100,4 @@ router.post("/course-seats/:id/redeem", requireSameOrigin, run(async (req, res) 
   res.json(await db.transaction(tx => redeemCourseSeat(tx, req.session.userId!, String(req.params.id), req.body?.cohortId)));
 }));
 export default router;
+export { admin as requireStaffAdmin, run as staffRun };

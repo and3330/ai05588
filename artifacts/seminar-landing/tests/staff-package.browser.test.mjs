@@ -32,7 +32,7 @@ async function open(opts = {}) {
     if (p === "/api/auth/me") { status = st.loggedIn ? 200 : 401; body = st.loggedIn ? { name: "老學員", email: "alum@example.invalid" } : {}; }
     else if (p === "/api/auth/logout") { status = opts.logoutFails ? 500 : 200; if (!opts.logoutFails) st.loggedIn = false; }
     else if (p === "/api/auth/login") { st.loggedIn = true; body = { name: "老學員", email: "alum@example.invalid" }; }
-    else if (p === "/api/staff-packages") { st.pkgCalls++; body = { packages: PKGS, isAlumni: st.loggedIn }; }
+    else if (p === "/api/staff-packages") { st.pkgCalls++; body = { packages: PKGS, isAlumni: st.loggedIn && opts.alumni !== false, monthlyLiveOffer: { planCode: "ai-staff-monthly-live-year", priceTwd: 3600, months: 12, isActive: opts.offerActive !== false } }; }
     else if (p === "/api/cohorts") body = { cohorts: [cohort(1, "live", "Zoom"), cohort(2, "physical", "台北教室"), cohort(3, "live", "Google Meet")] };
     else if (p === "/api/course-bundles/checkout") {
       const b = JSON.parse(r.postData());
@@ -42,7 +42,7 @@ async function open(opts = {}) {
     }
     return r.respond({ status, contentType: "application/json", body: JSON.stringify(body) });
   });
-  await page.goto(`${base}/physical-classes/register?courseSlug=ai-staff-gorkbot`, { waitUntil: "networkidle0" });
+  await page.goto(`${base}/physical-classes/register?courseSlug=ai-staff-gorkbot${opts.offer ? "&offer=monthly-live" : ""}`, { waitUntil: "networkidle0" });
   return { page, st };
 }
 const text = (page, sel) => page.$eval(sel, e => e.textContent);
@@ -63,6 +63,27 @@ async function fillAndPay(page, newAccount) {
 }
 
 try {
+  await test("alumni price stays hidden until portal login returns to registration", async () => {
+    const { page } = await open();
+    assert.doesNotMatch(await text(page, '[data-testid="button-package-physical"]'), /9,000/);
+    assert.doesNotMatch(await text(page, '[data-testid="button-package-live"]'), /6,000/);
+    await page.click('[data-testid="link-alumni-login"]');
+    await page.waitForSelector('input[type="email"]');
+    await page.type('input[type="email"]', 'alum@example.invalid');
+    await page.type('input[type="password"]', 'secret12');
+    await page.click('button[type="submit"]');
+    await page.waitForFunction(() => location.pathname === '/physical-classes/register');
+    await page.waitForFunction(() => document.querySelector('[data-testid="button-package-physical"]')?.textContent.includes('9,000'));
+    assert.match(await text(page, '[data-testid="button-package-live"]'), /6,000/);
+    assert.match(page.url(), /courseSlug=ai-staff-gorkbot/);
+    await page.close();
+  });
+  await test("logged-in non-student still cannot see alumni prices", async () => {
+    const { page } = await open({ loggedIn: true, alumni: false });
+    assert.doesNotMatch(await text(page, '[data-testid="button-package-physical"]'), /9,000/);
+    assert.doesNotMatch(await text(page, '[data-testid="button-package-live"]'), /6,000/);
+    await page.close();
+  });
   await test("live/physical selection uses package prices, not cohort prices", async () => {
     const { page, st } = await open();
     await page.click('[data-testid="button-package-live"]');
@@ -157,6 +178,35 @@ try {
     await ok.page.click('[data-testid="button-switch-account"]');
     await ok.page.waitForSelector('[data-testid="input-email"]');
     await ok.page.close();
+  });
+  await test("annual live add-on adds second item and +3600", async () => {
+    const { page, st } = await open();
+    await page.click('[data-testid="button-package-live"]');
+    await page.click('[data-testid="button-timing-later"]');
+    await page.click('[data-testid="checkbox-addon-monthly-live"]');
+    assert.match(await text(page, '[data-testid="text-expected-amount"]'), /11,600/);
+    await fillAndPay(page, true);
+    assert.deepEqual(st.checkouts[0].items, [{ planCode: "staff-live" }, { planCode: "ai-staff-monthly-live-year" }]);
+    assert.deepEqual(st.errors, []);
+    await page.close();
+  });
+  await test("alumni can buy only the annual live plan", async () => {
+    const { page, st } = await open({ loggedIn: true, offer: true });
+    await page.waitForSelector('[data-testid="monthly-live-offer"]');
+    assert.match(await text(page, '[data-testid="text-expected-amount"]'), /3,600/);
+    await fillAndPay(page, false);
+    assert.deepEqual(st.checkouts[0].items, [{ planCode: "ai-staff-monthly-live-year" }]);
+    await page.close();
+  });
+  await test("annual-only page blocks guests and non-alumni", async () => {
+    const g = await open({ offer: true });
+    await g.page.waitForSelector('[data-testid="text-need-login"]');
+    assert.equal(await g.page.$('[data-testid="input-name"]'), null);
+    await g.page.close();
+    const n = await open({ loggedIn: true, offer: true, alumni: false });
+    await n.page.waitForSelector('[data-testid="text-not-alumni"]');
+    assert.ok(await n.page.$eval('[data-testid="button-pay"]', e => e.disabled));
+    await n.page.close();
   });
   console.log(`\n${results.length} passed`);
 } finally { await browser.close(); }

@@ -6,7 +6,7 @@ type Registration = {
   id: string; status: string; paymentStatus: string; needsReview?: boolean; reviewReason?: string;
   cohortName?: string; courseTitle?: string; location?: string; amountTwd?: number; expiresAt?: string;
   sessions?: { startsAt: string; endsAt: string }[]; checkout?: CohortPayment; discountTwd?: number;
-  items?: { planCode: string; seatDeliveryMode?: "physical" | "live" | null; courseTitle?: string; planTitle?: string; onlineAmountTwd?: number; physicalAmountTwd?: number; addonAmountTwd?: number; includesPhysicalClass?: boolean;
+  items?: { planCode: string; contentAccessKind?: "recordings" | "monthly_live"; contentValidityMonths?: number; seatDeliveryMode?: "physical" | "live" | null; courseTitle?: string; planTitle?: string; onlineAmountTwd?: number; physicalAmountTwd?: number; addonAmountTwd?: number; includesPhysicalClass?: boolean;
     cohort?: { deliveryMode?: "physical" | "live"; cohortName?: string; location?: string; sessions?: { startsAt: string; endsAt: string }[] } | null; addons?: { name?: string }[] }[];
 };
 
@@ -83,8 +83,11 @@ export default function PhysicalClassStatus() {
       {registration.items ? <div className="space-y-3" data-testid="bundle-items">{registration.items.map((it, i) => <div key={i} className="rounded-lg border border-border p-3 text-sm space-y-1">
         <p className="font-bold">{it.courseTitle} · {it.planTitle || it.planCode}</p>
         {it.onlineAmountTwd != null && <p>課程：{twd(it.onlineAmountTwd)}</p>}
+        {it.contentAccessKind && <p className="text-muted-foreground" data-testid={`text-access-kind-${i}`}>{it.contentAccessKind === "monthly_live"
+          ? `每月直播課：${confirmed ? "已開通" : "付款確認後開通"}，自付款成功起 ${it.contentValidityMonths ?? 12} 個月，不自動續約；與錄播課程權限分開計算，實際內容依每月上架為準。`
+          : `錄播課程：${confirmed ? "已開通" : "付款確認後開通"}，自付款成功起 ${it.contentValidityMonths ?? 12} 個月；不含每月直播課（需另購），實際內容依課程上架進度。`}</p>}
         {!it.cohort && (it.seatDeliveryMode === "physical" || it.seatDeliveryMode === "live") ? <div className="rounded-md bg-primary/5 p-2 space-y-1" data-testid="staff-pending-date">
-          <p>{confirmed ? "付款已確認：已取得線上課程權限（實際可觀看內容依課程上架進度）。" : "付款確認後取得線上課程權限（實際內容依課程上架進度）。"}此訂單含一堂{it.seatDeliveryMode === "live" ? "直播課" : "實體課"}，上課日期尚未選擇，可免費選日期；選定前不代表已確認出席座位。</p>
+          <p>{confirmed ? "付款已確認：已取得錄播課程權限，自付款成功起一年（實際可觀看內容依課程上架進度）。" : "付款確認後取得錄播課程權限，自付款成功起一年（實際內容依課程上架進度）。"}此訂單含一堂{it.seatDeliveryMode === "live" ? "直播課" : "實體課"}，上課日期尚未選擇，可免費選日期；選定前不代表已確認出席座位。</p>
           {confirmed && <p className="flex flex-wrap gap-3"><a className="font-bold text-primary underline" href="/student-portal/my-cohorts">前往選擇上課日期（不另收費）</a><a className="text-primary underline" href="/student-portal/my-courses">前往我的課程</a></p>}
         </div> : it.cohort ? <p>{it.cohort.deliveryMode === "live" ? "直播課" : "實體課"}：{it.cohort.cohortName} · {it.cohort.location}{it.includesPhysicalClass ? "（已含）" : it.physicalAmountTwd ? ` · ${twd(it.physicalAmountTwd)}` : ""}</p> : <p>純線上</p>}
         {it.cohort?.sessions?.map((s, j) => <p key={j} className="text-muted-foreground">{taipeiDate(s.startsAt)} ～ {taipeiDate(s.endsAt)}</p>)}

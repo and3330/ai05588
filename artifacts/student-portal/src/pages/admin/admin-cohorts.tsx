@@ -4,6 +4,7 @@ import { CalendarDays, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriang
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CohortForm, type CourseOption } from "@/components/cohorts/cohort-form";
 import { StaffPackageConfig } from "@/components/cohorts/staff-package-config";
+import { StaffContentConfig } from "@/components/cohorts/staff-content-config";
 import { CohortRoster } from "@/components/cohorts/cohort-roster";
 import {
   type Cohort, type CohortFormValues, type CohortStatus, ApiError, COHORT_STATUS_LABEL, apiJson,
@@ -127,6 +128,7 @@ function CohortsManager() {
       </div>
 
       <StaffPackageConfig />
+      <StaffContentConfig />
 
       <div className="flex flex-wrap gap-1.5">
         {(["all", "draft", "open", "closed", "cancelled"] as const).map((s) => (

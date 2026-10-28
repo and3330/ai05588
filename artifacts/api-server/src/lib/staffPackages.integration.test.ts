@@ -14,6 +14,9 @@ test("staff packages: delivery-bound pricing, paid-only online rights and free e
   const rollback = Symbol("rollback"), key = `staff-package-${crypto.randomUUID()}`;
   try {
     await db.transaction(async tx => {
+      await tx.insert(s.staffContentSettingsTable).values({ key: "staff", value: {
+        staffAccessLevelId: null, entrepreneurAccessLevelId: null, monthlyLiveEnabled: false,
+      } }).onConflictDoNothing();
       await tx.insert(s.coursesTable).values({ slug: "ai-staff-gorkbot", title: "Staff fixture", isActive: true }).onConflictDoNothing();
       const [course] = await tx.select().from(s.coursesTable).where(eq(s.coursesTable.slug, "ai-staff-gorkbot"));
       const [other] = await tx.insert(s.coursesTable).values({ slug: key, title: "Other course", isActive: true }).returning();
@@ -55,7 +58,7 @@ test("staff packages: delivery-bound pricing, paid-only online rights and free e
           const entitlements = await tx.select().from(s.courseSeatEntitlementsTable).where(eq(s.courseSeatEntitlementsTable.bundleId, bundle.id));
           assert.equal(entitlements.length, 1);
           assert.equal(await occupied(tx, cohorts[i].id), countBefore, "paid deferred package reserves no seat");
-          assert.equal((await tx.select().from(s.courseEnrollmentsTable).where(and(eq(s.courseEnrollmentsTable.userId, user.id), eq(s.courseEnrollmentsTable.courseId, course.id)))).length, 1);
+          assert.equal((await tx.select().from(s.timedCourseAccessTable).where(and(eq(s.timedCourseAccessTable.userId, user.id), eq(s.timedCourseAccessTable.courseId, course.id)))).length, 1);
           const seat = entitlements[0];
           await assert.rejects(redeemCourseSeat(tx, user.id, seat.id, cohorts[i === 0 ? 1 : 0].id), /授課方式/);
           await assert.rejects(redeemCourseSeat(tx, user.id + 1000000, seat.id, cohorts[i].id), /找不到/);

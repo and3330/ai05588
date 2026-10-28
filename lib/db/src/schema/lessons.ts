@@ -14,6 +14,7 @@ export const lessonsTable = pgTable(
     requireAssignment: boolean("require_assignment").notNull().default(false),
     tierRequired: text("tier_required", { enum: ["starter", "full"] }).notNull().default("starter"),
     isPublic: boolean("is_public").notNull().default(false),
+    contentKind: text("content_kind", { enum: ["recording", "monthly_live"] }).notNull().default("recording"),
     aiToolId: text("ai_tool_id"),
     releaseDate: timestamp("release_date"),
     vimeoUrl: text("vimeo_url"),

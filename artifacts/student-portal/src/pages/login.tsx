@@ -33,6 +33,17 @@ export default function Login() {
       onSuccess: (data) => {
         queryClient.setQueryData(getGetMeQueryKey(), { ...data, membershipExpiresAt: null });
         queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+        const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+        if (returnTo) {
+          try {
+            const target = new URL(returnTo, window.location.origin);
+            // Only the course registration page may receive a cross-artifact return.
+            if (target.origin === window.location.origin && target.pathname === "/physical-classes/register") {
+              window.location.assign(target.pathname + target.search);
+              return;
+            }
+          } catch { /* Invalid destinations keep the normal dashboard flow. */ }
+        }
         setLocation("/dashboard");
       },
       onError: (error: Error & { data?: { message?: string } }) => {

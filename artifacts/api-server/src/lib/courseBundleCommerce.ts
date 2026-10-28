@@ -10,6 +10,7 @@ import { CohortCheckoutError, lockCohort, lockCohortBuyer, sessionsOverlap, expi
   type CohortGateway, type CohortPaymentInput } from "./cohortCommerce";
 import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
 import { SEMINAR_DEADLINE_MS, SEMINAR_BASE_PRICE, SEMINAR_EXPIRED_PRICE } from "./seminar-timer";
+import { MONTHLY_LIVE_PLAN, readStaffContent, timedSnapshot, hasStudentHistory } from "./timedCourseAccess";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Bundle = typeof bundles.$inferSelect;
@@ -81,23 +82,36 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     if (!plan) throw new CohortCheckoutError("找不到課程方案");
     const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, plan.productId));
     if (!plan.isActive || !product?.isActive || product.currency.toUpperCase() !== "TWD" || plan.code.startsWith("global-")) throw new CohortCheckoutError("此方案未開放或不是 TWD");
-    const grant = await snapshotPlan(tx, plan);
+    const monthlyLive = plan.code === MONTHLY_LIVE_PLAN;
+    const staffPackage = !!plan.seatDeliveryMode && plan.grantsCourseCodes.includes("ai-staff-gorkbot");
+    const staffOffer = staffPackage || monthlyLive;
+    if (staffOffer && (input.items.some(i => !plans.some(p => p.code === i.planCode &&
+      (p.code === MONTHLY_LIVE_PLAN || (p.seatDeliveryMode && p.grantsCourseCodes.includes("ai-staff-gorkbot"))))) ||
+      plans.filter(p => !!p.seatDeliveryMode).length > 1 ||
+      new Set(input.items.map(i => i.planCode)).size !== input.items.length ||
+      [input.partnerCode,input.coupon,input.couponCode,input.discountCode].some(c => c?.trim()) ||
+      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("請選擇一種超級主理人套裝，可另加購每月直播年費，不適用其他優惠");
+    if (monthlyLive && (selected.cohortId || plan.includesPhysicalClass || plan.price !== 3600 ||
+      !(await readStaffContent(tx)).monthlyLiveEnabled ||
+      (!plans.some(p => !!p.seatDeliveryMode) && !await hasStudentHistory(user.id, tx)))) {
+      throw new CohortCheckoutError("每月直播年費僅供學員加購，或搭配超級主理人套裝；不包含實戰班座位");
+    }
+    const grant = staffOffer ? await timedSnapshot(tx, plan.code, monthlyLive ? "monthly_live" : "recordings") : await snapshotPlan(tx, plan);
     const slugs = grant.mode === "legacy" ? grant.courseSlugs : grant.courses.map(c => c.courseSlug);
-    const staffPackage = slugs.length === 1 && slugs[0] === "ai-staff-gorkbot";
-    if (staffPackage && (input.items.length !== 1 || !plan.includesPhysicalClass ||
+    if (staffPackage && (!plan.includesPhysicalClass ||
       !["physical", "live"].includes(plan.seatDeliveryMode ?? "") ||
       !Number.isSafeInteger(plan.alumniPriceTwd) || plan.alumniPriceTwd! <= 0 ||
       input.partnerCode?.trim() || (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("AI 超級主理人須單獨購買有效套裝，不適用其他優惠碼或服務加購");
-    if (slugs.length !== 1 || !["vibecoding", "ai-video", "ai-staff-gorkbot"].includes(slugs[0]) || items.some(i => i.courseSlug === slugs[0])) throw new CohortCheckoutError("請選擇不同的目標課程，每個方案須授權一個課程");
+    if (!staffOffer && (slugs.length !== 1 || !["vibecoding", "ai-video"].includes(slugs[0]) || items.some(i => i.courseSlug === slugs[0]))) throw new CohortCheckoutError("請選擇不同的目標課程，每個方案須授權一個課程");
     if (!staffPackage && plan.seatDeliveryMode) throw new CohortCheckoutError("延期選班僅適用 AI 超級主理人套裝");
-    const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, slugs[0]));
+    const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, staffOffer ? "ai-staff-gorkbot" : slugs[0]));
     if (plan.includesPhysicalClass && !selected.cohortId && !staffPackage) throw new CohortCheckoutError("此方案包含實體班，請選擇班次");
     if (selected.cohortId && !plan.includesPhysicalClass && !plan.allowPhysicalAddon) throw new CohortCheckoutError("此方案不開放加購實體班");
     const cohort = selected.cohortId ? locked.get(selected.cohortId)! : null;
     const [enrollment] = (cohort || staffPackage) ? await tx.select({ id: courseEnrollmentsTable.id }).from(courseEnrollmentsTable).where(and(
       eq(courseEnrollmentsTable.userId, user.id), staffPackage ? undefined : eq(courseEnrollmentsTable.courseId, course.id),
     )).limit(1) : [];
-    const isAlumni = !!enrollment;
+    const isAlumni = staffOffer ? await hasStudentHistory(user.id, tx) : !!enrollment;
     if (cohort) {
       if (cohort.courseId !== course.id) throw new CohortCheckoutError("班次與課程方案不符");
       if (staffPackage && cohort.deliveryMode !== plan.seatDeliveryMode) throw new CohortCheckoutError("班次授課方式與套裝不符");
@@ -117,6 +131,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     const onlineAmountTwd = staffPackage && isAlumni ? plan.alumniPriceTwd!
       : plan.code === "seminar" && !plan.includesPhysicalClass ? (now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE) : plan.price;
     items.push({ planId: plan.id, planCode: plan.code, planTitle: plan.title, courseSlug: course.slug, courseTitle: course.title,
+      ...(staffOffer ? { contentAccessKind: monthlyLive ? "monthly_live" as const : "recordings" as const, contentValidityMonths: 12 } : {}),
       ...(staffPackage ? { seatDeliveryMode: plan.seatDeliveryMode!, isAlumni } : {}),
       onlineAmountTwd, physicalAmountTwd: cohort && !plan.includesPhysicalClass ? (isAlumni ? cohort.alumniPriceTwd : cohort.newStudentPriceTwd) : 0,
       addonAmountTwd: addons.reduce((sum,a) => sum + a.amountMinor / 100, 0), addons: addons.map(a => ({ ...a, currency: "TWD" })),
@@ -127,11 +142,12 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
         includesPhysicalClass: plan.includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version } : null });
   }
   const offer = await readDualCourseOffer(tx);
-  if (items.length === 2 && !offer.enabled) throw new CohortCheckoutError("雙課合購目前未開放", 409);
+  const staffOrder = items.some(i => i.contentAccessKind);
+  if (items.length === 2 && !staffOrder && !offer.enabled) throw new CohortCheckoutError("雙課合購目前未開放", 409);
   const partner = items.length === 1 ? await reserveDiscount(tx, input.partnerCode, items[0].onlineAmountTwd, items[0].planCode) : null;
   if (partner) items[0].onlineAmountTwd = partner.finalPrice;
   const subtotal = items.reduce((n,i) => n+i.onlineAmountTwd+i.physicalAmountTwd+i.addonAmountTwd, 0);
-  const discountTwd = items.length === 2 ? Math.min(offer.discountTwd, items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;
+  const discountTwd = items.length === 2 && !staffOrder ? Math.min(offer.discountTwd, items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;
   const amountTwd = subtotal-discountTwd;
   if (!items.every(i => [i.onlineAmountTwd,i.physicalAmountTwd,i.addonAmountTwd].every(n => Number.isSafeInteger(n) && n >= 0)) ||
     !Number.isSafeInteger(amountTwd) || amountTwd <= 0 || amountTwd > 20_000_000) throw new CohortCheckoutError("付款金額無效");

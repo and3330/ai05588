@@ -40,6 +40,7 @@ import servicesRouter from "./services";
 import cohortsRouter from "./cohorts";
 import cohortCheckoutRouter from "./cohortCheckout";
 import staffPackagesRouter from "./staffPackages";
+import staffContentRouter from "./staffContent";
 import courseBundlesRouter from "./courseBundles";
 
 const router: IRouter = Router();
@@ -85,6 +86,7 @@ router.use(servicesRouter);
 router.use(cohortsRouter);
 router.use(cohortCheckoutRouter);
 router.use(staffPackagesRouter);
+router.use(staffContentRouter);
 router.use(courseBundlesRouter);
 
 export default router;

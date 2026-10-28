@@ -11,14 +11,18 @@ import {
   courseAccessEntitlementsTable,
   COURSE_GRANT_SOURCES,
   type CourseGrantSource,
+  timedCourseAccessTable,
+  lessonsTable,
 } from "@workspace/db/schema";
 import { eq, inArray, and, sql } from "drizzle-orm";
 import { recordUserEvent, type DbExecutor } from "./userEvents";
+import { fulfillTimedContent, type TimedContentSnapshot } from "./timedCourseAccess";
 
 export type CourseTier = "starter" | "full";
 export type CourseAccessMode = "legacy" | "scoped";
 
 export type CourseGrantSnapshot =
+  | TimedContentSnapshot
   | { version: 1; mode: "legacy"; planCode: string; courseSlugs: string[] }
   | {
     version: 1; mode: "scoped"; planCode: string;
@@ -522,6 +526,11 @@ export async function grantCoursesFromSnapshot(
 ): Promise<boolean> {
   const reader = executor ?? db;
   if (snapshot.version !== 1 || !snapshot.planCode) throw new Error("invalid course grant snapshot");
+  if (snapshot.mode === "timed") {
+    if (!executor) return db.transaction(tx => grantCoursesFromSnapshot(userId, snapshot, source, actorUserId, tx));
+    await fulfillTimedContent(reader, userId, snapshot, `${source}|${snapshot.planCode}`);
+    return true;
+  }
   if (snapshot.mode === "legacy") {
     if (!Array.isArray(snapshot.courseSlugs) || !snapshot.courseSlugs.length) throw new Error("empty legacy course grant snapshot");
     for (const courseSlug of snapshot.courseSlugs) {
@@ -596,6 +605,7 @@ export async function resolveActiveCheckoutPlan(
   planCode: string | null | undefined,
   executor?: DbExecutor,
 ): Promise<{ productSlug: string; productTitle: string; planCode: string; planTitle: string } | null> {
+  if (planCode === "ai-staff-monthly-live-year") throw new Error("每月直播年費請從專用報名頁購買");
   const legacyAliases = new Set(["seminar", "ai-video", "global-starter", "global-full", "direct"]);
   if (!planCode) {
     if (productSlug) throw new Error("產品結帳缺少方案");
@@ -662,6 +672,7 @@ export function isLessonAllowedByCourseAccess(
   lessonId: number,
   tierRequired: "starter" | "full",
 ): boolean {
+  if (!access.enrolled) return false;
   const snapshotAllowed = access.lessonIds?.has(lessonId) ?? false;
   if (access.mode === "scoped") return snapshotAllowed;
   if (snapshotAllowed) return true;
@@ -685,7 +696,11 @@ export async function getUserCourseAccess(userId: number, courseId: number, exec
   const accountTier = (user?.courseTier as "none" | "starter" | "full" | undefined) ?? "none";
   const legacyTier = enrollment?.accessMode === "legacy" && enrollment.snapshotTier === "full" ? "full" :
     enrollment?.accessMode === "legacy" && enrollment.snapshotTier === "starter" && accountTier === "none" ? "starter" : accountTier;
-  if (!enrollment) return { enrolled: false, mode: null, lessonIds: new Set(), legacyTier, accessLevel: null };
+  const timed = await reader.select().from(timedCourseAccessTable).where(and(
+    eq(timedCourseAccessTable.userId, userId), eq(timedCourseAccessTable.courseId, courseId),
+    sql`${timedCourseAccessTable.startsAt} <= clock_timestamp()`, sql`${timedCourseAccessTable.expiresAt} > clock_timestamp()`,
+  ));
+  if (!enrollment && !timed.length) return { enrolled: false, mode: null, lessonIds: new Set(), legacyTier, accessLevel: null };
   const rows = await reader.select({
     id: courseAccessEntitlementsTable.id,
     levelId: courseAccessEntitlementsTable.accessLevelId,
@@ -698,11 +713,18 @@ export async function getUserCourseAccess(userId: number, courseId: number, exec
   ));
   const ids = new Set<number>();
   for (const row of rows) for (const id of row.lessonIds ?? []) ids.add(id);
+  if (timed.length) {
+    const lessons = await reader.select({ id: lessonsTable.id, kind: lessonsTable.contentKind }).from(lessonsTable).where(eq(lessonsTable.courseId, courseId));
+    for (const right of timed) for (const lesson of lessons) {
+      const correctKind = right.kind === "monthly_live" ? lesson.kind === "monthly_live" : lesson.kind === "recording";
+      if (correctKind && (right.lessonIds === null || right.lessonIds.includes(lesson.id))) ids.add(lesson.id);
+    }
+  }
   const selected = [...rows].sort((a, b) =>
     ((b.lessonIds?.length ?? 0) - (a.lessonIds?.length ?? 0)) || (a.id - b.id),
   )[0];
   return {
-    enrolled: true, mode: enrollment.accessMode as CourseAccessMode, lessonIds: rows.length ? ids : null, legacyTier,
+    enrolled: true, mode: (enrollment?.accessMode ?? "scoped") as CourseAccessMode, lessonIds: rows.length || timed.length ? ids : null, legacyTier: enrollment ? legacyTier : "none",
     accessLevel: selected ? { id: selected.levelId, code: selected.levelCode, title: selected.levelTitle } : null,
   };
 }
@@ -731,7 +753,12 @@ export async function getUserEnrolledCourseSlugs(userId: number): Promise<Set<st
     .innerJoin(coursesTable, eq(courseEnrollmentsTable.courseId, coursesTable.id))
     .where(eq(courseEnrollmentsTable.userId, userId));
 
-  return new Set(rows.map((r) => r.slug));
+  const timed = await db.select({ slug: coursesTable.slug }).from(timedCourseAccessTable)
+    .innerJoin(coursesTable, eq(coursesTable.id, timedCourseAccessTable.courseId)).where(and(
+      eq(timedCourseAccessTable.userId, userId), sql`${timedCourseAccessTable.startsAt} <= clock_timestamp()`,
+      sql`${timedCourseAccessTable.expiresAt} > clock_timestamp()`,
+    ));
+  return new Set([...rows, ...timed].map((r) => r.slug));
 }
 
 export async function isUserEnrolledInCourse(userId: number, courseSlug: string): Promise<boolean> {
