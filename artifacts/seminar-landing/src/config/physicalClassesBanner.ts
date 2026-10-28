@@ -5,7 +5,7 @@
 //   alt: describe the art (required when src is set)
 // Leave src empty to show the compact branded placeholder strip.
 export const PHYSICAL_CLASSES_BANNER: { src: string; mobileSrc?: string; alt: string; href?: string } = {
-  src: "https://gork.b-cdn.net/GrokBot%20AI%20%E5%93%A1%E5%B7%A5%E8%BE%A6%E5%85%AC%E5%AE%A4%E5%AF%A6%E6%88%B0%E7%8F%AD.png",
+  src: "https://gork.b-cdn.net/AI%20%E8%B6%85%E7%B4%9A%E4%B8%BB%E7%90%86%E4%BA%BA%EF%BC%9A%E6%89%93%E9%80%A0%E4%BD%A0%E7%9A%84%20AI%20%E6%95%B8%E4%BD%8D%E8%BB%8D%E5%9C%98.png",
   mobileSrc: "",
-  alt: "GrokBot AI 員工辦公室實戰班課程 Banner",
+  alt: "AI 超級主理人：打造你的 AI 數位軍團課程 Banner",
 };
