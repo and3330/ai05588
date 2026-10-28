@@ -91,6 +91,19 @@ from the ongoing monthly live-class service.
 from workshop seat redemption and recorded-course access. Do not shorten old
 learner rights or treat a display-only account expiry as access enforcement.
 
+New AI 超級主理人 packages include AI 創業家 recorded content, NOT the separate
+AI 商業影音實戰班. The owner clarified “就是課程購買後一年內有效”:
+the purchased course-content rights must be valid for one year, not merely
+the optional monthly-live add-on.
+
+**Why:** the owner explicitly selected AI 創業家的影音內容 and clarified that
+the course purchase itself has a one-year validity period.
+
+**How to apply:** implement purchase-scoped, server-enforced content expiry;
+exclude monthly-live content unless separately purchased. Preserve independently
+owned historical rights. Do not infer a workshop-seat expiry from the
+course-content validity rule without confirming it separately.
+
 Optional physical add-on restrictions apply to the plan being bought, not to
 already-held course rights. Alumni pricing requires an existing enrollment in
 the corresponding course before this checkout; buying another course or
