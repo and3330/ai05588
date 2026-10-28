@@ -76,8 +76,7 @@ export default function PhysicalClassRegister() {
     }).catch(e => setError(e.message)).finally(() => setChecking(false));
   }, []);
 
-  // Authenticated server quote: alumni price only when the server verifies
-  // enrollment in this cohort's own course.
+  // AI staff welcomes alumni of any course; payment revalidates in the server.
   const quoteKey = user && selected ? `${user.email}:${selected.id}` : "";
   const [quoteRev, setQuoteRev] = useState(0);
   useEffect(() => {
@@ -89,7 +88,9 @@ export default function PhysicalClassRegister() {
       .then(async r => {
         const d = await readJson(r);
         if (!r.ok || !Array.isArray(d.enrolledCourseSlugs)) throw new Error(d.message || "eligibility");
-        const alumni = (d.enrolledCourseSlugs as unknown[]).includes(selected.courseSlug);
+        const alumni = selected.courseSlug === "ai-staff-gorkbot"
+          ? d.enrolledCourseSlugs.length > 0
+          : (d.enrolledCourseSlugs as unknown[]).includes(selected.courseSlug);
         setQuote({ cohortId: selected.id, amountTwd: alumni ? alumniPrice(selected) : newStudentPrice(selected), alumni });
         setQuoteState("idle");
       })
@@ -213,7 +214,7 @@ export default function PhysicalClassRegister() {
             </div>
             {user && quoteState === "loading" && <p role="status" className="mt-2 text-xs opacity-70">正在確認學員資格…</p>}
             {user && quoteState === "error" && <p className="mt-2 text-xs">暫時無法確認學員資格，先以原價顯示；送出時以伺服器金額為準。 <button type="button" className="underline" onClick={() => setQuoteRev(v => v + 1)}>重試</button></p>}
-            {!user && <p className="mt-2 text-xs opacity-70">已購買「{COURSES.find(x => x.slug === selected.courseSlug)?.title}」線上課的學員，登入後可享 {twd(alumniPrice(selected))}。</p>}
+            {!user && <p className="mt-2 text-xs opacity-70">{selected.courseSlug === "ai-staff-gorkbot" ? "已持有任一後台課程的學員" : `已購買「${COURSES.find(x => x.slug === selected.courseSlug)?.title}」線上課的學員`}，登入後可享加購優惠價 {twd(alumniPrice(selected))}。</p>}
           </div>}
 
           <div className="mt-6">

@@ -6,7 +6,7 @@ import {
   formatTaipeiDateTime, formatTwd, physicalClassHref, physicalClassStatusHref,
 } from "@/lib/cohorts";
 
-interface OwnedCourse { id: number; slug: string; title: string; enrolled: boolean }
+interface OwnedCourse { id: number; slug: string; title: string; enrolled: boolean; canBookAsAlumni?: boolean }
 
 const STATE_META: Record<BookingState, { label: string; cls: string; icon: React.ElementType; hint: (r: MyRegistration) => string }> = {
   confirmed: { label: "報名成功", cls: "bg-emerald-100 text-emerald-700", icon: CheckCircle2, hint: () => "付款已確認，期待現場見。" },
@@ -34,7 +34,11 @@ export default function MyCohorts() {
     apiJson<OwnedCourse[] | { courses: OwnedCourse[] }>("/api/courses").then((d) => {
       // Use the API's per-course enrollment, never account-wide tier or the
       // originating plan's add-on flag. Checkout rechecks eligibility and price.
-      const list = (Array.isArray(d) ? d : d.courses).filter((c) => c.enrolled === true);
+      const all = Array.isArray(d) ? d : d.courses;
+      const hasCourse = all.some((c) => c.enrolled === true);
+      const list = all.map((c) => ({
+        ...c, canBookAsAlumni: c.enrolled === true || (c.slug === "ai-staff-gorkbot" && hasCourse),
+      })).filter((c) => c.canBookAsAlumni);
       list.sort((a, b) => (a.slug === focusSlug ? -1 : b.slug === focusSlug ? 1 : 0));
       setOwned(list);
     }).catch((e: Error) => setOwnedErr(e.message));
@@ -113,9 +117,9 @@ function CourseCohorts({ course, highlight }: { course: OwnedCourse; highlight: 
   const load = React.useCallback(() => {
     setErr(null); setCohorts(null);
     apiJson<{ cohorts: Cohort[] }>(`/api/cohorts?courseSlug=${encodeURIComponent(course.slug)}`)
-      .then((d) => setCohorts((d.cohorts || []).filter((x) => x.status === "open" && x.courseId === course.id && x.courseSlug === course.slug && course.enrolled === true)))
+      .then((d) => setCohorts((d.cohorts || []).filter((x) => x.status === "open" && x.courseId === course.id && x.courseSlug === course.slug && (course.enrolled === true || course.canBookAsAlumni === true))))
       .catch((e: Error) => setErr(e.message));
-  }, [course.id, course.slug, course.enrolled]);
+  }, [course.id, course.slug, course.enrolled, course.canBookAsAlumni]);
   React.useEffect(load, [load]);
 
   return (

@@ -155,10 +155,11 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.id, cohort.courseId));
   const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, input.userId));
   if (!course?.isActive || !user) throw new CohortCheckoutError("課程或帳號無效");
-  // Course-level rights predating this checkout decide alumni eligibility.
-  // Never inspect an originating plan flag or trust a client alumni assertion.
+  // AI staff cohorts welcome alumni of any course; other courses retain
+  // matching-course eligibility. An account alone never establishes alumni rights.
   const [enrollment] = await tx.select({ id: courseEnrollmentsTable.id }).from(courseEnrollmentsTable).where(and(
-    eq(courseEnrollmentsTable.userId, user.id), eq(courseEnrollmentsTable.courseId, course.id),
+    eq(courseEnrollmentsTable.userId, user.id),
+    course.slug === "ai-staff-gorkbot" ? undefined : eq(courseEnrollmentsTable.courseId, course.id),
   )).limit(1);
   const isAlumni = !!enrollment;
   const addonIds = input.addonIds === undefined ? [] : input.addonIds;

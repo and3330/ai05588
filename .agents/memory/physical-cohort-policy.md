@@ -53,6 +53,17 @@ prices only, never against service add-ons or on top of a partner coupon.
 Zero configured discount means no advertised savings. Preserve course-local
 rights for paid guests rather than raising global account tier to grant access.
 
+For AI 超級主理人 cohorts specifically, enrollment in ANY backend course qualifies
+for the alumni/add-on price, verified against the authenticated buyer. A bare
+account without course rights does not qualify. Other courses retain their
+matching-course policy; existing checkout snapshots are not repriced.
+
+**Why:** the owner explicitly broadened this new course's offer to existing
+backend students, including AI創業家 and video-course alumni.
+
+**How to apply:** keep displayed eligibility and server pricing aligned for
+both live and physical cohorts of this course.
+
 Optional physical add-on restrictions apply to the plan being bought, not to
 already-held course rights. Alumni pricing requires an existing enrollment in
 the corresponding course before this checkout; buying another course or

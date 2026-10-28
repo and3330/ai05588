@@ -4,6 +4,43 @@ import test, { after } from "node:test";
 
 after(async () => { const { pool } = await import("@workspace/db"); await pool.end(); });
 
+test("AI staff alumni pricing accepts other-course students, not empty accounts, for live and physical cohorts (rollback)", async () => {
+  assert.notEqual(process.env.NODE_ENV, "production");
+  assert.notEqual(process.env.REPLIT_DEPLOYMENT, "1");
+  const [{ db }, s, commerce, { eq }] = await Promise.all([
+    import("@workspace/db"), import("@workspace/db/schema"), import("./cohortCommerce"), import("drizzle-orm"),
+  ]);
+  const rollback = Symbol("rollback");
+  const key = `staff-alumni-${crypto.randomUUID()}`;
+  try {
+    await db.transaction(async tx => {
+      await tx.insert(s.coursesTable).values({ slug: "ai-staff-gorkbot", title: "AI staff", isActive: true }).onConflictDoNothing();
+      const [staff] = await tx.select().from(s.coursesTable).where(eq(s.coursesTable.slug, "ai-staff-gorkbot"));
+      const [other] = await tx.insert(s.coursesTable).values({ slug: key, title: "Other course", isActive: true }).returning();
+      const users = await tx.insert(s.usersTable).values([0, 1].map(i => ({
+        name: "Fixture", email: `${key}-${i}@example.invalid`, passwordHash: "not-a-password",
+      }))).returning();
+      await tx.insert(s.courseEnrollmentsTable).values({ userId: users[0].id, courseId: other.id });
+      for (const [index, deliveryMode] of (["physical", "live"] as const).entries()) {
+        const [cohort] = await tx.insert(s.physicalCohortsTable).values({
+          courseId: staff.id, name: key, location: "Test", deliveryMode, capacity: 10,
+          priceTwd: 10000, newStudentPriceTwd: 10000, alumniPriceTwd: 8000, status: "open",
+          signupDeadline: new Date("2098-01-01"),
+          sessions: [{ startsAt: `2099-01-0${index + 1}T01:30:00Z`, endsAt: `2099-01-0${index + 1}T08:30:00Z` }],
+        }).returning();
+        for (const [i, user] of users.entries()) {
+          const row = await commerce.reserveCohort(tx, { cohortId: cohort.id, userId: user.id,
+            mode: "standalone", gateway: "stripe", contractVersion: "v1.2" });
+          assert.equal(row.amountTwd, i === 0 ? 8000 : 10000);
+          assert.equal(row.snapshot.isAlumni, i === 0);
+          assert.equal(row.courseGrantSnapshot, null, "discount must not create online access");
+        }
+      }
+      throw rollback;
+    });
+  } catch (error) { if (error !== rollback) throw error; }
+});
+
 test("cohort reservations: capacity, immutable prices, late settlement and idempotency (rollback)", async () => {
   assert.notEqual(process.env.NODE_ENV, "production");
   assert.notEqual(process.env.REPLIT_DEPLOYMENT, "1");
