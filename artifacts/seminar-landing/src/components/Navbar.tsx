@@ -1,12 +1,12 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
+import { CourseNav } from "./CourseNav";
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
-  const isHome = window.location.pathname === basePath || window.location.pathname === basePath + "/";
 
   useEffect(() => {
     const handleScroll = () => {
@@ -16,7 +16,6 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const homeHref = (hash: string) => isHome ? hash : `${basePath}/${hash}`;
 
   return (
     <>
@@ -35,12 +34,9 @@ export function Navbar() {
           </a>
 
           <nav aria-label="主選單" className="hidden xl:flex items-center gap-5 whitespace-nowrap">
-            <a href={`${basePath}/course/ai-video`} className="text-sm font-bold text-primary-foreground bg-primary px-4 py-1.5 rounded-full shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity">AI 商業影音實戰</a>
-            <a href={`${basePath}/physical-classes`} className="text-sm font-bold text-primary hover:opacity-80 transition-opacity">AI員工印鈔術</a>
-            <a href={homeHref("#preview")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">課程內容</a>
-            <a href={homeHref("#instructor")} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">講師介紹</a>
-            <a href={`${basePath}/showcase`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員作品</a>
-            <a href={`${basePath}/ai-upgrade`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">AI 產業升級</a>
+            <CourseNav basePath={basePath} />
+            <a href={`${basePath}/showcase`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員作品區</a>
+            <a href={`${basePath}/ai-upgrade`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">AI產業升級</a>
             <a href={`${basePath}/services`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">開發服務</a>
           </nav>
 
@@ -62,7 +58,7 @@ export function Navbar() {
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="absolute top-0 right-0 w-72 h-full bg-background border-l border-border shadow-2xl p-6"
+            className="absolute top-0 right-0 w-72 h-full overflow-y-auto bg-background border-l border-border shadow-2xl p-6"
           >
             <div className="flex items-center justify-between mb-8">
               <span className="font-bold text-foreground">選單</span>
@@ -71,12 +67,9 @@ export function Navbar() {
               </button>
             </div>
             <nav className="flex flex-col gap-4">
-              <a onClick={() => setMobileOpen(false)} href={`${basePath}/course/ai-video`} className="text-base font-bold text-primary-foreground bg-primary px-4 py-2.5 rounded-xl text-center shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity">AI 影音實戰</a>
-              <a onClick={() => setMobileOpen(false)} href={`${basePath}/physical-classes`} className="text-base font-bold text-primary hover:opacity-80 transition-opacity py-2">AI員工印鈔術</a>
-              <a onClick={() => setMobileOpen(false)} href={homeHref("#preview")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">課程內容</a>
-              <a onClick={() => setMobileOpen(false)} href={homeHref("#instructor")} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">講師介紹</a>
-              <a onClick={() => setMobileOpen(false)} href={`${basePath}/showcase`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員作品</a>
-              <a onClick={() => setMobileOpen(false)} href={`${basePath}/ai-upgrade`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">AI 產業升級</a>
+              <CourseNav basePath={basePath} mobile onNavigate={() => setMobileOpen(false)} />
+              <a onClick={() => setMobileOpen(false)} href={`${basePath}/showcase`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員作品區</a>
+              <a onClick={() => setMobileOpen(false)} href={`${basePath}/ai-upgrade`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">AI產業升級</a>
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/services`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">開發服務</a>
             </nav>
           </motion.div>
