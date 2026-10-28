@@ -73,6 +73,13 @@ test("booked cohort schedule/catalog edits cannot rewrite immutable booking prom
   assert.throws(() => assertSafeCohortEdit({ ...current, status: "cancelled" }, current, true, 0));
 });
 
+test("open cohorts without registrations can change course and delivery", () => {
+  const current = parseCohortInput(input());
+  const next = parseCohortInput({ ...input(), courseId: 2, deliveryMode: "live", location: "Zoom" });
+  assert.doesNotThrow(() => assertSafeCohortEdit(current, next, false, 0));
+  assert.throws(() => assertSafeCohortEdit(current, next, true, 0), /已有報名紀錄/);
+});
+
 test("CSV formula injection is neutralized including leading whitespace and quoted multiline input", () => {
   for (const value of ["=1+1", "+cmd", "-10", "@SUM(A1)", " \t=IMPORTXML(1)", "\ncommand"]) {
     assert.ok(csvCell(value).startsWith("\"'"), value);

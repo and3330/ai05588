@@ -3,6 +3,7 @@ import {
   CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation,
   newStudentPrice, alumniPrice, isBookable, twd, type Cohort, type Gateway,
 } from "../lib/cohorts";
+import StaffPackageRegister from "../components/StaffPackageRegister";
 import { RegisterHeader } from "../components/PhysicalClassesStory";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 
@@ -46,6 +47,12 @@ const full = (s: string) => new Date(s).toLocaleString("zh-TW", { timeZone: "Asi
 async function readJson(r: Response) { try { return await r.json(); } catch { return {}; } }
 
 export default function PhysicalClassRegister() {
+  // AI 超級主理人 is sold as a package (online + one class, date now or later).
+  if (new URLSearchParams(window.location.search).get("courseSlug") === "ai-staff-gorkbot") return <StaffPackageRegister />;
+  return <GenericRegister />;
+}
+
+function GenericRegister() {
   const params = new URLSearchParams(window.location.search);
   const requestedCourse = params.get("courseSlug");
   const visibleCourses = requestedCourse ? COURSES.filter(c => c.slug === requestedCourse) : COURSES;
@@ -184,6 +191,12 @@ export default function PhysicalClassRegister() {
           </div>
         </div> : visibleCourses.map(course => {
           const list = open.filter(c => c.courseSlug === course.slug);
+          if (course.slug === "ai-staff-gorkbot") return <section key={course.slug} aria-labelledby={`c-${course.slug}`} className="rounded-2xl border border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)] p-5">
+            <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">{course.tag}</p>
+            <h3 id={`c-${course.slug}`} className="text-2xl font-black">{course.title}<span className="ml-2 text-base font-bold text-[hsl(240_10%_40%)]">{course.sub}</span></h3>
+            <p className="mt-2 text-sm text-[hsl(240_10%_35%)]">套裝方案：線上課程 + 一堂實體或直播課，可現在選日期或付款後再選。</p>
+            <a href="/physical-classes/register?courseSlug=ai-staff-gorkbot" data-testid="link-staff-package" className="mt-4 inline-block rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground">查看方案並報名</a>
+          </section>;
           return <section key={course.slug} aria-labelledby={`c-${course.slug}`}>
             <div className="mb-4 flex items-end justify-between gap-4 border-b-2 border-[hsl(240_20%_12%)] pb-3">
               <div>

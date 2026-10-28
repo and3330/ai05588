@@ -34,3 +34,4 @@ export * from "./subsidy-applications";
 export * from "./services";
 export * from "./cohorts";
 export * from "./course-bundles";
+export * from "./course-seat-entitlements";

@@ -242,6 +242,27 @@ try {
   assert.equal(openPatch.body.newStudentPriceTwd, 15000);
   assert.equal(openPatch.body.alumniPriceTwd, 6789, "status transitions preserve both prices");
 
+  // Open is not a reason to lock course assignment when no one has booked.
+  await clickInCard(a, "台北 9 月兩日班", "編輯");
+  await a.waitForSelector(dlg);
+  assert.equal(await a.$eval("#cohort-course", el => el.disabled), false);
+  await a.select("#cohort-course", "12");
+  await clickText(a, "儲存", dlg);
+  await a.waitForSelector(dlg, { hidden: true });
+  assert.equal(calls.filter(c => c.m === "PATCH").at(-1).body.courseId, 12);
+  await clickInCard(a, "台北 9 月兩日班", "編輯");
+  await a.waitForSelector(dlg);
+  assert.equal(await a.$eval("#cohort-course", el => el.value), "12");
+  // Restore the fixture course for the student tests below.
+  await a.select("#cohort-course", "11");
+  await clickText(a, "儲存", dlg);
+  await a.waitForSelector(dlg, { hidden: true });
+  await clickInCard(a, "台北 6 月週末班", "編輯");
+  await a.waitForSelector(dlg);
+  assert.equal(await a.$eval("#cohort-course", el => el.disabled), true);
+  await a.keyboard.press("Escape");
+  await a.waitForSelector(dlg, { hidden: true });
+
   // edit existing (draft id 2): independently update both prices and capacity
   await clickInCard(a, "台中 草稿", "編輯");
   await a.waitForSelector(dlg);

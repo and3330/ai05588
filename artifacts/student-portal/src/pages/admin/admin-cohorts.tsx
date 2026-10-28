@@ -3,6 +3,7 @@ import { useGetMe } from "@workspace/api-client-react";
 import { CalendarDays, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CohortForm, type CourseOption } from "@/components/cohorts/cohort-form";
+import { StaffPackageConfig } from "@/components/cohorts/staff-package-config";
 import { CohortRoster } from "@/components/cohorts/cohort-roster";
 import {
   type Cohort, type CohortFormValues, type CohortStatus, ApiError, COHORT_STATUS_LABEL, apiJson,
@@ -125,6 +126,8 @@ function CohortsManager() {
         </div>
       </div>
 
+      <StaffPackageConfig />
+
       <div className="flex flex-wrap gap-1.5">
         {(["all", "draft", "open", "closed", "cancelled"] as const).map((s) => (
           <button key={s} onClick={() => setFilter(s)}
@@ -209,7 +212,7 @@ function CohortsManager() {
               key={editing.mode === "edit" ? `e${editing.cohort.id}-${editing.cohort.version}` : "new"}
               initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : emptyCohortForm()}
               isNew={editing.mode === "new"}
-              hasBookings={editing.mode === "edit" && editing.cohort.confirmedCount + editing.cohort.heldCount > 0}
+              hasBookings={editing.mode === "edit" && (editing.cohort.registrationCount ?? (editing.cohort.confirmedCount + editing.cohort.heldCount)) > 0}
               courses={courses} saving={saving} serverError={formErr}
               onSubmit={save} onCancel={() => setEditing(null)}
             />

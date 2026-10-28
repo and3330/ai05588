@@ -8,6 +8,8 @@ export type CourseBundleItem = {
   onlineAmountTwd: number; physicalAmountTwd: number; addonAmountTwd: number;
   includesPhysicalClass: boolean; cohortId: number | null; cohort: CohortBookingSnapshot | null;
   registrationId: string | null; grant: Record<string, unknown>;
+  seatDeliveryMode?: "physical" | "live";
+  isAlumni?: boolean;
   addons: { id: number; name: string; amountMinor: number; currency: string }[];
 };
 export const courseBundlesTable = pgTable("course_bundles", {

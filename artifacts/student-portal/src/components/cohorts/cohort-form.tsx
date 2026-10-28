@@ -38,11 +38,12 @@ export function CohortForm({
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <label className={label}>課程</label>
-          <select className={field} value={v.courseId} onChange={(e) => set("courseId", e.target.value)} disabled={!isNew && initial.status !== "draft"}>
+          <label htmlFor="cohort-course" className={label}>課程</label>
+          <select id="cohort-course" className={field} value={v.courseId} onChange={(e) => set("courseId", e.target.value)} disabled={hasBookings}>
             <option value="">選擇線上課程</option>
             {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
+          <p className="mt-1 text-xs text-muted-foreground">{hasBookings ? "已有報名紀錄，不可直接更換課程；請新增梯次，避免影響原報名權益。" : "尚無報名紀錄，可更換課程、授課方式與日期，儲存後生效。"}</p>
         </div>
         <div>
           <label className={label}>梯次名稱</label>
@@ -54,7 +55,7 @@ export function CohortForm({
             <option value="physical">實體課</option>
             <option value="live">直播課</option>
           </select>
-          <p className="mt-1 text-xs text-muted-foreground">已有報名紀錄的梯次不可變更授課方式，請新增梯次。</p>
+          {hasBookings && <p className="mt-1 text-xs text-muted-foreground">已有報名紀錄的梯次不可變更授課方式，請新增梯次。</p>}
         </div>
         <div>
           <label htmlFor="cohort-location" className={label}>{v.deliveryMode === "live" ? "直播平台（公開顯示）" : "上課地點"}</label>
@@ -62,14 +63,14 @@ export function CohortForm({
           {v.deliveryMode === "live" && <p className="mt-1 text-xs text-muted-foreground">請填平台名稱，勿填私人會議連結或密碼；切換授課方式後請確認此欄。</p>}
         </div>
         <div>
-          <label htmlFor="cohort-new-student-price" className={label}>新生實體課費用（TWD）</label>
+          <label htmlFor="cohort-new-student-price" className={label}>{v.deliveryMode === "live" ? "新生直播課費用（TWD）" : "新生實體課費用（TWD）"}</label>
           <input id="cohort-new-student-price" data-testid="input-cohort-new-student-price" className={field} inputMode="numeric" value={v.newStudentPriceTwd} onChange={(e) => set("newStudentPriceTwd", e.target.value)} aria-describedby="cohort-prices-help" />
         </div>
         <div>
-          <label htmlFor="cohort-alumni-price" className={label}>舊生實體課費用（TWD）</label>
+          <label htmlFor="cohort-alumni-price" className={label}>{v.deliveryMode === "live" ? "舊生直播課費用（TWD）" : "舊生實體課費用（TWD）"}</label>
           <input id="cohort-alumni-price" data-testid="input-cohort-alumni-price" className={field} inputMode="numeric" value={v.alumniPriceTwd} onChange={(e) => set("alumniPriceTwd", e.target.value)} aria-describedby="cohort-prices-help" />
         </div>
-        <p id="cohort-prices-help" className="sm:col-span-2 text-xs text-muted-foreground">兩個價格獨立設定，皆為新台幣整數（非分）。舊生資格須有目前這門線上課的有效權限；實際資格與費用由結帳系統確認。方案已包含實體課時不另加收費用。</p>
+        <p id="cohort-prices-help" className="sm:col-span-2 text-xs text-muted-foreground">兩個價格獨立設定，皆為新台幣整數（非分）。舊生資格：一般課程須有這門線上課的有效權限；AI 超級主理人接受任一門課程的學員。實際資格與費用由結帳系統確認。方案已包含課程梯次時不另加收費用。AI 超級主理人套裝改用上方「套裝價格」設定，不使用此梯次價格。</p>
         <div>
           <label htmlFor="cohort-capacity" className={label}>名額</label>
           <input id="cohort-capacity" data-testid="input-cohort-capacity" className={field} inputMode="numeric" value={v.capacity} onChange={(e) => set("capacity", e.target.value.replace(/[^\d]/g, ""))} />

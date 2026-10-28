@@ -25,6 +25,7 @@ export interface Cohort {
   notes?: string | null;
   confirmedCount: number;
   heldCount: number;
+  registrationCount?: number;
   remainingSeats: number;
   version: number;
 }

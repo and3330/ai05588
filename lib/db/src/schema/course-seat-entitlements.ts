@@ -1,0 +1,24 @@
+import { pgTable, text, integer, timestamp, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { usersTable } from "./users";
+import { coursesTable } from "./courses";
+import { courseBundlesTable } from "./course-bundles";
+import { cohortRegistrationsTable } from "./cohorts";
+
+/** One paid, delivery-bound seat. It holds no cohort capacity until redeemed. */
+export const courseSeatEntitlementsTable = pgTable("course_seat_entitlements", {
+  id: text("id").primaryKey(),
+  bundleId: text("bundle_id").notNull().references(() => courseBundlesTable.id, { onDelete: "restrict" }),
+  planCode: text("plan_code").notNull(),
+  userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
+  courseId: integer("course_id").notNull().references(() => coursesTable.id, { onDelete: "restrict" }),
+  courseSlug: text("course_slug").notNull(),
+  courseTitle: text("course_title").notNull(),
+  deliveryMode: text("delivery_mode", { enum: ["physical", "live"] }).notNull(),
+  registrationId: text("registration_id").references(() => cohortRegistrationsTable.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
+}, t => ({
+  purchaseUnique: uniqueIndex("course_seat_purchase_uniq").on(t.bundleId, t.planCode),
+  registrationUnique: uniqueIndex("course_seat_registration_uniq").on(t.registrationId),
+  userIdx: index("course_seat_user_idx").on(t.userId),
+}));

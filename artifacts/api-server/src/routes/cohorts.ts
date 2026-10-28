@@ -45,9 +45,10 @@ export async function cancelCohortRegistrations(tx: Tx, id: number) {
     .where(and(eq(registrations.cohortId, id), eq(registrations.status, "held"), eq(registrations.paymentStatus, "pending")));
 }
 async function seatCounts(tx: Tx | typeof db, ids: number[]) {
-  if (!ids.length) return new Map<number, { confirmedCount: number; heldCount: number }>();
+  if (!ids.length) return new Map<number, { confirmedCount: number; heldCount: number; registrationCount: number }>();
   const counts = await tx.select({
     cohortId: registrations.cohortId,
+    registrationCount: sql<number>`count(*)::int`,
     confirmedCount: sql<number>`count(*) filter (where ${registrations.status} = 'confirmed')::int`,
     heldCount: sql<number>`count(*) filter (where ${registrations.status} = 'held' and ${registrations.expiresAt} > now())::int`,
   }).from(registrations).where(inArray(registrations.cohortId, ids)).groupBy(registrations.cohortId);
@@ -66,7 +67,7 @@ async function listCohorts(adminView: boolean, courseSlug?: string) {
     for (const row of rows) await expireHolds(tx, row.cohort.id);
     const counts = await seatCounts(tx, rows.map((r) => r.cohort.id));
     return rows.map(({ cohort, ...course }) => {
-      const count = counts.get(cohort.id) ?? { confirmedCount: 0, heldCount: 0 };
+      const count = counts.get(cohort.id) ?? { confirmedCount: 0, heldCount: 0, registrationCount: 0 };
       return { ...cohort, priceTwd: cohort.newStudentPriceTwd, ...course, ...count, timezone: "Asia/Taipei", remainingSeats: Math.max(0, cohort.capacity - count.confirmedCount - count.heldCount) };
     });
   });
@@ -86,7 +87,7 @@ router.post("/admin/cohorts", admin, requireSameOrigin, run(async (req, res) => 
     if (!course) throw new CohortInputError("找不到課程", 404);
     if (input.status === "open" && !course.isActive) throw new CohortInputError("課程尚未開放");
     const [cohort] = await tx.insert(cohorts).values(input).returning();
-    return { ...cohort, courseSlug: course.slug, courseTitle: course.title, confirmedCount: 0, heldCount: 0, remainingSeats: cohort.capacity, timezone: "Asia/Taipei" };
+    return { ...cohort, courseSlug: course.slug, courseTitle: course.title, confirmedCount: 0, heldCount: 0, registrationCount: 0, remainingSeats: cohort.capacity, timezone: "Asia/Taipei" };
   });
   res.status(201).json({ cohort: result });
 }));
@@ -113,7 +114,7 @@ router.patch("/admin/cohorts/:id", admin, requireSameOrigin, run(async (req, res
       await cancelCohortRegistrations(tx, id);
     }
     const [cohort] = await tx.update(cohorts).set({ ...next, version: current.version + 1, updatedAt: new Date() }).where(eq(cohorts.id, id)).returning();
-    const updatedSeats = (await seatCounts(tx, [id])).get(id) ?? { confirmedCount: 0, heldCount: 0 };
+    const updatedSeats = (await seatCounts(tx, [id])).get(id) ?? { confirmedCount: 0, heldCount: 0, registrationCount: 0 };
     return { ...cohort, courseSlug: course.slug, courseTitle: course.title, ...updatedSeats, remainingSeats: Math.max(0, cohort.capacity - updatedSeats.confirmedCount - updatedSeats.heldCount), timezone: "Asia/Taipei" };
   });
   res.json({ cohort: result });

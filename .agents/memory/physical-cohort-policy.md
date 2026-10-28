@@ -64,6 +64,33 @@ backend students, including AI創業家 and video-course alumni.
 **How to apply:** keep displayed eligibility and server pricing aligned for
 both live and physical cohorts of this course.
 
+AI 超級主理人 now sells two packages: online content plus one physical class,
+or online content plus one live class. Each has independent new/alumni pricing.
+The buyer commits to the delivery mode at payment, and may choose the date now
+or later. A deferred package grants online access only after verified payment,
+then allows one free booking of that same course and delivery mode.
+
+**Why:** the owner explicitly chose “先買套裝，之後免費選班” and
+“先選授課方式，之後選日期”; physical and live prices differ.
+
+**How to apply:** do not reserve capacity for an undated purchase, charge again
+on redemption, or permit free switching between physical/live. Redeem under
+capacity locks; no available dates means retain the paid entitlement. Do not
+invent expiration rules or publish prices without the owner's configuration.
+Historical standalone orders keep their original terms; do not retroactively
+grant package rights from an old attendance-only purchase.
+
+AI 超級主理人 packages must not automatically include the recurring monthly
+live classes. The owner specified a separate alumni add-on priced at 300 per
+month, purchased one year at a time, with a real entitlement expiry.
+
+**Why:** the owner distinguishes the package's one-time physical/live workshop
+from the ongoing monthly live-class service.
+
+**How to apply:** model and gate the recurring live-class entitlement separately
+from workshop seat redemption and recorded-course access. Do not shorten old
+learner rights or treat a display-only account expiry as access enforcement.
+
 Optional physical add-on restrictions apply to the plan being bought, not to
 already-held course rights. Alumni pricing requires an existing enrollment in
 the corresponding course before this checkout; buying another course or

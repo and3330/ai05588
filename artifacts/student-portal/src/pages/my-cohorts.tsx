@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "wouter";
+import { SeatEntitlements } from "@/components/cohorts/seat-entitlements";
 import { CalendarDays, MapPin, Clock, CheckCircle2, AlertTriangle, XCircle, Hourglass, ArrowRight, RefreshCw } from "lucide-react";
 import {
   type BookingState, type Cohort, type MyRegistration, apiJson, classifyBooking, formatSession,
@@ -57,6 +58,8 @@ export default function MyCohorts() {
         <p className="text-sm text-muted-foreground mt-1">已購買的線上課程不會重複收費，加報梯次只需支付該梯次費用。請確認授課方式，時間皆為台北時間。</p>
       </div>
 
+      <SeatEntitlements onRedeemed={loadRegs} />
+
       <section className="space-y-3">
         <h2 className="font-bold text-lg">我的報名</h2>
         {regErr && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex justify-between">{regErr}<button onClick={loadRegs} className="font-bold underline inline-flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" />重試</button></div>}
@@ -112,6 +115,23 @@ export default function MyCohorts() {
 }
 
 function CourseCohorts({ course, highlight }: { course: OwnedCourse; highlight: boolean }) {
+  if (course.slug === "ai-staff-gorkbot") return <StaffPackageCard highlight={highlight} />;
+  return <RegularCourseCohorts course={course} highlight={highlight} />;
+}
+
+// AI 超級主理人 is sold only as a package; route learners to the sales registration
+// (alumni price applied after login) instead of the per-cohort alumni checkout.
+function StaffPackageCard({ highlight }: { highlight: boolean }) {
+  return (
+    <div data-testid="card-staff-package" className={`rounded-2xl border p-5 ${highlight ? "border-primary/40 bg-primary/5" : "border-border bg-card"}`}>
+      <h3 className="font-bold">AI 超級主理人</h3>
+      <p className="mt-1 text-sm text-muted-foreground">以套裝方案報名：線上課程 + 一堂實體或直播課。你已是 AI大學學員，登入後自動套用學員價；可現在選日期或付款後再選。已購買套裝者請在上方「待選日期的課程」直接選日期，不需再付款。</p>
+      <a data-testid="link-staff-package-register" href="/physical-classes/register?courseSlug=ai-staff-gorkbot" className="mt-3 inline-flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90">查看套裝方案 <ArrowRight className="w-4 h-4" /></a>
+    </div>
+  );
+}
+
+function RegularCourseCohorts({ course, highlight }: { course: OwnedCourse; highlight: boolean }) {
   const [cohorts, setCohorts] = React.useState<Cohort[] | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
   const load = React.useCallback(() => {

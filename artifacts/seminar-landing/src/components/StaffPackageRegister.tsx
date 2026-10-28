@@ -1,0 +1,304 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useCohorts, isBookable, twd, dispatchCohortPayment, type Cohort, type CohortPayment, type Gateway } from "../lib/cohorts";
+import { RegisterHeader } from "./PhysicalClassesStory";
+import { PurchaseAgreementContent, CONTRACT_VERSION } from "./PurchaseAgreement";
+
+// AI 超級主理人 package: online course access + exactly one class (physical or live).
+// Buyer either picks a date now or pays first and redeems a date later in the portal
+// at no extra charge. Prices come from the package, never from cohort prices.
+
+const SLUG = "ai-staff-gorkbot";
+type Mode = "physical" | "live";
+type Pkg = { planCode: string; title: string; deliveryMode: Mode; newStudentPriceTwd: number; alumniPriceTwd: number; isActive: boolean };
+type User = { name: string; email: string };
+
+const COUNTRY_CODES = [
+  { code: "+886", label: "台灣 +886" }, { code: "+852", label: "香港 +852" }, { code: "+853", label: "澳門 +853" },
+  { code: "+60", label: "馬來西亞 +60" }, { code: "+65", label: "新加坡 +65" }, { code: "+86", label: "中國 +86" },
+  { code: "+81", label: "日本 +81" }, { code: "+1", label: "美國／加拿大 +1" }, { code: "+61", label: "澳洲 +61" },
+  { code: "+44", label: "英國 +44" },
+];
+const GATEWAYS: { id: string; gateway: Gateway; paymentMethod?: string; installment?: number; label: string; note: string; min?: number }[] = [
+  { id: "stripe", gateway: "stripe", label: "Stripe 信用卡", note: "一次付清" },
+  { id: "airwallex", gateway: "airwallex", label: "Airwallex 信用卡", note: "一次付清" },
+  { id: "newebpay-credit", gateway: "newebpay", paymentMethod: "credit", label: "藍新金流・信用卡", note: "一次付清" },
+  { id: "newebpay-atm", gateway: "newebpay", paymentMethod: "atm", label: "藍新金流・ATM 轉帳", note: "取得虛擬帳號後轉帳" },
+  { id: "ecpay-3", gateway: "ecpay", installment: 3, label: "綠界信用卡分 3 期", note: "最低 TWD 5,000", min: 5000 },
+  { id: "ecpay-6", gateway: "ecpay", installment: 6, label: "綠界信用卡分 6 期", note: "最低 TWD 5,000", min: 5000 },
+  { id: "pay4u-3", gateway: "pay4u", installment: 3, label: "Pay4U 無卡分期 3 期", note: "免信用卡，審核後分期" },
+];
+const MODE_LABEL: Record<Mode, string> = { physical: "實體課", live: "直播課" };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const full = (s: string) => new Date(s).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+async function readJson(r: Response) { try { return await r.json(); } catch { return {}; } }
+
+export default function StaffPackageRegister() {
+  const [pkgs, setPkgs] = useState<Pkg[] | null>(null);
+  const [isAlumni, setIsAlumni] = useState(false);
+  const [pkgErr, setPkgErr] = useState("");
+  const [pkgRev, setPkgRev] = useState(0);
+  const [user, setUser] = useState<User | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [mode, setMode] = useState<Mode | "">("");
+  const [timing, setTiming] = useState<"now" | "later" | "">("");
+  const cohorts = useCohorts(SLUG, "", "staff-package");
+  const [step, setStep] = useState<"email" | "login" | "new">("email");
+  const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [name, setName] = useState("");
+  const [country, setCountry] = useState(""); const [localPhone, setLocalPhone] = useState("");
+  const [method, setMethod] = useState(""); const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const [requote, setRequote] = useState<{ key: string; amountTwd: number; pay: CohortPayment } | null>(null);
+
+  useEffect(() => {
+    document.title = "AI 超級主理人報名｜實體課・直播課 — AI大學|AI University";
+    fetch("/api/auth/me", { credentials: "include" }).then(async r => {
+      if (r.ok) setUser(await r.json());
+      else if (r.status !== 401) throw new Error("無法確認登入狀態，請重新整理");
+    }).catch(e => setError(e.message)).finally(() => setChecking(false));
+  }, []);
+
+  // Package list + alumni flag depend on the session; refetch on login change.
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setPkgs(null); setPkgErr("");
+    fetch("/api/staff-packages", { credentials: "include", signal: ctrl.signal }).then(async r => {
+      const d = await readJson(r);
+      if (!r.ok || !Array.isArray(d.packages)) throw new Error(d.message || "無法載入方案價格");
+      setPkgs((d.packages as Pkg[]).filter(p => p.isActive)); setIsAlumni(d.isAlumni === true);
+    }).catch(e => { if (!ctrl.signal.aborted) setPkgErr(e.message || "無法載入方案價格"); });
+    return () => ctrl.abort();
+  }, [user?.email, pkgRev]);
+
+  const pkg = pkgs?.find(p => p.deliveryMode === mode);
+  const alumni = !!user && isAlumni;
+  const expected = pkg ? (alumni ? pkg.alumniPriceTwd : pkg.newStudentPriceTwd) : 0;
+  const matching = useMemo(() => cohorts.cohorts.filter(c => c.status === "open" && (c.deliveryMode ?? "physical") === mode), [cohorts.cohorts, mode]);
+  const chosen: Cohort | undefined = timing === "now" ? matching.find(c => String(c.id) === cohorts.selectedId) : undefined;
+  const phone = country && localPhone.trim() ? `${country} ${localPhone.trim().replace(/^0+/, "")}` : "";
+  const gw = GATEWAYS.find(g => g.id === method);
+
+  const key = JSON.stringify([pkg?.planCode, chosen?.id, timing, expected, user?.email, email, name, phone, method, agreed]);
+  const keyRef = useRef(key); keyRef.current = key;
+  const activeRequote = requote?.key === key ? requote : null;
+
+  function pickMode(m: Mode) { setMode(m); cohorts.setSelectedId(""); setError(""); }
+
+  async function login(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError("");
+    try {
+      const r = await fetch("/api/auth/login", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim(), password }) });
+      const d = await readJson(r);
+      if (!r.ok) throw new Error(d.message || "Email 或密碼不正確");
+      setUser(d); setPassword("");
+    } catch (e) { setError(e instanceof Error ? e.message : "登入失敗"); } finally { setBusy(false); }
+  }
+  async function logout() {
+    setError("");
+    try {
+      const r = await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+      if (!r.ok) throw new Error();
+    } catch { setError("登出失敗，仍以目前帳號登入。請重試，避免以錯誤帳號付款。"); return; }
+    setUser(null); setStep("email"); setPassword("");
+  }
+
+  function validate(): string | null {
+    if (!pkg) return "請選擇上課方式（實體課或直播課）";
+    if (!Number.isSafeInteger(expected) || expected <= 0) return "此方案價格尚未設定，暫時無法報名";
+    if (!timing) return "請選擇現在選日期，或付款後再選日期";
+    if (timing === "now" && (!chosen || !isBookable(chosen))) return "請選擇一個開放報名的梯次，或改為付款後再選日期";
+    if (!user) {
+      if (step !== "new") return "請先登入既有帳號，或以新帳號報名";
+      if (!name.trim()) return "請填寫姓名";
+      if (!EMAIL_RE.test(email.trim())) return "請填寫有效 Email";
+      if (password.length < 6) return "密碼至少 6 個字元";
+    }
+    if (!country) return "請選擇手機國碼";
+    if (!/^[0-9 \-]{6,15}$/.test(localPhone.trim())) return "請填寫有效手機號碼";
+    if (!gw) return "請選擇付款方式";
+    if (gw.min && expected < gw.min) return `${gw.label}最低金額為 ${twd(gw.min)}，請選擇其他付款方式`;
+    if (!agreed) return "請閱讀並同意購課合約";
+    return null;
+  }
+
+  async function pay(e: React.FormEvent) {
+    e.preventDefault(); if (busy) return; setError(""); setRequote(null);
+    const v = validate(); if (v) { setError(v); return; }
+    setBusy(true);
+    const sentKey = key;
+    try {
+      const res = await fetch("/api/course-bundles/checkout", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: [{ planCode: pkg!.planCode, cohortId: chosen ? chosen.id : undefined }],
+          gateway: gw!.gateway, installment: gw!.installment, paymentMethod: gw!.paymentMethod,
+          name: user ? user.name : name.trim(), email: user ? user.email : email.trim(),
+          password: user ? undefined : password, phone, contractVersion: CONTRACT_VERSION,
+          referralCode: localStorage.getItem("referral_code") || undefined, source: "staff_package_checkout",
+        }),
+      });
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(data.message || "建立付款失敗，未完成任何扣款");
+      if (keyRef.current !== sentKey) throw new Error("結帳內容已變更，請重新確認後付款");
+      if (!Number.isSafeInteger(data.amountTwd) || data.amountTwd <= 0) throw new Error("伺服器未提供有效應付金額，未前往付款");
+      const id = data.bundleId ?? data.registrationId;
+      if (id != null && data.statusToken) { try { sessionStorage.setItem(`bundle-status:${id}`, data.statusToken); } catch { /* token also in session */ } }
+      const p: CohortPayment = { ...(data.checkout?.type ? data.checkout : data), registrationId: undefined, statusToken: undefined };
+      if (data.amountTwd !== expected) { setRequote({ key: sentKey, amountTwd: data.amountTwd, pay: p }); setBusy(false); return; }
+      dispatchCohortPayment(p);
+    } catch (err) { setError(err instanceof Error ? err.message : "付款失敗"); setBusy(false); }
+  }
+
+  const field = "w-full rounded-xl border border-border bg-background px-4 py-3 text-base outline-none transition focus-visible:ring-2 focus-visible:ring-primary/50";
+  const card = "rounded-2xl border bg-[hsl(36_50%_99%)] p-5 md:p-6";
+
+  return <main className="min-h-[100dvh] bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
+    <RegisterHeader />
+    <p className="mx-auto max-w-6xl px-5 pt-6 text-lg font-bold text-primary" data-testid="text-staff-course">報名課程：AI 超級主理人｜打造你的第一支 AI 數位軍團</p>
+    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-10 lg:grid-cols-[1fr_400px]">
+      <section className="space-y-8" aria-labelledby="staff-h">
+        <h2 id="staff-h" className="sr-only">選擇方案</h2>
+        <div className="rounded-2xl border border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)] p-5 text-sm leading-relaxed">
+          <p className="font-bold">每個方案都包含</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-[hsl(240_10%_30%)]">
+            <li>AI 超級主理人線上課程權限（付款確認後開通，實際內容依課程上架進度）</li>
+            <li>一堂對應上課方式的課程梯次（實體或直播擇一）</li>
+            <li>可現在選日期，或付款後到學員後台再選，選日期不會再收費</li>
+          </ul>
+        </div>
+
+        <div>
+          <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-primary">01 上課方式</p>
+          {pkgErr ? <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-5"><p className="font-bold">{pkgErr}</p>
+            <button type="button" onClick={() => setPkgRev(v => v + 1)} className="mt-3 rounded-xl bg-[hsl(240_20%_12%)] px-4 py-2 text-sm font-bold text-[hsl(36_40%_96%)]" data-testid="button-retry-packages">重新載入</button></div>
+            : !pkgs ? <div className="grid gap-3 sm:grid-cols-2" role="status" aria-label="正在載入方案">{[0, 1].map(i => <div key={i} className="h-40 animate-pulse rounded-2xl bg-[hsl(240_20%_12%/0.06)]" />)}</div>
+            : !pkgs.length ? <div className="rounded-2xl border border-dashed border-[hsl(240_20%_12%/0.25)] p-8 text-center" data-testid="no-packages">
+              <p className="text-xl font-black">目前尚未開放報名</p><p className="mt-2 text-sm text-[hsl(240_10%_35%)]">方案價格公布後即可報名，可先參加免費說明會。</p>
+              <a href="/seminar" className="mt-4 inline-block rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground">免費說明會</a></div>
+            : <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="上課方式">
+              {(["physical", "live"] as const).map(m => {
+                const p = pkgs.find(x => x.deliveryMode === m);
+                const on = mode === m;
+                return <button key={m} type="button" role="radio" aria-checked={on} disabled={!p} onClick={() => pickMode(m)} data-testid={`button-package-${m}`}
+                  className={`${card} text-left transition disabled:cursor-not-allowed disabled:opacity-40 ${on ? "border-primary ring-2 ring-primary/30" : "border-[hsl(240_20%_12%/0.12)] hover:border-primary/50"}`}>
+                  <p className="text-xs text-[hsl(240_10%_40%)]">線上課程 + 一堂{MODE_LABEL[m]}</p>
+                  <p className="mt-1 text-2xl font-black">{MODE_LABEL[m]}方案</p>
+                  {p ? <>
+                    <p className="mt-3 text-xs text-[hsl(240_10%_40%)]">新學員 <b className={`text-base ${alumni ? "line-through opacity-60" : "text-[hsl(240_20%_12%)]"}`}>{twd(p.newStudentPriceTwd)}</b></p>
+                    <p className="text-sm font-bold text-primary">已購課學員 {twd(p.alumniPriceTwd)}{alumni ? "（適用）" : ""}</p>
+                  </> : <p className="mt-3 text-sm">尚未開放</p>}
+                </button>;
+              })}
+            </div>}
+          {!user && pkgs && pkgs.length > 0 && <p className="mt-2 text-xs text-[hsl(240_10%_35%)]">已持有 AI大學任一門課程的學員，登入後自動套用學員價。</p>}
+        </div>
+
+        {pkg && <div>
+          <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-primary">02 上課日期</p>
+          <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="選日期時機">
+            {([["now", "現在選日期", "從開放的" + MODE_LABEL[pkg.deliveryMode] + "梯次中選一場"], ["later", "付款後再選日期", "先取得線上課程權限，之後到學員後台免費選日期"]] as const).map(([t, title, sub]) =>
+              <button key={t} type="button" role="radio" aria-checked={timing === t} data-testid={`button-timing-${t}`} onClick={() => { setTiming(t); setError(""); if (t === "later") cohorts.setSelectedId(""); }}
+                className={`rounded-2xl border p-4 text-left transition ${timing === t ? "border-primary bg-primary/5" : "border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]"}`}>
+                <p className="font-bold">{title}</p><p className="mt-1 text-xs text-[hsl(240_10%_35%)]">{sub}</p></button>)}
+          </div>
+          {timing === "now" && <div className="mt-4">
+            {cohorts.loading ? <div className="h-24 animate-pulse rounded-2xl bg-[hsl(240_20%_12%/0.06)]" role="status" aria-label="載入梯次" />
+              : cohorts.error ? <p role="alert" className="text-sm">{cohorts.error} <button type="button" className="underline" onClick={cohorts.retry}>重試</button></p>
+              : !matching.length ? <div className="rounded-2xl border border-dashed border-[hsl(240_20%_12%/0.25)] p-6 text-center text-sm" data-testid="no-matching-cohorts">
+                目前沒有開放的{MODE_LABEL[pkg.deliveryMode]}梯次。可改選「付款後再選日期」，新梯次公布後到學員後台免費選。
+                <button type="button" onClick={() => setTiming("later")} className="mt-3 block w-full font-bold text-primary underline">改為付款後再選日期</button></div>
+              : <ul className="space-y-3">{matching.map(c => {
+                const ok = isBookable(c); const on = cohorts.selectedId === String(c.id);
+                return <li key={c.id}><button type="button" disabled={!ok} aria-pressed={on} onClick={() => { cohorts.setSelectedId(String(c.id)); setError(""); }} data-testid={`button-cohort-${c.id}`}
+                  className={`w-full rounded-2xl border p-4 text-left transition disabled:opacity-45 ${on ? "border-primary ring-2 ring-primary/30 bg-[hsl(36_50%_99%)]" : "border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]"}`}>
+                  <span className="flex justify-between gap-3"><b>{c.name}</b><span className="font-mono text-xs">{ok ? `剩 ${c.remainingSeats} 位` : c.remainingSeats <= 0 ? "已額滿" : "已截止"}</span></span>
+                  <span className="block text-sm text-[hsl(240_10%_35%)]">{c.deliveryMode === "live" ? "平台：" : "地點："}{c.location}</span>
+                  {c.sessions.map((s, i) => <span key={i} className="block text-xs">{full(s.startsAt)} 起</span>)}
+                  <span className="block text-xs text-primary">已含於方案，不另收費</span>
+                </button></li>;
+              })}</ul>}
+          </div>}
+        </div>}
+      </section>
+
+      <aside aria-labelledby="pay-h" className="lg:sticky lg:top-6 lg:self-start">
+        <div className="rounded-3xl border border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)] p-5 shadow-[0_20px_50px_-30px_hsl(258_60%_30%/0.45)] md:p-6">
+          <h2 id="pay-h" className="text-xl font-black">訂單</h2>
+          {error && <p role="alert" className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive" data-testid="text-error">{error}</p>}
+          {!pkg ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">請先選擇實體課或直播課方案。</p>
+            : <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="staff-summary">
+              <p className="font-bold">{pkg.title || `AI 超級主理人・${MODE_LABEL[pkg.deliveryMode]}方案`}</p>
+              <p className="mt-1 text-sm opacity-80">線上課程權限 + 一堂{MODE_LABEL[pkg.deliveryMode]}</p>
+              <p className="mt-1 text-sm opacity-80">{timing === "later" ? "日期：付款後於學員後台選擇（不另收費）" : chosen ? `日期：${chosen.name}` : "日期：尚未選擇"}</p>
+              <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3">
+                <span className="text-sm">{alumni ? "學員價" : "新學員價"}</span>
+                <span className="text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</span>
+              </div>
+            </div>}
+
+          <div className="mt-6">
+            {checking ? <p role="status" className="text-sm">確認登入狀態…</p> : user ? <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
+              <span>已登入：<b>{user.name}</b><span className="block text-xs text-muted-foreground">{user.email}</span></span>
+              <button type="button" onClick={logout} className="shrink-0 underline" data-testid="button-switch-account">切換帳號</button>
+            </div> : step === "email" ? <div className="space-y-3">
+              <label className="block text-sm font-bold" htmlFor="sp-email">Email</label>
+              <input id="sp-email" className={field} type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} data-testid="input-email" />
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => { if (!EMAIL_RE.test(email.trim())) return setError("請填寫有效 Email"); setError(""); setStep("login"); }} className="rounded-xl border-2 border-[hsl(240_20%_12%)] px-3 py-3 text-sm font-bold" data-testid="button-have-account">我已有帳號</button>
+                <button type="button" onClick={() => { if (!EMAIL_RE.test(email.trim())) return setError("請填寫有效 Email"); setError(""); setStep("new"); }} className="rounded-xl bg-[hsl(240_20%_12%)] px-3 py-3 text-sm font-bold text-[hsl(36_40%_96%)]" data-testid="button-new-account">第一次報名</button>
+              </div>
+            </div> : step === "login" ? <form onSubmit={login} className="space-y-3">
+              <p className="text-sm">以 <b>{email}</b> 登入</p>
+              <label className="block text-sm font-bold" htmlFor="sp-pw">密碼</label>
+              <input id="sp-pw" className={field} type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} data-testid="input-login-password" />
+              <button disabled={busy} className="w-full rounded-xl bg-primary py-3 font-bold text-primary-foreground disabled:opacity-50" data-testid="button-login">{busy ? "登入中…" : "登入"}</button>
+              <button type="button" onClick={() => { setStep("email"); setPassword(""); }} className="text-sm underline">更換 Email</button>
+            </form> : null}
+          </div>
+
+          {(user || step === "new") && <form onSubmit={pay} className="mt-5 space-y-4" noValidate>
+            {!user && <fieldset className="space-y-3">
+              <legend className="mb-1 text-sm font-bold">建立帳號（{email}）<button type="button" onClick={() => setStep("email")} className="ml-2 font-normal underline">更換</button></legend>
+              <label className="block text-sm" htmlFor="sp-name">姓名</label>
+              <input id="sp-name" className={field} autoComplete="name" value={name} onChange={e => setName(e.target.value)} data-testid="input-name" />
+              <label className="block text-sm" htmlFor="sp-newpw">設定密碼（至少 6 字元）</label>
+              <input id="sp-newpw" className={field} type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} data-testid="input-new-password" />
+              <p className="text-xs text-muted-foreground">未登入報名一律以新學員價計算；已購課學員請改用「我已有帳號」登入。</p>
+            </fieldset>}
+            <fieldset>
+              <legend className="mb-1 text-sm font-bold">手機（須選國碼）</legend>
+              <div className="grid grid-cols-[minmax(0,9rem)_1fr] gap-2">
+                <select aria-label="國碼" className={field} value={country} onChange={e => setCountry(e.target.value)} data-testid="select-country">
+                  <option value="">選擇國碼</option>{COUNTRY_CODES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
+                </select>
+                <input aria-label="手機號碼" className={field} type="tel" inputMode="tel" autoComplete="tel-national" value={localPhone} onChange={e => setLocalPhone(e.target.value)} data-testid="input-phone" />
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="mb-2 text-sm font-bold">付款方式</legend>
+              <div className="space-y-2">{GATEWAYS.map(g => {
+                const disabled = !!g.min && !!pkg && expected < g.min;
+                return <label key={g.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm ${method === g.id ? "border-primary bg-primary/5" : "border-border"} ${disabled ? "cursor-not-allowed opacity-45" : ""}`}>
+                  <input type="radio" name="sp-gateway" disabled={disabled} checked={method === g.id} onChange={() => setMethod(g.id)} className="accent-[hsl(var(--primary))]" data-testid={`radio-gateway-${g.id}`} />
+                  <span className="flex-1"><b>{g.label}</b><span className="block text-xs text-muted-foreground">{g.note}</span></span>
+                </label>;
+              })}</div>
+            </fieldset>
+            <details className="rounded-xl border border-border p-3 text-sm"><summary className="cursor-pointer font-bold">購課合約（{CONTRACT_VERSION}）</summary><div className="mt-3 max-h-64 overflow-auto"><PurchaseAgreementContent /></div></details>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={agreed} onChange={e => setAgreed(e.target.checked)} data-testid="checkbox-agree" />我已閱讀並同意購課合約、<a href="/terms" className="underline">服務條款</a>與<a href="/privacy" className="underline">隱私政策</a></label>
+            {activeRequote && <div role="alert" className="space-y-3 rounded-xl border border-primary bg-primary/5 p-4 text-sm" data-testid="staff-requote">
+              <p>伺服器確認的應付金額為 <b>{twd(activeRequote.amountTwd)}</b>，與頁面顯示的 {twd(expected)} 不同。尚未付款。</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground" data-testid="button-confirm-requote" onClick={() => { const v = validate(); if (v) return setError(v); if (keyRef.current !== activeRequote.key) return setError("結帳內容已變更，請重新確認後付款"); dispatchCohortPayment(activeRequote.pay); }}>以 {twd(activeRequote.amountTwd)} 繼續付款</button>
+                <button type="button" className="rounded-lg border border-border px-4 py-2" onClick={() => { setRequote(null); setPkgRev(v => v + 1); }}>重新整理價格</button>
+              </div>
+            </div>}
+            <button disabled={busy || !pkg} className="w-full rounded-2xl bg-primary py-4 text-lg font-black text-primary-foreground transition hover:translate-y-[-1px] disabled:opacity-50" data-testid="button-pay">
+              {busy ? "建立付款中…" : pkg ? `前往付款 ${twd(expected)}` : "請先選擇方案"}
+            </button>
+            <p className="text-xs leading-relaxed text-muted-foreground">金額以伺服器確認為準，若與頁面不同會先請你確認。選擇「付款後再選日期」時，付款完成後到學員後台「我的報名梯次」選日期，不會再次收費。</p>
+          </form>}
+        </div>
+      </aside>
+    </div>
+  </main>;
+}
