@@ -194,7 +194,7 @@ async function openCheckout(browser, origin, captured, suffix = "", waitForPlans
    await page.goto(`${origin}/course/${captured.productSlug || "fixture-course"}/CHECKOUT${suffix}`, { waitUntil: "domcontentloaded" });
    if (waitForPlans) {
      await page.waitForSelector('[data-testid="course-plan-11"]');
-     await page.waitForSelector('select[aria-label="實體課梯次"]');
+     await page.waitForSelector('select[aria-label="上課梯次"]');
    }
   return page;
 }
@@ -265,14 +265,14 @@ try {
   assert.match(await summaryTotal(), /1,200/);
   await bundledPage.click('[data-testid="course-plan-12"]');
   assert.match(await summaryTotal(), /1,300/);
-  await bundledPage.select('select[aria-label="實體課梯次"]', "501");
+  await bundledPage.select('select[aria-label="上課梯次"]', "501");
    assert.match(await summaryTotal(), /11,300/);
   await bundledPage.click('[data-testid="course-plan-11"]');
    assert.match(await summaryTotal(), /11,200/);
-  await bundledPage.select('select[aria-label="實體課梯次"]', "");
+  await bundledPage.select('select[aria-label="上課梯次"]', "");
   assert.match(await summaryTotal(), /1,200/);
   await bundledPage.click('[data-testid="course-plan-12"]');
-  await bundledPage.select('select[aria-label="實體課梯次"]', "501");
+  await bundledPage.select('select[aria-label="上課梯次"]', "501");
   await completeRequiredForm(bundledPage);
   await bundledPage.waitForSelector('[data-testid="addon-service-81"]');
   await bundledPage.click('[data-testid="addon-service-81"]');
@@ -299,7 +299,7 @@ try {
     ["Pay4U 付款", "pay4u", undefined],
   ]) {
     const page = await openCheckout(browser, origin, captured);
-    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.select('select[aria-label="上課梯次"]', "501");
     await completeRequiredForm(page);
     await page.waitForSelector('[data-testid="addon-skip"]');
     await page.click('[data-testid="addon-skip"]');
@@ -342,7 +342,7 @@ try {
     await page.evaluate(() => document.querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
     await page.waitForFunction(() => document.body.textContent.includes("此方案含實體課，請先選擇開放報名的梯次，或改選純線上方案"));
     assert.equal(await page.$('[data-testid="addon-skip"]'), null);
-    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.select('select[aria-label="上課梯次"]', "501");
     const selectorText = await page.$eval('[data-testid="cohort-selector"]', el => el.textContent);
     assert.match(selectorText, /已含於方案/);
     assert.doesNotMatch(selectorText, /加購實體課|TWD 12,000/);
@@ -385,12 +385,12 @@ try {
   for (const [label] of gateways) {
     const fixture = { includedPlan: true, cohortFixture: true };
     const page = await openCheckout(browser, origin, fixture, "?plan=pro");
-    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.select('select[aria-label="上課梯次"]', "501");
     await completeRequiredForm(page);
     await page.waitForSelector('[data-testid="addon-skip"]');
     await page.click('[data-testid="addon-skip"]');
     await page.waitForSelector('[data-testid="plain-stripe-pay"]');
-    await page.select('select[aria-label="實體課梯次"]', "");
+    await page.select('select[aria-label="上課梯次"]', "");
     await clickGateway(page, label);
     await page.waitForFunction(() => document.body.textContent.includes("此方案含實體課，請先選擇開放報名的梯次，或改選純線上方案"));
     assert.equal(fixture.cohort, undefined);
@@ -417,16 +417,16 @@ try {
 
   const switchingFixture = { includedPlan: true, cohortFixture: true };
   const switchingPage = await openCheckout(browser, origin, switchingFixture, "?plan=pro");
-  await switchingPage.select('select[aria-label="實體課梯次"]', "501");
+  await switchingPage.select('select[aria-label="上課梯次"]', "501");
   await switchingPage.click('[data-testid="course-plan-11"]');
-  await switchingPage.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]').value === "");
-  assert.equal(await switchingPage.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
+  await switchingPage.waitForFunction(() => document.querySelector('select[aria-label="上課梯次"]').value === "");
+  assert.equal(await switchingPage.$eval('select[aria-label="上課梯次"]', el => el.value), "");
   assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /1,200/);
-  await switchingPage.select('select[aria-label="實體課梯次"]', "501");
+  await switchingPage.select('select[aria-label="上課梯次"]', "501");
    assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /11,200/);
   await switchingPage.click('[data-testid="course-plan-12"]');
-  await switchingPage.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]').value === "");
-  assert.equal(await switchingPage.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
+  await switchingPage.waitForFunction(() => document.querySelector('select[aria-label="上課梯次"]').value === "");
+  assert.equal(await switchingPage.$eval('select[aria-label="上課梯次"]', el => el.value), "");
   assert.equal(await switchingPage.$eval('button[type="submit"]', el => el.disabled), true);
   assert.match(await switchingPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /6,000/);
   await switchingPage.close();
@@ -437,17 +437,17 @@ try {
     const fixture = { cohortFixture: true, plans: [{ ...plans[0], allowPhysicalAddon: false }, plans[1]] };
     const page = await openCheckout(browser, origin, fixture, "", false);
     await page.waitForSelector('[data-testid="physical-addon-disabled"]');
-    assert.equal(await page.$('select[aria-label="實體課梯次"]'), null);
+    assert.equal(await page.$('select[aria-label="上課梯次"]'), null);
     await page.click('[data-testid="course-plan-12"]');
-    await page.waitForSelector('select[aria-label="實體課梯次"]');
-    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.waitForSelector('select[aria-label="上課梯次"]');
+    await page.select('select[aria-label="上課梯次"]', "501");
     assert.match(await page.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /11,300/);
     await page.click('[data-testid="course-plan-11"]');
     await page.waitForSelector('[data-testid="physical-addon-disabled"]');
     assert.match(await page.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /1,200/);
     await page.click('[data-testid="course-plan-12"]');
-    await page.waitForSelector('select[aria-label="實體課梯次"]');
-    assert.equal(await page.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
+    await page.waitForSelector('select[aria-label="上課梯次"]');
+    assert.equal(await page.$eval('select[aria-label="上課梯次"]', el => el.value), "");
     await page.click('[data-testid="course-plan-11"]');
     await completeRequiredForm(page);
     await page.waitForSelector('[data-testid="addon-skip"]');
@@ -465,7 +465,7 @@ try {
   for (const [label, gateway] of gateways.filter(([, gw, months]) => gw !== "ecpay" || months === 3)) {
     const fixture = { cohortFixture: true, newStudentPrice: 12000, alumniPrice: 9000, serverAmount: 10200 };
     const page = await openCheckout(browser, origin, fixture);
-    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.select('select[aria-label="上課梯次"]', "501");
     assert.match(await page.$eval('[data-testid="cohort-selector"]', el => el.textContent), /新學員 TWD 12,000／已購課學員 TWD 9,000/);
     assert.match(await page.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /13,200/);
     await completeRequiredForm(page);
@@ -490,7 +490,7 @@ try {
   for (const omitAmount of [false, true]) {
     const fixture = { cohortFixture: true, serverAmount: 9200, omitAmount };
     const page = await openCheckout(browser, origin, fixture);
-    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.select('select[aria-label="上課梯次"]', "501");
     await completeRequiredForm(page);
     await page.waitForSelector('[data-testid="addon-skip"]');
     await page.click('[data-testid="addon-skip"]');
@@ -510,10 +510,10 @@ try {
   // Revalidate again between service selection and payment selection.
   const modalFixture = { includedPlan: true, cohortFixture: true };
   const modalPage = await openCheckout(browser, origin, modalFixture, "?plan=pro");
-  await modalPage.select('select[aria-label="實體課梯次"]', "501");
+  await modalPage.select('select[aria-label="上課梯次"]', "501");
   await completeRequiredForm(modalPage);
   await modalPage.waitForSelector('[data-testid="addon-service-81"]');
-  await modalPage.select('select[aria-label="實體課梯次"]', "");
+  await modalPage.select('select[aria-label="上課梯次"]', "");
   await modalPage.click('[data-testid="addon-continue"]');
   await modalPage.waitForFunction(() => document.body.textContent.includes("此方案含實體課，請先選擇開放報名的梯次，或改選純線上方案"));
   assert.equal(await modalPage.$('[data-testid="plain-stripe-pay"]'), null);
@@ -524,7 +524,7 @@ try {
   for (const planPrice of [3899, 3900]) {
     const fixture = { includedPlan: true, cohortFixture: true, planPrice };
     const page = await openCheckout(browser, origin, fixture, "?plan=pro");
-    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.select('select[aria-label="上課梯次"]', "501");
     await page.click('[data-testid="partner-code-toggle"]');
     await page.type('[data-testid="partner-code-input"]', "fixture");
     await page.click('[data-testid="partner-code-apply"]');
@@ -566,10 +566,10 @@ try {
   for (const [plan, cohortId] of [["starter", "601"], ["pro", "602"]]) {
     const fixture = { plans: grantPlans, cohortsBySlug };
     const page = await openCheckout(browser, origin, fixture, `?plan=${plan}`);
-    const options = await page.$$eval('select[aria-label="實體課梯次"] option', rows => rows.map(row => row.value));
+    const options = await page.$$eval('select[aria-label="上課梯次"] option', rows => rows.map(row => row.value));
     assert.deepEqual(options, plan === "starter" ? ["", "601"] : ["", "601", "602"]);
     assert.equal(fixture.cohortRequests.includes("fixture-course"), false);
-    await page.select('select[aria-label="實體課梯次"]', cohortId);
+    await page.select('select[aria-label="上課梯次"]', cohortId);
     await completeRequiredForm(page);
     await page.waitForSelector('[data-testid="addon-skip"]');
     await page.click('[data-testid="addon-skip"]');
@@ -584,23 +584,23 @@ try {
 
   const grantSwitchFixture = { plans: grantPlans, cohortsBySlug };
   const grantSwitchPage = await openCheckout(browser, origin, grantSwitchFixture, "?plan=pro");
-  await grantSwitchPage.select('select[aria-label="實體課梯次"]', "602");
+  await grantSwitchPage.select('select[aria-label="上課梯次"]', "602");
   await grantSwitchPage.click('[data-testid="course-plan-11"]');
   await grantSwitchPage.waitForFunction(() => {
-    const select = document.querySelector('select[aria-label="實體課梯次"]');
+    const select = document.querySelector('select[aria-label="上課梯次"]');
     return select?.value === "" && select.options.length === 2;
   });
   assert.equal(await grantSwitchPage.$eval('button[type="submit"]', el => el.disabled), true);
-  await grantSwitchPage.select('select[aria-label="實體課梯次"]', "601");
+  await grantSwitchPage.select('select[aria-label="上課梯次"]', "601");
   await grantSwitchPage.click('[data-testid="course-plan-13"]');
   await grantSwitchPage.waitForFunction(() => document.body.textContent.includes("此方案暫時無法購買"));
   assert.equal(await grantSwitchPage.$eval('button[type="submit"]', el => el.disabled), true);
-  assert.deepEqual(await grantSwitchPage.$$eval('select[aria-label="實體課梯次"] option', rows => rows.map(row => row.value)), [""]);
+  assert.deepEqual(await grantSwitchPage.$$eval('select[aria-label="上課梯次"] option', rows => rows.map(row => row.value)), [""]);
   assert.equal(grantSwitchFixture.cohortRequests.includes("fixture-course"), false);
   assert.equal(grantSwitchFixture.cohortRequests.includes(null), false);
   await grantSwitchPage.click('[data-testid="course-plan-12"]');
-  await grantSwitchPage.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]')?.options.length === 3);
-  assert.equal(await grantSwitchPage.$eval('select[aria-label="實體課梯次"]', el => el.value), "");
+  await grantSwitchPage.waitForFunction(() => document.querySelector('select[aria-label="上課梯次"]')?.options.length === 3);
+  assert.equal(await grantSwitchPage.$eval('select[aria-label="上課梯次"]', el => el.value), "");
   // Unrelated form updates don't refetch freshly-allocated grant arrays.
   const requestCount = grantSwitchFixture.cohortRequests.length;
   await grantSwitchPage.type('input[placeholder="例：王小明"]', "No refetch loop");
@@ -611,7 +611,7 @@ try {
   const legacyFixture = { cohortFixture: true, legacyGrants: true };
   const legacyPage = await openCheckout(browser, origin, legacyFixture);
   assert.deepEqual(legacyFixture.cohortRequests, ["fixture-course"]);
-  await legacyPage.select('select[aria-label="實體課梯次"]', "501");
+  await legacyPage.select('select[aria-label="上課梯次"]', "501");
    assert.match(await legacyPage.$eval('[data-testid="checkout-payable-total"]', el => el.textContent), /11,200/);
   await legacyPage.close();
 
@@ -624,8 +624,8 @@ try {
     const page = await browser.newPage();
     await attachFixtures(page, fixture);
     await page.goto(`${origin}/checkout`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector('select[aria-label="實體課梯次"]');
-    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.waitForSelector('select[aria-label="上課梯次"]');
+    await page.select('select[aria-label="上課梯次"]', "501");
     const selector = await page.$eval('[data-testid="cohort-selector"]', el => el.textContent);
     if (inclusive) {
       assert.match(selector, /已含於方案/);
@@ -662,7 +662,7 @@ try {
     const page = await browser.newPage(); await attachFixtures(page, fixture);
     await page.goto(`${origin}/checkout`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('[data-testid="physical-addon-disabled"]');
-    assert.equal(await page.$('select[aria-label="實體課梯次"]'), null);
+    assert.equal(await page.$('select[aria-label="上課梯次"]'), null);
     assert.equal(fixture.cohort, undefined); await page.close();
   }
   {
@@ -671,8 +671,8 @@ try {
     const fixture = { cohortFixture: true, productSlug: "vibecoding" };
     const page = await browser.newPage(); await attachFixtures(page, fixture);
     await page.goto(`${origin}/checkout`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector('select[aria-label="實體課梯次"]');
-    await page.select('select[aria-label="實體課梯次"]', "501");
+    await page.waitForSelector('select[aria-label="上課梯次"]');
+    await page.select('select[aria-label="上課梯次"]', "501");
     assert.match(await page.$eval('[data-testid="cohort-selector"]', el => el.textContent), /新學員 TWD 10,000／已購課學員 TWD 8,000/);
     assert.equal(await page.$('[data-testid="physical-addon-disabled"]'), null);
     await page.close();
@@ -685,7 +685,7 @@ try {
     await attachFixtures(page, captured);
     await page.goto(`${origin}/physical-class?courseSlug=fixture-course&cohortId=501`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('input[type="tel"]');
-    await page.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]')?.value === "501");
+    await page.waitForFunction(() => document.querySelector('select[aria-label="上課梯次"]')?.value === "501");
     await page.type('input[type="tel"]', "+886912345678");
     await page.select('select:not([aria-label])', method);
     await page.click('input[type="checkbox"]');
@@ -711,7 +711,7 @@ try {
   await attachFixtures(belowMinimumPage, captured);
   await belowMinimumPage.goto(`${origin}/physical-class?courseSlug=fixture-course&cohortId=501`, { waitUntil: "domcontentloaded" });
   await belowMinimumPage.waitForSelector('input[type="tel"]');
-  await belowMinimumPage.waitForFunction(() => document.querySelector('select[aria-label="實體課梯次"]')?.value === "501");
+  await belowMinimumPage.waitForFunction(() => document.querySelector('select[aria-label="上課梯次"]')?.value === "501");
   await belowMinimumPage.type('input[type="tel"]', "+886912345678");
   await belowMinimumPage.select('select:not([aria-label])', "ecpay:3");
   await belowMinimumPage.click('input[type="checkbox"]');

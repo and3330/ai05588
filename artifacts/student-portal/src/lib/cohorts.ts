@@ -9,6 +9,7 @@ export interface CohortSession {
 }
 
 export interface Cohort {
+  deliveryMode?: "physical" | "live";
   id: number;
   courseId: number;
   courseSlug: string;
@@ -29,6 +30,7 @@ export interface Cohort {
 }
 
 export interface CohortInput {
+  deliveryMode?: "physical" | "live";
   courseId: number;
   name: string;
   location: string;
@@ -60,6 +62,7 @@ export interface AdminRegistration {
 }
 
 export interface MyRegistration {
+  deliveryMode?: "physical" | "live";
   id: string;
   bundleId?: string | null;
   cohortId: number;
@@ -157,6 +160,7 @@ export function formatTwd(n: number): string {
 export interface DraftSession { startsAt: string; endsAt: string } // Taipei local strings
 
 export interface CohortFormValues {
+  deliveryMode?: "physical" | "live";
   courseId: string;
   name: string;
   location: string;
@@ -178,7 +182,7 @@ export function validateCohortForm(v: CohortFormValues, now = Date.now()): strin
   const errors: string[] = [];
   if (!v.courseId) errors.push("請選擇課程");
   if (!v.name.trim()) errors.push("請輸入梯次名稱");
-  if (!v.location.trim()) errors.push("請填寫上課地點（可先填暫定地點）");
+  if (!v.location.trim()) errors.push(v.deliveryMode === "live" ? "請填寫直播平台" : "請填寫上課地點（可先填暫定地點）");
   for (const [label, value] of [["新生", v.newStudentPriceTwd], ["舊生", v.alumniPriceTwd]]) {
     const price = Number(value);
     if (!/^\d+$/.test(value) || !Number.isSafeInteger(price) || price <= 0) errors.push(`${label}費用需為大於 0 的 TWD 整數`);
@@ -212,6 +216,7 @@ export function formToInput(v: CohortFormValues, version?: number): CohortInput 
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   return {
     courseId: Number(v.courseId),
+    deliveryMode: v.deliveryMode ?? "physical",
     name: v.name.trim(),
     location: v.location.trim(),
     newStudentPriceTwd: Number(v.newStudentPriceTwd),
@@ -228,6 +233,7 @@ export function formToInput(v: CohortFormValues, version?: number): CohortInput 
 export function cohortToForm(c: Cohort): CohortFormValues {
   return {
     courseId: String(c.courseId),
+    deliveryMode: c.deliveryMode ?? "physical",
     name: c.name,
     location: c.location || "",
     newStudentPriceTwd: String(c.newStudentPriceTwd ?? ""),

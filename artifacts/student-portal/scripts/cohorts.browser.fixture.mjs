@@ -8,7 +8,7 @@ import puppeteer from "puppeteer";
 
 const baseUrl = (process.env.STUDENT_PORTAL_E2E_URL || "http://127.0.0.1:80/student-portal").replace(/\/+$/, "");
 const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH || "/repl/tools/bin/chromium";
-const shotDir = fileURLToPath(new URL("../../../screenshots/cohorts/", import.meta.url));
+const shotDir = process.env.COHORT_SCREENSHOT_DIR || "/tmp/cohort-browser-screenshots";
 mkdirSync(shotDir, { recursive: true });
 
 const calls = [];
@@ -180,6 +180,9 @@ try {
   await setField(a, `${dlg} select`, "11");
   await setField(a, `${dlg} input[placeholder^="例"]`, "台北 9 月兩日班");
   await setField(a, `${dlg} input[placeholder^="台北市"]`, "台北市大安區復興南路 1 號");
+  assert.equal(await a.$eval("#cohort-delivery", el => el.value), "physical");
+  await a.select("#cohort-delivery", "live");
+  await setField(a, "#cohort-location", "Zoom");
   await setField(a, '[data-testid="input-cohort-new-student-price"]', "12345");
   await setField(a, '[data-testid="input-cohort-alumni-price"]', "6789");
   await setField(a, '[data-testid="input-cohort-capacity"]', "18");
@@ -201,6 +204,8 @@ try {
   assert.equal(post.body.alumniPriceTwd, 6789);
   assert.equal("priceTwd" in post.body, false, "both prices use explicit API fields, not the alias");
   assert.equal(post.body.signupDeadline, "2099-09-01T15:59:00.000Z");
+  assert.equal(post.body.deliveryMode, "live");
+  assert.equal(post.body.location, "Zoom");
   assert.deepEqual(post.body.sessions, [
     { startsAt: "2099-09-05T01:00:00.000Z", endsAt: "2099-09-05T09:00:00.000Z" },
     { startsAt: "2099-09-06T01:00:00.000Z", endsAt: "2099-09-06T09:00:00.000Z" },
@@ -210,6 +215,8 @@ try {
   await clickInCard(a, "台北 9 月兩日班", "編輯");
   await a.waitForSelector(dlg);
   assert.equal(await a.$eval('[data-testid="input-cohort-new-student-price"]', (el) => el.value), "12345");
+  assert.equal(await a.$eval("#cohort-delivery", el => el.value), "live");
+  assert.equal(await a.$eval("#cohort-location", el => el.value), "Zoom");
   assert.equal(await a.$eval('[data-testid="input-cohort-alumni-price"]', (el) => el.value), "6789");
   await setField(a, '[data-testid="input-cohort-new-student-price"]', "15000");
   await clickText(a, "儲存", dlg);
@@ -351,7 +358,7 @@ try {
       assert.ok(!hrefs.some((href) => href.includes(`registrationId=${registration.id}`)), "children never receive independent payment links");
     }
     const legacyBookingText = await s.$eval('[data-testid="registration-a1-uuid-pending"]', (element) => element.textContent);
-    assert.match(legacyBookingText, /實體課費用.*4,800/);
+    assert.match(legacyBookingText, /梯次費用.*4,800/);
     assert.ok(!legacyBookingText.includes("合購訂單總額"));
     for (const id of ["a2-uuid-confirmed", "a3-uuid-review", "a4-uuid-cancelled", "a5-uuid-expired"]) {
       assert.equal(await s.$(`[data-testid="registration-${id}"] a`), null, "nonpending rows cannot initiate payment");

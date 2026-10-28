@@ -5,6 +5,16 @@ import {
   taipeiLocalToIso, isoToTaipeiLocal, physicalClassStatusHref, validateCohortForm, formToInput, cohortToForm, emptyCohortForm, classifyBooking,
 } from "../src/lib/cohorts.ts";
 
+test("delivery survives admin form serialization and reopening; legacy remains physical", () => {
+  const form = { ...emptyCohortForm(), courseId: "1", deliveryMode: "live" as const, location: "Zoom" };
+  const input = formToInput(form);
+  assert.equal(input.deliveryMode, "live");
+  assert.equal(input.location, "Zoom");
+  assert.equal(cohortToForm(input as any).deliveryMode, "live");
+  assert.equal(cohortToForm({ ...input, deliveryMode: undefined } as any).deliveryMode, "physical");
+  assert.ok(validateCohortForm({ ...form, location: "" }).includes("請填寫直播平台"));
+});
+
 test("Taipei local -> ISO independent of TZ", () => {
   assert.equal(taipeiLocalToIso("2025-03-01T19:00"), "2025-03-01T11:00:00.000Z");
   assert.equal(taipeiLocalToIso("2025-03-01T03:00"), "2025-02-28T19:00:00.000Z");

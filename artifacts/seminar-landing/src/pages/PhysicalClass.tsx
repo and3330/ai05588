@@ -23,7 +23,7 @@ function PhysicalClassBooking() {
   const [error, setError] = useState("");
   const payment = useCohortPaymentConfirmation(JSON.stringify([courseSlug, state.selectedId, state.selected, user, phone, agreed, method]));
   useEffect(() => {
-    document.title = "實體課報名｜既有學員";
+    document.title = "梯次報名｜既有學員";
     fetch("/api/auth/me", { credentials: "include" }).then(async r => {
       if (r.ok) setUser(await r.json());
       else if (r.status !== 401) throw new Error("無法確認登入狀態，請重新整理");
@@ -54,9 +54,9 @@ function PhysicalClassBooking() {
   }
   const inputStyle = "w-full rounded-lg border border-border bg-background p-3";
   return <main className="min-h-screen bg-background text-foreground px-4 py-12"><div className="max-w-2xl mx-auto space-y-5">
-    <a className="text-primary underline" href="/student-portal/my-cohorts">← 我的實體課</a>
-    <h1 className="text-3xl font-black">實體課報名</h1>
-    <p>已購課學員專用：只收取實體課費用，不會再次購買線上課程。系統會確認你的課程資格。</p>
+    <a className="text-primary underline" href="/student-portal/my-cohorts">← 我的報名梯次</a>
+    <h1 className="text-3xl font-black">梯次報名（直播／實體）</h1>
+    <p>已購課學員專用：只收取所選梯次費用，不會再次購買線上課程。請確認授課方式；系統會確認你的課程資格。</p>
     {error && <p role="alert" className="rounded-lg bg-red-500/10 p-4 text-red-600">{error}</p>}
     {checking ? <p role="status">確認登入狀態…</p> : !user ? <form onSubmit={login} className="space-y-3">
       <h2 className="font-bold">登入既有學員帳號</h2>
@@ -78,8 +78,8 @@ function PhysicalClassBooking() {
       </select></label>
       <details className="rounded-lg border p-4"><summary>購課合約（{CONTRACT_VERSION}）</summary><PurchaseAgreementContent /></details>
       <label className="flex gap-2"><input type="checkbox" required checked={agreed} onChange={e => setAgreed(e.target.checked)} />我已閱讀並同意購課合約、服務條款與隱私政策</label>
-      <button disabled={busy || state.loading || !state.selected || !isBookable(state.selected)} className="w-full rounded-xl bg-primary text-white p-4 font-bold disabled:opacity-50">{busy ? "處理中…" : "前往付款（僅實體課費用）"}</button>
-      <p className="text-sm text-muted-foreground">付款結果與報名狀態請至「我的實體課」確認；只有金流確認後才算付款完成。</p>
+      <button disabled={busy || state.loading || !state.selected || !isBookable(state.selected)} className="w-full rounded-xl bg-primary text-white p-4 font-bold disabled:opacity-50">{busy ? "處理中…" : "前往付款（僅梯次費用）"}</button>
+      <p className="text-sm text-muted-foreground">付款結果與報名狀態請至「我的報名梯次」確認；只有金流確認後才算付款完成。</p>
     </form>}
   </div></main>;
 }

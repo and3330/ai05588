@@ -1257,7 +1257,7 @@ export default function CourseCheckout() {
 
             {cohortState.selected && (
               <div className="border-t border-border mt-4 pt-4 flex justify-between gap-3 text-sm">
-                <span>實體課：{cohortState.selected.name}</span>
+                <span>{cohortState.selected.deliveryMode === "live" ? "直播課" : "實體課"}：{cohortState.selected.name}</span>
                 <span className="shrink-0">{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span>
               </div>
             )}
@@ -1363,7 +1363,7 @@ export default function CourseCheckout() {
                   <span className="text-sm font-bold">目前總額</span>
                   <span className="text-xl font-black" data-testid="addon-payable-total">{formattedPayableTotal}</span>
                 </div>
-                {cohortState.selected && <p className="text-sm">實體課：{cohortState.selected.name} · {includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</p>}
+                {cohortState.selected && <p className="text-sm">{cohortState.selected.deliveryMode === "live" ? "直播課" : "實體課"}：{cohortState.selected.name} · {includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</p>}
                 <p className="text-xs text-muted-foreground">最終金額、幣別與服務資格由伺服器於建立付款時確認。</p>
               </div>
 
@@ -1450,7 +1450,7 @@ export default function CourseCheckout() {
                       ))}
                       {cohortState.selected && (
                         <div className="flex justify-between gap-3">
-                          <span>實體課：{cohortState.selected.name}</span>
+                          <span>{cohortState.selected.deliveryMode === "live" ? "直播課" : "實體課"}：{cohortState.selected.name}</span>
                           <span>{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span>
                         </div>
                       )}
@@ -1489,7 +1489,7 @@ export default function CourseCheckout() {
                   <>
                 <div className="rounded-xl border border-border p-4 space-y-2 text-sm">
                   <div className="flex justify-between gap-3"><span>{selectedPlan?.title}</span><span>{formatPlanMoney(finalPrice)}</span></div>
-                  {cohortState.selected && <div className="flex justify-between gap-3"><span>實體課：{cohortState.selected.name}</span><span>{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span></div>}
+                  {cohortState.selected && <div className="flex justify-between gap-3"><span>{cohortState.selected.deliveryMode === "live" ? "直播課" : "實體課"}：{cohortState.selected.name}</span><span>{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span></div>}
                   {selectedAddons.map(service => <div key={service.id} className="flex justify-between gap-3"><span>{service.name}</span><span>{formatServiceMoney(service.price)}</span></div>)}
                   <div className="border-t border-border pt-2 flex justify-between gap-3 font-black" data-testid="payment-payable-total"><span>應付總額</span><span>{formattedPayableTotal}</span></div>
                 </div>

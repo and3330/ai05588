@@ -2,6 +2,7 @@ export type CohortInput = {
   courseId: number;
   name: string;
   location: string;
+  deliveryMode: "physical" | "live";
   priceTwd: number;
   newStudentPriceTwd: number;
   alumniPriceTwd: number;
@@ -45,6 +46,8 @@ export function parseCohortInput(raw: unknown, now = new Date()): CohortInput {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new CohortInputError("資料格式錯誤");
   const data = raw as Record<string, unknown>;
   const status = data.status;
+  const deliveryMode = data.deliveryMode === undefined ? "physical" : data.deliveryMode;
+  if (deliveryMode !== "physical" && deliveryMode !== "live") throw new CohortInputError("授課方式無效");
   if (status !== "draft" && status !== "open" && status !== "closed" && status !== "cancelled") throw new CohortInputError("班次狀態無效");
   if (!Array.isArray(data.sessions) || data.sessions.length > 100) throw new CohortInputError("課程日期格式無效（最多 100 堂）");
   const sessions = data.sessions.map((item, index) => {
@@ -69,7 +72,7 @@ export function parseCohortInput(raw: unknown, now = new Date()): CohortInput {
   const alumniPriceTwd = positiveInteger(data.alumniPriceTwd === undefined ? 8000 : data.alumniPriceTwd, "舊生費用");
   return {
     courseId: positiveInteger(data.courseId, "課程 ID"), name: text(data.name, "班次名稱", 200),
-    location: text(data.location, "上課地點", 1000), priceTwd: newStudentPriceTwd, newStudentPriceTwd, alumniPriceTwd,
+    deliveryMode, location: text(data.location, deliveryMode === "live" ? "直播平台" : "上課地點", 1000), priceTwd: newStudentPriceTwd, newStudentPriceTwd, alumniPriceTwd,
     capacity: positiveInteger(data.capacity, "名額"), signupDeadline, status, sessions, notes,
   };
 }
@@ -83,11 +86,12 @@ export function assertSafeCohortEdit(
   if (current.status === "cancelled" && next.status !== "cancelled") throw new CohortInputError("已取消班次不可重新開放", 409);
   if (next.capacity < occupiedSeats) throw new CohortInputError("名額不可少於已確認與保留名額", 409);
   if (hasBookings && (
+    (current.deliveryMode ?? "physical") !== next.deliveryMode ||
     current.courseId !== next.courseId || current.name !== next.name || current.location !== next.location ||
     current.priceTwd !== next.priceTwd || current.newStudentPriceTwd !== next.newStudentPriceTwd ||
     current.alumniPriceTwd !== next.alumniPriceTwd || current.signupDeadline.getTime() !== next.signupDeadline.getTime() ||
     JSON.stringify(current.sessions) !== JSON.stringify(next.sessions) || next.status === "draft"
-  )) throw new CohortInputError("已有報名紀錄，不可變更課程、日期、地點或價格；請建立新班次", 409);
+  )) throw new CohortInputError("已有報名紀錄，不可變更授課方式、課程、日期、地點或價格；請建立新班次", 409);
 }
 
 export function csvCell(value: unknown): string {

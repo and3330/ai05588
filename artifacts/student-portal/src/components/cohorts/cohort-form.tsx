@@ -49,8 +49,17 @@ export function CohortForm({
           <input className={field} value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="例：台北 5 月週末班" />
         </div>
         <div>
-          <label className={label}>上課地點</label>
-          <input className={field} value={v.location} onChange={(e) => set("location", e.target.value)} placeholder="台北市中山區..." />
+          <label htmlFor="cohort-delivery" className={label}>授課方式</label>
+          <select id="cohort-delivery" className={field} value={v.deliveryMode ?? "physical"} disabled={hasBookings} onChange={(e) => set("deliveryMode", e.target.value as "physical" | "live")}>
+            <option value="physical">實體課</option>
+            <option value="live">直播課</option>
+          </select>
+          <p className="mt-1 text-xs text-muted-foreground">已有報名紀錄的梯次不可變更授課方式，請新增梯次。</p>
+        </div>
+        <div>
+          <label htmlFor="cohort-location" className={label}>{v.deliveryMode === "live" ? "直播平台（公開顯示）" : "上課地點"}</label>
+          <input id="cohort-location" className={field} value={v.location} onChange={(e) => set("location", e.target.value)} placeholder={v.deliveryMode === "live" ? "例如：Zoom" : "台北市中山區..."} />
+          {v.deliveryMode === "live" && <p className="mt-1 text-xs text-muted-foreground">請填平台名稱，勿填私人會議連結或密碼；切換授課方式後請確認此欄。</p>}
         </div>
         <div>
           <label htmlFor="cohort-new-student-price" className={label}>新生實體課費用（TWD）</label>

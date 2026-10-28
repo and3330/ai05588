@@ -233,7 +233,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const id = crypto.randomUUID();
   const reference = `COH${crypto.randomBytes(8).toString("hex")}`;
   const snapshot = { courseId: course.id, courseSlug: course.slug, courseTitle: course.title,
-    cohortName: cohort.name, location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei" as const,
+    cohortName: cohort.name, deliveryMode: cohort.deliveryMode, location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei" as const,
     priceTwd: cohort.newStudentPriceTwd, newStudentPriceTwd: cohort.newStudentPriceTwd, alumniPriceTwd: cohort.alumniPriceTwd,
     isAlumni, includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version };
   const checkoutData = { isAlumni, includesPhysicalClass, onlineAmountTwd, physicalAmountTwd, addonAmountTwd, addons, partner,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Cohort = {
+  deliveryMode?: "physical" | "live";
   id: number; courseSlug: string; courseTitle: string; name: string; location: string;
   priceTwd: number; remainingSeats: number; signupDeadline: string; status: string;
   newStudentPriceTwd?: number; alumniPriceTwd?: number;
@@ -67,20 +68,20 @@ export function CohortSelector({ state, onlineTotal = 0, required = false, inclu
   const mustSelect = required || includedInPlan;
   const priceOf = required && !includedInPlan ? alumniPrice : newStudentPrice;
   return <section className="my-4 rounded-xl border border-border bg-muted/30 p-4 space-y-3" data-testid="cohort-selector">
-    <h3 className="font-bold">{mustSelect ? "選擇實體課梯次（必選）" : "加購實體課（選填）"}</h3>
-    {includedInPlan && <p className="text-sm">實體課已含於方案，請選擇開放報名的梯次，不另加收費用。</p>}
+    <h3 className="font-bold">{mustSelect ? "選擇上課梯次（必選）" : "加購上課梯次（選填）"}</h3>
+    {includedInPlan && <p className="text-sm">梯次費用已含於方案，請確認授課方式並選擇開放報名的梯次，不另加收費用。</p>}
     {state.loading ? <p role="status">正在載入梯次…</p> : state.error ? <p role="alert">{state.error} <button type="button" onClick={state.retry} className="underline">重試</button></p> :
-      <><select aria-label="實體課梯次" value={state.selectedId} onChange={e => state.setSelectedId(e.target.value)} className="w-full rounded-lg border p-3 bg-background" required={mustSelect}>
+      <><select aria-label="上課梯次" value={state.selectedId} onChange={e => state.setSelectedId(e.target.value)} className="w-full rounded-lg border p-3 bg-background" required={mustSelect}>
         <option value="">{mustSelect ? "請選擇梯次" : "不加購，僅購買線上課程"}</option>
-        {state.cohorts.map(c => <option key={c.id} value={c.id} disabled={!isBookable(c)}>{c.name} · {c.sessions[0] ? taipeiDate(c.sessions[0].startsAt) : "日期未設定"} · {c.location} · {includedInPlan ? "已含於方案" : twd(priceOf(c))} · {isBookable(c) ? `剩 ${c.remainingSeats} 位` : "額滿／已截止／未開放"}</option>)}
+        {state.cohorts.map(c => <option key={c.id} value={c.id} disabled={!isBookable(c)}>{c.name} · {c.deliveryMode === "live" ? "直播課" : "實體課"} · {c.sessions[0] ? taipeiDate(c.sessions[0].startsAt) : "日期未設定"} · {c.location} · {includedInPlan ? "已含於方案" : twd(priceOf(c))} · {isBookable(c) ? `剩 ${c.remainingSeats} 位` : "額滿／已截止／未開放"}</option>)}
       </select>{!state.cohorts.some(isBookable) && <p role={mustSelect ? "alert" : undefined} className="text-sm text-muted-foreground">目前沒有開放報名梯次{includedInPlan ? "，此方案暫時無法購買，請改選純線上方案或稍後再試" : !required ? "，仍可照常購買線上課程" : ""}。</p>}</>}
     {state.selected && <div className="text-sm space-y-2">
-      <p>{state.selected.location} · 剩餘 {state.selected.remainingSeats} 位</p>
+      <p>{state.selected.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{state.selected.location} · 剩餘 {state.selected.remainingSeats} 位</p>
       {state.selected.sessions.map((s, i) => <p key={i}>{taipeiDate(s.startsAt)} ～ {taipeiDate(s.endsAt)}</p>)}
       <p>報名截止：{taipeiDate(state.selected.signupDeadline)}</p>
       {state.selected.notes && <p>{state.selected.notes}</p>}
       {!required && <p>{includedInPlan ? "方案與服務" : "線上課程與服務"}：{twd(onlineTotal)}</p>}
-      <p>實體課費用：{includedInPlan ? "已含於方案" : twd(priceOf(state.selected))}</p>
+      <p>梯次費用：{includedInPlan ? "已含於方案" : twd(priceOf(state.selected))}</p>
       {!includedInPlan && !required && <p>新學員 {twd(newStudentPrice(state.selected))}／已購課學員 {twd(alumniPrice(state.selected))}（資格由伺服器確認，未付款訂單不適用）。</p>}
       <p className="font-bold">應付總額：{twd(onlineTotal + (includedInPlan ? 0 : priceOf(state.selected)))}</p>
       {!isBookable(state.selected) && <p role="alert">此梯次目前無法報名，請重新選擇。</p>}

@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { dispatchCohortPayment, taipeiDate, twd, type CohortPayment } from "../lib/cohorts";
 
 type Registration = {
+  deliveryMode?: "physical" | "live";
   id: string; status: string; paymentStatus: string; needsReview?: boolean; reviewReason?: string;
   cohortName?: string; courseTitle?: string; location?: string; amountTwd?: number; expiresAt?: string;
   sessions?: { startsAt: string; endsAt: string }[]; checkout?: CohortPayment; discountTwd?: number;
   items?: { planCode: string; courseTitle?: string; planTitle?: string; onlineAmountTwd?: number; physicalAmountTwd?: number; addonAmountTwd?: number; includesPhysicalClass?: boolean;
-    cohort?: { cohortName?: string; location?: string; sessions?: { startsAt: string; endsAt: string }[] } | null; addons?: { name?: string }[] }[];
+    cohort?: { deliveryMode?: "physical" | "live"; cohortName?: string; location?: string; sessions?: { startsAt: string; endsAt: string }[] } | null; addons?: { name?: string }[] }[];
 };
 
 export default function PhysicalClassStatus() {
@@ -28,7 +29,7 @@ export default function PhysicalClassStatus() {
   const [stopped, setStopped] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
-    document.title = "實體課報名狀態｜AI 大學";
+    document.title = "梯次報名狀態｜AI 大學";
     const url = new URL(window.location.href);
     url.searchParams.delete("token"); url.searchParams.delete("statusToken");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
@@ -73,7 +74,7 @@ export default function PhysicalClassStatus() {
     } catch (e) { setError(e instanceof Error ? e.message : "無法繼續付款"); }
   }
   return <main className="min-h-screen bg-background text-foreground px-4 py-12"><div className="max-w-2xl mx-auto space-y-5">
-    <h1 className="text-3xl font-black">實體課報名狀態</h1>
+    <h1 className="text-3xl font-black">梯次報名狀態</h1>
     {loading && <p role="status">正在確認報名狀態…</p>}
     {error && <p role="alert" className="rounded-lg bg-red-500/10 p-4 text-red-600">{error}</p>}
     {registration && <section className="rounded-xl border border-border p-5 space-y-3">
@@ -82,11 +83,11 @@ export default function PhysicalClassStatus() {
       {registration.items ? <div className="space-y-3" data-testid="bundle-items">{registration.items.map((it, i) => <div key={i} className="rounded-lg border border-border p-3 text-sm space-y-1">
         <p className="font-bold">{it.courseTitle} · {it.planTitle || it.planCode}</p>
         {it.onlineAmountTwd != null && <p>課程：{twd(it.onlineAmountTwd)}</p>}
-        {it.cohort ? <p>實體梯次：{it.cohort.cohortName} · {it.cohort.location}{it.includesPhysicalClass ? "（已含）" : it.physicalAmountTwd ? ` · ${twd(it.physicalAmountTwd)}` : ""}</p> : <p>純線上</p>}
+        {it.cohort ? <p>{it.cohort.deliveryMode === "live" ? "直播課" : "實體課"}：{it.cohort.cohortName} · {it.cohort.location}{it.includesPhysicalClass ? "（已含）" : it.physicalAmountTwd ? ` · ${twd(it.physicalAmountTwd)}` : ""}</p> : <p>純線上</p>}
         {it.cohort?.sessions?.map((s, j) => <p key={j} className="text-muted-foreground">{taipeiDate(s.startsAt)} ～ {taipeiDate(s.endsAt)}</p>)}
         {!!it.addons?.length && <p>加購：{it.addons.map(a => a.name).join("、")}{it.addonAmountTwd ? `（${twd(it.addonAmountTwd)}）` : ""}</p>}
       </div>)}{!!registration.discountTwd && <p>雙課程優惠：- {twd(registration.discountTwd)}</p>}</div>
-      : <><p>{registration.courseTitle} · {registration.cohortName}</p><p>{registration.location}</p></>}
+      : <><p>{registration.courseTitle} · {registration.cohortName}</p><p>{registration.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{registration.location}</p></>}
       {registration.amountTwd != null && <p>訂單金額：{twd(registration.amountTwd)}</p>}
       {registration.sessions?.map((s, i) => <p key={i}>{taipeiDate(s.startsAt)} ～ {taipeiDate(s.endsAt)}（Asia/Taipei）</p>)}
       {pending && registration.expiresAt && <p>名額保留至 {taipeiDate(registration.expiresAt)}（Asia/Taipei）</p>}
@@ -95,6 +96,6 @@ export default function PhysicalClassStatus() {
     {stopped && <p>自動查詢已暫停，金流可能仍在處理。請稍後重新查詢，不要重複付款。</p>}
     <p className="text-sm text-muted-foreground">此頁僅依伺服器確認結果顯示狀態；返回付款頁不代表付款成功。</p>
     <button onClick={() => setRevision(v => v + 1)} disabled={loading} className="rounded-lg border p-3">重新查詢</button>
-    <div className="flex flex-wrap gap-4"><a className="text-primary underline" href="/student-portal/my-cohorts">登入／我的實體課</a><a className="text-primary underline" href="/physical-class">其他實體課梯次</a></div>
+    <div className="flex flex-wrap gap-4"><a className="text-primary underline" href="/student-portal/my-cohorts">登入／我的報名梯次</a><a className="text-primary underline" href="/physical-class">其他上課梯次</a></div>
   </div></main>;
 }

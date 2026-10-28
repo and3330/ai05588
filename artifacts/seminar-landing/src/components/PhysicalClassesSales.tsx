@@ -121,7 +121,7 @@ const FAQ = [
   { q: "上完一日實作課，30–90 天目標就完成了嗎？", a: "不是。課堂上完成的是目標設定與執行計畫，以及可以照著做的員工架設內容；目標是在接下來的 30 到 90 天，由你帶著 AI 員工實際推進完成。" },
   { q: "AI 員工可以完全不用管、自動幫我賺錢嗎？", a: "不行，我們也不做這種承諾。AI 員工能接手大量重複工作，但方向、品質與最後決定仍需要你審核，成效也取決於你的生意與執行。" },
   { q: "課程會串接哪些平台或工具？", a: "頁面上的角色與流程是示範範例，不代表保證支援特定平台的整合。課程以 GORKBOT 員工的角色、工作說明書、任務與目標設定為主，不額外承諾其他工具整合。" },
-  { q: "在哪裡上課？使用什麼語言？", a: "本課透過 Zoom 線上直播，以中文授課，不需要到現場。請準備好電腦與穩定網路，跟著老師在線上實作。" },
+  { q: "在哪裡上課？使用什麼語言？", a: "本頁介紹的 AI員工印鈔機直播課透過 Zoom，以中文授課，不需要到現場。請準備好電腦與穩定網路。報名頁也可能列出實體課或其他課程，請選擇標示直播課的對應梯次，並確認平台與日期；實體課須依該梯次地點到場。" },
   { q: "上課時間是幾點？老師會陪著做嗎？", a: "上課時段為台北時間早上 09:30 至下午 16:30。老師會在線上陪跑，帶你用一整天集中完成課程實作內容。" },
   { q: "如果沒有跟到即時直播，還能學習嗎？", a: "可以。直播課程後續都會轉成學員後台的影音課程；沒跟到即時直播，或想再次複習，都可以到後台學習。" },
   { q: "我還沒有網站可以來嗎？", a: "這堂課以你已經做好的網站為材料，課程中不從零建站。若還沒有網站，建議先完成 1.0 線上課。" },
@@ -250,7 +250,7 @@ export function PhysicalClassesStory() {
           {[
             { tag: "必備", t: "一個已經做好的網站", d: "課程以你自己的網站為材料，課程中不從零建站。" },
             { tag: "必備", t: "電腦＋穩定網路", d: "請準備能使用 Zoom 並登入你網站後台的電腦，確保網路穩定，留好 09:30–16:30 的實作時間。" },
-            { tag: "說明", t: "報名頁只報名本課程", d: "不含線上課程購買。已購線上課的學員登入後由系統確認優惠資格。" },
+            { tag: "說明", t: "確認課程與授課方式", d: "報名頁可能同時提供直播與實體梯次，請核對梯次名稱與授課方式。不含線上課程購買；已購線上課的學員登入後確認優惠資格。" },
           ].map(p => <li key={p.t} className={`flex gap-4 border-b ${LINE} py-5`}>
             <span aria-hidden className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-primary text-primary"><Check className="h-3.5 w-3.5" /></span>
             <div className="min-w-0">
@@ -264,7 +264,7 @@ export function PhysicalClassesStory() {
         <p className="text-lg font-black leading-relaxed md:text-2xl">說清楚：課名叫「印鈔機」，但這堂課不保證收入或獲利，也不是「完全無人看管」的自動化。</p>
         <p className={`mt-3 text-sm leading-relaxed md:text-base ${MUTED}`}>AI 員工會越來越能自己完成工作，但方向、品質與最後決定，始終需要你來把關。</p>
       </blockquote>
-      <p className={`mt-6 text-xs ${MUTED}`}>本頁內容說明適用於「AI員工印鈔機」直播課。報名頁同時提供「AI 影音實戰」梯次，其內容請以梯次資訊與備註為準。</p>
+      <p className={`mt-6 text-xs ${MUTED}`}>本頁 Zoom 與回放說明僅適用於「AI員工印鈔機」直播課，不適用於所有梯次。報名頁可能同時提供實體課與「AI 影音實戰」，請依各梯次標示的授課方式、平台或地點及備註確認。</p>
     </section>
 
     {/* 06 FAQ — index column + answers */}
@@ -290,7 +290,7 @@ export function PhysicalClassesStory() {
     <section aria-labelledby="final-h" className="mx-auto max-w-6xl px-5 pb-8 pt-16 md:pt-24">
       <h2 id="final-h" className="text-[2.2rem] font-black leading-[1.1] md:text-[4.4rem]">一人指揮 AI 大軍，<br /><span className="text-primary">從埋頭苦幹到帶隊開賺！</span></h2>
       <div className={`mt-8 flex flex-col gap-5 border-t-2 border-[hsl(240_20%_12%)] pt-6 md:flex-row md:items-center md:justify-between`}>
-        <p className={`max-w-xl text-sm md:text-base ${MUTED}`}>下一頁可查看開放梯次、剩餘名額與價格，並完成報名。</p>
+        <p className={`max-w-xl text-sm md:text-base ${MUTED}`}>下一頁可查看開放梯次、剩餘名額與價格。請確認課程名稱與「直播課／實體課」標示；不是所有梯次都採 Zoom 直播。</p>
         <Link href={registerHref()} data-testid="final-register" className="inline-flex w-fit items-center gap-2 rounded-full bg-primary px-8 py-4 font-black text-primary-foreground transition hover:-translate-y-0.5">前往報名頁 <ArrowRight aria-hidden className="h-4 w-4" /></Link>
       </div>
       <p className="mt-16 text-xs text-[hsl(240_10%_45%)]">© AI大學｜AI University</p>

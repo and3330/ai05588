@@ -8,6 +8,18 @@ const input = () => ({
   sessions: [{ startsAt: "2099-01-02T09:00:00+08:00", endsAt: "2099-01-02T12:00:00+08:00" }],
 });
 
+test("delivery is explicit per cohort, defaults historical data to physical, and is immutable after booking", () => {
+  const physical = parseCohortInput(input());
+  const live = parseCohortInput({ ...input(), deliveryMode: "live", location: "Zoom" });
+  assert.equal(physical.deliveryMode, "physical");
+  assert.equal(live.deliveryMode, "live");
+  assert.throws(() => parseCohortInput({ ...input(), deliveryMode: "zoom" }), /授課方式/);
+  assert.throws(() => parseCohortInput({ ...input(), deliveryMode: null }), /授課方式/);
+  assert.throws(() => parseCohortInput({ ...input(), deliveryMode: "live", location: "" }), /直播平台/);
+  assert.throws(() => assertSafeCohortEdit(physical, { ...physical, deliveryMode: "live" }, true, 0), /授課方式/);
+  assert.doesNotThrow(() => assertSafeCohortEdit(physical, live, false, 0));
+});
+
 test("cohort schedules require confirmed dates, explicit timezone, ordered non-overlapping sessions and pre-class cutoff", () => {
   const parsed = parseCohortInput(input());
   assert.equal(parsed.sessions[0].startsAt, "2099-01-02T01:00:00.000Z");

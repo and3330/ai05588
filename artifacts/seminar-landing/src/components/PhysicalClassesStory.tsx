@@ -29,9 +29,9 @@ export function RegisterHeader() {
         <Link href="/physical-classes" className="text-sm font-bold text-primary hover:underline">← 回課程介紹</Link>
         <a href="/" className="text-sm font-bold tracking-wide text-[hsl(240_10%_40%)] hover:underline">AI大學｜AI University</a>
       </nav>
-      <p className="mt-10 font-mono text-xs uppercase tracking-[0.22em] text-primary">報名 · 實體課</p>
-      <h1 className={`mt-3 text-3xl font-black leading-tight md:text-5xl ${INK}`}>選一場，帶著網站來。</h1>
-      <p className={`mt-3 max-w-2xl text-sm leading-relaxed ${MUTED}`}>以下只列出已確認日期、地點與名額的梯次，時間皆為台北時間。原價為一般報名價；學員優惠價需登入後由系統確認同課程學員資格。</p>
+      <p className="mt-10 font-mono text-xs uppercase tracking-[0.22em] text-primary">課程報名 · 直播／實體</p>
+      <h1 className={`mt-3 text-3xl font-black leading-tight md:text-5xl ${INK}`}>選擇課程與授課方式。</h1>
+      <p className={`mt-3 max-w-2xl text-sm leading-relaxed ${MUTED}`}>各梯次分別標示直播課或實體課，請確認梯次名稱、授課方式與日期後再報名；不是所有梯次都採 Zoom 直播。時間皆為台北時間。原價為一般報名價；學員優惠價需登入後由系統確認同課程學員資格。</p>
     </div>
   </header>;
 }

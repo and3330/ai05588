@@ -116,7 +116,7 @@ function CohortsManager() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />實體課梯次</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />課程梯次（直播／實體）</h1>
           <p className="text-sm text-muted-foreground mt-1">所有時間皆以台北時間（UTC+8）顯示與輸入。</p>
         </div>
         <div className="flex gap-2">
@@ -174,7 +174,7 @@ function CohortsManager() {
                 <span className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded ${STATUS_STYLE[c.status]}`}>{COHORT_STATUS_LABEL[c.status]}</span>
               </div>
               <div className="mt-3 space-y-1 text-sm">
-                <p className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="w-3.5 h-3.5" />{c.location || "地點未定"}</p>
+                <p className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="w-3.5 h-3.5" />{c.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{c.location}</p>
                 {c.sessions.length === 0 ? <p className="text-xs text-amber-700">尚未設定場次</p> :
                   c.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{i + 1}. {formatSession(s)}</p>)}
                 <p className="text-xs text-muted-foreground">報名截止 {formatTaipeiDateTime(c.signupDeadline)}</p>

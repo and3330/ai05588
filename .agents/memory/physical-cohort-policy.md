@@ -103,6 +103,17 @@ descriptions, implementable employee setup, and 30–90 day short-term goals.
 Do not infer backend/live-delivery changes from sales-copy requests: the owner
 explicitly deferred backend changes while repositioning this sales page.
 
+The owner subsequently authorized per-cohort backend delivery settings: staff
+choose live or physical for each cohort, rather than assigning delivery by course.
+Historical cohorts remain physical unless an eligible, unbooked cohort is
+explicitly edited. Do not infer Zoom from a course slug.
+
+**Why:** the owner wants both delivery types configurable from the existing
+cohort admin, without changing historical registrations or pricing.
+
+**How to apply:** preserve purchased delivery promises; changes to booked
+delivery require a separate rescheduling/notification workflow.
+
 Teaching details supplied by the owner: Zoom, Chinese instruction, 09:30–16:30
 online teacher-guided practice. Live sessions subsequently become video lessons
 in the student portal so students who miss live teaching can learn afterward.

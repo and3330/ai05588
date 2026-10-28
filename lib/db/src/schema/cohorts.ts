@@ -11,6 +11,7 @@ export type CohortBookingSnapshot = {
   courseTitle: string;
   cohortName: string;
   location: string;
+  deliveryMode?: "physical" | "live";
   sessions: CohortSession[];
   timezone: "Asia/Taipei";
   priceTwd: number;
@@ -29,6 +30,7 @@ export const physicalCohortsTable = pgTable("physical_cohorts", {
   courseId: integer("course_id").notNull().references(() => coursesTable.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
   location: text("location").notNull(),
+  deliveryMode: text("delivery_mode", { enum: ["physical", "live"] }).notNull().default("physical"),
   priceTwd: integer("price_twd").notNull().default(10000),
   newStudentPriceTwd: integer("new_student_price_twd").notNull().default(10000),
   alumniPriceTwd: integer("alumni_price_twd").notNull().default(8000),

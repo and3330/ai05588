@@ -49,8 +49,8 @@ export default function MyCohorts() {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />我的實體課</h1>
-        <p className="text-sm text-muted-foreground mt-1">已購買的線上課程不會重複收費，加報實體課只需支付實體課費用。時間皆為台北時間。</p>
+        <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />我的報名梯次</h1>
+        <p className="text-sm text-muted-foreground mt-1">已購買的線上課程不會重複收費，加報梯次只需支付該梯次費用。請確認授課方式，時間皆為台北時間。</p>
       </div>
 
       <section className="space-y-3">
@@ -58,7 +58,7 @@ export default function MyCohorts() {
         {regErr && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex justify-between">{regErr}<button onClick={loadRegs} className="font-bold underline inline-flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" />重試</button></div>}
         {!regs && !regErr && <div className="space-y-3">{[0, 1].map((i) => <div key={i} className="h-32 rounded-2xl bg-muted animate-pulse" />)}</div>}
         {regs && regs.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">還沒有報名任何實體課，可以從下方選擇梯次。</div>
+          <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">還沒有報名任何梯次，可以從下方選擇。</div>
         )}
         {regs && regs.map((r) => {
           const state = classifyBooking(r);
@@ -74,9 +74,9 @@ export default function MyCohorts() {
                 <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full ${meta.cls}`}><Icon className="w-3.5 h-3.5" />{meta.label}</span>
               </div>
               <div className="mt-3 grid gap-1 text-sm">
-                <p className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="w-3.5 h-3.5" />{r.location}</p>
+                <p className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="w-3.5 h-3.5" />{r.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{r.location}</p>
                 {r.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">第 {i + 1} 天　{formatSession(s)}</p>)}
-                <p className="text-xs text-muted-foreground">{r.bundleId ? "合購訂單總額" : "實體課費用"} {formatTwd(r.amountTwd)} ・ 報名於 {formatTaipeiDateTime(r.createdAt)}</p>
+                <p className="text-xs text-muted-foreground">{r.bundleId ? "合購訂單總額" : "梯次費用"} {formatTwd(r.amountTwd)} ・ 報名於 {formatTaipeiDateTime(r.createdAt)}</p>
                 {r.bundleId && (
                   <p className="text-xs text-muted-foreground break-all">合購訂單 {r.bundleId}：同一訂單的報名共用一筆付款，非此梯次單獨費用，請勿將各列金額加總。</p>
                 )}
@@ -98,7 +98,7 @@ export default function MyCohorts() {
         {!owned && !ownedErr && <div className="h-24 rounded-2xl bg-muted animate-pulse" />}
         {owned && owned.length === 0 && (
           <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-            需先購買線上課程才能加報實體課。<Link href="/my-courses" className="ml-1 font-bold text-primary">前往課程</Link>
+            需先購買線上課程才能使用學員加報。<Link href="/my-courses" className="ml-1 font-bold text-primary">前往課程</Link>
           </div>
         )}
         {owned?.map((c) => <CourseCohorts key={c.id} course={c} highlight={c.slug === focusSlug} />)}
@@ -132,7 +132,7 @@ function CourseCohorts({ course, highlight }: { course: OwnedCourse; highlight: 
           return (
             <div key={k.id} data-testid={`card-cohort-${k.id}`} className="rounded-xl border border-border bg-background p-4 flex flex-col gap-2">
               <div className="flex justify-between gap-2"><b>{k.name}</b><span data-testid={`text-cohort-alumni-price-${k.id}`} className="text-sm font-bold">{validPrice ? `舊生 ${formatTwd(k.alumniPriceTwd)}` : "舊生價格無法讀取"}</span></div>
-              <p className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="w-3 h-3" />{k.location}</p>
+              <p className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="w-3 h-3" />{k.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{k.location}</p>
               {k.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{formatSession(s)}</p>)}
               <p className="text-xs text-muted-foreground">剩餘 {Math.max(0, k.remainingSeats)} 位 ・ 截止 {formatTaipeiDateTime(k.signupDeadline)}</p>
               {full || closed || !validPrice ? (

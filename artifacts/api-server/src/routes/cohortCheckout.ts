@@ -30,7 +30,7 @@ function serialize(row: typeof registrations.$inferSelect) {
   return { id: row.id, registrationId: row.id, cohortId: row.cohortId, mode: row.mode,
     status: row.status, paymentStatus: row.paymentStatus, amountTwd: row.amountTwd, currency: row.currency,
     snapshot: row.snapshot, courseSlug: row.snapshot.courseSlug, courseTitle: row.snapshot.courseTitle,
-    cohortName: row.snapshot.cohortName, location: row.snapshot.location, sessions: row.snapshot.sessions,
+    cohortName: row.snapshot.cohortName, deliveryMode: row.snapshot.deliveryMode ?? "physical", location: row.snapshot.location, sessions: row.snapshot.sessions,
     bundleId: row.checkoutData.bundleId ?? null,
     expiresAt: row.expiresAt, needsReview: row.needsReview,
     reviewReason: row.reviewReason, paidAt: row.paidAt, createdAt: row.createdAt };

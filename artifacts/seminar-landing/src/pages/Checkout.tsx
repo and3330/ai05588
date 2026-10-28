@@ -1216,7 +1216,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
 
               {cohortState.selected && <div className="mb-5 rounded-xl border border-border p-3 text-sm space-y-2" data-testid="legacy-payment-payable-total">
                 <div className="flex justify-between gap-3"><span>線上課程與方案</span><span>{formatCurrency(partnerApplied?.finalPrice ?? basePrice, "TWD")}</span></div>
-                <div className="flex justify-between gap-3"><span>實體課：{cohortState.selected.name}</span><span>{includesPhysicalClass ? "已含於方案" : formatCurrency(newStudentPrice(cohortState.selected), "TWD")}</span></div>
+                <div className="flex justify-between gap-3"><span>{cohortState.selected.deliveryMode === "live" ? "直播課" : "實體課"}：{cohortState.selected.name}</span><span>{includesPhysicalClass ? "已含於方案" : formatCurrency(newStudentPrice(cohortState.selected), "TWD")}</span></div>
                 <div className="flex justify-between border-t border-border pt-2 font-bold"><span>應付總額（TWD）</span><span>{formatCurrency(physicalPayableTotal, "TWD")}</span></div>
               </div>}
 

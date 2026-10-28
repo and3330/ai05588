@@ -113,7 +113,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       addonAmountTwd: addons.reduce((sum,a) => sum + a.amountMinor / 100, 0), addons: addons.map(a => ({ ...a, currency: "TWD" })),
       includesPhysicalClass: plan.includesPhysicalClass, cohortId: cohort?.id ?? null, registrationId: cohort ? crypto.randomUUID() : null,
       grant, cohort: cohort ? { courseId: course.id, courseSlug: course.slug, courseTitle: course.title, cohortName: cohort.name,
-        location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei", priceTwd: cohort.newStudentPriceTwd,
+        deliveryMode: cohort.deliveryMode, location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei", priceTwd: cohort.newStudentPriceTwd,
         newStudentPriceTwd: cohort.newStudentPriceTwd, alumniPriceTwd: cohort.alumniPriceTwd, isAlumni,
         includesPhysicalClass: plan.includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version } : null });
   }

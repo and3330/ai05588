@@ -1,4 +1,5 @@
 import app from "./app";
+import { migrateCohortDelivery } from "./lib/migrateCohortDelivery";
 import { db, pool } from "@workspace/db";
 import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
@@ -141,6 +142,8 @@ async function migrateCourseAccessLevels() {
 }
 
 async function startup() {
+  // Production schema changes use managed publishing, never runtime DDL.
+  if (process.env.NODE_ENV !== "production") await migrateCohortDelivery();
   await ensureAdmin();
   await seedTestAccounts();
   await seedLessons();

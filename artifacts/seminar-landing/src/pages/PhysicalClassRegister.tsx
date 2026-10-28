@@ -66,7 +66,7 @@ export default function PhysicalClassRegister() {
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "error">("idle");
 
   useEffect(() => {
-    document.title = "報名實體課｜升級 Vibe Coding 2.0 AI 創業家實作班 — AI大學|AI University";
+    document.title = "課程報名｜直播課・實體課 — AI大學|AI University";
     fetch("/api/auth/me", { credentials: "include" }).then(async r => {
       if (r.ok) setUser(await r.json());
       else if (r.status !== 401) throw new Error("無法確認登入狀態，請重新整理");
@@ -169,11 +169,11 @@ export default function PhysicalClassRegister() {
           <p className="mt-1 text-sm">{state.error}</p>
           <button type="button" onClick={state.retry} className="mt-4 rounded-xl bg-[hsl(240_20%_12%)] px-5 py-2.5 font-bold text-[hsl(36_40%_96%)]">重新載入</button>
         </div> : !open.length ? <div className="rounded-2xl border border-dashed border-[hsl(240_20%_12%/0.25)] p-10 text-center" data-testid="no-cohorts">
-          <p className="text-2xl font-black">目前沒有開放報名的實體課</p>
-          <p className="mx-auto mt-3 max-w-md text-[hsl(240_10%_35%)]">新梯次確認日期與場地後才會上架。可先參加免費說明會，或到學員後台查看已報名的課程。</p>
+          <p className="text-2xl font-black">目前沒有開放報名的梯次</p>
+          <p className="mx-auto mt-3 max-w-md text-[hsl(240_10%_35%)]">新梯次確認日期與授課方式後才會上架。可先參加免費說明會，或到學員後台查看已報名的課程。</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <a href="/seminar" className="rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground">免費說明會</a>
-            <a href="/student-portal/my-cohorts" className="rounded-xl border border-[hsl(240_20%_12%/0.3)] px-5 py-2.5 font-bold">我的實體課</a>
+            <a href="/student-portal/my-cohorts" className="rounded-xl border border-[hsl(240_20%_12%/0.3)] px-5 py-2.5 font-bold">我的報名梯次</a>
           </div>
         </div> : COURSES.map(course => {
           const list = open.filter(c => c.courseSlug === course.slug);
@@ -199,7 +199,8 @@ export default function PhysicalClassRegister() {
           {!selected ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm text-[hsl(240_10%_35%)]">請先在左側選擇一個梯次。</p> : <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="selected-summary">
             <p className="text-xs opacity-70">{COURSES.find(x => x.slug === selected.courseSlug)?.title ?? selected.courseTitle}</p>
             <p className="font-bold">{selected.name}</p>
-            <p className="mt-1 text-sm opacity-80">{selected.sessions[0] ? full(selected.sessions[0].startsAt) : "日期未設定"} · {selected.location}</p>
+            <p className="mt-1 text-sm opacity-80">{selected.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{selected.location}</p>
+            <p className="mt-1 text-sm opacity-80">{selected.sessions[0] ? full(selected.sessions[0].startsAt) : "日期未設定"}</p>
             <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3">
               <span className="text-sm">{activeQuote ? (activeQuote.alumni ? "學員優惠價（已確認）" : "原價（非此課程學員）") : "原價"}</span>
               <span className="text-2xl font-black" data-testid="expected-amount">{twd(expected)}</span>
@@ -284,7 +285,7 @@ function CohortCard({ c, active, onChoose }: { c: Cohort; active: boolean; onCho
     </div>
     <div className="min-w-0">
       <p className="font-bold">{c.name}</p>
-      <p className="text-sm text-[hsl(240_10%_35%)]">{c.location}</p>
+      <p className="text-sm text-[hsl(240_10%_35%)]">{c.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{c.location}</p>
       <ul className="mt-1 text-xs text-[hsl(240_10%_40%)]">{c.sessions.map((s, i) => <li key={i}>{md(new Date(s.startsAt))}（{weekday(new Date(s.startsAt))}）{hm(new Date(s.startsAt))}–{hm(new Date(s.endsAt))}</li>)}</ul>
       <p className="mt-1 text-xs text-[hsl(240_10%_40%)]">報名截止 {full(c.signupDeadline)}</p>
       {c.notes && <p className="mt-1 text-xs">{c.notes}</p>}
