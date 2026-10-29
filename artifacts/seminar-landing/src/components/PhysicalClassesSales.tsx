@@ -25,7 +25,7 @@ function IconTile({ icon: Icon }: { icon: typeof Bot }) {
 }
 
 function SectionHead({ id, pill, icon, title, sub }: { id: string; pill: string; icon: typeof Bot; title: string; sub?: string }) {
-  return <div className="mb-5 sm:mb-6">
+  return <div className="pc-panel-head mb-5 sm:mb-6">
     <Pill icon={icon}>{pill}</Pill>
     <h2 id={id} className="mt-3 text-2xl font-black leading-tight sm:text-3xl">{title}</h2>
     {sub && <p className={`mt-2 text-sm leading-relaxed sm:text-base ${MUTED}`}>{sub}</p>}
@@ -40,8 +40,8 @@ const FACTS = [
 ];
 
 export function PhysicalClassesHero() {
-  return <header className="px-5 pt-6 lg:px-0 lg:pt-10">
-    <div className="pc-rise min-w-0">
+  return <header className="px-5 pt-6 lg:px-0 lg:pt-10"><div className="pc-panel">
+    <div className="pc-rise pc-panel-head min-w-0">
       <Pill icon={Sparkles}>AI大學 直播實作課 · GORKBOT</Pill>
       <h1 className="mt-3 text-[2rem] font-black leading-[1.15] sm:text-4xl md:text-5xl">
         AI 超級主理人<span className="block mt-2 text-[0.65em] bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">｜打造你的第一支 AI 數位軍團</span>
@@ -55,14 +55,14 @@ export function PhysicalClassesHero() {
         <a href="#outcomes" onClick={e => jumpTo(e, "outcomes")} className="inline-flex items-center gap-1.5 px-2 py-3 text-sm font-bold text-primary">一天帶走什麼 <ArrowDown aria-hidden className="h-4 w-4" /></a>
       </div>
     </div>
-    <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {FACTS.map(f => <div key={f.k} className={`${CARD} min-w-0 p-4`}>
-        <f.icon aria-hidden className="h-5 w-5 text-primary" />
-        <dt className={`mt-2 text-xs font-bold ${MUTED}`}>{f.k}</dt>
-        <dd className="text-sm font-black sm:text-base">{f.v}</dd>
+    <dl className="pc-info mt-5 grid gap-x-6 sm:grid-cols-2">
+      {FACTS.map(f => <div key={f.k} className="flex min-w-0 items-center gap-2.5 py-2 text-sm">
+        <f.icon aria-hidden className="h-4 w-4 shrink-0 text-primary" />
+        <dt className={`font-bold ${MUTED}`}>{f.k}：</dt>
+        <dd className="font-black">{f.v}</dd>
       </div>)}
     </dl>
-  </header>;
+  </div></header>;
 }
 
 const SHIFT = [
@@ -106,7 +106,7 @@ const FAQ = [
 
 export function PhysicalClassesStory() {
   return <div className="space-y-12 px-5 pb-6 pt-10 sm:space-y-14 lg:px-0">
-    <section id="shift" aria-labelledby="shift-h">
+    <section id="shift" className="pc-panel" aria-labelledby="shift-h">
       <SectionHead id="shift-h" pill="從自己做，到帶團隊" icon={Users} title="你不缺工具，缺的是替你上班的團隊" sub="先讓 AI 員工接手明確、重複的工作。" />
       <div className="grid gap-3">
         {SHIFT.map(([b, a]) => <div key={b} className={`${CARD} grid gap-2 p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-4 sm:p-5`}>
@@ -129,7 +129,7 @@ export function PhysicalClassesStory() {
       </div>
     </section>
 
-    <section id="outcomes" aria-labelledby="out-h">
+    <section id="outcomes" className="pc-panel" aria-labelledby="out-h">
       <SectionHead id="out-h" pill="一日實作 · 4 個具體成果" icon={Target} title="帶著四樣東西下課" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {OUTCOMES.map(o => <div key={o.t} className={`${CARD} p-5 transition hover:-translate-y-1 hover:border-primary/50 sm:p-6`}>
@@ -140,7 +140,7 @@ export function PhysicalClassesStory() {
       </div>
     </section>
 
-    <section id="team" aria-labelledby="team-h">
+    <section id="team" className="pc-panel" aria-labelledby="team-h">
       <SectionHead id="team-h" pill="示範範例 · GORKBOT 員工" icon={Bot} title="每位員工有職責，也有交給你審的那一步" sub="角色為直播示範範例，實際配置依你的網站設計；不代表保證支援特定平台整合。" />
       <div className="mb-3 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-primary/5 p-4">
         <UserCheck aria-hidden className="h-5 w-5 text-primary" /><p className="text-sm font-black">你（老闆）：決策與審核</p>
@@ -165,7 +165,7 @@ export function PhysicalClassesStory() {
       </div>
     </section>
 
-    <section id="day" aria-labelledby="day-h">
+    <section id="day" className="pc-panel" aria-labelledby="day-h">
       <SectionHead id="day-h" pill="課程流程" icon={Clock} title="09:30–16:30 一天實作" sub="台北時間，Zoom 中文直播，老師全天陪跑。直播後轉為學員後台影音，可回看。" />
       <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {DAY.map((d, i) => <li key={d.t} className={`${CARD} p-4`}>
@@ -176,7 +176,7 @@ export function PhysicalClassesStory() {
       </ol>
     </section>
 
-    <section id="prereq" aria-labelledby="prereq-h">
+    <section id="prereq" className="pc-panel" aria-labelledby="prereq-h">
       <SectionHead id="prereq-h" pill="報名前請確認" icon={Check} title="準備好這些就能上課" />
       <ul className="grid gap-3 sm:grid-cols-3">
         {[
@@ -198,7 +198,7 @@ export function PhysicalClassesStory() {
       </div>
     </section>
 
-    <section id="faq" aria-labelledby="faq-h">
+    <section id="faq" className="pc-panel" aria-labelledby="faq-h">
       <SectionHead id="faq-h" pill="常見問題" icon={HelpCircle} title="報名前，先把話說清楚" />
       <div className="space-y-2">
         {FAQ.map(f => <details key={f.q} className={`${CARD} group px-4`}>

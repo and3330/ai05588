@@ -21,3 +21,10 @@
   html:has(.pc-root) { scroll-behavior: auto !important; }
   .pc-root *, .pc-root *::before, .pc-root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Clean rounded panels (reference: entrepreneur info card) */
+.pc-panel { border: 2px solid hsl(258 40% 85%); border-radius: 22px; background: hsl(36 50% 99%); overflow: clip; padding-bottom: 20px; box-shadow: 0 10px 30px -18px hsl(258 48% 30% / .35); }
+.pc-panel > * { margin-inline: 20px; }
+.pc-panel > .pc-panel-head { margin: 0 0 20px; padding: 20px; background: linear-gradient(135deg, hsl(258 70% 97%), hsl(220 70% 97%)); border-bottom: 1px solid hsl(258 40% 88%); }
+.pc-info { border: 1px solid hsl(258 30% 86%); border-radius: 14px; background: hsl(240 30% 98%); padding: 8px 16px; }
+@media (min-width: 640px) { .pc-panel > * { margin-inline: 28px; } .pc-panel > .pc-panel-head { padding: 24px 28px; } }
