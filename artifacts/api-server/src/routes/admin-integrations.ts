@@ -161,6 +161,7 @@ router.get("/sellcase/registration", route(async (_req, res) => {
     if (s) { try { await actor(Number(s.value), true); c = await refreshConnection(Number(s.value)); } catch {} }
   }
   res.json({ canRegister: !!c?.can_register, registrationUrl: c?.can_register ? c.registration_url : null,
+    webinarId: c?.can_register ? c.webinar_id : null,
     webinarTitle: c?.webinar_title || null, reason: c?.can_register ? null : c?.reason || "說明會報名尚未開放，敬請期待。" });
 }));
 export default router;

@@ -26,3 +26,9 @@ SellCase owner confirmed token exchange succeeds and its registration tool requi
 **Why:** the original provisional contract incorrectly assumed implicit webinar selection and required unavailable identity fields.
 
 **How to apply:** never fabricate provider identity or choose arbitrarily among multiple webinars; validate against the authorized listing and retain stage-only diagnostics without payloads.
+
+SellCase registration embeds must always retain a full-page fallback link, including after iframe `load`.
+
+**Why:** cross-origin frame-ancestors rejection can still emit `load`; browsers cannot reliably expose the failure to the parent page.
+
+**How to apply:** allow only https://icta-webinar.com, show the fallback immediately, and add delayed guidance without claiming a loaded frame proves the form is usable.

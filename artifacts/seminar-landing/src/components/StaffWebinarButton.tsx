@@ -1,19 +1,21 @@
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { SellCaseRegistrationModal } from "./SellCaseRegistrationModal";
 
 // Public staff-course registration CTA. Driven solely by the server-validated
 // GET /api/sellcase/registration. No widget script is ever loaded here and no
 // payment/eWebinar link is used as a fallback.
-interface Registration { canRegister: boolean; registrationUrl: string | null; webinarTitle: string | null; reason: string | null }
+interface Registration { canRegister: boolean; registrationUrl: string | null; webinarId?: string | null; webinarTitle: string | null; reason: string | null }
 
 const FALLBACK = "說明會報名尚未開放，敬請期待。";
 
 function safeHttps(url: string | null): string | null {
   if (!url) return null;
-  try { const u = new URL(url); return u.protocol === "https:" ? u.toString() : null; } catch { return null; }
+  try { const u = new URL(url); return u.origin === "https://icta-webinar.com" && !u.username && !u.password ? u.toString() : null; } catch { return null; }
 }
 
 export function StaffWebinarButton({ className, testId }: { className: string; testId: string }) {
+  const [open, setOpen] = useState(false);
   const [state, setState] = useState<{ loading: boolean; reg: Registration | null }>({ loading: true, reg: null });
   useEffect(() => {
     const ctrl = new AbortController();
@@ -26,10 +28,11 @@ export function StaffWebinarButton({ className, testId }: { className: string; t
 
   const url = state.reg?.canRegister ? safeHttps(state.reg.registrationUrl) : null;
   if (url) {
-    return <a href={url} target="_blank" rel="noopener noreferrer" data-testid={testId} className={className}
-      aria-label={state.reg?.webinarTitle ? `立即報名：${state.reg.webinarTitle}（另開新視窗）` : "立即報名（另開新視窗）"}>
+    return <><button type="button" onClick={() => setOpen(true)} data-testid={testId} className={className}
+      aria-haspopup="dialog" aria-label={state.reg?.webinarTitle ? `立即報名：${state.reg.webinarTitle}` : "立即報名"}>
       立即報名 <ArrowRight aria-hidden className="h-4 w-4" />
-    </a>;
+    </button><SellCaseRegistrationModal open={open} onOpenChange={setOpen} registrationUrl={url}
+      webinarId={state.reg?.webinarId} title={state.reg?.webinarTitle || "說明會報名"} /></>;
   }
   // Unavailable or still checking: no button or link at all, only a status message.
   return <p role="status" aria-live="polite" data-testid={`${testId}-reason`} className="mt-2 text-sm text-[hsl(240_10%_32%)]">
