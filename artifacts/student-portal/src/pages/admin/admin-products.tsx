@@ -39,7 +39,40 @@ type Plan = {
   paidCount: number;
   courseAccessLevels?: CourseAccessLevelMapping[];
   allowedServiceIds?: number[];
+  dependencies?: PlanDependencies;
 };
+
+type PlanDependencies = {
+  purchaseCount: number; orderCount: number; bundleCount: number; registrationCount: number;
+  seatCount: number; entitlementCount: number; pendingCount: number; legacyUnsnapshottedCount: number;
+  hasReferences: boolean; rightsLocked: boolean;
+};
+
+const DEP_LABELS: Array<[keyof PlanDependencies, string]> = [
+  ["orderCount", "訂單"], ["purchaseCount", "購買"], ["pendingCount", "待付款"], ["bundleCount", "組合"],
+  ["registrationCount", "報名"], ["seatCount", "座位"], ["entitlementCount", "權益"],
+];
+
+function PlanDependencyCell({ plan }: { plan: Plan }) {
+  const d = plan.dependencies;
+  if (!d) return <span className="text-muted-foreground">—</span>;
+  const items = DEP_LABELS.filter(([k]) => Number(d[k]) > 0);
+  return (
+    <div className="space-y-1" data-testid={`deps-plan-${plan.id}`}>
+      <div className="flex flex-wrap gap-1">
+        {d.rightsLocked && <Badge className="bg-amber-50 text-amber-800 border-amber-200" ><LockKeyhole className="mr-1 h-3 w-3" aria-hidden />權益鎖定</Badge>}
+        {items.length === 0 ? <span className="text-muted-foreground">無引用</span> : items.map(([k, label]) => (
+          <Badge key={k} variant="outline">{label} {Number(d[k]).toLocaleString()}</Badge>
+        ))}
+      </div>
+      {d.legacyUnsnapshottedCount > 0 && (
+        <p className="text-[11px] text-amber-700" data-testid={`text-legacy-unsnapshotted-${plan.id}`}>
+          {d.legacyUnsnapshottedCount} 筆舊資料無權益快照，依現行方案設定判讀
+        </p>
+      )}
+    </div>
+  );
+}
 
 type TmplOption = { code: string; name: string; isActive: boolean };
 
@@ -160,12 +193,14 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
     open: false, mode: "create", data: {},
   });
 
-  const [planDialog, setPlanDialog] = useState<{ open: boolean; mode: "create" | "edit"; productId: number; data: Partial<Plan> & { id?: number; featuresText?: string; grantsText?: string; accessLevelsTouched?: boolean; physicalClassError?: string } }>({
+  const [planDialog, setPlanDialog] = useState<{ open: boolean; mode: "create" | "edit"; productId: number; data: Partial<Plan> & { id?: number; featuresText?: string; grantsText?: string; accessLevelsTouched?: boolean; physicalClassError?: string; saveError?: string } }>({
     open: false, mode: "create", productId: 0, data: { includesPhysicalClass: false, allowPhysicalAddon: true },
   });
   const planProductCurrency = products.find((product) => product.id === planDialog.productId)?.currency?.trim().toUpperCase();
   const canIncludePhysicalClass = planProductCurrency === "TWD";
+  const rightsLocked = planDialog.mode === "edit" && !!planDialog.data.dependencies?.rightsLocked;
   const [courses, setCourses] = useState<CourseOption[]>([]);
+  const [planNotice, setPlanNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [accessLevelOptions, setAccessLevelOptions] = useState<Record<number, CourseAccessLevelOption[]>>({});
   const [accessLevelsLoading, setAccessLevelsLoading] = useState(false);
   const [accessLevelsError, setAccessLevelsError] = useState<string | null>(null);
@@ -448,7 +483,10 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
       toast({ title: "已儲存" });
       setPlanDialog({ open: false, mode: "create", productId: 0, data: {} });
       load();
-    } catch (e: any) { toast({ title: "錯誤", description: e.message, variant: "destructive" }); }
+    } catch (e: any) {
+      setPlanDialog((s) => ({ ...s, data: { ...s.data, saveError: e.message } }));
+      toast({ title: "錯誤", description: e.message, variant: "destructive" });
+    }
   }
 
   async function togglePlanActive(plan: Plan) {
@@ -580,15 +618,19 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
     });
   }
 
-  async function deletePlan(plan: Plan) {
-    if (!confirm(`確定要刪除方案「${plan.title}」(${plan.code})？\n如有付費紀錄將自動停用而非真實刪除。`)) return;
+  async function archivePlan(plan: Plan) {
+    if (!confirm(`封存方案「${plan.title}」(${plan.code})？\n封存會停止新銷售，所有訂單、報名與權益紀錄完整保留，不會刪除任何資料。之後可用「啟用」重新上架。`)) return;
     try {
       const r = await fetch(`/api/admin/plans/${plan.id}`, { method: "DELETE", credentials: "include" });
-      if (!r.ok) throw new Error((await r.json()).message || "失敗");
-      const j = await r.json();
-      toast({ title: j.deactivated ? "已停用（有付費紀錄）" : "已刪除" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.message || `封存失敗（HTTP ${r.status}）`);
+      setPlanNotice({ kind: "ok", text: `方案「${plan.title}」已封存：已停止新銷售，歷史紀錄保留。` });
+      toast({ title: "方案已封存", description: "已停止新銷售，歷史紀錄保留。" });
       load();
-    } catch (e: any) { toast({ title: "錯誤", description: e.message, variant: "destructive" }); }
+    } catch (e: any) {
+      setPlanNotice({ kind: "error", text: e.message });
+      toast({ title: "錯誤", description: e.message, variant: "destructive" });
+    }
   }
 
   const visibleProducts = React.useMemo(() => {
@@ -630,8 +672,15 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
               )}
               <h1 className="text-2xl font-bold">方案與套裝</h1>
               <p className="text-sm text-muted-foreground mt-1">跨課程的銷售總覽。所有訂單的 plan_code 都對應到這裡的方案；與課程中心「方案與售價」使用同一份資料與表單。</p>
+              <p className="mt-1 text-xs text-muted-foreground">相依數量彼此重疊（同一筆購買可能同時計入訂單與權益），請勿加總視為不重複人數。<Link href="/admin/crowdfunding" className="ml-1 font-medium text-primary underline-offset-2 hover:underline" data-testid="link-legacy-crowdfunding-history">檢視舊版募資資料（唯讀）</Link></p>
             </div>
             <Button onClick={openCreateProduct} data-testid="button-create-product">新增產品</Button>
+          </div>
+        )}
+        {planNotice && (
+          <div role={planNotice.kind === "error" ? "alert" : "status"} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${planNotice.kind === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`} data-testid="plan-action-notice">
+            <span>{planNotice.text}</span>
+            <button type="button" onClick={() => setPlanNotice(null)} className="text-xs underline" aria-label="關閉通知">關閉</button>
           </div>
         )}
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3" data-testid="panel-product-filter">
@@ -839,6 +888,7 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
                       <th className="text-left p-2">課程權限</th>
                       <th className="text-left p-2">可加購項目</th>
                       <th className="text-left p-2">實體課</th>
+                      <th className="text-left p-2">相依紀錄</th>
                       <th className="text-right p-2">操作</th>
                     </tr>
                   </thead>
@@ -867,6 +917,7 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
                         <td className="p-2 text-xs" data-testid={`text-plan-physical-mode-${pl.id}`}>
                           {pl.includesPhysicalClass ? "已包含（不另收費）" : !pl.allowPhysicalAddon ? "不開放加購" : p.currency.trim().toUpperCase() !== "TWD" ? "加購僅支援 TWD" : "可加購"}
                         </td>
+                        <td className="p-2 text-xs"><PlanDependencyCell plan={pl} /></td>
                         <td className="p-2 text-right space-x-2" data-testid={`cell-plan-actions-${pl.code}`}>
                           {isManagedProductSlug(p.slug) || isManagedPlanCode(pl.code) ? (
                             <div className="space-y-1 text-left">
@@ -880,7 +931,7 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
                             {pl.isActive ? "停用" : "啟用"}
                           </Button>
                           <Button variant="outline" size="sm" onClick={() => openEditPlan(pl)} data-testid={`button-edit-plan-${pl.id}`}>編輯</Button>
-                          <Button variant="ghost" size="sm" onClick={() => deletePlan(pl)}>刪除</Button>
+                          {pl.isActive && <Button variant="ghost" size="sm" onClick={() => archivePlan(pl)} data-testid={`button-archive-plan-${pl.id}`}>封存</Button>}
                           {p.isActive && pl.isActive && (
                             <Button variant="outline" size="sm" onClick={() => copyCheckoutLink(p.slug, pl.code)}>
                               複製結帳連結
@@ -949,7 +1000,7 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
                   id="plan-includes-physical-class"
                   type="checkbox"
                   checked={!!planDialog.data.includesPhysicalClass}
-                  disabled={!canIncludePhysicalClass && !planDialog.data.includesPhysicalClass}
+                  disabled={rightsLocked || (!canIncludePhysicalClass && !planDialog.data.includesPhysicalClass)}
                   aria-describedby="plan-includes-physical-class-help"
                   onChange={(e) => {
                     const checked = e.target.checked;
@@ -968,7 +1019,7 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
                   id="plan-allow-physical-addon"
                   type="checkbox"
                   checked={planDialog.data.allowPhysicalAddon ?? true}
-                  disabled={!!planDialog.data.includesPhysicalClass || !canIncludePhysicalClass}
+                  disabled={rightsLocked || !!planDialog.data.includesPhysicalClass || !canIncludePhysicalClass}
                   aria-describedby="plan-allow-physical-addon-help"
                   onChange={(e) => {
                     const checked = e.target.checked;
@@ -992,7 +1043,13 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
             </div>
             <div><Label>徽章 (badge)</Label><Input value={planDialog.data.badge || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, badge: e.target.value } }))} placeholder="最划算" /></div>
             <div><Label>特色（每行一項）</Label><Textarea rows={4} value={planDialog.data.featuresText || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, featuresText: e.target.value } }))} /></div>
-            <div><Label>授課 course code（逗號分隔）</Label><Input value={planDialog.data.grantsText || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, grantsText: e.target.value } }))} placeholder="ai-video, vibecoding" /></div>
+            {rightsLocked && (
+              <div role="note" className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900" data-testid="notice-plan-rights-locked">
+                <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <span>此方案已有購買、報名或權益紀錄，授課課程、課程權限等級、包含實體課與加購實體課設定已鎖定。如需不同權益，請新增方案並停用或封存此方案。售價、標題、排序與啟用狀態仍可修改。</span>
+              </div>
+            )}
+            <div><Label htmlFor="plan-grants-text">授課 course code（逗號分隔）</Label><Input id="plan-grants-text" data-testid="input-plan-grants" disabled={rightsLocked} value={planDialog.data.grantsText || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, grantsText: e.target.value } }))} placeholder="ai-video, vibecoding" /></div>
             <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
               <div>
                 <Label>每課程權限等級（選填）</Label>
@@ -1021,7 +1078,8 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
                           className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                           value={selectedId || ""}
                           onChange={(e) => setCourseAccessLevel(course.id, e.target.value ? Number(e.target.value) : null)}
-                          disabled={accessLevelsLoading || !!accessLevelsError}
+                          disabled={rightsLocked || accessLevelsLoading || !!accessLevelsError}
+                          aria-label={`${course.title} 權限等級`}
                         >
                           <option value="">（留白；全部留白時沿用既有完整權限）</option>
                           {selectedUnavailable && <option value={selectedId}>目前設定的等級已停用或封存</option>}
@@ -1097,6 +1155,7 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPlanDialog({ open: false, mode: "create", productId: 0, data: {} })}>取消</Button>
+            {planDialog.data.saveError && <p role="alert" className="w-full rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive" data-testid="plan-save-error">{planDialog.data.saveError}</p>}
             <Button onClick={savePlan} data-testid="button-save-plan">儲存</Button>
           </DialogFooter>
         </DialogContent>

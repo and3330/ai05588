@@ -17,6 +17,13 @@ import {
 
 const router: IRouter = Router();
 import { isManagedCatalogWrite, managedCatalogConflict } from "../lib/managedCourseCatalog";
+import { getPlanDependencies, changesPurchasedRights, RETIREMENT_MESSAGE, LEGACY_READONLY } from "../lib/catalogRetirement";
+
+// Keep reads/bookmarks working, but never route old writes into the live catalog.
+router.all("/admin/crowdfunding{/*legacyPath}", requireAdmin, (req, res, next) => {
+  if (req.method === "GET" || req.method === "HEAD") { next(); return; }
+  res.status(409).json(LEGACY_READONLY);
+});
 
 function guardCourseManagedCatalog(kind: "new-product" | "product" | "new-plan" | "plan") {
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -265,17 +272,18 @@ router.get("/admin/products", requireAdmin, async (_req, res) => {
   try {
     const products = await db.select().from(productsTable);
     const allPlans = await db.select().from(productPlansTable);
-    const [accessMappings, planServices, counts] = await Promise.all([
+    const [accessMappings, planServices, counts, dependencies] = await Promise.all([
       getPlanAccessLevelMappings(allPlans.map((plan) => plan.id)),
       getPlanServiceIds(allPlans.map((plan) => plan.id)),
       countPaidByPlanCodes(allPlans.map((p) => p.code)),
+      getPlanDependencies(db, allPlans.map(p => p.id)),
     ]);
 
     const payload = products.map((p) => {
       const plans = allPlans
         .filter((pl) => pl.productId === p.id)
         .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((pl) => ({ ...pl, courseAccessLevels: accessMappings.get(pl.id) ?? [], allowedServiceIds: planServices.get(pl.id) ?? [], paidCount: counts[pl.code] || 0 }));
+        .map((pl) => ({ ...pl, courseAccessLevels: accessMappings.get(pl.id) ?? [], allowedServiceIds: planServices.get(pl.id) ?? [], paidCount: counts[pl.code] || 0, dependencies: dependencies.get(pl.id) }));
       const realCount = plans.reduce((s, x) => s + x.paidCount, 0);
       return {
         ...p,
@@ -474,6 +482,12 @@ router.put("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), 
   try {
     const [existing] = await db.select().from(productPlansTable).where(eq(productPlansTable.id, id)).limit(1);
     if (!existing) { res.status(404).json({ message: "找不到方案" }); return; }
+    const dependencies = (await getPlanDependencies(db, [id])).get(id);
+    const currentMappings = (await getPlanAccessLevelMappings([id])).get(id) ?? [];
+    if (dependencies?.rightsLocked && changesPurchasedRights(existing, b, currentMappings)) {
+      res.status(409).json({ code: "PURCHASED_RIGHTS_LOCKED", message: RETIREMENT_MESSAGE, dependencies });
+      return;
+    }
     if (b.includesPhysicalClass ?? existing.includesPhysicalClass) {
       const [product] = await db.select().from(productsTable)
         .where(eq(productsTable.id, patch.productId ?? existing.productId)).limit(1);
@@ -513,14 +527,10 @@ router.delete("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"
   try {
     const [plan] = await db.select().from(productPlansTable).where(eq(productPlansTable.id, id)).limit(1);
     if (!plan) { res.status(404).json({ message: "找不到方案" }); return; }
-    const counts = await countPaidByPlanCodes([plan.code]);
-    if ((counts[plan.code] || 0) > 0) {
-      const [row] = await db.update(productPlansTable).set({ isActive: false, updatedAt: new Date() }).where(eq(productPlansTable.id, id)).returning();
-      res.json({ deactivated: true, plan: row });
-      return;
-    }
-    await db.delete(productPlansTable).where(eq(productPlansTable.id, id));
-    res.json({ deleted: true });
+    // Never physically delete catalog identities: pending callbacks and older
+    // order rows can reference them even when paidCount is still zero.
+    const [row] = await db.update(productPlansTable).set({ isActive: false, updatedAt: new Date() }).where(eq(productPlansTable.id, id)).returning();
+    res.json({ deactivated: true, plan: row });
   } catch (err) {
     console.error("Admin delete plan error:", err);
     res.status(500).json({ message: "刪除方案失敗" });

@@ -12,6 +12,7 @@ import { eq, asc, sql, and, inArray } from "drizzle-orm";
 import { getUserEnrolledCourseSlugs, getUserCourseAccess, isLessonAllowedByCourseAccess, grantCoursesToUser } from "../lib/courseAccess";
 import { GetAdminCourseStudentsParams, GetAdminCourseStudentsQueryParams, GetAdminCourseStudentsResponse } from "@workspace/api-zod";
 import { getCourseStudentRoster } from "../lib/courseStudentRoster";
+import { levelHasOrderDependencies, RETIREMENT_MESSAGE } from "../lib/catalogRetirement";
 
 const router: IRouter = Router();
 
@@ -214,6 +215,15 @@ router.put("/admin/courses/:courseId/access-levels/:levelId", requireAccessLevel
     res.status(400).json({ message: "lessonIds 必須全部屬於此課程且不可為空或重複" }); return;
   }
   const patch: Record<string, unknown> = { updatedAt: new Date() };
+  const [existingLevel] = await db.select().from(courseAccessLevelsTable).where(and(
+    eq(courseAccessLevelsTable.id, levelId), eq(courseAccessLevelsTable.courseId, courseId),
+  )).limit(1);
+  if (!existingLevel) { res.status(404).json({ message: "找不到權限等級" }); return; }
+  const changesRights = (b.isActive !== undefined && b.isActive !== existingLevel.isActive)
+    || (b.lessonIds !== undefined && JSON.stringify([...(b.lessonIds as number[])].sort()) !== JSON.stringify([...existingLevel.lessonIds].sort()));
+  if (changesRights && await levelHasOrderDependencies(levelId)) {
+    res.status(409).json({ code: "PURCHASED_RIGHTS_LOCKED", message: RETIREMENT_MESSAGE }); return;
+  }
   if (b.code !== undefined) patch.code = b.code;
   if (b.title !== undefined) patch.title = b.title.trim();
   if (b.description !== undefined) patch.description = b.description;
@@ -229,6 +239,9 @@ router.put("/admin/courses/:courseId/access-levels/:levelId", requireAccessLevel
 router.post("/admin/courses/:courseId/access-levels/:levelId/archive", requireAccessLevelAdmin, async (req, res) => {
   const courseId = Number(req.params.courseId), levelId = Number(req.params.levelId);
   if (!Number.isInteger(courseId) || !Number.isInteger(levelId)) { res.status(400).json({ message: "無效 ID" }); return; }
+  if (await levelHasOrderDependencies(levelId)) {
+    res.status(409).json({ code: "PURCHASED_RIGHTS_LOCKED", message: RETIREMENT_MESSAGE }); return;
+  }
   const [row] = await db.update(courseAccessLevelsTable).set({ isActive: false, archivedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(courseAccessLevelsTable.id, levelId), eq(courseAccessLevelsTable.courseId, courseId))).returning();
   if (!row) { res.status(404).json({ message: "找不到權限等級" }); return; }

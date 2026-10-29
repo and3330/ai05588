@@ -1,6 +1,6 @@
 import { db } from "@workspace/db";
-import { productsTable, productPlansTable, salesPagesTable } from "@workspace/db/schema";
-import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { productsTable, productPlansTable } from "@workspace/db/schema";
+import { eq, sql } from "drizzle-orm";
 
 const PRODUCTS = [
   {
@@ -61,17 +61,7 @@ export async function seedProducts() {
       let productId: number;
       if (existing.length > 0) {
         productId = existing[0].id;
-        await db
-          .update(productsTable)
-          .set({
-            title: productData.title,
-            subtitle: productData.subtitle,
-            brandColor: productData.brandColor,
-            originalPrice: productData.originalPrice,
-            productMatch: productData.productMatch,
-            updatedAt: new Date(),
-          })
-          .where(eq(productsTable.id, productId));
+        // Existing catalog is admin-owned. Startup must never overwrite it.
       } else {
         const [inserted] = await db
           .insert(productsTable)
@@ -94,33 +84,11 @@ export async function seedProducts() {
             isActive: true,
           });
           console.log(`[seed-products] Created plan "${plan.code}"`);
-        } else {
-          await db
-            .update(productPlansTable)
-            .set({
-              productId,
-              title: plan.title,
-              description: plan.description,
-              price: plan.price,
-              originalPrice: plan.originalPrice,
-              badge: plan.badge,
-              features: plan.features,
-              grantsCourseCodes: plan.grantsCourseCodes,
-              sortOrder: plan.sortOrder,
-              isActive: true,
-              updatedAt: new Date(),
-            })
-            .where(eq(productPlansTable.id, existingPlan[0].id));
         }
       }
 
-      const canonicalCodes = plans.map((p) => p.code);
-      if (canonicalCodes.length > 0) {
-        await db
-          .update(productPlansTable)
-          .set({ isActive: false, updatedAt: new Date() })
-          .where(and(eq(productPlansTable.productId, productId), notInArray(productPlansTable.code, canonicalCodes)));
-      }
+      // Plans absent from this bootstrap list may be admin-created offers.
+      // Retirement is explicit in admin, never inferred from seed membership.
     }
 
     // Self-heal sales_pages.product_id for pages seeded by migrate-products.sql
