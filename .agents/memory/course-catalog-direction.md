@@ -39,3 +39,11 @@ The owner reiterated that course-local pricing and the separate package editor w
 **Why:** duplicate editing surfaces, not merely navigation labels, caused the confusion. Use course names and plain-language purchased-benefit summaries rather than asking administrators to enter course codes.
 
 **How to apply:** fixed staff package/content controls also belong in the central editor. The legacy USD course upsell remains a clearly labelled advanced exception until its distinct checkout mechanism is deliberately migrated.
+
+## Staff sales-page webinar staging
+
+The owner wants the staff course sidebar to become a seminar registration entry, but explicitly deferred Livecast binding. Keep the existing checkout intact.
+
+**Why:** the seminar entry and the paid order flow serve different stages; adding a button is not permission to activate a third-party registration system.
+
+**How to apply:** obtain confirmation before enabling Livecast or replacing the paid checkout. Do not alter the existing eWebinar integration as part of this staging.

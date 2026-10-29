@@ -8,6 +8,7 @@ import { registerHref } from "./PhysicalClassesStory";
 import { StudentShowcaseSection } from "./StudentShowcaseSection";
 import { formatCommunityCount } from "../lib/communityStats";
 import { DeferredVimeo } from "./DeferredVimeo";
+import { StaffWebinarButton } from "./StaffWebinarButton";
 import "./physical-classes.css";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
@@ -304,11 +305,9 @@ export function PhysicalClassesRegisterCard() {
       </div>
       <div role="note" className="flex gap-2.5 rounded-xl border border-amber-500/40 bg-amber-50 p-3.5 text-[13px] leading-relaxed">
         <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-        <p><span className="font-black text-amber-900">請確認選擇「直播課」梯次。</span><span className={`block ${MUTED}`}>報名頁可能同時列出實體課；日期、名額與價格以下一頁為準，已購線上課學員登入後由系統確認優惠價。</span></p>
+        <p><span className="font-black text-amber-900">先參加 AI 超級主理人課程說明會。</span><span className={`block ${MUTED}`}>了解課程內容與學習方式，再決定適合你的方案。說明會報名即將開放。</span></p>
       </div>
-      <Link href={registerHref()} data-testid="card-register" className="pc-cta flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 font-black text-white transition hover:-translate-y-0.5">
-        選擇直播梯次並報名 <ArrowRight aria-hidden className="h-4 w-4" />
-      </Link>
+      <StaffWebinarButton testId="card-register" className="pc-cta flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 font-black text-white transition hover:-translate-y-0.5" />
       <p className={`flex items-center gap-1.5 text-[11px] ${MUTED}`}><ShieldCheck aria-hidden className="h-3.5 w-3.5 text-primary" />不保證收入或獲利；AI 員工執行，關鍵決定由你審核。</p>
     </div>
   </div>;

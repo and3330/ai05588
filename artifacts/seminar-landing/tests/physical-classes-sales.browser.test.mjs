@@ -69,7 +69,7 @@ try {
       assert.ok(await page.$("[data-testid=pc-instructor-videos] button, [data-testid=pc-instructor-videos] iframe"), `${w}: interview video control`);
       assert.ok(await page.$eval("#instructor img", i => i.alt.includes("小安老師")), "instructor photo alt");
       assert.ok(await page.$("[data-testid=register-card] .pc-inset"), "card inset panel");
-      assert.equal(await page.$eval("[data-testid=card-register]", a => new URL(a.href).pathname), "/physical-classes/register");
+      assert.equal(await page.$eval("[data-testid=card-register]", a => a.tagName), "BUTTON");
     }
     for (const id of ["instructor", "shift", "outcomes", "team", "day", "prereq", "faq"]) assert.ok(await page.$(`#${id}`), `section ${id}`);
     const banner = await page.$eval("[data-testid=top-banner]", e => {
@@ -100,7 +100,15 @@ try {
     }
     // Every register link preserves query
     const hrefs = await page.$$eval('a[href*="/physical-classes/register"]', as => as.map(a => a.getAttribute("href")));
-    assert.ok(hrefs.length >= 4); for (const h of hrefs) assert.equal(h, "/physical-classes/register?cohortId=42&utm=x&courseSlug=ai-staff-gorkbot");
+    assert.ok(hrefs.length >= 3); for (const h of hrefs) assert.equal(h, "/physical-classes/register?cohortId=42&utm=x&courseSlug=ai-staff-gorkbot");
+    const cardLayout = await page.$eval("[data-testid=pc-registration-sidebar] > div", e => ({
+      overflow: getComputedStyle(e).overflowY,
+      maxHeight: getComputedStyle(e).maxHeight,
+      clipped: e.scrollHeight > e.clientHeight + 1,
+    }));
+    assert.equal(cardLayout.maxHeight, "none");
+    assert.ok(!["auto", "scroll"].includes(cardLayout.overflow));
+    assert.equal(cardLayout.clipped, false, "registration card fully expands");
     await page.screenshot({ path: `${shotDir}/pc-${w}.png`, fullPage: true });
     await page.close();
   }
@@ -129,12 +137,15 @@ try {
     await sp.waitForFunction(t => document.querySelector("[data-testid=founder-results]")?.innerText.includes(t), { timeout: 5000 }, want);
     await sp.close();
   }
-  // Card CTA navigates with query
+  // Webinar button is staged only: no checkout navigation or widget activation.
   const cp = await newPage(1440);
   await cp.goto(`${base}/physical-classes?cohortId=7`, { waitUntil: "networkidle0" });
-  await cp.click("[data-testid=card-register]");
-  await cp.waitForFunction(() => location.pathname === "/physical-classes/register");
-  assert.equal(new URL(cp.url()).search, "?cohortId=7&courseSlug=ai-staff-gorkbot"); await cp.close();
+  await cp.$eval("[data-testid=card-register]", e => e.focus());
+  await cp.keyboard.press("Enter");
+  await cp.waitForFunction(() => document.body.innerText.includes("說明會報名尚未開放"));
+  assert.equal(new URL(cp.url()).pathname, "/physical-classes");
+  assert.equal(await cp.$$eval('script[src*="livecast-widget"], [data-livecast-register]', es => es.length), 0);
+  await cp.close();
   // Banner image mode via injected fixture (production config untouched)
   for (const [w, img, expect] of [[1440, "/images/ai-staff-banner.webp", "image"], [390, "/__missing-banner.jpg", "error"], [390, "", "empty"]]) {
     const bp = await newPage(w);

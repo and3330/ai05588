@@ -25,7 +25,7 @@ export default function PhysicalClasses() {
           <PhysicalClassesStory />
         </div>
         <aside className="min-w-0 px-5 pb-6 lg:px-0 lg:pt-10" data-testid="pc-registration-sidebar" aria-label="課程報名資訊">
-          <div className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto">
+          <div className="lg:sticky lg:top-24">
             <PhysicalClassesRegisterCard />
           </div>
         </aside>
