@@ -13,12 +13,13 @@ export const MANAGED_PRODUCT_SLUGS = ["ai-staff-packages", "ai-monthly-live"] as
 
 export const MONTHLY_LIVE_SALE_PATH = `/physical-classes/register?courseSlug=${STAFF_COURSE_SLUG}&offer=monthly-live`;
 
-export type CourseTab = "basic" | "lessons" | "sales" | "cohorts";
+export type CourseTab = "basic" | "lessons" | "sales" | "cohorts" | "students";
 export const COURSE_TABS: Array<{ id: CourseTab; label: string }> = [
   { id: "basic", label: "基本設定" },
   { id: "lessons", label: "課程單元" },
   { id: "sales", label: "方案與售價" },
   { id: "cohorts", label: "梯次與報名" },
+  { id: "students", label: "學員與權益" },
 ];
 
 export function courseWorkspaceHref(courseSlug: string, tab: CourseTab = "basic") {

@@ -7,6 +7,83 @@
  */
 import * as zod from "zod";
 
+export const GetAdminCourseStudentsParams = zod.object({
+  courseId: zod.coerce.number().min(1),
+});
+
+export const getAdminCourseStudentsQueryQMax = 100;
+
+export const getAdminCourseStudentsQueryPageDefault = 1;
+
+export const GetAdminCourseStudentsQueryParams = zod.object({
+  q: zod.coerce.string().max(getAdminCourseStudentsQueryQMax).optional(),
+  page: zod.coerce
+    .number()
+    .min(1)
+    .default(getAdminCourseStudentsQueryPageDefault),
+});
+
+export const GetAdminCourseStudentsResponse = zod.object({
+  students: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+      email: zod.string(),
+      role: zod.string(),
+      enrolled: zod.boolean(),
+      allowedLessonCount: zod.number(),
+      totalLessonCount: zod.number(),
+      permanent: zod.union([
+        zod.object({
+          mode: zod.enum(["legacy", "scoped"]),
+          source: zod.string().nullable(),
+          grantedAt: zod.string(),
+          levels: zod.array(zod.string()),
+        }),
+        zod.null(),
+      ]),
+      timedRights: zod.array(
+        zod.object({
+          id: zod.string(),
+          kind: zod.enum(["recordings", "monthly_live"]),
+          planCode: zod.string(),
+          startsAt: zod.string(),
+          expiresAt: zod.string(),
+          status: zod.enum(["active", "upcoming", "expired"]),
+          lessonCount: zod.number(),
+        }),
+      ),
+      seats: zod.array(
+        zod.object({
+          id: zod.string(),
+          deliveryMode: zod.enum(["physical", "live"]),
+          registrationId: zod.string().nullable(),
+        }),
+      ),
+      registrations: zod.array(
+        zod.object({
+          id: zod.string(),
+          cohortId: zod.number(),
+          cohortName: zod.string(),
+          deliveryMode: zod.enum(["physical", "live"]),
+          status: zod.enum([
+            "held",
+            "confirmed",
+            "expired",
+            "cancelled",
+            "needs_review",
+          ]),
+          paymentStatus: zod.enum(["pending", "paid", "failed"]),
+        }),
+      ),
+    }),
+  ),
+  total: zod.number(),
+  page: zod.number(),
+  pageSize: zod.number(),
+  asOf: zod.string(),
+});
+
 /**
  * Returns server health status
  * @summary Health check

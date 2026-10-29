@@ -5,6 +5,123 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type CoursePermanentRightMode =
+  (typeof CoursePermanentRightMode)[keyof typeof CoursePermanentRightMode];
+
+export const CoursePermanentRightMode = {
+  legacy: "legacy",
+  scoped: "scoped",
+} as const;
+
+export interface CoursePermanentRight {
+  mode: CoursePermanentRightMode;
+  /** @nullable */
+  source: string | null;
+  grantedAt: string;
+  levels: string[];
+}
+
+export type CourseTimedRightKind =
+  (typeof CourseTimedRightKind)[keyof typeof CourseTimedRightKind];
+
+export const CourseTimedRightKind = {
+  recordings: "recordings",
+  monthly_live: "monthly_live",
+} as const;
+
+export type CourseTimedRightStatus =
+  (typeof CourseTimedRightStatus)[keyof typeof CourseTimedRightStatus];
+
+export const CourseTimedRightStatus = {
+  active: "active",
+  upcoming: "upcoming",
+  expired: "expired",
+} as const;
+
+export interface CourseTimedRight {
+  id: string;
+  kind: CourseTimedRightKind;
+  planCode: string;
+  startsAt: string;
+  expiresAt: string;
+  status: CourseTimedRightStatus;
+  lessonCount: number;
+}
+
+export type CourseStudentSeatDeliveryMode =
+  (typeof CourseStudentSeatDeliveryMode)[keyof typeof CourseStudentSeatDeliveryMode];
+
+export const CourseStudentSeatDeliveryMode = {
+  physical: "physical",
+  live: "live",
+} as const;
+
+export interface CourseStudentSeat {
+  id: string;
+  deliveryMode: CourseStudentSeatDeliveryMode;
+  /** @nullable */
+  registrationId: string | null;
+}
+
+export type CourseStudentRegistrationDeliveryMode =
+  (typeof CourseStudentRegistrationDeliveryMode)[keyof typeof CourseStudentRegistrationDeliveryMode];
+
+export const CourseStudentRegistrationDeliveryMode = {
+  physical: "physical",
+  live: "live",
+} as const;
+
+export type CourseStudentRegistrationStatus =
+  (typeof CourseStudentRegistrationStatus)[keyof typeof CourseStudentRegistrationStatus];
+
+export const CourseStudentRegistrationStatus = {
+  held: "held",
+  confirmed: "confirmed",
+  expired: "expired",
+  cancelled: "cancelled",
+  needs_review: "needs_review",
+} as const;
+
+export type CourseStudentRegistrationPaymentStatus =
+  (typeof CourseStudentRegistrationPaymentStatus)[keyof typeof CourseStudentRegistrationPaymentStatus];
+
+export const CourseStudentRegistrationPaymentStatus = {
+  pending: "pending",
+  paid: "paid",
+  failed: "failed",
+} as const;
+
+export interface CourseStudentRegistration {
+  id: string;
+  cohortId: number;
+  cohortName: string;
+  deliveryMode: CourseStudentRegistrationDeliveryMode;
+  status: CourseStudentRegistrationStatus;
+  paymentStatus: CourseStudentRegistrationPaymentStatus;
+}
+
+export interface CourseStudent {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  enrolled: boolean;
+  allowedLessonCount: number;
+  totalLessonCount: number;
+  permanent: CoursePermanentRight | null;
+  timedRights: CourseTimedRight[];
+  seats: CourseStudentSeat[];
+  registrations: CourseStudentRegistration[];
+}
+
+export interface CourseStudentRoster {
+  students: CourseStudent[];
+  total: number;
+  page: number;
+  pageSize: number;
+  asOf: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -548,6 +665,17 @@ export interface AiToolResultResponse {
   result: string;
   createdAt: string;
 }
+
+export type GetAdminCourseStudentsParams = {
+  /**
+   * @maxLength 100
+   */
+  q?: string;
+  /**
+   * @minimum 1
+   */
+  page?: number;
+};
 
 export type CompleteLesson200 = {
   message: string;

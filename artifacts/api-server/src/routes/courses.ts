@@ -10,6 +10,8 @@ import {
 } from "@workspace/db/schema";
 import { eq, asc, sql, and, inArray } from "drizzle-orm";
 import { getUserEnrolledCourseSlugs, getUserCourseAccess, isLessonAllowedByCourseAccess, grantCoursesToUser } from "../lib/courseAccess";
+import { GetAdminCourseStudentsParams, GetAdminCourseStudentsQueryParams, GetAdminCourseStudentsResponse } from "@workspace/api-zod";
+import { getCourseStudentRoster } from "../lib/courseStudentRoster";
 
 const router: IRouter = Router();
 
@@ -42,6 +44,32 @@ function requireAdmin(req: any, res: any, next: any) {
     })
     .catch(() => res.status(500).json({ message: "伺服器錯誤" }));
 }
+
+router.get("/admin/courses/:courseId/students", requireAdmin, async (req, res, next): Promise<void> => {
+  const params = GetAdminCourseStudentsParams.safeParse(req.params);
+  const query = GetAdminCourseStudentsQueryParams.safeParse(req.query);
+  if (!params.success || !query.success || !Number.isSafeInteger(params.data.courseId)
+    || !Number.isSafeInteger(query.data.page) || query.data.page > 1_000_000
+    || (req.query.q !== undefined && typeof req.query.q !== "string")
+    || (req.query.page !== undefined && typeof req.query.page !== "string")) {
+    res.status(400).json({ message: "課程、頁碼或搜尋格式不正確" });
+    return;
+  }
+  try {
+    const [course] = await db.select({ id: coursesTable.id }).from(coursesTable)
+      .where(eq(coursesTable.id, params.data.courseId)).limit(1);
+    if (!course) {
+      res.status(404).json({ message: "找不到課程" });
+      return;
+    }
+    const roster = await db.transaction(tx =>
+      getCourseStudentRoster(tx, course.id, query.data.q ?? "", query.data.page),
+    { isolationLevel: "repeatable read", accessMode: "read only" });
+    res.json(GetAdminCourseStudentsResponse.parse(roster));
+  } catch (error) {
+    next(error);
+  }
+});
 
 function requireAccessLevelAdmin(req: any, res: any, next: any) {
   if (!req.session?.userId) {

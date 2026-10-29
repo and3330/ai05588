@@ -10,7 +10,7 @@ redirect), not the source — even though `package.json` `exports` points at
 `./src/index.ts`. So you must rebuild the lib: `pnpm --filter @workspace/api-zod exec tsc -b`.
 
 **Trap:** that `tsc -b` fails with TS2308 "Module ./generated/api has already
-exported a member named X" for request-body names that orval emits as BOTH a zod
+exported a member named X" for request-body or parameter names that orval emits as BOTH a zod
 schema (value) in `generated/api.ts` AND a TS type in `generated/types/`. Same name,
 two `export *` in `src/index.ts` → ambiguity.
 
@@ -19,8 +19,8 @@ two `export *` in `src/index.ts` → ambiguity.
 The explicit re-export overrides the star ambiguity; the zod schema (value) is the
 source of truth. Compute the full collision set programmatically (intersection of
 `export const` names in `api.ts` with exported names in `types/`) — don't fix them
-one-at-a-time. As of this writing the set was: CreateOpenaiConversationBody,
-GenerateAiToolBody, ReorderAdminContentsBody, SendOpenaiMessageBody.
+one-at-a-time. Path parameters use an operation's `Params` schema name while query
+parameter interfaces may also use `Params`, so GET operations can collide too.
 
 **Why:** the prebuilt `dist` predated those operations being added to the spec, so
 the rebuild had silently been broken; the app still ran because dev runs via `tsx`

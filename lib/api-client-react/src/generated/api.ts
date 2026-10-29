@@ -34,12 +34,14 @@ import type {
   CheckoutResponse,
   CheckoutSessionStatus,
   CompleteLesson200,
+  CourseStudentRoster,
   CreateOpenaiConversationBody,
   CreditTransaction,
   CreditsBalance,
   ErrorResponse,
   GenerateAiToolBody,
   GenerationRecord,
+  GetAdminCourseStudentsParams,
   GetCheckoutSessionParams,
   HealthStatus,
   LessonDetail,
@@ -65,6 +67,120 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+export const getGetAdminCourseStudentsUrl = (
+  courseId: number,
+  params?: GetAdminCourseStudentsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/courses/${courseId}/students?${stringifiedParams}`
+    : `/api/admin/courses/${courseId}/students`;
+};
+
+export const getAdminCourseStudents = async (
+  courseId: number,
+  params?: GetAdminCourseStudentsParams,
+  options?: RequestInit,
+): Promise<CourseStudentRoster> => {
+  return customFetch<CourseStudentRoster>(
+    getGetAdminCourseStudentsUrl(courseId, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAdminCourseStudentsQueryKey = (
+  courseId: number,
+  params?: GetAdminCourseStudentsParams,
+) => {
+  return [
+    `/api/admin/courses/${courseId}/students`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetAdminCourseStudentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminCourseStudents>>,
+  TError = ErrorType<void>,
+>(
+  courseId: number,
+  params?: GetAdminCourseStudentsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminCourseStudents>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getGetAdminCourseStudentsQueryKey(courseId, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminCourseStudents>>
+  > = ({ signal }) =>
+    getAdminCourseStudents(courseId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!courseId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminCourseStudents>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminCourseStudentsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminCourseStudents>>
+>;
+export type GetAdminCourseStudentsQueryError = ErrorType<void>;
+
+export function useGetAdminCourseStudents<
+  TData = Awaited<ReturnType<typeof getAdminCourseStudents>>,
+  TError = ErrorType<void>,
+>(
+  courseId: number,
+  params?: GetAdminCourseStudentsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminCourseStudents>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminCourseStudentsQueryOptions(
+    courseId,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * Returns server health status

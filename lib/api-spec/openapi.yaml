@@ -31,6 +31,36 @@ tags:
   - name: stripe
     description: Payment and checkout operations
 paths:
+  /admin/courses/{courseId}/students:
+    get:
+      operationId: getAdminCourseStudents
+      tags: [admin]
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: Course-local rights and registrations, read only
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseStudentRoster"
+        "400":
+          description: Invalid query
+        "401":
+          description: Login required
+        "403":
+          description: Admin required
+        "404":
+          description: Course not found
   /healthz:
     get:
       operationId: healthCheck
@@ -971,6 +1001,79 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
+    CourseStudentRoster:
+      type: object
+      required: [students, total, page, pageSize, asOf]
+      properties:
+        students:
+          type: array
+          items: { $ref: "#/components/schemas/CourseStudent" }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        asOf: { type: string }
+    CourseStudent:
+      type: object
+      required: [id, name, email, role, enrolled, allowedLessonCount, totalLessonCount, permanent, timedRights, seats, registrations]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string }
+        enrolled: { type: boolean }
+        allowedLessonCount: { type: integer }
+        totalLessonCount: { type: integer }
+        permanent:
+          anyOf:
+            - $ref: "#/components/schemas/CoursePermanentRight"
+            - type: "null"
+        timedRights:
+          type: array
+          items: { $ref: "#/components/schemas/CourseTimedRight" }
+        seats:
+          type: array
+          items: { $ref: "#/components/schemas/CourseStudentSeat" }
+        registrations:
+          type: array
+          items: { $ref: "#/components/schemas/CourseStudentRegistration" }
+    CoursePermanentRight:
+      type: object
+      required: [mode, source, grantedAt, levels]
+      properties:
+        mode: { type: string, enum: [legacy, scoped] }
+        source: { type: ["string", "null"] }
+        grantedAt: { type: string }
+        levels:
+          type: array
+          items: { type: string }
+    CourseTimedRight:
+      type: object
+      required: [id, kind, planCode, startsAt, expiresAt, status, lessonCount]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [recordings, monthly_live] }
+        planCode: { type: string }
+        startsAt: { type: string }
+        expiresAt: { type: string }
+        status: { type: string, enum: [active, upcoming, expired] }
+        lessonCount: { type: integer }
+    CourseStudentSeat:
+      type: object
+      required: [id, deliveryMode, registrationId]
+      properties:
+        id: { type: string }
+        deliveryMode: { type: string, enum: [physical, live] }
+        registrationId: { type: ["string", "null"] }
+    CourseStudentRegistration:
+      type: object
+      required: [id, cohortId, cohortName, deliveryMode, status, paymentStatus]
+      properties:
+        id: { type: string }
+        cohortId: { type: integer }
+        cohortName: { type: string }
+        deliveryMode: { type: string, enum: [physical, live] }
+        status: { type: string, enum: [held, confirmed, expired, cancelled, needs_review] }
+        paymentStatus: { type: string, enum: [pending, paid, failed] }
     HealthStatus:
       type: object
       properties:

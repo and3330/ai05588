@@ -3,12 +3,13 @@ import { Link, useLocation, useSearch } from "wouter";
 import { motion } from "framer-motion";
 import {
   BookOpen, Plus, Save, Loader2, X, AlertTriangle, Archive, LockKeyhole, ArrowLeft, Search, RefreshCw,
-  Radio, ChevronRight, Edit, ExternalLink, CalendarDays, Layers, Tag,
+  Radio, ChevronRight, Edit, ExternalLink, CalendarDays, Layers, Tag, Users,
 } from "lucide-react";
 import AdminProducts from "./admin-products";
 import { CohortsManager } from "./admin-cohorts";
 import { StaffPackageConfig } from "@/components/cohorts/staff-package-config";
 import { StaffContentConfig } from "@/components/cohorts/staff-content-config";
+import { CourseStudentsPanel } from "@/components/courses/course-students-panel";
 import { COURSE_TABS, STAFF_COURSE_SLUG, courseWorkspaceHref, type CourseTab } from "@/lib/course-center";
 
 interface Course {
@@ -109,7 +110,12 @@ export default function AdminCourses() {
       <CourseWorkspace
         course={selected}
         tab={tab}
-        onTab={(t) => setLocation(courseWorkspaceHref(selected.slug, t), { replace: true })}
+        onTab={(t) => {
+          const keep = new URLSearchParams();
+          for (const k of ["studentsQ", "studentsPage"]) { const v = params.get(k); if (v) keep.set(k, v); }
+          const extra = keep.toString();
+          setLocation(courseWorkspaceHref(selected.slug, t) + (extra ? `&${extra}` : ""), { replace: true });
+        }}
         onSaved={(c) => setCourses((list) => (list || []).map((x) => (x.id === c.id ? c : x)))}
       />
     );
@@ -257,7 +263,7 @@ function WorkspaceSkeleton() {
   return <div className="space-y-4"><div className="h-28 rounded-2xl bg-muted animate-pulse" /><div className="h-64 rounded-2xl bg-muted animate-pulse" /></div>;
 }
 
-const TAB_ICON: Record<CourseTab, React.ElementType> = { basic: Edit, lessons: Layers, sales: Tag, cohorts: CalendarDays };
+const TAB_ICON: Record<CourseTab, React.ElementType> = { basic: Edit, lessons: Layers, sales: Tag, cohorts: CalendarDays, students: Users };
 
 function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab: CourseTab; onTab: (t: CourseTab) => void; onSaved: (c: Course) => void }) {
   const tabRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
@@ -332,6 +338,7 @@ function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab:
             <CohortsManager scopeCourseId={course.id} embedded />
           </div>
         )}
+        {tab === "students" && <CourseStudentsPanel key={course.id} courseId={course.id} courseSlug={course.slug} />}
       </div>
     </div>
   );
