@@ -41,13 +41,17 @@ PAY4U_ACCESS_TOKEN = "6ECD54C9A660D474ADBB1482056202ABF4BF5F9EDE826D5D79DDB9C6A6
 ERP_API_KEY = "erp_ed3a4b7a502406a535bc15e1a7480f88b7f57d717482cee9"
 MANYCHAT_API_KEY = "mc_12c6b1ce23a8598aaff6df539d389849a8ee23757b220965"
 MANYCHAT_PAGE_TOKEN = "3809652:99386ed409068715adb342bc0b8fce70"
+MCP_PUBLIC_URL = "https://noncodingai.com"
+SELLCASE_AUTHORIZATION_URL = "https://icta-webinar.com/authorize"
+SELLCASE_BASE_URL = "https://icta-webinar.com"
+SELLCASE_CLIENT_ID = "jwfc0PfuxHE6UWLKRakrMYFehG6MEsDH3ozvwr2y0Nk"
+SELLCASE_MCP_URL = "https://icta-webinar.com/mcp"
+SELLCASE_SCOPE = "webinars:read sessions:read registrations:read"
+SELLCASE_TOKEN_URL = "https://icta-webinar.com/token"
 
 [userenv.development]
 
 [userenv.production]
-MCP_PUBLIC_URL = "https://noncodingai.com"
-SELLCASE_BASE_URL = "https://icta-webinar.com"
-SELLCASE_MCP_URL = "https://icta-webinar.com/mcp"
 MCP_ADMIN_USER_ID = "1"
 
 [objectStorage]
