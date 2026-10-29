@@ -1,4 +1,6 @@
 import React from "react";
+import { Link } from "wouter";
+import { STAFF_COURSE_SLUG, STAFF_SALES_HREF } from "@/lib/course-center";
 import { Plus, Trash2, AlertTriangle, Loader2, Save } from "lucide-react";
 import {
   type CohortFormValues, type CohortStatus, COHORT_STATUS_LABEL, validateCohortForm,
@@ -29,6 +31,7 @@ export function CohortForm({
     setV((p) => ({ ...p, sessions: p.sessions.map((s, j) => (j === i ? { ...s, [k]: val } : s)) }));
 
   // Status options: new cohorts start as draft/open; lifecycle transitions are separate actions.
+  const isStaff = courses.find((c) => String(c.id) === String(v.courseId))?.slug === STAFF_COURSE_SLUG;
   const statusOptions: CohortStatus[] = isNew ? ["draft", "open"] : [initial.status];
 
   return (
@@ -62,15 +65,26 @@ export function CohortForm({
           <input id="cohort-location" className={field} value={v.location} onChange={(e) => set("location", e.target.value)} placeholder={v.deliveryMode === "live" ? "例如：Zoom" : "台北市中山區..."} />
           {v.deliveryMode === "live" && <p className="mt-1 text-xs text-muted-foreground">請填平台名稱，勿填私人會議連結或密碼；切換授課方式後請確認此欄。</p>}
         </div>
-        <div>
-          <label htmlFor="cohort-new-student-price" className={label}>{v.deliveryMode === "live" ? "新生直播課費用（TWD）" : "新生實體課費用（TWD）"}</label>
-          <input id="cohort-new-student-price" data-testid="input-cohort-new-student-price" className={field} inputMode="numeric" value={v.newStudentPriceTwd} onChange={(e) => set("newStudentPriceTwd", e.target.value)} aria-describedby="cohort-prices-help" />
-        </div>
-        <div>
-          <label htmlFor="cohort-alumni-price" className={label}>{v.deliveryMode === "live" ? "舊生直播課費用（TWD）" : "舊生實體課費用（TWD）"}</label>
-          <input id="cohort-alumni-price" data-testid="input-cohort-alumni-price" className={field} inputMode="numeric" value={v.alumniPriceTwd} onChange={(e) => set("alumniPriceTwd", e.target.value)} aria-describedby="cohort-prices-help" />
-        </div>
-        <p id="cohort-prices-help" className="sm:col-span-2 text-xs text-muted-foreground">兩個價格獨立設定，皆為新台幣整數（非分）。舊生資格：一般課程須有這門線上課的有效權限；AI 超級主理人接受任一門課程的學員。實際資格與費用由結帳系統確認。方案已包含課程梯次時不另加收費用。AI 超級主理人套裝改用上方「套裝價格」設定，不使用此梯次價格。</p>
+        {isStaff ? (
+          <div className="sm:col-span-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs" data-testid="note-cohort-staff-pricing">
+            AI 超級主理人的梯次不另設單獨售價，學員費用由套裝與年度加購決定。請至
+            <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-cohort-staff-sales">課程方案與售價</Link>
+            調整。原有梯次價格欄位會原樣保留送出，不會被修改。
+          </div>
+        ) : (
+          <fieldset className="sm:col-span-2 grid gap-3 sm:grid-cols-2 rounded-xl border border-dashed border-border p-3" data-testid="fieldset-cohort-legacy-pricing">
+            <legend className="px-1 text-xs font-bold text-muted-foreground">進階：舊版梯次價格（仍有效）</legend>
+            <div>
+              <label htmlFor="cohort-new-student-price" className={label}>{v.deliveryMode === "live" ? "新生直播課費用（TWD）" : "新生實體課費用（TWD）"}</label>
+              <input id="cohort-new-student-price" data-testid="input-cohort-new-student-price" className={field} inputMode="numeric" value={v.newStudentPriceTwd} onChange={(e) => set("newStudentPriceTwd", e.target.value)} aria-describedby="cohort-prices-help" />
+            </div>
+            <div>
+              <label htmlFor="cohort-alumni-price" className={label}>{v.deliveryMode === "live" ? "舊生直播課費用（TWD）" : "舊生實體課費用（TWD）"}</label>
+              <input id="cohort-alumni-price" data-testid="input-cohort-alumni-price" className={field} inputMode="numeric" value={v.alumniPriceTwd} onChange={(e) => set("alumniPriceTwd", e.target.value)} aria-describedby="cohort-prices-help" />
+            </div>
+            <p id="cohort-prices-help" className="sm:col-span-2 text-xs text-muted-foreground">此課程單獨報名梯次時的收費。兩個價格獨立設定，皆為新台幣整數（非分）。舊生資格須有這門線上課的有效權限；實際資格與費用由結帳系統確認。方案已包含課程梯次時不另加收費用。</p>
+          </fieldset>
+        )}
         <div>
           <label htmlFor="cohort-capacity" className={label}>名額</label>
           <input id="cohort-capacity" data-testid="input-cohort-capacity" className={field} inputMode="numeric" value={v.capacity} onChange={(e) => set("capacity", e.target.value.replace(/[^\d]/g, ""))} />

@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useParams, useLocation } from "wouter";
+import { Link, useParams, useLocation, useSearch } from "wouter";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -234,6 +234,7 @@ export default function AdminLessonEdit() {
   const lessonId = parseInt(params.id ?? "0", 10);
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
+  const search = useSearch();
 
   const { data: lesson, isLoading } = useGetAdminLesson(lessonId, {
     query: { queryKey: getGetAdminLessonQueryKey(lessonId), enabled: lessonId > 0 },
@@ -475,19 +476,19 @@ export default function AdminLessonEdit() {
     return (
       <div className="text-center py-20">
         <p className="text-muted-foreground">找不到此課程</p>
-        <Link href="/admin/lessons">
-          <button className="mt-4 px-4 py-2 bg-primary text-white rounded-xl">返回課程列表</button>
-        </Link>
+        <Link href="/admin/lessons" className="mt-4 inline-block px-4 py-2 bg-primary text-white rounded-xl">返回單元總表</Link>
       </div>
     );
   }
 
   const isSaving = updateMutation.isPending;
+  const ctxCourseId = new URLSearchParams(search).get("courseId") || (lesson as { courseId?: number | null }).courseId || null;
+  const backHref = ctxCourseId ? `/admin/lessons?courseId=${ctxCourseId}` : "/admin/lessons";
 
   return (
     <div className="space-y-6 pb-12">
       <div className="flex items-center justify-between">
-        <Link href="/admin/lessons">
+        <Link href={backHref}>
           <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
             <ArrowLeft className="w-4 h-4" />
             返回課程列表

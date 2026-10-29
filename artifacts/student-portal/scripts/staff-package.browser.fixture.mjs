@@ -63,7 +63,7 @@ const setVal = async (pg, sel, v) => { await pg.click(sel, { clickCount: 3 }); a
 
 try {
   // Admin price config: two prices per mode, active flags, version on PUT, 409 reload.
-  const a = await page("/admin/cohorts");
+  const a = await page("/admin/courses?course=ai-staff-gorkbot&tab=sales");
   await a.waitForSelector('[data-testid="input-staff-live-new"]');
   assert.match(await a.$eval('[data-testid="panel-staff-packages"]', e => e.textContent), /不保留任何梯次日期/);
   await setVal(a, '[data-testid="input-staff-live-new"]', "8000");

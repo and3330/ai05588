@@ -16,6 +16,23 @@ import {
 } from "@workspace/db/schema";
 
 const router: IRouter = Router();
+import { isManagedCatalogWrite, managedCatalogConflict } from "../lib/managedCourseCatalog";
+
+function guardCourseManagedCatalog(kind: "new-product" | "product" | "new-plan" | "plan") {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const managed = await isManagedCatalogWrite(db, {
+        newSlug: kind === "new-product" ? req.body?.slug : undefined,
+        newPlanCode: kind === "new-plan" ? req.body?.code : undefined,
+        productId: kind === "product" || kind === "new-plan" ? Number(req.params.id) : undefined,
+        planId: kind === "plan" ? Number(req.params.id) : undefined,
+        destinationProductId: kind === "plan" && typeof req.body?.productId === "number" ? req.body.productId : undefined,
+      });
+      if (managed) { res.status(409).json(managedCatalogConflict); return; }
+      next();
+    } catch (error) { next(error); }
+  };
+}
 
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   const userId = req.session.userId;
@@ -302,7 +319,7 @@ router.get("/admin/products/plans-list", requireAdminOrSubAdmin, async (_req, re
 });
 
 // ---------- Admin: create / update / delete product ----------
-router.post("/admin/products", requireAdmin, async (req, res) => {
+router.post("/admin/products", requireAdmin, guardCourseManagedCatalog("new-product"), async (req, res) => {
   const b = req.body as Partial<{
     slug: string;
     title: string;
@@ -343,7 +360,7 @@ router.post("/admin/products", requireAdmin, async (req, res) => {
   }
 });
 
-router.put("/admin/products/:id", requireAdmin, async (req, res) => {
+router.put("/admin/products/:id", requireAdmin, guardCourseManagedCatalog("product"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ message: "無效的產品 ID" }); return; }
   const b = req.body as Partial<{
@@ -380,7 +397,7 @@ router.put("/admin/products/:id", requireAdmin, async (req, res) => {
 });
 
 // ---------- Admin: plan CRUD ----------
-router.post("/admin/products/:id/plans", requireAdmin, async (req, res) => {
+router.post("/admin/products/:id/plans", requireAdmin, guardCourseManagedCatalog("new-plan"), async (req, res) => {
   const productId = Number(req.params.id);
   if (!Number.isFinite(productId)) { res.status(400).json({ message: "無效的產品 ID" }); return; }
   const b = req.body as any;
@@ -426,7 +443,7 @@ router.post("/admin/products/:id/plans", requireAdmin, async (req, res) => {
   }
 });
 
-router.put("/admin/plans/:id", requireAdmin, async (req, res) => {
+router.put("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ message: "無效的方案 ID" }); return; }
   const b = req.body as any;
@@ -490,7 +507,7 @@ router.put("/admin/plans/:id", requireAdmin, async (req, res) => {
   }
 });
 
-router.delete("/admin/plans/:id", requireAdmin, async (req, res) => {
+router.delete("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ message: "無效的方案 ID" }); return; }
   try {

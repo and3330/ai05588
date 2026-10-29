@@ -173,8 +173,9 @@ export default function AdminLessons() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <h1 className="text-2xl font-display font-bold text-foreground flex items-center gap-2">
             <BookOpen className="w-6 h-6 text-primary" />
-            課程管理
+            課程單元總表
           </h1>
+          <Link href="/admin/courses" className="text-sm font-medium text-primary hover:underline">前往課程中心</Link>
         </div>
 
         {isLoading ? (
@@ -255,13 +256,19 @@ export default function AdminLessons() {
   // === 課程詳細列表（點進去後） ===
   return (
     <div className="space-y-6">
-      <button
-        onClick={() => setLocation("/admin/lessons")}
-        className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors text-sm font-medium"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        返回課程列表
-      </button>
+      <div className="flex flex-wrap gap-4">
+        {selectedCourse ? (
+          <Link href={`/admin/courses?course=${encodeURIComponent(selectedCourse.slug)}&tab=lessons`} data-testid="link-back-course-workspace" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors text-sm font-medium">
+            <ArrowLeft className="w-4 h-4" />
+            返回課程工作區
+          </Link>
+        ) : (
+          <button onClick={() => setLocation("/admin/lessons")} className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors text-sm font-medium">
+            <ArrowLeft className="w-4 h-4" />
+            返回單元總表
+          </button>
+        )}
+      </div>
 
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-display font-bold text-foreground flex items-center gap-2">
@@ -302,11 +309,9 @@ export default function AdminLessons() {
                   調整順序
                 </button>
               )}
-              <Link href="/admin/lessons/new">
-                <button className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition-colors shadow-md shadow-primary/20">
-                  <Plus className="w-4 h-4" />
-                  新建課程
-                </button>
+              <Link href={`/admin/lessons/new?courseId=${selectedCourseId}`} data-testid="link-new-lesson" className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition-colors shadow-md shadow-primary/20">
+                <Plus className="w-4 h-4" />
+                新增單元
               </Link>
             </>
           )}
@@ -398,7 +403,9 @@ export default function AdminLessons() {
                 {!reorderMode && (
                   <div className="flex items-center gap-2 shrink-0">
                     <button
-                      onClick={() => setLocation(`/admin/lessons/${lesson.id}`)}
+                      onClick={() => setLocation(`/admin/lessons/${lesson.id}?courseId=${selectedCourseId}`)}
+                      aria-label={`編輯 ${lesson.title}`}
+                      data-testid={`button-edit-lesson-${lesson.id}`}
                       className="p-2 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                       title="編輯"
                     >

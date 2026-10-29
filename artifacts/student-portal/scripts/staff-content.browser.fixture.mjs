@@ -47,6 +47,7 @@ function handler(req) {
   }
   if (p === "/api/admin/staff-packages") return json({ packages: [], version: 1 });
   if (p === "/api/admin/cohorts") return json({ cohorts: [] });
+  if (p === "/api/admin/courses") return json([{ id: 30, slug: "ai-staff-gorkbot", title: "AI 超級主理人", isActive: true, comingSoon: false, sortOrder: 0, upsellPriceUsd: null }]);
   if (p === "/api/courses") return json([{ id: 30, slug: "ai-staff-gorkbot", title: "AI 超級主理人", enrolled: true, comingSoon: false, totalLessons: 1, completedLessons: 0 }]);
   if (p === "/api/course-access/me") return json({ rights });
   if (p === "/api/course-seats/me") return json({ seats: [] });
@@ -66,7 +67,7 @@ async function page(path) {
 const txt = (pg, sel) => pg.$eval(sel, e => e.textContent);
 
 try {
-  const a = await page("/admin/cohorts");
+  const a = await page("/admin/courses?course=ai-staff-gorkbot&tab=sales");
   await a.waitForSelector('[data-testid="select-staff-level"]');
   assert.equal(await a.$eval('[data-testid="select-staff-level"]', e => e.value), "", "defaults to all recordings");
   assert.equal(await a.$eval('[data-testid="checkbox-monthly-live-enabled"]', e => e.checked), false, "monthly disabled by default");

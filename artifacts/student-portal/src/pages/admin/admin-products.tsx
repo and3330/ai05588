@@ -6,6 +6,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { Link, useLocation, useSearch } from "wouter";
+import { ArrowLeft, ExternalLink, LockKeyhole } from "lucide-react";
+import { MONTHLY_LIVE_SALE_PATH, STAFF_SALES_HREF, courseWorkspaceHref, isManagedPlanCode, isManagedProductSlug } from "@/lib/course-center";
 
 function Badge({ children, variant, className = "" }: { children: React.ReactNode; variant?: "outline" | "secondary" | "destructive"; className?: string }) {
   const base = "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border";
@@ -122,8 +125,18 @@ function formatServiceMoney(priceMinor: number, currency: string) {
   }
 }
 
-export default function AdminProducts() {
+export default function AdminProducts({ scopeCourseSlug, embedded = false }: { scopeCourseSlug?: string; embedded?: boolean } = {}) {
   const { toast } = useToast();
+  const search = useSearch();
+  const [, setLocation] = useLocation();
+  const urlCourse = React.useMemo(() => new URLSearchParams(search).get("course") || "", [search]);
+  const scope = embedded ? (scopeCourseSlug || "") : urlCourse;
+  function setUrlCourse(next: string) {
+    const params = new URLSearchParams(search);
+    if (next) params.set("course", next); else params.delete("course");
+    const qs = params.toString();
+    setLocation(`/admin/products${qs ? `?${qs}` : ""}`, { replace: true });
+  }
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [templates, setTemplates] = useState<TmplOption[]>([]);
@@ -353,7 +366,7 @@ export default function AdminProducts() {
   }
 
   function openCreatePlan(productId: number) {
-    setPlanDialog({ open: true, mode: "create", productId, data: { code: "", title: "", price: 0, sortOrder: 100, isActive: true, includesPhysicalClass: false, allowPhysicalAddon: true, featuresText: "", grantsText: "", allowedServiceIds: [] } });
+    setPlanDialog({ open: true, mode: "create", productId, data: { code: "", title: "", price: 0, sortOrder: 100, isActive: true, includesPhysicalClass: false, allowPhysicalAddon: true, featuresText: "", grantsText: scope || "", allowedServiceIds: [] } });
   }
   function openEditPlan(plan: Plan) {
     setPlanDialog({
@@ -578,6 +591,13 @@ export default function AdminProducts() {
     } catch (e: any) { toast({ title: "錯誤", description: e.message, variant: "destructive" }); }
   }
 
+  const visibleProducts = React.useMemo(() => {
+    if (!scope) return products;
+    return products
+      .map((p) => p.slug === scope ? p : { ...p, plans: p.plans.filter((pl) => (pl.grantsCourseCodes || []).includes(scope)) })
+      .filter((p) => p.slug === scope || p.plans.length > 0);
+  }, [products, scope]);
+
   function checkoutPath(productSlug: string, planCode: string) {
     return `/course/${encodeURIComponent(productSlug)}/checkout?plan=${encodeURIComponent(planCode)}`;
   }
@@ -599,15 +619,39 @@ export default function AdminProducts() {
 
   return (
     <>
-      <div className="p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">產品 / 方案管理</h1>
-            <p className="text-sm text-muted-foreground mt-1">課程產品（vibecoding、ai-video 等）與其下方案的中央目錄。所有訂單的 plan_code 都會對應到這裡的方案。</p>
+      <div className={embedded ? "space-y-6" : "p-6 space-y-6"}>
+        {!embedded && (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              {scope && (
+                <Link href={courseWorkspaceHref(scope, "sales")} className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-back-course-workspace">
+                  <ArrowLeft className="h-4 w-4" />返回課程工作區
+                </Link>
+              )}
+              <h1 className="text-2xl font-bold">方案與套裝</h1>
+              <p className="text-sm text-muted-foreground mt-1">跨課程的銷售總覽。所有訂單的 plan_code 都對應到這裡的方案；與課程中心「方案與售價」使用同一份資料與表單。</p>
+            </div>
+            <Button onClick={openCreateProduct} data-testid="button-create-product">新增產品</Button>
           </div>
-          <Button onClick={openCreateProduct}>新增產品</Button>
+        )}
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3" data-testid="panel-product-filter">
+          {embedded ? (
+            <p className="text-sm text-muted-foreground">只顯示授課給此課程的方案。新增方案時會預先帶入此課程代碼，儲存前仍可調整。</p>
+          ) : (
+            <>
+              <Label htmlFor="product-course-filter" className="text-sm">依授課課程篩選</Label>
+              <select id="product-course-filter" value={scope} onChange={(e) => setUrlCourse(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm" data-testid="select-product-course-filter">
+                <option value="">全部課程</option>
+                {courses.map((c) => <option key={c.id} value={c.slug}>{c.title}（{c.slug}）</option>)}
+                {scope && !courses.some((c) => c.slug === scope) && <option value={scope}>{scope}</option>}
+              </select>
+              {scope && <Button variant="ghost" size="sm" onClick={() => setUrlCourse("")} data-testid="button-clear-product-filter">清除篩選</Button>}
+            </>
+          )}
+          {embedded && <Button size="sm" variant="outline" onClick={openCreateProduct} className="ml-auto" data-testid="button-create-product">新增產品</Button>}
         </div>
 
+        {!embedded && (<>
         <Card data-testid="dual-course-offer-section">
           <CardHeader>
             <CardTitle className="text-lg">雙課合購優惠</CardTitle>
@@ -753,8 +797,10 @@ export default function AdminProducts() {
           </CardContent>
         </Card>
 
-        {loading ? <div>讀取中…</div> : products.length === 0 ? <Card><CardContent className="p-6 text-muted-foreground">尚無產品，請先新增。</CardContent></Card> : products.map((p) => (
-          <Card key={p.id}>
+        </>)}
+
+        {loading ? <div className="h-32 rounded-xl bg-muted animate-pulse" aria-label="讀取中" /> : visibleProducts.length === 0 ? <Card><CardContent className="p-6 text-muted-foreground" data-testid="text-products-empty">{scope ? "目前沒有授課給此課程的方案。可在既有產品下新增方案，系統不會自動建立。" : "尚無產品，請先新增。"}</CardContent></Card> : visibleProducts.map((p) => (
+          <Card key={p.id} data-testid={`card-product-${p.slug}`}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
               <div className="space-y-1">
                 <CardTitle className="text-lg flex items-center gap-2">
@@ -765,13 +811,17 @@ export default function AdminProducts() {
                 <div className="text-xs text-muted-foreground">{p.subtitle}</div>
                 <div className="text-xs text-muted-foreground">目標 {p.targetCount} / 底數 {p.baseCount} / 實際完成 {p.realCount} / 顯示總數 {p.currentCount}．幣別 {p.currency}．截止 {p.deadline.slice(0, 10)}</div>
               </div>
+              {isManagedProductSlug(p.slug) ? (
+                <ManagedLink testId={`link-managed-product-${p.id}`} />
+              ) : (
               <div className="flex gap-2">
                 <Button variant={p.isActive ? "outline" : "default"} size="sm" onClick={() => toggleProductActive(p)} data-testid={`button-toggle-product-active-${p.id}`}>
                   {p.isActive ? "停用產品" : "啟用產品"}
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => openEditProduct(p)}>編輯產品</Button>
-                <Button size="sm" onClick={() => openCreatePlan(p.id)} data-testid={`button-create-plan-${p.id}`}>＋ 新增方案</Button>
+                <Button variant="outline" size="sm" onClick={() => openEditProduct(p)} data-testid={`button-edit-product-${p.id}`}>編輯產品</Button>
+                <Button size="sm" onClick={() => openCreatePlan(p.id)} data-testid={`button-create-plan-${p.id}`}>新增方案</Button>
               </div>
+              )}
             </CardHeader>
             <CardContent>
               <div className="border rounded">
@@ -801,7 +851,7 @@ export default function AdminProducts() {
                         <td className="p-2">{pl.title}{pl.badge && <Badge className="ml-2" variant="secondary">{pl.badge}</Badge>}</td>
                         <td className="p-2 text-right">{p.currency} {pl.price.toLocaleString()}</td>
                         <td className="p-2 text-right text-muted-foreground">{pl.originalPrice ? `${p.currency} ${pl.originalPrice.toLocaleString()}` : "—"}</td>
-                        <td className="p-2 text-center">{pl.isActive ? "✓" : "—"}</td>
+                        <td className="p-2 text-center">{pl.isActive ? "啟用" : "—"}</td>
                         <td className="p-2 text-right">{pl.paidCount}</td>
                         <td className="p-2 text-xs">{(pl.grantsCourseCodes || []).join(", ")}</td>
                         <td className="p-2 text-xs">
@@ -817,7 +867,15 @@ export default function AdminProducts() {
                         <td className="p-2 text-xs" data-testid={`text-plan-physical-mode-${pl.id}`}>
                           {pl.includesPhysicalClass ? "已包含（不另收費）" : !pl.allowPhysicalAddon ? "不開放加購" : p.currency.trim().toUpperCase() !== "TWD" ? "加購僅支援 TWD" : "可加購"}
                         </td>
-                        <td className="p-2 text-right space-x-2">
+                        <td className="p-2 text-right space-x-2" data-testid={`cell-plan-actions-${pl.code}`}>
+                          {isManagedProductSlug(p.slug) || isManagedPlanCode(pl.code) ? (
+                            <div className="space-y-1 text-left">
+                              <ManagedLink testId={`link-managed-plan-${pl.id}`} />
+                              {pl.code === "ai-staff-monthly-live-year" && (
+                                <div className="break-all font-mono text-[10px] text-muted-foreground" data-testid="text-monthly-live-sale-path">銷售連結：{MONTHLY_LIVE_SALE_PATH}</div>
+                              )}
+                            </div>
+                          ) : (<>
                           <Button variant={pl.isActive ? "outline" : "default"} size="sm" onClick={() => togglePlanActive(pl)} data-testid={`button-toggle-plan-active-${pl.id}`}>
                             {pl.isActive ? "停用" : "啟用"}
                           </Button>
@@ -833,6 +891,7 @@ export default function AdminProducts() {
                               {import.meta.env.VITE_SITE_BASE_URL?.trim().replace(/\/+$/, "") || ""}{checkoutPath(p.slug, pl.code)}
                             </div>
                           )}
+                          </>)}
                         </td>
                       </tr>
                     ))}
@@ -1111,5 +1170,16 @@ export default function AdminProducts() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function ManagedLink({ testId }: { testId: string }) {
+  return (
+    <div className="inline-flex flex-col items-start gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-left text-xs text-amber-900">
+      <span className="inline-flex items-center gap-1 font-medium"><LockKeyhole className="h-3.5 w-3.5" />由課程銷售設定管理</span>
+      <Link href={STAFF_SALES_HREF} className="inline-flex items-center gap-1 font-bold text-primary underline-offset-2 hover:underline" data-testid={testId}>
+        前往 AI 超級主理人「方案與售價」<ExternalLink className="h-3 w-3" />
+      </Link>
+    </div>
   );
 }

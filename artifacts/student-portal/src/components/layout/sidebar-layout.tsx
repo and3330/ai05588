@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, ShieldCheck, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2, Home, User, CalendarDays } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2, Home, User, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 
@@ -326,9 +326,8 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           title: "教學管理",
           emoji: "📚",
           items: [
-            { href: "/admin/courses", label: "課程系列", icon: BookOpen },
-            { href: "/admin/cohorts", label: "實體課梯次", icon: CalendarDays },
-            { href: "/admin/lessons", label: "課程管理", icon: ShieldCheck },
+            { href: "/admin/courses", label: "課程中心", icon: BookOpen },
+            { href: "/admin/cohorts", label: "梯次與報名", icon: CalendarDays },
             { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
             { href: "/admin/progress", label: "學習進度", icon: BarChart3 },
           ],
@@ -338,7 +337,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           emoji: "💰",
           items: [
             { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
-            { href: "/admin/products", label: "產品 / 方案", icon: Flame },
+            { href: "/admin/products", label: "方案與套裝", icon: Flame },
             { href: "/admin/email-templates", label: "歡迎信模板", icon: Mail },
             { href: "/admin/sales-pages", label: "銷售頁總覽", icon: Globe },
             { href: "/admin/promo-codes", label: "優惠碼管理", icon: Tag },

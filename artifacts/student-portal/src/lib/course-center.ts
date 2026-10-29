@@ -1,0 +1,35 @@
+/** Shared constants for the course-centered admin (phase 1 consolidation). */
+export const STAFF_COURSE_SLUG = "ai-staff-gorkbot";
+
+/** Plans whose price/title/status are owned by the AI 超級主理人 course sale settings. */
+export const MANAGED_PLAN_CODES = [
+  "ai-staff-package-physical",
+  "ai-staff-package-live",
+  "ai-staff-monthly-live-year",
+] as const;
+
+/** Parent products whose generic edit/create-child actions are guarded by the API. */
+export const MANAGED_PRODUCT_SLUGS = ["ai-staff-packages", "ai-monthly-live"] as const;
+
+export const MONTHLY_LIVE_SALE_PATH = `/physical-classes/register?courseSlug=${STAFF_COURSE_SLUG}&offer=monthly-live`;
+
+export type CourseTab = "basic" | "lessons" | "sales" | "cohorts";
+export const COURSE_TABS: Array<{ id: CourseTab; label: string }> = [
+  { id: "basic", label: "基本設定" },
+  { id: "lessons", label: "課程單元" },
+  { id: "sales", label: "方案與售價" },
+  { id: "cohorts", label: "梯次與報名" },
+];
+
+export function courseWorkspaceHref(courseSlug: string, tab: CourseTab = "basic") {
+  return `/admin/courses?course=${encodeURIComponent(courseSlug)}&tab=${tab}`;
+}
+
+export const STAFF_SALES_HREF = courseWorkspaceHref(STAFF_COURSE_SLUG, "sales");
+
+export function isManagedPlanCode(code: string | null | undefined) {
+  return !!code && (MANAGED_PLAN_CODES as readonly string[]).includes(code);
+}
+export function isManagedProductSlug(slug: string | null | undefined) {
+  return !!slug && (MANAGED_PRODUCT_SLUGS as readonly string[]).includes(slug);
+}

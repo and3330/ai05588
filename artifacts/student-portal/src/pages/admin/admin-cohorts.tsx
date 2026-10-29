@@ -1,10 +1,10 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { CalendarDays, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert } from "lucide-react";
+import { Link, useLocation, useSearch } from "wouter";
+import { CalendarDays, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert, ArrowLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CohortForm, type CourseOption } from "@/components/cohorts/cohort-form";
-import { StaffPackageConfig } from "@/components/cohorts/staff-package-config";
-import { StaffContentConfig } from "@/components/cohorts/staff-content-config";
+import { STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref } from "@/lib/course-center";
 import { CohortRoster } from "@/components/cohorts/cohort-roster";
 import {
   type Cohort, type CohortFormValues, type CohortStatus, ApiError, COHORT_STATUS_LABEL, apiJson,
@@ -29,14 +29,29 @@ export default function AdminCohorts() {
       <div className="flex flex-col items-center gap-3 py-20 text-center">
         <ShieldAlert className="w-10 h-10 text-muted-foreground" />
         <h1 className="text-xl font-display font-bold">沒有權限</h1>
-        <p className="text-sm text-muted-foreground">實體課梯次管理僅限管理員使用。</p>
+        <p className="text-sm text-muted-foreground">梯次與報名管理僅限管理員使用。</p>
       </div>
     );
   }
   return <CohortsManager />;
 }
 
-function CohortsManager() {
+/** Cross-course calendar/roster. When scopeCourseId is given (course workspace), the list is locked to that course. */
+export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCourseId?: number; embedded?: boolean } = {}) {
+  const search = useSearch();
+  const [, setLocation] = useLocation();
+  const urlCourseId = React.useMemo(() => {
+    const raw = new URLSearchParams(search).get("courseId");
+    const n = raw ? Number(raw) : NaN;
+    return Number.isInteger(n) && n > 0 ? n : null;
+  }, [search]);
+  const courseFilter = embedded ? (scopeCourseId ?? null) : urlCourseId;
+  const setCourseFilter = (id: number | null) => {
+    const params = new URLSearchParams(search);
+    if (id) params.set("courseId", String(id)); else params.delete("courseId");
+    const qs = params.toString();
+    setLocation(`/admin/cohorts${qs ? `?${qs}` : ""}`, { replace: true });
+  };
   const [cohorts, setCohorts] = React.useState<Cohort[] | null>(null);
   const [courses, setCourses] = React.useState<CourseOption[]>([]);
   const [loadErr, setLoadErr] = React.useState<string | null>(null);
@@ -112,30 +127,54 @@ function CohortsManager() {
     } finally { setSaving(false); }
   };
 
-  const visible = (cohorts || []).filter((c) => filter === "all" || c.status === filter);
+  const scoped = (cohorts || []).filter((c) => courseFilter == null || c.courseId === courseFilter);
+  const visible = scoped.filter((c) => filter === "all" || c.status === filter);
+  const filterCourse = courses.find((c) => c.id === courseFilter) || null;
+  const isStaffCourse = (courseId: number | string) => courses.find((c) => String(c.id) === String(courseId))?.slug === STAFF_COURSE_SLUG;
+  const newForm = () => ({ ...emptyCohortForm(), courseId: courseFilter ? String(courseFilter) : "" });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />課程梯次（直播／實體）</h1>
-          <p className="text-sm text-muted-foreground mt-1">所有時間皆以台北時間（UTC+8）顯示與輸入。</p>
+          {!embedded && filterCourse && (
+            <Link href={courseWorkspaceHref(filterCourse.slug, "cohorts")} className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-back-course-workspace"><ArrowLeft className="w-4 h-4" />返回課程工作區</Link>
+          )}
+          {embedded ? <h2 className="text-lg font-display font-bold flex items-center gap-2"><CalendarDays className="w-5 h-5 text-primary" />梯次與報名</h2>
+            : <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />梯次與報名</h1>}
+          <p className="text-sm text-muted-foreground mt-1">直播／實體梯次的日期、名額與報名名單。所有時間皆以台北時間（UTC+8）顯示與輸入。</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => void load()} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm hover:bg-muted"><RefreshCw className="w-4 h-4" />重新整理</button>
-          <button onClick={() => { setFormErr(null); setEditing({ mode: "new" }); }} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90"><Plus className="w-4 h-4" />新增梯次</button>
+          <button onClick={() => { setFormErr(null); setEditing({ mode: "new" }); }} data-testid="button-new-cohort" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90"><Plus className="w-4 h-4" />新增梯次</button>
         </div>
       </div>
 
-      <StaffPackageConfig />
-      <StaffContentConfig />
+      {!embedded && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="cohort-course-filter" className="text-sm font-medium">課程</label>
+          <select id="cohort-course-filter" data-testid="select-cohort-course-filter" value={courseFilter ?? ""} onChange={(e) => setCourseFilter(e.target.value ? Number(e.target.value) : null)}
+            className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm">
+            <option value="">全部課程</option>
+            {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+          </select>
+        </div>
+      )}
+
+      {filterCourse?.slug === STAFF_COURSE_SLUG && (
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm" data-testid="note-staff-pricing">
+          AI 超級主理人的套裝價格、內容範圍與每月直播年度加購，由課程的
+          <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-staff-sales">方案與售價</Link>
+          設定。此處只管理日期、名額與名單。
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-1.5">
         {(["all", "draft", "open", "closed", "cancelled"] as const).map((s) => (
           <button key={s} onClick={() => setFilter(s)}
             className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${filter === s ? "bg-foreground text-background border-foreground" : "border-border text-muted-foreground hover:bg-muted"}`}>
             {s === "all" ? "全部" : COHORT_STATUS_LABEL[s]}
-            {cohorts && <span className="ml-1 opacity-60">{s === "all" ? cohorts.length : cohorts.filter((c) => c.status === s).length}</span>}
+            {cohorts && <span className="ml-1 opacity-60">{s === "all" ? scoped.length : scoped.filter((c) => c.status === s).length}</span>}
           </button>
         ))}
       </div>
@@ -159,7 +198,7 @@ function CohortsManager() {
       {cohorts && visible.length === 0 && (
         <div className="rounded-2xl border border-dashed border-border py-14 text-center">
           <CalendarDays className="w-10 h-10 mx-auto text-muted-foreground/50" />
-          <p className="mt-3 font-bold">{filter === "all" ? "還沒有任何實體課梯次" : `沒有「${COHORT_STATUS_LABEL[filter]}」的梯次`}</p>
+          <p className="mt-3 font-bold">{filter === "all" ? (filterCourse ? `「${filterCourse.title}」還沒有梯次` : "還沒有任何梯次") : `沒有「${COHORT_STATUS_LABEL[filter]}」的梯次`}</p>
           <p className="text-sm text-muted-foreground mt-1">草稿可先不填場次，確認日期後再開放報名。</p>
         </div>
       )}
@@ -183,7 +222,8 @@ function CohortsManager() {
                 {c.sessions.length === 0 ? <p className="text-xs text-amber-700">尚未設定場次</p> :
                   c.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{i + 1}. {formatSession(s)}</p>)}
                 <p className="text-xs text-muted-foreground">報名截止 {formatTaipeiDateTime(c.signupDeadline)}</p>
-                <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>新生 {formatTwd(c.newStudentPriceTwd)} ・ 舊生 {formatTwd(c.alumniPriceTwd)}</p>
+                {isStaffCourse(c.courseId) ? <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>價格由課程方案與售價設定</p>
+                  : <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>舊版梯次價：新生 {formatTwd(c.newStudentPriceTwd)} ・ 舊生 {formatTwd(c.alumniPriceTwd)}</p>}
               </div>
               <div className="mt-3">
                 <div className="flex justify-between text-[11px] text-muted-foreground mb-1">
@@ -212,7 +252,7 @@ function CohortsManager() {
           {editing && (
             <CohortForm
               key={editing.mode === "edit" ? `e${editing.cohort.id}-${editing.cohort.version}` : "new"}
-              initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : emptyCohortForm()}
+              initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : newForm()}
               isNew={editing.mode === "new"}
               hasBookings={editing.mode === "edit" && (editing.cohort.registrationCount ?? (editing.cohort.confirmedCount + editing.cohort.heldCount)) > 0}
               courses={courses} saving={saving} serverError={formErr}

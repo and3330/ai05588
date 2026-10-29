@@ -1,6 +1,15 @@
 import React from "react";
+import { Link, useLocation, useSearch } from "wouter";
 import { motion } from "framer-motion";
-import { BookOpen, Plus, Save, Loader2, X, AlertTriangle, Edit, Archive, LockKeyhole } from "lucide-react";
+import {
+  BookOpen, Plus, Save, Loader2, X, AlertTriangle, Archive, LockKeyhole, ArrowLeft, Search, RefreshCw,
+  Radio, ChevronRight, Edit, ExternalLink, CalendarDays, Layers, Tag,
+} from "lucide-react";
+import AdminProducts from "./admin-products";
+import { CohortsManager } from "./admin-cohorts";
+import { StaffPackageConfig } from "@/components/cohorts/staff-package-config";
+import { StaffContentConfig } from "@/components/cohorts/staff-content-config";
+import { COURSE_TABS, STAFF_COURSE_SLUG, courseWorkspaceHref, type CourseTab } from "@/lib/course-center";
 
 interface Course {
   id: number;
@@ -25,6 +34,8 @@ interface CourseLessonOption {
   lessonNumber: number;
   title: string;
   isPublic?: boolean;
+  unlocked?: boolean;
+  slug?: string;
 }
 
 interface CourseAccessLevel {
@@ -40,335 +51,514 @@ interface CourseAccessLevel {
   updatedAt: string;
 }
 
-export default function AdminCourses() {
-  const [courses, setCourses] = React.useState<Course[]>([]);
-  const [loading, setLoading] = React.useState(true);
+type StatusFilter = "all" | "active" | "inactive";
+const TAB_IDS = COURSE_TABS.map((t) => t.id);
+
+function useCourses() {
+  const [courses, setCourses] = React.useState<Course[] | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
-  const [editing, setEditing] = React.useState<Course | null>(null);
-  const [creating, setCreating] = React.useState(false);
-
-  const reload = React.useCallback(() => {
-    setLoading(true);
-    fetch("/api/admin/courses", { credentials: "include" })
-      .then(async (r) => {
-        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "讀取失敗");
-        return r.json();
-      })
-      .then(setCourses)
-      .catch((e) => setErr(e.message))
-      .finally(() => setLoading(false));
+  const reload = React.useCallback(async () => {
+    setErr(null);
+    try {
+      const r = await fetch("/api/admin/courses", { credentials: "include" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || "讀取課程失敗");
+      setCourses(Array.isArray(d) ? d : []);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "讀取課程失敗");
+    }
   }, []);
+  React.useEffect(() => { void reload(); }, [reload]);
+  return { courses, err, reload, setCourses };
+}
 
-  React.useEffect(() => {
-    reload();
-  }, [reload]);
+export default function AdminCourses() {
+  const search = useSearch();
+  const [, setLocation] = useLocation();
+  const params = React.useMemo(() => new URLSearchParams(search), [search]);
+  const { courses, err, reload, setCourses } = useCourses();
+
+  // Accept ?course=<slug> (canonical) and legacy ?courseId=<id>.
+  const courseParam = params.get("course") || "";
+  const legacyId = Number(params.get("courseId"));
+  const tabParam = params.get("tab") as CourseTab | null;
+  const tab: CourseTab = tabParam && TAB_IDS.includes(tabParam) ? tabParam : "basic";
+
+  const selected = React.useMemo(() => {
+    if (!courses) return null;
+    if (courseParam) return courses.find((c) => c.slug === courseParam || String(c.id) === courseParam) || null;
+    if (Number.isInteger(legacyId) && legacyId > 0) return courses.find((c) => c.id === legacyId) || null;
+    return null;
+  }, [courses, courseParam, legacyId]);
+
+  const wantsWorkspace = !!courseParam || (Number.isInteger(legacyId) && legacyId > 0);
+
+  if (wantsWorkspace) {
+    if (err) return <LoadError message={err} onRetry={reload} />;
+    if (!courses) return <WorkspaceSkeleton />;
+    if (!selected) {
+      return (
+        <div className="rounded-2xl border border-dashed border-border py-16 text-center" data-testid="text-course-not-found">
+          <p className="font-bold">找不到課程「{courseParam || legacyId}」</p>
+          <p className="mt-1 text-sm text-muted-foreground">它可能已被改名或尚未建立。</p>
+          <Link href="/admin/courses" className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"><ArrowLeft className="h-4 w-4" />返回課程中心</Link>
+        </div>
+      );
+    }
+    return (
+      <CourseWorkspace
+        course={selected}
+        tab={tab}
+        onTab={(t) => setLocation(courseWorkspaceHref(selected.slug, t), { replace: true })}
+        onSaved={(c) => setCourses((list) => (list || []).map((x) => (x.id === c.id ? c : x)))}
+      />
+    );
+  }
+
+  return <CourseList courses={courses} err={err} reload={reload} params={params} />;
+}
+
+function CourseList({ courses, err, reload, params }: { courses: Course[] | null; err: string | null; reload: () => Promise<void>; params: URLSearchParams }) {
+  const [, setLocation] = useLocation();
+  const [creating, setCreating] = React.useState(false);
+  const q = params.get("q") || "";
+  const statusRaw = params.get("status");
+  const status: StatusFilter = statusRaw === "active" || statusRaw === "inactive" ? statusRaw : "all";
+  const [qDraft, setQDraft] = React.useState(q);
+  React.useEffect(() => setQDraft(q), [q]);
+
+  const update = (patch: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) { if (v && v !== "all") next.set(k, v); else next.delete(k); }
+    const qs = next.toString();
+    setLocation(`/admin/courses${qs ? `?${qs}` : ""}`, { replace: true });
+  };
+
+  const needle = q.trim().toLowerCase();
+  const visible = (courses || []).filter((c) =>
+    (status === "all" || (status === "active" ? c.isActive : !c.isActive)) &&
+    (!needle || c.title.toLowerCase().includes(needle) || c.slug.includes(needle) || (c.subtitle || "").toLowerCase().includes(needle)),
+  ).sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-display font-bold flex items-center gap-2">
-          <BookOpen className="w-6 h-6 text-primary" />
-          課程系列管理
-        </h1>
-        <button
-          onClick={() => setCreating(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90"
-        >
-          <Plus className="w-4 h-4" />
-          新增課程系列
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold tracking-[0.2em] text-primary">COURSE CENTER</p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-display font-bold flex items-center gap-2">
+            <BookOpen className="w-7 h-7 text-primary" />課程中心
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground max-w-xl">每門課程的內容、方案售價與梯次都在同一個工作區。先選課程，再改東西，就不會改到別門課的價格。</p>
+        </div>
+        <button type="button" onClick={() => setCreating(true)} data-testid="button-create-course"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+          <Plus className="w-4 h-4" />新增課程
         </button>
       </div>
 
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
-        提示：「課程系列」代表如「Vibecoding」、「AI 影音實戰」等獨立販售的課程。學員必須擁有該系列的開通權限才能觀看其下的單堂課程。
-      </div>
-
-      {err && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 text-sm flex gap-2">
-          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-          {err}
+      <form role="search" className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); update({ q: qDraft.trim() }); }}>
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <label htmlFor="course-search" className="sr-only">搜尋課程</label>
+          <input id="course-search" data-testid="input-course-search" value={qDraft} onChange={(e) => setQDraft(e.target.value)} onBlur={() => qDraft.trim() !== q && update({ q: qDraft.trim() })}
+            placeholder="搜尋課程名稱或代碼" className="w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
         </div>
-      )}
-
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-6 h-6 text-primary animate-spin" />
+        <div className="flex gap-1" role="group" aria-label="課程狀態">
+          {(["all", "active", "inactive"] as const).map((s) => (
+            <button key={s} type="button" aria-pressed={status === s} onClick={() => update({ status: s })} data-testid={`filter-course-status-${s}`}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${status === s ? "bg-foreground text-background border-foreground" : "border-border text-muted-foreground hover:bg-muted"}`}>
+              {s === "all" ? "全部" : s === "active" ? "啟用中" : "已停用"}
+            </button>
+          ))}
         </div>
-      ) : (
-        <div className="bg-card border border-border/50 rounded-2xl divide-y">
-          {courses.length === 0 ? (
-            <div className="p-8 text-center text-muted-foreground text-sm">尚無課程系列</div>
-          ) : (
-            courses.map((c) => (
-              <motion.div
-                key={c.id}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="p-5 flex items-center justify-between gap-4"
-              >
+      </form>
+
+      {err && <LoadError message={err} onRetry={reload} />}
+      {!courses && !err && <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-muted animate-pulse" />)}</div>}
+
+      {courses && (
+        <ul className="space-y-3" data-testid="list-courses">
+          {visible.length === 0 && (
+            <li className="rounded-2xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground" data-testid="text-courses-empty">
+              {courses.length === 0 ? "尚無課程，按「新增課程」建立第一門。" : "沒有符合篩選條件的課程。"}
+            </li>
+          )}
+          {visible.map((c, i) => (
+            <motion.li key={c.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}
+              className="group rounded-2xl border border-border/60 bg-card p-5 shadow-sm hover:border-primary/40 transition-colors" data-testid={`row-course-${c.slug}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-base font-bold text-foreground">{c.title}</span>
-                    <span className="font-mono text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">
-                      {c.slug}
-                    </span>
-                    {c.comingSoon && (
-                      <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">
-                        準備中
-                      </span>
-                    )}
-                    {!c.isActive && (
-                      <span className="text-xs bg-gray-200 text-gray-700 px-2 py-0.5 rounded font-bold">
-                        已停用
-                      </span>
-                    )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link href={courseWorkspaceHref(c.slug)} className="text-base font-bold text-foreground hover:text-primary focus-visible:outline-none focus-visible:underline" data-testid={`link-course-${c.slug}`}>{c.title}</Link>
+                    <span className="font-mono text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">{c.slug}</span>
+                    <StatusChips course={c} />
                   </div>
                   {c.subtitle && <p className="text-sm text-muted-foreground mt-1">{c.subtitle}</p>}
                 </div>
-                <button
-                  onClick={() => setEditing(c)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-primary/10 text-primary hover:bg-primary/20"
-                >
-                  <Edit className="w-3.5 h-3.5" />
-                  編輯
-                </button>
-              </motion.div>
-            ))
-          )}
-        </div>
+                <Link href={courseWorkspaceHref(c.slug)} aria-label={`開啟 ${c.title} 工作區`} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-bold text-primary hover:bg-primary/10">
+                  開啟<ChevronRight className="h-4 w-4" />
+                </Link>
+              </div>
+              <nav aria-label={`${c.title} 快速入口`} className="mt-3 flex flex-wrap gap-1.5">
+                {COURSE_TABS.filter((t) => t.id !== "basic").map((t) => (
+                  <Link key={t.id} href={courseWorkspaceHref(c.slug, t.id)} data-testid={`link-course-${c.slug}-${t.id}`}
+                    className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:border-primary/40 hover:text-primary">{t.label}</Link>
+                ))}
+              </nav>
+            </motion.li>
+          ))}
+        </ul>
       )}
 
-      {(editing || creating) && (
-        <CourseModal
-          course={editing}
-          onClose={() => {
-            setEditing(null);
-            setCreating(false);
-          }}
-          onSaved={reload}
+      <section aria-labelledby="free-seminar-h" className="rounded-2xl border border-dashed border-primary/30 bg-primary/[0.03] p-5" data-testid="panel-free-seminar">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="free-seminar-h" className="font-bold flex items-center gap-2"><Radio className="h-4 w-4 text-primary" />免費直播說明會</h2>
+            <p className="mt-1 text-sm text-muted-foreground max-w-xl">既有的公開說明會報名頁（eWebinar），目前不是課程紀錄，沒有單元、方案或梯次可在此管理。</p>
+          </div>
+          <a href="/seminar" target="_blank" rel="noopener noreferrer" data-testid="link-free-seminar"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium hover:border-primary/40 hover:text-primary">
+            開啟說明會頁面<ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </section>
+
+      {creating && (
+        <CourseFormDialog
+          onClose={() => setCreating(false)}
+          onSaved={(c) => { setCreating(false); void reload(); setLocation(courseWorkspaceHref(c.slug)); }}
         />
       )}
     </div>
   );
 }
 
-function CourseModal({
-  course,
-  onClose,
-  onSaved,
-}: {
-  course: Course | null;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const isNew = !course;
-  const [form, setForm] = React.useState({
-    slug: course?.slug || "",
-    title: course?.title || "",
-    subtitle: course?.subtitle || "",
-    description: course?.description || "",
-    coverImageUrl: course?.coverImageUrl || "",
-    landingUrl: course?.landingUrl || "",
-    comingSoon: course?.comingSoon ?? false,
-    comingSoonMessage: course?.comingSoonMessage || "",
-    sortOrder: course?.sortOrder ?? 0,
-    isActive: course?.isActive ?? true,
-    upsellPriceUsd:
-      typeof course?.upsellPriceUsd === "number" ? String(course!.upsellPriceUsd) : "",
-  });
-  const [saving, setSaving] = React.useState(false);
-  const [err, setErr] = React.useState<string | null>(null);
+function StatusChips({ course }: { course: Course }) {
+  return (
+    <>
+      {course.comingSoon && <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">準備中</span>}
+      {course.isActive
+        ? <span className="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">啟用中</span>
+        : <span className="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded font-bold">已停用</span>}
+    </>
+  );
+}
 
-  async function save() {
-    setSaving(true);
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void | Promise<void> }) {
+  return (
+    <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+      <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" />{message}</span>
+      <button type="button" onClick={() => void onRetry()} className="inline-flex items-center gap-1 font-bold underline" data-testid="button-retry"><RefreshCw className="h-3.5 w-3.5" />重試</button>
+    </div>
+  );
+}
+
+function WorkspaceSkeleton() {
+  return <div className="space-y-4"><div className="h-28 rounded-2xl bg-muted animate-pulse" /><div className="h-64 rounded-2xl bg-muted animate-pulse" /></div>;
+}
+
+const TAB_ICON: Record<CourseTab, React.ElementType> = { basic: Edit, lessons: Layers, sales: Tag, cohorts: CalendarDays };
+
+function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab: CourseTab; onTab: (t: CourseTab) => void; onSaved: (c: Course) => void }) {
+  const tabRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
+  const onKey = (e: React.KeyboardEvent, idx: number) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const next = COURSE_TABS[(idx + (e.key === "ArrowRight" ? 1 : COURSE_TABS.length - 1)) % COURSE_TABS.length];
+    onTab(next.id);
+    tabRefs.current[next.id]?.focus();
+  };
+  return (
+    <div className="space-y-6" data-testid={`workspace-course-${course.slug}`}>
+      <div>
+        <Link href="/admin/courses" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-back-course-center">
+          <ArrowLeft className="h-4 w-4" />課程中心
+        </Link>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold" data-testid="text-workspace-title">{course.title}</h1>
+          <span className="font-mono text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">{course.slug}</span>
+          <StatusChips course={course} />
+        </div>
+        {course.subtitle && <p className="mt-1 text-sm text-muted-foreground">{course.subtitle}</p>}
+      </div>
+
+      <div role="tablist" aria-label="課程工作區" className="flex gap-1 overflow-x-auto border-b border-border">
+        {COURSE_TABS.map((t, idx) => {
+          const Icon = TAB_ICON[t.id];
+          const active = t.id === tab;
+          return (
+            <button key={t.id} ref={(el) => { tabRefs.current[t.id] = el; }} role="tab" id={`tab-${t.id}`} aria-selected={active} aria-controls={`panel-${t.id}`}
+              tabIndex={active ? 0 : -1} onKeyDown={(e) => onKey(e, idx)} onClick={() => onTab(t.id)} data-testid={`tab-course-${t.id}`}
+              className={`relative inline-flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-t-lg ${active ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}>
+              <Icon className="h-4 w-4" />{t.label}
+              {active && <motion.span layoutId="course-tab-underline" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary" />}
+            </button>
+          );
+        })}
+      </div>
+
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab === "basic" && (
+          <div className="space-y-6">
+            <CourseBasicForm course={course} onSaved={onSaved} />
+            <CourseAccessLevelsManager course={course} />
+          </div>
+        )}
+        {tab === "lessons" && <CourseLessonsPanel course={course} />}
+        {tab === "sales" && (
+          <div className="space-y-6">
+            {course.slug === STAFF_COURSE_SLUG && (
+              <div className="space-y-4" data-testid="section-staff-managed">
+                <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">以下兩個設定是 AI 超級主理人固定方案（ai-staff-package-physical／live、ai-staff-monthly-live-year）唯一的售價與內容編輯處。方案總覽中這些方案為唯讀。</p>
+                <StaffPackageConfig />
+                <StaffContentConfig />
+              </div>
+            )}
+            <LegacyUpsellEditor course={course} onSaved={onSaved} />
+            <section aria-labelledby="course-plans-h" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="course-plans-h" className="text-lg font-display font-bold">授課給此課程的方案</h2>
+                <Link href={`/admin/products?course=${encodeURIComponent(course.slug)}`} className="text-sm font-medium text-primary hover:underline" data-testid="link-products-overview">在方案與套裝總覽開啟</Link>
+              </div>
+              <AdminProducts scopeCourseSlug={course.slug} embedded />
+            </section>
+          </div>
+        )}
+        {tab === "cohorts" && (
+          <div className="space-y-3">
+            <div className="flex justify-end">
+              <Link href={`/admin/cohorts?courseId=${course.id}`} className="text-sm font-medium text-primary hover:underline" data-testid="link-cohorts-overview">在跨課程梯次總覽開啟</Link>
+            </div>
+            <CohortsManager scopeCourseId={course.id} embedded />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CourseLessonsPanel({ course }: { course: Course }) {
+  const [lessons, setLessons] = React.useState<CourseLessonOption[] | null>(null);
+  const [err, setErr] = React.useState<string | null>(null);
+  const load = React.useCallback(async () => {
     setErr(null);
     try {
-      const body = {
-        ...form,
-        slug: form.slug.trim(),
-        title: form.title.trim(),
-        subtitle: form.subtitle.trim() || null,
-        description: form.description.trim() || null,
-        coverImageUrl: form.coverImageUrl.trim() || null,
-        landingUrl: form.landingUrl.trim() || null,
-        comingSoonMessage: form.comingSoonMessage.trim() || null,
-        sortOrder: Number(form.sortOrder),
-        upsellPriceUsd:
-          form.upsellPriceUsd.trim() === "" ? null : Number(form.upsellPriceUsd),
-      };
-      const url = isNew ? "/api/admin/courses" : `/api/admin/courses/${course!.id}`;
-      const res = await fetch(url, {
-        method: isNew ? "POST" : "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        setErr(d.message || "儲存失敗");
-      } else {
-        onSaved();
-        onClose();
-      }
-    } catch {
-      setErr("網路錯誤");
-    } finally {
-      setSaving(false);
-    }
+      const r = await fetch("/api/admin/lessons", { credentials: "include" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || "讀取單元失敗");
+      setLessons((Array.isArray(d) ? d : []).filter((l: CourseLessonOption) => l.courseId === course.id));
+    } catch (e) { setErr(e instanceof Error ? e.message : "讀取單元失敗"); }
+  }, [course.id]);
+  React.useEffect(() => { void load(); }, [load]);
+
+  return (
+    <section className="space-y-4" aria-labelledby="lessons-h">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="lessons-h" className="text-lg font-display font-bold">課程單元 {lessons && <span className="text-sm font-normal text-muted-foreground">（{lessons.length} 堂）</span>}</h2>
+        <div className="flex gap-2">
+          <Link href={`/admin/lessons?courseId=${course.id}`} className="rounded-xl border border-border px-3 py-2 text-sm font-medium hover:bg-muted" data-testid="link-lessons-reorder">管理排序與刪除</Link>
+          <Link href={`/admin/lessons/new?courseId=${course.id}`} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-white hover:bg-primary/90" data-testid="link-course-new-lesson"><Plus className="h-4 w-4" />新增單元</Link>
+        </div>
+      </div>
+      {err && <LoadError message={err} onRetry={load} />}
+      {!lessons && !err && <div className="h-40 rounded-2xl bg-muted animate-pulse" />}
+      {lessons && lessons.length === 0 && <p className="rounded-2xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">這門課還沒有單元。</p>}
+      {lessons && lessons.length > 0 && (
+        <ol className="divide-y divide-border rounded-2xl border border-border bg-card">
+          {[...lessons].sort((a, b) => a.lessonNumber - b.lessonNumber).map((l) => (
+            <li key={l.id} className="flex items-center gap-3 px-4 py-3" data-testid={`row-course-lesson-${l.id}`}>
+              <span className="w-8 shrink-0 text-center text-sm font-bold tabular-nums text-primary">{l.lessonNumber}</span>
+              <span className="min-w-0 flex-1 truncate text-sm">{l.title}</span>
+              {l.isPublic && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700">公開</span>}
+              <span className="text-xs text-muted-foreground">{l.unlocked ? "已開放" : "未開放"}</span>
+              <Link href={`/admin/lessons/${l.id}?courseId=${course.id}`} className="rounded-lg px-2 py-1 text-xs font-bold text-primary hover:bg-primary/10" aria-label={`編輯 ${l.title}`} data-testid={`link-edit-lesson-${l.id}`}>編輯</Link>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function courseBody(form: BasicForm, upsellPriceUsd?: number | null) {
+  return {
+    slug: form.slug.trim(),
+    title: form.title.trim(),
+    subtitle: form.subtitle.trim() || null,
+    description: form.description.trim() || null,
+    coverImageUrl: form.coverImageUrl.trim() || null,
+    landingUrl: form.landingUrl.trim() || null,
+    comingSoon: form.comingSoon,
+    comingSoonMessage: form.comingSoonMessage.trim() || null,
+    sortOrder: Number(form.sortOrder),
+    isActive: form.isActive,
+    upsellPriceUsd,
+  };
+}
+
+type BasicForm = { slug: string; title: string; subtitle: string; description: string; coverImageUrl: string; landingUrl: string; comingSoon: boolean; comingSoonMessage: string; sortOrder: number; isActive: boolean };
+function toForm(c: Course | null): BasicForm {
+  return {
+    slug: c?.slug || "", title: c?.title || "", subtitle: c?.subtitle || "", description: c?.description || "",
+    coverImageUrl: c?.coverImageUrl || "", landingUrl: c?.landingUrl || "", comingSoon: c?.comingSoon ?? false,
+    comingSoonMessage: c?.comingSoonMessage || "", sortOrder: c?.sortOrder ?? 0, isActive: c?.isActive ?? true,
+  };
+}
+
+async function putCourse(course: Course, body: Partial<ReturnType<typeof courseBody>>): Promise<Course> {
+  const res = await fetch(`/api/admin/courses/${course.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.message || "儲存失敗");
+  return d && typeof d.id === "number" ? { ...course, ...d } : { ...course, ...body } as Course;
+}
+
+function BasicFields({ form, setForm, isNew }: { form: BasicForm; setForm: (f: BasicForm) => void; isNew: boolean }) {
+  const inp = "w-full px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div className="sm:col-span-2">
+        <label htmlFor="course-slug" className="block text-sm font-medium mb-1">代碼 (slug) <span className="text-xs text-muted-foreground font-normal">例如 vibecoding、ai-video，建立後不可修改</span></label>
+        <input id="course-slug" data-testid="input-course-slug" value={form.slug} disabled={!isNew}
+          onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} className={inp + " font-mono disabled:bg-muted/50"} />
+      </div>
+      <Field id="course-title" label="標題"><input id="course-title" data-testid="input-course-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={inp} /></Field>
+      <Field id="course-subtitle" label="副標題"><input id="course-subtitle" value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} className={inp} /></Field>
+      <div className="sm:col-span-2"><Field id="course-desc" label="說明"><textarea id="course-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inp} /></Field></div>
+      <Field id="course-cover" label="封面圖 URL"><input id="course-cover" value={form.coverImageUrl} placeholder="https://..." onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })} className={inp} /></Field>
+      <Field id="course-landing" label="未購買時導向 URL (landing)"><input id="course-landing" value={form.landingUrl} placeholder="/course/vibecoding 或完整 URL" onChange={(e) => setForm({ ...form, landingUrl: e.target.value })} className={inp} /></Field>
+      <Field id="course-sort" label="排序"><input id="course-sort" type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} className={inp} /></Field>
+      <div className="space-y-2 sm:pt-6">
+        <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} className="w-4 h-4" data-testid="checkbox-course-active" /><span className="text-sm">啟用</span></label>
+        <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={form.comingSoon} onChange={(e) => setForm({ ...form, comingSoon: e.target.checked })} className="w-4 h-4" /><span className="text-sm">課程準備中（顯示提示）</span></label>
+      </div>
+      {form.comingSoon && (
+        <div className="sm:col-span-2"><Field id="course-cs-msg" label="準備中提示文字"><input id="course-cs-msg" value={form.comingSoonMessage} placeholder="課程內容準備中，敬請期待。" onChange={(e) => setForm({ ...form, comingSoonMessage: e.target.value })} className={inp} /></Field></div>
+      )}
+    </div>
+  );
+}
+
+function CourseBasicForm({ course, onSaved }: { course: Course; onSaved: (c: Course) => void }) {
+  const [form, setForm] = React.useState<BasicForm>(() => toForm(course));
+  const [saving, setSaving] = React.useState(false);
+  const [err, setErr] = React.useState<string | null>(null);
+  const [msg, setMsg] = React.useState<string | null>(null);
+  React.useEffect(() => { setForm(toForm(course)); }, [course.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.title.trim()) { setErr("請填寫標題。"); return; }
+    setSaving(true); setErr(null); setMsg(null);
+    try {
+      // Omit sales fields so stale metadata forms cannot overwrite another admin's price.
+      const saved = await putCourse(course, courseBody(form));
+      onSaved(saved); setMsg("已儲存基本設定。");
+    } catch (e2) { setErr(e2 instanceof Error ? e2.message : "儲存失敗"); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <form onSubmit={save} className="rounded-2xl border border-border bg-card p-5 space-y-4" aria-labelledby="basic-h" data-testid="form-course-basic">
+      <h2 id="basic-h" className="text-lg font-display font-bold">基本設定</h2>
+      <BasicFields form={form} setForm={(f) => { setForm(f); setMsg(null); }} isNew={false} />
+      {err && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
+      {msg && <div role="status" className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm" data-testid="status-course-saved">{msg}</div>}
+      <div className="flex justify-end">
+        <button type="submit" disabled={saving} data-testid="button-save-course-basic" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-50">
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}儲存基本設定
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function LegacyUpsellEditor({ course, onSaved }: { course: Course; onSaved: (c: Course) => void }) {
+  const [value, setValue] = React.useState(typeof course.upsellPriceUsd === "number" ? String(course.upsellPriceUsd) : "");
+  const [saving, setSaving] = React.useState(false);
+  const [err, setErr] = React.useState<string | null>(null);
+  const [msg, setMsg] = React.useState<string | null>(null);
+  React.useEffect(() => { setValue(typeof course.upsellPriceUsd === "number" ? String(course.upsellPriceUsd) : ""); }, [course.id, course.upsellPriceUsd]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = value.trim();
+    const n = trimmed === "" ? null : Number(trimmed);
+    if (n !== null && (!Number.isFinite(n) || n < 0)) { setErr("請輸入 0 以上的金額，或留空使用預設。"); return; }
+    setSaving(true); setErr(null); setMsg(null);
+    try {
+      const saved = await putCourse(course, { upsellPriceUsd: n });
+      onSaved(saved); setMsg("已儲存跨課加購價。");
+    } catch (e2) { setErr(e2 instanceof Error ? e2.message : "儲存失敗"); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <details className="rounded-2xl border border-dashed border-border bg-card p-5 group" data-testid="panel-legacy-upsell">
+      <summary className="cursor-pointer list-none text-sm font-bold flex items-center justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">
+        <span>進階：舊版跨課加購價（USD）</span>
+        <span className="text-xs font-normal text-muted-foreground">目前 {course.upsellPriceUsd == null ? "未設定（預設 $99）" : `$${course.upsellPriceUsd}`}</span>
+      </summary>
+      <form onSubmit={save} className="mt-4 space-y-3">
+        <p className="text-xs leading-relaxed text-muted-foreground">已購其他課程的學員在「我的課程」加購此課程時看到的 USD 優惠價。這與 TWD 方案售價是不同流程。留空使用預設 $99；設定 0 代表既有學員可免費開通。</p>
+        <label htmlFor="legacy-upsell-usd" className="block text-sm font-medium">加購價（USD）</label>
+        <input id="legacy-upsell-usd" type="number" min="0" step="0.01" value={value} onChange={(e) => { setValue(e.target.value); setMsg(null); }} placeholder="留空則使用預設 $99"
+          data-testid="input-legacy-upsell-usd" className="w-full max-w-xs px-3 py-2 rounded-xl border border-border bg-background text-sm" />
+        {err && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
+        {msg && <div role="status" className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm">{msg}</div>}
+        <button type="submit" disabled={saving} data-testid="button-save-legacy-upsell" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border text-sm font-bold hover:bg-muted disabled:opacity-50">
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}儲存加購價
+        </button>
+      </form>
+    </details>
+  );
+}
+
+function CourseFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (c: Course) => void }) {
+  const [form, setForm] = React.useState<BasicForm>(() => toForm(null));
+  const [saving, setSaving] = React.useState(false);
+  const [err, setErr] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [onClose]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true); setErr(null);
+    try {
+      const res = await fetch("/api/admin/courses", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(courseBody(form, null)) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.message || "建立失敗");
+      onSaved({ ...d, slug: d.slug || form.slug.trim() });
+    } catch (e2) { setErr(e2 instanceof Error ? e2.message : "網路錯誤"); }
+    finally { setSaving(false); }
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <form onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="new-course-h" className="relative bg-card rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold">{isNew ? "新增課程系列" : `編輯：${course!.title}`}</h3>
-          <button onClick={onClose} className="p-1 hover:bg-muted rounded">
-            <X className="w-5 h-5" />
-          </button>
+          <h2 id="new-course-h" className="text-lg font-bold">新增課程</h2>
+          <button type="button" onClick={onClose} className="p-1 hover:bg-muted rounded" aria-label="關閉"><X className="w-5 h-5" /></button>
         </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-1">
-            代碼 (slug){" "}
-            <span className="text-xs text-muted-foreground font-normal">— 例如：vibecoding、ai-video，建立後不可修改</span>
-          </label>
-          <input
-            value={form.slug}
-            onChange={(e) =>
-              setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })
-            }
-            disabled={!isNew}
-            className="w-full px-3 py-2 rounded-xl border border-border text-sm font-mono disabled:bg-muted/50"
-          />
-        </div>
-
-        <Row label="標題">
-          <input
-            value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
-          />
-        </Row>
-
-        <Row label="副標題">
-          <input
-            value={form.subtitle}
-            onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
-            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
-          />
-        </Row>
-
-        <Row label="說明">
-          <textarea
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            rows={3}
-            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
-          />
-        </Row>
-
-        <Row label="封面圖 URL">
-          <input
-            value={form.coverImageUrl}
-            onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })}
-            placeholder="https://..."
-            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
-          />
-        </Row>
-
-        <Row label="未購買時導向 URL (landing)">
-          <input
-            value={form.landingUrl}
-            onChange={(e) => setForm({ ...form, landingUrl: e.target.value })}
-            placeholder="/course/vibecoding 或完整 URL"
-            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
-          />
-        </Row>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-medium mb-1">排序</label>
-            <input
-              type="number"
-              value={form.sortOrder}
-              onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })}
-              className="w-full px-3 py-2 rounded-xl border border-border text-sm"
-            />
-          </div>
-          <div className="space-y-2 pt-7">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                className="w-4 h-4"
-              />
-              <span className="text-sm">啟用</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.comingSoon}
-                onChange={(e) => setForm({ ...form, comingSoon: e.target.checked })}
-                className="w-4 h-4"
-              />
-              <span className="text-sm">課程準備中（顯示提示）</span>
-            </label>
-          </div>
-        </div>
-
-        {form.comingSoon && (
-          <Row label="準備中提示文字">
-            <input
-              value={form.comingSoonMessage}
-              onChange={(e) => setForm({ ...form, comingSoonMessage: e.target.value })}
-              placeholder="課程內容準備中，敬請期待。"
-              className="w-full px-3 py-2 rounded-xl border border-border text-sm"
-            />
-          </Row>
-        )}
-
-        <Row label="學員加購價 (USD)">
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={form.upsellPriceUsd}
-            onChange={(e) => setForm({ ...form, upsellPriceUsd: e.target.value })}
-            placeholder="留空則使用預設 $99"
-            className="w-full px-3 py-2 rounded-xl border border-border text-sm"
-          />
-          <p className="text-xs text-muted-foreground mt-1">
-            已購買其他課程的學員可在「我的課程」加購此課程時看到的優惠價。留空則使用預設 $99 USD。
-            <br />
-            設定為 <strong>0</strong> 代表「免費解鎖」：既有學員可直接開通此課程，不需付款。
-          </p>
-        </Row>
-
-        {course && <CourseAccessLevelsManager course={course} />}
-
-        {err && <div className="text-sm text-red-600 bg-red-50 rounded-xl px-3 py-2">{err}</div>}
-
+        <BasicFields form={form} setForm={setForm} isNew />
+        <p className="text-xs text-muted-foreground">建立後可在工作區新增單元、方案與梯次；系統不會自動建立任何方案或價格。</p>
+        {err && <div role="alert" className="text-sm text-red-600 bg-red-50 rounded-xl px-3 py-2">{err}</div>}
         <div className="flex gap-3 pt-2">
-          <button
-            onClick={onClose}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted/50"
-          >
-            取消
-          </button>
-          <button
-            onClick={save}
-            disabled={saving || !form.slug || !form.title}
-            className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-50 inline-flex items-center justify-center gap-2"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            儲存
+          <button type="button" onClick={onClose} className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted/50">取消</button>
+          <button type="submit" disabled={saving || !form.slug || !form.title} data-testid="button-submit-new-course" className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-50 inline-flex items-center justify-center gap-2">
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}建立課程
           </button>
         </div>
-      </div>
+      </form>
     </div>
   );
+}
+
+function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return <div><label htmlFor={id} className="block text-sm font-medium mb-1">{label}</label>{children}</div>;
 }
 
 function CourseAccessLevelsManager({ course }: { course: Course }) {

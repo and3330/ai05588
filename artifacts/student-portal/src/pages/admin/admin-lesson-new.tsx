@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { ArrowLeft, Save, Loader2, Video, Presentation, Wand2 } from "lucide-react";
 import { useCreateAdminLesson, getGetAdminLessonsQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,10 +14,16 @@ interface CustomTool {
 
 export default function AdminLessonNew() {
   const [, setLocation] = useLocation();
+  const search = useSearch();
+  const presetCourseId = React.useMemo(() => {
+    const n = Number(new URLSearchParams(search).get("courseId"));
+    return Number.isInteger(n) && n > 0 ? n : null;
+  }, [search]);
+  const backHref = presetCourseId ? `/admin/lessons?courseId=${presetCourseId}` : "/admin/lessons";
   const queryClient = useQueryClient();
 
   const [form, setForm] = React.useState({
-    courseId: "" as number | "",
+    courseId: (presetCourseId ?? "") as number | "",
     slug: "",
     lessonNumber: 1,
     title: "",
@@ -56,7 +62,7 @@ export default function AdminLessonNew() {
     mutation: {
       onSuccess: (data) => {
         queryClient.invalidateQueries({ queryKey: getGetAdminLessonsQueryKey() });
-        setLocation(`/admin/lessons/${data.id}`);
+        setLocation(`/admin/lessons/${data.id}${presetCourseId ? `?courseId=${presetCourseId}` : ""}`);
       },
       onError: (err: any) => {
         setError(err?.data?.message || "建立失敗，請重試");
@@ -95,7 +101,7 @@ export default function AdminLessonNew() {
 
   return (
     <div className="space-y-6 pb-12">
-      <Link href="/admin/lessons">
+      <Link href={backHref}>
         <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
           <ArrowLeft className="w-4 h-4" />
           返回課程列表

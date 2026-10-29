@@ -14,7 +14,8 @@
     "test:physical-addon": "node --test scripts/admin-plan-physical-class.test.mjs",
     "test:physical-addon-fixture": "node scripts/admin-plan-physical-class.browser.fixture.mjs",
     "test:cohorts": "node --test scripts/cohorts.test.ts",
-    "test:cohorts-fixture": "node scripts/cohorts.browser.fixture.mjs"
+    "test:cohorts-fixture": "node scripts/cohorts.browser.fixture.mjs",
+    "test:course-center-fixture": "node scripts/course-center.browser.fixture.mjs"
   },
   "devDependencies": {
     "@hookform/resolvers": "^3.10.0",
