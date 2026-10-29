@@ -15,7 +15,11 @@ router.all("/mcp", route(async (req, res) => {
   let user;
   try { user = await bearer(req); }
   catch (e) {
-    res.set("WWW-Authenticate", `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"`);
+    if (e instanceof IntegrationError && e.status === 401) {
+      res.set("WWW-Authenticate", `Bearer error="invalid_token", resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"`);
+      res.status(401).json({ error: "invalid_token" });
+      return;
+    }
     throw e;
   }
   await limit(`mcp-grant:${user.grantId}`, 60);

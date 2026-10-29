@@ -18,6 +18,7 @@ import { handleShowcaseImageUpload } from "./routes/showcase-image-upload-handle
 import mcpOAuthRouter from "./routes/mcp-oauth";
 import mcpRouter from "./routes/mcp";
 import adminIntegrationsRouter from "./routes/admin-integrations";
+import { isProtocolPath, protocolCors } from "./lib/integrations/protocolCors";
 
 declare module "express-session" {
   interface SessionData {
@@ -40,14 +41,17 @@ const app: Express = express();
 
 app.set("trust proxy", 1);
 
-app.use(
-  cors({
+app.use(protocolCors);
+const existingCors = cors({
     origin: isProduction
       ? process.env.CORS_ORIGIN || false
       : true,
     credentials: true,
-  }),
-);
+  });
+app.use((req, res, next) => {
+  if (isProtocolPath(req.path)) { next(); return; }
+  existingCors(req, res, next);
+});
 
 app.use(articleShareRouter);
 

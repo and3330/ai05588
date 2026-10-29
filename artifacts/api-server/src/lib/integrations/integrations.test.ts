@@ -9,13 +9,14 @@ import mcp from "../../routes/mcp";
 import admin from "../../routes/admin-integrations";
 import { challenge, decrypt, encrypt, hash, random } from "./security";
 import { maskPII } from "./mcp-tools";
+import { protocolCors } from "./protocolCors";
 
 test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", async () => {
   process.env.MCP_PUBLIC_URL = "https://integration.example";
   process.env.SELLCASE_TOKEN_ENCRYPTION_KEY = "ab".repeat(32); // test-only ephemeral key
   await pool.query(readFileSync(new URL("../../../scripts/admin-integrations.sql", import.meta.url), "utf8"));
   const users: number[] = [], clients: string[] = [], cohorts: number[] = [], posts: number[] = [];
-  const app = express(); app.use(express.json()); app.use(express.urlencoded({ extended: false }));
+  const app = express(); app.use(protocolCors); app.use(express.json()); app.use(express.urlencoded({ extended: false }));
   app.use(session({ secret: random(), resave: false, saveUninitialized: true }));
   // Fixture only; never imported into application.
   app.use((req, _res, next) => { if (req.get("x-test-user")) req.session.userId = Number(req.get("x-test-user")); next(); });
@@ -38,7 +39,27 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
       const r = await pool.query("INSERT INTO users(name,email,password_hash,role) VALUES('integration fixture',$1,'not-a-login-hash',$2) RETURNING id", [`${random()}@example.invalid`, role]);
       users.push(r.rows[0].id);
     }
-    assert.equal((await call("/mcp", {})).status, 401);
+    for (const path of ["/mcp", "/oauth/authorize", "/oauth/token", "/oauth/register", "/oauth/revoke",
+      "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/mcp"]) {
+      const preflight = await fetch(base + path, { method: "OPTIONS", headers: {
+        origin: "https://external-client.example", "access-control-request-method": "POST",
+        "access-control-request-headers": "authorization,content-type,mcp-session-id,mcp-protocol-version",
+      } });
+      assert.equal(preflight.status, 204, path);
+      assert.equal(await preflight.text(), "");
+      assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
+      assert.equal(preflight.headers.get("access-control-allow-credentials"), null);
+      for (const h of ["authorization", "content-type", "mcp-session-id", "mcp-protocol-version"])
+        assert.ok(preflight.headers.get("access-control-allow-headers")!.toLowerCase().includes(h));
+      assert.match(preflight.headers.get("access-control-expose-headers")!, /WWW-Authenticate/);
+    }
+    for (const auth of [{}, { authorization: "Bearer invalid" }] as Record<string, string>[]) {
+      const denied = await call("/mcp", {}, auth);
+      assert.equal(denied.status, 401);
+      assert.deepEqual(await denied.json(), { error: "invalid_token" });
+      assert.match(denied.headers.get("www-authenticate")!, /error="invalid_token"/);
+      assert.ok(denied.headers.get("www-authenticate")!.includes('resource_metadata="https://integration.example/.well-known/oauth-protected-resource/mcp"'));
+    }
     const reg = await call("/oauth/register", { client_name: "Fixture", redirect_uris: ["https://client.example/callback"] });
     assert.equal(reg.status, 201); const client = await reg.json() as any; clients.push(client.client_id);
     const verifier = random();
@@ -63,6 +84,12 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
     const stored = await pool.query("SELECT hash FROM mcp_tokens WHERE hash=$1", [hash(tokens.access_token)]);
     assert.equal(stored.rowCount, 1);
     const headers = { authorization: `Bearer ${tokens.access_token}`, accept: "application/json, text/event-stream" };
+    const initialized = await call("/mcp", { jsonrpc: "2.0", id: 0, method: "initialize",
+      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "fixture", version: "1.0.0" } } }, headers);
+    assert.equal(initialized.status, 200);
+    const initializedBody = await initialized.json() as any;
+    assert.equal(initializedBody.result.protocolVersion, "2025-03-26");
+    assert.ok(initializedBody.result.capabilities.tools);
     const list = await call("/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" }, headers);
     assert.equal(list.status, 200);
     const tools = await list.json() as any;
