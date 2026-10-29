@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import session from "express-session";
@@ -199,6 +199,53 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
     assert.equal((await pool.query("SELECT id FROM forum_replies WHERE post_id=$1", [post.id])).rowCount, 1);
     assert.equal((await call("/api/admin/mcp/drafts", undefined, { "x-test-user": String(users[1]) })).status, 403);
     const unavailable = await call("/api/sellcase/registration"); assert.equal((await unavailable.json() as any).canRegister, false);
+    const invalidCallback = await call("/api/admin/sellcase/callback?state=invalid-fixture-state", undefined,
+      { "x-test-user": String(users[0]) });
+    assert.equal(invalidCallback.status, 302);
+    assert.ok(invalidCallback.headers.get("location")!.endsWith("?sellcase=error"));
+    const stageAudit = await pool.query("SELECT action,outcome FROM integration_audit WHERE user_id=$1 AND action='sellcase.callback.state'", [users[0]]);
+    assert.ok(stageAudit.rows.some(r => r.outcome === "failed:invalid_or_expired_state"));
+    assert.ok(!JSON.stringify(stageAudit.rows).includes("invalid-fixture-state"));
+    const providerKeys = ["SELLCASE_BASE_URL", "SELLCASE_AUTHORIZATION_URL", "SELLCASE_TOKEN_URL", "SELLCASE_MCP_URL", "SELLCASE_CLIENT_ID"];
+    const oldProvider = Object.fromEntries(providerKeys.map(k => [k, process.env[k]]));
+    Object.assign(process.env, { SELLCASE_BASE_URL: "https://icta-webinar.com", SELLCASE_AUTHORIZATION_URL: "https://icta-webinar.com/authorize",
+      SELLCASE_TOKEN_URL: "https://icta-webinar.com/token", SELLCASE_MCP_URL: "https://icta-webinar.com/mcp", SELLCASE_CLIENT_ID: "fixture" });
+    const originalFetch = globalThis.fetch;
+    const webinarId = "53d161f6-68b7-4876-b2f3-ebba3f61d752";
+    const providerFetch = mock.method(globalThis, "fetch", async (input: any, init?: RequestInit) => {
+      if (!String(input).startsWith("https://icta-webinar.com/")) return originalFetch(input, init);
+      if (String(input).endsWith("/token")) return Response.json({ access_token: "fixture-access", refresh_token: "fixture-refresh", expires_in: "3600", token_type: "Bearer" });
+      if (init?.method === "GET") return new Response(null, { status: 405 });
+      const message = JSON.parse(String(init?.body));
+      if (message.method === "notifications/initialized") return new Response(null, { status: 202 });
+      const result = message.method === "initialize"
+        ? { protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "fixture", version: "1" } }
+        : { content: [{ type: "text", text: JSON.stringify(message.params.name === "list_webinars"
+          ? { webinars: [{ id: webinarId, title: "Fixture webinar" }] }
+          : { webinarId, canRegister: false, reason: "尚未開放", url: null }) }] };
+      return Response.json({ jsonrpc: "2.0", id: message.id, result });
+    });
+    try {
+      const callbackState = random();
+      await pool.query("INSERT INTO integration_oauth_states(hash,user_id,verifier,expires_at) VALUES($1,$2,$3,now()+interval '5 minutes')",
+        [hash(callbackState), users[0], encrypt(random(), `${users[0]}:pkce`)]);
+      const callback = await call(`/api/admin/sellcase/callback?state=${callbackState}&code=fixture`, undefined, { "x-test-user": String(users[0]) });
+      assert.equal(callback.status, 302);
+      assert.ok(callback.headers.get("location")!.endsWith("?sellcase=connected"));
+      const storedConnection = (await pool.query("SELECT sellcase_user_id,webinar_id,can_register,status,access_token FROM sellcase_connections WHERE user_id=$1", [users[0]])).rows[0];
+      assert.equal(storedConnection.sellcase_user_id, null);
+      assert.equal(storedConnection.webinar_id, webinarId);
+      assert.equal(storedConnection.can_register, false);
+      assert.equal(storedConnection.status, "connected");
+      assert.equal(decrypt(storedConnection.access_token, `${users[0]}:access`), "fixture-access");
+      const stages = (await pool.query("SELECT action FROM integration_audit WHERE user_id=$1 AND action LIKE 'sellcase.callback.%' AND outcome='success'", [users[0]])).rows.map(r => r.action);
+      for (const stage of ["state", "token_exchange", "token_parse", "mcp_initialize", "list_webinars", "select_webinar", "get_registration_link", "encrypt", "store", "commit"])
+        assert.ok(stages.includes(`sellcase.callback.${stage}`), stage);
+    } finally {
+      providerFetch.mock.restore();
+      for (const k of providerKeys) { if (oldProvider[k] === undefined) delete process.env[k]; else process.env[k] = oldProvider[k]; }
+      await pool.query("DELETE FROM sellcase_connections WHERE user_id=$1", [users[0]]);
+    }
     const refreshBody = { grant_type: "refresh_token", client_id: client.client_id, refresh_token: tokens.refresh_token, resource: body.resource };
     const refresh = await call("/oauth/token", refreshBody); assert.equal(refresh.status, 200);
     const rotated = await refresh.json() as any;
@@ -207,6 +254,8 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
   } finally {
     delete process.env.MCP_ADMIN_API_KEY;
     delete process.env.MCP_ADMIN_USER_ID;
+    await pool.query("DELETE FROM integration_oauth_states WHERE user_id=ANY($1::int[])", [users]);
+    await pool.query("DELETE FROM sellcase_connections WHERE user_id=ANY($1::int[])", [users]);
     await pool.query("DELETE FROM mcp_forum_drafts WHERE user_id=ANY($1::int[])", [users]);
     await pool.query("DELETE FROM forum_posts WHERE id=ANY($1::int[])", [posts]);
     await pool.query("DELETE FROM physical_cohorts WHERE id=ANY($1::int[])", [cohorts]);

@@ -41,4 +41,5 @@ CREATE TABLE IF NOT EXISTS integration_oauth_states (
  hash text PRIMARY KEY, user_id integer NOT NULL REFERENCES users(id), verifier text NOT NULL, expires_at timestamptz NOT NULL
 );
 CREATE TABLE IF NOT EXISTS integration_settings (key text PRIMARY KEY, value text NOT NULL);
+ALTER TABLE sellcase_connections ALTER COLUMN sellcase_user_id DROP NOT NULL;
 COMMIT;

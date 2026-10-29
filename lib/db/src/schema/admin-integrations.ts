@@ -39,7 +39,7 @@ export const integrationRateLimitsTable = pgTable("integration_rate_limits", {
 });
 export const sellcaseConnectionsTable = pgTable("sellcase_connections", {
   id: text("id").primaryKey(), userId: integer("user_id").notNull().unique().references(() => usersTable.id),
-  sellcaseUserId: text("sellcase_user_id").notNull(), accessToken: text("access_token").notNull(),
+  sellcaseUserId: text("sellcase_user_id"), accessToken: text("access_token").notNull(),
   refreshToken: text("refresh_token").notNull(), tokenExpiresAt: time("token_expires_at").notNull(),
   webinarId: text("webinar_id").notNull(), webinarTitle: text("webinar_title").notNull(),
   registrationUrl: text("registration_url"), canRegister: boolean("can_register").default(false).notNull(),

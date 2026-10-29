@@ -1,3 +1,4 @@
+import { safeCategory, SellCaseError, type StageRunner } from "../lib/integrations/sellcase-contract";
 import { Router } from "express";
 import { pool } from "@workspace/db";
 import { actor, audit, browserOrigin, challenge, decrypt, encrypt, hash, limit, origin, random, route, IntegrationError } from "../lib/integrations/security";
@@ -60,40 +61,73 @@ router.post("/admin/sellcase/connect", route(async (req, res) => {
   await pool.query("INSERT INTO integration_oauth_states(hash,user_id,verifier,expires_at) VALUES($1,$2,$3,now()+interval '10 minutes')", [hash(state), u.id, encrypt(verifier, `${u.id}:pkce`)]);
   const url = new URL(c.auth);
   Object.entries({ response_type: "code", client_id: c.clientId, redirect_uri: c.callback, state,
-    code_challenge: challenge(verifier), code_challenge_method: "S256", scope: process.env.SELLCASE_SCOPE || "webinar:read offline_access", resource: c.mcp, prompt: "consent" }).forEach(([k, v]) => url.searchParams.set(k, v));
+    code_challenge: challenge(verifier), code_challenge_method: "S256", scope: process.env.SELLCASE_SCOPE || "webinars:read sessions:read registrations:read", resource: c.mcp, prompt: "consent" }).forEach(([k, v]) => url.searchParams.set(k, v));
   res.json({ authorizationUrl: url.href });
 }));
 router.get("/admin/sellcase/callback", route(async (req, res) => {
-  const u = await actor(req.session.userId, true);
+  const events: { stage: string; outcome: string }[] = [];
+  const trace = random();
+  const stage: StageRunner = async (name, fn) => {
+    const record = (outcome: string) => {
+      events.push({ stage: name, outcome });
+      console.info(JSON.stringify({ integration: "sellcase", trace, stage: name, outcome }));
+    };
+    record("start");
+    try { const result = await fn(); record("success"); return result; }
+    catch (error) { record(`failed:${safeCategory(error)}`); throw error; }
+  };
+  const flush = async (userId: number | null) => {
+    for (const event of events) {
+      await audit(userId, null, `sellcase.callback.${event.stage}`, event.outcome).catch(() => {
+        console.error(JSON.stringify({ integration: "sellcase", trace, stage: "audit_store", outcome: "failed" }));
+      });
+    }
+  };
+  let u;
+  try { u = await stage("session", () => actor(req.session.userId, true)); }
+  catch (error) { await flush(null); throw error; }
   const conn = await pool.connect();
+  let connected = false;
   try {
     await conn.query("BEGIN");
     await conn.query("SELECT pg_advisory_xact_lock(71421,$1)", [u.id]);
-    const { rows: [state] } = await conn.query("DELETE FROM integration_oauth_states WHERE hash=$1 AND user_id=$2 AND expires_at>now() RETURNING *", [hash(String(req.query.state || "")), u.id]);
-    if (!state) throw new IntegrationError(403, "連線請求已失效，請重新開始");
-    if (typeof req.query.code !== "string" || req.query.error) throw new Error("cancelled");
-    const c = config();
-    const t = await tokenRequest({ grant_type: "authorization_code", code: req.query.code, redirect_uri: c.callback, code_verifier: decrypt(state.verifier, `${u.id}:pkce`), resource: c.mcp });
-    if (!t.refresh_token) throw new Error("refresh_token_required");
-    const info = await registration(t.access_token);
+    const state = await stage("state", async () => {
+      const { rows: [saved] } = await conn.query("DELETE FROM integration_oauth_states WHERE hash=$1 AND user_id=$2 AND expires_at>now() RETURNING *", [hash(String(req.query.state || "")), u.id]);
+      if (!saved) throw new SellCaseError("invalid_or_expired_state");
+      if (typeof req.query.code !== "string" || req.query.error) throw new SellCaseError("authorization_denied_or_missing_code");
+      return saved;
+    });
+    const c = await stage("configuration", async () => config());
+    const verifier = await stage("pkce_decrypt", async () => decrypt(state.verifier, `${u.id}:pkce`));
+    const t = await tokenRequest({ grant_type: "authorization_code", code: String(req.query.code), redirect_uri: c.callback, code_verifier: verifier, resource: c.mcp }, stage);
+    const refreshToken = await stage("refresh_token_validate", async () => {
+      if (!t.refresh_token) throw new SellCaseError("refresh_token_missing");
+      return t.refresh_token;
+    });
+    const info = await registration(t.access_token, undefined, stage);
+    const encrypted = await stage("encrypt", async () => ({
+      access: encrypt(t.access_token, `${u.id}:access`), refresh: encrypt(refreshToken, `${u.id}:refresh`),
+    }));
+    await stage("store", async () => {
     await conn.query(`INSERT INTO sellcase_connections(id,user_id,sellcase_user_id,access_token,refresh_token,token_expires_at,webinar_id,webinar_title,registration_url,can_register,status,reason)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'connected',$11)
       ON CONFLICT(user_id) DO UPDATE SET sellcase_user_id=EXCLUDED.sellcase_user_id,access_token=EXCLUDED.access_token,refresh_token=EXCLUDED.refresh_token,
       token_expires_at=EXCLUDED.token_expires_at,webinar_id=EXCLUDED.webinar_id,webinar_title=EXCLUDED.webinar_title,registration_url=EXCLUDED.registration_url,
       can_register=EXCLUDED.can_register,status='connected',reason=EXCLUDED.reason,updated_at=now()`,
-      [random(), u.id, info.sellcaseUserId, encrypt(t.access_token, `${u.id}:access`), encrypt(t.refresh_token, `${u.id}:refresh`),
+      [random(), u.id, info.sellcaseUserId, encrypted.access, encrypted.refresh,
         new Date(Date.now() + t.expires_in * 1000), info.webinarId, info.webinarTitle, info.registrationUrl, info.canRegister, info.reason]);
     // Reselecting requires a new explicit public-CTA confirmation.
     await conn.query("DELETE FROM integration_settings WHERE key='staff_webinar_user' AND value=$1", [String(u.id)]);
-    await conn.query("COMMIT");
+    });
+    await stage("commit", () => conn.query("COMMIT"));
     await audit(u.id, null, "sellcase.connect", "success");
-    res.redirect("/student-portal/admin/integrations?sellcase=connected");
+    connected = true;
   } catch {
     await conn.query("ROLLBACK");
     await pool.query("DELETE FROM integration_oauth_states WHERE hash=$1 AND user_id=$2", [hash(String(req.query.state || "")), u.id]);
     await audit(u.id, null, "sellcase.connect", "failed");
-    res.redirect("/student-portal/admin/integrations?sellcase=error");
-  } finally { conn.release(); }
+  } finally { conn.release(); await flush(u.id); }
+  res.redirect(`/student-portal/admin/integrations?sellcase=${connected ? "connected" : "error"}`);
 }));
 router.post("/admin/sellcase/refresh", route(async (req, res) => {
   browserOrigin(req); const u = await actor(req.session.userId, true); await limit(`refresh:${u.id}`, 10);

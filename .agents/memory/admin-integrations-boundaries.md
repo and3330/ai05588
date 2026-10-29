@@ -20,3 +20,9 @@ SellCase is separate from existing eWebinar. Owner reports OAuth/MCP published o
 **Why:** no verified upstream contract exists yet. Guessing provider fields or falling back to an unrelated webinar/checkout would mislead learners.
 
 **How to apply:** require configuration, fail closed on incompatible responses, never expose encrypted credentials, and require explicit admin selection before switching the public staff-course CTA. Do not publish without owner confirmation.
+
+SellCase owner confirmed token exchange succeeds and its registration tool requires an explicit webinar ID, returns camelCase JSON in MCP text content, and does not supply a provider user ID.
+
+**Why:** the original provisional contract incorrectly assumed implicit webinar selection and required unavailable identity fields.
+
+**How to apply:** never fabricate provider identity or choose arbitrarily among multiple webinars; validate against the authorized listing and retain stage-only diagnostics without payloads.

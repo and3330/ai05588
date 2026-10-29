@@ -50,7 +50,7 @@ Email／電話在自由文字及結構欄位遮罩；未回傳付款 token、che
 - `SELLCASE_CLIENT_ID`：SellCase 核發的 client ID。
 - `SELLCASE_CLIENT_SECRET`：若 SellCase 要求 confidential client，透過 Secrets 提供；使用 client_secret_post。
 - `SELLCASE_TOKEN_ENCRYPTION_KEY`：獨立隨機 32 bytes，64 字元十六進位，透過 Secrets 提供。
-- `SELLCASE_SCOPE`：預設 `webinar:read offline_access`，須依 SellCase 最終規格調整。
+- `SELLCASE_SCOPE`：預設 `webinars:read sessions:read registrations:read`。
 - `SELLCASE_REGISTRATION_ORIGINS`：可選，允許的額外報名網址 HTTPS origins，逗號分隔。
 
 SellCase callback 必須登記為 `${MCP_PUBLIC_URL}/api/admin/sellcase/callback`。
@@ -64,22 +64,31 @@ SellCase client ID 與 token 加密金鑰也尚待設定；僅設定網址不代
 所有 provider endpoints 必須與 SELLCASE_BASE_URL 同來源；拒絕非公開 IP 與 HTTP redirect。
 token 使用 AES-256-GCM，綁定 user ID 與用途，僅伺服器可解密。金鑰更換會使既有 token 無法解密，需重新連線。
 
-### 預期 SellCase 契約（待對方確認）
+### SellCase 契約
 
-OAuth 選定單一直播間後，token response 使用標準欄位 access_token、refresh_token、expires_in（秒）、token_type=Bearer。
-唯讀工具 `get_registration_link` 不帶參數，回傳 structuredContent 或 JSON text：
+token response 使用 access_token、refresh_token、token_type=Bearer；expires_in 接受數字或數字字串，
+未提供時保守設為立即到期，在重用前刷新，不憑空假設長效 token。scope 不要求固定字串或順序。
+使用 SDK Streamable HTTP，先 initialize；SDK 管理 session header 與 JSON／SSE。
+先呼叫 list_webinars（支援 JSON 陣列或 webinars 陣列），僅自動選擇唯一可用直播間；
+多個直播間則明確報 ambiguous_webinar_selection，不任意選第一個。
+刷新時依已存 webinar ID 比對。get_registration_link 必須傳入 webinar_id。
+回應從 result.content 的 text JSON 解析（亦相容 structuredContent）：
 
 ```json
 {
-  "sellcase_user_id": "opaque-provider-user-id",
-  "webinar_id": "opaque-webinar-id",
-  "webinar_title": "直播間名稱",
-  "registration_url": "https://provider.example/register/example",
-  "can_register": true
+  "webinarId": "53d161f6-68b7-4876-b2f3-ebba3f61d752",
+  "url": "https://provider.example/register/example",
+  "canRegister": true,
+  "reason": null
 }
 ```
 
 不符合契約則顯示連線失敗，不猜測欄位或偷偷報名。
+SellCase 未提供使用者 ID，sellcase_user_id 因此允許 NULL，不假造身分；
+授權仍綁定本站管理員、加密 token 與已選 webinar ID。正式發布需審核此欄位移除 NOT NULL，保留既有資料。
+callback 各階段的 start／success／failed:分類均記錄到伺服器 log 與 integration_audit；
+不記錄原始 exception message、回傳 body、code、state、token 或金鑰。
+log 使用獨立隨機 trace 關聯同一次流程；稽核在交易結束、連線釋放後寫入，失敗階段不因 rollback 消失。
 重新選擇會開新 OAuth 授權；callback 需登入同一 admin、一次性 state、PKCE。
 連線後按「設為公開報名」才改主理人側欄 CTA；這不是發佈專案。
 查詢快取最多 60 秒；到期時更新 token 並重新查詢，失敗隱藏可點擊 CTA，顯示原因。沒有排程依賴。
