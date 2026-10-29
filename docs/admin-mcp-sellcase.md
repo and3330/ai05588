@@ -2,14 +2,14 @@
 
 ## 狀態與邊界
 
-新增功能尚未發佈。正式連線前先完成下列環境設定，並與 SellCase 確認回傳契約。
+正式連線前需完成下列環境設定，並與 SellCase 確認回傳契約。是否已發佈以 Publishing 歷史與正式端點驗證為準，不以工作區程式碼判定。
 不修改 eWebinar、既有登入驗證、推薦碼、金流與舊訂單。登入只額外允許回到同來源 `/oauth/authorize`。
 新資料表只做加法，不修改現有商務資料。開發資料庫由 `scripts/admin-integrations.sql` 建立；
 正式環境需隨發佈確認新增資料表，勿執行清空或重建既有表。
 
 ## MCP 設定
 
-- `MCP_PUBLIC_URL`：本站公開 HTTPS **origin**，無路徑，例如 `https://your-domain.example`。
+- `MCP_PUBLIC_URL`：本站公開 HTTPS **origin**，正式環境設為 `https://noncodingai.com`，無路徑。
 - `MCP_ALLOWED_ORIGINS`：可選，逗號分隔的可信瀏覽器來源；未設定僅允許本站來源。非瀏覽器仍需 Bearer token。
 - MCP URL：`${MCP_PUBLIC_URL}/mcp`，Streamable HTTP POST、JSON response，stateless。
 - Metadata：`/.well-known/oauth-authorization-server`、`/.well-known/oauth-protected-resource/mcp`。
@@ -31,10 +31,10 @@ Email／電話在自由文字及結構欄位遮罩；未回傳付款 token、che
 
 全部由伺服器讀取，沒有前端金鑰：
 
-- `SELLCASE_BASE_URL`：SellCase HTTPS origin。
+- `SELLCASE_BASE_URL`：SellCase HTTPS origin，正式環境設為 `https://icta-webinar.com`。
 - `SELLCASE_AUTHORIZATION_URL`：完整 authorization endpoint。
 - `SELLCASE_TOKEN_URL`：完整 token endpoint。
-- `SELLCASE_MCP_URL`：完整 Streamable HTTP endpoint。
+- `SELLCASE_MCP_URL`：完整 Streamable HTTP endpoint，正式環境設為 `https://icta-webinar.com/mcp`。
 - `SELLCASE_CLIENT_ID`：SellCase 核發的 client ID。
 - `SELLCASE_CLIENT_SECRET`：若 SellCase 要求 confidential client，透過 Secrets 提供；使用 client_secret_post。
 - `SELLCASE_TOKEN_ENCRYPTION_KEY`：獨立隨機 32 bytes，64 字元十六進位，透過 Secrets 提供。
@@ -42,6 +42,13 @@ Email／電話在自由文字及結構欄位遮罩；未回傳付款 token、che
 - `SELLCASE_REGISTRATION_ORIGINS`：可選，允許的額外報名網址 HTTPS origins，逗號分隔。
 
 SellCase callback 必須登記為 `${MCP_PUBLIC_URL}/api/admin/sellcase/callback`。
+正式 callback 為 `https://noncodingai.com/api/admin/sellcase/callback`。
+本站 artifact 已將 `/mcp`、`/oauth`、`/.well-known/oauth-authorization-server`、
+`/.well-known/oauth-protected-resource`（含 `/mcp` 子路徑）交由 API 服務處理；
+設定須隨下次發佈才可在正式站驗證，不需更動首頁的 SPA fallback。
+2026-10-29 檢查 SellCase 公開 metadata 與 `/mcp` 仍回傳 HTML，
+因此 authorization/token endpoint 尚未確認，未填入猜測值。
+SellCase client ID 與 token 加密金鑰也尚待設定；僅設定網址不代表已完成連線。
 所有 provider endpoints 必須與 SELLCASE_BASE_URL 同來源；拒絕非公開 IP 與 HTTP redirect。
 token 使用 AES-256-GCM，綁定 user ID 與用途，僅伺服器可解密。金鑰更換會使既有 token 無法解密，需重新連線。
 

@@ -9,7 +9,7 @@ MCP must not grant broader permissions than the existing admin role. sub_admin a
 
 **How to apply:** retain per-request role checks, revoked grant checks, explicit in-portal confirmation for replies, and draft-only cohort writes.
 
-SellCase is separate from existing eWebinar. User explicitly says SellCase OAuth/MCP is still being built; treat its response contract as provisional until live acceptance.
+SellCase is separate from existing eWebinar. Owner reports OAuth/MCP published on 2026-10-29, but public discovery and MCP probes still returned HTML; treat its response contract as provisional until live acceptance.
 
 **Why:** no verified upstream contract exists yet. Guessing provider fields or falling back to an unrelated webinar/checkout would mislead learners.
 
