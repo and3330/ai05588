@@ -60,6 +60,7 @@ test("staff packages: delivery-bound pricing, paid-only online rights and free e
           assert.equal(await occupied(tx, cohorts[i].id), countBefore, "paid deferred package reserves no seat");
           assert.equal((await tx.select().from(s.timedCourseAccessTable).where(and(eq(s.timedCourseAccessTable.userId, user.id), eq(s.timedCourseAccessTable.courseId, course.id)))).length, 1);
           const seat = entitlements[0];
+          assert.ok(seat.expiresAt && seat.expiresAt > seat.createdAt, "new purchases issue one-year vouchers");
           await assert.rejects(redeemCourseSeat(tx, user.id, seat.id, cohorts[i === 0 ? 1 : 0].id), /授課方式/);
           await assert.rejects(redeemCourseSeat(tx, user.id + 1000000, seat.id, cohorts[i].id), /找不到/);
           if (countBefore > 0) {

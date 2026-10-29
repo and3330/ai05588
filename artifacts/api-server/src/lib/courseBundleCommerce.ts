@@ -10,7 +10,7 @@ import { CohortCheckoutError, lockCohort, lockCohortBuyer, sessionsOverlap, expi
   type CohortGateway, type CohortPaymentInput } from "./cohortCommerce";
 import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
 import { SEMINAR_DEADLINE_MS, SEMINAR_BASE_PRICE, SEMINAR_EXPIRED_PRICE } from "./seminar-timer";
-import { MONTHLY_LIVE_PLAN, readStaffContent, timedSnapshot, hasStudentHistory } from "./timedCourseAccess";
+import { MONTHLY_LIVE_PLAN, readStaffContent, timedSnapshot, hasStudentHistory, nextAccessYear } from "./timedCourseAccess";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Bundle = typeof bundles.$inferSelect;
@@ -102,10 +102,11 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       !["physical", "live"].includes(plan.seatDeliveryMode ?? "") ||
       !Number.isSafeInteger(plan.alumniPriceTwd) || plan.alumniPriceTwd! <= 0 ||
       input.partnerCode?.trim() || (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("AI 超級主理人須單獨購買有效套裝，不適用其他優惠碼或服務加購");
-    if (!staffOffer && (slugs.length !== 1 || !["vibecoding", "ai-video"].includes(slugs[0]) || items.some(i => i.courseSlug === slugs[0]))) throw new CohortCheckoutError("請選擇不同的目標課程，每個方案須授權一個課程");
-    if (!staffPackage && plan.seatDeliveryMode) throw new CohortCheckoutError("延期選班僅適用 AI 超級主理人套裝");
+    if (!staffOffer && (slugs.length !== 1 || items.some(i => i.courseSlug === slugs[0]))) throw new CohortCheckoutError("請選擇不同的目標課程，每個方案須授權一個課程");
+    if (plan.seatDeliveryMode && (!plan.includesPhysicalClass || !["physical", "live"].includes(plan.seatDeliveryMode))) throw new CohortCheckoutError("選課券方案設定不完整");
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, staffOffer ? "ai-staff-gorkbot" : slugs[0]));
-    if (plan.includesPhysicalClass && !selected.cohortId && !staffPackage) throw new CohortCheckoutError("此方案包含實體班，請選擇班次");
+    if (!course) throw new CohortCheckoutError("課程不存在");
+    if (plan.includesPhysicalClass && !selected.cohortId && !plan.seatDeliveryMode) throw new CohortCheckoutError("此方案包含實體班，請選擇班次");
     if (selected.cohortId && !plan.includesPhysicalClass && !plan.allowPhysicalAddon) throw new CohortCheckoutError("此方案不開放加購實體班");
     const cohort = selected.cohortId ? locked.get(selected.cohortId)! : null;
     const [enrollment] = (cohort || staffPackage) ? await tx.select({ id: courseEnrollmentsTable.id }).from(courseEnrollmentsTable).where(and(
@@ -114,7 +115,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     const isAlumni = staffOffer ? await hasStudentHistory(user.id, tx) : !!enrollment;
     if (cohort) {
       if (cohort.courseId !== course.id) throw new CohortCheckoutError("班次與課程方案不符");
-      if (staffPackage && cohort.deliveryMode !== plan.seatDeliveryMode) throw new CohortCheckoutError("班次授課方式與套裝不符");
+      if (plan.seatDeliveryMode && cohort.deliveryMode !== plan.seatDeliveryMode) throw new CohortCheckoutError("班次授課方式與套裝不符");
       if (cohort.status !== "open" || cohort.signupDeadline.getTime() <= now || !cohort.sessions.length || cohort.sessions.some(s =>
         !Number.isFinite(Date.parse(s.startsAt)) || !Number.isFinite(Date.parse(s.endsAt)) || Date.parse(s.startsAt) <= now || Date.parse(s.endsAt) <= Date.parse(s.startsAt))) throw new CohortCheckoutError("班次已截止或尚未開放", 409);
       if (await occupied(tx, cohort.id) >= cohort.capacity) throw new CohortCheckoutError("班次名額已滿", 409);
@@ -132,7 +133,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       : plan.code === "seminar" && !plan.includesPhysicalClass ? (now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE) : plan.price;
     items.push({ planId: plan.id, planCode: plan.code, planTitle: plan.title, courseSlug: course.slug, courseTitle: course.title,
       ...(staffOffer ? { contentAccessKind: monthlyLive ? "monthly_live" as const : "recordings" as const, contentValidityMonths: 12 } : {}),
-      ...(staffPackage ? { seatDeliveryMode: plan.seatDeliveryMode!, isAlumni } : {}),
+      ...(plan.seatDeliveryMode ? { seatDeliveryMode: plan.seatDeliveryMode, seatValidityMonths: 12 as const, isAlumni } : {}),
       onlineAmountTwd, physicalAmountTwd: cohort && !plan.includesPhysicalClass ? (isAlumni ? cohort.alumniPriceTwd : cohort.newStudentPriceTwd) : 0,
       addonAmountTwd: addons.reduce((sum,a) => sum + a.amountMinor / 100, 0), addons: addons.map(a => ({ ...a, currency: "TWD" })),
       includesPhysicalClass: plan.includesPhysicalClass, cohortId: cohort?.id ?? null, registrationId: cohort ? crypto.randomUUID() : null,
@@ -239,7 +240,7 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
   // All fulfillment is in this transaction; any missing grant/service rolls every write back.
   for (const item of row.items) await grantCoursesFromSnapshot(row.userId,item.grant as CourseGrantSnapshot,`${row.gateway}:bundle:${row.reference}`,null,tx);
   for (const item of row.items.filter(i => i.seatDeliveryMode)) {
-    if (item.courseSlug !== "ai-staff-gorkbot" || !item.includesPhysicalClass ||
+    if (!item.includesPhysicalClass ||
       !["physical", "live"].includes(item.seatDeliveryMode!)) throw new CohortCheckoutError("套裝選班權益快照無效", 409);
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, item.courseSlug));
     if (!course) throw new CohortCheckoutError("套裝課程不存在", 409);
@@ -248,6 +249,7 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
       courseId: course.id, courseSlug: item.courseSlug, courseTitle: item.courseTitle,
       deliveryMode: item.seatDeliveryMode!, registrationId: item.registrationId,
       redeemedAt: item.registrationId ? now : null,
+      expiresAt: item.seatValidityMonths === 12 ? nextAccessYear(now) : null,
     }).onConflictDoNothing({ target: [courseSeatEntitlementsTable.bundleId, courseSeatEntitlementsTable.planCode] });
   }
   if (serviceLines.length) await tx.insert(servicePurchasesTable).values(serviceLines.map(l => ({

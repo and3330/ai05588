@@ -41,7 +41,7 @@ export default function StaffPackageRegister() {
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
   const [mode, setMode] = useState<Mode | "">("");
-  const [timing, setTiming] = useState<"now" | "later" | "">("");
+  const [timing, setTiming] = useState<"now" | "later" | "">(() => new URLSearchParams(window.location.search).get("cohortId") ? "now" : "later");
   const cohorts = useCohorts(SLUG, "", "staff-package");
   const [step, setStep] = useState<"email" | "login" | "new">("email");
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [name, setName] = useState("");

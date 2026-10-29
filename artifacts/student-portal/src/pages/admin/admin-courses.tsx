@@ -9,6 +9,7 @@ import AdminProducts from "./admin-products";
 import { CohortsManager } from "./admin-cohorts";
 import { StaffPackageConfig } from "@/components/cohorts/staff-package-config";
 import { StaffContentConfig } from "@/components/cohorts/staff-content-config";
+import { AdminCourseVouchers } from "@/components/cohorts/admin-course-vouchers";
 import { CourseStudentsPanel } from "@/components/courses/course-students-panel";
 import { COURSE_TABS, STAFF_COURSE_SLUG, courseWorkspaceHref, type CourseTab } from "@/lib/course-center";
 
@@ -336,6 +337,7 @@ function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab:
               <Link href={`/admin/cohorts?courseId=${course.id}`} className="text-sm font-medium text-primary hover:underline" data-testid="link-cohorts-overview">在跨課程梯次總覽開啟</Link>
             </div>
             <CohortsManager scopeCourseId={course.id} embedded />
+            <AdminCourseVouchers key={course.id} courseId={course.id} courseTitle={course.title} />
           </div>
         )}
         {tab === "students" && <CourseStudentsPanel key={course.id} courseId={course.id} courseSlug={course.slug} />}

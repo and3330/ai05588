@@ -247,7 +247,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       emoji: "📚",
       items: [
         { href: "/my-courses", label: "我的課程", icon: BookOpen },
-        { href: "/my-cohorts", label: "我的實體課", icon: CalendarDays },
+        { href: "/my-cohorts", label: "選課與報名", icon: CalendarDays },
         { href: "/results", label: "我的成果", icon: Award },
         { href: "/tools", label: "AI 課程工具", icon: Wand2 },
         ...(isStarterTier

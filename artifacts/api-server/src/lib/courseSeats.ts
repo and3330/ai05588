@@ -20,10 +20,15 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
     if (existing?.cohortId === cohortId) return { registrationId: existing.id };
     throw new CohortCheckoutError("此套裝已選過梯次；如需更改請聯繫客服", 409);
   }
-  const [bundle] = await tx.select().from(bundles).where(and(eq(bundles.id, seat.bundleId), eq(bundles.userId, userId)));
-  if (!bundle || bundle.paymentStatus !== "paid") throw new CohortCheckoutError("套裝尚未付款完成", 409);
-  const item = bundle.items.find(i => i.planCode === seat.planCode && i.seatDeliveryMode === seat.deliveryMode && i.courseSlug === seat.courseSlug);
-  if (!item || !item.includesPhysicalClass) throw new CohortCheckoutError("選班資格與原訂單不符", 409);
+  if (seat.expiresAt && seat.expiresAt <= new Date()) throw new CohortCheckoutError("選課券已到期，請聯繫客服", 409);
+  const [bundle] = seat.bundleId ? await tx.select().from(bundles).where(and(eq(bundles.id, seat.bundleId), eq(bundles.userId, userId))) : [];
+  const item = bundle?.items.find(i => i.planCode === seat.planCode && i.seatDeliveryMode === seat.deliveryMode && i.courseSlug === seat.courseSlug);
+  if (seat.source === "admin") {
+    if (seat.bundleId || !seat.issuedByActorId || !seat.reason) throw new CohortCheckoutError("管理員發券紀錄不完整", 409);
+  } else {
+    if (!bundle || bundle.paymentStatus !== "paid") throw new CohortCheckoutError("套裝尚未付款完成", 409);
+    if (!item || !item.includesPhysicalClass) throw new CohortCheckoutError("選班資格與原訂單不符", 409);
+  }
   if (cohort.courseId !== seat.courseId || cohort.deliveryMode !== seat.deliveryMode) throw new CohortCheckoutError("請選擇套裝對應的課程與授課方式");
   const now = new Date();
   if (cohort.status !== "open" || cohort.signupDeadline <= now || !cohort.sessions.length ||
@@ -37,15 +42,16 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
   const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, userId));
   const id = crypto.randomUUID();
   await tx.insert(registrations).values({
-    id, cohortId: cohort.id, userId, mode: "bundle", gateway: bundle.gateway,
-    reference: `COH${crypto.randomBytes(8).toString("hex")}`, amountTwd: bundle.amountTwd,
-    status: "confirmed", paymentStatus: "paid", paidAt: bundle.paidAt, expiresAt: now,
-    orderId: bundle.orderId, planCode: item.planCode, name: user.name, email: user.email, phone: user.phone,
-    checkoutData: { bundleId: bundle.id, entitlementId: seat.id, parentPaymentAmountTwd: bundle.amountTwd },
+    id, cohortId: cohort.id, userId, mode: "bundle", gateway: bundle?.gateway ?? "admin",
+    reference: `COH${crypto.randomBytes(8).toString("hex")}`, amountTwd: bundle?.amountTwd ?? 0,
+    status: "confirmed", paymentStatus: "paid", paidAt: bundle?.paidAt ?? null, expiresAt: now,
+    orderId: bundle?.orderId ?? null, planCode: seat.planCode, name: user.name, email: user.email, phone: user.phone,
+    checkoutData: { bundleId: bundle?.id ?? null, entitlementId: seat.id, parentPaymentAmountTwd: bundle?.amountTwd ?? 0,
+      ...(seat.source === "admin" ? { adminVoucher: true, paymentExempt: true } : {}) },
     snapshot: { courseId: seat.courseId, courseSlug: seat.courseSlug, courseTitle: seat.courseTitle,
       cohortName: cohort.name, deliveryMode: seat.deliveryMode, location: cohort.location, sessions: cohort.sessions,
       timezone: "Asia/Taipei", priceTwd: cohort.newStudentPriceTwd, newStudentPriceTwd: cohort.newStudentPriceTwd,
-      alumniPriceTwd: cohort.alumniPriceTwd, isAlumni: item.isAlumni ?? false, includesPhysicalClass: true,
+      alumniPriceTwd: cohort.alumniPriceTwd, isAlumni: item?.isAlumni ?? false, includesPhysicalClass: true,
       signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version },
   });
   await tx.update(seats).set({ registrationId: id, redeemedAt: now }).where(eq(seats.id, seat.id));

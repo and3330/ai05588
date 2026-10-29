@@ -9,6 +9,8 @@ export type CourseBundleItem = {
   includesPhysicalClass: boolean; cohortId: number | null; cohort: CohortBookingSnapshot | null;
   registrationId: string | null; grant: Record<string, unknown>;
   seatDeliveryMode?: "physical" | "live";
+  /** New checkouts only. Absent keeps previously purchased seat validity unchanged. */
+  seatValidityMonths?: 12;
   isAlumni?: boolean;
   contentAccessKind?: "recordings" | "monthly_live";
   contentValidityMonths?: number;

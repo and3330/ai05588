@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CohortSelector, CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation, canSelectPhysical, newStudentPrice, isBookable, type Gateway } from "../lib/cohorts";
+import { CohortSelector, CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation, canSelectPhysical, dispatchCohortPayment, newStudentPrice, isBookable, type Gateway } from "../lib/cohorts";
 import { Link, useLocation, useRoute } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -67,6 +67,7 @@ type Plan = {
   includesPhysicalClass?: boolean;
   allowPhysicalAddon?: boolean;
   grantsCourseCodes?: string[];
+  seatDeliveryMode?: "physical" | "live" | null;
 };
 
 type Campaign = {
@@ -104,8 +105,38 @@ export default function CourseCheckout() {
       setError(validation);
       return true;
     }
-    if (!cohortState.selectedId && !includesPhysicalClass) return false;
+    if (!cohortState.selectedId && !includesPhysicalClass && !seatVoucherPlan) return false;
     setShowPaymentModal(false); setLoading(true); setError("");
+    if (seatVoucherPlan) {
+      // Voucher plans: sell the package now, learner picks a date later in the portal.
+      try {
+        if (gateway === "ecpay" && payableTotal < 500000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
+        // Re-validate the partner code right now for this exact plan; never trust stale state.
+        let partnerCode: string | undefined;
+        if (hasPartnerCode && partnerCodeInput.trim()) {
+          const { applied, message } = await runPartnerValidation(partnerCodeInput);
+          if (!applied) throw new Error(`合作碼無效：${message}。尚未建立訂單。`);
+          if (!partnerApplied || applied.code !== partnerApplied.code || applied.finalPrice !== partnerApplied.finalPrice) {
+            setPartnerApplied(applied);
+            throw new Error("合作碼折扣已更新，請確認新金額後再付款。尚未建立訂單。");
+          }
+          partnerCode = applied.code;
+        }
+        const res = await fetch("/api/course-bundles/checkout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: [{ planCode: selectedPlan!.code, addonIds: selectedEligibleAddonIds }], gateway, installment, partnerCode,
+            name: name.trim(), email: email.trim(), phone: fullPhone(), password, contractVersion: CONTRACT_VERSION,
+            referralCode: effectiveReferralCode(), source: `product_checkout:${productSlug || "ai-video"}` }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "建立付款失敗，未完成任何扣款");
+        if (!Number.isSafeInteger(data.amountTwd) || data.amountTwd <= 0) throw new Error("伺服器未提供有效應付金額，未前往付款");
+        if (data.amountTwd !== payableTotal / 100) throw new Error(`伺服器確認的應付金額為 TWD ${data.amountTwd.toLocaleString()}，與頁面顯示不同，尚未付款，請重新整理後確認。`);
+        const id = data.bundleId ?? data.registrationId;
+        if (id != null && data.statusToken) { try { sessionStorage.setItem(`bundle-status:${id}`, data.statusToken); } catch { /* token also in session */ } }
+        dispatchCohortPayment({ ...(data.checkout?.type ? data.checkout : data), registrationId: undefined, statusToken: undefined });
+      } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }
+      finally { setLoading(false); }
+      return true;
+    }
     try {
       if (!cohortState.selected || !isBookable(cohortState.selected)) throw new Error("請重新選擇開放報名的梯次");
       if (gateway === "ecpay" && payableTotal < 500000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
@@ -248,10 +279,11 @@ export default function CourseCheckout() {
   const selectedPlan = plans.find((p) => p.code === selectedCode);
   const physicalAllowed = canSelectPhysical(selectedPlan);
   const includesPhysicalClass = selectedPlan?.includesPhysicalClass === true;
-  const cohortState = useCohorts(selectedPlan && physicalAllowed
+  const seatVoucherPlan = (selectedPlan?.seatDeliveryMode === "physical" || selectedPlan?.seatDeliveryMode === "live");
+  const cohortState = useCohorts(selectedPlan && physicalAllowed && !seatVoucherPlan
     ? selectedPlan.grantsCourseCodes ?? [productSlug || "ai-video"]
     : [], "", String(includesPhysicalClass));
-  const requiredCohortMissing = includesPhysicalClass && (
+  const requiredCohortMissing = includesPhysicalClass && !seatVoucherPlan && (
     cohortState.loading || !!cohortState.error || !cohortState.selected || !isBookable(cohortState.selected)
   );
   const onlinePlan = plans.find((plan) => !plan.includesPhysicalClass);
@@ -929,7 +961,9 @@ export default function CourseCheckout() {
             })}
           </div>
 
-          {physicalAllowed
+          {seatVoucherPlan
+            ? <p className="my-4 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="text-seat-voucher-plan">此方案含一張{selectedPlan?.seatDeliveryMode === "live" ? "直播課" : "實體課"}選課券。付款後到學員後台「選課與報名」自行選擇日期，不另收費；選課券效期一年。</p>
+            : physicalAllowed
             ? <CohortSelector state={cohortState} onlineTotal={basketTotal / 100} includedInPlan={includesPhysicalClass} />
             : <p className="my-4 text-sm text-muted-foreground" data-testid="physical-addon-disabled">此方案不開放加購實體課。</p>}
           <CohortPaymentConfirmation state={physicalPayment} onError={setError} validate={validateForm} />
@@ -1497,14 +1531,14 @@ export default function CourseCheckout() {
                   <div className="inline-flex rounded-lg border border-border p-0.5">
                     <button
                       type="button"
-                      onClick={() => setIsOverseas(false)}
+                      onClick={() => setIsOverseas(false)} data-testid="toggle-domestic"
                       className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${!isOverseas ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
                     >
                       台灣地區
                     </button>
                     <button
                       type="button"
-                      onClick={() => setIsOverseas(true)}
+                      onClick={() => setIsOverseas(true)} data-testid="toggle-overseas"
                       className={`px-4 py-1.5 text-xs font-semibold rounded-md transition-colors ${isOverseas ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
                     >
                       國際付款
@@ -1534,7 +1568,7 @@ export default function CourseCheckout() {
                 {airwallexAvailable && (
                   <button
                     type="button"
-                    onClick={handleAirwallexPay}
+                    onClick={handleAirwallexPay} data-testid="pay-airwallex"
                     className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-sky-500/40 hover:border-sky-500 hover:bg-sky-500/5 transition-all"
                   >
                     <CreditCard className="w-6 h-6 text-sky-600 shrink-0" />
@@ -1550,7 +1584,7 @@ export default function CourseCheckout() {
                   <>
                     <button
                       type="button"
-                      onClick={handleNewebpayPay}
+                      onClick={handleNewebpayPay} data-testid="pay-newebpay"
                       className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-teal-500/40 hover:border-teal-500 hover:bg-teal-500/5 transition-all"
                     >
                       <Landmark className="w-6 h-6 text-teal-600 shrink-0" />
@@ -1564,7 +1598,7 @@ export default function CourseCheckout() {
                     {SHOW_ECPAY_INSTALLMENTS && (<>
                     <button
                       type="button"
-                      onClick={() => handleEcpayInstallmentPay(3)}
+                      onClick={() => handleEcpayInstallmentPay(3)} data-testid="pay-ecpay-3"
                       className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-blue-500/40 hover:border-blue-500 hover:bg-blue-500/5 transition-all"
                     >
                       <CreditCard className="w-6 h-6 text-blue-600 shrink-0" />
@@ -1577,7 +1611,7 @@ export default function CourseCheckout() {
 
                     <button
                       type="button"
-                      onClick={() => handleEcpayInstallmentPay(6)}
+                      onClick={() => handleEcpayInstallmentPay(6)} data-testid="pay-ecpay-6"
                       className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-indigo-500/40 hover:border-indigo-500 hover:bg-indigo-500/5 transition-all"
                     >
                       <CreditCard className="w-6 h-6 text-indigo-600 shrink-0" />
@@ -1590,7 +1624,7 @@ export default function CourseCheckout() {
                     </>)}
 
                     {(includesPhysicalClass || cohortState.selected) && (
-                      <button type="button" onClick={() => void payPhysical("pay4u")} className="w-full p-4 rounded-2xl border-2 border-border text-left">
+                      <button type="button" onClick={() => void payPhysical("pay4u")} data-testid="pay-pay4u" className="w-full p-4 rounded-2xl border-2 border-border text-left">
                         <p className="text-base font-bold">Pay4U 付款</p>
                         <p className="text-xs text-muted-foreground">前往 Pay4U 完成付款</p>
                       </button>

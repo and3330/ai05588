@@ -11,7 +11,7 @@ type CourseSlug = (typeof DUAL_COURSES)[number]["slug"];
 
 type Plan = {
   id: number; code: string; title: string; description: string | null; price: number;
-  features: string[]; allowedServiceIds?: number[]; includesPhysicalClass?: boolean; allowPhysicalAddon?: boolean; grantsCourseCodes?: string[];
+  features: string[]; allowedServiceIds?: number[]; includesPhysicalClass?: boolean; allowPhysicalAddon?: boolean; grantsCourseCodes?: string[]; seatDeliveryMode?: "physical" | "live" | null;
 };
 type Service = { id: number; name: string; description?: string | null; price: number; currency: string };
 type Delivery = "online" | "physical";
@@ -106,7 +106,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
   }
   function chooseDelivery(slug: CourseSlug, delivery: Delivery) {
     const c = catalogs[slug];
-    const options = c && "plans" in c ? c.plans.filter(p => !!p.includesPhysicalClass === (delivery === "physical")) : [];
+    const options = c && "plans" in c ? c.plans.filter(p => !p.seatDeliveryMode && !!p.includesPhysicalClass === (delivery === "physical")) : [];
     update(slug, { delivery, planCode: options.length === 1 ? options[0].code : "", addonIds: [] });
     cohortsOf[slug].setSelectedId("");
   }

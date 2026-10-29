@@ -94,7 +94,7 @@ try {
   assert.equal(await page.$eval(checkbox, (input) => input.disabled), false);
   assert.equal(await page.$eval(addon, (input) => input.checked), true, "legacy optional add-on defaults true");
   assert.equal(await page.$eval(addon, (input) => input.disabled), false);
-  assert.equal(await page.$eval('label[for="plan-includes-physical-class"]', (label) => label.textContent), "方案包含實體課");
+  assert.equal(await page.$eval('label[for="plan-includes-physical-class"]', (label) => label.textContent), "方案包含課程（實體或直播）");
   assert.equal(await page.$eval("#plan-includes-physical-class-help", (help) => help.textContent.trim()), "方案價格已含實體課，學員結帳須選擇梯次，不會另加實體課費用");
   await page.click(addon);
   assert.match(await page.$eval("#plan-allow-physical-addon-help", (el) => el.textContent), /不開放加購/);

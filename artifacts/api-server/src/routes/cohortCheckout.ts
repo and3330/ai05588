@@ -98,6 +98,7 @@ router.post("/cohorts/checkout", requireSameOrigin, async (req, res) => {
     await db.update(registrations).set({
       checkoutData: { ...registration.checkoutData, returnUrl }, updatedAt: new Date(),
     }).where(eq(registrations.id, registration.id));
+    if (registration.gateway === "admin") throw new CohortCheckoutError("管理員選課券不可建立付款", 409);
     const checkout = await createCohortGatewayCheckout({
       registrationId: registration.id, reference: registration.reference, gateway: registration.gateway,
       amountTwd: registration.amountTwd, title: `${registration.snapshot.courseTitle} · ${registration.snapshot.cohortName}`,

@@ -7,6 +7,7 @@ import { requireSameOrigin } from "../lib/require-same-origin";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
 import { redeemCourseSeat } from "../lib/courseSeats";
 import { hasStudentHistory, MONTHLY_LIVE_PLAN, readStaffContent } from "../lib/timedCourseAccess";
+import { issueCourseVoucher, voucherStatus } from "../lib/courseVouchers";
 
 const router = Router();
 const modes = ["physical", "live"] as const;
@@ -93,7 +94,26 @@ router.get("/course-seats/me", run(async (req, res) => {
   if (!req.session.userId) throw new CohortCheckoutError("請先登入", 401);
   const rows = await db.select().from(seats).where(eq(seats.userId, req.session.userId)).orderBy(desc(seats.createdAt));
   res.setHeader("Cache-Control", "no-store");
-  res.json({ seats: rows.map(r => ({ ...r, status: r.registrationId ? "redeemed" : "available" })) });
+  res.json({ seats: rows.map(({ reason: _, requestKey: __, issuedByActorId: ___, ...r }) => ({ ...r, status: voucherStatus({ ...r, reason: _, requestKey: __, issuedByActorId: ___ }) })) });
+}));
+router.get("/admin/course-vouchers", admin, run(async (req, res) => {
+  const courseId = Number(req.query.courseId);
+  if (!Number.isSafeInteger(courseId) || courseId <= 0 || (req.query.email !== undefined && typeof req.query.email !== "string")) throw new CohortCheckoutError("課程或 Email 格式不正確");
+  const email = typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+  const rows = await db.select({ seat: seats, name: usersTable.name, email: usersTable.email }).from(seats)
+    .innerJoin(usersTable, eq(usersTable.id, seats.userId)).where(and(eq(seats.courseId, courseId), email ? sql`lower(${usersTable.email}) = ${email}` : undefined))
+    .orderBy(desc(seats.createdAt)).limit(100);
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ vouchers: rows.map(({seat, ...user}) => ({...seat, ...user, status: voucherStatus(seat)})) });
+}));
+router.post("/admin/course-vouchers", requireSameOrigin, admin, run(async (req, res) => {
+  const b = req.body;
+  if (!b || !Number.isSafeInteger(b.courseId) || b.courseId <= 0 || typeof b.userEmail !== "string" || b.userEmail.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.userEmail.trim()) || !modes.includes(b.deliveryMode) ||
+    typeof b.reason !== "string" || !b.reason.trim() || b.reason.length > 500 ||
+    typeof b.requestKey !== "string" || !/^[0-9a-f-]{36}$/i.test(b.requestKey)) throw new CohortCheckoutError("請填寫有效課程、學員 Email、授課方式與發券原因");
+  const voucher = await db.transaction(tx => issueCourseVoucher(tx, req.session.userId!, b));
+  res.status(201).json({ voucher: {...voucher, status: voucherStatus(voucher)} });
 }));
 router.post("/course-seats/:id/redeem", requireSameOrigin, run(async (req, res) => {
   if (!req.session.userId) throw new CohortCheckoutError("請先登入", 401);

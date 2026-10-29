@@ -2,7 +2,10 @@ import express, { type Express } from "express";
 import cors from "cors";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
-import { pool } from "@workspace/db";
+import { db, pool } from "@workspace/db";
+import { usersTable } from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
+import { isBlockedTestAccount } from "./lib/blockedTestAccounts";
 import type { Pool as PgPool } from "pg";
 import router from "./routes";
 import articleShareRouter from "./routes/article-share";
@@ -90,6 +93,19 @@ app.use(
     },
   }),
 );
+
+// Also reject existing sessions and alternate login paths for bootstrap users.
+app.use(async (req, res, next) => {
+  if (!(isProduction || process.env.REPLIT_DEPLOYMENT === "1") || !req.session.userId) { next(); return; }
+  try {
+    const [user] = await db.select({ email: usersTable.email }).from(usersTable).where(eq(usersTable.id, req.session.userId)).limit(1);
+    if (user && isBlockedTestAccount(user.email)) {
+      req.session.destroy(() => {});
+      res.status(403).json({ message: "此測試帳號不可使用正式站。" }); return;
+    }
+    next();
+  } catch (error) { next(error); }
+});
 
 app.post(
   "/api/storage/bunny/upload",

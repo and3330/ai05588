@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import test, { after } from "node:test";
+import { db, pool } from "@workspace/db";
+import * as s from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
+import { issueCourseVoucher, voucherStatus } from "./courseVouchers";
+import { redeemCourseSeat } from "./courseSeats";
+import { nextAccessYear } from "./timedCourseAccess";
+import { isBlockedTestAccount } from "./blockedTestAccounts";
+import { reserveCourseBundle, finalizeBundlePaymentInTransaction } from "./courseBundleCommerce";
+after(async () => { await pool.end(); });
+
+test("production blocks bootstrap accounts, including normalized email; regular accounts and dev unaffected", () => {
+  assert.equal(isBlockedTestAccount(" STUDENT1@TEST.COM ", "production"), true);
+  assert.equal(isBlockedTestAccount("student2@test.com", undefined, "1"), true);
+  assert.equal(isBlockedTestAccount("student1@test.com", "development", ""), false);
+  assert.equal(isBlockedTestAccount("someone@example.com", "production"), false);
+});
+test("voucher issue, authorization, idempotency, expiry and free exactly-once redemption (rollback)", async () => {
+  assert.notEqual(process.env.NODE_ENV, "production");
+  assert.notEqual(process.env.REPLIT_DEPLOYMENT, "1");
+  const rollback = Symbol(), key = crypto.randomUUID();
+  try {
+    await db.transaction(async tx => {
+      const [admin] = await tx.insert(s.usersTable).values({ email: `${key}a@test.invalid`, name: "Admin", passwordHash: "test-only", role: "admin" }).returning();
+      const [user] = await tx.insert(s.usersTable).values({ email: `${key}@test.invalid`, name: "Member", passwordHash: "test-only", role: "student" }).returning();
+      const [other] = await tx.insert(s.usersTable).values({ email: `${key}b@test.invalid`, name: "Other", passwordHash: "test-only", role: "student" }).returning();
+      const [course] = await tx.insert(s.coursesTable).values({slug: key, title: "New voucher course"}).returning();
+      const [product] = await tx.insert(s.productsTable).values({slug:key,title:"Voucher product",currency:"TWD",originalPrice:10000,deadline:new Date("2099-01-01")}).returning();
+      for (const mode of ["physical","live"] as const) {
+        const [plan] = await tx.insert(s.productPlansTable).values({productId:product.id,code:`${key}-${mode}`,title:"Includes voucher",price:10000,grantsCourseCodes:[course.slug],includesPhysicalClass:true,seatDeliveryMode:mode}).returning();
+        for (const gateway of ["stripe","ecpay","newebpay","airwallex","pay4u"] as const) {
+          const [buyer] = await tx.insert(s.usersTable).values({email:`${key}-${mode}-${gateway}@test.invalid`,name:"Buyer",passwordHash:"fixture"}).returning();
+          const bundle = await reserveCourseBundle(tx,{items:[{planCode:plan.code}],userId:buyer.id,gateway,contractVersion:"v1.2",statusTokenHash:"fixture"});
+          assert.equal(bundle.items[0].cohortId,null);
+          assert.equal(bundle.items[0].seatValidityMonths,12);
+          // Existing pending purchases without the new validity snapshot stay unchanged.
+          const legacy = gateway === "pay4u";
+          if (legacy) await tx.update(s.courseBundlesTable).set({items:bundle.items.map(({seatValidityMonths:_,...item})=>item)}).where(eq(s.courseBundlesTable.id,bundle.id));
+          const settle = {gateway,reference:bundle.reference,providerPaymentId:`vouchers-${key}-${mode}-${gateway}`,amountTwd:10000,currency:"TWD",state:"paid" as const};
+          await finalizeBundlePaymentInTransaction(tx,settle); await finalizeBundlePaymentInTransaction(tx,settle);
+          const issued = await tx.select().from(s.courseSeatEntitlementsTable).where(eq(s.courseSeatEntitlementsTable.bundleId,bundle.id));
+          assert.equal(issued.length,1);
+          assert.equal(issued[0].deliveryMode,mode);
+          assert.equal(issued[0].expiresAt === null,legacy);
+        }
+      }
+      const input = { courseId: course.id, userEmail: user.email.toUpperCase(), deliveryMode: "physical" as const, reason: "Customer gift", requestKey: crypto.randomUUID() };
+      await assert.rejects(issueCourseVoucher(tx, user.id, input), /管理員/);
+      const seat = await issueCourseVoucher(tx, admin.id, input);
+      assert.equal(seat.expiresAt!.toISOString(), nextAccessYear(seat.createdAt).toISOString());
+      assert.equal(seat.bundleId, null);
+      assert.equal(seat.source, "admin");
+      assert.equal((await issueCourseVoucher(tx, admin.id, input)).id, seat.id);
+      await assert.rejects(issueCourseVoucher(tx, admin.id, {...input, reason:"changed"}), /已使用/);
+      assert.equal(voucherStatus(seat), "available");
+      assert.equal(voucherStatus(seat, seat.expiresAt!), "expired");
+      assert.equal(voucherStatus({...seat, expiresAt:null}, new Date("2099-01-01")), "available");
+      const [cohort] = await tx.insert(s.physicalCohortsTable).values({
+        courseId: course.id, name: "Voucher class", location: "Taipei", deliveryMode: "physical", capacity: 1,
+        newStudentPriceTwd: 10000, alumniPriceTwd: 8000, signupDeadline: new Date("2098-01-01"), status: "open",
+        sessions: [{startsAt:"2098-02-01T01:30:00Z",endsAt:"2098-02-01T08:30:00Z"}],
+      }).returning();
+      await assert.rejects(redeemCourseSeat(tx, other.id, seat.id, cohort.id), /找不到/);
+      const expired = await issueCourseVoucher(tx, admin.id, {...input,requestKey:crypto.randomUUID()});
+      await tx.update(s.courseSeatEntitlementsTable).set({expiresAt:new Date("2000-01-01")}).where(eq(s.courseSeatEntitlementsTable.id, expired.id));
+      await assert.rejects(redeemCourseSeat(tx, user.id, expired.id, cohort.id), /已到期/);
+      const live = await issueCourseVoucher(tx, admin.id, {...input,deliveryMode:"live",requestKey:crypto.randomUUID()});
+      await assert.rejects(redeemCourseSeat(tx, user.id, live.id, cohort.id), /授課方式/);
+      const redeemed = await redeemCourseSeat(tx, user.id, seat.id, cohort.id);
+      assert.deepEqual(await redeemCourseSeat(tx, user.id, seat.id, cohort.id), redeemed);
+      const [registration] = await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.id,redeemed.registrationId));
+      assert.equal(registration.gateway, "admin");
+      assert.equal(registration.amountTwd, 0);
+      const otherSeat = await issueCourseVoucher(tx, admin.id, {...input,userEmail:other.email,requestKey:crypto.randomUUID()});
+      await assert.rejects(redeemCourseSeat(tx, other.id, otherSeat.id, cohort.id), /額滿/);
+      assert.equal((await tx.select().from(s.courseEnrollmentsTable).where(eq(s.courseEnrollmentsTable.userId,user.id))).length, 0);
+      throw rollback;
+    });
+  } catch (error) { if (error !== rollback) throw error; }
+});

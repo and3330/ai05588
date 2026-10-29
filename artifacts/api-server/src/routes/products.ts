@@ -218,6 +218,7 @@ router.get("/products/:slug", async (req, res) => {
         description: p.description,
         price: p.price,
         includesPhysicalClass: p.includesPhysicalClass,
+        seatDeliveryMode: p.seatDeliveryMode,
         allowPhysicalAddon: p.allowPhysicalAddon,
         grantsCourseCodes: p.grantsCourseCodes,
         originalPrice: p.originalPrice ?? null,
@@ -421,6 +422,10 @@ router.post("/admin/products/:id/plans", requireAdmin, guardCourseManagedCatalog
   try {
     const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId)).limit(1);
     if (!product) { res.status(404).json({ message: "找不到產品" }); return; }
+    if (b.seatDeliveryMode != null && (!["physical", "live"].includes(b.seatDeliveryMode) || b.includesPhysicalClass !== true ||
+      !Array.isArray(b.grantsCourseCodes) || b.grantsCourseCodes.length !== 1 || product.currency.toUpperCase() !== "TWD")) {
+      res.status(400).json({ message: "選課券須為 TWD、包含上課資格，並對應單一課程及授課方式" }); return;
+    }
     if (b.includesPhysicalClass === true && product.currency.toUpperCase() !== "TWD") {
       res.status(400).json({ message: "包含實體課的方案僅支援 TWD" }); return;
     }
@@ -438,6 +443,7 @@ router.post("/admin/products/:id/plans", requireAdmin, guardCourseManagedCatalog
       features: Array.isArray(b.features) ? b.features : [],
       grantsCourseCodes: Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : [],
       includesPhysicalClass: b.includesPhysicalClass ?? false,
+      seatDeliveryMode: b.seatDeliveryMode ?? null,
       allowPhysicalAddon: b.allowPhysicalAddon ?? true,
       welcomeEmailTemplateCode: typeof b.welcomeEmailTemplateCode === "string" && b.welcomeEmailTemplateCode.trim() ? b.welcomeEmailTemplateCode : null,
       sortOrder: typeof b.sortOrder === "number" ? b.sortOrder : 0,
@@ -462,6 +468,7 @@ router.put("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), 
     res.status(400).json({ message: "allowPhysicalAddon 必須為布林值" }); return;
   }
   const patch: Record<string, any> = { updatedAt: new Date() };
+  if (b.seatDeliveryMode !== undefined) patch.seatDeliveryMode = b.seatDeliveryMode;
   if (typeof b.includesPhysicalClass === "boolean") patch.includesPhysicalClass = b.includesPhysicalClass;
   if (typeof b.allowPhysicalAddon === "boolean") patch.allowPhysicalAddon = b.allowPhysicalAddon;
   if (typeof b.title === "string" && b.title.trim()) patch.title = b.title;
@@ -482,6 +489,13 @@ router.put("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), 
   try {
     const [existing] = await db.select().from(productPlansTable).where(eq(productPlansTable.id, id)).limit(1);
     if (!existing) { res.status(404).json({ message: "找不到方案" }); return; }
+    const mode = b.seatDeliveryMode !== undefined ? b.seatDeliveryMode : existing.seatDeliveryMode;
+    if (mode != null && (!["physical", "live"].includes(mode) ||
+      !(b.includesPhysicalClass ?? existing.includesPhysicalClass) ||
+      !Array.isArray(b.grantsCourseCodes ?? existing.grantsCourseCodes) ||
+      (b.grantsCourseCodes ?? existing.grantsCourseCodes).length !== 1)) {
+      res.status(400).json({ message: "選課券須包含上課資格，並對應單一課程及授課方式" }); return;
+    }
     const dependencies = (await getPlanDependencies(db, [id])).get(id);
     const currentMappings = (await getPlanAccessLevelMappings([id])).get(id) ?? [];
     if (dependencies?.rightsLocked && changesPurchasedRights(existing, b, currentMappings)) {

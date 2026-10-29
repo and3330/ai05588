@@ -20,4 +20,8 @@ The owner wants sales to issue a course-selection voucher, with students choosin
 
 **Why:** simplify the public checkout to selling, leaving scheduling to the student portal.
 
-**How to apply:** extend existing paid deferred-seat entitlements rather than creating a second competing seat ledger. Preserve already-purchased seat rights; voucher expiry policy must be confirmed before imposing a new limit.
+**How to apply:** extend existing paid deferred-seat entitlements rather than creating a second competing seat ledger. Preserve already-purchased seat rights.
+
+The owner confirmed new vouchers expire one calendar year after issuance. Existing seats and previously purchased pending orders retain their original rights; do not retrospectively impose this expiry.
+
+**Why:** the new one-year rule was approved for newly issued vouchers, not a reduction of old purchases.

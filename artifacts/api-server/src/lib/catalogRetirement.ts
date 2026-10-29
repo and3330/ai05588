@@ -58,11 +58,11 @@ function setKey(value: unknown) {
   return JSON.stringify(Array.isArray(value) ? [...value].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) : value);
 }
 export function changesPurchasedRights(
-  old: { grantsCourseCodes: string[]; includesPhysicalClass: boolean; allowPhysicalAddon: boolean; productId: number },
+  old: { grantsCourseCodes: string[]; includesPhysicalClass: boolean; allowPhysicalAddon: boolean; productId: number; seatDeliveryMode?: string | null },
   patch: Record<string, unknown>,
   currentMappings: { courseId: number; accessLevelId: number }[],
 ) {
-  for (const field of ["includesPhysicalClass", "allowPhysicalAddon", "productId"] as const) {
+  for (const field of ["includesPhysicalClass", "allowPhysicalAddon", "productId", "seatDeliveryMode"] as const) {
     if (patch[field] !== undefined && patch[field] !== old[field]) return true;
   }
   if (patch.grantsCourseCodes !== undefined && setKey(patch.grantsCourseCodes) !== setKey(old.grantsCourseCodes)) return true;

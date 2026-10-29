@@ -112,6 +112,10 @@ router.post("/auth/login", async (req, res) => {
     }
 
     const { email, password } = parsed.data;
+    const { isBlockedTestAccount } = await import("../lib/blockedTestAccounts");
+    if (isBlockedTestAccount(email)) {
+      res.status(403).json({ message: "此測試帳號不可登入正式站。" }); return;
+    }
 
     const [user] = await db
       .select()

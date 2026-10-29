@@ -53,7 +53,7 @@ export const cohortRegistrationsTable = pgTable("cohort_registrations", {
   cohortId: integer("cohort_id").notNull().references(() => physicalCohortsTable.id, { onDelete: "restrict" }),
   userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
   mode: text("mode", { enum: ["existing", "bundle", "standalone"] }).notNull(),
-  gateway: text("gateway", { enum: ["stripe", "ecpay", "newebpay", "airwallex", "pay4u"] }).notNull(),
+  gateway: text("gateway", { enum: ["stripe", "ecpay", "newebpay", "airwallex", "pay4u", "admin"] }).notNull(),
   reference: text("reference").notNull(),
   providerId: text("provider_id"),
   providerPaymentId: text("provider_payment_id"),
@@ -78,6 +78,8 @@ export const cohortRegistrationsTable = pgTable("cohort_registrations", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   modeCheck: check("cohort_registrations_mode_check", sql`${t.mode} IN ('existing', 'bundle', 'standalone')`),
+  gatewayCheck: check("cohort_registrations_gateway_check", sql`${t.gateway} IN ('stripe','ecpay','newebpay','airwallex','pay4u','admin')`),
+  amountCheck: check("cohort_registrations_amount_twd_check", sql`(${t.gateway} = 'admin' AND ${t.amountTwd} = 0) OR (${t.gateway} <> 'admin' AND ${t.amountTwd} > 0)`),
   referenceUnique: uniqueIndex("cohort_registrations_reference_uniq").on(t.gateway, t.reference),
   providerUnique: uniqueIndex("cohort_registrations_provider_uniq").on(t.gateway, t.providerId),
   cohortIdx: index("cohort_registrations_capacity_idx").on(t.cohortId, t.status, t.expiresAt),

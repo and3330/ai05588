@@ -35,6 +35,7 @@ type Plan = {
   sortOrder: number;
   isActive: boolean;
   includesPhysicalClass: boolean;
+  seatDeliveryMode?: "physical" | "live" | null;
   allowPhysicalAddon: boolean;
   paidCount: number;
   courseAccessLevels?: CourseAccessLevelMapping[];
@@ -426,6 +427,16 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
       return;
     }
     const grantsCourseCodes = (d.grantsText || "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (d.seatDeliveryMode && !rightsLocked) {
+      const seatError = !canIncludePhysicalClass ? "選課券方案僅支援 TWD 幣別。"
+        : !d.includesPhysicalClass ? "選課券方案必須勾選「方案包含課程」。"
+        : grantsCourseCodes.length !== 1 ? "選課券方案必須剛好授課一個 course code。" : null;
+      if (seatError) {
+        setPlanDialog((s) => ({ ...s, data: { ...s.data, physicalClassError: seatError } }));
+        toast({ title: "無法儲存", description: seatError, variant: "destructive" });
+        return;
+      }
+    }
     const mappings = d.courseAccessLevels || [];
     const invalidMapping = mappings.some((mapping) => {
       const course = courses.find((item) => item.id === mapping.courseId);
@@ -461,6 +472,8 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
       includesPhysicalClass: !!d.includesPhysicalClass,
       allowPhysicalAddon: d.allowPhysicalAddon ?? true,
     };
+    // Only send seatDeliveryMode when not locked; locked plans keep their snapshot.
+    if (!rightsLocked) body.seatDeliveryMode = d.seatDeliveryMode ?? null;
     // Leave existing legacy plans untouched unless an admin explicitly chooses
     // or clears an access level. This avoids any automatic old-plan remapping.
     if (mappings.length > 0 || d.accessLevelsTouched) body.courseAccessLevels = mappings;
@@ -1005,14 +1018,40 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
                   onChange={(e) => {
                     const checked = e.target.checked;
                     if (checked && !canIncludePhysicalClass) return;
-                    setPlanDialog((s) => ({ ...s, data: { ...s.data, includesPhysicalClass: checked, physicalClassError: undefined } }));
+                    setPlanDialog((s) => ({ ...s, data: { ...s.data, includesPhysicalClass: checked, seatDeliveryMode: checked ? s.data.seatDeliveryMode : null, physicalClassError: undefined } }));
                   }}
                   data-testid="checkbox-plan-includes-physical-class"
                 />
-                <Label htmlFor="plan-includes-physical-class">方案包含實體課</Label>
+                <Label htmlFor="plan-includes-physical-class">方案包含課程（實體或直播）</Label>
               </div>
               <p id="plan-includes-physical-class-help" className="text-xs leading-relaxed text-muted-foreground">
-                方案價格已含實體課，學員結帳須選擇梯次，不會另加實體課費用
+                {planDialog.data.seatDeliveryMode ? "方案價格已含一張選課券，結帳不選日期，學員付款後到學員後台自行選梯次。" : "方案價格已含實體課，學員結帳須選擇梯次，不會另加實體課費用"}
+              </p>
+              <div className="grid gap-1 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-3">
+                <Label htmlFor="plan-seat-delivery-mode">選課券</Label>
+                <select
+                  id="plan-seat-delivery-mode"
+                  value={planDialog.data.seatDeliveryMode ?? ""}
+                  disabled={rightsLocked || !canIncludePhysicalClass}
+                  aria-describedby="plan-seat-delivery-mode-help"
+                  onChange={(e) => {
+                    const v = e.target.value === "physical" || e.target.value === "live" ? e.target.value : null;
+                    setPlanDialog((s) => ({ ...s, data: { ...s.data, seatDeliveryMode: v, includesPhysicalClass: v ? true : s.data.includesPhysicalClass, physicalClassError: undefined } }));
+                  }}
+                  className="h-9 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
+                  data-testid="select-plan-seat-delivery-mode"
+                >
+                  <option value="">選課券：無</option>
+                  <option value="physical">選課券：實體</option>
+                  <option value="live">選課券：直播</option>
+                </select>
+              </div>
+              <p id="plan-seat-delivery-mode-help" className="text-xs leading-relaxed text-muted-foreground" data-testid="text-plan-seat-mode-help">
+                {rightsLocked
+                  ? "此方案已有訂單或權益紀錄，授課方式已鎖定，不可修改選課券設定。"
+                  : planDialog.data.seatDeliveryMode
+                    ? `付款後發一張${planDialog.data.seatDeliveryMode === "live" ? "直播" : "實體"}選課券（效期一年）。需勾選包含課程、剛好一個授課 course code、TWD 幣別。${selectedGrantCodes.length !== 1 ? `目前授課 ${selectedGrantCodes.length} 個 course code，請調整為一個。` : ""}`
+                    : "不發選課券：依上方設定在結帳時選梯次或加購。"}
               </p>
               <div className="flex items-center gap-2">
                 <input
