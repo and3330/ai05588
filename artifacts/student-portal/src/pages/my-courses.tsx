@@ -32,6 +32,7 @@ export interface CourseCard {
   comingSoon: boolean;
   comingSoonMessage: string | null;
   upsellPriceUsd: number | null;
+  crossCourseUpsellEnabled?: boolean;
   upsellEligible?: boolean;
   enrolled: boolean;
   totalLessons: number;
@@ -404,7 +405,7 @@ export default function MyCourses() {
         {upsellCourse && (
           <UpsellModal
             course={upsellCourse}
-            hasAnyEnrollment={hasAnyEnrollment}
+            hasAnyEnrollment={hasAnyEnrollment && upsellCourse.crossCourseUpsellEnabled !== false}
             onCoursesRefresh={loadCourses}
             onAccessConfirmed={(slug) => {
               setUpsellConfirmation(null);

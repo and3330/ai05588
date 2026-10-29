@@ -11,6 +11,23 @@ const course = (upsellPriceUsd: number | null, isActive = true) => ({
   upsellPriceUsd,
 });
 
+test("explicit opt-out rejects both free and paid new cross-course upsells", () => {
+  for (const price of [null, 0, 99]) {
+    const result = evaluateCrossCourseUpsellEligibility({
+      userId: 1, courseSlug: "target",
+      course: { ...course(price), crossCourseUpsellEnabled: false },
+      enrolledSlugs: new Set(["other"]),
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.status, 403);
+    assert.equal(evaluateCrossCourseUpsellEligibility({
+      userId: 1, courseSlug: "target",
+      course: { ...course(price), crossCourseUpsellEnabled: true },
+      enrolledSlugs: new Set(["other"]),
+    }).ok, true);
+  }
+});
+
 test("uses configured upsell prices and preserves the null fallback/free price", () => {
   assert.equal(resolveCrossCourseUpsellPrice(168), 168);
   assert.equal(resolveCrossCourseUpsellPrice(99), 99);

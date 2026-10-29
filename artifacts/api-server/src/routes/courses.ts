@@ -145,6 +145,7 @@ router.get("/courses", async (req, res) => {
         comingSoonMessage: c.comingSoonMessage,
         sortOrder: c.sortOrder,
         upsellPriceUsd: c.upsellPriceUsd,
+        crossCourseUpsellEnabled: c.crossCourseUpsellEnabled,
         enrolled: enrolledSlugs.has(c.slug),
         // Keep the upsell CTA available for owners of archived courses too.
         // `enrolledSlugs` is the authoritative full enrollment set, whereas
@@ -279,6 +280,7 @@ router.get("/courses/:slug", async (req, res) => {
       comingSoon: course.comingSoon,
       comingSoonMessage: course.comingSoonMessage,
       upsellPriceUsd: course.upsellPriceUsd,
+      crossCourseUpsellEnabled: course.crossCourseUpsellEnabled,
       enrolled,
       accessLevel: access.accessLevel,
       accessibleLessons: lessonRows.filter((lesson) => lesson.isPublic || isLessonAllowedByCourseAccess(access, lesson.id, lesson.tierRequired as "starter" | "full")).length,
@@ -396,6 +398,11 @@ router.put("/admin/courses/:id", requireAdmin, async (req, res) => {
     upsellPriceUsd: number | null;
   }>;
   const patch: Record<string, any> = { updatedAt: new Date() };
+  const rawUpsellEnabled = req.body.crossCourseUpsellEnabled;
+  if (rawUpsellEnabled !== undefined) {
+    if (typeof rawUpsellEnabled !== "boolean") { res.status(400).json({ message: "跨課加購開關必須為布林值" }); return; }
+    patch.crossCourseUpsellEnabled = rawUpsellEnabled;
+  }
   if (typeof b.title === "string") {
     if (!b.title.trim()) { res.status(400).json({ message: "標題不可為空" }); return; }
     patch.title = b.title;

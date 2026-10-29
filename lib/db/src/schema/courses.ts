@@ -31,6 +31,7 @@ export const coursesTable = pgTable("courses", {
   sortOrder: integer("sort_order").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
   upsellPriceUsd: real("upsell_price_usd"),
+  crossCourseUpsellEnabled: boolean("cross_course_upsell_enabled").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

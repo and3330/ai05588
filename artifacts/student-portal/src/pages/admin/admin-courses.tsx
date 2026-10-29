@@ -24,6 +24,7 @@ interface Course {
   sortOrder: number;
   isActive: boolean;
   upsellPriceUsd: number | null;
+  crossCourseUpsellEnabled?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -399,7 +400,7 @@ function toForm(c: Course | null): BasicForm {
   };
 }
 
-async function putCourse(course: Course, body: Partial<ReturnType<typeof courseBody>>): Promise<Course> {
+async function putCourse(course: Course, body: Partial<ReturnType<typeof courseBody>> & { crossCourseUpsellEnabled?: boolean }): Promise<Course> {
   const res = await fetch(`/api/admin/courses/${course.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(body) });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(d.message || "儲存失敗");
@@ -467,6 +468,8 @@ function CourseBasicForm({ course, onSaved }: { course: Course; onSaved: (c: Cou
 }
 
 function LegacyUpsellEditor({ course, onSaved }: { course: Course; onSaved: (c: Course) => void }) {
+  const [enabled, setEnabled] = React.useState(course.crossCourseUpsellEnabled !== false);
+  React.useEffect(() => { setEnabled(course.crossCourseUpsellEnabled !== false); }, [course.id, course.crossCourseUpsellEnabled]);
   const [value, setValue] = React.useState(typeof course.upsellPriceUsd === "number" ? String(course.upsellPriceUsd) : "");
   const [saving, setSaving] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
@@ -480,8 +483,8 @@ function LegacyUpsellEditor({ course, onSaved }: { course: Course; onSaved: (c: 
     if (n !== null && (!Number.isFinite(n) || n < 0)) { setErr("請輸入 0 以上的金額，或留空使用預設。"); return; }
     setSaving(true); setErr(null); setMsg(null);
     try {
-      const saved = await putCourse(course, { upsellPriceUsd: n });
-      onSaved(saved); setMsg("已儲存跨課加購價。");
+      const saved = await putCourse(course, { upsellPriceUsd: n, crossCourseUpsellEnabled: enabled });
+      onSaved(saved); setMsg(enabled ? "已開放跨課加購，並儲存加購價。" : "已關閉跨課加購；既有權限與訂單不受影響。");
     } catch (e2) { setErr(e2 instanceof Error ? e2.message : "儲存失敗"); }
     finally { setSaving(false); }
   }
@@ -489,10 +492,15 @@ function LegacyUpsellEditor({ course, onSaved }: { course: Course; onSaved: (c: 
   return (
     <details className="rounded-2xl border border-dashed border-border bg-card p-5 group" data-testid="panel-legacy-upsell">
       <summary className="cursor-pointer list-none text-sm font-bold flex items-center justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">
-        <span>進階：舊版跨課加購價（USD，與上方 TWD 方案是不同機制）</span>
+        <span>跨課加購設定（USD，與上方 TWD 方案是不同機制）{course.crossCourseUpsellEnabled === false ? " · 已關閉" : " · 已開放"}</span>
         <span className="text-xs font-normal text-muted-foreground">目前 {course.upsellPriceUsd == null ? "未設定（預設 $99）" : `$${course.upsellPriceUsd}`}</span>
       </summary>
       <form onSubmit={save} className="mt-4 space-y-3">
+        <label className="flex items-center gap-3 text-sm font-bold">
+          <input type="checkbox" checked={enabled} onChange={e => { setEnabled(e.target.checked); setMsg(null); }} data-testid="checkbox-cross-course-upsell" className="h-5 w-5 accent-primary" />
+          允許其他課程學員加購本課程
+        </label>
+        <p className="text-xs text-muted-foreground">取消勾選並儲存後，停止新的跨課加購。一般銷售方案、已購學員權限與既有訂單不受影響。</p>
         <p className="text-xs leading-relaxed text-muted-foreground">已購其他課程的學員在「我的課程」加購此課程時看到的 USD 優惠價。這與 TWD 方案售價是不同流程。留空使用預設 $99；設定 0 代表既有學員可免費開通。</p>
         <label htmlFor="legacy-upsell-usd" className="block text-sm font-medium">加購價（USD）</label>
         <input id="legacy-upsell-usd" type="number" min="0" step="0.01" value={value} onChange={(e) => { setValue(e.target.value); setMsg(null); }} placeholder="留空則使用預設 $99"
@@ -500,7 +508,7 @@ function LegacyUpsellEditor({ course, onSaved }: { course: Course; onSaved: (c: 
         {err && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
         {msg && <div role="status" className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm">{msg}</div>}
         <button type="submit" disabled={saving} data-testid="button-save-legacy-upsell" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border text-sm font-bold hover:bg-muted disabled:opacity-50">
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}儲存加購價
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}儲存跨課加購設定
         </button>
       </form>
     </details>

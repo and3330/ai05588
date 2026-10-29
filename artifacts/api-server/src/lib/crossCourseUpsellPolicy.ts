@@ -1,6 +1,7 @@
 export type CrossCourseUpsellCourse = {
   isActive: boolean;
   upsellPriceUsd: number | null;
+  crossCourseUpsellEnabled?: boolean;
 };
 
 export type CrossCourseUpsellEligibility =
@@ -82,6 +83,9 @@ export function evaluateCrossCourseUpsellEligibility(input: {
   }
   if (input.enrolledSlugs.has(input.courseSlug)) {
     return { ok: false, status: 400, message: "您已擁有此課程" };
+  }
+  if (input.course.crossCourseUpsellEnabled === false) {
+    return { ok: false, status: 403, message: "此課程目前不開放跨課加購，請選擇一般銷售方案" };
   }
   if (input.enrolledSlugs.size === 0) {
     return {
