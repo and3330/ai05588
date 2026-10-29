@@ -17,7 +17,7 @@ function metadata() {
   return { issuer: base, authorization_endpoint: `${base}/oauth/authorize`, token_endpoint: `${base}/oauth/token`,
     registration_endpoint: `${base}/oauth/register`, revocation_endpoint: `${base}/oauth/revoke`,
     response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"],
-    token_endpoint_auth_methods_supported: ["none"], code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: ["none", "client_secret_post"], code_challenge_methods_supported: ["S256"],
     scopes_supported: scopes };
 }
 router.get("/.well-known/oauth-authorization-server", route(async (_req, res) => { res.json(metadata()); }));
@@ -26,12 +26,24 @@ for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth
 }
 
 export function validRedirect(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 2000) return false;
+  if (typeof value !== "string" || value.length > 2000 || /[\s\\]/.test(value)) return false;
   try {
     const u = new URL(value);
-    return !u.hash && !u.username && !u.password && (u.protocol === "https:" ||
-      (u.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(u.hostname)));
+    if (value.includes("#") || u.username || u.password) return false;
+    if (u.protocol === "https:") return true;
+    if (u.protocol === "http:") return ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+    // Native application callbacks are allowed, not executable/browser/file URLs.
+    return !["javascript:", "data:", "vbscript:", "file:", "blob:", "about:", "ftp:", "ftps:"].includes(u.protocol);
   } catch { return false; }
+}
+async function authenticateClient(body: Record<string, unknown>) {
+  if (typeof body.client_id !== "string") return false;
+  const { rows: [client] } = await pool.query("SELECT token_endpoint_auth_method,client_secret_hash FROM mcp_clients WHERE id=$1", [body.client_id]);
+  if (!client) return false;
+  if (client.token_endpoint_auth_method === "none") return body.client_secret === undefined;
+  return client.token_endpoint_auth_method === "client_secret_post" &&
+    typeof body.client_secret === "string" && typeof client.client_secret_hash === "string" &&
+    equal(hash(body.client_secret), client.client_secret_hash);
 }
 router.post("/oauth/register", route(async (req, res) => {
   origin();
@@ -39,17 +51,21 @@ router.post("/oauth/register", route(async (req, res) => {
   await limit("register:global", 500, 86400);
   const b = req.body;
   if (!b || !Array.isArray(b.redirect_uris) || !b.redirect_uris.length || b.redirect_uris.length > 5 ||
-      !b.redirect_uris.every(validRedirect) || (b.token_endpoint_auth_method && b.token_endpoint_auth_method !== "none") ||
+      !b.redirect_uris.every(validRedirect) || (b.token_endpoint_auth_method !== undefined && !["none", "client_secret_post"].includes(b.token_endpoint_auth_method)) ||
       (b.grant_types && (!Array.isArray(b.grant_types) || b.grant_types.some((x: string) => !["authorization_code", "refresh_token"].includes(x)))) ||
       (b.response_types && JSON.stringify(b.response_types) !== '["code"]')) {
     res.status(400).json({ error: "invalid_client_metadata" }); return;
   }
   const name = typeof b.client_name === "string" ? b.client_name.trim().slice(0, 100) : "MCP application";
   const id = random();
-  await pool.query("INSERT INTO mcp_clients(id,name,redirect_uris) VALUES($1,$2,$3)", [id, name, JSON.stringify(b.redirect_uris)]);
+  const method = b.token_endpoint_auth_method ?? "none";
+  const secret = method === "client_secret_post" ? random() : null;
+  await pool.query("INSERT INTO mcp_clients(id,name,redirect_uris,token_endpoint_auth_method,client_secret_hash) VALUES($1,$2,$3,$4,$5)",
+    [id, name, JSON.stringify(b.redirect_uris), method, secret ? hash(secret) : null]);
   await audit(null, id, "client.register", "success");
-  res.status(201).json({ client_id: id, client_name: name, redirect_uris: b.redirect_uris,
-    token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] });
+  res.set("Cache-Control", "no-store").status(201).json({ client_id: id, client_name: name, redirect_uris: b.redirect_uris,
+    ...(secret ? { client_secret: secret, client_secret_expires_at: 0 } : {}),
+    token_endpoint_auth_method: method, grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] });
 }));
 router.get("/oauth/authorize", route(async (req, res) => {
   res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
@@ -115,6 +131,7 @@ router.post("/oauth/token", route(async (req, res) => {
   const b = req.body || {};
   if (!["authorization_code", "refresh_token"].includes(b.grant_type)) { res.status(400).json({ error: "unsupported_grant_type" }); return; }
   if (b.resource !== resource() || typeof b.client_id !== "string") { res.status(400).json({ error: "invalid_target" }); return; }
+  if (!await authenticateClient(b)) { res.status(401).json({ error: "invalid_client" }); return; }
   const conn = await pool.connect();
   let result: Record<string, unknown> | null = null;
   try {
@@ -156,6 +173,7 @@ router.post("/oauth/token", route(async (req, res) => {
 }));
 router.post("/oauth/revoke", route(async (req, res) => {
   await limit(`revoke:${req.ip}`, 30);
+  if (!await authenticateClient(req.body || {})) { res.status(401).json({ error: "invalid_client" }); return; }
   if (typeof req.body.token === "string" && typeof req.body.client_id === "string") {
     await pool.query(`UPDATE mcp_grants SET revoked_at=now() WHERE client_id=$1 AND id IN(SELECT grant_id FROM mcp_tokens WHERE hash=$2)`, [req.body.client_id, hash(req.body.token)]);
   }

@@ -3,6 +3,8 @@ BEGIN;
 CREATE TABLE IF NOT EXISTS mcp_clients (
  id text PRIMARY KEY, name text NOT NULL, redirect_uris jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE mcp_clients ADD COLUMN IF NOT EXISTS token_endpoint_auth_method text NOT NULL DEFAULT 'none';
+ALTER TABLE mcp_clients ADD COLUMN IF NOT EXISTS client_secret_hash text;
 CREATE TABLE IF NOT EXISTS mcp_grants (
  id text PRIMARY KEY, client_id text NOT NULL REFERENCES mcp_clients(id), user_id integer NOT NULL REFERENCES users(id),
  scope text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), revoked_at timestamptz

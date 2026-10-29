@@ -32,6 +32,10 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
     assert.equal(validRedirect("https://example.com/#fragment"), false);
     assert.equal(validRedirect("http://evil.example/callback"), false);
     assert.equal(validRedirect("http://127.0.0.1:8081/callback"), true);
+    for (const uri of ["http://localhost:9876/callback", "http://localhost/callback", "cursor://oauth/callback", "grokbot:/callback"])
+      assert.equal(validRedirect(uri), true, uri);
+    for (const uri of ["javascript:alert(1)", "data:text/html,hello", "file:///tmp/auth", "https://user:pass@example.com", "http://localhost.evil.example/cb"])
+      assert.equal(validRedirect(uri), false, uri);
     assert.equal(decrypt(encrypt("secret-value", "1:access"), "1:access"), "secret-value");
     assert.throws(() => decrypt(encrypt("secret-value", "1:access"), "2:access"));
     assert.ok(!JSON.stringify(maskPII({ email: "demo@example.com", content: "電話 0912345678" })).includes("0912345678"));
@@ -80,6 +84,48 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
     assert.equal((await call("/oauth/token", { ...body, code_verifier: random() })).status, 400);
     const t = await call("/oauth/token", body); assert.equal(t.status, 200);
     const tokens = await t.json() as any;
+    const meta = await (await call("/.well-known/oauth-authorization-server")).json() as any;
+    assert.deepEqual(meta.token_endpoint_auth_methods_supported, ["none", "client_secret_post"]);
+    for (const redirectUri of ["cursor://oauth/callback", "http://localhost:49215/callback"]) {
+      const registered = await call("/oauth/register", { redirect_uris: [redirectUri],
+        token_endpoint_auth_method: "client_secret_post", unknown_extension: { ignored: true } });
+      assert.equal(registered.status, 201);
+      const confidential = await registered.json() as any;
+      clients.push(confidential.client_id);
+      assert.equal(confidential.token_endpoint_auth_method, "client_secret_post");
+      assert.equal(typeof confidential.client_secret, "string");
+      const storedClient = (await pool.query("SELECT client_secret_hash FROM mcp_clients WHERE id=$1", [confidential.client_id])).rows[0];
+      assert.equal(storedClient.client_secret_hash, hash(confidential.client_secret));
+      const cq = new URLSearchParams(query);
+      cq.set("client_id", confidential.client_id); cq.set("redirect_uri", redirectUri);
+      const mismatch = new URLSearchParams(cq); mismatch.set("redirect_uri", redirectUri + "/different");
+      assert.equal((await call("/oauth/authorize?" + mismatch, undefined, { "x-test-user": String(users[0]) })).status, 400);
+      const cConsent = await call("/oauth/authorize?" + cq, undefined, { "x-test-user": String(users[0]) });
+      assert.equal(cConsent.status, 200);
+      const cCookie = cConsent.headers.get("set-cookie")!.split(";")[0];
+      const cNonce = (await cConsent.text()).match(/name="nonce" value="([^"]+)"/)![1];
+      const cApproval = await call("/oauth/authorize", { nonce: cNonce, decision: "allow" },
+        { cookie: cCookie, origin: "https://integration.example" });
+      assert.equal(cApproval.status, 302);
+      const cBody = { ...body, client_id: confidential.client_id, redirect_uri: redirectUri,
+        code: new URL(cApproval.headers.get("location")!).searchParams.get("code") };
+      assert.equal((await call("/oauth/token", cBody)).status, 401);
+      assert.equal((await call("/oauth/token", { ...cBody, client_secret: "wrong" })).status, 401);
+      assert.equal((await call("/oauth/token", { ...cBody, client_secret: confidential.client_secret, code_verifier: random() })).status, 400);
+      const cTokensResponse = await call("/oauth/token", { ...cBody, client_secret: confidential.client_secret });
+      assert.equal(cTokensResponse.status, 200);
+      const cTokens = await cTokensResponse.json() as any;
+      const cRefresh = { grant_type: "refresh_token", resource: body.resource,
+        client_id: confidential.client_id, refresh_token: cTokens.refresh_token };
+      assert.equal((await call("/oauth/token", cRefresh)).status, 401);
+      const cRotatedResponse = await call("/oauth/token", { ...cRefresh, client_secret: confidential.client_secret });
+      assert.equal(cRotatedResponse.status, 200);
+      const cRotated = await cRotatedResponse.json() as any;
+      assert.equal((await call("/oauth/revoke", { client_id: confidential.client_id, token: cRotated.access_token })).status, 401);
+      assert.equal((await call("/oauth/revoke", { client_id: confidential.client_id,
+        client_secret: confidential.client_secret, token: cRotated.access_token })).status, 200);
+      assert.equal((await call("/mcp", {}, { authorization: `Bearer ${cRotated.access_token}` })).status, 401);
+    }
     assert.equal((await call("/oauth/token", body)).status, 400, "code cannot be replayed");
     const stored = await pool.query("SELECT hash FROM mcp_tokens WHERE hash=$1", [hash(tokens.access_token)]);
     assert.equal(stored.rowCount, 1);

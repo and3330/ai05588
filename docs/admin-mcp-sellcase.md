@@ -13,7 +13,9 @@
 - `MCP_ALLOWED_ORIGINS`：可選，逗號分隔的可信瀏覽器來源；未設定僅允許本站來源。非瀏覽器仍需 Bearer token。
 - MCP URL：`${MCP_PUBLIC_URL}/mcp`，Streamable HTTP POST、JSON response，stateless。
 - Metadata：`/.well-known/oauth-authorization-server`、`/.well-known/oauth-protected-resource/mcp`。
-- 動態註冊：POST `/oauth/register`，public client（`token_endpoint_auth_method: none`）。
+- 動態註冊：POST `/oauth/register`，支援 `token_endpoint_auth_method: none`（預設）與 `client_secret_post`，忽略未知欄位。
+- redirect URI 支援 HTTPS、HTTP localhost／127.0.0.1／[::1]（任意埠）及原生應用自訂 scheme；拒絕執行腳本、資料、檔案等危險 scheme、fragment 與帳密。授權時完整比對註冊字串。
+- `client_secret_post` 的 secret 只在註冊回應提供，資料庫僅存雜湊；交換／更新 token 與撤銷時需提供。兩種 client 都必須使用 S256 PKCE 與管理員同意。
 - 授權：GET `/oauth/authorize`，`response_type=code`，必須有 state、S256 PKCE 與 `resource=${MCP_PUBLIC_URL}/mcp`。
 - token：POST `/oauth/token`，授權碼／refresh grant 均須 client_id、resource；授權碼另需原 redirect_uri、code_verifier。
 - 撤銷：POST `/oauth/revoke`，token、client_id；或後台「已連結應用程式」。

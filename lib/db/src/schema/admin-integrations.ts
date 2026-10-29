@@ -5,6 +5,8 @@ const time = (name: string) => timestamp(name, { withTimezone: true });
 export const mcpClientsTable = pgTable("mcp_clients", {
   id: text("id").primaryKey(), name: text("name").notNull(),
   redirectUris: jsonb("redirect_uris").$type<string[]>().notNull(),
+  tokenEndpointAuthMethod: text("token_endpoint_auth_method").notNull().default("none"),
+  clientSecretHash: text("client_secret_hash"),
   createdAt: time("created_at").defaultNow().notNull(),
 });
 export const mcpGrantsTable = pgTable("mcp_grants", {
