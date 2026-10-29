@@ -51,3 +51,4 @@
 - [Commerce snapshot completeness](commerce-snapshot-completeness.md) — delayed payment callbacks must fulfill purchased rights, not current catalog rules; commit only when all lines succeed.
 - [Seminar count display](seminar-count-display.md) — checkout offset and always-full progress are intentional; existing enrollment statistics are not an audited paid-buyer count.
 - [Physical cohort policy](physical-cohort-policy.md) — confirmed dates, all-gateway seat reservations, late-payment review, and separate USD/TWD checkout boundaries.
+- [Course catalog direction](course-catalog-direction.md) — four current offerings; simplify course administration without conflating free livestreams and paid monthly live.
