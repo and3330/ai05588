@@ -238,7 +238,7 @@ function jumpTo(e: MouseEvent<HTMLAnchorElement>, id: string) {
 export function PhysicalClassesFloatingNav() {
   return <nav aria-label="課程與學員入口" data-testid="floating-nav" className="fixed inset-x-0 bottom-0 z-50 lg:hidden border-t border-border bg-background/95 backdrop-blur shadow-[0_-4px_24px_rgba(0,0,0,0.1)]">
     <div className="mx-auto grid max-w-xl grid-cols-2 gap-3 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <Link href={registerHref()} data-testid="floating-register" className="flex items-center justify-center rounded-xl bg-primary px-3 py-3.5 text-sm font-bold text-primary-foreground hover:opacity-90">查看課程梯次</Link>
+      <StaffWebinarButton testId="floating-register" label="參加限時免費講座" className="flex items-center justify-center gap-1 rounded-xl bg-primary px-2 py-3.5 text-sm font-bold text-primary-foreground hover:opacity-90" />
       <a href="/student-portal/login" className="flex items-center justify-center rounded-xl border-2 border-blue-500/50 bg-card px-3 py-3.5 text-sm font-bold text-foreground hover:bg-blue-500/10">登入學員系統</a>
     </div>
   </nav>;

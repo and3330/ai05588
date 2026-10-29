@@ -32,8 +32,9 @@ try {
       r.continue();
     });
     await page.goto(`${base}/physical-classes`, { waitUntil: "networkidle0" });
-    const button = '[data-testid="card-register"]';
+    const button = width < 1024 ? '[data-testid="floating-register"]' : '[data-testid="card-register"]';
     await page.waitForSelector(button);
+    if (width < 1024) assert((await page.$eval(button, el => el.textContent)).includes("參加限時免費講座"));
     await page.$eval(button, el => el.click());
     await page.waitForSelector('[role="dialog"] iframe');
     assert.equal(page.url(), `${base}/physical-classes`);
