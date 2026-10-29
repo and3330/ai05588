@@ -1,10 +1,10 @@
 import { Router, type Request } from "express";
 import { pool } from "@workspace/db";
-import { actor, audit, browserOrigin, challenge, equal, escapeHtml, hash, httpsUrl, IntegrationError, limit, origin, random, route } from "../lib/integrations/security";
+import { actor, audit, challenge, equal, escapeHtml, hash, httpsUrl, IntegrationError, limit, origin, random, route } from "../lib/integrations/security";
 
 declare module "express-session" {
   interface SessionData {
-    mcpConsent?: { clientId: string; redirectUri: string; challenge: string; state: string; scope: string; nonce: string; expires: number };
+    mcpConsent?: { userId: number; clientId: string; redirectUri: string; challenge: string; state: string; scope: string; nonce: string; expires: number };
   }
 }
 const router = Router();
@@ -89,7 +89,7 @@ router.get("/oauth/authorize", route(async (req, res) => {
   const requested = typeof q.scope === "string" ? q.scope.split(" ").filter(Boolean) : allowed;
   if (!requested.length || requested.some(s => !allowed.includes(s))) throw new IntegrationError(403, "要求的權限超過此帳號可授權範圍");
   const nonce = random();
-  req.session.mcpConsent = { clientId: client.id, redirectUri: q.redirect_uri, challenge: q.code_challenge,
+  req.session.mcpConsent = { userId: user.id, clientId: client.id, redirectUri: q.redirect_uri, challenge: q.code_challenge,
     state: q.state, scope: [...new Set(requested)].join(" "), nonce: hash(nonce), expires: Date.now() + 600000 };
   await new Promise<void>((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
   const labels: Record<string, string> = { "courses:read": "查閱課程", "cohorts:read": "查閱梯次與遮罩報名資料", "cohorts:draft": "建立／編輯草稿梯次（不可上架）", "orders:read": "查閱訂單與購買（不可修改金流）", "forum:read": "查閱留言", "forum:draft": "擬定回覆草稿（需管理員確認）" };
@@ -101,10 +101,10 @@ router.get("/oauth/authorize", route(async (req, res) => {
     <form method="post" action="/oauth/authorize"><input type="hidden" name="nonce" value="${nonce}"><button name="decision" value="deny">取消</button><button name="decision" value="allow">確認授權</button></form></main></html>`);
 }));
 router.post("/oauth/authorize", route(async (req, res) => {
-  browserOrigin(req);
   const user = await actor(req.session.userId);
   const p = req.session.mcpConsent;
-  if (!p || p.expires < Date.now() || typeof req.body.nonce !== "string" || !equal(p.nonce, hash(req.body.nonce))) throw new IntegrationError(403, "授權已過期，請重新開始");
+  // Session-bound, one-use synchronizer token; Origin/Referer can be stripped by native clients.
+  if (!p || p.userId !== user.id || p.expires < Date.now() || typeof req.body?.nonce !== "string" || !equal(p.nonce, hash(req.body.nonce))) throw new IntegrationError(403, "授權已過期，請重新開始");
   delete req.session.mcpConsent;
   await new Promise<void>((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
   const redirect = new URL(p.redirectUri); redirect.searchParams.set("state", p.state);
@@ -181,6 +181,18 @@ router.post("/oauth/revoke", route(async (req, res) => {
 }));
 
 export async function bearer(req: Request) {
+  const presented = req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+  const adminKey = process.env.MCP_ADMIN_API_KEY;
+  // Hash both sides to fixed-length buffers before constant-time comparison.
+  // Configuration is read per request: old keys stop matching after runtime reload.
+  if (presented && adminKey && adminKey.length >= 43 && equal(hash(presented), hash(adminKey))) {
+    const configuredId = process.env.MCP_ADMIN_USER_ID;
+    if (!configuredId || !/^[1-9]\d*$/.test(configuredId) || !Number.isSafeInteger(Number(configuredId))) {
+      throw new IntegrationError(503, "尚未設定 MCP 管理員帳號");
+    }
+    const user = await actor(Number(configuredId), true);
+    return { ...user, grantId: "admin-key", clientId: "admin-key", scopes: roleScopes("admin") };
+  }
   const token = req.get("authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/i)?.[1];
   if (!token) throw new IntegrationError(401, "invalid_token");
   const { rows: [g] } = await pool.query(`SELECT g.* FROM mcp_tokens t JOIN mcp_grants g ON g.id=t.grant_id

@@ -75,9 +75,12 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
     const cookie = consent.headers.get("set-cookie")!.split(";")[0];
     const html = await consent.text();
     const nonce = html.match(/name="nonce" value="([^"]+)"/)![1];
-    assert.equal((await call("/oauth/authorize", { nonce, decision: "allow" }, { cookie, origin: "https://evil.example" })).status, 403);
-    const approval = await call("/oauth/authorize", { nonce, decision: "allow" }, { cookie, origin: "https://integration.example" });
+    assert.equal((await call("/oauth/authorize", { decision: "allow" }, { cookie })).status, 403);
+    assert.equal((await call("/oauth/authorize", { nonce: random(), decision: "allow" }, { cookie, origin: "https://evil.example" })).status, 403);
+    assert.equal((await call("/oauth/authorize", { nonce, decision: "allow" }, { "x-test-user": String(users[0]) })).status, 403);
+    const approval = await call("/oauth/authorize", { nonce, decision: "allow" }, { cookie });
     assert.equal(approval.status, 302);
+    assert.equal((await call("/oauth/authorize", { nonce, decision: "allow" }, { cookie })).status, 403);
     const code = new URL(approval.headers.get("location")!).searchParams.get("code");
     const body = { grant_type: "authorization_code", client_id: client.client_id, code, code_verifier: verifier,
       redirect_uri: "https://client.example/callback", resource: "https://integration.example/mcp" };
@@ -141,6 +144,25 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
     const tools = await list.json() as any;
     assert.equal(tools.result.tools.length, 13);
     assert.ok(!tools.result.tools.some((t:any) => /refund|delete/.test(t.name)));
+    const adminKey = random() + random();
+    process.env.MCP_ADMIN_API_KEY = adminKey;
+    process.env.MCP_ADMIN_USER_ID = String(users[0]);
+    const keyHeaders = { ...headers, authorization: `Bearer ${adminKey}` };
+    const keyInitialize = await call("/mcp", { jsonrpc: "2.0", id: 101, method: "initialize",
+      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "admin-fixture", version: "1.0.0" } } }, keyHeaders);
+    assert.equal(keyInitialize.status, 200);
+    const keyList = await call("/mcp", { jsonrpc: "2.0", id: 102, method: "tools/list" }, keyHeaders);
+    assert.equal((await keyList.json() as any).result.tools.length, 13);
+    const keyRead = await call("/mcp", { jsonrpc: "2.0", id: 103, method: "tools/call", params: {
+      name: "list_courses", arguments: {} } }, keyHeaders);
+    assert.ok(!(await keyRead.json() as any).result.isError);
+    assert.ok((await pool.query("SELECT id FROM integration_audit WHERE user_id=$1 AND client_id='admin-key' AND action='list_courses'", [users[0]])).rowCount);
+    process.env.MCP_ADMIN_USER_ID = String(users[1]);
+    assert.equal((await call("/mcp", {}, keyHeaders)).status, 403);
+    process.env.MCP_ADMIN_USER_ID = String(users[0]);
+    process.env.MCP_ADMIN_API_KEY = random() + random();
+    assert.equal((await call("/mcp", {}, keyHeaders)).status, 401);
+    process.env.MCP_ADMIN_API_KEY = adminKey;
     const rpc = async (name: string, args: unknown) => {
       const r = await call("/mcp", { jsonrpc: "2.0", id: random(), method: "tools/call", params: { name, arguments: args } }, headers);
       return (await r.json() as any).result;
@@ -154,11 +176,21 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
     assert.ok(!created.isError);
     const cohort = JSON.parse(created.content[0].text); cohorts.push(cohort.id);
     assert.equal(cohort.status, "draft");
+    const keyDraftResponse = await call("/mcp", { jsonrpc: "2.0", id: 104, method: "tools/call",
+      params: { name: "create_cohort_draft", arguments: draftArgs } }, keyHeaders);
+    const keyDraftResult = (await keyDraftResponse.json() as any).result;
+    assert.ok(!keyDraftResult.isError);
+    const keyCohort = JSON.parse(keyDraftResult.content[0].text); cohorts.push(keyCohort.id);
+    assert.equal(keyCohort.status, "draft");
     assert.ok((await rpc("update_cohort_draft", { ...draftArgs, id: cohort.id, version: 99 })).isError);
     await pool.query("UPDATE physical_cohorts SET status='closed' WHERE id=$1", [cohort.id]);
     assert.ok((await rpc("update_cohort_draft", { ...draftArgs, id: cohort.id, version: 1 })).isError);
     const post = (await pool.query("INSERT INTO forum_posts(user_id,title,content) VALUES($1,'MCP fixture','test') RETURNING id", [users[0]])).rows[0]; posts.push(post.id);
     const draft = JSON.parse((await rpc("draft_forum_reply", { postId: post.id, content: "test reply" })).content[0].text);
+    assert.equal((await pool.query("SELECT id FROM forum_replies WHERE post_id=$1", [post.id])).rowCount, 0);
+    const keyReplyResponse = await call("/mcp", { jsonrpc: "2.0", id: 105, method: "tools/call",
+      params: { name: "draft_forum_reply", arguments: { postId: post.id, content: "key draft" } } }, keyHeaders);
+    assert.ok(!(await keyReplyResponse.json() as any).result.isError);
     assert.equal((await pool.query("SELECT id FROM forum_replies WHERE post_id=$1", [post.id])).rowCount, 0);
     const confirmHeaders = { origin: "https://integration.example", "x-test-user": String(users[0]) };
     assert.equal((await call(`/api/admin/mcp/drafts/${draft.id}/confirm`, {}, { ...confirmHeaders, "x-test-user": String(users[1]) })).status, 403);
@@ -173,6 +205,8 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
     assert.equal((await call("/oauth/token", refreshBody)).status, 400);
     assert.equal((await call("/mcp", { jsonrpc: "2.0", id: 2, method: "tools/list" }, { ...headers, authorization: `Bearer ${rotated.access_token}` })).status, 401, "refresh replay revokes grant family");
   } finally {
+    delete process.env.MCP_ADMIN_API_KEY;
+    delete process.env.MCP_ADMIN_USER_ID;
     await pool.query("DELETE FROM mcp_forum_drafts WHERE user_id=ANY($1::int[])", [users]);
     await pool.query("DELETE FROM forum_posts WHERE id=ANY($1::int[])", [posts]);
     await pool.query("DELETE FROM physical_cohorts WHERE id=ANY($1::int[])", [cohorts]);

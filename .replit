@@ -48,6 +48,7 @@ MANYCHAT_PAGE_TOKEN = "3809652:99386ed409068715adb342bc0b8fce70"
 MCP_PUBLIC_URL = "https://noncodingai.com"
 SELLCASE_BASE_URL = "https://icta-webinar.com"
 SELLCASE_MCP_URL = "https://icta-webinar.com/mcp"
+MCP_ADMIN_USER_ID = "1"
 
 [objectStorage]
 defaultBucketID = "replit-objstore-b7dd88d5-cc3b-498d-9c07-879e7777c413"

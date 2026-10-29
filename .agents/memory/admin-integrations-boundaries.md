@@ -9,6 +9,12 @@ MCP must not grant broader permissions than the existing admin role. sub_admin a
 
 **How to apply:** retain per-request role checks, revoked grant checks, explicit in-portal confirmation for replies, and draft-only cohort writes.
 
+Owner approved a separate fixed administrator key for Grok Bot; OAuth remains for external clients. Bind the key to an explicitly configured existing admin, never an arbitrary fallback account.
+
+**Why:** automation needs stable authentication without expanding write permissions or losing attributable audit records.
+
+**How to apply:** keep draft-only tools and `admin-key` audit attribution; key rotation takes effect only after the serving processes load the new Secret.
+
 SellCase is separate from existing eWebinar. Owner reports OAuth/MCP published on 2026-10-29, but public discovery and MCP probes still returned HTML; treat its response contract as provisional until live acceptance.
 
 **Why:** no verified upstream contract exists yet. Guessing provider fields or falling back to an unrelated webinar/checkout would mislead learners.
