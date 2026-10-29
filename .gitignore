@@ -53,3 +53,4 @@ attached_assets/*.txt
 cookie.jar
 .credentials/
 */.credentials/
+generated-artifacts/

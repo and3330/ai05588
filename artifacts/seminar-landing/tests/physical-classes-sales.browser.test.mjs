@@ -46,7 +46,7 @@ async function newPage(width, reduced = false, showcase = "ok") {
   return page;
 }
 try {
-  for (const w of [390, 768, 1440]) {
+  for (const w of [390, 768, 1280, 1440]) {
     const page = await newPage(w);
     await page.goto(`${base}/physical-classes?cohortId=42&utm=x`, { waitUntil: "networkidle0" });
     await page.waitForSelector("h1");
@@ -57,7 +57,7 @@ try {
     assert.ok(!text.includes("印鈔機") && !text.includes("印鈔數"), `${w}: stale title text`);
     assert.ok((await page.title()).startsWith("AI 超級主理人"));
     assert.equal(await page.$$eval("[data-testid=student-work-card]", c => c.length), 2, "showcase cards");
-    if (w === 1440) {
+    if (w >= 1280) {
       const sticky = await page.evaluate(async () => { const a = document.querySelector("[data-testid=pc-registration-sidebar] > div"); for (let el = a.parentElement; el; el = el.parentElement) { const o = getComputedStyle(el); if (/(hidden|auto|scroll)/.test(o.overflowY + o.overflowX)) return "bad ancestor " + el.className; } window.scrollTo({ top: 3000, behavior: "instant" }); await new Promise(r => setTimeout(r, 300)); if (window.scrollY < 2900) return "not scrolled " + window.scrollY; return a.getBoundingClientRect().top; });
       assert.ok(typeof sticky === "number" && sticky >= 84 && sticky <= 100, `sticky sidebar broken: ${sticky}`);
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -65,7 +65,13 @@ try {
       const order = await page.evaluate(() => { const c = document.querySelector("[data-testid=pc-course-content]").getBoundingClientRect(), a = document.querySelector("[data-testid=register-card]").getBoundingClientRect(); return a.top >= c.bottom - 1 && a.width > 300; });
       assert.ok(order, `${w}: card should stack below content`);
     }
-    for (const id of ["shift", "outcomes", "team", "day", "prereq", "faq"]) assert.ok(await page.$(`#${id}`), `section ${id}`);
+    if (w === 390 || w >= 1280) {
+      assert.ok(await page.$("[data-testid=pc-instructor-videos] button, [data-testid=pc-instructor-videos] iframe"), `${w}: interview video control`);
+      assert.ok(await page.$eval("#instructor img", i => i.alt.includes("小安老師")), "instructor photo alt");
+      assert.ok(await page.$("[data-testid=register-card] .pc-inset"), "card inset panel");
+      assert.equal(await page.$eval("[data-testid=card-register]", a => new URL(a.href).pathname), "/physical-classes/register");
+    }
+    for (const id of ["instructor", "shift", "outcomes", "team", "day", "prereq", "faq"]) assert.ok(await page.$(`#${id}`), `section ${id}`);
     const banner = await page.$eval("[data-testid=top-banner]", e => {
       const img = e.querySelector("img");
       const r = img.getBoundingClientRect();

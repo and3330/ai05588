@@ -3,10 +3,11 @@
 // Left column uses the same clean bordered-card language as Home (AI創業家).
 import type { MouseEvent, ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, ArrowDown, Check, Bot, Video, Clock, PlayCircle, Briefcase, FileText, Package, Target, Users, ShieldCheck, AlertTriangle, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown } from "lucide-react";
+import { ArrowRight, ArrowDown, Check, Bot, Video, Clock, PlayCircle, Briefcase, FileText, Package, Target, Users, ShieldCheck, AlertTriangle, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
 import { registerHref } from "./PhysicalClassesStory";
 import { StudentShowcaseSection } from "./StudentShowcaseSection";
 import { formatCommunityCount } from "../lib/communityStats";
+import { DeferredVimeo } from "./DeferredVimeo";
 import "./physical-classes.css";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
@@ -40,7 +41,7 @@ const FACTS = [
 ];
 
 export function PhysicalClassesHero() {
-  return <header className="px-5 pt-6 lg:px-0 lg:pt-10"><div className="pc-panel">
+  return <header className="px-5 pt-6 lg:px-0 lg:pt-10"><div>
     <div className="pc-rise pc-panel-head min-w-0">
       <Pill icon={Sparkles}>AI大學 直播實作課 · GORKBOT</Pill>
       <h1 className="mt-3 text-[2rem] font-black leading-[1.15] sm:text-4xl md:text-5xl">
@@ -165,6 +166,8 @@ export function PhysicalClassesStory() {
       </div>
     </section>
 
+    <InstructorMedia />
+
     <section id="day" className="pc-panel" aria-labelledby="day-h">
       <SectionHead id="day-h" pill="課程流程" icon={Clock} title="09:30–16:30 一天實作" sub="台北時間，Zoom 中文直播，老師全天陪跑。直播後轉為學員後台影音，可回看。" />
       <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -245,35 +248,68 @@ export function FloatingNavSpacer() {
   return <div aria-hidden className="h-[calc(5.5rem+env(safe-area-inset-bottom))] lg:hidden" />;
 }
 
+const INTERVIEWS = [
+  { id: "1227000902", title: "關於小安老師" },
+  { id: "1227000904", title: "AI 軟體怎麼選擇" },
+];
+
+/** Genuine instructor photo + interviews, re-used from Home with explicit attribution. */
+function InstructorMedia() {
+  return <section id="instructor" className="pc-panel" aria-labelledby="ins-h">
+    <SectionHead id="ins-h" pill="授課講師 · AI大學" icon={UserCheck} title="由 ANDY 小安老師帶你一整天實作" sub="以下照片與採訪影片來自 AI大學｜AI University 講師介紹，內容為老師本人訪談，非本課程宣傳片或學員成果。" />
+    <div className="grid gap-6 sm:grid-cols-[200px_1fr] sm:items-start">
+      <figure className="mx-auto w-full max-w-[220px]">
+        <div className="overflow-hidden rounded-2xl bg-gradient-to-b from-primary/15 to-accent/5 px-3 pt-3">
+          <img src={`${import.meta.env.BASE_URL}images/instructor.jpg?v=2`} alt="AI大學講師 ANDY 小安老師（Andy Cheng）半身照" loading="lazy" decoding="async" className="mx-auto block h-auto w-full max-w-[200px]" />
+        </div>
+        <figcaption className={`mt-2 text-center text-xs ${MUTED}`}>ANDY 小安老師 · 照片來源：AI大學</figcaption>
+      </figure>
+      <div data-testid="pc-instructor-videos" className="grid min-w-0 grid-cols-2 gap-3">
+        {INTERVIEWS.map(v => <figure key={v.id} className="min-w-0">
+          <div className="overflow-hidden rounded-xl bg-[hsl(var(--pc-deep))]">
+            <DeferredVimeo videoId={v.id} title={`小安老師採訪：${v.title}（AI大學）`} posterUrl={`${import.meta.env.BASE_URL}images/vimeo-${v.id}.jpg`} aspectRatio="portrait" />
+          </div>
+          <figcaption className="mt-2 text-xs font-bold leading-snug">{v.title}<span className={`block font-normal ${MUTED}`}>講師採訪 · AI大學</span></figcaption>
+        </figure>)}
+      </div>
+    </div>
+  </section>;
+}
+
 /** Registration info (right column, sticky on desktop). Only verified course facts; dates/prices/seats live on the next page. */
 export function PhysicalClassesRegisterCard() {
   const rows = [
-    ["課程", "AI 超級主理人｜打造你的第一支 AI 數位軍團"],
-    ["工具", "GORKBOT"],
-    ["授課", "Zoom 中文直播（不用到現場）"],
-    ["時間", "台北時間 09:30–16:30，老師全天線上陪跑"],
-    ["回放", "轉為學員後台錄播課程，付款成功起觀看一年"],
-    ["加購", "每月直播課另購，NT$3,600 一年，不自動續約"],
-    ["條件", "已經做好的網站、電腦與穩定網路"],
-    ["把關", "AI 員工執行，關鍵決定由你審核"],
+    { icon: Bot, t: "工具：GORKBOT AI 員工" },
+    { icon: CalendarDays, t: "日期：依報名頁開放梯次" },
+    { icon: Clock, t: "時間：台北 09:30–16:30，老師全天線上陪跑" },
+    { icon: Monitor, t: "上課方式：Zoom 中文直播（不用到現場）" },
+    { icon: PlayCircle, t: "回放：轉為學員後台錄播，付款成功起觀看一年" },
+    { icon: Package, t: "加購：每月直播課 NT$3,600 一年，不自動續約" },
+    { icon: Globe, t: "條件：已經做好的網站、電腦與穩定網路" },
   ];
-  return <div data-testid="register-card" className="overflow-hidden rounded-2xl border-2 border-primary/30 bg-[hsl(36_50%_99%)] shadow-xl shadow-primary/10">
-    <div className="border-b border-[hsl(240_20%_12%/0.14)] bg-primary/10 p-5">
-      <p className="font-mono text-[11px] uppercase tracking-widest text-primary">課程報名資訊</p>
-      <h2 className="mt-1 text-2xl font-black leading-tight">AI 超級主理人｜打造你的第一支 AI 數位軍團</h2>
-      <p className="mt-1 text-sm font-bold">一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
+  return <div data-testid="register-card" className="pc-card overflow-hidden">
+    <div className="pc-card-head p-5">
+      <Pill icon={Sparkles}>付費直播實作課</Pill>
+      <h2 className="mt-3 text-2xl font-black leading-tight">AI 超級主理人</h2>
+      <p className={`mt-1 text-sm ${MUTED}`}>打造你的第一支 AI 數位軍團｜一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
+      <p data-testid="card-community" className="mt-3 flex items-center gap-1.5 text-sm font-black"><Flame aria-hidden className="h-4 w-4 text-orange-600" />AI創業家社群已有 {formatCommunityCount()} 人加入學習</p>
+      <p className={`text-[11px] ${MUTED}`}>前導課社群展示人數，非本課付費學員數</p>
     </div>
-    <dl className="divide-y divide-[hsl(240_20%_12%/0.1)] px-5">
-      {rows.map(([k, v]) => <div key={k} className="grid grid-cols-[3rem_1fr] gap-2 py-2.5 text-sm">
-        <dt className="font-mono text-xs text-[hsl(240_10%_40%)] pt-0.5">{k}</dt><dd className="font-bold leading-snug">{v}</dd>
-      </div>)}
-    </dl>
-    <div className="space-y-3 p-5 pt-3">
-      <p className={`text-xs leading-relaxed ${MUTED}`}>開放梯次、日期、剩餘名額與價格請於下一頁選擇；請確認梯次標示為直播課。已購線上課學員登入後由系統確認優惠價。</p>
-      <Link href={registerHref()} data-testid="card-register" className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3.5 font-black text-primary-foreground transition hover:-translate-y-0.5">
+    <div className="space-y-4 p-5">
+      <div className="pc-inset p-4">
+        <p className="flex items-center gap-2 text-sm font-black"><Video aria-hidden className="h-4 w-4 text-primary" />一日直播，帶走你的 AI 員工設定</p>
+        <ul className="mt-3 space-y-2.5">
+          {rows.map(r => <li key={r.t} className={`flex gap-2.5 text-[13px] leading-snug ${MUTED}`}><r.icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{r.t}</span></li>)}
+        </ul>
+      </div>
+      <div role="note" className="flex gap-2.5 rounded-xl border border-amber-500/40 bg-amber-50 p-3.5 text-[13px] leading-relaxed">
+        <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+        <p><span className="font-black text-amber-900">請確認選擇「直播課」梯次。</span><span className={`block ${MUTED}`}>報名頁可能同時列出實體課；日期、名額與價格以下一頁為準，已購線上課學員登入後由系統確認優惠價。</span></p>
+      </div>
+      <Link href={registerHref()} data-testid="card-register" className="pc-cta flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 font-black text-white transition hover:-translate-y-0.5">
         選擇直播梯次並報名 <ArrowRight aria-hidden className="h-4 w-4" />
       </Link>
-      <p className={`text-[11px] leading-relaxed ${MUTED}`}>不保證收入或獲利，也不是無人看管的自動化。</p>
+      <p className={`flex items-center gap-1.5 text-[11px] ${MUTED}`}><ShieldCheck aria-hidden className="h-3.5 w-3.5 text-primary" />不保證收入或獲利；AI 員工執行，關鍵決定由你審核。</p>
     </div>
   </div>;
 }

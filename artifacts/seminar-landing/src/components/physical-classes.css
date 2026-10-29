@@ -22,9 +22,11 @@
   .pc-root *, .pc-root *::before, .pc-root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* Clean rounded panels (reference: entrepreneur info card) */
-.pc-panel { border: 2px solid hsl(258 40% 85%); border-radius: 22px; background: hsl(36 50% 99%); overflow: clip; padding-bottom: 20px; box-shadow: 0 10px 30px -18px hsl(258 48% 30% / .35); }
-.pc-panel > * { margin-inline: 20px; }
-.pc-panel > .pc-panel-head { margin: 0 0 20px; padding: 20px; background: linear-gradient(135deg, hsl(258 70% 97%), hsl(220 70% 97%)); border-bottom: 1px solid hsl(258 40% 88%); }
-.pc-info { border: 1px solid hsl(258 30% 86%); border-radius: 14px; background: hsl(240 30% 98%); padding: 8px 16px; }
-@media (min-width: 640px) { .pc-panel > * { margin-inline: 28px; } .pc-panel > .pc-panel-head { padding: 24px 28px; } }
+/* Left column: open editorial sections (no boxed panels); right card owns the lavender shell. */
+.pc-panel { position: relative; }
+.pc-panel + .pc-panel { padding-top: 8px; }
+.pc-info { border-top: 1px solid hsl(258 30% 86%); border-bottom: 1px solid hsl(258 30% 86%); padding: 6px 0; }
+.pc-card { border: 2px solid hsl(258 45% 86%); border-radius: 22px; background: hsl(250 40% 99%); box-shadow: 0 18px 40px -26px hsl(258 60% 35% / .45); }
+.pc-card-head { background: linear-gradient(160deg, hsl(258 80% 96%), hsl(250 60% 98%)); border-bottom: 1px solid hsl(258 40% 88%); }
+.pc-inset { border: 1px solid hsl(240 18% 86%); border-radius: 14px; background: hsl(240 25% 98%); }
+.pc-cta { background: linear-gradient(90deg, hsl(262 72% 52%), hsl(218 82% 48%)); box-shadow: 0 10px 22px -10px hsl(240 70% 45% / .6); }
