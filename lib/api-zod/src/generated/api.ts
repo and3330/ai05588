@@ -7,6 +7,48 @@
  */
 import * as zod from "zod";
 
+export const GetMcpAppsResponse = zod.record(zod.string(), zod.unknown());
+
+export const RevokeMcpAppParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const RevokeMcpAppResponse = zod.record(zod.string(), zod.unknown());
+
+export const GetMcpDraftsResponse = zod.record(zod.string(), zod.unknown());
+
+export const ConfirmMcpDraftParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ConfirmMcpDraftResponse = zod.record(zod.string(), zod.unknown());
+
+export const GetMcpAuditResponse = zod.record(zod.string(), zod.unknown());
+
+export const GetSellcaseStatusResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
+export const ConnectSellcaseResponse = zod.record(zod.string(), zod.unknown());
+
+export const RefreshSellcaseResponse = zod.record(zod.string(), zod.unknown());
+
+export const DisconnectSellcaseResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
+export const SelectPublicSellcaseResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
+export const GetSellcaseRegistrationResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
 export const GetAdminCourseStudentsParams = zod.object({
   courseId: zod.coerce.number().min(1),
 });

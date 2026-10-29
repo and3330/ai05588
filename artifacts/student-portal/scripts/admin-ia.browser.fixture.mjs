@@ -132,7 +132,7 @@ try {
 
   // sub_admin: exactly the original five pages, no extra links via hubs.
   {
-    const allowed = ["/admin/orders", "/admin/finance", "/admin/users", "/admin/subsidy", "/admin/consultations"];
+    const allowed = ["/admin/orders", "/admin/finance", "/admin/users", "/admin/subsidy", "/admin/consultations", "/admin/integrations"];
     for (const path of ["/admin/orders", "/admin/consultations", "/admin/users"]) {
       const pg = await open("sub_admin", path);
       const links = await pg.$$eval("a[href*='/admin/']", (as) => [...new Set(as.map((a) => new URL(a.href).pathname.replace(/^\/student-portal/, "")))]);

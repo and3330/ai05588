@@ -1,0 +1,16 @@
+---
+name: Admin integration boundaries
+description: MCP and SellCase safety and compatibility decisions.
+---
+
+MCP must not grant broader permissions than the existing admin role. sub_admin authorization is limited to order/purchase reads; full admin may create cohort/reply drafts, never auto-publish.
+
+**Why:** user requested administrator MCP without changing existing login/payment behavior; adding a new channel cannot become privilege escalation.
+
+**How to apply:** retain per-request role checks, revoked grant checks, explicit in-portal confirmation for replies, and draft-only cohort writes.
+
+SellCase is separate from existing eWebinar. User explicitly says SellCase OAuth/MCP is still being built; treat its response contract as provisional until live acceptance.
+
+**Why:** no verified upstream contract exists yet. Guessing provider fields or falling back to an unrelated webinar/checkout would mislead learners.
+
+**How to apply:** require configuration, fail closed on incompatible responses, never expose encrypted credentials, and require explicit admin selection before switching the public staff-course CTA. Do not publish without owner confirmation.

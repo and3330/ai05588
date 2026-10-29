@@ -666,6 +666,28 @@ export interface AiToolResultResponse {
   createdAt: string;
 }
 
+export type GetMcpApps200 = { [key: string]: unknown };
+
+export type RevokeMcpApp200 = { [key: string]: unknown };
+
+export type GetMcpDrafts200 = { [key: string]: unknown };
+
+export type ConfirmMcpDraft200 = { [key: string]: unknown };
+
+export type GetMcpAudit200 = { [key: string]: unknown };
+
+export type GetSellcaseStatus200 = { [key: string]: unknown };
+
+export type ConnectSellcase200 = { [key: string]: unknown };
+
+export type RefreshSellcase200 = { [key: string]: unknown };
+
+export type DisconnectSellcase200 = { [key: string]: unknown };
+
+export type SelectPublicSellcase200 = { [key: string]: unknown };
+
+export type GetSellcaseRegistration200 = { [key: string]: unknown };
+
 export type GetAdminCourseStudentsParams = {
   /**
    * @maxLength 100

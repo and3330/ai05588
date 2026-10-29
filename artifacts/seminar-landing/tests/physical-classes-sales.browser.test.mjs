@@ -33,6 +33,7 @@ async function newPage(width, reduced = false, showcase = "ok") {
       assert.ok(!/checkout|payment|orders|register$/.test(u.pathname) || r.method() === "GET", `unexpected payment call ${u.pathname}`);
       if (u.pathname === "/api/auth/me") return r.respond({ status: 401, contentType: "application/json", body: "{}" });
       if (u.pathname === "/api/showcase-websites/public") { const m = page.__showcase ?? "ok"; if (m === "error") return r.respond({ status: 500, body: "x" }); return r.respond({ contentType: "application/json", body: JSON.stringify(m === "empty" ? [] : [{ id: 1, title: "學員網站一", url: "https://example.com/a", screenshotUrl: null, description: "d", userName: "王小明" }, { id: 2, title: "學員網站二", url: "https://example.com/b", screenshotUrl: null, description: null, userName: "林美玲" }]) }); }
+      if (u.pathname === "/api/sellcase/registration") return r.respond({ contentType: "application/json", body: JSON.stringify({ canRegister: false, registrationUrl: null, webinarTitle: null, reason: "說明會報名尚未開放，場次確認中。" }) });
       if (u.pathname === "/api/cohorts") return r.respond({ contentType: "application/json", body: JSON.stringify({ cohorts: [] }) });
       return r.respond({ contentType: "application/json", body: "{}" });
     }
@@ -69,7 +70,8 @@ try {
       assert.ok(await page.$("[data-testid=pc-instructor-videos] button, [data-testid=pc-instructor-videos] iframe"), `${w}: interview video control`);
       assert.ok(await page.$eval("#instructor img", i => i.alt.includes("小安老師")), "instructor photo alt");
       assert.ok(await page.$("[data-testid=register-card] .pc-inset"), "card inset panel");
-      assert.equal(await page.$eval("[data-testid=card-register]", a => a.tagName), "BUTTON");
+      assert.equal(await page.$("[data-testid=card-register]"), null, `${w}: unavailable hides CTA`);
+      assert.equal(await page.$eval("[data-testid=card-register-reason]", e => e.getAttribute("role")), "status");
     }
     for (const id of ["instructor", "shift", "outcomes", "team", "day", "prereq", "faq"]) assert.ok(await page.$(`#${id}`), `section ${id}`);
     const banner = await page.$eval("[data-testid=top-banner]", e => {
@@ -137,12 +139,12 @@ try {
     await sp.waitForFunction(t => document.querySelector("[data-testid=founder-results]")?.innerText.includes(t), { timeout: 5000 }, want);
     await sp.close();
   }
-  // Webinar button is staged only: no checkout navigation or widget activation.
+  // Registration unavailable: status text only, no CTA, checkout link or widget.
   const cp = await newPage(1440);
   await cp.goto(`${base}/physical-classes?cohortId=7`, { waitUntil: "networkidle0" });
-  await cp.$eval("[data-testid=card-register]", e => e.focus());
-  await cp.keyboard.press("Enter");
-  await cp.waitForFunction(() => document.body.innerText.includes("說明會報名尚未開放"));
+  await cp.waitForFunction(() => document.querySelector("[data-testid=card-register-reason]")?.textContent.includes("場次確認中"));
+  assert.equal(await cp.$("[data-testid=card-register]"), null);
+  assert.equal(await cp.$$eval("[data-testid=register-card] a, [data-testid=register-card] button", es => es.filter(e => /報名/.test(e.textContent)).length), 0, "no register control in card");
   assert.equal(new URL(cp.url()).pathname, "/physical-classes");
   assert.equal(await cp.$$eval('script[src*="livecast-widget"], [data-livecast-register]', es => es.length), 0);
   await cp.close();

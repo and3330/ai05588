@@ -1,0 +1,81 @@
+# 管理員 MCP 與 SellCase
+
+## 狀態與邊界
+
+新增功能尚未發佈。正式連線前先完成下列環境設定，並與 SellCase 確認回傳契約。
+不修改 eWebinar、既有登入驗證、推薦碼、金流與舊訂單。登入只額外允許回到同來源 `/oauth/authorize`。
+新資料表只做加法，不修改現有商務資料。開發資料庫由 `scripts/admin-integrations.sql` 建立；
+正式環境需隨發佈確認新增資料表，勿執行清空或重建既有表。
+
+## MCP 設定
+
+- `MCP_PUBLIC_URL`：本站公開 HTTPS **origin**，無路徑，例如 `https://your-domain.example`。
+- `MCP_ALLOWED_ORIGINS`：可選，逗號分隔的可信瀏覽器來源；未設定僅允許本站來源。非瀏覽器仍需 Bearer token。
+- MCP URL：`${MCP_PUBLIC_URL}/mcp`，Streamable HTTP POST、JSON response，stateless。
+- Metadata：`/.well-known/oauth-authorization-server`、`/.well-known/oauth-protected-resource/mcp`。
+- 動態註冊：POST `/oauth/register`，public client（`token_endpoint_auth_method: none`）。
+- 授權：GET `/oauth/authorize`，`response_type=code`，必須有 state、S256 PKCE 與 `resource=${MCP_PUBLIC_URL}/mcp`。
+- token：POST `/oauth/token`，授權碼／refresh grant 均須 client_id、resource；授權碼另需原 redirect_uri、code_verifier。
+- 撤銷：POST `/oauth/revoke`，token、client_id；或後台「已連結應用程式」。
+
+授權碼 2 分鐘一次性；access token 15 分鐘；refresh token 30 天並輪替，重放會撤銷整組授權。
+資料庫只存 SHA-256 雜湊。每次請求重新確認帳號角色與授權未撤銷。
+admin 依 scope 可用全部 13 工具；sub_admin 沿用原訂單權限，只提供 list_orders、get_order、list_purchases。
+工具名稱與範圍見 `mcp-tools.ts`。不提供退款、刪除、付款修改或上架工具。
+梯次更新需當前 version，且只能更新無報名的 draft；回覆須由 admin 在後台明確確認，重複確認不重複發文。
+Email／電話在自由文字及結構欄位遮罩；未回傳付款 token、checkout data、內部備註。
+稽核記錄動作、操作者、應用與結果，不記錄工具參數或 token。
+速率限制儲存在 DB，跨服務實例生效。可定期清理過期 code、state、rate-limit rows；保留稽核依組織政策。
+
+## SellCase 環境變數
+
+全部由伺服器讀取，沒有前端金鑰：
+
+- `SELLCASE_BASE_URL`：SellCase HTTPS origin。
+- `SELLCASE_AUTHORIZATION_URL`：完整 authorization endpoint。
+- `SELLCASE_TOKEN_URL`：完整 token endpoint。
+- `SELLCASE_MCP_URL`：完整 Streamable HTTP endpoint。
+- `SELLCASE_CLIENT_ID`：SellCase 核發的 client ID。
+- `SELLCASE_CLIENT_SECRET`：若 SellCase 要求 confidential client，透過 Secrets 提供；使用 client_secret_post。
+- `SELLCASE_TOKEN_ENCRYPTION_KEY`：獨立隨機 32 bytes，64 字元十六進位，透過 Secrets 提供。
+- `SELLCASE_SCOPE`：預設 `webinar:read offline_access`，須依 SellCase 最終規格調整。
+- `SELLCASE_REGISTRATION_ORIGINS`：可選，允許的額外報名網址 HTTPS origins，逗號分隔。
+
+SellCase callback 必須登記為 `${MCP_PUBLIC_URL}/api/admin/sellcase/callback`。
+所有 provider endpoints 必須與 SELLCASE_BASE_URL 同來源；拒絕非公開 IP 與 HTTP redirect。
+token 使用 AES-256-GCM，綁定 user ID 與用途，僅伺服器可解密。金鑰更換會使既有 token 無法解密，需重新連線。
+
+### 預期 SellCase 契約（待對方確認）
+
+OAuth 選定單一直播間後，token response 使用標準欄位 access_token、refresh_token、expires_in（秒）、token_type=Bearer。
+唯讀工具 `get_registration_link` 不帶參數，回傳 structuredContent 或 JSON text：
+
+```json
+{
+  "sellcase_user_id": "opaque-provider-user-id",
+  "webinar_id": "opaque-webinar-id",
+  "webinar_title": "直播間名稱",
+  "registration_url": "https://provider.example/register/example",
+  "can_register": true
+}
+```
+
+不符合契約則顯示連線失敗，不猜測欄位或偷偷報名。
+重新選擇會開新 OAuth 授權；callback 需登入同一 admin、一次性 state、PKCE。
+連線後按「設為公開報名」才改主理人側欄 CTA；這不是發佈專案。
+查詢快取最多 60 秒；到期時更新 token 並重新查詢，失敗隱藏可點擊 CTA，顯示原因。沒有排程依賴。
+解除連接會移除本地加密 token、待處理 state 與公開選擇。由於 SellCase 尚未提供 revocation endpoint，
+這不等於撤銷 SellCase 端授權，必要時也在 SellCase 移除授權。
+
+## 文件憑證清理
+
+專案說明中的明文 Stripe 測試 API key／webhook secret 與測試帳密已移除。
+正式值使用 `STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`；測試環境帳號設定使用環境變數，不將值寫回文件。
+刪除文件內容不會消除 Git 歷史或撤銷已曝光的金鑰，原有實際金鑰應由擁有者輪替。
+
+## 驗證
+
+`pnpm --filter @workspace/api-server exec node --import tsx --test src/lib/integrations/integrations.test.ts`
+使用新增的臨時 fixture user/client/post，結束刪除，不執行真實付款。
+後台 fixture：`pnpm --filter @workspace/student-portal run test:integrations-fixture`。
+SellCase 真實 OAuth/選直播間需要其服務上線與設定完成後再驗收；目前沒有宣稱外部服務已連通。

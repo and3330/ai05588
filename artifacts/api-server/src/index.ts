@@ -51,10 +51,12 @@ async function ensureAdmin() {
   }
 }
 
-const TEST_ACCOUNTS = [
-  { name: "測試學員一", email: "student1@test.com", password: "test1234", credits: 100 },
-  { name: "測試學員二", email: "student2@test.com", password: "test1234", credits: 100 },
-];
+// Optional development fixtures only. Never keep shared passwords in source/docs.
+const TEST_ACCOUNTS = [1, 2].flatMap(i => {
+  const email = process.env[`TEST_STUDENT_${i}_EMAIL`];
+  const password = process.env[`TEST_STUDENT_${i}_PASSWORD`];
+  return email && password ? [{ name: `測試學員 ${i}`, email, password, credits: 100 }] : [];
+});
 
 async function seedTestAccounts() {
   // Explicit development-only: a missing NODE_ENV must not enable fixtures.

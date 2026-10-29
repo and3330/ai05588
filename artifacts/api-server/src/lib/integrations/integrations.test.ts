@@ -1,0 +1,117 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import express from "express";
+import session from "express-session";
+import { pool } from "@workspace/db";
+import { readFileSync } from "node:fs";
+import oauth, { validRedirect } from "../../routes/mcp-oauth";
+import mcp from "../../routes/mcp";
+import admin from "../../routes/admin-integrations";
+import { challenge, decrypt, encrypt, hash, random } from "./security";
+import { maskPII } from "./mcp-tools";
+
+test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", async () => {
+  process.env.MCP_PUBLIC_URL = "https://integration.example";
+  process.env.SELLCASE_TOKEN_ENCRYPTION_KEY = "ab".repeat(32); // test-only ephemeral key
+  await pool.query(readFileSync(new URL("../../../scripts/admin-integrations.sql", import.meta.url), "utf8"));
+  const users: number[] = [], clients: string[] = [], cohorts: number[] = [], posts: number[] = [];
+  const app = express(); app.use(express.json()); app.use(express.urlencoded({ extended: false }));
+  app.use(session({ secret: random(), resave: false, saveUninitialized: true }));
+  // Fixture only; never imported into application.
+  app.use((req, _res, next) => { if (req.get("x-test-user")) req.session.userId = Number(req.get("x-test-user")); next(); });
+  app.use(oauth); app.use(mcp); app.use("/api", admin);
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>(r => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  const call = (path: string, data?: unknown, headers: Record<string,string> = {}) => fetch(base + path, {
+    method: data === undefined ? "GET" : "POST", redirect: "manual",
+    headers: { "content-type": "application/json", ...headers }, body: data === undefined ? undefined : JSON.stringify(data),
+  });
+  try {
+    assert.equal(validRedirect("https://example.com/#fragment"), false);
+    assert.equal(validRedirect("http://evil.example/callback"), false);
+    assert.equal(validRedirect("http://127.0.0.1:8081/callback"), true);
+    assert.equal(decrypt(encrypt("secret-value", "1:access"), "1:access"), "secret-value");
+    assert.throws(() => decrypt(encrypt("secret-value", "1:access"), "2:access"));
+    assert.ok(!JSON.stringify(maskPII({ email: "demo@example.com", content: "電話 0912345678" })).includes("0912345678"));
+    for (const role of ["admin", "sub_admin", "student"]) {
+      const r = await pool.query("INSERT INTO users(name,email,password_hash,role) VALUES('integration fixture',$1,'not-a-login-hash',$2) RETURNING id", [`${random()}@example.invalid`, role]);
+      users.push(r.rows[0].id);
+    }
+    assert.equal((await call("/mcp", {})).status, 401);
+    const reg = await call("/oauth/register", { client_name: "Fixture", redirect_uris: ["https://client.example/callback"] });
+    assert.equal(reg.status, 201); const client = await reg.json() as any; clients.push(client.client_id);
+    const verifier = random();
+    const query = new URLSearchParams({ response_type: "code", client_id: client.client_id, redirect_uri: "https://client.example/callback",
+      state: random(), code_challenge: challenge(verifier), code_challenge_method: "S256", resource: "https://integration.example/mcp" });
+    assert.equal((await call("/oauth/authorize?" + query, undefined, { "x-test-user": String(users[2]) })).status, 403);
+    const consent = await call("/oauth/authorize?" + query, undefined, { "x-test-user": String(users[0]) });
+    assert.equal(consent.status, 200);
+    const cookie = consent.headers.get("set-cookie")!.split(";")[0];
+    const html = await consent.text();
+    const nonce = html.match(/name="nonce" value="([^"]+)"/)![1];
+    assert.equal((await call("/oauth/authorize", { nonce, decision: "allow" }, { cookie, origin: "https://evil.example" })).status, 403);
+    const approval = await call("/oauth/authorize", { nonce, decision: "allow" }, { cookie, origin: "https://integration.example" });
+    assert.equal(approval.status, 302);
+    const code = new URL(approval.headers.get("location")!).searchParams.get("code");
+    const body = { grant_type: "authorization_code", client_id: client.client_id, code, code_verifier: verifier,
+      redirect_uri: "https://client.example/callback", resource: "https://integration.example/mcp" };
+    assert.equal((await call("/oauth/token", { ...body, code_verifier: random() })).status, 400);
+    const t = await call("/oauth/token", body); assert.equal(t.status, 200);
+    const tokens = await t.json() as any;
+    assert.equal((await call("/oauth/token", body)).status, 400, "code cannot be replayed");
+    const stored = await pool.query("SELECT hash FROM mcp_tokens WHERE hash=$1", [hash(tokens.access_token)]);
+    assert.equal(stored.rowCount, 1);
+    const headers = { authorization: `Bearer ${tokens.access_token}`, accept: "application/json, text/event-stream" };
+    const list = await call("/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" }, headers);
+    assert.equal(list.status, 200);
+    const tools = await list.json() as any;
+    assert.equal(tools.result.tools.length, 13);
+    assert.ok(!tools.result.tools.some((t:any) => /refund|delete/.test(t.name)));
+    const rpc = async (name: string, args: unknown) => {
+      const r = await call("/mcp", { jsonrpc: "2.0", id: random(), method: "tools/call", params: { name, arguments: args } }, headers);
+      return (await r.json() as any).result;
+    };
+    const course = (await pool.query("SELECT id FROM courses LIMIT 1")).rows[0];
+    assert.ok(course, "fixture needs existing course");
+    const draftArgs = { courseId: course.id, name: "MCP integration fixture", location: "Zoom",
+      deliveryMode: "live", newStudentPriceTwd: 10000, alumniPriceTwd: 8000, capacity: 10,
+      signupDeadline: "2030-01-01T00:00:00Z", sessions: [], notes: null };
+    const created = await rpc("create_cohort_draft", draftArgs);
+    assert.ok(!created.isError);
+    const cohort = JSON.parse(created.content[0].text); cohorts.push(cohort.id);
+    assert.equal(cohort.status, "draft");
+    assert.ok((await rpc("update_cohort_draft", { ...draftArgs, id: cohort.id, version: 99 })).isError);
+    await pool.query("UPDATE physical_cohorts SET status='closed' WHERE id=$1", [cohort.id]);
+    assert.ok((await rpc("update_cohort_draft", { ...draftArgs, id: cohort.id, version: 1 })).isError);
+    const post = (await pool.query("INSERT INTO forum_posts(user_id,title,content) VALUES($1,'MCP fixture','test') RETURNING id", [users[0]])).rows[0]; posts.push(post.id);
+    const draft = JSON.parse((await rpc("draft_forum_reply", { postId: post.id, content: "test reply" })).content[0].text);
+    assert.equal((await pool.query("SELECT id FROM forum_replies WHERE post_id=$1", [post.id])).rowCount, 0);
+    const confirmHeaders = { origin: "https://integration.example", "x-test-user": String(users[0]) };
+    assert.equal((await call(`/api/admin/mcp/drafts/${draft.id}/confirm`, {}, { ...confirmHeaders, "x-test-user": String(users[1]) })).status, 403);
+    assert.equal((await call(`/api/admin/mcp/drafts/${draft.id}/confirm`, {}, confirmHeaders)).status, 200);
+    assert.equal((await call(`/api/admin/mcp/drafts/${draft.id}/confirm`, {}, confirmHeaders)).status, 200);
+    assert.equal((await pool.query("SELECT id FROM forum_replies WHERE post_id=$1", [post.id])).rowCount, 1);
+    assert.equal((await call("/api/admin/mcp/drafts", undefined, { "x-test-user": String(users[1]) })).status, 403);
+    const unavailable = await call("/api/sellcase/registration"); assert.equal((await unavailable.json() as any).canRegister, false);
+    const refreshBody = { grant_type: "refresh_token", client_id: client.client_id, refresh_token: tokens.refresh_token, resource: body.resource };
+    const refresh = await call("/oauth/token", refreshBody); assert.equal(refresh.status, 200);
+    const rotated = await refresh.json() as any;
+    assert.equal((await call("/oauth/token", refreshBody)).status, 400);
+    assert.equal((await call("/mcp", { jsonrpc: "2.0", id: 2, method: "tools/list" }, { ...headers, authorization: `Bearer ${rotated.access_token}` })).status, 401, "refresh replay revokes grant family");
+  } finally {
+    await pool.query("DELETE FROM mcp_forum_drafts WHERE user_id=ANY($1::int[])", [users]);
+    await pool.query("DELETE FROM forum_posts WHERE id=ANY($1::int[])", [posts]);
+    await pool.query("DELETE FROM physical_cohorts WHERE id=ANY($1::int[])", [cohorts]);
+    for (const c of clients) {
+      await pool.query("DELETE FROM mcp_tokens WHERE grant_id IN(SELECT id FROM mcp_grants WHERE client_id=$1)", [c]);
+      await pool.query("DELETE FROM mcp_codes WHERE grant_id IN(SELECT id FROM mcp_grants WHERE client_id=$1)", [c]);
+      await pool.query("DELETE FROM mcp_grants WHERE client_id=$1", [c]);
+      await pool.query("DELETE FROM integration_audit WHERE client_id=$1", [c]);
+      await pool.query("DELETE FROM mcp_clients WHERE id=$1", [c]);
+    }
+    await pool.query("DELETE FROM users WHERE id=ANY($1::int[])", [users]);
+    await pool.query("DELETE FROM integration_audit WHERE user_id=ANY($1::int[])", [users]);
+    server.close(); await pool.end();
+  }
+});

@@ -42,8 +42,8 @@ The owner reiterated that course-local pricing and the separate package editor w
 
 ## Staff sales-page webinar staging
 
-The owner wants the staff course sidebar to become a seminar registration entry, but explicitly deferred Livecast binding. Keep the existing checkout intact.
+The owner wants the staff course sidebar to become a seminar registration entry. They subsequently approved a separate SellCase OAuth/MCP connection, but not publication. Keep the existing checkout intact.
 
-**Why:** the seminar entry and the paid order flow serve different stages; adding a button is not permission to activate a third-party registration system.
+**Why:** the seminar entry and the paid order flow serve different stages; connecting a provider is not permission to change existing commerce or publish the project.
 
-**How to apply:** obtain confirmation before enabling Livecast or replacing the paid checkout. Do not alter the existing eWebinar integration as part of this staging.
+**How to apply:** use the SellCase connection's verified registration URL, fail closed when unavailable, and keep the existing eWebinar integration separate. See admin-integrations-boundaries.md.

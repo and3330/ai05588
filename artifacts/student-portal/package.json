@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:dual-course-offer": "node --test scripts/admin-dual-course-offer.test.mjs",
     "test:dual-course-offer-fixture": "node scripts/admin-dual-course-offer.browser.fixture.mjs",
+    "test:integrations-fixture": "node scripts/admin-integrations.browser.fixture.mjs",
     "test:service-addons-fixture": "node scripts/service-addons.browser.fixture.mjs",
     "test:physical-addon": "node --test scripts/admin-plan-physical-class.test.mjs",
     "test:physical-addon-fixture": "node scripts/admin-plan-physical-class.browser.fixture.mjs",

@@ -31,6 +31,148 @@ tags:
   - name: stripe
     description: Payment and checkout operations
 paths:
+  /admin/mcp/apps:
+    get:
+      operationId: getMcpApps
+      tags: [admin]
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/mcp/apps/{id}/revoke:
+    post:
+      operationId: revokeMcpApp
+      tags: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/mcp/drafts:
+    get:
+      operationId: getMcpDrafts
+      tags: [admin]
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/mcp/drafts/{id}/confirm:
+    post:
+      operationId: confirmMcpDraft
+      tags: [admin]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/mcp/audit:
+    get:
+      operationId: getMcpAudit
+      tags: [admin]
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/sellcase:
+    get:
+      operationId: getSellcaseStatus
+      tags: [admin]
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/sellcase/connect:
+    post:
+      operationId: connectSellcase
+      tags: [admin]
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/sellcase/refresh:
+    post:
+      operationId: refreshSellcase
+      tags: [admin]
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/sellcase/disconnect:
+    post:
+      operationId: disconnectSellcase
+      tags: [admin]
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /admin/sellcase/publish:
+    post:
+      operationId: selectPublicSellcase
+      tags: [admin]
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sellcase/registration:
+    get:
+      operationId: getSellcaseRegistration
+      tags: [admin]
+      responses:
+        "200":
+          description: See docs/admin-integrations-contract.md for the integration response contract.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
   /admin/courses/{courseId}/students:
     get:
       operationId: getAdminCourseStudents

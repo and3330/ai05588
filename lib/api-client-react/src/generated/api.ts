@@ -34,15 +34,23 @@ import type {
   CheckoutResponse,
   CheckoutSessionStatus,
   CompleteLesson200,
+  ConfirmMcpDraft200,
+  ConnectSellcase200,
   CourseStudentRoster,
   CreateOpenaiConversationBody,
   CreditTransaction,
   CreditsBalance,
+  DisconnectSellcase200,
   ErrorResponse,
   GenerateAiToolBody,
   GenerationRecord,
   GetAdminCourseStudentsParams,
   GetCheckoutSessionParams,
+  GetMcpApps200,
+  GetMcpAudit200,
+  GetMcpDrafts200,
+  GetSellcaseRegistration200,
+  GetSellcaseStatus200,
   HealthStatus,
   LessonDetail,
   LessonSummary,
@@ -53,9 +61,12 @@ import type {
   OpenaiMessage,
   ProductsResponse,
   PurchaseStatusResponse,
+  RefreshSellcase200,
   RegisterRequest,
   ReorderAdminContentsBody,
+  RevokeMcpApp200,
   SaveAssignmentRequest,
+  SelectPublicSellcase200,
   SendOpenaiMessageBody,
 } from "./api.schemas";
 
@@ -67,6 +78,806 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+export const getGetMcpAppsUrl = () => {
+  return `/api/admin/mcp/apps`;
+};
+
+export const getMcpApps = async (
+  options?: RequestInit,
+): Promise<GetMcpApps200> => {
+  return customFetch<GetMcpApps200>(getGetMcpAppsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMcpAppsQueryKey = () => {
+  return [`/api/admin/mcp/apps`] as const;
+};
+
+export const getGetMcpAppsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMcpApps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpApps>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMcpAppsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMcpApps>>> = ({
+    signal,
+  }) => getMcpApps({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpApps>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMcpAppsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMcpApps>>
+>;
+export type GetMcpAppsQueryError = ErrorType<unknown>;
+
+export function useGetMcpApps<
+  TData = Awaited<ReturnType<typeof getMcpApps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpApps>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMcpAppsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getRevokeMcpAppUrl = (id: string) => {
+  return `/api/admin/mcp/apps/${id}/revoke`;
+};
+
+export const revokeMcpApp = async (
+  id: string,
+  options?: RequestInit,
+): Promise<RevokeMcpApp200> => {
+  return customFetch<RevokeMcpApp200>(getRevokeMcpAppUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRevokeMcpAppMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof revokeMcpApp>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof revokeMcpApp>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["revokeMcpApp"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof revokeMcpApp>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return revokeMcpApp(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RevokeMcpAppMutationResult = NonNullable<
+  Awaited<ReturnType<typeof revokeMcpApp>>
+>;
+
+export type RevokeMcpAppMutationError = ErrorType<unknown>;
+
+export const useRevokeMcpApp = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof revokeMcpApp>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof revokeMcpApp>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getRevokeMcpAppMutationOptions(options));
+};
+
+export const getGetMcpDraftsUrl = () => {
+  return `/api/admin/mcp/drafts`;
+};
+
+export const getMcpDrafts = async (
+  options?: RequestInit,
+): Promise<GetMcpDrafts200> => {
+  return customFetch<GetMcpDrafts200>(getGetMcpDraftsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMcpDraftsQueryKey = () => {
+  return [`/api/admin/mcp/drafts`] as const;
+};
+
+export const getGetMcpDraftsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMcpDrafts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpDrafts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMcpDraftsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMcpDrafts>>> = ({
+    signal,
+  }) => getMcpDrafts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpDrafts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMcpDraftsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMcpDrafts>>
+>;
+export type GetMcpDraftsQueryError = ErrorType<unknown>;
+
+export function useGetMcpDrafts<
+  TData = Awaited<ReturnType<typeof getMcpDrafts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpDrafts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMcpDraftsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getConfirmMcpDraftUrl = (id: string) => {
+  return `/api/admin/mcp/drafts/${id}/confirm`;
+};
+
+export const confirmMcpDraft = async (
+  id: string,
+  options?: RequestInit,
+): Promise<ConfirmMcpDraft200> => {
+  return customFetch<ConfirmMcpDraft200>(getConfirmMcpDraftUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getConfirmMcpDraftMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmMcpDraft>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmMcpDraft>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["confirmMcpDraft"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmMcpDraft>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return confirmMcpDraft(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConfirmMcpDraftMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmMcpDraft>>
+>;
+
+export type ConfirmMcpDraftMutationError = ErrorType<unknown>;
+
+export const useConfirmMcpDraft = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmMcpDraft>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof confirmMcpDraft>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getConfirmMcpDraftMutationOptions(options));
+};
+
+export const getGetMcpAuditUrl = () => {
+  return `/api/admin/mcp/audit`;
+};
+
+export const getMcpAudit = async (
+  options?: RequestInit,
+): Promise<GetMcpAudit200> => {
+  return customFetch<GetMcpAudit200>(getGetMcpAuditUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMcpAuditQueryKey = () => {
+  return [`/api/admin/mcp/audit`] as const;
+};
+
+export const getGetMcpAuditQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMcpAudit>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpAudit>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMcpAuditQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMcpAudit>>> = ({
+    signal,
+  }) => getMcpAudit({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpAudit>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMcpAuditQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMcpAudit>>
+>;
+export type GetMcpAuditQueryError = ErrorType<unknown>;
+
+export function useGetMcpAudit<
+  TData = Awaited<ReturnType<typeof getMcpAudit>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMcpAudit>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMcpAuditQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetSellcaseStatusUrl = () => {
+  return `/api/admin/sellcase`;
+};
+
+export const getSellcaseStatus = async (
+  options?: RequestInit,
+): Promise<GetSellcaseStatus200> => {
+  return customFetch<GetSellcaseStatus200>(getGetSellcaseStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSellcaseStatusQueryKey = () => {
+  return [`/api/admin/sellcase`] as const;
+};
+
+export const getGetSellcaseStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSellcaseStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSellcaseStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSellcaseStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSellcaseStatus>>
+  > = ({ signal }) => getSellcaseStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSellcaseStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSellcaseStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSellcaseStatus>>
+>;
+export type GetSellcaseStatusQueryError = ErrorType<unknown>;
+
+export function useGetSellcaseStatus<
+  TData = Awaited<ReturnType<typeof getSellcaseStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSellcaseStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSellcaseStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getConnectSellcaseUrl = () => {
+  return `/api/admin/sellcase/connect`;
+};
+
+export const connectSellcase = async (
+  options?: RequestInit,
+): Promise<ConnectSellcase200> => {
+  return customFetch<ConnectSellcase200>(getConnectSellcaseUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getConnectSellcaseMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof connectSellcase>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof connectSellcase>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["connectSellcase"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof connectSellcase>>,
+    void
+  > = () => {
+    return connectSellcase(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConnectSellcaseMutationResult = NonNullable<
+  Awaited<ReturnType<typeof connectSellcase>>
+>;
+
+export type ConnectSellcaseMutationError = ErrorType<unknown>;
+
+export const useConnectSellcase = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof connectSellcase>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof connectSellcase>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getConnectSellcaseMutationOptions(options));
+};
+
+export const getRefreshSellcaseUrl = () => {
+  return `/api/admin/sellcase/refresh`;
+};
+
+export const refreshSellcase = async (
+  options?: RequestInit,
+): Promise<RefreshSellcase200> => {
+  return customFetch<RefreshSellcase200>(getRefreshSellcaseUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRefreshSellcaseMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof refreshSellcase>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof refreshSellcase>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["refreshSellcase"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof refreshSellcase>>,
+    void
+  > = () => {
+    return refreshSellcase(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RefreshSellcaseMutationResult = NonNullable<
+  Awaited<ReturnType<typeof refreshSellcase>>
+>;
+
+export type RefreshSellcaseMutationError = ErrorType<unknown>;
+
+export const useRefreshSellcase = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof refreshSellcase>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof refreshSellcase>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRefreshSellcaseMutationOptions(options));
+};
+
+export const getDisconnectSellcaseUrl = () => {
+  return `/api/admin/sellcase/disconnect`;
+};
+
+export const disconnectSellcase = async (
+  options?: RequestInit,
+): Promise<DisconnectSellcase200> => {
+  return customFetch<DisconnectSellcase200>(getDisconnectSellcaseUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDisconnectSellcaseMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectSellcase>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof disconnectSellcase>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["disconnectSellcase"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof disconnectSellcase>>,
+    void
+  > = () => {
+    return disconnectSellcase(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DisconnectSellcaseMutationResult = NonNullable<
+  Awaited<ReturnType<typeof disconnectSellcase>>
+>;
+
+export type DisconnectSellcaseMutationError = ErrorType<unknown>;
+
+export const useDisconnectSellcase = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectSellcase>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof disconnectSellcase>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getDisconnectSellcaseMutationOptions(options));
+};
+
+export const getSelectPublicSellcaseUrl = () => {
+  return `/api/admin/sellcase/publish`;
+};
+
+export const selectPublicSellcase = async (
+  options?: RequestInit,
+): Promise<SelectPublicSellcase200> => {
+  return customFetch<SelectPublicSellcase200>(getSelectPublicSellcaseUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSelectPublicSellcaseMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof selectPublicSellcase>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof selectPublicSellcase>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["selectPublicSellcase"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof selectPublicSellcase>>,
+    void
+  > = () => {
+    return selectPublicSellcase(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SelectPublicSellcaseMutationResult = NonNullable<
+  Awaited<ReturnType<typeof selectPublicSellcase>>
+>;
+
+export type SelectPublicSellcaseMutationError = ErrorType<unknown>;
+
+export const useSelectPublicSellcase = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof selectPublicSellcase>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof selectPublicSellcase>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getSelectPublicSellcaseMutationOptions(options));
+};
+
+export const getGetSellcaseRegistrationUrl = () => {
+  return `/api/sellcase/registration`;
+};
+
+export const getSellcaseRegistration = async (
+  options?: RequestInit,
+): Promise<GetSellcaseRegistration200> => {
+  return customFetch<GetSellcaseRegistration200>(
+    getGetSellcaseRegistrationUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetSellcaseRegistrationQueryKey = () => {
+  return [`/api/sellcase/registration`] as const;
+};
+
+export const getGetSellcaseRegistrationQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSellcaseRegistration>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSellcaseRegistration>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetSellcaseRegistrationQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSellcaseRegistration>>
+  > = ({ signal }) => getSellcaseRegistration({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSellcaseRegistration>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSellcaseRegistrationQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSellcaseRegistration>>
+>;
+export type GetSellcaseRegistrationQueryError = ErrorType<unknown>;
+
+export function useGetSellcaseRegistration<
+  TData = Awaited<ReturnType<typeof getSellcaseRegistration>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSellcaseRegistration>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSellcaseRegistrationQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 export const getGetAdminCourseStudentsUrl = (
   courseId: number,

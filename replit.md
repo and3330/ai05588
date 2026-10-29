@@ -150,8 +150,8 @@ React + Vite student learning portal for "Nocoding AI 大學".
 ## Stripe Payment Integration
 
 - **Package**: `stripe` (installed at workspace root)
-- **API Key**: `STRIPE_SECRET_KEY` environment secret (direct API key, not Replit connector)
-- **Webhook Secret**: `STRIPE_WEBHOOK_SECRET` (optional, for production signature verification)
+- **API Key**: set `STRIPE_SECRET_KEY` in environment secrets; no plaintext credentials in documentation.
+- **Webhook Secret**: set `STRIPE_WEBHOOK_SECRET` in environment secrets; no plaintext credentials in documentation.
 - **Mode**: One-time purchase (not subscription)
 - **Product**: "AI創業家｜用AI打造你的第一個賺錢系統" course ($99 USD)
 - **Stripe Product ID**: `prod_UCBe0kUUlySmYS`
@@ -358,7 +358,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - **Sidebar**: "AI 工具" nav entry with Wand2 icon; admin gets "AI 工具中心" and "自訂工具編輯"
 - **Lesson link**: Each lesson detail page has "使用本課 AI 工具" button linking to its corresponding tool
 - **12 built-in tools**: life-positioning (人生定位×變現定位), business-model-you (個人商業模式畫布), self-introduction (我的自我介紹), system-blueprint, content-generator, sales-flow, automation-flow, scaling-strategy, income-structure, brand-positioning, business-integration, life-blueprint
-- **Test accounts**: student1@test.com / test1234 (小明), student2@test.com / test1234 (小美)
+- Test accounts: optionally configure `TEST_STUDENT_1_EMAIL`, `TEST_STUDENT_1_PASSWORD`, `TEST_STUDENT_2_EMAIL`, `TEST_STUDENT_2_PASSWORD` in development only. Existing accounts are not changed. Never put credentials in documents.
 
 ### AI 助手共享池 (Shared AI Tools Pool)
 

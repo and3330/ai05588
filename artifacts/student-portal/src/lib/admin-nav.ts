@@ -146,6 +146,11 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { id: "ai-upgrade", label: "AI 升級計畫紀錄", icon: "sparkles", children: [{ href: "/admin/ai-upgrade", label: "AI 升級計畫紀錄", roles: A }] },
       { id: "generations", label: "全站生成紀錄", icon: "video", children: [{ href: "/admin/generations", label: "全站生成紀錄", roles: A }] },
       { id: "knowledge-base", label: "AI 知識庫", icon: "brain", children: [{ href: "/admin/knowledge-base", label: "AI 知識庫", roles: A }] },
+      {
+        id: "integrations", label: "已連結應用程式", icon: "wrench",
+        note: "管理您授權的外部應用程式。撤銷後該應用程式立即無法再代表您操作。",
+        children: [{ href: "/admin/integrations", label: "已連結應用程式", roles: AS }],
+      },
     ],
   },
 ];
