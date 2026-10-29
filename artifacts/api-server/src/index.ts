@@ -57,6 +57,8 @@ const TEST_ACCOUNTS = [
 ];
 
 async function seedTestAccounts() {
+  // Explicit development-only: a missing NODE_ENV must not enable fixtures.
+  if (process.env.NODE_ENV !== "development" || process.env.REPLIT_DEPLOYMENT === "1") return;
   try {
     for (const acct of TEST_ACCOUNTS) {
       const [existing] = await db
