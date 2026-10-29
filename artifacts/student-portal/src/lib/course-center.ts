@@ -17,7 +17,7 @@ export type CourseTab = "basic" | "lessons" | "sales" | "cohorts" | "students";
 export const COURSE_TABS: Array<{ id: CourseTab; label: string }> = [
   { id: "basic", label: "基本設定" },
   { id: "lessons", label: "課程單元" },
-  { id: "sales", label: "方案與售價" },
+  { id: "sales", label: "銷售方案" },
   { id: "cohorts", label: "梯次與報名" },
   { id: "students", label: "學員與權益" },
 ];
@@ -26,7 +26,11 @@ export function courseWorkspaceHref(courseSlug: string, tab: CourseTab = "basic"
   return `/admin/courses?course=${encodeURIComponent(courseSlug)}&tab=${tab}`;
 }
 
-export const STAFF_SALES_HREF = courseWorkspaceHref(STAFF_COURSE_SLUG, "sales");
+/** Products page is the single editor for sale plans, including the staff special config. */
+export function productsHref(courseSlug?: string) {
+  return `/admin/products${courseSlug ? `?course=${encodeURIComponent(courseSlug)}` : ""}`;
+}
+export const STAFF_SALES_HREF = productsHref(STAFF_COURSE_SLUG);
 
 export function isManagedPlanCode(code: string | null | undefined) {
   return !!code && (MANAGED_PLAN_CODES as readonly string[]).includes(code);

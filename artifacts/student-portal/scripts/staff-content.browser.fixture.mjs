@@ -67,7 +67,7 @@ async function page(path) {
 const txt = (pg, sel) => pg.$eval(sel, e => e.textContent);
 
 try {
-  const a = await page("/admin/courses?course=ai-staff-gorkbot&tab=sales");
+  const a = await page("/admin/products?course=ai-staff-gorkbot");
   await a.waitForSelector('[data-testid="select-staff-level"]');
   assert.equal(await a.$eval('[data-testid="select-staff-level"]', e => e.value), "", "defaults to all recordings");
   assert.equal(await a.$eval('[data-testid="checkbox-monthly-live-enabled"]', e => e.checked), false, "monthly disabled by default");

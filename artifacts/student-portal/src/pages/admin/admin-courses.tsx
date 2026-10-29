@@ -5,13 +5,11 @@ import {
   BookOpen, Plus, Save, Loader2, X, AlertTriangle, Archive, LockKeyhole, ArrowLeft, Search, RefreshCw,
   Radio, ChevronRight, Edit, ExternalLink, CalendarDays, Layers, Tag, Users,
 } from "lucide-react";
-import AdminProducts from "./admin-products";
 import { CohortsManager } from "./admin-cohorts";
-import { StaffPackageConfig } from "@/components/cohorts/staff-package-config";
-import { StaffContentConfig } from "@/components/cohorts/staff-content-config";
+import { CourseSalesOverview } from "@/components/courses/course-sales-overview";
 import { AdminCourseVouchers } from "@/components/cohorts/admin-course-vouchers";
 import { CourseStudentsPanel } from "@/components/courses/course-students-panel";
-import { COURSE_TABS, STAFF_COURSE_SLUG, courseWorkspaceHref, type CourseTab } from "@/lib/course-center";
+import { COURSE_TABS, courseWorkspaceHref, type CourseTab } from "@/lib/course-center";
 
 interface Course {
   id: number;
@@ -155,7 +153,7 @@ function CourseList({ courses, err, reload, params }: { courses: Course[] | null
           <h1 className="mt-1 text-2xl sm:text-3xl font-display font-bold flex items-center gap-2">
             <BookOpen className="w-7 h-7 text-primary" />課程中心
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground max-w-xl">每門課程的內容、方案售價與梯次都在同一個工作區。先選課程，再改東西，就不會改到別門課的價格。</p>
+          <p className="mt-1 text-sm text-muted-foreground max-w-xl">每門課程的內容、單元與梯次都在同一個工作區；售價與方案統一在「銷售方案」頁編輯，工作區只顯示摘要。</p>
         </div>
         <button type="button" onClick={() => setCreating(true)} data-testid="button-create-course"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
@@ -314,27 +312,14 @@ function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab:
         {tab === "lessons" && <CourseLessonsPanel course={course} />}
         {tab === "sales" && (
           <div className="space-y-6">
-            {course.slug === STAFF_COURSE_SLUG && (
-              <div className="space-y-4" data-testid="section-staff-managed">
-                <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">以下兩個設定是 AI 超級主理人固定方案（ai-staff-package-physical／live、ai-staff-monthly-live-year）唯一的售價與內容編輯處。方案總覽中這些方案為唯讀。</p>
-                <StaffPackageConfig />
-                <StaffContentConfig />
-              </div>
-            )}
+            <CourseSalesOverview courseSlug={course.slug} courseTitle={course.title} />
             <LegacyUpsellEditor course={course} onSaved={onSaved} />
-            <section aria-labelledby="course-plans-h" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="course-plans-h" className="text-lg font-display font-bold">授課給此課程的方案</h2>
-                <Link href={`/admin/products?course=${encodeURIComponent(course.slug)}`} className="text-sm font-medium text-primary hover:underline" data-testid="link-products-overview">在方案與套裝總覽開啟</Link>
-              </div>
-              <AdminProducts scopeCourseSlug={course.slug} embedded />
-            </section>
           </div>
         )}
         {tab === "cohorts" && (
           <div className="space-y-3">
             <div className="flex justify-end">
-              <Link href={`/admin/cohorts?courseId=${course.id}`} className="text-sm font-medium text-primary hover:underline" data-testid="link-cohorts-overview">在跨課程梯次總覽開啟</Link>
+              <Link href={`/admin/cohorts?courseId=${course.id}`} className="text-sm font-medium text-primary hover:underline" data-testid="link-cohorts-overview">在全課程排程（跨課程）開啟</Link>
             </div>
             <CohortsManager scopeCourseId={course.id} embedded />
             <AdminCourseVouchers key={course.id} courseId={course.id} courseTitle={course.title} />
@@ -504,7 +489,7 @@ function LegacyUpsellEditor({ course, onSaved }: { course: Course; onSaved: (c: 
   return (
     <details className="rounded-2xl border border-dashed border-border bg-card p-5 group" data-testid="panel-legacy-upsell">
       <summary className="cursor-pointer list-none text-sm font-bold flex items-center justify-between gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">
-        <span>進階：舊版跨課加購價（USD）</span>
+        <span>進階：舊版跨課加購價（USD，與上方 TWD 方案是不同機制）</span>
         <span className="text-xs font-normal text-muted-foreground">目前 {course.upsellPriceUsd == null ? "未設定（預設 $99）" : `$${course.upsellPriceUsd}`}</span>
       </summary>
       <form onSubmit={save} className="mt-4 space-y-3">

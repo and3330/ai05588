@@ -8,7 +8,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation, useSearch } from "wouter";
 import { ArrowLeft, ExternalLink, LockKeyhole } from "lucide-react";
-import { MONTHLY_LIVE_SALE_PATH, STAFF_SALES_HREF, courseWorkspaceHref, isManagedPlanCode, isManagedProductSlug } from "@/lib/course-center";
+import { MONTHLY_LIVE_SALE_PATH, STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref, isManagedPlanCode, isManagedProductSlug } from "@/lib/course-center";
+import { PlanEditorDialog, formatPlanPrice, type CourseOption, type Plan, type PlanDependencies, type TmplOption } from "@/components/products/plan-editor";
+import { StaffPackageConfig } from "@/components/cohorts/staff-package-config";
+import { StaffContentConfig } from "@/components/cohorts/staff-content-config";
 
 function Badge({ children, variant, className = "" }: { children: React.ReactNode; variant?: "outline" | "secondary" | "destructive"; className?: string }) {
   const base = "inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border";
@@ -19,35 +22,6 @@ function Badge({ children, variant, className = "" }: { children: React.ReactNod
   return <span className={`${base} ${cls} ${className}`}>{children}</span>;
 }
 
-
-type Plan = {
-  id: number;
-  productId: number;
-  code: string;
-  title: string;
-  description: string | null;
-  price: number;
-  originalPrice: number | null;
-  badge: string | null;
-  features: string[];
-  grantsCourseCodes: string[];
-  welcomeEmailTemplateCode: string | null;
-  sortOrder: number;
-  isActive: boolean;
-  includesPhysicalClass: boolean;
-  seatDeliveryMode?: "physical" | "live" | null;
-  allowPhysicalAddon: boolean;
-  paidCount: number;
-  courseAccessLevels?: CourseAccessLevelMapping[];
-  allowedServiceIds?: number[];
-  dependencies?: PlanDependencies;
-};
-
-type PlanDependencies = {
-  purchaseCount: number; orderCount: number; bundleCount: number; registrationCount: number;
-  seatCount: number; entitlementCount: number; pendingCount: number; legacyUnsnapshottedCount: number;
-  hasReferences: boolean; rightsLocked: boolean;
-};
 
 const DEP_LABELS: Array<[keyof PlanDependencies, string]> = [
   ["orderCount", "訂單"], ["purchaseCount", "購買"], ["pendingCount", "待付款"], ["bundleCount", "組合"],
@@ -74,19 +48,6 @@ function PlanDependencyCell({ plan }: { plan: Plan }) {
     </div>
   );
 }
-
-type TmplOption = { code: string; name: string; isActive: boolean };
-
-type CourseOption = { id: number; slug: string; title: string };
-type CourseAccessLevelMapping = { courseId: number; accessLevelId: number };
-type CourseAccessLevelOption = {
-  id: number;
-  courseId: number;
-  code: string;
-  title: string;
-  isActive: boolean;
-  archivedAt: string | null;
-};
 
 type Product = {
   id: number;
@@ -159,12 +120,12 @@ function formatServiceMoney(priceMinor: number, currency: string) {
   }
 }
 
-export default function AdminProducts({ scopeCourseSlug, embedded = false }: { scopeCourseSlug?: string; embedded?: boolean } = {}) {
+export default function AdminProducts() {
   const { toast } = useToast();
   const search = useSearch();
   const [, setLocation] = useLocation();
   const urlCourse = React.useMemo(() => new URLSearchParams(search).get("course") || "", [search]);
-  const scope = embedded ? (scopeCourseSlug || "") : urlCourse;
+  const scope = urlCourse;
   function setUrlCourse(next: string) {
     const params = new URLSearchParams(search);
     if (next) params.set("course", next); else params.delete("course");
@@ -194,18 +155,9 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
     open: false, mode: "create", data: {},
   });
 
-  const [planDialog, setPlanDialog] = useState<{ open: boolean; mode: "create" | "edit"; productId: number; data: Partial<Plan> & { id?: number; featuresText?: string; grantsText?: string; accessLevelsTouched?: boolean; physicalClassError?: string; saveError?: string } }>({
-    open: false, mode: "create", productId: 0, data: { includesPhysicalClass: false, allowPhysicalAddon: true },
-  });
-  const planProductCurrency = products.find((product) => product.id === planDialog.productId)?.currency?.trim().toUpperCase();
-  const canIncludePhysicalClass = planProductCurrency === "TWD";
-  const rightsLocked = planDialog.mode === "edit" && !!planDialog.data.dependencies?.rightsLocked;
+  const [planEditor, setPlanEditor] = useState<{ mode: "create" | "edit"; productId: number; plan: Plan | null; key: number } | null>(null);
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [planNotice, setPlanNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [accessLevelOptions, setAccessLevelOptions] = useState<Record<number, CourseAccessLevelOption[]>>({});
-  const [accessLevelsLoading, setAccessLevelsLoading] = useState(false);
-  const [accessLevelsError, setAccessLevelsError] = useState<string | null>(null);
-
   async function load() {
     setLoading(true);
     try {
@@ -316,47 +268,6 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
       .catch(() => setCourses([]));
   }, []);
 
-  const selectedGrantCodes = (planDialog.data.grantsText || "")
-    .split(",")
-    .map((code) => code.trim())
-    .filter(Boolean);
-  const selectedGrantKey = selectedGrantCodes.join(",");
-
-  useEffect(() => {
-    if (!planDialog.open) return;
-    const mappedCourses = selectedGrantCodes
-      .map((slug) => courses.find((course) => course.slug === slug))
-      .filter((course): course is CourseOption => !!course);
-    if (mappedCourses.length === 0) {
-      setAccessLevelOptions({});
-      setAccessLevelsError(null);
-      return;
-    }
-
-    let cancelled = false;
-    setAccessLevelsLoading(true);
-    setAccessLevelsError(null);
-    Promise.all(mappedCourses.map(async (course) => {
-      const response = await fetch(`/api/admin/courses/${course.id}/access-levels`, { credentials: "include" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || `讀取「${course.title}」權限等級失敗`);
-      return [course.id, Array.isArray(data) ? data : []] as const;
-    }))
-      .then((entries) => {
-        if (!cancelled) setAccessLevelOptions(Object.fromEntries(entries));
-      })
-      .catch((e) => {
-        if (!cancelled) {
-          setAccessLevelOptions({});
-          setAccessLevelsError(e instanceof Error ? e.message : "讀取課程權限等級失敗");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setAccessLevelsLoading(false);
-      });
-    return () => { cancelled = true; };
-  }, [planDialog.open, selectedGrantKey, courses]);
-
   function openCreateProduct() {
     setProductDialog({ open: true, mode: "create", data: { slug: "", title: "", subtitle: "", brandColor: "violet", targetCount: 100, baseCount: 0, deadline: new Date("2099-12-31").toISOString().slice(0, 10), originalPrice: 0, currency: "TWD", isActive: true } });
   }
@@ -402,104 +313,10 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
   }
 
   function openCreatePlan(productId: number) {
-    setPlanDialog({ open: true, mode: "create", productId, data: { code: "", title: "", price: 0, sortOrder: 100, isActive: true, includesPhysicalClass: false, allowPhysicalAddon: true, featuresText: "", grantsText: scope || "", allowedServiceIds: [] } });
+    setPlanEditor({ mode: "create", productId, plan: null, key: Date.now() });
   }
   function openEditPlan(plan: Plan) {
-    setPlanDialog({
-      open: true, mode: "edit", productId: plan.productId,
-      data: {
-        ...plan,
-        includesPhysicalClass: plan.includesPhysicalClass ?? false,
-        allowPhysicalAddon: plan.allowPhysicalAddon ?? true,
-        featuresText: (plan.features || []).join("\n"),
-        grantsText: (plan.grantsCourseCodes || []).join(","),
-        accessLevelsTouched: false,
-      },
-    });
-  }
-
-  async function savePlan() {
-    const d = planDialog.data;
-    if (d.includesPhysicalClass && !canIncludePhysicalClass) {
-      const physicalClassError = "包含實體課的方案僅支援 TWD 幣別，請先將產品幣別設為 TWD，或取消「方案包含實體課」。";
-      setPlanDialog((s) => ({ ...s, data: { ...s.data, physicalClassError } }));
-      toast({ title: "無法儲存", description: physicalClassError, variant: "destructive" });
-      return;
-    }
-    const grantsCourseCodes = (d.grantsText || "").split(",").map((s) => s.trim()).filter(Boolean);
-    if (d.seatDeliveryMode && !rightsLocked) {
-      const seatError = !canIncludePhysicalClass ? "選課券方案僅支援 TWD 幣別。"
-        : !d.includesPhysicalClass ? "選課券方案必須勾選「方案包含課程」。"
-        : grantsCourseCodes.length !== 1 ? "選課券方案必須剛好授課一個 course code。" : null;
-      if (seatError) {
-        setPlanDialog((s) => ({ ...s, data: { ...s.data, physicalClassError: seatError } }));
-        toast({ title: "無法儲存", description: seatError, variant: "destructive" });
-        return;
-      }
-    }
-    const mappings = d.courseAccessLevels || [];
-    const invalidMapping = mappings.some((mapping) => {
-      const course = courses.find((item) => item.id === mapping.courseId);
-      return !course || !grantsCourseCodes.includes(course.slug);
-    });
-    if (invalidMapping) {
-      toast({ title: "無法儲存", description: "每個課程權限等級對應的課程，都必須保留在授課 course code 中。", variant: "destructive" });
-      return;
-    }
-    if (mappings.length > 0) {
-      const missingCourseAccessLevels = grantsCourseCodes.filter((slug) => {
-        const course = courses.find((item) => item.slug === slug);
-        return !course || !mappings.some((mapping) => mapping.courseId === course.id);
-      });
-      if (missingCourseAccessLevels.length > 0) {
-        toast({
-          title: "無法儲存",
-          description: `已開始設定課程權限等級，必須為每個授課 course code 指定等級。尚未指定：${missingCourseAccessLevels.join(", ")}。如要沿用既有完整課程權限，請將所有課程等級都留白。`,
-          variant: "destructive",
-        });
-        return;
-      }
-    }
-    const body: Record<string, unknown> = {
-      code: d.code, title: d.title, description: d.description ?? null,
-      price: Number(d.price) || 0,
-      originalPrice: d.originalPrice == null || d.originalPrice === ("" as any) ? null : Number(d.originalPrice),
-      badge: d.badge ?? null,
-      features: (d.featuresText || "").split("\n").map((s) => s.trim()).filter(Boolean),
-      grantsCourseCodes,
-      welcomeEmailTemplateCode: d.welcomeEmailTemplateCode || null,
-      sortOrder: Number(d.sortOrder) || 0, isActive: !!d.isActive,
-      includesPhysicalClass: !!d.includesPhysicalClass,
-      allowPhysicalAddon: d.allowPhysicalAddon ?? true,
-    };
-    // Only send seatDeliveryMode when not locked; locked plans keep their snapshot.
-    if (!rightsLocked) body.seatDeliveryMode = d.seatDeliveryMode ?? null;
-    // Leave existing legacy plans untouched unless an admin explicitly chooses
-    // or clears an access level. This avoids any automatic old-plan remapping.
-    if (mappings.length > 0 || d.accessLevelsTouched) body.courseAccessLevels = mappings;
-    try {
-      const r = planDialog.mode === "create"
-        ? await fetch(`/api/admin/products/${planDialog.productId}/plans`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-        : await fetch(`/api/admin/plans/${d.id}`, { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const savedPlan = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(savedPlan.message || "儲存方案失敗");
-      const planId = planDialog.mode === "edit" ? d.id : savedPlan.id;
-      if (!Number.isInteger(planId)) throw new Error("方案已儲存，但找不到方案編號，無法設定可加購服務");
-      const mappingResponse = await fetch(`/api/admin/plans/${planId}/services`, {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ allowedServiceIds: d.allowedServiceIds || [] }),
-      });
-      const mappingData = await mappingResponse.json().catch(() => ({}));
-      if (!mappingResponse.ok) throw new Error(mappingData.message || "方案已儲存，但加購服務設定失敗");
-      toast({ title: "已儲存" });
-      setPlanDialog({ open: false, mode: "create", productId: 0, data: {} });
-      load();
-    } catch (e: any) {
-      setPlanDialog((s) => ({ ...s, data: { ...s.data, saveError: e.message } }));
-      toast({ title: "錯誤", description: e.message, variant: "destructive" });
-    }
+    setPlanEditor({ mode: "edit", productId: plan.productId, plan: { ...plan, includesPhysicalClass: plan.includesPhysicalClass ?? false, allowPhysicalAddon: plan.allowPhysicalAddon ?? true }, key: Date.now() });
   }
 
   async function togglePlanActive(plan: Plan) {
@@ -617,20 +434,6 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
     }
   }
 
-  function setCourseAccessLevel(courseId: number, accessLevelId: number | null) {
-    setPlanDialog((state) => {
-      const existing = state.data.courseAccessLevels || [];
-      const withoutCourse = existing.filter((mapping) => mapping.courseId !== courseId);
-      const courseAccessLevels = accessLevelId == null
-        ? withoutCourse
-        : [...withoutCourse, { courseId, accessLevelId }];
-      return {
-        ...state,
-        data: { ...state.data, courseAccessLevels, accessLevelsTouched: true },
-      };
-    });
-  }
-
   async function archivePlan(plan: Plan) {
     if (!confirm(`封存方案「${plan.title}」(${plan.code})？\n封存會停止新銷售，所有訂單、報名與權益紀錄完整保留，不會刪除任何資料。之後可用「啟用」重新上架。`)) return;
     try {
@@ -674,22 +477,30 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
 
   return (
     <>
-      <div className={embedded ? "space-y-6" : "p-6 space-y-6"}>
-        {!embedded && (
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              {scope && (
-                <Link href={courseWorkspaceHref(scope, "sales")} className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-back-course-workspace">
-                  <ArrowLeft className="h-4 w-4" />返回課程工作區
-                </Link>
-              )}
-              <h1 className="text-2xl font-bold">方案與套裝</h1>
-              <p className="text-sm text-muted-foreground mt-1">跨課程的銷售總覽。所有訂單的 plan_code 都對應到這裡的方案；與課程中心「方案與售價」使用同一份資料與表單。</p>
-              <p className="mt-1 text-xs text-muted-foreground">相依數量彼此重疊（同一筆購買可能同時計入訂單與權益），請勿加總視為不重複人數。<Link href="/admin/crowdfunding" className="ml-1 font-medium text-primary underline-offset-2 hover:underline" data-testid="link-legacy-crowdfunding-history">檢視舊版募資資料（唯讀）</Link></p>
-            </div>
-            <Button onClick={openCreateProduct} data-testid="button-create-product">新增產品</Button>
+      <div className="space-y-6 p-4 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            {scope && (
+              <Link href={courseWorkspaceHref(scope, "sales")} className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-back-course-workspace">
+                <ArrowLeft className="h-4 w-4" />返回課程工作區
+              </Link>
+            )}
+            <p className="text-xs font-bold tracking-[0.2em] text-primary">SALES PLANS</p>
+            <h1 className="text-2xl font-bold">銷售方案</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">所有方案的售價、包含課程與選課券都只在這裡編輯。課程工作區的「銷售方案」分頁只顯示唯讀摘要並連回此頁。</p>
+            <p className="mt-1 text-xs text-muted-foreground">相依數量彼此重疊（同一筆購買可能同時計入訂單與權益），請勿加總視為不重複人數。<Link href="/admin/crowdfunding" className="ml-1 font-medium text-primary underline-offset-2 hover:underline" data-testid="link-legacy-crowdfunding-history">檢視舊版募資資料（唯讀）</Link></p>
           </div>
-        )}
+          <Button onClick={openCreateProduct} data-testid="button-create-product">新增銷售專區</Button>
+        </div>
+        <section aria-labelledby="authoritative-edit-h" className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm" data-testid="panel-authoritative-editing">
+          <h2 id="authoritative-edit-h" className="font-bold">名詞與編輯位置</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-foreground/80">
+            <li><b>銷售專區（方案群組）</b>：一組一起販售、共用幣別與結帳頁網址的方案，例如某課程的銷售頁。下方每張卡片就是一個銷售專區。</li>
+            <li><b>方案</b>：學員實際購買的選項，決定售價、開通哪些課程與是否含選課券。單課或跨課程套裝都在這裡新增與編輯。</li>
+            <li>AI 超級主理人固定方案的售價與內容，在 <Link href={STAFF_SALES_HREF} className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-authority-staff">本頁的 AI 超級主理人專屬設定</Link> 編輯（篩選該課程時顯示）。</li>
+            <li>舊版跨課加購價以 USD 計價，與此處 TWD 等方案是另一套仍在使用的機制，位於各課程工作區「銷售方案」分頁的「進階：舊版跨課加購價（USD）」。</li>
+          </ul>
+        </section>
         {planNotice && (
           <div role={planNotice.kind === "error" ? "alert" : "status"} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${planNotice.kind === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`} data-testid="plan-action-notice">
             <span>{planNotice.text}</span>
@@ -697,23 +508,28 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
           </div>
         )}
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3" data-testid="panel-product-filter">
-          {embedded ? (
-            <p className="text-sm text-muted-foreground">只顯示授課給此課程的方案。新增方案時會預先帶入此課程代碼，儲存前仍可調整。</p>
-          ) : (
-            <>
-              <Label htmlFor="product-course-filter" className="text-sm">依授課課程篩選</Label>
-              <select id="product-course-filter" value={scope} onChange={(e) => setUrlCourse(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm" data-testid="select-product-course-filter">
-                <option value="">全部課程</option>
-                {courses.map((c) => <option key={c.id} value={c.slug}>{c.title}（{c.slug}）</option>)}
-                {scope && !courses.some((c) => c.slug === scope) && <option value={scope}>{scope}</option>}
-              </select>
-              {scope && <Button variant="ghost" size="sm" onClick={() => setUrlCourse("")} data-testid="button-clear-product-filter">清除篩選</Button>}
-            </>
-          )}
-          {embedded && <Button size="sm" variant="outline" onClick={openCreateProduct} className="ml-auto" data-testid="button-create-product">新增產品</Button>}
+          <Label htmlFor="product-course-filter" className="text-sm">依包含的課程篩選</Label>
+          <select id="product-course-filter" value={scope} onChange={(e) => setUrlCourse(e.target.value)} className="h-9 max-w-full rounded-md border border-input bg-background px-2 text-sm" data-testid="select-product-course-filter">
+            <option value="">全部課程</option>
+            {courses.map((c) => <option key={c.id} value={c.slug}>{c.title}（{c.slug}）</option>)}
+            {scope && !courses.some((c) => c.slug === scope) && <option value={scope}>{scope}</option>}
+          </select>
+          {scope && <Button variant="ghost" size="sm" onClick={() => setUrlCourse("")} data-testid="button-clear-product-filter">清除篩選</Button>}
+          {scope && <span className="text-xs text-muted-foreground">新增方案時會預先勾選此課程。</span>}
         </div>
 
-        {!embedded && (<>
+        {scope === STAFF_COURSE_SLUG && (
+          <section id="staff-managed" aria-labelledby="staff-managed-h" className="space-y-4 rounded-2xl border border-primary/25 p-4" data-testid="section-staff-managed">
+            <div>
+              <h2 id="staff-managed-h" className="text-lg font-bold">AI 超級主理人專屬設定</h2>
+              <p className="mt-1 text-sm text-muted-foreground">固定方案（ai-staff-package-physical／live、ai-staff-monthly-live-year）售價與內容唯一的編輯處。下方方案表中這些方案為唯讀。</p>
+            </div>
+            <StaffPackageConfig />
+            <StaffContentConfig />
+          </section>
+        )}
+
+        {(<>
         <Card data-testid="dual-course-offer-section">
           <CardHeader>
             <CardTitle className="text-lg">雙課合購優惠</CardTitle>
@@ -861,7 +677,7 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
 
         </>)}
 
-        {loading ? <div className="h-32 rounded-xl bg-muted animate-pulse" aria-label="讀取中" /> : visibleProducts.length === 0 ? <Card><CardContent className="p-6 text-muted-foreground" data-testid="text-products-empty">{scope ? "目前沒有授課給此課程的方案。可在既有產品下新增方案，系統不會自動建立。" : "尚無產品，請先新增。"}</CardContent></Card> : visibleProducts.map((p) => (
+        {loading ? <div className="h-32 rounded-xl bg-muted animate-pulse" aria-label="讀取中" /> : visibleProducts.length === 0 ? <Card><CardContent className="p-6 text-muted-foreground" data-testid="text-products-empty">{scope ? "目前沒有包含此課程的方案。可在既有銷售專區下新增方案，系統不會自動建立。" : "尚無銷售專區，請先新增。"}</CardContent></Card> : visibleProducts.map((p) => (
           <Card key={p.id} data-testid={`card-product-${p.slug}`}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0">
               <div className="space-y-1">
@@ -878,9 +694,9 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
               ) : (
               <div className="flex gap-2">
                 <Button variant={p.isActive ? "outline" : "default"} size="sm" onClick={() => toggleProductActive(p)} data-testid={`button-toggle-product-active-${p.id}`}>
-                  {p.isActive ? "停用產品" : "啟用產品"}
+                  {p.isActive ? "停用專區" : "啟用專區"}
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => openEditProduct(p)} data-testid={`button-edit-product-${p.id}`}>編輯產品</Button>
+                <Button variant="outline" size="sm" onClick={() => openEditProduct(p)} data-testid={`button-edit-product-${p.id}`}>編輯專區</Button>
                 <Button size="sm" onClick={() => openCreatePlan(p.id)} data-testid={`button-create-plan-${p.id}`}>新增方案</Button>
               </div>
               )}
@@ -897,7 +713,7 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
                       <th className="text-right p-2">原價</th>
                       <th className="text-center p-2">啟用</th>
                       <th className="text-right p-2">已售</th>
-                      <th className="text-left p-2">授課</th>
+                      <th className="text-left p-2">包含課程</th>
                       <th className="text-left p-2">課程權限</th>
                       <th className="text-left p-2">可加購項目</th>
                       <th className="text-left p-2">實體課</th>
@@ -912,11 +728,11 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
                         <td className="p-2">{pl.sortOrder}</td>
                         <td className="p-2 font-mono text-xs">{pl.code}</td>
                         <td className="p-2">{pl.title}{pl.badge && <Badge className="ml-2" variant="secondary">{pl.badge}</Badge>}</td>
-                        <td className="p-2 text-right">{p.currency} {pl.price.toLocaleString()}</td>
-                        <td className="p-2 text-right text-muted-foreground">{pl.originalPrice ? `${p.currency} ${pl.originalPrice.toLocaleString()}` : "—"}</td>
+                        <td className="p-2 text-right">{formatPlanPrice(pl.price, p.currency)}</td>
+                        <td className="p-2 text-right text-muted-foreground">{pl.originalPrice ? formatPlanPrice(pl.originalPrice, p.currency) : "—"}</td>
                         <td className="p-2 text-center">{pl.isActive ? "啟用" : "—"}</td>
                         <td className="p-2 text-right">{pl.paidCount}</td>
-                        <td className="p-2 text-xs">{(pl.grantsCourseCodes || []).join(", ")}</td>
+                        <td className="p-2 text-xs">{(pl.grantsCourseCodes || []).map((code) => courses.find((c) => c.slug === code)?.title || `${code}（舊代碼）`).join("、") || "—"}</td>
                         <td className="p-2 text-xs">
                           {pl.courseAccessLevels?.length
                             ? `已設定 ${pl.courseAccessLevels.length} 門課程`
@@ -970,9 +786,9 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
       {/* Product dialog */}
       <Dialog open={productDialog.open} onOpenChange={(o) => !o && setProductDialog({ open: false, mode: "create", data: {} })}>
         <DialogContent className="max-w-xl">
-          <DialogHeader><DialogTitle>{productDialog.mode === "create" ? "新增產品" : "編輯產品"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{productDialog.mode === "create" ? "新增銷售專區" : "編輯銷售專區"}</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div><Label>產品代碼 (slug)</Label><Input value={productDialog.data.slug || ""} disabled={productDialog.mode === "edit"} onChange={(e) => setProductDialog((s) => ({ ...s, data: { ...s.data, slug: e.target.value } }))} placeholder="vibecoding" /></div>
+            <div><Label>專區代碼（slug，建立後不可改）</Label><Input value={productDialog.data.slug || ""} disabled={productDialog.mode === "edit"} onChange={(e) => setProductDialog((s) => ({ ...s, data: { ...s.data, slug: e.target.value } }))} placeholder="vibecoding" /></div>
             <div><Label>標題</Label><Input value={productDialog.data.title || ""} onChange={(e) => setProductDialog((s) => ({ ...s, data: { ...s.data, title: e.target.value } }))} /></div>
             <div><Label>副標</Label><Input value={productDialog.data.subtitle || ""} onChange={(e) => setProductDialog((s) => ({ ...s, data: { ...s.data, subtitle: e.target.value } }))} /></div>
             <div className="grid grid-cols-3 gap-3">
@@ -994,211 +810,26 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
         </DialogContent>
       </Dialog>
 
-      {/* Plan dialog */}
-      <Dialog open={planDialog.open} onOpenChange={(o) => !o && setPlanDialog({ open: false, mode: "create", productId: 0, data: {} })}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{planDialog.mode === "create" ? "新增方案" : "編輯方案"}</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div><Label>方案代碼</Label><Input value={planDialog.data.code || ""} disabled={planDialog.mode === "edit"} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, code: e.target.value } }))} placeholder="vibecoding-vsl" /></div>
-            <div><Label>標題</Label><Input value={planDialog.data.title || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, title: e.target.value } }))} /></div>
-            <div><Label>描述</Label><Textarea value={planDialog.data.description || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, description: e.target.value } }))} /></div>
-            <div className="grid grid-cols-3 gap-3">
-              <div><Label>售價</Label><Input type="number" value={planDialog.data.price ?? 0} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, price: Number(e.target.value) } }))} /></div>
-              <div><Label>原價 (可空)</Label><Input type="number" value={planDialog.data.originalPrice ?? ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, originalPrice: e.target.value === "" ? null : Number(e.target.value) } }))} /></div>
-              <div><Label>排序</Label><Input type="number" value={planDialog.data.sortOrder ?? 0} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, sortOrder: Number(e.target.value) } }))} /></div>
-            </div>
-            <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
-              <div className="flex items-center gap-2">
-                <input
-                  id="plan-includes-physical-class"
-                  type="checkbox"
-                  checked={!!planDialog.data.includesPhysicalClass}
-                  disabled={rightsLocked || (!canIncludePhysicalClass && !planDialog.data.includesPhysicalClass)}
-                  aria-describedby="plan-includes-physical-class-help"
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    if (checked && !canIncludePhysicalClass) return;
-                    setPlanDialog((s) => ({ ...s, data: { ...s.data, includesPhysicalClass: checked, seatDeliveryMode: checked ? s.data.seatDeliveryMode : null, physicalClassError: undefined } }));
-                  }}
-                  data-testid="checkbox-plan-includes-physical-class"
-                />
-                <Label htmlFor="plan-includes-physical-class">方案包含課程（實體或直播）</Label>
-              </div>
-              <p id="plan-includes-physical-class-help" className="text-xs leading-relaxed text-muted-foreground">
-                {planDialog.data.seatDeliveryMode ? "方案價格已含一張選課券，結帳不選日期，學員付款後到學員後台自行選梯次。" : "方案價格已含實體課，學員結帳須選擇梯次，不會另加實體課費用"}
-              </p>
-              <div className="grid gap-1 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-3">
-                <Label htmlFor="plan-seat-delivery-mode">選課券</Label>
-                <select
-                  id="plan-seat-delivery-mode"
-                  value={planDialog.data.seatDeliveryMode ?? ""}
-                  disabled={rightsLocked || !canIncludePhysicalClass}
-                  aria-describedby="plan-seat-delivery-mode-help"
-                  onChange={(e) => {
-                    const v = e.target.value === "physical" || e.target.value === "live" ? e.target.value : null;
-                    setPlanDialog((s) => ({ ...s, data: { ...s.data, seatDeliveryMode: v, includesPhysicalClass: v ? true : s.data.includesPhysicalClass, physicalClassError: undefined } }));
-                  }}
-                  className="h-9 rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
-                  data-testid="select-plan-seat-delivery-mode"
-                >
-                  <option value="">選課券：無</option>
-                  <option value="physical">選課券：實體</option>
-                  <option value="live">選課券：直播</option>
-                </select>
-              </div>
-              <p id="plan-seat-delivery-mode-help" className="text-xs leading-relaxed text-muted-foreground" data-testid="text-plan-seat-mode-help">
-                {rightsLocked
-                  ? "此方案已有訂單或權益紀錄，授課方式已鎖定，不可修改選課券設定。"
-                  : planDialog.data.seatDeliveryMode
-                    ? `付款後發一張${planDialog.data.seatDeliveryMode === "live" ? "直播" : "實體"}選課券（效期一年）。需勾選包含課程、剛好一個授課 course code、TWD 幣別。${selectedGrantCodes.length !== 1 ? `目前授課 ${selectedGrantCodes.length} 個 course code，請調整為一個。` : ""}`
-                    : "不發選課券：依上方設定在結帳時選梯次或加購。"}
-              </p>
-              <div className="flex items-center gap-2">
-                <input
-                  id="plan-allow-physical-addon"
-                  type="checkbox"
-                  checked={planDialog.data.allowPhysicalAddon ?? true}
-                  disabled={rightsLocked || !!planDialog.data.includesPhysicalClass || !canIncludePhysicalClass}
-                  aria-describedby="plan-allow-physical-addon-help"
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setPlanDialog((s) => ({ ...s, data: { ...s.data, allowPhysicalAddon: checked } }));
-                  }}
-                  data-testid="checkbox-plan-allow-physical-addon"
-                />
-                <Label htmlFor="plan-allow-physical-addon">允許加購實體課</Label>
-              </div>
-              <p id="plan-allow-physical-addon-help" className="text-xs leading-relaxed text-muted-foreground" data-testid="text-plan-allow-physical-addon-help">
-                {planDialog.data.includesPhysicalClass
-                  ? "此方案已包含實體課，不另收費；加購設定暫不適用，取消包含後會恢復原設定。即使關閉加購也不會移除已包含的實體課。"
-                  : !canIncludePhysicalClass
-                    ? "實體課加購僅支援 TWD 幣別；目前保留此設定，但不開放加購。"
-                    : planDialog.data.allowPhysicalAddon === false
-                      ? "此方案不開放加購實體課，結帳僅購買線上課。既有實體課報名不受影響。"
-                      : "此方案結帳可選擇加購實體課，費用依梯次的新生價計算；已擁有該課程權限的學員依舊生價計算。"}
-              </p>
-              {!canIncludePhysicalClass && <p className="text-xs text-amber-700">包含實體課僅支援 TWD 幣別，請先將產品幣別設為 TWD；已勾選的方案可取消勾選。</p>}
-              {planDialog.data.physicalClassError && <p role="alert" className="text-xs text-destructive" data-testid="plan-physical-class-error">{planDialog.data.physicalClassError}</p>}
-            </div>
-            <div><Label>徽章 (badge)</Label><Input value={planDialog.data.badge || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, badge: e.target.value } }))} placeholder="最划算" /></div>
-            <div><Label>特色（每行一項）</Label><Textarea rows={4} value={planDialog.data.featuresText || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, featuresText: e.target.value } }))} /></div>
-            {rightsLocked && (
-              <div role="note" className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900" data-testid="notice-plan-rights-locked">
-                <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                <span>此方案已有購買、報名或權益紀錄，授課課程、課程權限等級、包含實體課與加購實體課設定已鎖定。如需不同權益，請新增方案並停用或封存此方案。售價、標題、排序與啟用狀態仍可修改。</span>
-              </div>
-            )}
-            <div><Label htmlFor="plan-grants-text">授課 course code（逗號分隔）</Label><Input id="plan-grants-text" data-testid="input-plan-grants" disabled={rightsLocked} value={planDialog.data.grantsText || ""} onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, grantsText: e.target.value } }))} placeholder="ai-video, vibecoding" /></div>
-            <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
-              <div>
-                <Label>每課程權限等級（選填）</Label>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  僅影響此方案的未來購買。所有下拉選單都留白時，會沿用既有完整課程權限；一旦指定任一課程等級，就必須為每個授課 course code 都指定等級，不可部分設定。不會自動重新對應任何舊方案或變更現有學員權益。
-                </p>
-              </div>
-              {selectedGrantCodes.length === 0 ? (
-                <p className="text-xs text-muted-foreground">請先在上方填入授課 course code，才可指定該課程的權限等級。</p>
-              ) : courses.length === 0 ? (
-                <p className="text-xs text-muted-foreground">課程資料載入後可設定權限等級。</p>
-              ) : (
-                <>
-                  {selectedGrantCodes.map((slug) => {
-                    const course = courses.find((item) => item.slug === slug);
-                    if (!course) {
-                      return <p key={slug} className="text-xs text-amber-700">找不到課程代碼「{slug}」，無法設定權限等級。</p>;
-                    }
-                    const selectedId = (planDialog.data.courseAccessLevels || []).find((mapping) => mapping.courseId === course.id)?.accessLevelId;
-                    const levels = (accessLevelOptions[course.id] || []).filter((level) => level.isActive && !level.archivedAt);
-                    const selectedUnavailable = selectedId && !levels.some((level) => level.id === selectedId);
-                    return (
-                      <div key={course.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] items-center gap-3">
-                        <span className="min-w-0 truncate text-sm font-medium">{course.title}<span className="ml-1 font-mono text-xs text-muted-foreground">({course.slug})</span></span>
-                        <select
-                          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                          value={selectedId || ""}
-                          onChange={(e) => setCourseAccessLevel(course.id, e.target.value ? Number(e.target.value) : null)}
-                          disabled={rightsLocked || accessLevelsLoading || !!accessLevelsError}
-                          aria-label={`${course.title} 權限等級`}
-                        >
-                          <option value="">（留白；全部留白時沿用既有完整權限）</option>
-                          {selectedUnavailable && <option value={selectedId}>目前設定的等級已停用或封存</option>}
-                          {levels.map((level) => <option key={level.id} value={level.id}>{level.title} ({level.code})</option>)}
-                        </select>
-                      </div>
-                    );
-                  })}
-                  {accessLevelsLoading && <p className="text-xs text-muted-foreground">讀取可用權限等級…</p>}
-                  {accessLevelsError && <p className="text-xs text-red-600">{accessLevelsError}</p>}
-                  {!accessLevelsLoading && !accessLevelsError && selectedGrantCodes.some((slug) => {
-                    const course = courses.find((item) => item.slug === slug);
-                    return course && (accessLevelOptions[course.id] || []).filter((level) => level.isActive && !level.archivedAt).length === 0;
-                  }) && <p className="text-xs text-muted-foreground">若要設定分級權限，每個授課課程都必須先有可選等級；請先至「課程系列」建立等級，或將所有下拉選單留白以沿用既有完整權限。</p>}
-                </>
-              )}
-            </div>
-            <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
-              <div>
-                <Label>方案可加購項目（選填）</Label>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  勾選後，學員僅能在這個課程方案的結帳頁加購所選服務。此設定不影響既有學員、課程權限或獨立服務購買。
-                </p>
-              </div>
-              {servicesLoading ? (
-                <p className="text-xs text-muted-foreground">讀取可加購服務中…</p>
-              ) : services.filter((service) => service.active).length === 0 ? (
-                <p className="text-xs text-muted-foreground">沒有啟用中的加購服務。請先在上方服務目錄建立並啟用服務。</p>
-              ) : (
-                <div className="space-y-2">
-                  {services.filter((service) => service.active).map((service) => {
-                    const checked = (planDialog.data.allowedServiceIds || []).includes(service.id);
-                    return (
-                      <label key={service.id} className="flex cursor-pointer items-start gap-2 rounded-md bg-background p-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(event) => setPlanDialog((state) => {
-                            const current = state.data.allowedServiceIds || [];
-                            const allowedServiceIds = event.target.checked
-                              ? [...current, service.id]
-                              : current.filter((id) => id !== service.id);
-                            return { ...state, data: { ...state.data, allowedServiceIds } };
-                          })}
-                          data-testid={`checkbox-plan-service-${service.id}`}
-                        />
-                        <span>
-                          <span className="font-medium">{service.name}</span>
-                          <span className="ml-2 text-xs text-muted-foreground">{formatServiceMoney(service.price, service.currency)}</span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-            <div>
-              <Label>歡迎信模板（選填，未設定則使用系統預設）</Label>
-              <select
-                className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
-                value={planDialog.data.welcomeEmailTemplateCode || ""}
-                onChange={(e) => setPlanDialog((s) => ({ ...s, data: { ...s.data, welcomeEmailTemplateCode: e.target.value || null } }))}
-              >
-                <option value="">（使用系統預設歡迎信）</option>
-                {templates.map((t) => (
-                  <option key={t.code} value={t.code} disabled={!t.isActive}>
-                    {t.name} ({t.code}){t.isActive ? "" : " — 未啟用"}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-center gap-2"><input type="checkbox" checked={!!planDialog.data.isActive} onChange={(e) => { const v = e.target.checked; setPlanDialog((s) => ({ ...s, data: { ...s.data, isActive: v } })) }} /><Label>啟用</Label></div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPlanDialog({ open: false, mode: "create", productId: 0, data: {} })}>取消</Button>
-            {planDialog.data.saveError && <p role="alert" className="w-full rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive" data-testid="plan-save-error">{planDialog.data.saveError}</p>}
-            <Button onClick={savePlan} data-testid="button-save-plan">儲存</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {planEditor && (() => {
+        const product = products.find((p) => p.id === planEditor.productId);
+        if (!product) return null;
+        return (
+          <PlanEditorDialog
+            key={planEditor.key}
+            mode={planEditor.mode}
+            product={{ id: product.id, slug: product.slug, title: product.title, currency: product.currency }}
+            plan={planEditor.plan}
+            scopeCourseSlug={scope}
+            courses={courses}
+            services={services}
+            servicesLoading={servicesLoading}
+            templates={templates}
+            takenCodes={products.flatMap((p) => p.plans.map((pl) => pl.code))}
+            onClose={() => setPlanEditor(null)}
+            onSaved={() => { setPlanEditor(null); toast({ title: "方案已儲存" }); setPlanNotice({ kind: "ok", text: "方案已儲存。" }); load(); }}
+          />
+        );
+      })()}
 
       <Dialog open={serviceDialog.open} onOpenChange={(open) => !open && setServiceDialog({ open: false, mode: "create", data: {} })}>
         <DialogContent className="max-w-xl">
@@ -1274,9 +905,9 @@ export default function AdminProducts({ scopeCourseSlug, embedded = false }: { s
 function ManagedLink({ testId }: { testId: string }) {
   return (
     <div className="inline-flex flex-col items-start gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-left text-xs text-amber-900">
-      <span className="inline-flex items-center gap-1 font-medium"><LockKeyhole className="h-3.5 w-3.5" />由課程銷售設定管理</span>
+      <span className="inline-flex items-center gap-1 font-medium"><LockKeyhole className="h-3.5 w-3.5" />由專屬設定管理</span>
       <Link href={STAFF_SALES_HREF} className="inline-flex items-center gap-1 font-bold text-primary underline-offset-2 hover:underline" data-testid={testId}>
-        前往 AI 超級主理人「方案與售價」<ExternalLink className="h-3 w-3" />
+        前往 AI 超級主理人專屬設定<ExternalLink className="h-3 w-3" />
       </Link>
     </div>
   );

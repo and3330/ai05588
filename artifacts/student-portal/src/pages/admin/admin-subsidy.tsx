@@ -118,11 +118,13 @@ export default function AdminSubsidy() {
   return (
     <div>
       <div className="flex items-center gap-4 mb-6">
-        <Link href="/admin/lessons">
-          <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
-            <ArrowLeft className="w-5 h-5 text-muted-foreground" />
-          </span>
-        </Link>
+        {user?.role === "admin" && (
+          <Link href="/admin/lessons" aria-label="返回單元管理">
+            <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
+              <ArrowLeft className="w-5 h-5 text-muted-foreground" />
+            </span>
+          </Link>
+        )}
         <div className="flex-1">
           <h1 className="text-2xl font-display font-bold text-foreground">補助申辦管理</h1>
           <p className="text-sm text-muted-foreground mt-1">

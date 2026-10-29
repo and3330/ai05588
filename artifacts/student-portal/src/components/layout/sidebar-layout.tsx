@@ -6,13 +6,29 @@ import { motion, AnimatePresence } from "framer-motion";
 import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2, Home, User, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
+import { adminNavForRole, findAdminChild } from "@/lib/admin-nav";
+import { AdminSectionNav } from "./admin-section-nav";
 
 interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
   external?: boolean;
+  /** Admin registry section; active for every child route of the section. */
+  sectionId?: string;
 }
+
+function itemActive(item: NavItem, location: string) {
+  if (item.external) return false;
+  if (item.sectionId) return findAdminChild(location)?.section.id === item.sectionId;
+  return location === item.href || (item.href !== "/" && location.startsWith(item.href + "/"));
+}
+
+const ADMIN_ICONS: Record<string, React.ElementType> = {
+  book: BookOpen, calendar: CalendarDays, check: FileCheck, globe: Globe, flame: Flame, tag: Tag, mail: Mail,
+  clipboard: ClipboardList, pie: PieChart, gift: Gift, calendarCheck: CalendarCheck, users: Users, megaphone: Megaphone,
+  wrench: Wrench, sparkles: Sparkles, video: Video, brain: Brain,
+};
 
 interface NavGroup {
   title: string;
@@ -320,85 +336,16 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   const isAdmin = user.role === "admin";
   const isSubAdmin = user.role === "sub_admin";
 
-  const adminGroups: NavGroup[] = isAdmin
-    ? [
-        {
-          title: "教學管理",
-          emoji: "📚",
-          items: [
-            { href: "/admin/courses", label: "課程中心", icon: BookOpen },
-            { href: "/admin/cohorts", label: "梯次與報名", icon: CalendarDays },
-            { href: "/admin/assignments", label: "作業審核", icon: FileCheck },
-            { href: "/admin/progress", label: "學習進度", icon: BarChart3 },
-          ],
-        },
-        {
-          title: "訂單 & 財務",
-          emoji: "💰",
-          items: [
-            { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
-            { href: "/admin/products", label: "方案與套裝", icon: Flame },
-            { href: "/admin/email-templates", label: "歡迎信模板", icon: Mail },
-            { href: "/admin/sales-pages", label: "銷售頁總覽", icon: Globe },
-            { href: "/admin/promo-codes", label: "優惠碼管理", icon: Tag },
-            { href: "/admin/invoices", label: "發票管理", icon: Receipt },
-            { href: "/admin/agreements", label: "合約記錄", icon: FileCheck },
-            { href: "/admin/consultations", label: "諮詢管理", icon: CalendarCheck },
-            { href: "/admin/subsidy", label: "補助申辦管理", icon: Building2 },
-            { href: "/admin/finance", label: "損益管理", icon: PieChart },
-            { href: "/admin/referral-withdrawals", label: "推薦分潤提領", icon: Gift },
-            { href: "/admin/referral-commissions", label: "推薦分潤明細", icon: Gift },
-          ],
-        },
-        {
-          title: "用戶 & 內容",
-          emoji: "👥",
-          items: [
-            { href: "/admin/users", label: "學員管理", icon: Users },
-            { href: "/admin/announcements", label: "公告管理", icon: Megaphone },
-            { href: "/admin/resources", label: "資源下載管理", icon: FileDown },
-            { href: "/admin/download-logs", label: "下載紀錄表", icon: Download },
-            { href: "/admin/ai-upgrade", label: "AI 升級計畫紀錄", icon: Sparkles },
-            { href: "/admin/generations", label: "全站生成紀錄", icon: Video },
-            { href: "/admin/showcase", label: "夥伴網頁管理", icon: Globe },
-            { href: "/admin/knowledge-base", label: "AI 知識庫", icon: Brain },
-          ],
-        },
-        {
-          title: "電子報行銷",
-          emoji: "📧",
-          items: [
-            { href: "/admin/newsletter", label: "電子報總覽", icon: Mail },
-            { href: "/admin/newsletter/subscribers", label: "訂閱者管理", icon: Users },
-            { href: "/admin/newsletter/campaigns", label: "郵件活動", icon: Megaphone },
-            { href: "/admin/newsletter/sequences", label: "自動序列", icon: BarChart3 },
-          ],
-        },
-        {
-          title: "AI 工具管理",
-          emoji: "🤖",
-          items: [
-            { href: "/admin/all-tools", label: "AI 工具中心", icon: Wrench },
-            { href: "/admin/ai-tools", label: "新增自訂工具", icon: Wrench },
-            { href: "/admin/shared-tools", label: "助手審核", icon: Sparkles },
-          ],
-        },
-      ]
-    : isSubAdmin
-    ? [
-        {
-          title: "子管理員",
-          emoji: "🔧",
-          items: [
-            { href: "/admin/orders", label: "訂單管理", icon: ClipboardList },
-            { href: "/admin/finance", label: "損益管理", icon: PieChart },
-            { href: "/admin/users", label: "學員用戶管理", icon: Users },
-            { href: "/admin/subsidy", label: "補助申辦管理", icon: Building2 },
-            { href: "/admin/consultations", label: "諮詢管理", icon: CalendarCheck },
-          ],
-        },
-      ]
-    : [];
+  const adminGroups: NavGroup[] = adminNavForRole(user.role).map((g) => ({
+    title: g.title,
+    emoji: "",
+    items: g.sections.map((sec) => ({
+      href: sec.href,
+      label: sec.label,
+      icon: ADMIN_ICONS[sec.icon] ?? Wrench,
+      sectionId: sec.id,
+    })),
+  }));
 
   const studentGroups: NavGroup[] =
     isStudentRole && !hasAnyCourse ? noCourseGroups : fullStudentGroups;
@@ -515,9 +462,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-4" aria-label="主選單">
         {allGroups.flatMap((group) => group.items.map((item) => ({ ...item, groupTitle: group.title }))).map((item) => {
-          const isActive =
-            location === item.href ||
-            (item.href !== "/" && !item.external && location.startsWith(item.href + "/"));
+          const isActive = itemActive(item, location);
           const Icon = item.icon;
           const className = cn(
             "flex h-11 w-full items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -642,6 +587,9 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           !isLessonView && "md:pb-4"
         )}>
           <div className={cn("mx-auto", isLessonView ? "max-w-[1600px]" : "max-w-5xl")}>
+            {(user.role === "admin" || user.role === "sub_admin") && location.startsWith("/admin/") && (
+              <AdminSectionNav role={user.role} />
+            )}
             {children}
           </div>
         </main>
@@ -661,18 +609,18 @@ function NavGroupSection({
   location: string;
   onNavigate: () => void;
 }) {
-  const hasActive = group.items.some(
-    (item) => location === item.href || (item.href !== "/" && !item.external && location.startsWith(item.href + "/"))
-  );
+  const hasActive = group.items.some((item) => itemActive(item, location));
   const [isOpen, setIsOpen] = React.useState(hasActive);
 
   return (
     <div className="mb-1">
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
+        aria-expanded={isOpen}
         className="flex items-center justify-between w-full px-3 py-2 text-xs font-semibold text-muted-foreground/70 uppercase tracking-wider hover:text-muted-foreground transition-colors"
       >
-        <span>{group.emoji} {group.title}</span>
+        <span>{group.emoji ? `${group.emoji} ` : ""}{group.title}</span>
         <ChevronDown
           className={cn(
             "w-3.5 h-3.5 transition-transform duration-200",
@@ -691,7 +639,7 @@ function NavGroupSection({
           >
             <div className="space-y-1 pb-2">
               {group.items.map((item) => {
-                const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href + "/"));
+                const isActive = itemActive(item, location);
                 if (item.external) {
                   return (
                     <a
@@ -708,7 +656,7 @@ function NavGroupSection({
                   );
                 }
                 return (
-                  <Link key={item.href} href={item.href}>
+                  <Link key={item.href} href={item.href} aria-current={isActive ? "page" : undefined} data-testid={item.sectionId ? `sidebar-admin-${item.sectionId}` : undefined}>
                     <span
                       className={cn(
                         "flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium transition-all duration-200 group cursor-pointer text-sm",

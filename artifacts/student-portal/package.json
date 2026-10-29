@@ -19,6 +19,8 @@
     "test:legacy-crowdfunding-fixture": "node scripts/admin-legacy-crowdfunding.browser.fixture.mjs",
     "test:course-students-fixture": "node scripts/course-students.browser.fixture.mjs",
     "test:course-vouchers-fixture": "node scripts/course-vouchers.browser.fixture.mjs",
+    "test:admin-ia-fixture": "node scripts/admin-ia.browser.fixture.mjs",
+    "test:plan-authoring-fixture": "node scripts/plan-authoring.browser.fixture.mjs",
     "test:voucher-checkout-fixture": "node scripts/voucher-checkout.browser.fixture.mjs"
   },
   "devDependencies": {

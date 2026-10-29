@@ -68,7 +68,7 @@ export function CohortForm({
         {isStaff ? (
           <div className="sm:col-span-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs" data-testid="note-cohort-staff-pricing">
             AI 超級主理人的梯次不另設單獨售價，學員費用由套裝與年度加購決定。請至
-            <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-cohort-staff-sales">課程方案與售價</Link>
+            <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-cohort-staff-sales">銷售方案專屬設定</Link>
             調整。原有梯次價格欄位會原樣保留送出，不會被修改。
           </div>
         ) : (

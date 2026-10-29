@@ -129,9 +129,8 @@ try {
       await open("button-create-plan-10");
       assert.equal(await page.$eval(checkbox, (input) => input.checked), false);
       assert.equal(await page.$eval(addon, (input) => input.checked), true, "new plans never inherit false");
-      await page.type(`${dialog} input[placeholder="vibecoding-vsl"]`, `fixture-${included}-${allowed}`);
-      const title = await page.$$(`${dialog} input`);
-      await title[1].type(`Fixture ${included}-${allowed}`);
+      await page.type('[data-testid="input-plan-title"]', `Fixture ${included}-${allowed}`);
+      await page.type('[data-testid="input-plan-price"]', "1000");
       if (!allowed) await page.click(addon);
       if (included) await page.click(checkbox);
       await save();

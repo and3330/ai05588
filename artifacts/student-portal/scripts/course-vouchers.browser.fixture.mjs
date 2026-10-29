@@ -114,6 +114,8 @@ try {
     await pg.waitForFunction(() => !document.querySelector('[data-testid="card-seat-s-avail"]'), { timeout: 8000 });
     assert.equal(st.redeems.length, 1, `exactly one redeem, got ${st.redeems.length}`);
     assert.deepEqual(st.redeems[0], { id: "s-avail", cohortId: 1 });
+    // The card also disappears during the reload; wait for the settled result.
+    await pg.waitForFunction(() => document.querySelector('[data-testid="text-voucher-count"]')?.textContent?.includes("可使用 1 張・歷史 3 張"), { timeout: 8000 });
     assert.match(await text(pg, '[data-testid="text-voucher-count"]'), /可使用 1 張・歷史 3 張/);
     assert.deepEqual(pg.errors, []);
     results.push("redeem once (no double submit), refreshes to history: PASS");
@@ -166,8 +168,10 @@ try {
     await pg.waitForSelector('[data-testid="plan-physical-class-error"]');
     assert.match(await text(pg, '[data-testid="plan-physical-class-error"]'), /剛好授課一個/);
     assert.equal(st.puts.length, 0, "blocked: two course codes");
-    await pg.click('[data-testid="input-plan-grants"]', { clickCount: 3 });
-    await pg.type('[data-testid="input-plan-grants"]', "fx-course");
+    assert.match(await text(pg, '[data-testid="plan-physical-class-error"]'), /跨課程套裝不可發選課券/);
+    await pg.click('[data-testid="checkbox-plan-course-ai-video"]');
+    assert.match(await text(pg, '[data-testid="plan-summary"]'), /Fixture 課程」整門課程/);
+    assert.match(await text(pg, '[data-testid="plan-summary"]'), /實體選課券，付款後效期一年/);
     await pg.click('[data-testid="button-save-plan"]');
     await pg.waitForFunction(() => !document.querySelector('[role="dialog"]'));
     assert.equal(st.puts.at(-1).body.seatDeliveryMode, "physical");

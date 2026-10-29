@@ -164,7 +164,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
       {filterCourse?.slug === STAFF_COURSE_SLUG && (
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm" data-testid="note-staff-pricing">
           AI 超級主理人的套裝價格、內容範圍與每月直播年度加購，由課程的
-          <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-staff-sales">方案與售價</Link>
+          <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-staff-sales">銷售方案</Link>
           設定。此處只管理日期、名額與名單。
         </div>
       )}
@@ -222,7 +222,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
                 {c.sessions.length === 0 ? <p className="text-xs text-amber-700">尚未設定場次</p> :
                   c.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{i + 1}. {formatSession(s)}</p>)}
                 <p className="text-xs text-muted-foreground">報名截止 {formatTaipeiDateTime(c.signupDeadline)}</p>
-                {isStaffCourse(c.courseId) ? <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>價格由課程方案與售價設定</p>
+                {isStaffCourse(c.courseId) ? <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>價格由銷售方案的專屬設定管理</p>
                   : <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>舊版梯次價：新生 {formatTwd(c.newStudentPriceTwd)} ・ 舊生 {formatTwd(c.alumniPriceTwd)}</p>}
               </div>
               <div className="mt-3">

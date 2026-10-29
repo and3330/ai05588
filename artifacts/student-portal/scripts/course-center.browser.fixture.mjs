@@ -67,10 +67,10 @@ try {
   // Sidebar consolidation
   const a = await page("/admin/courses");
   await a.waitForSelector('[data-testid="list-courses"]');
-  await a.evaluate(() => [...document.querySelectorAll("nav button")].find((b) => b.textContent.includes("訂單"))?.click());
-  await a.waitForFunction(() => [...document.querySelectorAll("nav a")].some((x) => x.textContent.includes("方案與套裝")));
+  await a.evaluate(() => [...document.querySelectorAll("nav button")].find((b) => b.textContent.includes("招生與銷售"))?.click());
+  await a.waitForFunction(() => [...document.querySelectorAll("nav a")].some((x) => x.textContent.includes("方案總覽")));
   const nav = await a.evaluate(() => [...document.querySelectorAll("nav a")].map((x) => x.textContent.trim()));
-  for (const l of ["課程中心", "梯次與報名", "方案與套裝"]) assert.ok(nav.includes(l), `nav has ${l}`);
+  for (const l of ["課程中心", "全課程排程", "方案總覽"]) assert.ok(nav.includes(l), `nav has ${l}`);
   for (const l of ["課程系列", "課程管理", "產品 / 方案", "實體課梯次"]) assert.ok(!nav.includes(l), `nav lacks ${l}`);
   assert.ok(await a.$('[data-testid="link-free-seminar"]'), "free seminar entry");
   console.log("PASS sidebar consolidation + free seminar entry");
@@ -112,18 +112,29 @@ try {
   assert.equal(st.planWrites.length, 0, "no auto product/plan creation");
   console.log("PASS create course selects new workspace, no defaults stored");
 
-  // Staff special config relocated to course sales tab
+  // Course workspace sales tab is a read-only summary; staff editors live only on /admin/products?course=ai-staff-gorkbot
   await a.goto(`${baseUrl}/admin/courses?course=ai-staff-gorkbot&tab=sales`, { waitUntil: "networkidle0" });
-  await a.waitForSelector('[data-testid="panel-staff-packages"]');
-  assert.ok(await a.$('[data-testid="link-monthly-live-sale"][href="/physical-classes/register?courseSlug=ai-staff-gorkbot&offer=monthly-live"]'));
-  assert.ok(await a.$('[data-testid="card-product-ai-staff-packages"]'));
-  assert.equal(await a.$('[data-testid="card-product-vibecoding"]'), null, "sales scoped");
+  await a.waitForSelector('[data-testid="row-course-sale-ai-staff-package-physical"]');
+  assert.equal(await a.$('[data-testid="panel-staff-packages"]'), null, "no staff editor in workspace");
+  assert.equal(await a.$('[data-testid="button-save-plan"], [data-testid^="button-edit-plan-"], [data-testid="button-create-product"]'), null, "no second plan editor");
+  assert.match(await a.$eval('[data-testid="link-staff-managed-editor"]', (e) => e.getAttribute("href")), /admin\/products\?course=ai-staff-gorkbot$/);
+  assert.equal(await a.$('[data-testid="row-course-sale-vibecoding-vsl"]'), null, "sales scoped");
+  assert.ok(await a.$('[data-testid="panel-legacy-upsell"]'), "legacy USD editor kept collapsed");
+  const sp = await page("/admin/products?course=ai-staff-gorkbot");
+  await sp.waitForSelector('[data-testid="section-staff-managed"] [data-testid="panel-staff-packages"]');
+  assert.ok(await sp.$('[data-testid="link-monthly-live-sale"][href="/physical-classes/register?courseSlug=ai-staff-gorkbot&offer=monthly-live"]'));
+  assert.equal((await sp.$$('[data-testid="panel-staff-packages"]')).length, 1, "single staff mount");
+  await sp.close();
   await a.goto(`${baseUrl}/admin/courses?course=vibecoding&tab=sales`, { waitUntil: "networkidle0" });
-  await a.waitForSelector('[data-testid="card-product-vibecoding"]');
-  assert.equal(await a.$('[data-testid="panel-staff-packages"]'), null, "staff config only on staff course");
-  await a.click('[data-testid="button-create-plan-1"]');
-  await a.waitForFunction(() => [...document.querySelectorAll("input")].some((i) => i.value === "vibecoding" && i.placeholder === "ai-video, vibecoding"));
-  console.log("PASS staff config relocation + scoped plans + preselected grant course");
+  await a.waitForSelector('[data-testid="row-course-sale-vibecoding-vsl"]');
+  assert.match(await a.$eval('[data-testid="link-products-overview"]', (e) => e.getAttribute("href")), /admin\/products\?course=vibecoding$/);
+  const vp = await page("/admin/products?course=vibecoding");
+  assert.equal(await vp.$('[data-testid="section-staff-managed"]'), null, "staff config only when staff scoped");
+  await vp.click('[data-testid="button-create-plan-1"]');
+  await vp.waitForSelector('[data-testid="checkbox-plan-course-vibecoding"]');
+  assert.equal(await vp.$eval('[data-testid="checkbox-plan-course-vibecoding"]', (e) => e.checked), true, "scope course prefilled");
+  await vp.close();
+  console.log("PASS read-only workspace summary + single staff editor location + scoped prefill");
 
   // Generic overview: managed rows read-only
   const p = await page("/admin/products");
@@ -131,7 +142,7 @@ try {
   for (const code of ["ai-staff-package-physical", "ai-staff-package-live", "ai-staff-monthly-live-year"]) {
     const cell = await p.$eval(`[data-testid="cell-plan-actions-${code}"]`, (e) => ({ buttons: e.querySelectorAll("button").length, href: e.querySelector("a")?.getAttribute("href") }));
     assert.equal(cell.buttons, 0, `${code} has no generic controls`);
-    assert.match(cell.href, /admin\/courses\?course=ai-staff-gorkbot&tab=sales/);
+    assert.match(cell.href, /admin\/products\?course=ai-staff-gorkbot/);
   }
   for (const id of [3, 4]) {
     assert.equal(await p.$(`[data-testid="button-edit-product-${id}"]`), null);
