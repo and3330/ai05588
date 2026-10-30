@@ -53,7 +53,7 @@ try {
       if (on) {
         await page.click('[data-testid="course-choice-bundle"]');
         assert.match(await page.$eval('[data-testid="text-expected-amount"]', e => e.textContent), /16,800/);
-        assert.match(await page.$eval('[data-testid="text-addon-line"]', e => e.textContent), /合購贈送/);
+        assert.match(await page.$eval('[data-testid="text-addon-line"]', e => e.textContent), /贈送一年/);
         assert.equal(await page.$('[data-testid="checkbox-addon-monthly-live"]'), null);
         await page.click('[data-testid="course-choice-staff"]');
         assert.match(await page.$eval('[data-testid="text-expected-amount"]', e => e.textContent), /12,800/);

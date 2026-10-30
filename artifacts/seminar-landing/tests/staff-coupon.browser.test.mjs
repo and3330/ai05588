@@ -52,7 +52,8 @@ try {
     await page.waitForSelector('[data-testid="course-choice-staff"]');
     await page.click('[data-testid="course-choice-staff"]');
     await page.click('[data-testid="button-package-physical"]');
-    await page.click('[data-testid="checkbox-addon-monthly-live"]');
+    await page.waitForSelector('[data-testid="gift-monthly-live"]');
+    assert.equal(await page.$('[data-testid="checkbox-addon-monthly-live"]'), null);
     await page.type('[data-testid="input-email"]', "new@example.invalid");
     await page.click('[data-testid="button-new-account"]');
     await page.waitForSelector('[data-testid="input-name"]');
@@ -63,7 +64,7 @@ try {
     await page.click('[data-testid="radio-gateway-stripe"]');
     await page.click('[data-testid="checkbox-agree"]');
     await page.click('[data-testid="checkbox-attendance-consent"]');
-    assert.match(await text(page, '[data-testid="text-expected-amount"]'), /15,600/);
+    assert.match(await text(page, '[data-testid="text-expected-amount"]'), /12,000/);
 
     // Invalid typed code: pay must be blocked, no checkout created.
     await page.type('[data-testid="input-coupon"]', "bad1");
@@ -85,9 +86,9 @@ try {
     assert.equal(st.checkouts.length, 0, "auto-apply never pays in the same click");
     const last = st.quotes.at(-1);
     assert.deepEqual([last.offerCode, last.code], ["ai-staff-package-physical", "GOOD500"]);
-    // Only main package discounted; monthly add-on stays full price: 11500 + 3600.
-    assert.match(await text(page, '[data-testid="text-expected-amount"]'), /15,100/);
-    assert.match(await text(page, '[data-testid="text-addon-line"]'), /3,600/);
+    // Only main package discounted; the one-year monthly gift stays free.
+    assert.match(await text(page, '[data-testid="text-expected-amount"]'), /11,500/);
+    assert.match(await text(page, '[data-testid="text-addon-line"]'), /贈送一年/);
 
     // Switching delivery mode invalidates the quote.
     await page.click('[data-testid="button-package-live"]');

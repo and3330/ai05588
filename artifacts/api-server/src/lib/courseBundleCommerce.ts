@@ -56,6 +56,11 @@ export function validateBundleInput(input: BundleInput) {
 export { sessionsOverlap } from "./cohortCommerce";
 export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<Bundle> {
   validateBundleInput(input);
+  // New staff-package orders always snapshot the one-year gift, even for older clients.
+  const includesStaffGift = input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(code => code === i.planCode));
+  if (includesStaffGift && input.items.length === 1) {
+    input = { ...input, items: [...input.items, { planCode: MONTHLY_LIVE_PLAN }] };
+  }
   input = { ...input, items: [...input.items].sort((a,b) =>
     Number(a.planCode === MONTHLY_LIVE_PLAN) - Number(b.planCode === MONTHLY_LIVE_PLAN)) };
   await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(hashtext('catalog_pricing'))`);
@@ -68,6 +73,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   }
   await lockCohortBuyer(tx, input.userId);
   const requestKey = crypto.createHash("sha256").update(JSON.stringify({
+    ...(includesStaffGift ? { staffGiftPolicy: "monthly-live-year-v1" } : {}),
     pricingVersion: pricing.version,
     ...(needsAttendanceConsent ? { attendancePolicyVersion: input.attendancePolicyVersion } : {}),
     ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
@@ -147,9 +153,10 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       .from(productPlanServicesTable).innerJoin(servicesTable, eq(servicesTable.id, productPlanServicesTable.serviceId))
       .where(and(eq(productPlanServicesTable.productPlanId, plan.id), inArray(servicesTable.id, ids), eq(servicesTable.isActive, true))) : [];
     if (addons.length !== ids.length || addons.some(a => a.currency.toUpperCase() !== "TWD" || !Number.isSafeInteger(a.amountMinor) || a.amountMinor < 0 || a.amountMinor % 100)) throw new CohortCheckoutError("加購服務不適用此方案或金額無效");
-    const onlineAmountTwd = staffBundle ? (monthlyLive ? 0 : staffBundle.priceTwd) : staffPackage && isAlumni ? plan.alumniPriceTwd!
+    const monthlyGift = monthlyLive && includesStaffGift;
+    const onlineAmountTwd = monthlyGift ? 0 : staffBundle ? (monthlyLive ? 0 : staffBundle.priceTwd) : staffPackage && isAlumni ? plan.alumniPriceTwd!
       : plan.code === "seminar" && !plan.includesPhysicalClass ? await founderPrice(tx) : plan.price;
-    items.push({ planId: plan.id, planCode: plan.code, planTitle: staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,
+    items.push({ planId: plan.id, planCode: plan.code, planTitle: monthlyGift ? "超級主理人贈品｜每月直播一年" : staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,
       ...(staffOffer ? { contentAccessKind: monthlyLive ? "monthly_live" as const : "recordings" as const, contentValidityMonths: 12 } : {}),
       ...(plan.seatDeliveryMode ? { seatDeliveryMode: plan.seatDeliveryMode, seatValidityMonths: 12 as const, isAlumni } : {}),
       onlineAmountTwd, physicalAmountTwd: cohort && !plan.includesPhysicalClass ? (isAlumni ? cohort.alumniPriceTwd : cohort.newStudentPriceTwd) : 0,

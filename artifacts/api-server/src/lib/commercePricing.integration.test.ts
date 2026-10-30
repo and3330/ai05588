@@ -38,6 +38,31 @@ test("中央價格儲存、版本衝突、即時結帳、優惠碼與舊生不�
     assert.equal(alumni.amountTwd,next.staff.liveAlumniPriceTwd-500);
     const [old]=await tx.select().from(s.courseBundlesTable).where(eq(s.courseBundlesTable.id,bundle.id));
     assert.equal(old.amountTwd,16500,"儲存設定不重算既有訂單");
+    // All supported gateways use the stored zero-price gift snapshot, for both modes.
+    for (const gateway of ["stripe","ecpay","newebpay","airwallex","pay4u"] as const) {
+      for (const planCode of ["ai-staff-package-physical","ai-staff-package-live-standard"]) {
+        const [buyer]=await tx.insert(s.usersTable).values({name:"Gift fixture",email:`${crypto.randomUUID()}@example.invalid`,passwordHash:"not-a-password"}).returning();
+        const giftOrder=await c.reserveCourseBundle(tx,{...input,userId:buyer.id,gateway,partnerCode:undefined,items:[{planCode}]});
+        assert.equal(giftOrder.amountTwd,13000,"gift never increases new-student price");
+        const gift=giftOrder.items.find(i=>i.planCode==="ai-staff-monthly-live-year")!;
+        assert.ok(gift,"server includes gift even when client omits it");
+        assert.equal(gift.onlineAmountTwd,0);
+        assert.equal(gift.contentValidityMonths,12);
+        const paid={gateway,reference:giftOrder.reference,amountTwd:giftOrder.amountTwd,currency:"TWD",providerPaymentId:crypto.randomUUID(),state:"paid" as const};
+        await c.finalizeBundlePaymentInTransaction(tx,paid);
+        const rights=await tx.select().from(s.timedCourseAccessTable).where(eq(s.timedCourseAccessTable.userId,buyer.id));
+        const monthly=rights.filter(r=>r.kind==="monthly_live");
+        assert.ok(monthly.length>0,"payment grants monthly access");
+        for (const right of monthly) {
+          const days=(right.expiresAt.getTime()-right.startsAt.getTime())/86400000;
+          assert.ok(days>=365 && days<=366,"one calendar year");
+        }
+        await c.finalizeBundlePaymentInTransaction(tx,paid);
+        assert.equal((await tx.select().from(s.timedCourseAccessTable).where(eq(s.timedCourseAccessTable.userId,buyer.id))).length,rights.length,"callback replay does not grant twice");
+        const renewal=await c.reserveCourseBundle(tx,{...input,userId:buyer.id,gateway,partnerCode:undefined,items:[{planCode:"ai-staff-monthly-live-year"}]});
+        assert.equal(renewal.amountTwd,4000,"standalone annual plan remains paid");
+      }
+    }
     throw rollback;
   });}catch(e){if(e!==rollback)throw e;}
 });

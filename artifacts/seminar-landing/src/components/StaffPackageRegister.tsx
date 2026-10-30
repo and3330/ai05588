@@ -55,7 +55,6 @@ export default function StaffPackageRegister() {
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const offerOnly = useMemo(() => new URLSearchParams(window.location.search).get("offer") === "monthly-live", []);
   const [liveOffer, setLiveOffer] = useState<LiveOffer | null>(null);
-  const [addLive, setAddLive] = useState(false);
   const [bundleOffers, setBundleOffers] = useState<BundleOffer[]>([]);
   const [choice, setChoice] = useState<CourseChoice | "">("");
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -108,18 +107,18 @@ export default function StaffPackageRegister() {
   const physicalSeats = useMemo(() => cohorts.cohorts.filter(c => (c.deliveryMode ?? "physical") === "physical" && isBookable(c)).sort((a, b) => Date.parse(a.sessions[0]?.startsAt ?? "") - Date.parse(b.sessions[0]?.startsAt ?? "")), [cohorts.cohorts]);
   const alumni = !!user && isAlumni;
   const pkgPrice = selectedBundle ? selectedBundle.priceTwd : pkg ? (alumni ? pkg.alumniPriceTwd : pkg.newStudentPriceTwd) : 0;
-  // 優惠碼只折抵主套餐（或年度直播單買時的直播方案）；另加購的每月直播維持原價。
+  // 優惠碼只折抵主套餐；套裝附送的年度直播不另收費。
   const offerCode = offerOnly ? liveOffer?.planCode : selectedBundle ? selectedBundle.code : (choice === "staff" ? pkg?.planCode : undefined);
   const couponCode = couponInput.trim().toUpperCase();
   const quoteKey = JSON.stringify([offerCode, user?.email ?? null, couponCode, mode, choice, timing]);
   const appliedQuote = quote && quote.key === quoteKey ? quote : null;
   const couponPending = !!couponCode && !appliedQuote;
-  const liveOn = !!liveOffer && (offerOnly || (choice === "staff" && addLive) || !!selectedBundle);
+  const liveOn = !!liveOffer && (offerOnly || choice === "staff" || !!selectedBundle);
   const needConsent = !offerOnly;
   const consentOk = !needConsent || (!!policy && consent);
   const mainPrice = offerOnly ? (liveOffer?.priceTwd ?? 0) : pkgPrice;
   const discountedMain = appliedQuote ? appliedQuote.finalPrice : mainPrice;
-  const expected = offerOnly ? discountedMain : discountedMain + (liveOn && !selectedBundle ? liveOffer!.priceTwd : 0);
+  const expected = discountedMain;
   const matching = useMemo(() => cohorts.cohorts.filter(c => c.status === "open" && (c.deliveryMode ?? "physical") === mode), [cohorts.cohorts, mode]);
   const chosen: Cohort | undefined = timing === "now" ? matching.find(c => String(c.id) === cohorts.selectedId) : undefined;
   const phone = country && localPhone.trim() ? `${country} ${localPhone.trim().replace(/^0+/, "")}` : "";
@@ -154,7 +153,7 @@ export default function StaffPackageRegister() {
   }
   function clearCoupon() { setCouponInput(""); setQuote(null); setCouponMsg(null); }
 
-  function pickChoice(c: CourseChoice) { setChoice(c); setAddLive(false); setError(""); }
+  function pickChoice(c: CourseChoice) { setChoice(c); setError(""); }
   function pickMode(m: Mode) { setMode(m); cohorts.setSelectedId(""); setError(""); }
 
   async function login(e: React.FormEvent) {
@@ -189,6 +188,7 @@ export default function StaffPackageRegister() {
     }
     if (choice !== "staff" && choice !== "bundle") return "請選擇 AI超級主理人或合購方案";
     if (!pkg) return "請選擇上課方式（實體課或直播課）";
+    if (!liveOffer) return "套裝贈送的年度直播目前未開放，請稍後重試或聯絡客服";
     if (isBundle && !selectedBundle) return "此上課方式的合購方案目前無法購買，請改選其他上課方式或重新整理價格";
     if (!Number.isSafeInteger(expected) || expected <= 0) return "此方案價格尚未設定，暫時無法報名";
     if (!timing) return "請選擇現在選日期，或付款後再選日期";
@@ -328,11 +328,10 @@ export default function StaffPackageRegister() {
               })}</ul>}
           </div>}
         </div>}
-        {pkg && liveOffer && choice === "staff" && <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-sm transition ${addLive ? "border-primary bg-primary/5" : "border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]"}`} data-testid="label-addon-monthly-live">
-          <input type="checkbox" className="mt-1 accent-[hsl(var(--primary))]" checked={addLive} onChange={e => { setAddLive(e.target.checked); setError(""); }} data-testid="checkbox-addon-monthly-live" />
-          <span><b>加購每月直播課年度方案 {twd(liveOffer.priceTwd)}</b>
-            <span className="block mt-1 text-xs text-[hsl(240_10%_35%)]">一次付清 {liveOffer.months} 個月（每月 {twd(Math.round(liveOffer.priceTwd / liveOffer.months))}），自付款成功起算，不會自動續約。實際直播內容依每月上架為準。</span></span>
-        </label>}</>}
+        {pkg && choice === "staff" && <div className="rounded-2xl border border-primary bg-primary/5 p-4 text-sm" data-testid="gift-monthly-live">
+          <b>贈送每月直播更新升級說明會一年</b>
+          <p className="mt-1 text-xs text-[hsl(240_10%_35%)]">不另收費，自付款成功起一年內有效，不會自動續約。實際直播內容依每月上架為準。</p>
+        </div>}</>}
       </section>
 
       <aside aria-labelledby="pay-h" className="lg:sticky lg:top-6 lg:self-start">
@@ -355,7 +354,7 @@ export default function StaffPackageRegister() {
               <p className="mt-1 text-sm opacity-80">{timing === "later" ? "日期：付款後於學員後台選擇（不另收費）" : chosen ? `日期：${chosen.name}` : "日期：尚未選擇"}</p>
               <p className="mt-1 flex justify-between text-sm opacity-80"><span>{selectedBundle ? "合購價" : alumni ? "學員價" : "新學員價"}</span><span>{twd(pkgPrice)}</span></p>
               {appliedQuote && <p className="flex justify-between text-sm" data-testid="text-coupon-line"><span>優惠碼 {appliedQuote.code}</span><span>− {twd(mainPrice - appliedQuote.finalPrice)}</span></p>}
-              {liveOn && <p className="flex justify-between text-sm opacity-80" data-testid="text-addon-line"><span>每月直播年度方案</span><span>{selectedBundle ? "合購贈送" : `+ ${twd(liveOffer!.priceTwd)}`}</span></p>}
+              {liveOn && <p className="flex justify-between text-sm opacity-80" data-testid="text-addon-line"><span>每月直播年度方案</span><span>贈送一年</span></p>}
               <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3">
                 <span className="text-sm">合計</span>
                 <span className="text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</span>
@@ -422,7 +421,7 @@ export default function StaffPackageRegister() {
                   : <button type="button" onClick={() => void applyCoupon()} disabled={quoting || !couponCode} className="shrink-0 rounded-xl border-2 border-[hsl(240_20%_12%)] px-4 text-sm font-bold disabled:opacity-40" data-testid="button-apply-coupon">{quoting ? "驗證中…" : "套用"}</button>}
               </div>
               <p id="sp-coupon-help" role={couponMsg ? (couponMsg.ok ? "status" : "alert") : undefined} className={`mt-1 text-xs ${couponMsg ? (couponMsg.ok ? "text-primary font-bold" : "text-destructive font-bold") : "text-muted-foreground"}`} data-testid="text-coupon-message">
-                {couponMsg ? couponMsg.text : `優惠只折抵主方案${!offerOnly && liveOn && !selectedBundle ? "，加購每月直播維持原價" : ""}。${alumni && !allowAlumniCouponStack ? "已購課學員價目前不可再疊加優惠碼。" : ""}`}
+                {couponMsg ? couponMsg.text : `優惠只折抵主方案。${alumni && !allowAlumniCouponStack ? "已購課學員價目前不可再疊加優惠碼。" : ""}`}
               </p>
             </div>
             <details className="rounded-xl border border-border p-3 text-sm"><summary className="cursor-pointer font-bold">購課合約（{CONTRACT_VERSION}）</summary><div className="mt-3 max-h-64 overflow-auto"><PurchaseAgreementContent /></div></details>

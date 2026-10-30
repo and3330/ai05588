@@ -3,15 +3,15 @@
 // Left column uses the same clean bordered-card language as Home (AI創業家).
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Check, Bot, Video, Clock, PlayCircle, Package, ShieldCheck, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
+import { ArrowRight, Check, Bot, Video, Clock, PlayCircle, Package, Gift, ShieldCheck, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
 import { registerHref } from "./PhysicalClassesStory";
 import { StudentShowcaseSection } from "./StudentShowcaseSection";
-import { activePrice, useCommercePricing } from "../lib/commerce-pricing";
 import { DeferredVimeo } from "./DeferredVimeo";
 import { StaffWebinarButton } from "./StaffWebinarButton";
+import { StaffWebinarCountdown } from "./StaffWebinarCountdown";
 import { PhysicalClassesIntro } from "./PhysicalClassesIntro";
 import { NarrativeSoloOrg, NarrativeValue, NarrativeSales } from "./PhysicalClassesNarrative";
-import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
+import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, STAFF_BONUS_ITEMS, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
 import "./physical-classes.css";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
@@ -143,6 +143,31 @@ export function PhysicalClassesStory() {
       <p className="mt-6 border-l-4 border-primary pl-4 text-lg font-black leading-relaxed text-primary sm:text-xl">讓 AI 準備，讓 AI 執行。<br />把你的時間，留給判斷與確認。</p>
     </section>
 
+    <section id="bonus-pack" className="pc-panel" aria-labelledby="bonus-pack-h">
+      <SectionHead id="bonus-pack-h" pill="超級主理人 · 七大贈品" icon={Package} title="來到這裡，你不用擔心，我們會直接送你超強輔助包" />
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {STAFF_BONUS_ITEMS.map((item, index) => <li key={item} className={`${CARD} flex items-start gap-3 p-5`}>
+          <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-black text-primary">{index + 1}</span>
+          <p className="pt-1 text-sm font-bold leading-relaxed">{item}</p>
+        </li>)}
+      </ul>
+    </section>
+
+    <section id="free-webinar" aria-labelledby="final-h" className="overflow-hidden rounded-3xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 via-card to-blue-50 p-6 sm:p-8">
+      <p className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary"><Clock aria-hidden className="h-4 w-4" />30 分鐘 · 限時免費說明會</p>
+      <h2 id="final-h" className="mt-5 text-2xl font-black leading-tight sm:text-3xl">一人指揮 AI 大軍，<span className="mt-1 block text-primary">從埋頭苦幹到帶隊開賺！</span></h2>
+      <p className={`mt-4 text-base leading-relaxed ${MUTED}`}>先用 30 分鐘，了解怎麼讓 AI 從聊天工具，變成能接手工作的員工。從你的生活與工作開始，找到第一個可以交給 AI 的任務。</p>
+      <div className="mt-6 flex items-start gap-3 rounded-2xl border border-primary/20 bg-card p-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Gift aria-hidden className="h-5 w-5" /></span>
+        <div>
+          <p className="text-xs font-bold text-primary">報名說明會，再額外贈送</p>
+          <h3 className="mt-1 text-lg font-black leading-snug">{CFG.toolName} 超級生活助理設定懶人包</h3>
+          <p className={`mt-2 text-sm leading-relaxed ${MUTED}`}>不只聽懂 AI，更帶走一份可以開始設定的輔助包。</p>
+        </div>
+      </div>
+      <StaffWebinarButton testId="final-register" label="報名 30 分鐘限時免費說明會" className="pc-cta mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 py-4 text-sm font-black text-white shadow-lg shadow-primary/15 transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:text-base" />
+    </section>
+
     <section id="faq" className="pc-panel" aria-labelledby="faq-h">
       <SectionHead id="faq-h" pill="常見問題" icon={HelpCircle} title="報名前，先把話說清楚" />
       <div className="space-y-2">
@@ -156,12 +181,7 @@ export function PhysicalClassesStory() {
       </div>
     </section>
 
-    <section aria-labelledby="final-h" className="rounded-2xl border-2 border-primary/40 bg-primary/5 p-6 sm:p-8">
-      <h2 id="final-h" className="text-xl font-black leading-snug sm:text-2xl">一人指揮 AI 大軍，<span className="text-primary">從埋頭苦幹到帶隊開賺！</span></h2>
-      <p className={`mt-2 text-sm ${MUTED}`}>下一頁查看開放梯次、名額與價格，並選擇到現場或線上參加。</p>
-      <Link href={registerHref()} data-testid="final-register" className="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-primary px-7 py-3 font-black text-primary-foreground transition hover:-translate-y-0.5">前往報名頁 <ArrowRight aria-hidden className="h-4 w-4" /></Link>
-      <p className={`mt-6 text-xs ${MUTED}`}>© AI大學｜AI University</p>
-    </section>
+    <p className={`text-xs ${MUTED}`}>© AI大學｜AI University</p>
   </div>;
 }
 
@@ -217,15 +237,13 @@ function InstructorMedia() {
 
 /** Registration info (right column, sticky on desktop). Only verified course facts; dates/prices/seats live on the next page. */
 export function PhysicalClassesRegisterCard() {
-  const pricing = useCommercePricing();
-  const livePrice = activePrice(pricing.data?.monthlyLive);
   const rows = [
     { icon: Bot, t: `工具：${CFG.toolName} AI 員工` },
     { icon: CalendarDays, t: "日期：依報名頁開放梯次" },
     { icon: Clock, t: "時間：09:30–16:30（課程共 6 小時），老師全天陪跑" },
     { icon: Monitor, t: "上課方式：實體課＋線上課同步直播（可選現場或線上）" },
     { icon: PlayCircle, t: "回放：一年內無限回放，含新知識更新" },
-    ...(livePrice != null ? [{ icon: Package, t: `加購：每月直播課 NT$${livePrice.toLocaleString()} 一年，不自動續約` }] : []),
+    { icon: Package, t: "贈送：每月直播更新升級說明會一年，不自動續約" },
     { icon: Globe, t: "條件：已經做好的網站、電腦與穩定網路" },
   ];
   return <div data-testid="register-card" className="pc-card overflow-hidden">
@@ -246,7 +264,18 @@ export function PhysicalClassesRegisterCard() {
         <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
         <p><span className="font-black text-amber-900">先參加 AI 超級主理人課程說明會。</span><span className={`block ${MUTED}`}>了解課程內容與學習方式，再決定適合你的方案。說明會報名即將開放。</span></p>
       </div>
-      <StaffWebinarButton testId="card-register" className="pc-cta flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 font-black text-white transition hover:-translate-y-0.5" />
+      <StaffWebinarCountdown />
+      <StaffWebinarButton testId="card-register" label="立即報名免費說明會" className="pc-cta flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 font-black text-white transition hover:-translate-y-0.5" />
+      <div data-testid="staff-webinar-price" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/15 bg-primary/5 p-4">
+        <div>
+          <p className={`text-xs ${MUTED}`}>30 分鐘說明會</p>
+          <p className="mt-1 flex items-baseline gap-2">
+            <span className="text-sm text-muted-foreground"><span className="sr-only">講座原價</span><s>NT$1,500</s></span>
+            <span className="text-3xl font-black tracking-tight text-primary"><span className="sr-only">現在免費</span>NT$0</span>
+          </p>
+        </div>
+        <span className="rounded-md bg-rose-100 px-2.5 py-1.5 text-xs font-black text-rose-700">限時免費</span>
+      </div>
       <p className={`flex items-center gap-1.5 text-[11px] ${MUTED}`}><ShieldCheck aria-hidden className="h-3.5 w-3.5 text-primary" />不保證收入或獲利；AI 員工執行，關鍵決定由你審核。</p>
     </div>
   </div>;
