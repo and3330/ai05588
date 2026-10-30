@@ -3,10 +3,9 @@
 // Left column uses the same clean bordered-card language as Home (AI創業家).
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Check, Bot, Video, Clock, PlayCircle, Package, ShieldCheck, AlertTriangle, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
+import { ArrowRight, Check, Bot, Video, Clock, PlayCircle, Package, ShieldCheck, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
 import { registerHref } from "./PhysicalClassesStory";
 import { StudentShowcaseSection } from "./StudentShowcaseSection";
-import { formatCommunityCount } from "../lib/communityStats";
 import { activePrice, useCommercePricing } from "../lib/commerce-pricing";
 import { DeferredVimeo } from "./DeferredVimeo";
 import { StaffWebinarButton } from "./StaffWebinarButton";
@@ -17,6 +16,9 @@ import "./physical-classes.css";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
 const CARD = "rounded-2xl border-2 border-border bg-card";
+// Owner-confirmed free-course attendance since early 2026; not a live or paid-student count.
+const FREE_COURSE_STUDENTS = 10516;
+const freeCourseStudentCount = FREE_COURSE_STUDENTS.toLocaleString("en-US");
 
 function Pill({ icon: Icon, children }: { icon: typeof Bot; children: ReactNode }) {
   return <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[11px] font-bold text-primary sm:text-xs">
@@ -89,27 +91,20 @@ export function PhysicalClassesStory() {
     <section id="team" className="pc-panel" aria-labelledby="team-h">
       <SectionHead id="team-h" pill="認識帶你實作的人" icon={UserCheck} title="為什麼小安老師做得到？" sub="不只教你使用工具，而是把自己經營事業的經驗，變成你能跟著實作的方法。" />
       <div data-testid="instructor-proof-count" className="mb-6 rounded-2xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-5 sm:p-7">
-        <p className="text-sm font-bold">AI創業家學習社群</p>
+        <p className="text-sm font-bold">從 2026 年初至今，已經有</p>
         <p data-testid="community-count" className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-4xl font-black tracking-tight text-primary sm:text-5xl">{formatCommunityCount()}</span>
-          <span className="text-base font-bold">人加入學習</span>
+          <span className="text-4xl font-black tracking-tight text-primary sm:text-5xl">{freeCourseStudentCount}</span>
+          <span className="text-base font-bold">位同學上過小安老師的免費課程！</span>
         </p>
-        <p className={`mt-3 text-xs leading-relaxed ${MUTED}`}>沿用 AI創業家頁的社群展示人數，非即時統計，亦非實際授課或付費學員人數。</p>
       </div>
       <InstructorMedia />
-      <div data-testid="founder-results" className={`${CARD} mt-6 p-5 sm:p-6`}>
-        <Pill icon={Sparkles}>前導課程 · AI創業家學員成果</Pill>
-        <p className={`mt-3 text-sm leading-relaxed ${MUTED}`}>以下為 AI創業家（VibeCoding 線上課）學員公開的網站作品，並非「AI 超級主理人」的課程成果。</p>
-        <div className="-mx-5 sm:-mx-6 [&_section]:!py-6">
-          <StudentShowcaseSection className="bg-transparent py-6" headingId="founder-results-title" title="AI創業家學員成果" label="學員作品集" description="來自 AI創業家學員的真實公開作品，點擊卡片前往作品網站。" />
-        </div>
+      <div data-testid="founder-results" className="mt-10 min-w-0">
+        <StudentShowcaseSection compact className="bg-transparent" headingId="founder-results-title" title="網站已經完成，下一步，讓 AI 員工進駐。" />
       </div>
     </section>
 
-    <NarrativeValue />
-
     <section id="day" className="pc-panel" aria-labelledby="day-h">
-      <SectionHead id="day-h" pill="課程流程" icon={Clock} title="09:30–16:30 一天實作" sub="實體課＋線上課同步直播，老師全天陪跑。課後一年內無限回放，含新知識更新。" />
+      <SectionHead id="day-h" pill="09:30–16:30 · 一日實作" icon={Clock} title="一日課程時間怎麼安排？" sub="課程共 6 小時，實體課＋線上課同步直播，老師全天陪跑。課後一年內無限回放，含新知識更新。" />
       <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {DAY.map((d, i) => <li key={d.t} className={`${CARD} p-4`}>
           <p className="text-xs font-bold text-primary">第 {i + 1} 段</p>
@@ -118,6 +113,8 @@ export function PhysicalClassesStory() {
         </li>)}
       </ol>
     </section>
+
+    <NarrativeValue />
 
     <section id="prereq" className="pc-panel" aria-labelledby="prereq-h">
       <SectionHead id="prereq-h" pill="報名前請確認" icon={Check} title="準備好這些就能上課" />
@@ -132,13 +129,6 @@ export function PhysicalClassesStory() {
           <p className={`mt-1 text-sm ${MUTED}`}>{p.d}</p>
         </li>)}
       </ul>
-      <div className="mt-4 flex gap-3 rounded-2xl border-2 border-amber-500/40 bg-amber-50 p-5">
-        <AlertTriangle aria-hidden className="h-5 w-5 shrink-0 text-amber-600" />
-        <div className="text-sm leading-relaxed">
-          <p className="font-black">本課不保證收入或獲利，也不是完全無人看管的自動化。</p>
-          <p className={`mt-1 ${MUTED}`}>AI 員工執行工作，方向、品質與關鍵決定由你審核。實體課與線上同步直播同時進行，報名時請依梯次選擇上課方式。</p>
-        </div>
-      </div>
     </section>
 
     <NarrativeTransition />
@@ -234,8 +224,7 @@ export function PhysicalClassesRegisterCard() {
       <Pill icon={Sparkles}>付費直播實作課</Pill>
       <h2 className="mt-3 text-2xl font-black leading-tight">AI 超級主理人</h2>
       <p className={`mt-1 text-sm ${MUTED}`}>打造你的第一支 AI 數位軍團｜一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
-      <p data-testid="card-community" className="mt-3 flex items-center gap-1.5 text-sm font-black"><Flame aria-hidden className="h-4 w-4 text-orange-600" />AI創業家社群已有 {formatCommunityCount()} 人加入學習</p>
-      <p className={`text-[11px] ${MUTED}`}>前導課社群展示人數，非本課付費學員數</p>
+      <p data-testid="card-community" className="mt-3 flex items-start gap-1.5 text-sm font-black"><Flame aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" /><span>從 2026 年初至今，已有 {freeCourseStudentCount} 位同學上過小安老師的免費課程！</span></p>
     </div>
     <div className="space-y-4 p-5">
       <div className="pc-inset p-4">

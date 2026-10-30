@@ -20,7 +20,7 @@ function safeUrl(value: string | null): string | undefined {
   }
 }
 
-export function StudentShowcaseSection({ title = "不誇張，老師真的帶著學員實現成果", label = "學員成果", description = "教 AI 的老師很多，我們做得到讓學員有成果。", headingId = "student-results-title", className = "bg-background py-24" }: { title?: string; label?: string; description?: string; headingId?: string; className?: string } = {}) {
+export function StudentShowcaseSection({ title = "不誇張，老師真的帶著學員實現成果", label = "學員成果", description = "教 AI 的老師很多，我們做得到讓學員有成果。", headingId = "student-results-title", className = "bg-background py-24", compact = false }: { title?: string; label?: string; description?: string; headingId?: string; className?: string; compact?: boolean } = {}) {
   const [works, setWorks] = useState<StudentWork[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -56,13 +56,15 @@ export function StudentShowcaseSection({ title = "不誇張，老師真的帶著
 
   return (
     <section className={className} aria-labelledby={headingId}>
-      <div className="container mx-auto min-w-0 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-8 max-w-3xl text-center">
-          <h2 id={headingId} className="mb-6 text-3xl font-bold leading-tight text-foreground md:text-4xl">{title}</h2>
+      <div className={compact ? "min-w-0" : "container mx-auto min-w-0 px-4 sm:px-6 lg:px-8"}>
+        <div className={compact ? "mb-5" : "mx-auto mb-8 max-w-3xl text-center"}>
+          <h2 id={headingId} className={compact ? "text-2xl font-black leading-tight text-foreground sm:text-3xl" : "mb-6 text-3xl font-bold leading-tight text-foreground md:text-4xl"}>{title}</h2>
+          {!compact && <>
           <h3 className="mb-3 text-xl font-bold text-primary">{label}</h3>
           <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
             {description}
           </p>
+          </>}
         </div>
 
         {loading ? (
@@ -79,7 +81,7 @@ export function StudentShowcaseSection({ title = "不誇張，老師真的帶著
         ) : (
           <>
             <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">共 {works.length} 件學員作品 · 左右滑動查看</p>
+              <p className="text-xs text-muted-foreground">{compact ? "AI創業家學員網站 · 左右滑動查看" : `共 ${works.length} 件學員作品 · 左右滑動查看`}</p>
               <div className="flex gap-2">
                 {([-1, 1] as const).map((direction) => (
                   <button key={direction} type="button" onClick={() => scroll(direction)} aria-label={direction < 0 ? "向左瀏覽學員作品" : "向右瀏覽學員作品"} aria-controls="student-results-track" className="rounded-full border border-border p-2 hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
@@ -111,11 +113,11 @@ export function StudentShowcaseSection({ title = "不誇張，老師真的帶著
           </>
         )}
 
-        <div className="mt-6 text-center">
+        {!compact && <div className="mt-6 text-center">
           <a href={`${basePath}/showcase`} className="inline-flex items-center gap-2 rounded-full border border-primary/30 px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/10">
             前往學員作品區域（看更多）<ArrowRight className="h-4 w-4" />
           </a>
-        </div>
+        </div>}
       </div>
     </section>
   );
