@@ -146,12 +146,15 @@ export function PhysicalClassesStory() {
 
     <section id="bonus-pack" className="pc-panel" aria-labelledby="bonus-pack-h">
       <SectionHead id="bonus-pack-h" pill="超級主理人 · 七大贈品" icon={Package} title="來到這裡，你不用擔心，我們會直接送你超強輔助包" />
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {STAFF_BONUS_ITEMS.map((item, index) => <li key={item} className={`${CARD} flex items-start gap-3 p-5`}>
-          <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-black text-primary">{index + 1}</span>
-          <p className="pt-1 text-sm font-bold leading-relaxed">{item}</p>
-        </li>)}
-      </ul>
+      <img
+        src="https://gork.b-cdn.net/web/ai-super-owner/bonus-pack-1000x800.png"
+        alt={`超級主理人七大贈品：${STAFF_BONUS_ITEMS.join("；")}`}
+        width={1000}
+        height={800}
+        loading="lazy"
+        decoding="async"
+        className="block h-auto w-full rounded-2xl"
+      />
     </section>
 
     <section id="free-webinar" aria-labelledby="final-h" className="overflow-hidden rounded-3xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 via-card to-blue-50 p-6 sm:p-8">
