@@ -81,7 +81,7 @@ export const PHYSICAL_CLASSES_SALES_CONFIG: PhysicalClassesSalesConfig = {
   heroVideoUrl: null,
   // 主視覺資訊卡文字（「工具」卡會自動使用 toolName）
   heroFacts: {
-    mode: "實體課＋線上課同步直播",
+    mode: "線上直播或實體到場，依需求選擇",
     time: "09:30–16:30（課程共 6 小時）",
     replay: "一年內無限回放，含新知識更新",
   },
