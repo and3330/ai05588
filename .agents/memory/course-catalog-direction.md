@@ -2,6 +2,14 @@
 name: Course catalog simplification
 description: Owner's four-course catalog and request to eliminate overlapping administration.
 ---
+
+## Central pricing direction
+
+The owner wants every selling price editable in the administration UI, one standard price per offer, with friend discounts and coupons handling promotions rather than repeatedly changing prices in code.
+
+**Why:** repeated price changes and overlapping configuration screens have become confusing.
+
+**How to apply:** consolidate price sources and discount administration; preserve historical orders. Confirm whether automatic alumni pricing is to be retired for new purchases before removing that existing benefit.
 The owner defines the current offering as four courses: 創業家、影片課程、主理人、免費直播. Course creation must remain available; these are the current offerings, not a permanent hardcoded limit.
 
 **Why:** the owner says course administration has become confusing, with repeated settings and blocked workflows, and requested an audit and redesign plan.
