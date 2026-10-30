@@ -248,10 +248,7 @@ export function PhysicalClassesRegisterCard() {
   ];
   return <div data-testid="register-card" className="pc-card overflow-hidden">
     <div className="pc-card-head p-5">
-      <Pill icon={Sparkles}>限時免費線上說明會</Pill>
-      <h2 className="mt-3 text-2xl font-black leading-tight">AI 超級主理人</h2>
-      <p className={`mt-1 text-sm ${MUTED}`}>打造你的第一支 AI 數位軍團｜一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
-      <p data-testid="card-community" className="mt-3 flex items-start gap-1.5 text-sm font-black"><Flame aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" /><span>從 2026 年初至今，已有 {freeCourseStudentCount} 位同學上過小安老師的免費課程！</span></p>
+      <h2 className="text-2xl font-black leading-tight">報名 AI 超級主理人</h2>
     </div>
     <div className="space-y-4 p-5">
       <div className="pc-inset p-4">
