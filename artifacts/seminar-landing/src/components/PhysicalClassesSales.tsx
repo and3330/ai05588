@@ -63,13 +63,6 @@ export function PhysicalClassesHero() {
   </div></header>;
 }
 
-const ROLES = [
-  { r: "客服專員", job: "回覆常見問題、整理詢問", you: "報價、退款、例外" },
-  { r: "內容編輯", job: "依品牌語氣產出草稿", you: "審稿、決定發佈" },
-  { r: "行銷企劃", job: "拆出活動企劃與素材清單", you: "選方向、控預算" },
-  { r: "營運助理", job: "彙整名單、訂單與週報", you: "看重點、做決定" },
-];
-
 const DAY = [
   { t: "商業模式拆解", d: "用自己的網站畫出營收路徑。" },
   { t: "組織設計", d: "決定第一批 AI 員工與交接。" },
@@ -94,31 +87,25 @@ export function PhysicalClassesStory() {
     <PhysicalClassesIntro />
 
     <section id="team" className="pc-panel" aria-labelledby="team-h">
-      <SectionHead id="team-h" pill={`直播示範 · ${CFG.toolName} 員工`} icon={Bot} title="每位員工有職責，也有交給你審的那一步" sub="角色為直播中的示範配置，實際配置依你的網站設計；不代表保證支援特定平台整合。" />
-      <div className="mb-3 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-primary/5 p-4">
-        <UserCheck aria-hidden className="h-5 w-5 text-primary" /><p className="text-sm font-black">你（老闆）：決策與審核</p>
+      <SectionHead id="team-h" pill="認識帶你實作的人" icon={UserCheck} title="為什麼小安老師做得到？" sub="不只教你使用工具，而是把自己經營事業的經驗，變成你能跟著實作的方法。" />
+      <div data-testid="instructor-proof-count" className="mb-6 rounded-2xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 via-card to-accent/10 p-5 sm:p-7">
+        <p className="text-sm font-bold">AI創業家學習社群</p>
+        <p data-testid="community-count" className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-4xl font-black tracking-tight text-primary sm:text-5xl">{formatCommunityCount()}</span>
+          <span className="text-base font-bold">人加入學習</span>
+        </p>
+        <p className={`mt-3 text-xs leading-relaxed ${MUTED}`}>沿用 AI創業家頁的社群展示人數，非即時統計，亦非實際授課或付費學員人數。</p>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {ROLES.map(r => <li key={r.r} className={`${CARD} p-5`}>
-          <h3 className="text-base font-black">{r.r}</h3>
-          <p className={`mt-2 text-sm ${MUTED}`}>負責：{r.job}</p>
-          <p className="mt-1 flex items-center gap-1.5 text-sm font-bold"><ShieldCheck aria-hidden className="h-4 w-4 text-primary" />你審：{r.you}</p>
-        </li>)}
-      </ul>
+      <InstructorMedia />
       <div data-testid="founder-results" className={`${CARD} mt-6 p-5 sm:p-6`}>
         <Pill icon={Sparkles}>前導課程 · AI創業家學員成果</Pill>
         <p className={`mt-3 text-sm leading-relaxed ${MUTED}`}>以下為 AI創業家（VibeCoding 線上課）學員公開的網站作品，並非「AI 超級主理人」的課程成果。</p>
-        <p data-testid="community-count" className="mt-3 text-sm font-bold">
-          AI創業家學習社群：已有 <span className="text-primary">{formatCommunityCount()}</span> 人加入學習
-          <span className={`block text-xs font-normal ${MUTED}`}>與首頁相同的展示人數，非即時統計、非付費學員數</span>
-        </p>
         <div className="-mx-5 sm:-mx-6 [&_section]:!py-6">
           <StudentShowcaseSection className="bg-transparent py-6" headingId="founder-results-title" title="AI創業家學員成果" label="學員作品集" description="來自 AI創業家學員的真實公開作品，點擊卡片前往作品網站。" />
         </div>
       </div>
     </section>
 
-    <InstructorMedia />
     <NarrativeValue />
 
     <section id="day" className="pc-panel" aria-labelledby="day-h">
@@ -201,8 +188,14 @@ const INTERVIEWS = [
 
 /** Genuine instructor photo + interviews, re-used from Home with explicit attribution. */
 function InstructorMedia() {
-  return <section id="instructor" className="pc-panel" aria-labelledby="ins-h">
-    <SectionHead id="ins-h" pill="授課講師 · AI大學" icon={UserCheck} title="ANDY 小安老師｜我自己就是一人公司" sub="以下照片、採訪影片與媒體報導來自 AI大學｜AI University 講師介紹，非本課程宣傳片或學員成果。" />
+  return <div id="instructor" aria-labelledby="ins-h">
+    <h3 id="ins-h" className="text-xl font-black leading-snug sm:text-2xl">ANDY 小安老師｜我自己就是一人公司</h3>
+    <div className={`${CARD} my-5 space-y-3 p-5 sm:p-6`}>
+      <p className="text-base font-bold">真正走過創業現場，才懂你卡在哪裡。</p>
+      <p className={`text-sm leading-relaxed ${MUTED}`}>從教育、餐飲、清潔，到行銷與電商，小安老師走過不同產業的創業現場。不只是研究工具，而是親自面對找客戶、做產品、經營團隊與建立流程的每一步。</p>
+      <p className={`text-sm leading-relaxed ${MUTED}`}>他把走過的經驗與實際經營的事業系統，整理成能一步步實作的課程，陪你從想法走向落地。</p>
+      <p className="border-l-2 border-primary pl-3 text-sm font-bold text-primary">先理解生意，再讓 AI 成為你的助力。</p>
+    </div>
     <div className="grid gap-6 sm:grid-cols-[200px_1fr] sm:items-start">
       <figure className="mx-auto w-full max-w-[220px]">
         <div className="overflow-hidden rounded-2xl bg-gradient-to-b from-primary/15 to-accent/5 px-3 pt-3">
@@ -220,7 +213,7 @@ function InstructorMedia() {
       </div>
     </div>
     <NarrativeSoloOrg />
-  </section>;
+  </div>;
 }
 
 /** Registration info (right column, sticky on desktop). Only verified course facts; dates/prices/seats live on the next page. */
