@@ -56,7 +56,9 @@ try {
     assert(!/待補|TBD|範例/.test(narrative));
     for (const selector of ["#demo", "#testimonials", "#guarantee", '[data-testid="urgency"]', '[data-testid="value-total"]', '[data-testid="value-offer"]']) assert.equal(await page.$(selector), null, `${selector} must be hidden without configuration`);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "No horizontal overflow");
-    assert((await page.$eval(button, el => el.textContent)).includes("參加限時免費講座"));
+    assert((await page.$eval(button, el => el.textContent)).includes(width < 1024 ? "參加限時說明會" : "參加限時免費講座"));
+    assert.equal(await page.$eval('[data-testid="floating-purchase"]', el => el.textContent), "直接購買課程");
+    assert.equal(await page.$eval('[data-testid="floating-purchase"]', el => new URL(el.href).pathname), "/physical-classes/register");
     await page.$eval(button, el => el.click());
     await page.waitForSelector('[role="dialog"]');
     assert((await page.$eval('[role="dialog"]', el => el.innerText)).includes("正在載入報名表單"));
