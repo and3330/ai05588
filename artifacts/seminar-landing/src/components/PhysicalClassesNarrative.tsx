@@ -1,6 +1,7 @@
 // Six-stage sales narrative for /physical-classes (確認→差異→信任→價值→銷售過渡→銷售).
 // All figures come from lib/physicalClassesSalesConfig.ts; unset items are omitted entirely.
 import type { ReactNode } from "react";
+import { PhysicalClassesMarketingVideos } from "./PhysicalClassesMarketingVideos";
 import { Link } from "wouter";
 import { ArrowRight, Check, X, MessageSquare, UserPlus, Bot, Newspaper, Sun, Moon, ShieldCheck, Gift, Clock, PlayCircle, Quote, Compass, ExternalLink } from "lucide-react";
 import { registerHref } from "./PhysicalClassesStory";
@@ -22,13 +23,13 @@ function Head({ id, step, title, sub }: { id: string; step: string; title: React
 /** 01 確認 — 你不是不努力 */
 export function NarrativeConfirm() {
   const pains = ["留言、私訊、客服信，全部自己回", "貼文、報表、名單，想到才做", "每天忙到晚上，真正該想的決定還沒開始"];
-  return <section id="confirm" className="pc-panel" aria-labelledby="confirm-h">
+  return <><PhysicalClassesMarketingVideos /><section id="confirm" className="pc-panel" aria-labelledby="confirm-h">
     <Head id="confirm-h" step="01 · 先確認你的處境" title={<>你不是不努力，<span className="text-primary">你只是一直一個人在扛。</span></>} />
     <ul className="grid gap-2">
       {pains.map(p => <li key={p} className={`${CARD} flex items-start gap-3 p-4 text-sm font-bold`}><span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />{p}</li>)}
     </ul>
     <p className={`mt-4 text-sm leading-relaxed ${MUTED}`}>網站做好了，生意開始動了，工作量卻全部回到你一個人身上。問題不在你，在於沒有人替你分工。</p>
-  </section>;
+  </section></>;
 }
 
 const COMPARE = [
