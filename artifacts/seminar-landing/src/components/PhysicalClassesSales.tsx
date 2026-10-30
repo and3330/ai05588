@@ -12,7 +12,7 @@ import { StaffWebinarCountdown } from "./StaffWebinarCountdown";
 import { PhysicalClassesIntro } from "./PhysicalClassesIntro";
 import { PhysicalClassesComparison } from "./PhysicalClassesComparison";
 import { NarrativeSoloOrg, NarrativeSales } from "./PhysicalClassesNarrative";
-import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, STAFF_BONUS_ITEMS, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
+import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, STAFF_BONUS_ITEMS, STAFF_WEBINAR_CONFIRMED_REGISTRATIONS, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
 import "./physical-classes.css";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
@@ -247,8 +247,16 @@ export function PhysicalClassesRegisterCard() {
     { icon: Bot, t: `主題：認識 ${CFG.toolName}，讓 AI 接手工作` },
   ];
   return <div data-testid="register-card" className="pc-card overflow-hidden">
-    <div className="pc-card-head p-5">
-      <h2 className="text-2xl font-black leading-tight">報名 AI 超級主理人</h2>
+    <div className="pc-card-head px-4 py-3">
+      <h2 className="text-lg font-black leading-tight">報名 AI 超級主理人</h2>
+      <div className="mt-2" data-testid="staff-registration-count">
+        <p className={`text-xs font-bold leading-normal ${MUTED}`}>
+          已有 <strong className="mx-0.5 text-lg font-black tabular-nums text-primary">{STAFF_WEBINAR_CONFIRMED_REGISTRATIONS.toLocaleString("zh-TW")}</strong> 人報名本次講座
+        </p>
+        <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-primary/10">
+          <div className="h-full w-full rounded-full bg-gradient-to-r from-primary to-blue-500" />
+        </div>
+      </div>
     </div>
     <div className="space-y-4 p-5">
       <div className="pc-inset p-4">
