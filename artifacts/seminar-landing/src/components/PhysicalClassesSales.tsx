@@ -266,7 +266,7 @@ export function PhysicalClassesRegisterCard() {
       </div>
       <div role="note" className="flex gap-2.5 rounded-xl border border-amber-500/40 bg-amber-50 p-3.5 text-[13px] leading-relaxed">
         <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-        <p><span className="font-black text-amber-900">先參加 AI 超級主理人課程說明會。</span><span className={`block ${MUTED}`}>了解課程內容與學習方式，再決定適合你的方案。說明會報名即將開放。</span></p>
+        <p className="font-black text-amber-900">報名直播即送 {CFG.toolName} 個人助理懶人包！</p>
       </div>
       <StaffWebinarCountdown />
       <StaffWebinarButton testId="card-register" label="立即報名免費說明會" className="pc-cta flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 font-black text-white transition hover:-translate-y-0.5" />
