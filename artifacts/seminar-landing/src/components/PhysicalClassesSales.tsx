@@ -66,14 +66,6 @@ export function PhysicalClassesHero() {
   </div></header>;
 }
 
-const DAY = [
-  { t: "商業模式拆解", d: "用自己的網站畫出營收路徑。" },
-  { t: "組織設計", d: "決定第一批 AI 員工與交接。" },
-  { t: "寫工作說明書", d: "職責、規則、產出與審核點。" },
-  { t: "架設與試跑", d: "放進流程，跟著試跑修正。" },
-  { t: "30–90 天計畫", d: "目標與每週節奏，帶清單下課。" },
-];
-
 const FAQ = [
   { q: "上完一日實作課，30–90 天目標就完成了嗎？", a: "不是。課堂完成的是目標設定、執行計畫與員工架設內容；目標要在接下來 30 到 90 天由你帶著 AI 員工推進。" },
   { q: "AI 員工可以完全不用管、自動幫我賺錢嗎？", a: "不行，我們也不做這種承諾。方向、品質與最後決定仍需要你審核，成效取決於你的生意與執行。" },
@@ -108,13 +100,13 @@ export function PhysicalClassesStory() {
 
     <section id="day" className="pc-panel" aria-labelledby="day-h">
       <SectionHead id="day-h" pill="09:30–16:30 · 一日實作" icon={Clock} title="一日課程時間怎麼安排？" sub="課程共 6 小時，可選線上直播或實體到場，老師全天陪跑。課後一年內無限回放，含新知識更新。" />
-      <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {DAY.map((d, i) => <li key={d.t} className={`${CARD} p-4`}>
-          <p className="text-xs font-bold text-primary">第 {i + 1} 段</p>
-          <h3 className="mt-1 text-sm font-black">{d.t}</h3>
-          <p className={`mt-1 text-xs leading-relaxed ${MUTED}`}>{d.d}</p>
-        </li>)}
-      </ol>
+      <ExpandableImage
+        src="https://gork.b-cdn.net/web/ai-super-owner/schedule-a4.png"
+        title="AI 超級主理人一日課程時間安排"
+        alt="AI 超級主理人一日課程時間安排與各時段學習內容"
+        width={1240}
+        height={4522}
+      />
     </section>
 
     <section id="prereq" className="pc-panel" aria-labelledby="prereq-h">
