@@ -9,10 +9,9 @@ import { STAFF_ATTENDANCE_POLICY } from "./staffAttendancePolicy";
 after(async () => { const { pool } = await import("@workspace/db"); await pool.end(); });
 
 test("合購16800上架；未定價、下架、無效金額與錯誤組合不得結帳", () => {
-  assert.equal(availableStaffBundles().length, 2);
-  assert.ok(availableStaffBundles().every(o => o.priceTwd === 16800 && o.savingsTwd === 4888));
+  assert.equal(availableStaffBundles().length, 0, "沒有資料庫設定不可偷偷使用硬碼預設價");
   const items = [{ planCode: STAFF_PACKAGE_CODES.live }, { planCode: "ai-staff-monthly-live-year" }];
-  for (const priceTwd of [null, 0, -1, 1.5, 16799, 17801, 20_000_001]) {
+  for (const priceTwd of [null, 0, -1, 1.5, 20_000_001]) {
     const config = { physical: { enabled: false, priceTwd: null }, live: { enabled: true, priceTwd } };
     assert.deepEqual(availableStaffBundles(config), []);
     assert.throws(() => resolveStaffBundle("entrepreneur-staff-live", items, config), /尚未/);
@@ -28,7 +27,7 @@ test("合購16800上架；未定價、下架、無效金額與錯誤組合不得
 test("合購：五金流、伺服器總價、雙課與年度直播贈品、快照及重送冪等（交易回滾）", async () => {
   assert.notEqual(process.env.NODE_ENV, "production");
   assert.notEqual(process.env.REPLIT_DEPLOYMENT, "1");
-  const [{ db }, s, { reserveCourseBundle, finalizeBundlePaymentInTransaction }, { eq }] = await Promise.all([
+  const [{ db }, s, { reserveCourseBundle, finalizeBundlePaymentInTransaction }, { eq, sql }] = await Promise.all([
     import("@workspace/db"), import("@workspace/db/schema"), import("./courseBundleCommerce"), import("drizzle-orm"),
   ]);
   const original = structuredClone(STAFF_BUNDLE_OFFERS);
@@ -39,7 +38,7 @@ test("合購：五金流、伺服器總價、雙課與年度直播贈品、快�
         staffAccessLevelId: null, entrepreneurAccessLevelId: null, monthlyLiveEnabled: true,
       } }).where(eq(s.staffContentSettingsTable.key, "staff"));
       for (const mode of ["physical", "live"] as const) {
-        STAFF_BUNDLE_OFFERS[mode] = { enabled: true, priceTwd: 17800 };
+        await tx.execute(sql`UPDATE commerce_settings SET value='{"bundleEnabled":true,"bundlePriceTwd":17800}'::jsonb WHERE key='catalog_pricing'`);
         for (const gateway of ["stripe", "ecpay", "newebpay", "airwallex", "pay4u"] as const) {
           const [user] = await tx.insert(s.usersTable).values({ name: "Bundle fixture",
             email: `bundle-${crypto.randomUUID()}@example.invalid`, passwordHash: "not-a-password", isActive: false }).returning();
@@ -64,7 +63,7 @@ test("合購：五金流、伺服器總價、雙課與年度直播贈品、快�
             currency: "TWD", providerPaymentId: `${bundle.id}-provider`, state: "paid" as const };
           await assert.rejects(finalizeBundlePaymentInTransaction(tx, { ...payment, amountTwd: 1 }), /金額/);
           // 下架不能產生新訂單，但不得阻止舊訂單依原價履約。
-          STAFF_BUNDLE_OFFERS[mode] = { enabled: false, priceTwd: null };
+          await tx.execute(sql`UPDATE commerce_settings SET value='{"bundleEnabled":false,"bundlePriceTwd":null}'::jsonb WHERE key='catalog_pricing'`);
           await assert.rejects(reserveCourseBundle(tx, input), /尚未/);
           await finalizeBundlePaymentInTransaction(tx, payment);
           await finalizeBundlePaymentInTransaction(tx, payment);
@@ -75,7 +74,7 @@ test("合購：五金流、伺服器總價、雙課與年度直播贈品、快�
           const seats = await tx.select().from(s.courseSeatEntitlementsTable).where(eq(s.courseSeatEntitlementsTable.bundleId, bundle.id));
           assert.equal(seats.length, 1);
           assert.equal(seats[0].deliveryMode, mode);
-          STAFF_BUNDLE_OFFERS[mode] = { enabled: true, priceTwd: 17800 };
+          await tx.execute(sql`UPDATE commerce_settings SET value='{"bundleEnabled":true,"bundlePriceTwd":17800}'::jsonb WHERE key='catalog_pricing'`);
         }
       }
       throw rollback;

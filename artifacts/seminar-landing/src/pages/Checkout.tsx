@@ -5,7 +5,8 @@ import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/Purcha
 import { tracking } from "../lib/tracking";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { useSimplified } from "../lib/useSimplified";
-import { useCountdownTimer, CountdownTimer, SEMINAR_PRICE_BEFORE } from "../components/CountdownTimer";
+import { useCountdownTimer, CountdownTimer } from "../components/CountdownTimer";
+import { activePrice, fetchCommercePricing, useEntrepreneurPrice } from "../lib/commerce-pricing";
 import { CheckoutFaq } from "../components/CheckoutFaq";
 import { CourseEnrollmentProgress } from "../components/CourseEnrollmentProgress";
 import pay4uTutorial1 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_1_1787652600258.jpg";
@@ -176,7 +177,11 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   // 倒數結束後，這頁的價格（含送往後端的收款金額）真的調漲 NT$100。
   const remaining = useCountdownTimer();
   const priceExpired = remaining !== null && remaining <= 0;
-  const basePrice = includesPhysicalClass && physicalPlan?.price != null ? physicalPlan.price : SEMINAR_PRICE_BEFORE;
+  // 標準價只來自 /api/commerce-pricing；未載入、停售或讀取失敗時 basePrice 為 0 並阻擋付款（不使用硬碼備援價）。
+  const entPricing = useEntrepreneurPrice();
+  const standardPrice = entPricing.price;
+  const basePrice = includesPhysicalClass && physicalPlan?.price != null ? physicalPlan.price : (standardPrice ?? 0);
+  const priceReady = (includesPhysicalClass && physicalPlan?.price != null) || standardPrice != null;
   const physicalPayableTotal = (partnerApplied?.finalPrice ?? basePrice) + (includesPhysicalClass || !cohortState.selected ? 0 : newStudentPrice(cohortState.selected));
   const physicalPayment = useCohortPaymentConfirmation(JSON.stringify([
     physicalPlan, cohortState.selectedId, cohortState.selected, physicalPayableTotal, name, email, countryCode,
@@ -240,6 +245,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   async function runPartnerValidation(rawCode: string): Promise<{ applied: AppliedPartner | null; message: string }> {
     const code = rawCode.trim().toUpperCase();
     if (!code) return { applied: null, message: "請輸入合作碼" };
+    if (!priceReady || basePrice <= 0) return { applied: null, message: "價格尚未載入，請稍後再試" };
     try {
       const res = await fetch(`${apiBase}/partner/validate/${encodeURIComponent(code)}?basePrice=${basePrice}&planCode=seminar`);
       const data = await res.json();
@@ -319,6 +325,22 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
     e.preventDefault();
     setError("");
     if (physicalPlanLoading) { setError("正在確認方案，請稍後再試"); return; }
+    if (!priceReady || !Number.isSafeInteger(basePrice) || basePrice <= 0) {
+      setError(entPricing.loading ? "正在載入價格，請稍後再試" : "目前無法取得有效價格或方案未開放，未建立付款。請重新整理後再試。"); return;
+    }
+    if (!(includesPhysicalClass && physicalPlan?.price != null)) {
+      // 付款前向伺服器重新確認標準價；與畫面不同時停止並更新畫面，不靜默改用新價格。
+      try {
+        const fresh = activePrice((await fetchCommercePricing(true)).entrepreneur);
+        if (fresh !== basePrice) {
+          entPricing.retry();
+          setError(fresh == null ? "此方案目前已停止販售，未建立付款。" : `價格已更新為 NT$ ${fresh.toLocaleString()}，畫面已更新，請確認後再送出。`);
+          return;
+        }
+      } catch {
+        setError("無法向伺服器確認最新價格，未建立付款。請稍後再試。"); return;
+      }
+    }
     if (includesPhysicalClass && (!cohortState.selected || !isBookable(cohortState.selected))) {
       setError("此方案含實體課，請先選擇開放報名的梯次"); return;
     }
@@ -835,12 +857,13 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                   前 1000 名學員優惠
                 </div>
                 <div className="inline-flex items-center px-5 py-2 rounded-full bg-red-500 text-white text-2xl font-black shadow-lg mb-3">新客優惠</div>
-                <div className="mb-2">
-                  <span className="text-sm text-muted-foreground line-through mr-2">{formatCurrency(29600, currency)}</span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 {formatCurrency(29600 - basePrice, currency)}</span>
-                </div>
+                {!priceReady && (
+                  <div role={entPricing.loading ? "status" : "alert"} className="mb-2 rounded-lg bg-muted px-3 py-2 text-sm" data-testid="text-price-unavailable">
+                    {entPricing.loading ? "價格載入中…" : <>無法取得價格，暫停付款。<button type="button" className="underline font-bold" onClick={entPricing.retry}>重新載入</button></>}
+                  </div>
+                )}
                 <div className="mb-1">
-                  {partnerApplied ? (
+                  {!priceReady ? null : partnerApplied ? (
                     <>
                       <span className="text-2xl font-bold text-muted-foreground line-through mr-2">{formatCurrency(basePrice, currency)}</span>
                       <span className="text-5xl font-black text-primary">{formatCurrency(partnerApplied.finalPrice, currency)}</span>
@@ -1091,7 +1114,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
 
                 <button
                   type="submit"
-                  disabled={loading || !agreedToContract}
+                  disabled={loading || !agreedToContract || !priceReady}
                   className="group w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-bold transition-all duration-300 hover:-translate-y-1 bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 text-lg"
                 >
                   {loading ? (

@@ -65,7 +65,7 @@ function VslFloatingBar({ onClick, show }: { onClick: () => void; show: boolean 
 export default function Vsl() {
   const checkoutRef = useRef<HTMLDivElement>(null);
   const [showBar, setShowBar] = useState(false);
-  const { expired: seminarExpired } = useSeminarPricing();
+  const { expired: seminarExpired, priceLabel: entPriceLabel } = useSeminarPricing();
 
   useEffect(() => {
     tracking.viewContent("vsl_landing");
@@ -145,7 +145,7 @@ export default function Vsl() {
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </button>
             <p className="text-xs text-muted-foreground mt-3">
-              原價 NT$ 29,600 · 現行優惠價 NT$ 8,888
+              現行價 {entPriceLabel}
             </p>
           </div>
         </div>

@@ -9,8 +9,8 @@ import {
   orderLinesTable, servicePurchasesTable,
 } from "@workspace/db/schema";
 import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
-import { SEMINAR_DEADLINE_MS, SEMINAR_BASE_PRICE, SEMINAR_EXPIRED_PRICE } from "./seminar-timer";
-import type { AppliedPartnerCode } from "../routes/partner";
+import { founderPrice } from "./commercePricing";
+import { normalizeDiscountPlan, type AppliedPartnerCode } from "../routes/partner";
 import { isEligibleCourseAddonSelection } from "./serviceCommercePolicy";
 import { hasCurrentAttendanceConsent, attendanceConsentSnapshot, type AttendanceConsentInput } from "./staffAttendancePolicy";
 
@@ -62,12 +62,12 @@ export async function reserveDiscount(tx: Tx, code: string | undefined, price: n
   if (!row || !row.active || (row.startsAt && row.startsAt > now) || (row.expiresAt && row.expiresAt <= now) ||
     (row.maxUses !== null && row.usedCount >= row.maxUses) ||
     (row.applicableAmount !== null && row.applicableAmount !== price) ||
-    (row.applicablePlanCodes?.length && !row.applicablePlanCodes.map(c => c.trim().toLowerCase()).includes(planCode.toLowerCase()))) {
+    (row.applicablePlanCodes?.length && !row.applicablePlanCodes.map(normalizeDiscountPlan).includes(normalizeDiscountPlan(planCode)))) {
     throw new CohortCheckoutError("優惠碼無效、已到期或不適用此方案");
   }
   const discountType = row.discountType === "percent" ? "percent" as const : "fixed" as const;
   const discount = discountType === "percent" ? Math.round(price * Math.max(0, Math.min(100, row.discountValue)) / 100) : Math.max(0, row.discountValue);
-  const finalPrice = Math.max(100, price - discount);
+  const finalPrice = Math.max(Math.min(100, price), price - discount);
   await tx.update(partnerCodesTable).set({ usedCount: row.usedCount + 1, updatedAt: now }).where(eq(partnerCodesTable.id, row.id));
   return { code: normalized, partnerName: row.partnerName, discountType, discountValue: row.discountValue, discountAmount: price - finalPrice, finalPrice };
 }
@@ -218,12 +218,12 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
       }
     } else if (code === "seminar" || code === "ai-video") {
       grant = { version: 1, mode: "legacy", planCode: code, courseSlugs: [code === "seminar" ? "vibecoding" : "ai-video"] };
-      onlineAmountTwd = code === "seminar" ? (now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE) : 5980;
+      onlineAmountTwd = code === "seminar" ? await founderPrice(tx) : 5980;
     } else throw new CohortCheckoutError("找不到課程方案");
     if (addonIds.length && !planId) throw new CohortCheckoutError("此舊版方案尚未設定可加購服務，請移除加購或選擇正式課程方案");
     // Preserve legacy seminar calendar pricing; an explicitly inclusive plan
     // instead sells its own total price, with no additional physical charge.
-    if (code === "seminar" && !includesPhysicalClass) onlineAmountTwd = now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE;
+    if (code === "seminar" && !includesPhysicalClass) onlineAmountTwd = await founderPrice(tx);
     const slugs = grant.mode === "legacy" ? grant.courseSlugs : grant.courses.map(c => c.courseSlug);
     if (!slugs.includes(course.slug)) throw new CohortCheckoutError("此方案不包含班次對應課程");
     partner = await reserveDiscount(tx, input.partnerCode, onlineAmountTwd, code);

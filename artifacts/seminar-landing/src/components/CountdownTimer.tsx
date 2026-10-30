@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { Clock } from "lucide-react";
+import { useEntrepreneurPrice } from "../lib/commerce-pricing";
 
 // 全站統一的優惠截止時間（台北時間 2026/8/16 23:59:59）。
-// 保留舊倒數；新客標準價固定 NT$8,888，不受倒數影響。
+// 保留舊倒數；新客標準價由後台統一價格設定決定，不受倒數影響。
 export const SEMINAR_DEADLINE_MS = new Date("2026-08-16T23:59:59+08:00").getTime();
 
 // 所有頁面的倒數計時器都倒數到同一個固定期限；到期後 remaining 為 0，
@@ -20,15 +21,12 @@ export function useCountdownTimer() {
   return remaining;
 }
 
-export const SEMINAR_PRICE_BEFORE = 8888;
-export const SEMINAR_PRICE_AFTER = SEMINAR_PRICE_BEFORE;
-
-// 期限前/後應顯示的課程價格（與伺服器收款邏輯同一組常數與期限）。
+// 倒數只負責視覺；價格一律讀取 /api/commerce-pricing，不在前端決定。
 export function useSeminarPricing() {
   const remaining = useCountdownTimer();
   const expired = remaining !== null && remaining <= 0;
-  const price = expired ? SEMINAR_PRICE_AFTER : SEMINAR_PRICE_BEFORE;
-  return { remaining, expired, price, priceLabel: `NT$ ${price.toLocaleString()}` };
+  const { price, priceLabel, loading, error } = useEntrepreneurPrice();
+  return { remaining, expired, price, priceLabel, loading, error };
 }
 
 export function CountdownTimer({ remaining }: { remaining: number | null }) {

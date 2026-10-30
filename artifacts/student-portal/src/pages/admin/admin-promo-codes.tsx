@@ -32,8 +32,8 @@ interface PlanOption {
 }
 
 const LEGACY_PLAN_OPTIONS: PlanOption[] = [
-  { code: "seminar", title: "說明會限定方案（NT$ 6,888）", price: 6888, productTitle: "通用方案代碼" },
-  { code: "direct", title: "直接購買（NT$ 7,980）", price: 7980, productTitle: "通用方案代碼" },
+  { code: "seminar", title: "AI創業家完整版（相容舊碼，同統一售價）", price: 0, productTitle: "通用方案代碼" },
+  { code: "direct", title: "直接購買（相容舊碼）", price: 0, productTitle: "通用方案代碼" },
   { code: "ai-video", title: "AI 影音實戰（舊代碼，NT$ 5,980）", price: 5980, productTitle: "通用方案代碼" },
 ];
 

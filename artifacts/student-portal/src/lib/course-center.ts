@@ -9,6 +9,13 @@ export const MANAGED_PLAN_CODES = [
   "ai-staff-monthly-live-year",
 ] as const;
 
+/** Plans whose price/isActive are owned by the central commerce pricing (統一價格管理). */
+export const CENTRAL_PRICED_PLAN_CODES = [...MANAGED_PLAN_CODES, "seminar", "vibecoding-single", "vibecoding-starter-six"] as const;
+export function isCentralPricedPlanCode(code: string | null | undefined) {
+  return !!code && (CENTRAL_PRICED_PLAN_CODES as readonly string[]).includes(code);
+}
+export const CENTRAL_PRICING_HREF = "/admin/products#commerce-pricing";
+
 /** Parent products whose generic edit/create-child actions are guarded by the API. */
 export const MANAGED_PRODUCT_SLUGS = ["ai-staff-packages", "ai-monthly-live"] as const;
 

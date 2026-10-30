@@ -6,6 +6,10 @@ import { eq, and, or, isNull, sql, gt, lte } from "drizzle-orm";
 const router: IRouter = Router();
 
 const MIN_FINAL_PRICE = 100;
+export function normalizeDiscountPlan(code: string) {
+  const value=code.trim().toLowerCase();
+  return value === "seminar" ? "vibecoding-single" : value;
+}
 
 export interface AppliedPartnerCode {
   code: string;
@@ -38,8 +42,8 @@ export async function validatePartnerCode(
   if (!row) return null;
   if (row.applicableAmount != null && row.applicableAmount !== basePrice) return null;
   if (Array.isArray(row.applicablePlanCodes) && row.applicablePlanCodes.length > 0) {
-    const normalized = (planCode ?? "").trim().toLowerCase();
-    const allowed = row.applicablePlanCodes.map((c) => String(c).trim().toLowerCase());
+    const normalized = normalizeDiscountPlan(planCode ?? "");
+    const allowed = row.applicablePlanCodes.map((c) => normalizeDiscountPlan(String(c)));
     if (!normalized || !allowed.includes(normalized)) return null;
   }
 
@@ -51,7 +55,7 @@ export async function validatePartnerCode(
   } else {
     discountAmount = Math.max(0, row.discountValue);
   }
-  const finalPrice = Math.max(MIN_FINAL_PRICE, basePrice - discountAmount);
+  const finalPrice = Math.max(Math.min(MIN_FINAL_PRICE, basePrice), basePrice - discountAmount);
   const actualDiscount = basePrice - finalPrice;
 
   return {

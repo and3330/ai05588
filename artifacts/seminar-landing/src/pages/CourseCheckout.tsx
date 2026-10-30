@@ -862,7 +862,7 @@ export default function CourseCheckout() {
           <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-lg">
             <p className="text-sm font-medium text-muted-foreground mb-2">產品結帳</p>
             <h1 className="text-2xl sm:text-3xl font-black">{starterEntry ? "AI創業家入門版" : productTitle}</h1>
-            {starterEntry ? <p className="mt-2 text-sm text-muted-foreground">NT$3,600，僅前六堂錄播課程，不含完整版與每月直播。</p>
+            {starterEntry ? <p className="mt-2 text-sm text-muted-foreground">{(() => { const sp = plans.find((p) => p.code === "vibecoding-starter-six"); return sp && Number.isFinite(sp.price) && sp.price > 0 ? `${formatPlanMoney(sp.price)}，` : ""; })()}僅前六堂錄播課程，不含完整版與每月直播。</p>
               : campaign.subtitle && <p className="mt-2 text-sm text-muted-foreground">{campaign.subtitle}</p>}
           </div>
         ) : (

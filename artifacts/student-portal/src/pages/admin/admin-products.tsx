@@ -8,9 +8,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation, useSearch } from "wouter";
 import { ArrowLeft, ExternalLink, LockKeyhole } from "lucide-react";
-import { MONTHLY_LIVE_SALE_PATH, STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref, isManagedPlanCode, isManagedProductSlug } from "@/lib/course-center";
+import { MONTHLY_LIVE_SALE_PATH, STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref, isCentralPricedPlanCode, isManagedPlanCode, isManagedProductSlug } from "@/lib/course-center";
 import { PlanEditorDialog, formatPlanPrice, type CourseOption, type Plan, type PlanDependencies, type TmplOption } from "@/components/products/plan-editor";
-import { StaffPackageConfig } from "@/components/cohorts/staff-package-config";
+import { CommercePricingPanel } from "@/components/products/commerce-pricing-panel";
 import { StaffContentConfig } from "@/components/cohorts/staff-content-config";
 
 function Badge({ children, variant, className = "" }: { children: React.ReactNode; variant?: "outline" | "secondary" | "destructive"; className?: string }) {
@@ -497,10 +497,11 @@ export default function AdminProducts() {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-foreground/80">
             <li><b>銷售專區（方案群組）</b>：一組一起販售、共用幣別與結帳頁網址的方案，例如某課程的銷售頁。下方每張卡片就是一個銷售專區。</li>
             <li><b>方案</b>：學員實際購買的選項，決定售價、開通哪些課程與是否含選課券。單課或跨課程套裝都在這裡新增與編輯。</li>
-            <li>AI 超級主理人固定方案的售價與內容，在 <Link href={STAFF_SALES_HREF} className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-authority-staff">本頁的 AI 超級主理人專屬設定</Link> 編輯（篩選該課程時顯示）。</li>
+            <li>AI創業家、入門版、AI 超級主理人、每月直播年度方案與合購的<b>售價與上架</b>，只在下方 <a href="#commerce-pricing" className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-authority-pricing">統一價格管理</a> 設定；主理人課程內容在 <Link href={STAFF_SALES_HREF} className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-authority-staff">AI 超級主理人專屬設定</Link>。</li>
             <li>舊版跨課加購價以 USD 計價，與此處 TWD 等方案是另一套仍在使用的機制，位於各課程工作區「銷售方案」分頁的「進階：舊版跨課加購價（USD）」。</li>
           </ul>
         </section>
+        <CommercePricingPanel />
         {planNotice && (
           <div role={planNotice.kind === "error" ? "alert" : "status"} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${planNotice.kind === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`} data-testid="plan-action-notice">
             <span>{planNotice.text}</span>
@@ -522,9 +523,8 @@ export default function AdminProducts() {
           <section id="staff-managed" aria-labelledby="staff-managed-h" className="space-y-4 rounded-2xl border border-primary/25 p-4" data-testid="section-staff-managed">
             <div>
               <h2 id="staff-managed-h" className="text-lg font-bold">AI 超級主理人專屬設定</h2>
-              <p className="mt-1 text-sm text-muted-foreground">主理人實體版、直播版與每月直播年度方案，售價與內容統一在此編輯。下方方案表為唯讀；舊直播方案保留歷史查詢，不再販售。</p>
+              <p className="mt-1 text-sm text-muted-foreground">主理人實體版、直播版與每月直播年度方案的售價在上方「統一價格管理」設定；此處編輯課程內容。下方方案表為唯讀；舊直播方案保留歷史查詢，不再販售。</p>
             </div>
-            <StaffPackageConfig />
             <StaffContentConfig />
           </section>
         )}
@@ -532,9 +532,9 @@ export default function AdminProducts() {
         {(<>
         <Card data-testid="dual-course-offer-section">
           <CardHeader>
-            <CardTitle className="text-lg">雙課合購優惠</CardTitle>
+            <CardTitle className="text-lg">舊雙課合購優惠（AI創業家 vibecoding ＋ AI 影音班 ai-video）</CardTitle>
             <p id="dual-course-offer-help" className="mt-1 text-sm text-muted-foreground">
-              同一筆訂單同時購買 vibecoding ＋ ai-video 時，整筆訂單只折抵一次，不按課程或品項重複折抵，且不可與合作夥伴優惠碼疊加。
+              此為既有的 AI創業家（vibecoding）＋ AI 影音班（ai-video）雙課折扣，<b>不是</b>AI 超級主理人合購（主理人合購請在上方統一價格管理設定）。同一筆訂單同時購買兩門課時，整筆訂單只折抵一次，不按課程或品項重複折抵，且不可與合作夥伴優惠碼疊加。
               線上課與包含實體課的售價仍由各自方案管理；此設定只調整合購折扣，不會改動產品或方案價格。
             </p>
           </CardHeader>
@@ -756,9 +756,11 @@ export default function AdminProducts() {
                               )}
                             </div>
                           ) : (<>
-                          <Button variant={pl.isActive ? "outline" : "default"} size="sm" onClick={() => togglePlanActive(pl)} data-testid={`button-toggle-plan-active-${pl.id}`}>
+                          {isCentralPricedPlanCode(pl.code) ? (
+                            <a href="#commerce-pricing" className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900" data-testid={`link-central-price-${pl.id}`}><LockKeyhole className="h-3 w-3" aria-hidden />售價／上架由統一價格管理</a>
+                          ) : <Button variant={pl.isActive ? "outline" : "default"} size="sm" onClick={() => togglePlanActive(pl)} data-testid={`button-toggle-plan-active-${pl.id}`}>
                             {pl.isActive ? "停用" : "啟用"}
-                          </Button>
+                          </Button>}
                           <Button variant="outline" size="sm" onClick={() => openEditPlan(pl)} data-testid={`button-edit-plan-${pl.id}`}>編輯</Button>
                           {pl.isActive && <Button variant="ghost" size="sm" onClick={() => archivePlan(pl)} data-testid={`button-archive-plan-${pl.id}`}>封存</Button>}
                           {p.isActive && pl.isActive && (
@@ -905,7 +907,8 @@ export default function AdminProducts() {
 function ManagedLink({ testId }: { testId: string }) {
   return (
     <div className="inline-flex flex-col items-start gap-1 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-left text-xs text-amber-900">
-      <span className="inline-flex items-center gap-1 font-medium"><LockKeyhole className="h-3.5 w-3.5" />由專屬設定管理</span>
+      <span className="inline-flex items-center gap-1 font-medium"><LockKeyhole className="h-3.5 w-3.5" />售價由統一價格管理</span>
+      <a href="#commerce-pricing" className="font-bold text-primary underline-offset-2 hover:underline">前往統一價格管理</a>
       <Link href={STAFF_SALES_HREF} className="inline-flex items-center gap-1 font-bold text-primary underline-offset-2 hover:underline" data-testid={testId}>
         前往 AI 超級主理人專屬設定<ExternalLink className="h-3 w-3" />
       </Link>

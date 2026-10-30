@@ -192,7 +192,7 @@ router.post("/newebpay/checkout", async (req, res) => {
     }
     const productName = trustedProduct ? `${trustedProduct.productTitle} · ${trustedProduct.planTitle}` : isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME;
     const seminarExpired = isSeminarExpired(req);
-    const basePrice = isCfPlan ? cfRow!.price : seminarBasePrice(req);
+    const basePrice = isCfPlan ? cfRow!.price : await seminarBasePrice(req);
     const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const amount = appliedPartner?.finalPrice ?? basePrice;
 

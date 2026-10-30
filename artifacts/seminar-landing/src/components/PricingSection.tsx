@@ -128,9 +128,9 @@ export function SeminarCard({ onRegister, id }: { onRegister?: () => void; id?: 
 
 export function DirectPurchaseCard({ featured = false, id }: { featured?: boolean; id?: string } = {}) {
   const region = useRegion();
-  const { expired, priceLabel } = useSeminarPricing();
-  // 只有 TWD 直接顯示動態價；海外幣別為換算參考價（實際仍以台幣收款）
-  const displayPrice = region.currency === "TWD" && expired ? priceLabel : region.fullPrice;
+  const { priceLabel } = useSeminarPricing();
+  // TWD 價格讀取統一價格設定；海外幣別為換算參考價（實際仍以台幣收款）
+  const displayPrice = region.currency === "TWD" ? priceLabel : region.fullPrice;
   return (
     <motion.div
       id={id}
@@ -149,10 +149,10 @@ export function DirectPurchaseCard({ featured = false, id }: { featured?: boolea
         </div>
         <h3 className="text-xl font-bold text-foreground">直接購買完整課程</h3>
       </div>
-      <div className="mb-2">
+      {region.originalPrice && <div className="mb-2">
         <span className="text-sm text-muted-foreground line-through mr-2">{region.originalPrice}</span>
-        <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">{region.saving}</span>
-      </div>
+        {region.saving && <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">{region.saving}</span>}
+      </div>}
       <div className="mb-1">
         <span className="text-4xl font-black text-foreground">{displayPrice}</span>
       </div>

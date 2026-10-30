@@ -88,7 +88,7 @@ router.post("/pay4u/landing-checkout", async (req, res) => {
 
   const isSeminarPlan = plan === "seminar";
   const seminarExpired = isSeminarExpired(req);
-  const basePrice = seminarBasePrice(req);
+  const basePrice = await seminarBasePrice(req);
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
   const amount = appliedPartner?.finalPrice ?? basePrice;

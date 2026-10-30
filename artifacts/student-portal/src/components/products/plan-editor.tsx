@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { isCentralPricedPlanCode } from "@/lib/course-center";
 import { AlertTriangle, ChevronDown, LockKeyhole, X } from "lucide-react";
 
 export type CourseAccessLevelMapping = { courseId: number; accessLevelId: number };
@@ -104,6 +105,8 @@ export function PlanEditorDialog({ mode, product, plan, scopeCourseSlug, courses
   const currency = product.currency.trim().toUpperCase();
   const isTwd = currency === "TWD";
   const rightsLocked = mode === "edit" && !!plan?.dependencies?.rightsLocked;
+  // 統管 SKU：售價與上架只在統一價格管理修改；這裡保留其他內容與權益編輯。
+  const priceLocked = mode === "edit" && isCentralPricedPlanCode(plan?.code);
   const set = (patch: Partial<Draft>) => setD((s) => ({ ...s, ...patch }));
 
   const courseBySlug = useMemo(() => new Map(courses.map((c) => [c.slug, c])), [courses]);
@@ -319,9 +322,9 @@ export function PlanEditorDialog({ mode, product, plan, scopeCourseSlug, courses
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="plan-price">售價（{currency}{isTwd ? "，整數元" : ""}）</Label>
-                <Input id="plan-price" data-testid="input-plan-price" type="number" min="0" inputMode="decimal" value={d.price} aria-invalid={!!fieldErr.price} aria-describedby="plan-price-help"
+                <Input id="plan-price" data-testid="input-plan-price" readOnly={priceLocked} disabled={priceLocked} type="number" min="0" inputMode="decimal" value={d.price} aria-invalid={!!fieldErr.price} aria-describedby="plan-price-help"
                   onChange={(e) => { set({ price: e.target.value }); setFieldErr((f) => ({ ...f, price: undefined })); }} />
-                <p id="plan-price-help" className={`mt-1 text-xs ${fieldErr.price ? "text-destructive" : "text-muted-foreground"}`}>{fieldErr.price || "與方案總表顯示的金額單位相同，不需換算。"}</p>
+                <p id="plan-price-help" className={`mt-1 text-xs ${fieldErr.price ? "text-destructive" : "text-muted-foreground"}`}>{priceLocked ? <>售價由統一價格管理設定，此處唯讀。<a href={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/admin/products#commerce-pricing`} className="ml-1 font-medium text-primary underline">前往設定</a></> : fieldErr.price || "與方案總表顯示的金額單位相同，不需換算。"}</p>
               </div>
               <div>
                 <Label htmlFor="plan-original-price">原價（選填，顯示劃線價）</Label>
@@ -331,7 +334,7 @@ export function PlanEditorDialog({ mode, product, plan, scopeCourseSlug, courses
               </div>
             </div>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={d.isActive} onChange={(e) => set({ isActive: e.target.checked })} data-testid="checkbox-plan-active" />
+              <input type="checkbox" checked={d.isActive} disabled={priceLocked} onChange={(e) => set({ isActive: e.target.checked })} data-testid="checkbox-plan-active" />
               啟用（上架販售；停用後保留所有紀錄，可隨時再啟用）
             </label>
           </section>

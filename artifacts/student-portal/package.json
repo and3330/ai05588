@@ -22,6 +22,7 @@
     "test:course-vouchers-fixture": "node scripts/course-vouchers.browser.fixture.mjs",
     "test:admin-ia-fixture": "node scripts/admin-ia.browser.fixture.mjs",
     "test:plan-authoring-fixture": "node scripts/plan-authoring.browser.fixture.mjs",
+    "test:commerce-pricing-fixture": "node scripts/admin-commerce-pricing.browser.fixture.mjs",
     "test:voucher-checkout-fixture": "node scripts/voucher-checkout.browser.fixture.mjs"
   },
   "devDependencies": {

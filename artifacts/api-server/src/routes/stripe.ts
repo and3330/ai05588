@@ -297,7 +297,7 @@ router.post("/stripe/pre-order", async (req, res) => {
     }
   }
   const seminarExpired = isSeminarExpired(req);
-  const basePrice = isCfPlan ? cfRow!.price : seminarBasePrice(req);
+  const basePrice = isCfPlan ? cfRow!.price : await seminarBasePrice(req);
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
   const amount = appliedPartner?.finalPrice ?? basePrice;
@@ -520,7 +520,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     const seminarExpired = isSeminarExpired(req);
     basePrice = isCrowdfundingPlan
       ? cfPlanRow!.price
-      : isAiVideoLegacyPlan ? 5980 : seminarBasePrice(req);
+      : isAiVideoLegacyPlan ? 5980 : await seminarBasePrice(req);
     const partnerCode = (req.body as any)?.partnerCode as string | undefined;
     appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const planLabel = isAiVideoPlan

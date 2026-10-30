@@ -320,7 +320,12 @@ router.get("/admin/products/plans-list", requireAdminOrSubAdmin, async (_req, re
       .from(productPlansTable)
       .leftJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
       .orderBy(productPlansTable.sortOrder);
-    res.json(rows);
+    const {readCommercePricing}=await import("../lib/commercePricing");
+    const pricing=await readCommercePricing();
+    res.json([...rows,...(["live","physical"] as const).map(mode=>({
+      code:`entrepreneur-staff-${mode}`,title:`創業家＋主理人合購（${mode==="live"?"直播":"實體"}）`,
+      price:pricing.bundle.priceTwd ?? 0,productSlug:"staff-bundle",productTitle:"雙課合購",isActive:pricing.bundle.enabled,
+    }))]);
   } catch (err) {
     console.error("Admin plans-list error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -461,6 +466,12 @@ router.put("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), 
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ message: "無效的方案 ID" }); return; }
   const b = req.body as any;
+  const { PRICING_CODES } = await import("../lib/commercePricing");
+  const [pricedPlan] = await db.select().from(productPlansTable).where(eq(productPlansTable.id,id));
+  if (pricedPlan && Object.values(PRICING_CODES).some(c=>c===pricedPlan.code) &&
+    ((b.price !== undefined && b.price !== pricedPlan.price) || (b.isActive !== undefined && b.isActive !== pricedPlan.isActive))) {
+    res.status(409).json({message:"此方案的售價與上架狀態請至統一價格管理設定"}); return;
+  }
   if (b.includesPhysicalClass !== undefined && typeof b.includesPhysicalClass !== "boolean") {
     res.status(400).json({ message: "includesPhysicalClass 必須為布林值" }); return;
   }
@@ -486,6 +497,10 @@ router.put("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), 
   if (typeof b.sortOrder === "number") patch.sortOrder = b.sortOrder;
   if (typeof b.isActive === "boolean") patch.isActive = b.isActive;
   if (typeof b.productId === "number") patch.productId = b.productId;
+  if (pricedPlan && Object.values(PRICING_CODES).some(c=>c===pricedPlan.code)) {
+    delete patch.price;
+    delete patch.isActive;
+  }
   try {
     const [existing] = await db.select().from(productPlansTable).where(eq(productPlansTable.id, id)).limit(1);
     if (!existing) { res.status(404).json({ message: "找不到方案" }); return; }

@@ -38,16 +38,7 @@ router.put("/admin/staff-content", requireSameOrigin, admin, run(async (req, res
     const value = { staffAccessLevelId: b.staffAccessLevelId, entrepreneurAccessLevelId: b.entrepreneurAccessLevelId, monthlyLiveEnabled: b.monthlyLiveEnabled };
     const updatedAt = new Date(Math.max(Date.now(), current.version + 1));
     await tx.insert(settings).values({ key: "staff", value, updatedAt }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt } });
-    // Exact code lock ordering matches checkout. Saving configuration is explicit authorization.
-    await tx.execute(sql`SELECT id FROM product_plans WHERE code = ${MONTHLY_LIVE_PLAN} FOR UPDATE`);
-    await tx.insert(productsTable).values({ slug: "ai-monthly-live", title: "每月直播年費", originalPrice: 3600, currency: "TWD",
-      isActive: value.monthlyLiveEnabled, deadline: new Date("2099-12-31") }).onConflictDoNothing();
-    const [product] = await tx.select().from(productsTable).where(eq(productsTable.slug, "ai-monthly-live")).for("update");
-    await tx.update(productsTable).set({ isActive: value.monthlyLiveEnabled, updatedAt }).where(eq(productsTable.id, product.id));
-    const values = { productId: product.id, title: "每月直播一年｜300元／月，年繳3600元", price: 3600,
-      grantsCourseCodes: STAFF_COURSES, includesPhysicalClass: false, allowPhysicalAddon: false, isActive: value.monthlyLiveEnabled, updatedAt };
-    await tx.insert(productPlansTable).values({ ...values, code: MONTHLY_LIVE_PLAN })
-      .onConflictDoUpdate({ target: productPlansTable.code, set: values });
+    // Content configuration must never reset the centrally managed price or sale switch.
     return { ...value, version: updatedAt.getTime() };
   });
   res.json(result);

@@ -7,6 +7,7 @@ import { ArrowRight, Check, Bot, Video, Clock, PlayCircle, Briefcase, FileText, 
 import { registerHref } from "./PhysicalClassesStory";
 import { StudentShowcaseSection } from "./StudentShowcaseSection";
 import { formatCommunityCount } from "../lib/communityStats";
+import { activePrice, useCommercePricing } from "../lib/commerce-pricing";
 import { DeferredVimeo } from "./DeferredVimeo";
 import { StaffWebinarButton } from "./StaffWebinarButton";
 import { NarrativeConfirm, NarrativeDifference, NarrativeSoloOrg, NarrativeValue, NarrativeTransition, NarrativeSales } from "./PhysicalClassesNarrative";
@@ -277,13 +278,15 @@ function InstructorMedia() {
 
 /** Registration info (right column, sticky on desktop). Only verified course facts; dates/prices/seats live on the next page. */
 export function PhysicalClassesRegisterCard() {
+  const pricing = useCommercePricing();
+  const livePrice = activePrice(pricing.data?.monthlyLive);
   const rows = [
     { icon: Bot, t: `工具：${CFG.toolName} AI 員工` },
     { icon: CalendarDays, t: "日期：依報名頁開放梯次" },
     { icon: Clock, t: "時間：09:30–16:30（課程共 6 小時），老師全天陪跑" },
     { icon: Monitor, t: "上課方式：實體課＋線上課同步直播（可選現場或線上）" },
     { icon: PlayCircle, t: "回放：一年內無限回放，含新知識更新" },
-    { icon: Package, t: "加購：每月直播課 NT$3,600 一年，不自動續約" },
+    ...(livePrice != null ? [{ icon: Package, t: `加購：每月直播課 NT$${livePrice.toLocaleString()} 一年，不自動續約` }] : []),
     { icon: Globe, t: "條件：已經做好的網站、電腦與穩定網路" },
   ];
   return <div data-testid="register-card" className="pc-card overflow-hidden">

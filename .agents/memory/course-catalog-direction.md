@@ -10,6 +10,10 @@ The owner wants every selling price editable in the administration UI, with frie
 **Why:** repeated price changes and overlapping configuration screens have become confusing.
 
 **How to apply:** consolidate price sources and discount administration; preserve historical orders and automatic alumni pricing. Do not assume coupons stack on alumni prices; make stacking an explicit setting.
+
+Content-rights configuration must not overwrite the centrally administered selling price or sale activation state.
+
+**Why:** saving monthly-live content previously reset its price to the initial annual fee; rights and pricing are separate business decisions, not synchronized defaults.
 The owner defines the current offering as four courses: 創業家、影片課程、主理人、免費直播. Course creation must remain available; these are the current offerings, not a permanent hardcoded limit.
 
 **Why:** the owner says course administration has become confusing, with repeated settings and blocked workflows, and requested an audit and redesign plan.

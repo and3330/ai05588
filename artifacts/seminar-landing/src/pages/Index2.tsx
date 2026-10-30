@@ -3,7 +3,8 @@ import { Link } from "wouter";
 import { Play, Flame, ArrowRight, Check, Gift, Crown, ShoppingCart } from "lucide-react";
 import { tracking } from "../lib/tracking";
 import { SocialProofToast } from "../components/SocialProofToast";
-import { useCountdownTimer, CountdownTimerCompact, SEMINAR_PRICE_AFTER } from "../components/CountdownTimer";
+import { useCountdownTimer, CountdownTimerCompact } from "../components/CountdownTimer";
+import { useEntrepreneurPrice } from "../lib/commerce-pricing";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 
@@ -72,15 +73,14 @@ function Index2Sidebar() {
   const [selectedCode, setSelectedCode] = useState<"full" | "seminar">("full");
   const remaining = useCountdownTimer();
   const priceExpired = remaining !== null && remaining <= 0;
-  const currentPrice = SEMINAR_PRICE_AFTER;
-  const originalPrice = 29600;
+  const { priceLabel: entPriceLabel } = useEntrepreneurPrice();
   const plans = [
     {
       code: "full" as const,
       title: "AI 創業家完整課程",
-      price: `$${currentPrice.toLocaleString()}`,
-      originalPrice: `$${originalPrice.toLocaleString()}`,
-      badge: `省 NT$${(originalPrice - currentPrice).toLocaleString()}`,
+      price: entPriceLabel,
+      originalPrice: "",
+      badge: "完整課程",
       description: "17 堂完整課程＋自動賺錢系統建置＋1V1 顧問＋終身社群",
       cta: "立即購買，馬上開始",
       href: "/checkout?src=index2",

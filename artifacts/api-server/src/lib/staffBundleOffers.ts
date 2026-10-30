@@ -1,23 +1,29 @@
 import { CohortCheckoutError } from "./cohortCommerce";
 import { STAFF_PACKAGE_CODES } from "./staffPackageCatalog";
+import { readCommercePricing } from "./commercePricing";
 
 type Mode = "physical" | "live";
 export type StaffBundleOffer = { enabled: boolean; priceTwd: number | null };
-export const STAFF_BUNDLE_PRICE_RANGE = { min: 16800, max: 17800 } as const;
+export const STAFF_BUNDLE_PRICE_RANGE = { min: 1, max: 20_000_000 } as const;
 /** 合購總價（台幣）；未定價或未上架一律不可購買。與既有單買學員價無關。 */
 export const STAFF_BUNDLE_OFFERS: Record<Mode, StaffBundleOffer> = {
-  physical: { enabled: true, priceTwd: 16800 },
-  live: { enabled: true, priceTwd: 16800 },
+  physical: { enabled: false, priceTwd: null },
+  live: { enabled: false, priceTwd: null },
 };
-export function availableStaffBundles(config = STAFF_BUNDLE_OFFERS) {
+export function availableStaffBundles(config = STAFF_BUNDLE_OFFERS, standaloneTotalTwd = 0) {
   return (["physical", "live"] as const).flatMap(deliveryMode => {
     const offer = config[deliveryMode];
     return offer.enabled && Number.isSafeInteger(offer.priceTwd) &&
       offer.priceTwd! >= STAFF_BUNDLE_PRICE_RANGE.min && offer.priceTwd! <= STAFF_BUNDLE_PRICE_RANGE.max
       ? [{ code: `entrepreneur-staff-${deliveryMode}`, deliveryMode, priceTwd: offer.priceTwd!,
-        standaloneTotalTwd: 21688, savingsTwd: 21688 - offer.priceTwd!,
+        standaloneTotalTwd, savingsTwd: Math.max(0, standaloneTotalTwd - offer.priceTwd!),
         title: "AI創業家＋AI 超級主理人合購（贈每月直播一年）" }] : [];
   });
+}
+export async function readStaffBundleOffers(tx?: Parameters<typeof readCommercePricing>[0]) {
+  const p = await readCommercePricing(tx);
+  const offer = {enabled:p.bundle.enabled,priceTwd:p.bundle.priceTwd};
+  return {config:{physical:offer,live:offer},standaloneTotalTwd:p.bundle.standaloneTotalTwd};
 }
 export function resolveStaffBundle(code: unknown, items: { planCode: string; cohortId?: number; addonIds?: number[] }[],
   config = STAFF_BUNDLE_OFFERS) {

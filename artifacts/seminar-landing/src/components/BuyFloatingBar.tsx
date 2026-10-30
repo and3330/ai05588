@@ -29,7 +29,6 @@ export function BuyFloatingBar() {
           <div className="hidden sm:block min-w-0">
             <div className="text-xs text-muted-foreground">第二波早鳥價</div>
             <div className="flex items-baseline gap-2">
-              <span className="text-xs text-muted-foreground line-through">NT$ 29,600</span>
               <span className="text-xl font-black text-foreground">{priceLabel}</span>
             </div>
           </div>

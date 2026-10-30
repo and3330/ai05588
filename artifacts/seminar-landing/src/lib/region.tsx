@@ -21,11 +21,12 @@ export interface RegionConfig {
 
 export const TWD_REGION: RegionConfig = {
   currency: "TWD",
-  originalPrice: "NT$ 29,600",
+  // TWD 價格由 /api/commerce-pricing 提供，此處不放價格常數或假原價。
+  originalPrice: "",
   zeroPrice: "NT$ 0",
-  fullPrice: "NT$ 8,888",
-  saving: "省 NT$20,712",
-  convertNote: "實際以台幣 NT$8,888 收款",
+  fullPrice: "",
+  saving: "",
+  convertNote: "以新台幣收款，金額以結帳頁為準",
   checkoutHref: "/checkout",
   seminarOnly: false,
 };

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { Request, Response } from "express";
+import { founderPrice } from "./commercePricing";
 
 const COOKIE_NAME = "seminar_timer";
 
@@ -7,8 +8,6 @@ const COOKIE_NAME = "seminar_timer";
 // 保留舊倒數協定；新客標準售價已統一，不再因倒數到期變價。
 export const SEMINAR_DEADLINE_MS = new Date("2026-08-16T23:59:59+08:00").getTime();
 export const SEMINAR_TIMER_DURATION_MS = (24 + 15) * 60 * 60 * 1000;
-export const SEMINAR_BASE_PRICE = 8888;
-export const SEMINAR_EXPIRED_PRICE = SEMINAR_BASE_PRICE;
 
 function secret(): string {
   return process.env.SESSION_SECRET || "dev-only-fallback-secret";
@@ -59,13 +58,13 @@ export function isSeminarExpired(_req: Request): boolean {
   return Date.now() > SEMINAR_DEADLINE_MS;
 }
 
-export function seminarBasePrice(req: Request): number {
-  return isSeminarExpired(req) ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE;
+export async function seminarBasePrice(_req: Request): Promise<number> {
+  return founderPrice();
 }
 
 // Ensure the visitor has a signed start cookie, setting one (now) on first
 // visit, and return the authoritative timer state for the client to render.
-export function ensureSeminarTimer(req: Request, res: Response) {
+export async function ensureSeminarTimer(req: Request, res: Response) {
   let start = getSeminarStart(req);
   if (start === null) {
     start = Date.now();
@@ -83,6 +82,6 @@ export function ensureSeminarTimer(req: Request, res: Response) {
     durationMs: SEMINAR_TIMER_DURATION_MS,
     remainingMs,
     expired: isSeminarExpired(req),
-    basePrice: seminarBasePrice(req),
+    basePrice: await seminarBasePrice(req),
   };
 }

@@ -9,9 +9,9 @@ import {
 import { CohortCheckoutError, lockCohort, lockCohortBuyer, sessionsOverlap, expireCohortHolds, occupied, snapshotPlan, reserveDiscount,
   type CohortGateway, type CohortPaymentInput } from "./cohortCommerce";
 import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
-import { SEMINAR_DEADLINE_MS, SEMINAR_BASE_PRICE, SEMINAR_EXPIRED_PRICE } from "./seminar-timer";
+import { founderPrice, readCommercePricing } from "./commercePricing";
 import { MONTHLY_LIVE_PLAN, readStaffContent, timedSnapshot, hasStudentHistory, nextAccessYear } from "./timedCourseAccess";
-import { resolveStaffBundle } from "./staffBundleOffers";
+import { resolveStaffBundle, readStaffBundleOffers } from "./staffBundleOffers";
 import { STAFF_PACKAGE_CODES } from "./staffPackageCatalog";
 import { hasCurrentAttendanceConsent, attendanceConsentSnapshot, type AttendanceConsentInput } from "./staffAttendancePolicy";
 
@@ -42,7 +42,9 @@ export function validateBundleInput(input: BundleInput) {
   }
   if (!["stripe", "ecpay", "newebpay", "airwallex", "pay4u"].includes(input.gateway)) throw new CohortCheckoutError("付款方式無效");
   if (!["v1.0", "v1.1", "v1.2"].includes(input.contractVersion)) throw new CohortCheckoutError("請同意有效的購課合約");
-  if (input.items.length === 2 && [input.partnerCode,input.coupon,input.couponCode,input.discountCode].some(code=>code?.trim())) throw new CohortCheckoutError("雙課優惠不可與優惠碼併用");
+  if ([input.coupon,input.couponCode,input.discountCode].some(code=>code?.trim())) throw new CohortCheckoutError("請使用優惠碼欄位，不可併用多種折扣");
+  if (input.items.length === 2 && !input.bundleOfferCode &&
+    !input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(c=>c===i.planCode)) && input.partnerCode?.trim()) throw new CohortCheckoutError("雙課優惠不可與優惠碼併用");
   const method = (input.paymentMethod ?? "").toLowerCase().replace(/[_ -]/g, "");
   if (input.installment !== undefined && (!Number.isSafeInteger(input.installment) || input.installment <= 0)) throw new CohortCheckoutError("分期期數無效");
   if (["stripe", "airwallex"].includes(input.gateway) && input.installment) throw new CohortCheckoutError("此金流不支援分期");
@@ -54,13 +56,19 @@ export function validateBundleInput(input: BundleInput) {
 export { sessionsOverlap } from "./cohortCommerce";
 export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<Bundle> {
   validateBundleInput(input);
-  const staffBundle = resolveStaffBundle(input.bundleOfferCode, input.items);
+  input = { ...input, items: [...input.items].sort((a,b) =>
+    Number(a.planCode === MONTHLY_LIVE_PLAN) - Number(b.planCode === MONTHLY_LIVE_PLAN)) };
+  await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(hashtext('catalog_pricing'))`);
+  const pricing = await readCommercePricing(tx);
+  const bundlePricing = await readStaffBundleOffers(tx);
+  const staffBundle = resolveStaffBundle(input.bundleOfferCode, input.items, bundlePricing.config);
   const needsAttendanceConsent = input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(code => code === i.planCode));
   if (needsAttendanceConsent && !hasCurrentAttendanceConsent(input)) {
     throw new CohortCheckoutError("請勾選並確認最新的實體名額與線上同步直播參加條款");
   }
   await lockCohortBuyer(tx, input.userId);
   const requestKey = crypto.createHash("sha256").update(JSON.stringify({
+    pricingVersion: pricing.version,
     ...(needsAttendanceConsent ? { attendancePolicyVersion: input.attendancePolicyVersion } : {}),
     ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
     items: input.items.map(i => ({ planCode: i.planCode, cohortId: i.cohortId ?? null, addonIds: [...(i.addonIds ?? [])].sort((a,b) => a-b) })).sort((a,b) => a.planCode.localeCompare(b.planCode)),
@@ -100,9 +108,8 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       (p.code === MONTHLY_LIVE_PLAN || (p.seatDeliveryMode && p.grantsCourseCodes.includes("ai-staff-gorkbot"))))) ||
       plans.filter(p => !!p.seatDeliveryMode).length > 1 ||
       new Set(input.items.map(i => i.planCode)).size !== input.items.length ||
-      [input.partnerCode,input.coupon,input.couponCode,input.discountCode].some(c => c?.trim()) ||
       (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("請選擇一種超級主理人套裝，可另加購每月直播年費，不適用其他優惠");
-    if (monthlyLive && (selected.cohortId || plan.includesPhysicalClass || plan.price !== 3600 ||
+    if (monthlyLive && (selected.cohortId || plan.includesPhysicalClass || !Number.isSafeInteger(plan.price) || plan.price <= 0 ||
       !(await readStaffContent(tx)).monthlyLiveEnabled ||
       (!plans.some(p => !!p.seatDeliveryMode) && !await hasStudentHistory(user.id, tx)))) {
       throw new CohortCheckoutError("每月直播年費僅供學員加購，或搭配超級主理人套裝；不包含實戰班座位");
@@ -112,7 +119,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     if (staffPackage && (!plan.includesPhysicalClass ||
       !["physical", "live"].includes(plan.seatDeliveryMode ?? "") ||
       !Number.isSafeInteger(plan.alumniPriceTwd) || plan.alumniPriceTwd! <= 0 ||
-      input.partnerCode?.trim() || (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("AI 超級主理人須單獨購買有效套裝，不適用其他優惠碼或服務加購");
+      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("AI 超級主理人須購買有效套裝，不適用服務加購");
     if (!staffOffer && (slugs.length !== 1 || items.some(i => i.courseSlug === slugs[0]))) throw new CohortCheckoutError("請選擇不同的目標課程，每個方案須授權一個課程");
     if (plan.seatDeliveryMode && (!plan.includesPhysicalClass || !["physical", "live"].includes(plan.seatDeliveryMode))) throw new CohortCheckoutError("選課券方案設定不完整");
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, staffOffer ? "ai-staff-gorkbot" : slugs[0]));
@@ -141,7 +148,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       .where(and(eq(productPlanServicesTable.productPlanId, plan.id), inArray(servicesTable.id, ids), eq(servicesTable.isActive, true))) : [];
     if (addons.length !== ids.length || addons.some(a => a.currency.toUpperCase() !== "TWD" || !Number.isSafeInteger(a.amountMinor) || a.amountMinor < 0 || a.amountMinor % 100)) throw new CohortCheckoutError("加購服務不適用此方案或金額無效");
     const onlineAmountTwd = staffBundle ? (monthlyLive ? 0 : staffBundle.priceTwd) : staffPackage && isAlumni ? plan.alumniPriceTwd!
-      : plan.code === "seminar" && !plan.includesPhysicalClass ? (now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE) : plan.price;
+      : plan.code === "seminar" && !plan.includesPhysicalClass ? await founderPrice(tx) : plan.price;
     items.push({ planId: plan.id, planCode: plan.code, planTitle: staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,
       ...(staffOffer ? { contentAccessKind: monthlyLive ? "monthly_live" as const : "recordings" as const, contentValidityMonths: 12 } : {}),
       ...(plan.seatDeliveryMode ? { seatDeliveryMode: plan.seatDeliveryMode, seatValidityMonths: 12 as const, isAlumni } : {}),
@@ -156,7 +163,10 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   const offer = await readDualCourseOffer(tx);
   const staffOrder = items.some(i => i.contentAccessKind);
   if (items.length === 2 && !staffOrder && !offer.enabled) throw new CohortCheckoutError("雙課合購目前未開放", 409);
-  const partner = items.length === 1 ? await reserveDiscount(tx, input.partnerCode, items[0].onlineAmountTwd, items[0].planCode) : null;
+  if (input.partnerCode?.trim() && !staffBundle && items.some(i=>i.contentAccessKind === "recordings" && i.isAlumni) &&
+    !pricing.discounts.allowAlumniCouponStack) throw new CohortCheckoutError("已套用舊生價，不可再併用優惠碼");
+  const partner = items.length === 1 || staffOrder
+    ? await reserveDiscount(tx, input.partnerCode, items[0].onlineAmountTwd, staffBundle?.code ?? items[0].planCode) : null;
   if (partner) items[0].onlineAmountTwd = partner.finalPrice;
   const subtotal = items.reduce((n,i) => n+i.onlineAmountTwd+i.physicalAmountTwd+i.addonAmountTwd, 0);
   const discountTwd = items.length === 2 && !staffOrder ? Math.min(offer.discountTwd, items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;

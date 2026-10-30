@@ -98,7 +98,7 @@ export function StaffContentConfig() {
           </div>
           <label className="flex items-start gap-2 rounded-xl border border-border p-3 text-sm">
             <input type="checkbox" className="mt-1" checked={liveOn} onChange={(e) => setLiveOn(e.target.checked)} data-testid="checkbox-monthly-live-enabled" />
-            <span><b>開放每月直播課年度加購</b><span className="block text-xs text-muted-foreground">NT$3,600 一次付清 12 個月（每月 NT$300），不自動續約。可於套裝結帳時加購，或由既有學員單獨購買。</span><span className="mt-1 block text-xs">單獨購買銷售連結：<a href={MONTHLY_LIVE_SALE_PATH} target="_blank" rel="noopener noreferrer" className="break-all font-mono font-bold text-primary underline" data-testid="link-monthly-live-sale">{MONTHLY_LIVE_SALE_PATH}</a></span></span>
+            <span><b>開放每月直播課年度加購內容</b><span className="block text-xs text-muted-foreground">一次付清 12 個月，不自動續約。售價與上架請至「統一價格管理」設定；此處只管理內容權益，不會重設售價。可於套裝結帳時加購，或由既有學員單獨購買。</span><span className="mt-1 block text-xs">單獨購買銷售連結：<a href={MONTHLY_LIVE_SALE_PATH} target="_blank" rel="noopener noreferrer" className="break-all font-mono font-bold text-primary underline" data-testid="link-monthly-live-sale">{MONTHLY_LIVE_SALE_PATH}</a></span></span>
           </label>
           <div className="flex justify-end">
             <button onClick={() => void save()} disabled={saving} className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold disabled:opacity-60" data-testid="button-save-staff-content">{saving ? "儲存中..." : "儲存內容範圍"}</button>
