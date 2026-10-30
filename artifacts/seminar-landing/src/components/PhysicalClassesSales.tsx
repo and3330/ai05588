@@ -239,27 +239,23 @@ function InstructorMedia() {
   </div>;
 }
 
-/** Registration info (right column, sticky on desktop). Only verified course facts; dates/prices/seats live on the next page. */
+/** Free webinar information (right column, sticky on desktop). */
 export function PhysicalClassesRegisterCard() {
   const rows = [
-    { icon: Bot, t: `工具：${CFG.toolName} AI 員工` },
-    { icon: CalendarDays, t: "日期：依報名頁開放梯次" },
-    { icon: Clock, t: "時間：09:30–16:30（課程共 6 小時），老師全天陪跑" },
-    { icon: Monitor, t: "上課方式：實體課＋線上課同步直播（可選現場或線上）" },
-    { icon: PlayCircle, t: "回放：一年內無限回放，含新知識更新" },
-    { icon: Package, t: "贈送：每月直播更新升級說明會一年，不自動續約" },
-    { icon: Globe, t: `準備：${CFG.toolName} 基礎方案、筆電或平板與穩定網路` },
+    { icon: Clock, t: "時間：30 分鐘" },
+    { icon: Monitor, t: "方式：線上直播，中文講解" },
+    { icon: Bot, t: `主題：認識 ${CFG.toolName}，讓 AI 接手工作` },
   ];
   return <div data-testid="register-card" className="pc-card overflow-hidden">
     <div className="pc-card-head p-5">
-      <Pill icon={Sparkles}>付費直播實作課</Pill>
+      <Pill icon={Sparkles}>限時免費線上說明會</Pill>
       <h2 className="mt-3 text-2xl font-black leading-tight">AI 超級主理人</h2>
       <p className={`mt-1 text-sm ${MUTED}`}>打造你的第一支 AI 數位軍團｜一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
       <p data-testid="card-community" className="mt-3 flex items-start gap-1.5 text-sm font-black"><Flame aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" /><span>從 2026 年初至今，已有 {freeCourseStudentCount} 位同學上過小安老師的免費課程！</span></p>
     </div>
     <div className="space-y-4 p-5">
       <div className="pc-inset p-4">
-        <p className="flex items-center gap-2 text-sm font-black"><Video aria-hidden className="h-4 w-4 text-primary" />一日直播，帶走你的 AI 員工設定</p>
+        <p className="flex items-center gap-2 text-sm font-black"><Video aria-hidden className="h-4 w-4 text-primary" />30 分鐘，了解你的 AI 員工怎麼開始</p>
         <ul className="mt-3 space-y-2.5">
           {rows.map(r => <li key={r.t} className={`flex gap-2.5 text-[13px] leading-snug ${MUTED}`}><r.icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{r.t}</span></li>)}
         </ul>
