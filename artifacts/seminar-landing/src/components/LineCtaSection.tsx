@@ -6,14 +6,15 @@ const WHATSAPP_URL = "https://wa.me/85251648207";
 
 interface LineCtaSectionProps {
   compact?: boolean;
+  title?: string;
 }
 
-export function LineCtaSection({ compact }: LineCtaSectionProps) {
+export function LineCtaSection({ compact, title = "還有問題嗎？可以直接問官方" }: LineCtaSectionProps) {
   if (compact) {
     return (
       <div className="text-center">
         <p className="text-muted-foreground mb-3">
-          還有問題嗎？可以直接問官方
+          {title}
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <a
@@ -59,10 +60,10 @@ export function LineCtaSection({ compact }: LineCtaSectionProps) {
               </div>
             </div>
             <h3 className="text-2xl font-bold text-foreground mb-2">
-              還有問題嗎？可以直接問官方
+              {title}
             </h3>
             <p className="text-muted-foreground mb-6">
-              透過 LINE 或 WhatsApp 直接詢問，任何關於課程的問題都可以問
+              可以直接加入 LINE 或 WhatsApp，詢問課程與報名問題。
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <a

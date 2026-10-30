@@ -241,7 +241,7 @@ export default function Home() {
                     <ExclusiveResourcesSection />
                     <RegisterSection freeExperience />
                     <FAQSection />
-                    <LineCtaSection />
+                    <LineCtaSection title="還有什麼疑問嗎？" />
                   </Suspense>
                 </div>
               </div>
