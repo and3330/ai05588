@@ -14,7 +14,7 @@ export default function PhysicalClasses() {
       if (el) requestAnimationFrame(() => el.scrollIntoView());
     }
   }, []);
-  return <div className="pc-root [--price-banner-h:0px] bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
+  return <div className="pc-root [--price-banner-h:0px] bg-[hsl(var(--pc-paper))] text-[hsl(var(--pc-ink))]">
     <Navbar />
     <main className="min-h-[100dvh] scroll-smooth pt-[84px]">
     <PhysicalClassesBanner />

@@ -273,9 +273,9 @@ export function PhysicalClassesRegisterCard() {
           {rows.map(r => <li key={r.t} className={`flex gap-2.5 text-[13px] leading-snug ${MUTED}`}><r.icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{r.t}</span></li>)}
         </ul>
       </div>
-      <div role="note" className="flex gap-2.5 rounded-xl border border-amber-500/40 bg-amber-50 p-3.5 text-[13px] leading-relaxed">
-        <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-        <p className="font-black text-amber-900">報名直播即送 {CFG.toolName} 個人助理懶人包！</p>
+      <div role="note" className="flex gap-2.5 rounded-xl border border-primary/25 bg-primary/5 p-3.5 text-[13px] leading-relaxed">
+        <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <p className="font-black text-[hsl(var(--pc-deep))]">報名直播即送 {CFG.toolName} 個人助理懶人包！</p>
       </div>
       <StaffWebinarCountdown />
       <div data-testid="staff-webinar-price" className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -286,7 +286,7 @@ export function PhysicalClassesRegisterCard() {
             <span className="text-3xl font-black tracking-tight text-primary"><span className="sr-only">現在免費</span>NT$0</span>
           </p>
         </div>
-        <span className="rounded-md bg-rose-100 px-2.5 py-1.5 text-xs font-black text-rose-700">限時免費</span>
+        <span className="rounded-md bg-primary/10 px-2.5 py-1.5 text-xs font-black text-primary">限時免費</span>
       </div>
       <StaffWebinarButton testId="card-register" label="報名免費體驗課" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-cyan-500 px-4 py-3 font-black text-white shadow-lg shadow-primary/20 transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" />
       <p className={`flex items-center gap-1.5 text-[11px] ${MUTED}`}><ShieldCheck aria-hidden className="h-3.5 w-3.5 text-primary" />不保證收入或獲利；AI 員工執行，關鍵決定由你審核。</p>

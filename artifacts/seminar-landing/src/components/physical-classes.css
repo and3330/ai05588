@@ -1,5 +1,5 @@
 /* Local styles for /physical-classes only. */
-.pc-root { --pc-ink: 240 20% 12%; --pc-paper: 36 40% 96%; --pc-deep: 258 48% 18%; overflow-x: clip; }
+.pc-root { --pc-ink: 240 20% 12%; --pc-paper: 248 40% 97%; --pc-deep: 258 48% 18%; --card: 0 0% 100%; --border: 252 23% 88%; --muted: 252 25% 95%; overflow-x: clip; }
 .pc-root :focus-visible { outline: 3px solid hsl(var(--primary)); outline-offset: 3px; border-radius: 6px; }
 /* Empty/error slots stay compact; supplied artwork is never cropped. */
 .pc-banner { aspect-ratio: 3 / 1; max-height: 96px; }
