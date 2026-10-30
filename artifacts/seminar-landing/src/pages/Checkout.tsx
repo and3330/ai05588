@@ -5,7 +5,7 @@ import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/Purcha
 import { tracking } from "../lib/tracking";
 import { SocialProofToast } from "../components/SocialProofToast";
 import { useSimplified } from "../lib/useSimplified";
-import { useCountdownTimer, CountdownTimer } from "../components/CountdownTimer";
+import { useCountdownTimer, CountdownTimer, SEMINAR_PRICE_BEFORE } from "../components/CountdownTimer";
 import { CheckoutFaq } from "../components/CheckoutFaq";
 import { CourseEnrollmentProgress } from "../components/CourseEnrollmentProgress";
 import pay4uTutorial1 from "../../../../attached_assets/LINE_ALBUM_消費者繳款app操作教學_260825_1_1787652600258.jpg";
@@ -176,7 +176,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   // 倒數結束後，這頁的價格（含送往後端的收款金額）真的調漲 NT$100。
   const remaining = useCountdownTimer();
   const priceExpired = remaining !== null && remaining <= 0;
-  const basePrice = includesPhysicalClass && physicalPlan?.price != null ? physicalPlan.price : priceExpired ? 9800 : 6888;
+  const basePrice = includesPhysicalClass && physicalPlan?.price != null ? physicalPlan.price : SEMINAR_PRICE_BEFORE;
   const physicalPayableTotal = (partnerApplied?.finalPrice ?? basePrice) + (includesPhysicalClass || !cohortState.selected ? 0 : newStudentPrice(cohortState.selected));
   const physicalPayment = useCohortPaymentConfirmation(JSON.stringify([
     physicalPlan, cohortState.selectedId, cohortState.selected, physicalPayableTotal, name, email, countryCode,
@@ -184,7 +184,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
   ]));
   useEffect(() => { cohortState.setSelectedId(""); setShowPaymentModal(false); }, [physicalAllowed, includesPhysicalClass]);
 
-  // 若倒數在結帳途中歸零，價格會從 6888 變 9800。此時必須作廢用舊價建立的
+  // 保留優惠狀態變更時的付款連結清除機制；標準新客價不再依倒數改變。
   // 預購單（其金額會與實際收款金額不符，導致 ATM 等非即時付款對帳失敗無法開通），
   // 並清掉用舊底價算出的合作碼折扣，確保畫面顯示價與實際收款價一致。
   const prevPriceExpiredRef = useRef(priceExpired);
@@ -834,7 +834,7 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 text-orange-600 text-xs font-bold mb-3">
                   前 1000 名學員優惠
                 </div>
-                <div className="inline-flex items-center px-5 py-2 rounded-full bg-red-500 text-white text-2xl font-black shadow-lg mb-3">23折</div>
+                <div className="inline-flex items-center px-5 py-2 rounded-full bg-red-500 text-white text-2xl font-black shadow-lg mb-3">新客優惠</div>
                 <div className="mb-2">
                   <span className="text-sm text-muted-foreground line-through mr-2">{formatCurrency(29600, currency)}</span>
                   <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 text-red-500 text-xs font-bold">省 {formatCurrency(29600 - basePrice, currency)}</span>

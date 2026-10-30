@@ -4,11 +4,11 @@ import type { Request, Response } from "express";
 const COOKIE_NAME = "seminar_timer";
 
 // 全站統一的優惠截止時間（台北時間 2026/8/16 23:59:59）。
-// 8/17 起課程調漲為 NT$9,800。前端 CountdownTimer 倒數到同一個期限。
+// 保留舊倒數協定；新客標準售價已統一，不再因倒數到期變價。
 export const SEMINAR_DEADLINE_MS = new Date("2026-08-16T23:59:59+08:00").getTime();
 export const SEMINAR_TIMER_DURATION_MS = (24 + 15) * 60 * 60 * 1000;
-export const SEMINAR_BASE_PRICE = 6888;
-export const SEMINAR_EXPIRED_PRICE = 9800;
+export const SEMINAR_BASE_PRICE = 8888;
+export const SEMINAR_EXPIRED_PRICE = SEMINAR_BASE_PRICE;
 
 function secret(): string {
   return process.env.SESSION_SECRET || "dev-only-fallback-secret";

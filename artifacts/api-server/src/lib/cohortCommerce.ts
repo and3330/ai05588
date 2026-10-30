@@ -12,6 +12,7 @@ import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAcce
 import { SEMINAR_DEADLINE_MS, SEMINAR_BASE_PRICE, SEMINAR_EXPIRED_PRICE } from "./seminar-timer";
 import type { AppliedPartnerCode } from "../routes/partner";
 import { isEligibleCourseAddonSelection } from "./serviceCommercePolicy";
+import { hasCurrentAttendanceConsent, attendanceConsentSnapshot, type AttendanceConsentInput } from "./staffAttendancePolicy";
 
 export type CohortGateway = "stripe" | "ecpay" | "newebpay" | "airwallex" | "pay4u";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -85,6 +86,10 @@ export async function snapshotPlan(tx: Tx, plan: typeof productPlansTable.$infer
     .innerJoin(coursesTable, eq(coursesTable.id, productPlanCourseAccessLevelsTable.courseId))
     .innerJoin(courseAccessLevelsTable, eq(courseAccessLevelsTable.id, productPlanCourseAccessLevelsTable.accessLevelId))
     .where(eq(productPlanCourseAccessLevelsTable.productPlanId, plan.id));
+  if (plan.code === "vibecoding-starter-six" &&
+    (mappings.length !== 1 || mappings[0].courseSlug !== "vibecoding" || mappings[0].lessonIds.length !== 6)) {
+    throw new CohortCheckoutError("入門版須設定前六堂課的限定權限，未開放付款");
+  }
   if (!mappings.length) return { version: 1, mode: "legacy", planCode: plan.code, courseSlugs: slugs };
   if (mappings.length !== slugs.length || new Set(mappings.map(m => m.courseId)).size !== slugs.length ||
     mappings.some(m => !m.active || m.archived || m.levelCourseId !== m.courseId || !m.lessonIds.length || !slugs.includes(m.courseSlug))) {
@@ -92,7 +97,7 @@ export async function snapshotPlan(tx: Tx, plan: typeof productPlansTable.$infer
   }
   return { version: 1, mode: "scoped", planCode: plan.code, courses: mappings.map(({ active, archived, levelCourseId, ...m }) => m) };
 }
-export interface ReserveCohortInput {
+export interface ReserveCohortInput extends AttendanceConsentInput {
   cohortId: number; userId: number; mode: "existing" | "bundle" | "standalone"; gateway: CohortGateway;
   planCode?: string; paymentMethod?: string; installment?: number; contractVersion?: string;
   partnerCode?: string; referralCode?: string; source?: string; addonIds?: unknown;
@@ -155,6 +160,9 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.id, cohort.courseId));
   const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, input.userId));
   if (!course?.isActive || !user) throw new CohortCheckoutError("課程或帳號無效");
+  if (course.slug === "ai-staff-gorkbot" && !hasCurrentAttendanceConsent(input)) {
+    throw new CohortCheckoutError("請至主理人專用報名頁勾選最新的實體名額與線上同步直播參加條款");
+  }
   // AI staff cohorts welcome alumni of any course; other courses retain
   // matching-course eligibility. An account alone never establishes alumni rights.
   const [enrollment] = await tx.select({ id: courseEnrollmentsTable.id }).from(courseEnrollmentsTable).where(and(
@@ -239,6 +247,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
     priceTwd: cohort.newStudentPriceTwd, newStudentPriceTwd: cohort.newStudentPriceTwd, alumniPriceTwd: cohort.alumniPriceTwd,
     isAlumni, includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version };
   const checkoutData = { isAlumni, includesPhysicalClass, onlineAmountTwd, physicalAmountTwd, addonAmountTwd, addons, partner,
+    ...(course.slug === "ai-staff-gorkbot" ? { attendanceConsent: attendanceConsentSnapshot(user.id, input.ipAddress) } : {}),
     contractVersion: input.contractVersion ?? null, source: input.source?.slice(0, 100) ?? null,
     referralCode: input.referralCode?.slice(0, 64) ?? null, paymentMethod: input.paymentMethod ?? null };
   const [order] = await tx.insert(ordersTable).values({

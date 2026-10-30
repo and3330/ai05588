@@ -11,10 +11,14 @@ import { CohortCheckoutError, lockCohort, lockCohortBuyer, sessionsOverlap, expi
 import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
 import { SEMINAR_DEADLINE_MS, SEMINAR_BASE_PRICE, SEMINAR_EXPIRED_PRICE } from "./seminar-timer";
 import { MONTHLY_LIVE_PLAN, readStaffContent, timedSnapshot, hasStudentHistory, nextAccessYear } from "./timedCourseAccess";
+import { resolveStaffBundle } from "./staffBundleOffers";
+import { STAFF_PACKAGE_CODES } from "./staffPackageCatalog";
+import { hasCurrentAttendanceConsent, attendanceConsentSnapshot, type AttendanceConsentInput } from "./staffAttendancePolicy";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Bundle = typeof bundles.$inferSelect;
-export type BundleInput = {
+export type BundleInput = AttendanceConsentInput & {
+  bundleOfferCode?: string;
   items: { planCode: string; cohortId?: number; addonIds?: number[] }[];
   userId: number; gateway: CohortGateway; installment?: number; paymentMethod?: string;
   contractVersion: string; source?: string; referralCode?: string; partnerCode?: string; coupon?: string; couponCode?: string; discountCode?: string;
@@ -50,8 +54,15 @@ export function validateBundleInput(input: BundleInput) {
 export { sessionsOverlap } from "./cohortCommerce";
 export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<Bundle> {
   validateBundleInput(input);
+  const staffBundle = resolveStaffBundle(input.bundleOfferCode, input.items);
+  const needsAttendanceConsent = input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(code => code === i.planCode));
+  if (needsAttendanceConsent && !hasCurrentAttendanceConsent(input)) {
+    throw new CohortCheckoutError("請勾選並確認最新的實體名額與線上同步直播參加條款");
+  }
   await lockCohortBuyer(tx, input.userId);
   const requestKey = crypto.createHash("sha256").update(JSON.stringify({
+    ...(needsAttendanceConsent ? { attendancePolicyVersion: input.attendancePolicyVersion } : {}),
+    ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
     items: input.items.map(i => ({ planCode: i.planCode, cohortId: i.cohortId ?? null, addonIds: [...(i.addonIds ?? [])].sort((a,b) => a-b) })).sort((a,b) => a.planCode.localeCompare(b.planCode)),
     gateway: input.gateway, installment: input.installment ?? null, paymentMethod: input.paymentMethod ?? null,
     contractVersion: input.contractVersion, partnerCode: input.partnerCode ?? null,
@@ -129,9 +140,9 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       .from(productPlanServicesTable).innerJoin(servicesTable, eq(servicesTable.id, productPlanServicesTable.serviceId))
       .where(and(eq(productPlanServicesTable.productPlanId, plan.id), inArray(servicesTable.id, ids), eq(servicesTable.isActive, true))) : [];
     if (addons.length !== ids.length || addons.some(a => a.currency.toUpperCase() !== "TWD" || !Number.isSafeInteger(a.amountMinor) || a.amountMinor < 0 || a.amountMinor % 100)) throw new CohortCheckoutError("加購服務不適用此方案或金額無效");
-    const onlineAmountTwd = staffPackage && isAlumni ? plan.alumniPriceTwd!
+    const onlineAmountTwd = staffBundle ? (monthlyLive ? 0 : staffBundle.priceTwd) : staffPackage && isAlumni ? plan.alumniPriceTwd!
       : plan.code === "seminar" && !plan.includesPhysicalClass ? (now > SEMINAR_DEADLINE_MS ? SEMINAR_EXPIRED_PRICE : SEMINAR_BASE_PRICE) : plan.price;
-    items.push({ planId: plan.id, planCode: plan.code, planTitle: plan.title, courseSlug: course.slug, courseTitle: course.title,
+    items.push({ planId: plan.id, planCode: plan.code, planTitle: staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,
       ...(staffOffer ? { contentAccessKind: monthlyLive ? "monthly_live" as const : "recordings" as const, contentValidityMonths: 12 } : {}),
       ...(plan.seatDeliveryMode ? { seatDeliveryMode: plan.seatDeliveryMode, seatValidityMonths: 12 as const, isAlumni } : {}),
       onlineAmountTwd, physicalAmountTwd: cohort && !plan.includesPhysicalClass ? (isAlumni ? cohort.alumniPriceTwd : cohort.newStudentPriceTwd) : 0,
@@ -156,7 +167,10 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   const expiresAt = new Date(Math.min(now + (offline ? 72 : 1) * 3600_000, ...[...locked.values()].flatMap(c => [c.signupDeadline.getTime(), ...c.sessions.map(s => Date.parse(s.startsAt))])));
   if (expiresAt.getTime()-now < (input.gateway === "stripe" ? 32 : 5)*60_000) throw new CohortCheckoutError("班次即將截止，已停止付款");
   const id = crypto.randomUUID(), reference = `COH${crypto.randomBytes(8).toString("hex")}`;
-  const checkoutData = { source: input.source ?? null, referralCode: input.referralCode ?? null, contractVersion: input.contractVersion, partner,
+  const consent = needsAttendanceConsent ? attendanceConsentSnapshot(user.id, input.ipAddress) : undefined;
+  const checkoutData = { ...(consent ? { attendanceConsent: consent } : {}),
+    ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
+    source: input.source ?? null, referralCode: input.referralCode ?? null, contractVersion: input.contractVersion, partner,
     paymentMethod: input.paymentMethod ?? null, installment: input.installment ?? null };
   const [order] = await tx.insert(ordersTable).values({ userId: user.id, orderNumber: reference,
     productName: items.map(i => `${i.courseTitle} · ${i.planTitle}`).join(" + "), amount: amountTwd, amountMinor: amountTwd*100, currency: "TWD",
@@ -175,7 +189,8 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       // This is the parent payment amount, not a second charge. The existing
       // registration constraint requires a positive payment context.
       reference: `COH${crypto.randomBytes(8).toString("hex")}`, amountTwd, expiresAt, snapshot: item.cohort,
-      courseGrantSnapshot: item.grant, checkoutData: { bundleId: id, parentPaymentAmountTwd: amountTwd }, planCode: item.planCode, orderId: order.id,
+      courseGrantSnapshot: item.grant, checkoutData: { bundleId: id, parentPaymentAmountTwd: amountTwd,
+        ...(consent ? { attendanceConsent: consent } : {}) }, planCode: item.planCode, orderId: order.id,
       name: user.name, email: user.email, phone: user.phone,
     });
   }

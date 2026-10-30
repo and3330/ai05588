@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Clock } from "lucide-react";
 
 // 全站統一的優惠截止時間（台北時間 2026/8/16 23:59:59）。
-// 8/17 起課程調漲為 NT$9,800（伺服器端 seminar-timer 同步此期限）。
+// 保留舊倒數；新客標準價固定 NT$8,888，不受倒數影響。
 export const SEMINAR_DEADLINE_MS = new Date("2026-08-16T23:59:59+08:00").getTime();
 
 // 所有頁面的倒數計時器都倒數到同一個固定期限；到期後 remaining 為 0，
@@ -20,8 +20,8 @@ export function useCountdownTimer() {
   return remaining;
 }
 
-export const SEMINAR_PRICE_BEFORE = 6888;
-export const SEMINAR_PRICE_AFTER = 9800;
+export const SEMINAR_PRICE_BEFORE = 8888;
+export const SEMINAR_PRICE_AFTER = SEMINAR_PRICE_BEFORE;
 
 // 期限前/後應顯示的課程價格（與伺服器收款邏輯同一組常數與期限）。
 export function useSeminarPricing() {

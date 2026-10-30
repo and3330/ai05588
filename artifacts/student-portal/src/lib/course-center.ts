@@ -5,6 +5,7 @@ export const STAFF_COURSE_SLUG = "ai-staff-gorkbot";
 export const MANAGED_PLAN_CODES = [
   "ai-staff-package-physical",
   "ai-staff-package-live",
+  "ai-staff-package-live-standard",
   "ai-staff-monthly-live-year",
 ] as const;
 

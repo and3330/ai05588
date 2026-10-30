@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { isSeminarExpired } from "../lib/seminar-timer";
+import { isSeminarExpired, seminarBasePrice } from "../lib/seminar-timer";
 import { db } from "@workspace/db";
 import { usersTable, ordersTable, purchasesTable, consultationBookingsTable, purchaseAgreementsTable, creditTransactionsTable, productPlansTable, productsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
@@ -89,7 +89,7 @@ router.post("/airwallex/landing-checkout", async (req, res) => {
     }
   }
   const seminarExpired = isSeminarExpired(req);
-  const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? (seminarExpired ? 9800 : 6888) : 7980;
+  const basePrice = isCfPlan ? cfRow!.price : seminarBasePrice(req);
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
   const amount = appliedPartner?.finalPrice ?? basePrice;

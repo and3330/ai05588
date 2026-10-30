@@ -426,6 +426,10 @@ export async function grantCoursesByPlanCode(
 
   // An unmapped plan is intentionally the old route. A mapped plan is all or
   // nothing: never silently fall through to the legacy full-course grant.
+  if (planCode === "vibecoding-starter-six" &&
+    (mappings.length !== 1 || mappings[0].courseSlug !== "vibecoding" || mappings[0].lessonIds.length !== 6)) {
+    throw new Error("入門版前六堂權限設定不完整，不授予完整版");
+  }
   if (mappings.length > 0) {
     const grants: string[] = Array.isArray(plan.grantsCourseCodes) ? plan.grantsCourseCodes as string[] : [];
     const invalid = mappings.some((m) =>
@@ -648,6 +652,10 @@ export async function assertScopedPlanConfiguration(planCode: string, executor?:
     .innerJoin(coursesTable, eq(productPlanCourseAccessLevelsTable.courseId, coursesTable.id))
     .innerJoin(courseAccessLevelsTable, eq(productPlanCourseAccessLevelsTable.accessLevelId, courseAccessLevelsTable.id))
     .where(eq(productPlanCourseAccessLevelsTable.productPlanId, plan.id));
+  if (planCode === "vibecoding-starter-six" &&
+    (mappings.length !== 1 || mappings[0].courseSlug !== "vibecoding" || mappings[0].lessonIds.length !== 6)) {
+    throw new Error("入門版前六堂權限設定不完整，不開放付款");
+  }
   if (!mappings.length) return false;
   const grants: string[] = Array.isArray(plan.grants) ? plan.grants as string[] : [];
   const mappedSlugs = new Set(mappings.map((mapping) => mapping.courseSlug));

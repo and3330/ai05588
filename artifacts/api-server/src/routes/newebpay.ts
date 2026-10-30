@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { isSeminarExpired } from "../lib/seminar-timer";
+import { isSeminarExpired, seminarBasePrice } from "../lib/seminar-timer";
 import crypto from "crypto";
 import { db } from "@workspace/db";
 import {
@@ -192,7 +192,7 @@ router.post("/newebpay/checkout", async (req, res) => {
     }
     const productName = trustedProduct ? `${trustedProduct.productTitle} · ${trustedProduct.planTitle}` : isCfPlan ? `AI 影音實戰 · ${cfRow!.title}` : COURSE_PRODUCT_NAME;
     const seminarExpired = isSeminarExpired(req);
-    const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? (seminarExpired ? 9800 : 6888) : 7980;
+    const basePrice = isCfPlan ? cfRow!.price : seminarBasePrice(req);
     const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const amount = appliedPartner?.finalPrice ?? basePrice;
 

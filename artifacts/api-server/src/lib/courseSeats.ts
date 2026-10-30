@@ -47,6 +47,7 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
     status: "confirmed", paymentStatus: "paid", paidAt: bundle?.paidAt ?? null, expiresAt: now,
     orderId: bundle?.orderId ?? null, planCode: seat.planCode, name: user.name, email: user.email, phone: user.phone,
     checkoutData: { bundleId: bundle?.id ?? null, entitlementId: seat.id, parentPaymentAmountTwd: bundle?.amountTwd ?? 0,
+      ...(bundle?.checkoutData.attendanceConsent ? { attendanceConsent: bundle.checkoutData.attendanceConsent } : {}),
       ...(seat.source === "admin" ? { adminVoucher: true, paymentExempt: true } : {}) },
     snapshot: { courseId: seat.courseId, courseSlug: seat.courseSlug, courseTitle: seat.courseTitle,
       cohortName: cohort.name, deliveryMode: seat.deliveryMode, location: cohort.location, sessions: cohort.sessions,

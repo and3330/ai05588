@@ -8,11 +8,15 @@ import { CohortCheckoutError } from "../lib/cohortCommerce";
 import { redeemCourseSeat } from "../lib/courseSeats";
 import { hasStudentHistory, MONTHLY_LIVE_PLAN, readStaffContent } from "../lib/timedCourseAccess";
 import { issueCourseVoucher, voucherStatus } from "../lib/courseVouchers";
+import { availableStaffBundles } from "../lib/staffBundleOffers";
+import { STAFF_PACKAGE_CODES, RETIRED_STAFF_LIVE_CODE } from "../lib/staffPackageCatalog";
+import { STAFF_ATTENDANCE_POLICY } from "../lib/staffAttendancePolicy";
+import { SEMINAR_BASE_PRICE } from "../lib/seminar-timer";
 
 const router = Router();
 const modes = ["physical", "live"] as const;
-const codes = modes.map(m => `ai-staff-package-${m}`);
-const titles = { physical: "影音＋實體班套裝", live: "影音＋直播班套裝" };
+const codes = modes.map(m => STAFF_PACKAGE_CODES[m]);
+const titles = { physical: "旗艦／實體版", live: "線上直播版" };
 const run = (fn: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response, next: NextFunction) => {
   try { await fn(req, res); } catch (e) {
     if (e instanceof CohortCheckoutError) { res.status(e.status).json({ message: e.message }); return; }
@@ -34,8 +38,8 @@ async function readPackages(tx: Tx | typeof db = db) {
   return {
     version: Math.max(0, ...rows.map(r => r.plan.updatedAt.getTime())),
     packages: modes.map(deliveryMode => {
-      const row = rows.find(r => r.plan.code === `ai-staff-package-${deliveryMode}`);
-      return { planCode: `ai-staff-package-${deliveryMode}`, title: titles[deliveryMode], deliveryMode,
+      const row = rows.find(r => r.plan.code === STAFF_PACKAGE_CODES[deliveryMode]);
+      return { planCode: STAFF_PACKAGE_CODES[deliveryMode], title: titles[deliveryMode], deliveryMode,
         newStudentPriceTwd: row?.plan.price ?? 0, alumniPriceTwd: row?.plan.alumniPriceTwd ?? 0,
         isActive: !!row?.productActive && !!row?.plan.isActive };
     }),
@@ -49,6 +53,10 @@ router.get("/staff-packages", run(async (req, res) => {
   const config = await readStaffContent();
   res.setHeader("Cache-Control", "no-store");
   res.json({ packages: course?.isActive && config.version > 0 ? result.packages.filter(p => p.isActive) : [],
+    attendancePolicy: STAFF_ATTENDANCE_POLICY,
+    entrepreneurOffer: { title: "AI創業家", priceTwd: SEMINAR_BASE_PRICE, checkoutUrl: "/checkout" },
+    bundleOffers: course?.isActive && config.version > 0 && config.monthlyLiveEnabled && monthly?.active && monthly?.productActive
+      ? availableStaffBundles().filter(o => result.packages.some(p => p.isActive && p.deliveryMode === o.deliveryMode)) : [],
     isAlumni: req.session.userId ? await hasStudentHistory(req.session.userId) : false,
     monthlyLiveOffer: { planCode: MONTHLY_LIVE_PLAN, priceTwd: 3600, months: 12,
       isActive: !!course?.isActive && config.monthlyLiveEnabled && !!monthly?.active && !!monthly?.productActive } });
@@ -68,7 +76,7 @@ router.put("/admin/staff-packages", requireSameOrigin, admin, run(async (req, re
   const result = await db.transaction(async tx => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('staff-package-config', 0))`);
     // Use the same plan-before-product ordering as checkout.
-    for (const code of [...codes].sort()) await tx.execute(sql`SELECT id FROM product_plans WHERE code = ${code} FOR UPDATE`);
+    for (const code of [...codes, RETIRED_STAFF_LIVE_CODE].sort()) await tx.execute(sql`SELECT id FROM product_plans WHERE code = ${code} FOR UPDATE`);
     const current = await readPackages(tx);
     if (current.version !== b.version) throw new CohortCheckoutError("設定已更新，請重新載入再儲存", 409);
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, "ai-staff-gorkbot"));
@@ -83,9 +91,10 @@ router.put("/admin/staff-packages", requireSameOrigin, admin, run(async (req, re
       const values = { productId: product.id, title: titles[p.deliveryMode], price: p.newStudentPriceTwd,
         alumniPriceTwd: p.alumniPriceTwd, seatDeliveryMode: p.deliveryMode, includesPhysicalClass: true,
         allowPhysicalAddon: false, grantsCourseCodes: [course.slug], isActive: p.isActive, updatedAt };
-      await tx.insert(plans).values({ ...values, code: `ai-staff-package-${p.deliveryMode}` })
+      await tx.insert(plans).values({ ...values, code: STAFF_PACKAGE_CODES[p.deliveryMode] })
         .onConflictDoUpdate({ target: plans.code, set: values });
     }
+    await tx.update(plans).set({ isActive: false, updatedAt }).where(eq(plans.code, RETIRED_STAFF_LIVE_CODE));
     return readPackages(tx);
   });
   res.json(result);

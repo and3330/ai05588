@@ -3,7 +3,7 @@ import { productsTable, productPlansTable } from "@workspace/db/schema";
 import type { DbExecutor } from "./userEvents";
 
 export const COURSE_MANAGED_PRODUCTS = ["ai-staff-packages", "ai-monthly-live"];
-export const COURSE_MANAGED_PLANS = ["ai-staff-package-physical", "ai-staff-package-live", "ai-staff-monthly-live-year"];
+export const COURSE_MANAGED_PLANS = ["ai-staff-package-physical", "ai-staff-package-live", "ai-staff-package-live-standard", "ai-staff-monthly-live-year"];
 export const COURSE_CATALOG_EDITOR = "/student-portal/admin/courses?course=ai-staff-gorkbot&tab=sales";
 export const managedCatalogConflict = {
   code: "COURSE_MANAGED_CATALOG",

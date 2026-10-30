@@ -23,9 +23,9 @@ export const TWD_REGION: RegionConfig = {
   currency: "TWD",
   originalPrice: "NT$ 29,600",
   zeroPrice: "NT$ 0",
-  fullPrice: "NT$ 9,800",
-  saving: "省 NT$19,800",
-  convertNote: "約 HK$2,450 ／ MYR 1,260 ／ SGD 400",
+  fullPrice: "NT$ 8,888",
+  saving: "省 NT$20,712",
+  convertNote: "實際以台幣 NT$8,888 收款",
   checkoutHref: "/checkout",
   seminarOnly: false,
 };

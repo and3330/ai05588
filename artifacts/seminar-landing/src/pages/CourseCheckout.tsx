@@ -105,9 +105,10 @@ export default function CourseCheckout() {
       setError(validation);
       return true;
     }
-    if (!cohortState.selectedId && !includesPhysicalClass && !seatVoucherPlan) return false;
+    const starterSnapshotCheckout = selectedPlan?.code === "vibecoding-starter-six";
+    if (!cohortState.selectedId && !includesPhysicalClass && !seatVoucherPlan && !starterSnapshotCheckout) return false;
     setShowPaymentModal(false); setLoading(true); setError("");
-    if (seatVoucherPlan) {
+    if (seatVoucherPlan || starterSnapshotCheckout) {
       // Voucher plans: sell the package now, learner picks a date later in the portal.
       try {
         if (gateway === "ecpay" && payableTotal < 500000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
@@ -151,6 +152,7 @@ export default function CourseCheckout() {
   const isGenericCheckout = !!productSlug && productSlug !== "ai-video";
   const params = new URLSearchParams(window.location.search);
   const requestedPlanCode = params.get("plan")?.trim() || "";
+  const starterEntry = requestedPlanCode === "vibecoding-starter-six";
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [productTitle, setProductTitle] = useState("");
@@ -158,7 +160,7 @@ export default function CourseCheckout() {
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [loadingCampaign, setLoadingCampaign] = useState(true);
   const [catalogueReload, setCatalogueReload] = useState(0);
-  const dualEligible = productSlug === "vibecoding" || productSlug === "ai-video";
+  const dualEligible = !starterEntry && (productSlug === "vibecoding" || productSlug === "ai-video");
   const [purchaseMode, setPurchaseMode] = useState<"single" | "dual">(() => (dualEligible && params.get("mode") === "dual" ? "dual" : "single"));
 
   const [name, setName] = useState("");
@@ -248,7 +250,7 @@ export default function CourseCheckout() {
         if (cancelled) return;
         setCampaign(data.product);
         setProductTitle(data.product.title);
-        setPlans(activePlans);
+        setPlans(starterEntry && requestedPlan ? [requestedPlan] : activePlans);
         const aiVideoDefault = activePlans.find((plan) => plan.code === "ai-video-bundle");
         setSelectedCode(requestedPlan?.code || (productSlug === "ai-video" ? aiVideoDefault?.code : undefined) || activePlans[0].code);
       })
@@ -297,7 +299,7 @@ export default function CourseCheckout() {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
-  const summaryOriginalPrice = isGenericCheckout
+  const summaryOriginalPrice = selectedPlan?.code === "vibecoding-starter-six" ? 0 : isGenericCheckout
     ? selectedPlan?.originalPrice ?? campaign?.originalPrice ?? 0
     : campaign?.originalPrice ?? 0;
   const allowedAddonIds = new Set(selectedPlan?.allowedServiceIds || []);
@@ -859,8 +861,9 @@ export default function CourseCheckout() {
         {isGenericCheckout ? (
           <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-lg">
             <p className="text-sm font-medium text-muted-foreground mb-2">產品結帳</p>
-            <h1 className="text-2xl sm:text-3xl font-black">{productTitle}</h1>
-            {campaign.subtitle && <p className="mt-2 text-sm text-muted-foreground">{campaign.subtitle}</p>}
+            <h1 className="text-2xl sm:text-3xl font-black">{starterEntry ? "AI創業家入門版" : productTitle}</h1>
+            {starterEntry ? <p className="mt-2 text-sm text-muted-foreground">NT$3,600，僅前六堂錄播課程，不含完整版與每月直播。</p>
+              : campaign.subtitle && <p className="mt-2 text-sm text-muted-foreground">{campaign.subtitle}</p>}
           </div>
         ) : (
           <div className="rounded-2xl overflow-hidden border border-border shadow-lg">
@@ -901,7 +904,7 @@ export default function CourseCheckout() {
             <label className="block text-sm font-medium mb-1">選擇方案</label>
             {plans.map((p) => {
               const selected = p.code === selectedCode;
-              const originalPrice = isGenericCheckout ? p.originalPrice ?? campaign.originalPrice : campaign.originalPrice;
+              const originalPrice = p.code === "vibecoding-starter-six" ? 0 : isGenericCheckout ? p.originalPrice ?? campaign.originalPrice : campaign.originalPrice;
               const savings = originalPrice - p.price;
               const isVibe = !isGenericCheckout && p.code === VIBE_PLAN_CODE;
               return (

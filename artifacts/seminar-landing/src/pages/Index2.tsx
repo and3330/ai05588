@@ -72,7 +72,7 @@ function Index2Sidebar() {
   const [selectedCode, setSelectedCode] = useState<"full" | "seminar">("full");
   const remaining = useCountdownTimer();
   const priceExpired = remaining !== null && remaining <= 0;
-  const currentPrice = priceExpired ? SEMINAR_PRICE_AFTER : 6888;
+  const currentPrice = SEMINAR_PRICE_AFTER;
   const originalPrice = 29600;
   const plans = [
     {

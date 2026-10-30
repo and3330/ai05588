@@ -410,7 +410,7 @@ try {
     assert.equal(await page.$('[data-testid="addon-skip"]'), null);
     await page.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent === "改選純線上方案").click());
     assert.equal(await page.$eval('button[type="submit"]', el => el.disabled), false);
-    assert.match(await page.$eval('[data-testid="cohort-selector"]', el => el.textContent), /加購實體課（選填）/);
+    assert.match(await page.$eval('[data-testid="cohort-selector"]', el => el.textContent), /加購上課梯次（選填）/);
     assert.equal(fixture.cohort, undefined);
     await page.close();
   }

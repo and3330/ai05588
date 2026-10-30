@@ -145,9 +145,7 @@ export default function Vsl() {
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </button>
             <p className="text-xs text-muted-foreground mt-3">
-              {seminarExpired
-                ? "原價 NT$ 29,600 · 現行優惠價 NT$ 9,800"
-                : "原價 NT$ 29,600 · 說明會限定 27 折 · 8/16 前最優惠價 NT$ 6,888"}
+              原價 NT$ 29,600 · 現行優惠價 NT$ 8,888
             </p>
           </div>
         </div>

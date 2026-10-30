@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import test, { after } from "node:test";
+import { STAFF_ATTENDANCE_POLICY } from "./staffAttendancePolicy";
 
 after(async () => { const { pool } = await import("@workspace/db"); await pool.end(); });
 
@@ -30,6 +31,7 @@ test("AI staff alumni pricing accepts other-course students, not empty accounts,
         }).returning();
         for (const [i, user] of users.entries()) {
           const row = await commerce.reserveCohort(tx, { cohortId: cohort.id, userId: user.id,
+            attendanceConsent: true, attendancePolicyVersion: STAFF_ATTENDANCE_POLICY.version,
             mode: "standalone", gateway: "stripe", contractVersion: "v1.2" });
           assert.equal(row.amountTwd, i === 0 ? 8000 : 10000);
           assert.equal(row.snapshot.isAlumni, i === 0);

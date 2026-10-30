@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { isSeminarExpired } from "../lib/seminar-timer";
+import { isSeminarExpired, seminarBasePrice } from "../lib/seminar-timer";
 import Stripe from "stripe";
 import { db } from "@workspace/db";
 import { usersTable, creditTransactionsTable, ordersTable, purchasesTable, consultationBookingsTable, consultationMessagesTable, purchaseAgreementsTable, lessonsTable, lessonProgressTable, coursesTable, productPlansTable, productsTable } from "@workspace/db/schema";
@@ -297,7 +297,7 @@ router.post("/stripe/pre-order", async (req, res) => {
     }
   }
   const seminarExpired = isSeminarExpired(req);
-  const basePrice = isCfPlan ? cfRow!.price : isSeminarPlan ? (seminarExpired ? 9800 : 6888) : 7980;
+  const basePrice = isCfPlan ? cfRow!.price : seminarBasePrice(req);
   const partnerCode = (req.body as any)?.partnerCode as string | undefined;
   const appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
   const amount = appliedPartner?.finalPrice ?? basePrice;
@@ -520,7 +520,7 @@ router.post("/stripe/landing-checkout", async (req, res) => {
     const seminarExpired = isSeminarExpired(req);
     basePrice = isCrowdfundingPlan
       ? cfPlanRow!.price
-      : isAiVideoLegacyPlan ? 5980 : isSeminarPlan ? (seminarExpired ? 9800 : 6888) : 7980;
+      : isAiVideoLegacyPlan ? 5980 : seminarBasePrice(req);
     const partnerCode = (req.body as any)?.partnerCode as string | undefined;
     appliedPartner = await validatePartnerCode(partnerCode, basePrice, plan ?? null);
     const planLabel = isAiVideoPlan

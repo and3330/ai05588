@@ -46,7 +46,7 @@ router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => 
   let bundleId:string|undefined;
   try {
     const b = req.body ?? {};
-    for (const key of ["paymentMethod","name","email","phone","password","contractVersion","partnerCode","coupon","couponCode","discountCode","referralCode","source"]) {
+    for (const key of ["attendancePolicyVersion","bundleOfferCode","paymentMethod","name","email","phone","password","contractVersion","partnerCode","coupon","couponCode","discountCode","referralCode","source"]) {
       if (b[key] !== undefined && (typeof b[key] !== "string" || b[key].length > 500)) throw new CohortCheckoutError("結帳欄位格式無效");
     }
     validateBundleInput(b);

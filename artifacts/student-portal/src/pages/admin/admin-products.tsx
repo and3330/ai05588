@@ -522,7 +522,7 @@ export default function AdminProducts() {
           <section id="staff-managed" aria-labelledby="staff-managed-h" className="space-y-4 rounded-2xl border border-primary/25 p-4" data-testid="section-staff-managed">
             <div>
               <h2 id="staff-managed-h" className="text-lg font-bold">AI 超級主理人專屬設定</h2>
-              <p className="mt-1 text-sm text-muted-foreground">固定方案（ai-staff-package-physical／live、ai-staff-monthly-live-year）售價與內容唯一的編輯處。下方方案表中這些方案為唯讀。</p>
+              <p className="mt-1 text-sm text-muted-foreground">主理人實體版、直播版與每月直播年度方案，售價與內容統一在此編輯。下方方案表為唯讀；舊直播方案保留歷史查詢，不再販售。</p>
             </div>
             <StaffPackageConfig />
             <StaffContentConfig />

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCohorts, isBookable, twd, dispatchCohortPayment, type Cohort, type CohortPayment, type Gateway } from "../lib/cohorts";
 import { RegisterHeader } from "./PhysicalClassesStory";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "./PurchaseAgreement";
+import CourseChoiceSelector, { type CourseChoice } from "./CourseChoiceSelector";
 
 // AI 超級主理人 package: online course access + exactly one class (physical or live).
 // Buyer either picks a date now or pays first and redeems a date later in the portal
@@ -12,6 +13,9 @@ type Mode = "physical" | "live";
 type Pkg = { planCode: string; title: string; deliveryMode: Mode; newStudentPriceTwd: number; alumniPriceTwd: number; isActive: boolean };
 type User = { name: string; email: string };
 type LiveOffer = { planCode: string; priceTwd: number; months: number; isActive: boolean };
+type BundleOffer = { code: string; deliveryMode: Mode; priceTwd: number; title: string; standaloneTotalTwd?: number; savingsTwd?: number };
+type Policy = { version: string; text: string };
+type EntOffer = { title: string; priceTwd: number; checkoutUrl: string };
 
 const COUNTRY_CODES = [
   { code: "+886", label: "台灣 +886" }, { code: "+852", label: "香港 +852" }, { code: "+853", label: "澳門 +853" },
@@ -51,6 +55,12 @@ export default function StaffPackageRegister() {
   const offerOnly = useMemo(() => new URLSearchParams(window.location.search).get("offer") === "monthly-live", []);
   const [liveOffer, setLiveOffer] = useState<LiveOffer | null>(null);
   const [addLive, setAddLive] = useState(false);
+  const [bundleOffers, setBundleOffers] = useState<BundleOffer[]>([]);
+  const [choice, setChoice] = useState<CourseChoice | "">("");
+  const [policy, setPolicy] = useState<Policy | null>(null);
+  const [entOffer, setEntOffer] = useState<EntOffer | null>(null);
+  const [consent, setConsent] = useState(false);
+  useEffect(() => { setConsent(false); }, [policy?.version]);
   const [requote, setRequote] = useState<{ key: string; amountTwd: number; pay: CohortPayment } | null>(null);
 
   useEffect(() => {
@@ -64,11 +74,16 @@ export default function StaffPackageRegister() {
   // Package list + alumni flag depend on the session; refetch on login change.
   useEffect(() => {
     const ctrl = new AbortController();
-    setPkgs(null); setPkgErr("");
+    setPkgs(null); setPkgErr(""); setBundleOffers([]); setPolicy(null); setEntOffer(null);
     fetch("/api/staff-packages", { credentials: "include", signal: ctrl.signal }).then(async r => {
       const d = await readJson(r);
       if (!r.ok || !Array.isArray(d.packages)) throw new Error(d.message || "無法載入方案價格");
       setPkgs((d.packages as Pkg[]).filter(p => p.isActive)); setIsAlumni(d.isAlumni === true);
+      setBundleOffers(Array.isArray(d.bundleOffers) ? d.bundleOffers : []);
+      const ap = d.attendancePolicy;
+      setPolicy(ap && typeof ap.version === "string" && ap.version && typeof ap.text === "string" && ap.text.trim() ? { version: ap.version, text: ap.text } : null);
+      const en = d.entrepreneurOffer;
+      setEntOffer(en && typeof en.title === "string" && Number.isSafeInteger(en.priceTwd) && en.priceTwd > 0 && typeof en.checkoutUrl === "string" && en.checkoutUrl.startsWith("/") && !en.checkoutUrl.startsWith("//") ? { title: en.title, priceTwd: en.priceTwd, checkoutUrl: en.checkoutUrl } : null);
       const o = d.monthlyLiveOffer;
       setLiveOffer(o && typeof o.planCode === "string" && Number.isSafeInteger(o.priceTwd) && o.priceTwd > 0 && o.isActive === true ? { planCode: o.planCode, priceTwd: o.priceTwd, months: Number(o.months) || 12, isActive: true } : null);
     }).catch(e => { if (!ctrl.signal.aborted) setPkgErr(e.message || "無法載入方案價格"); });
@@ -76,19 +91,30 @@ export default function StaffPackageRegister() {
   }, [user?.email, pkgRev]);
 
   const pkg = pkgs?.find(p => p.deliveryMode === mode);
+  const isBundle = !offerOnly && choice === "bundle";
+  const isEnt = !offerOnly && choice === "entrepreneur";
+  // Bundle stays chosen across mode changes; if unavailable for this mode we block, never fall back to single staff.
+  const selectedBundle = isBundle && liveOffer && pkg ? bundleOffers.find(o => o.deliveryMode === mode) : undefined;
+  const bundleBlocked = isBundle && !!mode && !selectedBundle;
+  const anyBundle = liveOffer ? bundleOffers[0] : undefined;
+  const staffRef = pkg ?? pkgs?.find(p => p.deliveryMode === "physical") ?? pkgs?.[0];
+  const physicalSeats = useMemo(() => cohorts.cohorts.filter(c => (c.deliveryMode ?? "physical") === "physical" && isBookable(c)).sort((a, b) => Date.parse(a.sessions[0]?.startsAt ?? "") - Date.parse(b.sessions[0]?.startsAt ?? "")), [cohorts.cohorts]);
   const alumni = !!user && isAlumni;
-  const pkgPrice = pkg ? (alumni ? pkg.alumniPriceTwd : pkg.newStudentPriceTwd) : 0;
-  const liveOn = !!liveOffer && (offerOnly || addLive);
-  const expected = offerOnly ? (liveOffer?.priceTwd ?? 0) : pkgPrice + (liveOn ? liveOffer!.priceTwd : 0);
+  const pkgPrice = selectedBundle ? selectedBundle.priceTwd : pkg ? (alumni ? pkg.alumniPriceTwd : pkg.newStudentPriceTwd) : 0;
+  const liveOn = !!liveOffer && (offerOnly || (choice === "staff" && addLive) || !!selectedBundle);
+  const needConsent = !offerOnly;
+  const consentOk = !needConsent || (!!policy && consent);
+  const expected = offerOnly ? (liveOffer?.priceTwd ?? 0) : pkgPrice + (liveOn && !selectedBundle ? liveOffer!.priceTwd : 0);
   const matching = useMemo(() => cohorts.cohorts.filter(c => c.status === "open" && (c.deliveryMode ?? "physical") === mode), [cohorts.cohorts, mode]);
   const chosen: Cohort | undefined = timing === "now" ? matching.find(c => String(c.id) === cohorts.selectedId) : undefined;
   const phone = country && localPhone.trim() ? `${country} ${localPhone.trim().replace(/^0+/, "")}` : "";
   const gw = GATEWAYS.find(g => g.id === method);
 
-  const key = JSON.stringify([offerOnly, liveOn, pkg?.planCode, chosen?.id, timing, expected, user?.email, email, name, phone, method, agreed]);
+  const key = JSON.stringify([offerOnly, liveOn, selectedBundle?.code, pkg?.planCode, chosen?.id, timing, expected, user?.email, email, name, phone, method, agreed, choice, needConsent ? policy?.version : null, needConsent ? consent : null]);
   const keyRef = useRef(key); keyRef.current = key;
   const activeRequote = requote?.key === key ? requote : null;
 
+  function pickChoice(c: CourseChoice) { setChoice(c); setAddLive(false); setError(""); }
   function pickMode(m: Mode) { setMode(m); cohorts.setSelectedId(""); setError(""); }
 
   async function login(e: React.FormEvent) {
@@ -121,7 +147,9 @@ export default function StaffPackageRegister() {
       if (!agreed) return "請閱讀並同意購課合約";
       return null;
     }
+    if (choice !== "staff" && choice !== "bundle") return "請選擇 AI超級主理人或合購方案";
     if (!pkg) return "請選擇上課方式（實體課或直播課）";
+    if (isBundle && !selectedBundle) return "此上課方式的合購方案目前無法購買，請改選其他上課方式或重新整理價格";
     if (!Number.isSafeInteger(expected) || expected <= 0) return "此方案價格尚未設定，暫時無法報名";
     if (!timing) return "請選擇現在選日期，或付款後再選日期";
     if (timing === "now" && (!chosen || !isBookable(chosen))) return "請選擇一個開放報名的梯次，或改為付款後再選日期";
@@ -136,6 +164,8 @@ export default function StaffPackageRegister() {
     if (!gw) return "請選擇付款方式";
     if (gw.min && expected < gw.min) return `${gw.label}最低金額為 ${twd(gw.min)}，請選擇其他付款方式`;
     if (!agreed) return "請閱讀並同意購課合約";
+    if (!policy) return "上課出席政策載入失敗，請重新整理後再付款";
+    if (!consent) return "請勾選同意上課出席政策";
     return null;
   }
 
@@ -148,12 +178,14 @@ export default function StaffPackageRegister() {
       const res = await fetch("/api/course-bundles/checkout", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          bundleOfferCode: selectedBundle?.code,
           items: offerOnly ? [{ planCode: liveOffer!.planCode }]
             : [{ planCode: pkg!.planCode, cohortId: chosen ? chosen.id : undefined }, ...(liveOn ? [{ planCode: liveOffer!.planCode }] : [])],
           gateway: gw!.gateway, installment: gw!.installment, paymentMethod: gw!.paymentMethod,
           name: user ? user.name : name.trim(), email: user ? user.email : email.trim(),
           password: user ? undefined : password, phone, contractVersion: CONTRACT_VERSION,
           referralCode: localStorage.getItem("referral_code") || undefined, source: offerOnly ? "staff_monthly_live_checkout" : "staff_package_checkout",
+          ...(offerOnly ? {} : { attendanceConsent: true, attendancePolicyVersion: policy!.version }),
         }),
       });
       const data = await readJson(res);
@@ -177,19 +209,19 @@ export default function StaffPackageRegister() {
     <div className="mx-auto grid max-w-6xl gap-10 px-5 py-10 lg:grid-cols-[1fr_400px]">
       <section className="space-y-8" aria-labelledby="staff-h">
         <h2 id="staff-h" className="sr-only">選擇方案</h2>
-        {!offerOnly && <div className="rounded-2xl border border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)] p-5 text-sm leading-relaxed">
-          <p className="font-bold">每個方案都包含</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-[hsl(240_10%_30%)]">
-            <li>AI 超級主理人與 AI創業家錄播課程，自付款成功起觀看一年（實際內容依課程上架進度）</li>
-            <li>一堂對應上課方式的課程梯次（實體或直播擇一）</li>
-            <li>可現在選日期，或付款後到學員後台再選，選日期不會再收費</li>
-            <li>不含 AI商業影音實戰班，也不含每月直播課；每月直播可另加購年度方案</li>
-          </ul>
-        </div>}
 
         {offerOnly ? <MonthlyLiveOnly offer={liveOffer} loading={!pkgs && !pkgErr} err={pkgErr} retry={() => setPkgRev(v => v + 1)} user={user} isAlumni={isAlumni} checking={checking} />
-        : <><div>
-          <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-primary">01 上課方式</p>
+        : <>{pkgs && !pkgErr && <CourseChoiceSelector value={choice} onChange={pickChoice} entrepreneur={entOffer}
+            staff={staffRef ? { newPrice: staffRef.newStudentPriceTwd, alumniPrice: staffRef.alumniPriceTwd, alumni } : null}
+            bundle={anyBundle ? { priceTwd: anyBundle.priceTwd, standaloneTotalTwd: anyBundle.standaloneTotalTwd, savingsTwd: anyBundle.savingsTwd } : null} />}
+          {isEnt && <div className="rounded-2xl border border-primary bg-primary/5 p-5 text-sm" data-testid="entrepreneur-panel">
+            {entOffer ? <><p className="font-bold">{entOffer.title}：{twd(entOffer.priceTwd)}</p>
+              <p className="mt-1 text-[hsl(240_10%_30%)]">含每月直播課，其他原有贈品不變。AI創業家於專屬結帳頁購買，不使用本頁表單。</p>
+              <a href={entOffer.checkoutUrl} className="mt-3 inline-block rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" data-testid="link-entrepreneur-checkout">前往 AI創業家結帳</a></>
+              : <p role="alert">AI創業家方案目前未開放。</p>}
+          </div>}
+        {(choice === "staff" || choice === "bundle" || pkgErr || !pkgs) && <div>
+          <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-primary">02 上課方式</p>
           {pkgErr ? <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-5"><p className="font-bold">{pkgErr}</p>
             <button type="button" onClick={() => setPkgRev(v => v + 1)} className="mt-3 rounded-xl bg-[hsl(240_20%_12%)] px-4 py-2 text-sm font-bold text-[hsl(36_40%_96%)]" data-testid="button-retry-packages">重新載入</button></div>
             : !pkgs ? <div className="grid gap-3 sm:grid-cols-2" role="status" aria-label="正在載入方案">{[0, 1].map(i => <div key={i} className="h-40 animate-pulse rounded-2xl bg-[hsl(240_20%_12%/0.06)]" />)}</div>
@@ -202,9 +234,13 @@ export default function StaffPackageRegister() {
                 const on = mode === m;
                 return <button key={m} type="button" role="radio" aria-checked={on} disabled={!p} onClick={() => pickMode(m)} data-testid={`button-package-${m}`}
                   className={`${card} text-left transition disabled:cursor-not-allowed disabled:opacity-40 ${on ? "border-primary ring-2 ring-primary/30" : "border-[hsl(240_20%_12%/0.12)] hover:border-primary/50"}`}>
-                  <p className="text-xs text-[hsl(240_10%_40%)]">線上課程 + 一堂{MODE_LABEL[m]}</p>
-                  <p className="mt-1 text-2xl font-black">{MODE_LABEL[m]}方案</p>
-                  {p ? <>
+                  <p className="text-xs text-[hsl(240_10%_40%)]">錄播課程 + 一堂{MODE_LABEL[m]}</p>
+                  <p className="mt-1 text-2xl font-black">{MODE_LABEL[m]}</p>
+                  <p className="mt-2 text-sm text-[hsl(240_10%_35%)]">{m === "physical" ? "到實體教室現場上課，地點依所選梯次。" : "線上同步直播參加，平台依所選梯次。"}</p>
+                  {m === "physical" && physicalSeats[0] && <p className="mt-2 text-xs font-bold text-primary" data-testid="text-physical-scarcity">實體名額有限：{physicalSeats[0].name} 剩 {physicalSeats[0].remainingSeats} 位</p>}
+                  {isBundle ? (() => { const b = liveOffer ? bundleOffers.find(o => o.deliveryMode === m) : undefined;
+                    return b ? <p className="mt-3 text-base font-black">合購 {twd(b.priceTwd)}</p> : <p className="mt-3 text-sm font-bold">此上課方式的合購未開放</p>; })()
+                  : p ? <>
                     <p className="mt-3 text-xs text-[hsl(240_10%_40%)]">新學員 <b className={`text-base ${alumni ? "line-through opacity-60" : "text-[hsl(240_20%_12%)]"}`}>{twd(p.newStudentPriceTwd)}</b></p>
                     {alumni && <p className="text-sm font-bold text-primary">已購課學員 {twd(p.alumniPriceTwd)}（適用）</p>}
                   </> : <p className="mt-3 text-sm">尚未開放</p>}
@@ -216,10 +252,11 @@ export default function StaffPackageRegister() {
             <a data-testid="link-alumni-login" className="rounded-xl border border-primary px-4 py-2 font-bold text-primary hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
               href={`/student-portal/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`}>學員登入</a>
           </div>}
-        </div>
+        </div>}
 
-        {pkg && <div>
-          <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-primary">02 上課日期</p>
+        {bundleBlocked && <p role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-sm font-bold" data-testid="text-bundle-unavailable">此上課方式的合購方案目前無法購買，已停止付款（不會改以單買計價）。請改選其他上課方式，或<button type="button" className="underline" onClick={() => setPkgRev(v => v + 1)}>重新整理價格</button>。</p>}
+        {pkg && (choice === "staff" || choice === "bundle") && <div>
+          <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-primary">03 上課日期</p>
           <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="選日期時機">
             {([["now", "現在選日期", "從開放的" + MODE_LABEL[pkg.deliveryMode] + "梯次中選一場"], ["later", "付款後再選日期", "先取得線上課程權限，之後到學員後台免費選日期"]] as const).map(([t, title, sub]) =>
               <button key={t} type="button" role="radio" aria-checked={timing === t} data-testid={`button-timing-${t}`} onClick={() => { setTiming(t); setError(""); if (t === "later") cohorts.setSelectedId(""); }}
@@ -244,7 +281,7 @@ export default function StaffPackageRegister() {
               })}</ul>}
           </div>}
         </div>}
-        {pkg && liveOffer && <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-sm transition ${addLive ? "border-primary bg-primary/5" : "border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]"}`} data-testid="label-addon-monthly-live">
+        {pkg && liveOffer && choice === "staff" && <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 text-sm transition ${addLive ? "border-primary bg-primary/5" : "border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]"}`} data-testid="label-addon-monthly-live">
           <input type="checkbox" className="mt-1 accent-[hsl(var(--primary))]" checked={addLive} onChange={e => { setAddLive(e.target.checked); setError(""); }} data-testid="checkbox-addon-monthly-live" />
           <span><b>加購每月直播課年度方案 {twd(liveOffer.priceTwd)}</b>
             <span className="block mt-1 text-xs text-[hsl(240_10%_35%)]">一次付清 {liveOffer.months} 個月（每月 {twd(Math.round(liveOffer.priceTwd / liveOffer.months))}），自付款成功起算，不會自動續約。實際直播內容依每月上架為準。</span></span>
@@ -260,20 +297,23 @@ export default function StaffPackageRegister() {
               <p className="mt-1 text-sm opacity-80">{liveOffer.months} 個月，不自動續約；已有權限者從最晚到期日延長</p>
               <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3"><span className="text-sm">一次付清</span><span className="text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</span></div>
             </div> : <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">每月直播年度方案目前未開放。</p>)
-          : !pkg ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">請先選擇實體課或直播課方案。</p>
+          : isEnt ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">AI創業家請由左側連結前往專屬結帳頁。</p>
+          : !choice ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">請先選擇課程方案。</p>
+          : !pkg ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">請先選擇實體課或直播課。</p>
+          : bundleBlocked ? <p className="mt-4 rounded-xl bg-destructive/10 p-4 text-sm">此上課方式的合購方案無法購買，請改選。</p>
             : <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="staff-summary">
-              <p className="font-bold">{pkg.title || `AI 超級主理人・${MODE_LABEL[pkg.deliveryMode]}方案`}</p>
+              <p className="font-bold">{selectedBundle?.title || pkg.title || `AI 超級主理人・${MODE_LABEL[pkg.deliveryMode]}方案`}</p>
               <p className="mt-1 text-sm opacity-80">錄播課程一年 + 一堂{MODE_LABEL[pkg.deliveryMode]}</p>
               <p className="mt-1 text-sm opacity-80">{timing === "later" ? "日期：付款後於學員後台選擇（不另收費）" : chosen ? `日期：${chosen.name}` : "日期：尚未選擇"}</p>
-              <p className="mt-1 flex justify-between text-sm opacity-80"><span>{alumni ? "學員價" : "新學員價"}</span><span>{twd(pkgPrice)}</span></p>
-              {liveOn && <p className="flex justify-between text-sm opacity-80" data-testid="text-addon-line"><span>每月直播年度方案</span><span>+ {twd(liveOffer!.priceTwd)}</span></p>}
+              <p className="mt-1 flex justify-between text-sm opacity-80"><span>{selectedBundle ? "合購價" : alumni ? "學員價" : "新學員價"}</span><span>{twd(pkgPrice)}</span></p>
+              {liveOn && <p className="flex justify-between text-sm opacity-80" data-testid="text-addon-line"><span>每月直播年度方案</span><span>{selectedBundle ? "合購贈送" : `+ ${twd(liveOffer!.priceTwd)}`}</span></p>}
               <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3">
                 <span className="text-sm">合計</span>
                 <span className="text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</span>
               </div>
             </div>}
 
-          <div className="mt-6">
+          {!isEnt && <><div className="mt-6">
             {checking ? <p role="status" className="text-sm">確認登入狀態…</p> : user ? <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
               <span>已登入：<b>{user.name}</b><span className="block text-xs text-muted-foreground">{user.email}</span></span>
               <button type="button" onClick={logout} className="shrink-0 underline" data-testid="button-switch-account">切換帳號</button>
@@ -322,19 +362,23 @@ export default function StaffPackageRegister() {
               })}</div>
             </fieldset>
             <details className="rounded-xl border border-border p-3 text-sm"><summary className="cursor-pointer font-bold">購課合約（{CONTRACT_VERSION}）</summary><div className="mt-3 max-h-64 overflow-auto"><PurchaseAgreementContent /></div></details>
+            {needConsent && (policy ? <label className="flex items-start gap-2 rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm" data-testid="label-attendance-consent">
+              <input type="checkbox" className="mt-1" checked={consent} onChange={e => { setConsent(e.target.checked); setError(""); }} aria-required="true" data-testid="checkbox-attendance-consent" />
+              <span>{policy.text}<span className="sr-only">（必填）</span></span></label>
+              : <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm">上課出席政策載入失敗，暫時無法付款。<button type="button" className="underline" onClick={() => setPkgRev(v => v + 1)}>重新載入</button></p>)}
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={agreed} onChange={e => setAgreed(e.target.checked)} data-testid="checkbox-agree" />我已閱讀並同意購課合約、<a href="/terms" className="underline">服務條款</a>與<a href="/privacy" className="underline">隱私政策</a></label>
             {activeRequote && <div role="alert" className="space-y-3 rounded-xl border border-primary bg-primary/5 p-4 text-sm" data-testid="staff-requote">
               <p>伺服器確認的應付金額為 <b>{twd(activeRequote.amountTwd)}</b>，與頁面顯示的 {twd(expected)} 不同。尚未付款。</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground" data-testid="button-confirm-requote" onClick={() => { const v = validate(); if (v) return setError(v); if (keyRef.current !== activeRequote.key) return setError("結帳內容已變更，請重新確認後付款"); dispatchCohortPayment(activeRequote.pay); }}>以 {twd(activeRequote.amountTwd)} 繼續付款</button>
+                <button type="button" className="rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50" data-testid="button-confirm-requote" disabled={!consentOk} onClick={() => { const v = validate(); if (v) return setError(v); if (keyRef.current !== activeRequote.key) return setError("結帳內容已變更，請重新確認後付款"); dispatchCohortPayment(activeRequote.pay); }}>以 {twd(activeRequote.amountTwd)} 繼續付款</button>
                 <button type="button" className="rounded-lg border border-border px-4 py-2" onClick={() => { setRequote(null); setPkgRev(v => v + 1); }}>重新整理價格</button>
               </div>
             </div>}
-            <button disabled={busy || (offerOnly ? !liveOffer || !alumni : !pkg)} className="w-full rounded-2xl bg-primary py-4 text-lg font-black text-primary-foreground transition hover:translate-y-[-1px] disabled:opacity-50" data-testid="button-pay">
+            <button disabled={busy || !consentOk || (offerOnly ? !liveOffer || !alumni : !pkg || bundleBlocked || (choice !== "staff" && choice !== "bundle"))} className="w-full rounded-2xl bg-primary py-4 text-lg font-black text-primary-foreground transition hover:translate-y-[-1px] disabled:opacity-50" data-testid="button-pay">
               {busy ? "建立付款中…" : (offerOnly ? liveOffer && alumni : pkg) ? `前往付款 ${twd(expected)}` : "請先選擇方案"}
             </button>
             <p className="text-xs leading-relaxed text-muted-foreground">金額以伺服器確認為準，若與頁面不同會先請你確認。選擇「付款後再選日期」時，付款完成後到學員後台「我的報名梯次」選日期，不會再次收費。</p>
-          </form>}
+          </form>}</>}
         </div>
       </aside>
     </div>
