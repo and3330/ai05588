@@ -1,5 +1,5 @@
 // Concise intro for /physical-classes (before #team): videos → pain hook → four themes → workflow examples.
-import { ArrowRight, Bot, FileText, UserCheck, Target, ShieldCheck, Info } from "lucide-react";
+import { ArrowRight, Bot, FileText, UserCheck, Target, ShieldCheck } from "lucide-react";
 import { PhysicalClassesMarketingVideos } from "./PhysicalClassesMarketingVideos";
 import { PHYSICAL_CLASSES_SALES_CONFIG as CFG } from "../lib/physicalClassesSalesConfig";
 
@@ -78,10 +78,6 @@ export function PhysicalClassesIntro() {
           </ol>
         </li>)}
       </ul>
-      <p role="note" className={`mt-4 flex gap-2 rounded-xl border border-amber-500/40 bg-amber-50 p-3.5 text-[13px] leading-relaxed ${MUTED}`}>
-        <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-        <span>以上為示範工作流，實際串接依各平台權限與整合而定；對外發送、廣告預算與付款皆需你確認後才執行，不保證成效。</span>
-      </p>
     </section>
   </>;
 }
