@@ -32,3 +32,9 @@ SellCase registration embeds must always retain a full-page fallback link, inclu
 **Why:** cross-origin frame-ancestors rejection can still emit `load`; browsers cannot reliably expose the failure to the parent page.
 
 **How to apply:** allow only https://icta-webinar.com, show the fallback immediately, and add delayed guidance without claiming a loaded frame proves the form is usable.
+
+The owner wants the free-lecture CTA visible immediately, while availability is checked in the background.
+
+**Why:** waiting for the upstream connection before showing the button makes visitors wait unnecessarily.
+
+**How to apply:** keep the CTA visible, show pending/unavailable states inside the dialog, and never bypass server availability checks when loading the registration form.

@@ -5,9 +5,9 @@ import { ExternalLink, Loader2, X } from "lucide-react";
 const ORIGIN = "https://icta-webinar.com";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl, webinarId, title }: {
+export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl, webinarId, title, pending = false, unavailableReason }: {
   open: boolean; onOpenChange: (open: boolean) => void; registrationUrl: string;
-  webinarId?: string | null; title: string;
+  webinarId?: string | null; title: string; pending?: boolean; unavailableReason?: string;
 }) {
   const [loaded, setLoaded] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -56,6 +56,10 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
           </Dialog.Close>
         </header>
         <div className="relative min-h-0 flex-1 overflow-auto overscroll-contain">
+          {pending && <div role="status" className="flex items-center justify-center gap-2 p-8 text-sm">
+            <Loader2 aria-hidden className="h-5 w-5 motion-safe:animate-spin" />正在載入報名表單…
+          </div>}
+          {unavailableReason && <p role="status" className="p-8 text-center text-sm text-slate-600">{unavailableReason}</p>}
           {!loaded && !failed && embedUrl && <div role="status" className="absolute inset-x-0 top-4 flex justify-center gap-2 bg-white p-3 text-sm">
             <Loader2 aria-hidden className="h-5 w-5 motion-safe:animate-spin" />正在載入報名表單…
           </div>}
@@ -63,7 +67,7 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
             className="h-full min-h-[200px] w-full border-0" referrerPolicy="strict-origin-when-cross-origin"
             onLoad={() => setLoaded(true)} onError={() => { setFailed(true); setLoaded(false); }} />}
         </div>
-        <footer className="shrink-0 border-t bg-white p-3 text-center text-sm" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
+        {fullUrl && <footer className="shrink-0 border-t bg-white p-3 text-center text-sm" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
           <p role="status" className="mb-2 text-slate-600">{failed || !embedUrl || slow
             ? "若表單未顯示或無法操作，請開新分頁報名。"
             : "表單無法顯示？可改用完整報名頁。"}</p>
@@ -71,7 +75,7 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
             className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 font-semibold text-violet-700 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600">
             開新分頁報名 <ExternalLink aria-hidden className="h-4 w-4" />
           </a>}
-        </footer>
+        </footer>}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
