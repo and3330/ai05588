@@ -9,6 +9,7 @@ import { StudentShowcaseSection } from "./StudentShowcaseSection";
 import { formatCommunityCount } from "../lib/communityStats";
 import { DeferredVimeo } from "./DeferredVimeo";
 import { StaffWebinarButton } from "./StaffWebinarButton";
+import { NarrativeConfirm, NarrativeDifference, NarrativeSoloOrg, NarrativeValue, NarrativeTransition, NarrativeSales } from "./PhysicalClassesNarrative";
 import "./physical-classes.css";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
@@ -98,8 +99,8 @@ const DAY = [
 const FAQ = [
   { q: "上完一日實作課，30–90 天目標就完成了嗎？", a: "不是。課堂完成的是目標設定、執行計畫與員工架設內容；目標要在接下來 30 到 90 天由你帶著 AI 員工推進。" },
   { q: "AI 員工可以完全不用管、自動幫我賺錢嗎？", a: "不行，我們也不做這種承諾。方向、品質與最後決定仍需要你審核，成效取決於你的生意與執行。" },
-  { q: "課程會串接哪些平台或工具？", a: "頁面角色與流程為示範範例，不保證支援特定平台整合。課程以 GORKBOT 員工的角色、工作說明書、任務與目標設定為主。" },
-  { q: "在哪裡上課？使用什麼語言？", a: "透過 Zoom 以中文授課，不需到現場。報名頁也可能列出實體課或其他課程，請選擇標示直播課的梯次。" },
+  { q: "課程會串接哪些平台或工具？", a: "頁面角色與流程為直播示範配置，不保證支援特定平台整合。課程以 GORKBOT 員工的角色、工作說明書、任務與目標設定為主。" },
+  { q: "在哪裡上課？使用什麼語言？", a: "以中文授課，上課形式（實體課或 Zoom 直播課）依各梯次標示為準，報名時請選擇適合你的梯次。" },
   { q: "上課時間是幾點？老師會陪著做嗎？", a: "台北時間 09:30 至 16:30，老師全天線上陪跑。" },
   { q: "如果沒有跟到即時直播，還能學習嗎？", a: "可以。直播後會轉成學員後台影音課程，可隨時回看。" },
   { q: "我還沒有網站可以來嗎？", a: "本課以你已經做好的網站為材料，不從零建站。建議先完成 1.0 線上課。" },
@@ -108,6 +109,9 @@ const FAQ = [
 
 export function PhysicalClassesStory() {
   return <div className="space-y-12 px-5 pb-6 pt-10 sm:space-y-14 lg:px-0">
+    <NarrativeConfirm />
+    <NarrativeDifference />
+
     <section id="shift" className="pc-panel" aria-labelledby="shift-h">
       <SectionHead id="shift-h" pill="從自己做，到帶團隊" icon={Users} title="你不缺工具，缺的是替你上班的團隊" sub="先讓 AI 員工接手明確、重複的工作。" />
       <div className="grid gap-3">
@@ -143,7 +147,7 @@ export function PhysicalClassesStory() {
     </section>
 
     <section id="team" className="pc-panel" aria-labelledby="team-h">
-      <SectionHead id="team-h" pill="示範範例 · GORKBOT 員工" icon={Bot} title="每位員工有職責，也有交給你審的那一步" sub="角色為直播示範範例，實際配置依你的網站設計；不代表保證支援特定平台整合。" />
+      <SectionHead id="team-h" pill="直播示範 · GORKBOT 員工" icon={Bot} title="每位員工有職責，也有交給你審的那一步" sub="角色為直播中的示範配置，實際配置依你的網站設計；不代表保證支援特定平台整合。" />
       <div className="mb-3 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-primary/5 p-4">
         <UserCheck aria-hidden className="h-5 w-5 text-primary" /><p className="text-sm font-black">你（老闆）：決策與審核</p>
       </div>
@@ -168,6 +172,7 @@ export function PhysicalClassesStory() {
     </section>
 
     <InstructorMedia />
+    <NarrativeValue />
 
     <section id="day" className="pc-panel" aria-labelledby="day-h">
       <SectionHead id="day-h" pill="課程流程" icon={Clock} title="09:30–16:30 一天實作" sub="台北時間，Zoom 中文直播，老師全天陪跑。直播後轉為學員後台影音，可回看。" />
@@ -201,6 +206,9 @@ export function PhysicalClassesStory() {
         </div>
       </div>
     </section>
+
+    <NarrativeTransition />
+    <NarrativeSales />
 
     <section id="faq" className="pc-panel" aria-labelledby="faq-h">
       <SectionHead id="faq-h" pill="常見問題" icon={HelpCircle} title="報名前，先把話說清楚" />
@@ -257,7 +265,7 @@ const INTERVIEWS = [
 /** Genuine instructor photo + interviews, re-used from Home with explicit attribution. */
 function InstructorMedia() {
   return <section id="instructor" className="pc-panel" aria-labelledby="ins-h">
-    <SectionHead id="ins-h" pill="授課講師 · AI大學" icon={UserCheck} title="由 ANDY 小安老師帶你一整天實作" sub="以下照片與採訪影片來自 AI大學｜AI University 講師介紹，內容為老師本人訪談，非本課程宣傳片或學員成果。" />
+    <SectionHead id="ins-h" pill="授課講師 · AI大學" icon={UserCheck} title="ANDY 小安老師｜我自己就是一人公司" sub="以下照片、採訪影片與媒體報導來自 AI大學｜AI University 講師介紹，非本課程宣傳片或學員成果。" />
     <div className="grid gap-6 sm:grid-cols-[200px_1fr] sm:items-start">
       <figure className="mx-auto w-full max-w-[220px]">
         <div className="overflow-hidden rounded-2xl bg-gradient-to-b from-primary/15 to-accent/5 px-3 pt-3">
@@ -274,6 +282,7 @@ function InstructorMedia() {
         </figure>)}
       </div>
     </div>
+    <NarrativeSoloOrg />
   </section>;
 }
 

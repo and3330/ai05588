@@ -36,6 +36,15 @@ try {
     await page.goto(`${base}/physical-classes`, { waitUntil: "domcontentloaded" });
     const button = width < 1024 ? '[data-testid="floating-register"]' : '[data-testid="card-register"]';
     await page.waitForSelector(button);
+    for (const selector of ["#confirm", "#difference", "#instructor", "#value", "#fit", "#decide"]) {
+      if (selector !== "#instructor") assert(await page.$(selector), `Missing narrative section ${selector}`);
+    }
+    const narrative = await page.$eval('[data-testid="pc-course-content"]', el => el.textContent);
+    for (const phrase of ["ANDY 小安老師｜我自己就是一人公司", "每個方案都包含", "經濟日報", "工商時報", "中國時報",
+      "以中文授課，上課形式（實體課或 Zoom 直播課）依各梯次標示為準，報名時請選擇適合你的梯次。"]) assert(narrative.includes(phrase), phrase);
+    assert(!/待補|TBD|範例/.test(narrative));
+    for (const selector of ["#demo", "#testimonials", "#guarantee", '[data-testid="urgency"]', '[data-testid="value-total"]', '[data-testid="value-offer"]']) assert.equal(await page.$(selector), null, `${selector} must be hidden without configuration`);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "No horizontal overflow");
     assert((await page.$eval(button, el => el.textContent)).includes("參加限時免費講座"));
     await page.$eval(button, el => el.click());
     await page.waitForSelector('[role="dialog"]');

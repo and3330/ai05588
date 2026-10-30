@@ -54,3 +54,4 @@
 - [Course catalog direction](course-catalog-direction.md) — four current offerings; simplify course administration without conflating free livestreams and paid monthly live.
 - [Drizzle correlated selects](drizzle-correlated-selects.md) — explicitly qualify nested projection SQL; interpolated columns can lose prefixes and bind to the wrong table.
 - [Admin integration boundaries](admin-integrations-boundaries.md) — MCP retains role limits; SellCase contract provisional, separate from eWebinar, fail closed until verified.
+- [主理人銷售頁資訊規則](physical-sales-content-policy.md) — 未提供的商業資訊隱藏，不虛構承諾；介紹設定不改變成交權益。
