@@ -10,7 +10,8 @@ import { DeferredVimeo } from "./DeferredVimeo";
 import { StaffWebinarButton } from "./StaffWebinarButton";
 import { StaffWebinarCountdown } from "./StaffWebinarCountdown";
 import { PhysicalClassesIntro } from "./PhysicalClassesIntro";
-import { NarrativeSoloOrg, NarrativeValue, NarrativeSales } from "./PhysicalClassesNarrative";
+import { PhysicalClassesComparison } from "./PhysicalClassesComparison";
+import { NarrativeSoloOrg, NarrativeSales } from "./PhysicalClassesNarrative";
 import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, STAFF_BONUS_ITEMS, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
 import "./physical-classes.css";
 
@@ -103,6 +104,8 @@ export function PhysicalClassesStory() {
       </div>
     </section>
 
+    <PhysicalClassesComparison />
+
     <section id="day" className="pc-panel" aria-labelledby="day-h">
       <SectionHead id="day-h" pill="09:30–16:30 · 一日實作" icon={Clock} title="一日課程時間怎麼安排？" sub="課程共 6 小時，實體課＋線上課同步直播，老師全天陪跑。課後一年內無限回放，含新知識更新。" />
       <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -113,8 +116,6 @@ export function PhysicalClassesStory() {
         </li>)}
       </ol>
     </section>
-
-    <NarrativeValue />
 
     <section id="prereq" className="pc-panel" aria-labelledby="prereq-h">
       <SectionHead id="prereq-h" pill="上課前請完成" icon={Check} title="先準備好系統與設備，上課直接開始實作" sub="請在上課前完成以下準備；完整的上課前導片，都可以在學員後台觀看。" />
