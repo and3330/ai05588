@@ -10,7 +10,7 @@ import { activePrice, useCommercePricing } from "../lib/commerce-pricing";
 import { DeferredVimeo } from "./DeferredVimeo";
 import { StaffWebinarButton } from "./StaffWebinarButton";
 import { PhysicalClassesIntro } from "./PhysicalClassesIntro";
-import { NarrativeSoloOrg, NarrativeValue, NarrativeTransition, NarrativeSales } from "./PhysicalClassesNarrative";
+import { NarrativeSoloOrg, NarrativeValue, NarrativeSales } from "./PhysicalClassesNarrative";
 import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
 import "./physical-classes.css";
 
@@ -131,8 +131,17 @@ export function PhysicalClassesStory() {
       </ul>
     </section>
 
-    <NarrativeTransition />
-    <NarrativeSales />
+    <NarrativeSales showDecision={false} />
+
+    <section id="ai-perspective" aria-labelledby="ai-perspective-h" className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-accent/5 p-6 sm:p-8">
+      <h2 id="ai-perspective-h" className="text-2xl font-black leading-snug sm:text-3xl">或許，這堂課會改變你思考 AI 的方式。</h2>
+      <div className={`mt-6 space-y-5 text-base leading-relaxed ${MUTED}`}>
+        <p>學 AI，不是記住更多工具的名字，<br className="hidden sm:block" />而是搞懂底層邏輯：<strong className="font-bold text-foreground">怎麼把想法說清楚，讓 AI 接得住、做得出來。</strong></p>
+        <p>你有想做的項目，就讓 AI 陪你拆解、推進。<br className="hidden sm:block" />還沒找到方向，也可以讓它幫你整理想法、探索機會，找到值得開始的第一步。</p>
+        <p>當目標清楚、工作流程建立好，你會發現——<br />原來，不必每件事都親手重做。</p>
+      </div>
+      <p className="mt-6 border-l-4 border-primary pl-4 text-lg font-black leading-relaxed text-primary sm:text-xl">讓 AI 準備，讓 AI 執行。<br />把你的時間，留給判斷與確認。</p>
+    </section>
 
     <section id="faq" className="pc-panel" aria-labelledby="faq-h">
       <SectionHead id="faq-h" pill="常見問題" icon={HelpCircle} title="報名前，先把話說清楚" />

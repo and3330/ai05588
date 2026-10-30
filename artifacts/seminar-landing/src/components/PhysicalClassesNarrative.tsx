@@ -126,7 +126,7 @@ function RemainingSeats({ cohortId }: { cohortId: number }) {
 }
 
 /** 06 銷售 — 示範、見證、保證、早鳥與 CTA（皆依設定顯示） */
-export function NarrativeSales() {
+export function NarrativeSales({ showDecision = true }: { showDecision?: boolean } = {}) {
   const hasDemo = !!CFG.demoVideoUrl || !!CFG.demoScreenshotUrl;
   const guarantee = CFG.guaranteeText?.trim();
   const deadline = CFG.earlyDeadlineIso && Date.parse(CFG.earlyDeadlineIso) > Date.now() ? new Date(CFG.earlyDeadlineIso).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
@@ -160,7 +160,7 @@ export function NarrativeSales() {
       </div>
     </section>}
 
-    <section id="decide" className="pc-panel" aria-labelledby="decide-h">
+    {showDecision && <section id="decide" className="pc-panel" aria-labelledby="decide-h">
       <Head id="decide-h" step="06 · 做決定" title="把你一個人扛的事，交給一支會交接的團隊" sub="一天直播，帶走你自己的 AI 員工工作說明書與 30–90 天計畫。" />
       {hasUrgency && <div className={`${CARD} mb-4 space-y-1.5 p-5`} data-testid="urgency">
         {deadline && <p className="flex items-center gap-1.5 text-sm font-bold"><Clock aria-hidden className="h-4 w-4 text-primary" />早鳥截止：{deadline}（台北時間）</p>}
@@ -173,6 +173,6 @@ export function NarrativeSales() {
         <a href="#day" className="inline-flex items-center gap-1.5 px-2 py-3 text-sm font-bold text-primary"><PlayCircle aria-hidden className="h-4 w-4" />先看一天流程</a>
         <a href="/" className={`inline-flex items-center gap-1.5 px-2 py-3 text-sm font-bold ${MUTED}`}><Compass aria-hidden className="h-4 w-4" />還沒有網站？先看 1.0 線上課</a>
       </div>
-    </section>
+    </section>}
   </>;
 }
