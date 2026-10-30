@@ -62,7 +62,7 @@ export function NarrativeSoloOrg() {
     "所有對外發送與付款，都由他本人確認後才執行",
   ];
   return <div data-testid="solo-org" className="mt-6">
-    <p className="text-sm leading-relaxed">小安老師同時經營多個品牌，背後沒有一整排員工，而是一個用 GORKBOT 建起來的 AI 組織：</p>
+    <p className="text-sm leading-relaxed">小安老師同時經營多個品牌，背後沒有一整排員工，而是一個用 {CFG.toolName} 建起來的 AI 組織：</p>
     <ol className="mt-3 grid gap-2 sm:grid-cols-2">
       {flow.map((f, i) => <li key={f} className={`${CARD} flex items-start gap-3 p-4 text-sm`}>
         <span className="font-mono text-xs font-black text-primary">{String(i + 1).padStart(2, "0")}</span><span className="font-bold">{f}</span>

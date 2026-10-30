@@ -1,15 +1,16 @@
 // Sales page for /physical-classes (introduction only; no dates/prices —
 // cohort data stays backend-driven on /physical-classes/register).
 // Left column uses the same clean bordered-card language as Home (AI創業家).
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, ArrowDown, Check, Bot, Video, Clock, PlayCircle, Briefcase, FileText, Package, Target, Users, ShieldCheck, AlertTriangle, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
+import { ArrowRight, Check, Bot, Video, Clock, PlayCircle, Briefcase, FileText, Package, Target, Users, ShieldCheck, AlertTriangle, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
 import { registerHref } from "./PhysicalClassesStory";
 import { StudentShowcaseSection } from "./StudentShowcaseSection";
 import { formatCommunityCount } from "../lib/communityStats";
 import { DeferredVimeo } from "./DeferredVimeo";
 import { StaffWebinarButton } from "./StaffWebinarButton";
 import { NarrativeConfirm, NarrativeDifference, NarrativeSoloOrg, NarrativeValue, NarrativeTransition, NarrativeSales } from "./PhysicalClassesNarrative";
+import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
 import "./physical-classes.css";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
@@ -36,33 +37,31 @@ function SectionHead({ id, pill, icon, title, sub }: { id: string; pill: string;
 }
 
 const FACTS = [
-  { icon: Bot, k: "工具", v: "GORKBOT" },
-  { icon: Video, k: "授課", v: "Zoom 中文直播" },
-  { icon: Clock, k: "時間", v: "台北 09:30–16:30" },
-  { icon: PlayCircle, k: "回放", v: "學員後台影音" },
+  { icon: Bot, k: "工具", v: CFG.toolName },
+  { icon: Video, k: "授課方式", v: CFG.heroFacts.mode },
+  { icon: Clock, k: "時間", v: CFG.heroFacts.time },
+  { icon: PlayCircle, k: "回放", v: CFG.heroFacts.replay },
 ];
 
 export function PhysicalClassesHero() {
+  const videoUrl = safeEmbedUrl(CFG.heroVideoUrl);
   return <header className="px-5 pt-6 lg:px-0 lg:pt-10"><div>
     <div className="pc-rise pc-panel-head min-w-0">
-      <Pill icon={Sparkles}>AI大學 直播實作課 · GORKBOT</Pill>
+      <Pill icon={Sparkles}>AI大學 直播實作課 · {CFG.toolName}</Pill>
       <h1 className="mt-3 text-[2rem] font-black leading-[1.15] sm:text-4xl md:text-5xl">
         AI 超級主理人<span className="block mt-2 text-[0.65em] bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">｜打造你的第一支 AI 數位軍團</span>
       </h1>
       <p className="mt-3 text-lg font-black leading-snug sm:text-xl">一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
-      <p className={`mt-3 text-sm leading-relaxed sm:text-base ${MUTED}`}>網站做好了，事情還是全靠自己？用 GORKBOT 建立有職務、有工作說明書的 AI 員工，由你指揮、由你把關。</p>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Link href={registerHref()} data-testid="hero-register" className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-black text-primary-foreground transition hover:-translate-y-0.5">
-          查看梯次並報名 <ArrowRight aria-hidden className="h-4 w-4" />
-        </Link>
-        <a href="#outcomes" onClick={e => jumpTo(e, "outcomes")} className="inline-flex items-center gap-1.5 px-2 py-3 text-sm font-bold text-primary">一天帶走什麼 <ArrowDown aria-hidden className="h-4 w-4" /></a>
-      </div>
+      <p className={`mt-3 text-sm leading-relaxed sm:text-base ${MUTED}`}>網站做好了，事情還是全靠自己？用 {CFG.toolName} 建立有職務、有工作說明書的 AI 員工，由你指揮、由你把關。</p>
+      {videoUrl && <div className="mt-5 aspect-video overflow-hidden rounded-2xl bg-[hsl(var(--pc-deep))]">
+        <iframe src={videoUrl} title="AI 超級主理人課程介紹影片" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full" data-testid="iframe-hero-video" />
+      </div>}
     </div>
-    <dl className="pc-info mt-5 grid gap-x-6 sm:grid-cols-2">
-      {FACTS.map(f => <div key={f.k} className="flex min-w-0 items-center gap-2.5 py-2 text-sm">
-        <f.icon aria-hidden className="h-4 w-4 shrink-0 text-primary" />
-        <dt className={`font-bold ${MUTED}`}>{f.k}：</dt>
-        <dd className="font-black">{f.v}</dd>
+    <dl data-testid="hero-facts" className="pc-info mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {FACTS.map(f => <div key={f.k} className={`${CARD} min-w-0 p-3.5`}>
+        <f.icon aria-hidden className="h-4 w-4 text-primary" />
+        <dt className={`mt-2 text-xs font-bold ${MUTED}`}>{f.k}：</dt>
+        <dd className="mt-0.5 text-sm font-black leading-snug">{f.v}</dd>
       </div>)}
     </dl>
   </div></header>;
@@ -77,7 +76,7 @@ const SHIFT = [
 const OUTCOMES = [
   { icon: Briefcase, t: "了解商業模式", d: "看懂賣什麼、賣給誰、哪一段最卡，才知道該請哪種員工。" },
   { icon: FileText, t: "設定自己員工的工作說明書", d: "寫下職責、產出、語氣，以及哪些事一定交給你審核。" },
-  { icon: Package, t: "帶走一套完全可行的員工架設內容", d: "直播中產出你自己的 GORKBOT 職務與流程設定，課後照著架設。" },
+  { icon: Package, t: "帶走一套完全可行的員工架設內容", d: `課堂中產出你自己的 ${CFG.toolName} 職務與流程設定，課後照著架設。` },
   { icon: Target, t: "完成 30 天到 90 天短期目標", d: "課堂訂出 30–90 天目標與每週計畫，課後由你帶著 AI 員工執行。" },
 ];
 
@@ -99,10 +98,10 @@ const DAY = [
 const FAQ = [
   { q: "上完一日實作課，30–90 天目標就完成了嗎？", a: "不是。課堂完成的是目標設定、執行計畫與員工架設內容；目標要在接下來 30 到 90 天由你帶著 AI 員工推進。" },
   { q: "AI 員工可以完全不用管、自動幫我賺錢嗎？", a: "不行，我們也不做這種承諾。方向、品質與最後決定仍需要你審核，成效取決於你的生意與執行。" },
-  { q: "課程會串接哪些平台或工具？", a: "頁面角色與流程為直播示範配置，不保證支援特定平台整合。課程以 GORKBOT 員工的角色、工作說明書、任務與目標設定為主。" },
-  { q: "在哪裡上課？使用什麼語言？", a: "以中文授課，上課形式（實體課或 Zoom 直播課）依各梯次標示為準，報名時請選擇適合你的梯次。" },
-  { q: "上課時間是幾點？老師會陪著做嗎？", a: "台北時間 09:30 至 16:30，老師全天線上陪跑。" },
-  { q: "如果沒有跟到即時直播，還能學習嗎？", a: "可以。直播後會轉成學員後台影音課程，可隨時回看。" },
+  { q: "課程會串接哪些平台或工具？", a: `頁面角色與流程為直播示範配置，不保證支援特定平台整合。課程以 ${CFG.toolName} 員工的角色、工作說明書、任務與目標設定為主。` },
+  { q: "在哪裡上課？使用什麼語言？", a: "以中文授課，實體課與線上同步直播同時進行，可選擇到現場或線上參加；報名時請依梯次選擇上課方式。" },
+  { q: "上課時間是幾點？老師會陪著做嗎？", a: "09:30 至 16:30（課程共 6 小時），老師全天陪跑。" },
+  { q: "如果沒有跟到即時直播，還能學習嗎？", a: "可以。課後一年內可於學員後台無限回放，並含新知識更新內容。" },
   { q: "我還沒有網站可以來嗎？", a: "本課以你已經做好的網站為材料，不從零建站。建議先完成 1.0 線上課。" },
   { q: "我買過線上課，有優惠嗎？", a: "有。在報名頁登入後，系統確認資格並套用學員優惠價，金額以伺服器確認為準。" },
 ];
@@ -129,7 +128,7 @@ export function PhysicalClassesStory() {
         </div>
         <div className="rounded-2xl border-2 border-primary/40 bg-primary/5 p-5">
           <p className="text-xs font-bold text-primary">NEXT · 本頁直播課</p>
-          <h3 className="mt-1 text-base font-black">用 GORKBOT 組一支 AI 員工團隊</h3>
+          <h3 className="mt-1 text-base font-black">用 {CFG.toolName} 組一支 AI 員工團隊</h3>
           <p className={`mt-1 text-sm ${MUTED}`}>讓網站變成一間有人上班的公司。</p>
         </div>
       </div>
@@ -147,7 +146,7 @@ export function PhysicalClassesStory() {
     </section>
 
     <section id="team" className="pc-panel" aria-labelledby="team-h">
-      <SectionHead id="team-h" pill="直播示範 · GORKBOT 員工" icon={Bot} title="每位員工有職責，也有交給你審的那一步" sub="角色為直播中的示範配置，實際配置依你的網站設計；不代表保證支援特定平台整合。" />
+      <SectionHead id="team-h" pill={`直播示範 · ${CFG.toolName} 員工`} icon={Bot} title="每位員工有職責，也有交給你審的那一步" sub="角色為直播中的示範配置，實際配置依你的網站設計；不代表保證支援特定平台整合。" />
       <div className="mb-3 flex items-center gap-2 rounded-2xl border-2 border-primary/40 bg-primary/5 p-4">
         <UserCheck aria-hidden className="h-5 w-5 text-primary" /><p className="text-sm font-black">你（老闆）：決策與審核</p>
       </div>
@@ -175,7 +174,7 @@ export function PhysicalClassesStory() {
     <NarrativeValue />
 
     <section id="day" className="pc-panel" aria-labelledby="day-h">
-      <SectionHead id="day-h" pill="課程流程" icon={Clock} title="09:30–16:30 一天實作" sub="台北時間，Zoom 中文直播，老師全天陪跑。直播後轉為學員後台影音，可回看。" />
+      <SectionHead id="day-h" pill="課程流程" icon={Clock} title="09:30–16:30 一天實作" sub="實體課＋線上課同步直播，老師全天陪跑。課後一年內無限回放，含新知識更新。" />
       <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {DAY.map((d, i) => <li key={d.t} className={`${CARD} p-4`}>
           <p className="text-xs font-bold text-primary">第 {i + 1} 段</p>
@@ -190,7 +189,7 @@ export function PhysicalClassesStory() {
       <ul className="grid gap-3 sm:grid-cols-3">
         {[
           { icon: Globe, t: "已經做好的網站", d: "以你的網站為材料，不從零建站。" },
-          { icon: Laptop, t: "電腦", d: "能使用 Zoom 並登入網站後台。" },
+          { icon: Laptop, t: "電腦", d: "線上參加或現場實作，都能登入網站後台。" },
           { icon: Video, t: "穩定網路", d: "留好 09:30–16:30 實作時間。" },
         ].map(p => <li key={p.t} className={`${CARD} p-5`}>
           <p.icon aria-hidden className="h-5 w-5 text-primary" />
@@ -202,7 +201,7 @@ export function PhysicalClassesStory() {
         <AlertTriangle aria-hidden className="h-5 w-5 shrink-0 text-amber-600" />
         <div className="text-sm leading-relaxed">
           <p className="font-black">本課不保證收入或獲利，也不是完全無人看管的自動化。</p>
-          <p className={`mt-1 ${MUTED}`}>AI 員工執行工作，方向、品質與關鍵決定由你審核。報名頁可能同時列出實體課或其他課程，請確認梯次標示為直播課。</p>
+          <p className={`mt-1 ${MUTED}`}>AI 員工執行工作，方向、品質與關鍵決定由你審核。實體課與線上同步直播同時進行，報名時請依梯次選擇上課方式。</p>
         </div>
       </div>
     </section>
@@ -225,21 +224,11 @@ export function PhysicalClassesStory() {
 
     <section aria-labelledby="final-h" className="rounded-2xl border-2 border-primary/40 bg-primary/5 p-6 sm:p-8">
       <h2 id="final-h" className="text-xl font-black leading-snug sm:text-2xl">一人指揮 AI 大軍，<span className="text-primary">從埋頭苦幹到帶隊開賺！</span></h2>
-      <p className={`mt-2 text-sm ${MUTED}`}>下一頁查看開放梯次、名額與價格，請確認選擇直播課。</p>
+      <p className={`mt-2 text-sm ${MUTED}`}>下一頁查看開放梯次、名額與價格，並選擇到現場或線上參加。</p>
       <Link href={registerHref()} data-testid="final-register" className="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-primary px-7 py-3 font-black text-primary-foreground transition hover:-translate-y-0.5">前往報名頁 <ArrowRight aria-hidden className="h-4 w-4" /></Link>
       <p className={`mt-6 text-xs ${MUTED}`}>© AI大學｜AI University</p>
     </section>
   </div>;
-}
-
-/** In-page anchor jump that honours prefers-reduced-motion (global CSS sets html smooth). */
-function jumpTo(e: MouseEvent<HTMLAnchorElement>, id: string) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  e.preventDefault();
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView({ behavior: reduce ? "instant" : "smooth", block: "start" });
-  history.replaceState(history.state, "", `${location.pathname}${location.search}#${id}`);
 }
 
 /** Mobile-only course and student actions. */
@@ -289,11 +278,11 @@ function InstructorMedia() {
 /** Registration info (right column, sticky on desktop). Only verified course facts; dates/prices/seats live on the next page. */
 export function PhysicalClassesRegisterCard() {
   const rows = [
-    { icon: Bot, t: "工具：GORKBOT AI 員工" },
+    { icon: Bot, t: `工具：${CFG.toolName} AI 員工` },
     { icon: CalendarDays, t: "日期：依報名頁開放梯次" },
-    { icon: Clock, t: "時間：台北 09:30–16:30，老師全天線上陪跑" },
-    { icon: Monitor, t: "上課方式：Zoom 中文直播（不用到現場）" },
-    { icon: PlayCircle, t: "回放：轉為學員後台錄播，付款成功起觀看一年" },
+    { icon: Clock, t: "時間：09:30–16:30（課程共 6 小時），老師全天陪跑" },
+    { icon: Monitor, t: "上課方式：實體課＋線上課同步直播（可選現場或線上）" },
+    { icon: PlayCircle, t: "回放：一年內無限回放，含新知識更新" },
     { icon: Package, t: "加購：每月直播課 NT$3,600 一年，不自動續約" },
     { icon: Globe, t: "條件：已經做好的網站、電腦與穩定網路" },
   ];

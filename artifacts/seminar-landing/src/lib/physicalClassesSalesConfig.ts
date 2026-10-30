@@ -44,6 +44,12 @@ export type PhysicalClassesSalesConfig = {
   demoScreenshotAlt: string | null;
   /** 學員見證；空陣列 = 整段不顯示 */
   testimonials: Testimonial[];
+  /** 本頁使用的 AI 工具名稱；頁面上所有工具名稱（主視覺、成果、團隊、講師、側欄、FAQ）都讀這個欄位 */
+  toolName: string;
+  /** 主視覺副標題下方的 16:9 影片嵌入網址（僅接受 https 的 YouTube/Vimeo embed 網址，不可含帳密）；null = 不顯示，也不留空白 */
+  heroVideoUrl: string | null;
+  /** 主視覺四張資訊卡（桌機一排四張、手機 2x2）；工具卡內容由 toolName 自動帶入 */
+  heroFacts: { mode: string; time: string; replay: string };
 };
 
 export const PHYSICAL_CLASSES_SALES_CONFIG: PhysicalClassesSalesConfig = {
@@ -59,4 +65,24 @@ export const PHYSICAL_CLASSES_SALES_CONFIG: PhysicalClassesSalesConfig = {
   demoScreenshotUrl: null,
   demoScreenshotAlt: null,
   testimonials: [],
+  // 工具名稱：改這裡即可更新整頁
+  toolName: "GORKBOT",
+  // 主視覺影片：填入 https://www.youtube.com/embed/... 或 https://player.vimeo.com/video/...；null 不顯示
+  heroVideoUrl: null,
+  // 主視覺資訊卡文字（「工具」卡會自動使用 toolName）
+  heroFacts: {
+    mode: "實體課＋線上課同步直播",
+    time: "09:30–16:30（課程共 6 小時）",
+    replay: "一年內無限回放，含新知識更新",
+  },
 };
+
+/** 管理者設定的影片嵌入網址：支援 YouTube、Vimeo 等 HTTPS 來源，不可含帳號密碼。 */
+export function safeEmbedUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:" || u.username || u.password) return null;
+    return u.toString();
+  } catch { return null; }
+}
