@@ -3,14 +3,15 @@
 // Left column uses the same clean bordered-card language as Home (AI創業家).
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Check, Bot, Video, Clock, PlayCircle, Briefcase, FileText, Package, Target, Users, ShieldCheck, AlertTriangle, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
+import { ArrowRight, Check, Bot, Video, Clock, PlayCircle, Package, ShieldCheck, AlertTriangle, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
 import { registerHref } from "./PhysicalClassesStory";
 import { StudentShowcaseSection } from "./StudentShowcaseSection";
 import { formatCommunityCount } from "../lib/communityStats";
 import { activePrice, useCommercePricing } from "../lib/commerce-pricing";
 import { DeferredVimeo } from "./DeferredVimeo";
 import { StaffWebinarButton } from "./StaffWebinarButton";
-import { NarrativeConfirm, NarrativeDifference, NarrativeSoloOrg, NarrativeValue, NarrativeTransition, NarrativeSales } from "./PhysicalClassesNarrative";
+import { PhysicalClassesIntro } from "./PhysicalClassesIntro";
+import { NarrativeSoloOrg, NarrativeValue, NarrativeTransition, NarrativeSales } from "./PhysicalClassesNarrative";
 import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
 import "./physical-classes.css";
 
@@ -20,12 +21,6 @@ const CARD = "rounded-2xl border-2 border-border bg-card";
 function Pill({ icon: Icon, children }: { icon: typeof Bot; children: ReactNode }) {
   return <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[11px] font-bold text-primary sm:text-xs">
     <Icon aria-hidden className="h-3.5 w-3.5" />{children}
-  </div>;
-}
-
-function IconTile({ icon: Icon }: { icon: typeof Bot }) {
-  return <div aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent shadow-lg shadow-primary/30">
-    <Icon className="h-5 w-5 text-white" />
   </div>;
 }
 
@@ -68,19 +63,6 @@ export function PhysicalClassesHero() {
   </div></header>;
 }
 
-const SHIFT = [
-  ["客人半夜留言，隔天才回", "AI 客服先回覆，再交給你確認"],
-  ["貼文想到才發，一斷兩週", "AI 編輯依排程產草稿，你審核發佈"],
-  ["訂單、名單、報表手動整理", "AI 助理彙整，你只看重點"],
-];
-
-const OUTCOMES = [
-  { icon: Briefcase, t: "了解商業模式", d: "看懂賣什麼、賣給誰、哪一段最卡，才知道該請哪種員工。" },
-  { icon: FileText, t: "設定自己員工的工作說明書", d: "寫下職責、產出、語氣，以及哪些事一定交給你審核。" },
-  { icon: Package, t: "帶走一套完全可行的員工架設內容", d: `課堂中產出你自己的 ${CFG.toolName} 職務與流程設定，課後照著架設。` },
-  { icon: Target, t: "完成 30 天到 90 天短期目標", d: "課堂訂出 30–90 天目標與每週計畫，課後由你帶著 AI 員工執行。" },
-];
-
 const ROLES = [
   { r: "客服專員", job: "回覆常見問題、整理詢問", you: "報價、退款、例外" },
   { r: "內容編輯", job: "依品牌語氣產出草稿", you: "審稿、決定發佈" },
@@ -109,42 +91,7 @@ const FAQ = [
 
 export function PhysicalClassesStory() {
   return <div className="space-y-12 px-5 pb-6 pt-10 sm:space-y-14 lg:px-0">
-    <NarrativeConfirm />
-    <NarrativeDifference />
-
-    <section id="shift" className="pc-panel" aria-labelledby="shift-h">
-      <SectionHead id="shift-h" pill="從自己做，到帶團隊" icon={Users} title="你不缺工具，缺的是替你上班的團隊" sub="先讓 AI 員工接手明確、重複的工作。" />
-      <div className="grid gap-3">
-        {SHIFT.map(([b, a]) => <div key={b} className={`${CARD} grid gap-2 p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-4 sm:p-5`}>
-          <p className={`text-sm ${MUTED}`}><span className="sr-only">現在：</span>{b}</p>
-          <ArrowRight aria-hidden className="hidden h-4 w-4 text-primary sm:block" />
-          <p className="flex items-start gap-2 text-sm font-bold"><Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span><span className="sr-only">之後：</span>{a}</span></p>
-        </div>)}
-      </div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <div className={`${CARD} p-5`}>
-          <p className={`text-xs font-bold ${MUTED}`}>STEP 1.0 · 線上課</p>
-          <h3 className="mt-1 text-base font-black">完整系統與網站建置</h3>
-          <p className={`mt-1 text-sm ${MUTED}`}>成果：一個屬於你的網站。</p>
-        </div>
-        <div className="rounded-2xl border-2 border-primary/40 bg-primary/5 p-5">
-          <p className="text-xs font-bold text-primary">NEXT · 本頁直播課</p>
-          <h3 className="mt-1 text-base font-black">用 {CFG.toolName} 組一支 AI 員工團隊</h3>
-          <p className={`mt-1 text-sm ${MUTED}`}>讓網站變成一間有人上班的公司。</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="outcomes" className="pc-panel" aria-labelledby="out-h">
-      <SectionHead id="out-h" pill="一日實作 · 4 個具體成果" icon={Target} title="帶著四樣東西下課" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {OUTCOMES.map(o => <div key={o.t} className={`${CARD} p-5 transition hover:-translate-y-1 hover:border-primary/50 sm:p-6`}>
-          <IconTile icon={o.icon} />
-          <h3 className="mt-3 text-base font-black leading-snug sm:text-lg">{o.t}</h3>
-          <p className={`mt-1.5 text-sm leading-relaxed ${MUTED}`}>{o.d}</p>
-        </div>)}
-      </div>
-    </section>
+    <PhysicalClassesIntro />
 
     <section id="team" className="pc-panel" aria-labelledby="team-h">
       <SectionHead id="team-h" pill={`直播示範 · ${CFG.toolName} 員工`} icon={Bot} title="每位員工有職責，也有交給你審的那一步" sub="角色為直播中的示範配置，實際配置依你的網站設計；不代表保證支援特定平台整合。" />
