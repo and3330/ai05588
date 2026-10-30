@@ -117,12 +117,12 @@ export function PhysicalClassesStory() {
     <NarrativeValue />
 
     <section id="prereq" className="pc-panel" aria-labelledby="prereq-h">
-      <SectionHead id="prereq-h" pill="報名前請確認" icon={Check} title="準備好這些就能上課" />
+      <SectionHead id="prereq-h" pill="上課前請完成" icon={Check} title="先準備好系統與設備，上課直接開始實作" sub="請在上課前完成以下準備；完整的上課前導片，都可以在學員後台觀看。" />
       <ul className="grid gap-3 sm:grid-cols-3">
         {[
-          { icon: Globe, t: "已經做好的網站", d: "以你的網站為材料，不從零建站。" },
-          { icon: Laptop, t: "電腦", d: "線上參加或現場實作，都能登入網站後台。" },
-          { icon: Video, t: "穩定網路", d: "留好 09:30–16:30 實作時間。" },
+          { icon: Globe, t: `1. 註冊 ${CFG.toolName} 並購買基礎方案`, d: "請在上課前完成帳號註冊與基礎方案購買，並確認可以正常登入。" },
+          { icon: Laptop, t: "2. 準備筆電或平板", d: "以筆電或平板進行課堂實作，手機作為輔助設備。" },
+          { icon: Video, t: "3. 線上直播同學，確認網路順暢", d: "請提前測試上課環境的網路連線，確保直播觀看與實作順暢。" },
         ].map(p => <li key={p.t} className={`${CARD} p-5`}>
           <p.icon aria-hidden className="h-5 w-5 text-primary" />
           <h3 className="mt-2 text-base font-black">{p.t}</h3>
