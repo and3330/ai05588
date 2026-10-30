@@ -54,22 +54,9 @@ export function NarrativeDifference() {
   </section>;
 }
 
-/** 03 信任 — 小安老師自己的一人公司（插入講師區塊內） */
+/** 講師媒體報導 */
 export function NarrativeSoloOrg() {
-  const flow = [
-    "每天早上收到一份趨勢重點摘要",
-    "各品牌社群數據自動存進資料表",
-    "客服信件整理成「待你決定」的清單",
-    "所有對外發送與付款，都由他本人確認後才執行",
-  ];
   return <div data-testid="solo-org" className="mt-6">
-    <p className="text-sm leading-relaxed">小安老師同時經營多個品牌，背後沒有一整排員工，而是一個用 {CFG.toolName} 建起來的 AI 組織：</p>
-    <ol className="mt-3 grid gap-2 sm:grid-cols-2">
-      {flow.map((f, i) => <li key={f} className={`${CARD} flex items-start gap-3 p-4 text-sm`}>
-        <span className="font-mono text-xs font-black text-primary">{String(i + 1).padStart(2, "0")}</span><span className="font-bold">{f}</span>
-      </li>)}
-    </ol>
-    <p className={`mt-3 text-sm ${MUTED}`}>課堂上教的，就是他每天自己在用的這套做法。</p>
     <div className="mt-6">
       <p className="flex items-center gap-1.5 text-sm font-black"><Newspaper aria-hidden className="h-4 w-4 text-primary" />媒體報導</p>
       <ul className="mt-3 grid gap-3 sm:grid-cols-3">
