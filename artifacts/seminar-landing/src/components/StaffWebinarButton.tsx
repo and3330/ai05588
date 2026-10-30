@@ -15,7 +15,7 @@ function safeHttps(url: string | null): string | null {
   try { const u = new URL(url); return u.origin === "https://icta-webinar.com" && !u.username && !u.password ? u.toString() : null; } catch { return null; }
 }
 
-export function StaffWebinarButton({ className, testId, label = "參加限時免費體驗課" }: { className: string; testId: string; label?: string }) {
+export function StaffWebinarButton({ className, testId, id, label = "參加限時免費體驗課" }: { className: string; testId: string; id?: string; label?: string }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<{ loading: boolean; reg: Registration | null }>({ loading: true, reg: null });
   useEffect(() => {
@@ -33,7 +33,7 @@ export function StaffWebinarButton({ className, testId, label = "參加限時免
   }, []);
 
   const url = state.reg?.canRegister ? safeHttps(state.reg.registrationUrl) : null;
-    return <><button type="button" onClick={() => setOpen(true)} data-testid={testId} className={className}
+    return <><button id={id} type="button" onClick={() => setOpen(true)} data-testid={testId} className={className}
       aria-haspopup="dialog" aria-label={state.reg?.webinarTitle ? `${label}：${experienceLabel(state.reg.webinarTitle)}` : label}>
       {label} <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
     </button><SellCaseRegistrationModal open={open} onOpenChange={setOpen} registrationUrl={url || ""}

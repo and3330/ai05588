@@ -167,7 +167,7 @@ export function PhysicalClassesStory() {
           <p className={`mt-2 text-sm leading-relaxed ${MUTED}`}>不只聽懂 AI，更帶走一份可以開始設定的輔助包。</p>
         </div>
       </div>
-      <StaffWebinarButton testId="final-register" label="報名 30 分鐘限時免費體驗課" className="pc-cta mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 py-4 text-sm font-black text-white shadow-lg shadow-primary/15 transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:text-base" />
+      <StaffWebinarButton id="experience-register" testId="final-register" label="報名 30 分鐘限時免費體驗課" className="pc-cta mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 py-4 text-sm font-black text-white shadow-lg shadow-primary/15 transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:text-base" />
     </section>
 
     <section id="faq" className="pc-panel" aria-labelledby="faq-h">
@@ -193,10 +193,16 @@ export function PhysicalClassesStory() {
 
 /** Mobile-only countdown and free experience registration. */
 export function PhysicalClassesFloatingNav() {
-  return <nav aria-label="免費體驗課報名入口" data-testid="floating-nav" className="fixed inset-x-0 bottom-0 z-50 lg:hidden border-t border-border bg-background/95 backdrop-blur shadow-[0_-4px_24px_rgba(0,0,0,0.1)]">
+  return <nav aria-label="免費體驗課報名入口" data-testid="floating-nav" className="fixed inset-x-0 bottom-0 z-50 lg:hidden border-t border-white/20 bg-violet-700 text-white shadow-[0_-4px_24px_rgba(109,40,217,0.25)]">
     <div className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-center gap-2 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <StaffWebinarCountdown compact />
-      <StaffWebinarButton testId="floating-register" label="立即免費體驗課" className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-primary px-2 py-3 text-sm font-bold text-primary-foreground hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" />
+      <a href="#experience-register" data-testid="floating-register" onClick={event => {
+        const target = document.getElementById("experience-register");
+        if (!target) return;
+        event.preventDefault();
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+      }} className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-white px-2 py-3 text-sm font-bold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">立即免費體驗課 <ArrowRight aria-hidden className="h-4 w-4 shrink-0" /></a>
     </div>
   </nav>;
 }

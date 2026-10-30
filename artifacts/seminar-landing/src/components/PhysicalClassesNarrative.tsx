@@ -59,8 +59,9 @@ export function NarrativeSoloOrg() {
   return <div data-testid="solo-org" className="mt-6">
     <div className="mt-6">
       <p className="flex items-center gap-1.5 text-sm font-black"><Newspaper aria-hidden className="h-4 w-4 text-primary" />媒體報導</p>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-        {mediaItems.map(m => <li key={m.name}><a href={m.url} target="_blank" rel="noopener noreferrer" data-testid={`link-media-${m.name}`} className={`${CARD} block overflow-hidden transition hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`}>
+      <p className="mt-1 text-xs text-muted-foreground sm:hidden">向左滑動查看更多報導</p>
+      <ul aria-label="媒體報導，可左右滑動" tabIndex={0} data-testid="staff-media-carousel" className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-1 pb-3 pt-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:grid sm:grid-cols-3 sm:overflow-visible sm:p-0">
+        {mediaItems.map(m => <li key={m.name} className="w-[220px] max-w-[80vw] shrink-0 snap-start sm:w-auto sm:max-w-none"><a href={m.url} target="_blank" rel="noopener noreferrer" data-testid={`link-media-${m.name}`} className={`${CARD} block h-full overflow-hidden transition hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`}>
           <img src={m.image} alt={`${m.name}報導截圖`} loading="lazy" decoding="async" className="aspect-[16/10] w-full object-cover" />
           <span className="block p-3"><span className="flex items-center gap-1 text-xs font-black text-primary">{m.name}<ExternalLink aria-hidden className="h-3 w-3" /></span><span className="mt-1 block text-xs leading-snug">{m.title}</span></span>
         </a></li>)}
