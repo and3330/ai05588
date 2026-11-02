@@ -912,12 +912,17 @@ function BindReferralModal({
   );
 }
 
+import { ListPagination } from "../../components/admin/list-pagination";
+
 export default function AdminUsers() {
   const { data: currentUser, isLoading: authLoading } = useGetMe();
   const [users, setUsers] = React.useState<User[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
+  const [page,setPage]=React.useState(1);
+  const [total,setTotal]=React.useState(0);
+  const requestId=React.useRef(0);
   const [roleFilter, setRoleFilter] = React.useState("all");
   const [statusFilter, setStatusFilter] = React.useState<"all" | "active" | "inactive">("all");
   const [lifecycleFilter, setLifecycleFilter] = React.useState<"all" | LifecycleStage>("all");
@@ -1147,25 +1152,36 @@ export default function AdminUsers() {
   };
 
   const fetchUsers = React.useCallback(async () => {
+    const request=++requestId.current;
     try {
+      setLoading(true);
       setError(null);
-      const res = await fetch(`/api/admin/users`, { credentials: "include" });
+      const params=new URLSearchParams({page:String(page),search,role:roleFilter,status:statusFilter,lifecycle:lifecycleFilter});
+      const res = await fetch(`/api/admin/users?${params}`, { credentials: "include" });
       if (!res.ok) {
         throw new Error(`伺服器回應錯誤 (${res.status})`);
       }
       const data = await res.json();
+      if(request!==requestId.current)return;
+      setTotal(Number(res.headers.get("X-Total-Count")??0));
+      setPage(Number(res.headers.get("X-Page")??page));
       setUsers(data);
     } catch (err) {
+      if(request!==requestId.current)return;
       console.error(err);
       setError(err instanceof Error ? err.message : "載入用戶資料失敗");
     } finally {
-      setLoading(false);
+      if(request===requestId.current)setLoading(false);
     }
-  }, []);
+  }, [page,search,roleFilter,statusFilter,lifecycleFilter]);
+
+  React.useEffect(()=>{setPage(1);setSelectedIds(new Set());},[search,roleFilter,statusFilter,lifecycleFilter]);
+  React.useEffect(()=>{setSelectedIds(new Set());},[page]);
 
   React.useEffect(() => {
     if (authLoading || !hasAccess) return;
-    fetchUsers();
+    const timer=setTimeout(()=>void fetchUsers(),250);
+    return ()=>{clearTimeout(timer);requestId.current++;};
   }, [authLoading, hasAccess, fetchUsers]);
 
   React.useEffect(() => {
@@ -1207,22 +1223,7 @@ export default function AdminUsers() {
     }
   };
 
-  const filteredUsers = React.useMemo(() => {
-    return users.filter((u) => {
-      const matchSearch =
-        !search ||
-        u.name.toLowerCase().includes(search.toLowerCase()) ||
-        u.email.toLowerCase().includes(search.toLowerCase());
-      const matchRole = roleFilter === "all" || u.role === roleFilter;
-      const matchStatus =
-        statusFilter === "all" ||
-        (statusFilter === "active" && u.isActive) ||
-        (statusFilter === "inactive" && !u.isActive);
-      const matchLifecycle =
-        lifecycleFilter === "all" || (u.lifecycleStage ?? "prospect") === lifecycleFilter;
-      return matchSearch && matchRole && matchStatus && matchLifecycle;
-    });
-  }, [users, search, roleFilter, statusFilter, lifecycleFilter]);
+  const filteredUsers = users; // All filtering happens before SQL pagination.
 
   // Optimistic single-course toggle (uses the new /admin/users/:id/courses/:slug endpoints).
   const toggleCourseAccess = React.useCallback(
@@ -1574,7 +1575,7 @@ export default function AdminUsers() {
 
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="text-sm text-muted-foreground">
-          共 {filteredUsers.length} 位用戶
+          <ListPagination page={page} total={total} loading={loading} onPage={setPage}/>
           {selectedIds.size > 0 && (
             <span className="ml-2 text-primary font-medium">（已選 {selectedIds.size} 位）</span>
           )}

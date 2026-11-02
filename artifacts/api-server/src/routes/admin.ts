@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import userTimedRightsRouter from "./userTimedRights";
+import { selectAdminPage } from "../lib/admin-list-page";
 import { timedCourseAccessTable } from "@workspace/db/schema";
 import { db, pool } from "@workspace/db";
 import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, consultationMessagesTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, subsidyApplicationsTable, generationHistoryTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
@@ -510,6 +511,11 @@ router.put("/admin/lessons/:id/contents/reorder", requireAdmin, async (req, res)
 
 router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
   try {
+    const pagination = await selectAdminPage("orders", _req.query);
+    if (pagination) {
+      res.setHeader("X-Total-Count", pagination.total);
+      res.setHeader("X-Page", pagination.page);
+    }
     const [orders, purchases] = await Promise.all([
       db
         .select({
@@ -533,6 +539,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         })
         .from(ordersTable)
         .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
+        .where(pagination ? inArray(ordersTable.id, pagination.rows.filter(r=>r.source==="order").map(r=>r.id)) : undefined)
         .orderBy(desc(ordersTable.createdAt)),
       db
         .select({
@@ -569,6 +576,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         })
         .from(purchasesTable)
         .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
+        .where(pagination ? inArray(purchasesTable.id, pagination.rows.filter(r=>r.source==="purchase").map(r=>r.id)) : undefined)
         .orderBy(desc(purchasesTable.createdAt)),
     ]);
 
@@ -721,7 +729,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
 
-    res.json(combined);
+    res.json(pagination ? pagination.rows.map(r=>combined.find(o=>o.id===r.id && o.source===r.source)) : combined);
   } catch (err) {
     console.error("Admin get orders error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -2302,6 +2310,11 @@ router.put("/admin/lessons/:id/slides/reorder", requireAdmin, async (req, res) =
 router.use("/admin/users/:id/timed-rights",requireAdminOrSubAdmin,userTimedRightsRouter);
 router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
   try {
+    const pagination = await selectAdminPage("users", _req.query);
+    if (pagination) {
+      res.setHeader("X-Total-Count", pagination.total);
+      res.setHeader("X-Page", pagination.page);
+    }
     const users = await db
       .select({
         id: usersTable.id,
@@ -2317,7 +2330,8 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
         createdAt: usersTable.createdAt,
       })
       .from(usersTable)
-      .orderBy(desc(usersTable.createdAt));
+      .where(pagination ? inArray(usersTable.id, pagination.rows.map(r=>r.id)) : undefined)
+      .orderBy(desc(usersTable.createdAt),desc(usersTable.id));
 
     // ---- Per-course enrollments + progress ----
     const courses = await db
@@ -2348,7 +2362,8 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
         grantedByActorId: courseEnrollmentsTable.grantedByActorId,
         createdAt: courseEnrollmentsTable.createdAt,
       })
-      .from(courseEnrollmentsTable);
+      .from(courseEnrollmentsTable)
+      .where(pagination ? inArray(courseEnrollmentsTable.userId,users.map(u=>u.id)) : undefined);
     const enrollmentsByUser = new Map<number, Array<typeof enrollments[number]>>();
     for (const e of enrollments) {
       const arr = enrollmentsByUser.get(e.userId) ?? [];
@@ -2358,7 +2373,8 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
 
     const progress = await db
       .select({ userId: lessonProgressTable.userId, lessonId: lessonProgressTable.lessonId })
-      .from(lessonProgressTable);
+      .from(lessonProgressTable)
+      .where(pagination ? inArray(lessonProgressTable.userId,users.map(u=>u.id)) : undefined);
     // userId -> courseId -> completedCount
     const completedByUserCourse = new Map<number, Map<number, number>>();
     for (const p of progress) {
@@ -2369,7 +2385,8 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
       completedByUserCourse.set(p.userId, userMap);
     }
 
-    const timedRows = await db.select().from(timedCourseAccessTable);
+    const timedRows = await db.select().from(timedCourseAccessTable)
+      .where(pagination ? inArray(timedCourseAccessTable.userId,users.map(u=>u.id)) : undefined);
     const timedByUser = new Map<number,typeof timedRows>();
     for(const right of timedRows) {
       const rows=timedByUser.get(right.userId)??[];

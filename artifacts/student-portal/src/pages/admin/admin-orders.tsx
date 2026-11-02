@@ -97,6 +97,8 @@ function isTWD(currency?: string): boolean {
 
 type ResolvedCourse = "vibecoding" | "ai-video" | null;
 
+import { ListPagination } from "../../components/admin/list-pagination";
+
 function inferCourse(productName: string | null | undefined, planCode: string | null | undefined): ResolvedCourse {
   if (planCode) {
     if (planCode === "ai-video" || planCode.startsWith("ai-video")) return "ai-video";
@@ -1419,6 +1421,10 @@ export default function AdminOrders() {
   const [orders, setOrders] = React.useState<Order[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [search, setSearch] = React.useState("");
+  const [page,setPage]=React.useState(1);
+  const [total,setTotal]=React.useState(0);
+  const [loadError,setLoadError]=React.useState<string|null>(null);
+  const requestId=React.useRef(0);
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [courseFilter, setCourseFilter] = React.useState<"all" | "vibecoding" | "ai-video" | "unknown">("all");
   const [sourceFilter, setSourceFilter] = React.useState("all");
@@ -1551,18 +1557,31 @@ export default function AdminOrders() {
   const col = React.useCallback((key: ColumnKey) => visibleColumns.has(key), [visibleColumns]);
 
   const fetchOrders = React.useCallback(async () => {
+    const request=++requestId.current;
     try {
-      const res = await fetch(`/api/admin/orders`, { credentials: "include" });
-      if (res.ok) {
+      setLoading(true);setLoadError(null);
+      const params=new URLSearchParams({page:String(page),search,status:statusFilter,course:courseFilter,source:sourceFilter,invoice:invoiceFilter});
+      const res = await fetch(`/api/admin/orders?${params}`, { credentials: "include" });
+      if(!res.ok)throw new Error(`訂單載入失敗（${res.status}）`);
+      {
         const data = await res.json();
+        if(request!==requestId.current)return;
+        setTotal(Number(res.headers.get("X-Total-Count")??0));
+        setPage(Number(res.headers.get("X-Page")??page));
         setOrders(data);
       }
     } catch (err) {
+      if(request!==requestId.current)return;
+      setLoadError(err instanceof Error?err.message:"訂單載入失敗");
+      setOrders([]);
       console.error(err);
     } finally {
-      setLoading(false);
+      if(request===requestId.current)setLoading(false);
     }
-  }, []);
+  }, [page,search,statusFilter,courseFilter,sourceFilter,invoiceFilter]);
+
+  React.useEffect(()=>{setPage(1);setSelectedIds(new Set());},[search,statusFilter,courseFilter,sourceFilter,invoiceFilter]);
+  React.useEffect(()=>{setSelectedIds(new Set());},[page]);
 
   const fetchRegionStats = React.useCallback(async () => {
     try {
@@ -1574,9 +1593,10 @@ export default function AdminOrders() {
   }, []);
 
   React.useEffect(() => {
-    fetchOrders();
-    fetchRegionStats();
-  }, [fetchOrders, fetchRegionStats]);
+    const timer=setTimeout(()=>void fetchOrders(),250);
+    return ()=>{clearTimeout(timer);requestId.current++;};
+  }, [fetchOrders]);
+  React.useEffect(()=>{void fetchRegionStats();},[fetchRegionStats]);
 
   if (user?.role !== "admin" && user?.role !== "sub_admin") {
     return <div className="text-center py-20 text-muted-foreground">沒有權限</div>;
@@ -1585,22 +1605,7 @@ export default function AdminOrders() {
   const purchaseCount = orders.filter((o) => o.source === "purchase").length;
   const topupCount = orders.filter((o) => o.source === "order").length;
 
-  const filteredOrders = orders.filter((o) => {
-    const matchSearch =
-      !search ||
-      o.orderNumber.toLowerCase().includes(search.toLowerCase()) ||
-      o.userName?.toLowerCase().includes(search.toLowerCase()) ||
-      o.userEmail?.toLowerCase().includes(search.toLowerCase()) ||
-      o.productName.toLowerCase().includes(search.toLowerCase());
-    const matchStatus = statusFilter === "all" || o.status === statusFilter;
-    const resolved = inferCourse(o.productName, o.planCode);
-    const matchCourse =
-      courseFilter === "all" ||
-      (courseFilter === "unknown" ? resolved === null : resolved === courseFilter);
-    const matchSource = sourceFilter === "all" || o.source === sourceFilter;
-    const matchInvoice = invoiceFilter === "all" || (invoiceFilter === "yes" ? o.invoiceRequired : !o.invoiceRequired);
-    return matchSearch && matchStatus && matchCourse && matchSource && matchInvoice;
-  });
+  const filteredOrders = orders; // Search and filters cover all records on the server.
 
   const purchaseOrders = filteredOrders.filter((o) => o.source === "purchase");
 
@@ -1864,11 +1869,11 @@ export default function AdminOrders() {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-purple-50 border border-purple-100">
             <ShoppingCart className="w-4 h-4 text-purple-600" />
-            <span className="font-bold text-purple-600 text-sm">{purchaseCount} 筆課程</span>
+            <span className="font-bold text-purple-600 text-sm">本頁 {purchaseCount} 筆課程</span>
           </div>
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-100">
             <Coins className="w-4 h-4 text-blue-600" />
-            <span className="font-bold text-blue-600 text-sm">{topupCount} 筆充值</span>
+            <span className="font-bold text-blue-600 text-sm">本頁 {topupCount} 筆充值</span>
           </div>
           <button
             onClick={() => setDupOpen(true)}
@@ -1882,10 +1887,10 @@ export default function AdminOrders() {
             onClick={handleExportCsv}
             disabled={filteredOrders.length === 0}
             className="px-3 py-2 rounded-xl border border-border bg-white text-sm font-medium text-foreground hover:bg-muted/50 transition-colors flex items-center gap-2 disabled:opacity-50"
-            title="匯出目前篩選的訂單為 CSV"
+            title="匯出本頁訂單為 CSV"
           >
             <FileDown className="w-4 h-4" />
-            匯出 CSV
+            匯出本頁 CSV
           </button>
           <button
             onClick={() => setManualOrderOpen(true)}
@@ -1901,7 +1906,7 @@ export default function AdminOrders() {
         <div className="space-y-3 mb-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-white rounded-xl border border-border p-3">
-              <div className="text-xs text-muted-foreground mb-1">線上總收款</div>
+              <div className="text-xs text-muted-foreground mb-1">本頁線上收款</div>
               <div className="text-lg font-bold text-foreground">NT$ {totalAmount.toLocaleString()}</div>
               <div className="text-xs text-muted-foreground">{paidOrders.length} 筆已完成</div>
               {Object.keys(foreignByCurrency).length > 0 && (
@@ -1934,7 +1939,7 @@ export default function AdminOrders() {
             <div className="bg-amber-50 rounded-xl border border-amber-200 p-3 flex items-center gap-3">
               <Receipt className="w-5 h-5 text-amber-600 flex-shrink-0" />
               <div>
-                <div className="text-xs text-amber-700 mb-0.5">需開發票總金額</div>
+                <div className="text-xs text-amber-700 mb-0.5">本頁需開發票金額</div>
                 <div className="text-lg font-bold text-amber-700">NT$ {totalInvoiceAmount.toLocaleString()}</div>
               </div>
               <div className="text-xs text-amber-600 ml-auto">{invoiceCount} 筆需開發票</div>
@@ -2030,6 +2035,9 @@ export default function AdminOrders() {
         </div>
       )}
 
+      <ListPagination page={page} total={total} loading={loading} onPage={setPage}/>
+      <p className="text-xs text-muted-foreground mb-3">搜尋與篩選涵蓋全部訂單；列表、金額小計、CSV 與批次勾選為本頁資料。整體收支請至財務報表查看。</p>
+      {loadError && <div role="alert" className="text-red-600">{loadError}<button onClick={()=>void fetchOrders()} className="ml-3 underline">重新載入</button></div>}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
