@@ -446,6 +446,7 @@ test("five gateway checkout adapters reuse persisted refs, numeric TWD and safe 
     const params = new URLSearchParams(plain);
     assert.equal(params.get(method === "atm" ? "VACC" : method.toUpperCase()), "1");
     assert.equal(params.get("MerchantOrderNo"), reference);
+    assert.equal(params.has("ExpireDate"), ["atm", "cvs"].includes(method));
   }
   for (const method of ["card", "credit_or_atm"]) {
     const result = await module.exports.createCohortGatewayCheckout({
@@ -456,6 +457,18 @@ test("five gateway checkout adapters reuse persisted refs, numeric TWD and safe 
     const params = new URLSearchParams(plain);
     assert.equal(params.get("CREDIT"), "1");
     assert.equal(params.get("VACC"), method === "credit_or_atm" ? "1" : "0");
+    assert.equal(params.has("ExpireDate"), method === "credit_or_atm");
+  }
+  // Staff card packages hold for one hour: no stale offline date may be sent.
+  for (const method of ["credit", "card", "linepay", "applepay", "googlepay"]) {
+    const result = await module.exports.createCohortGatewayCheckout({
+      ...input, gateway: "newebpay", paymentMethod: method, expiresAt: new Date(Date.now() + 3600000),
+    });
+    const decipher = crypto.createDecipheriv("aes-256-cbc", env.NEWEBPAY_HASH_KEY, env.NEWEBPAY_HASH_IV);
+    const params = new URLSearchParams(Buffer.concat([decipher.update(Buffer.from(result.fields.TradeInfo,"hex")),decipher.final()]).toString());
+    assert.equal(params.has("ExpireDate"),false,`card method ${method} must omit offline expiry`);
+    assert.equal(params.get("TradeLimit"),"900");
+    assert.equal(params.get("Amt"),String(input.amountTwd));
   }
   await assert.rejects(module.exports.createCohortGatewayCheckout({ ...input, gateway: "stripe", amountTwd: 5001 }), /does not match/);
   await assert.rejects(module.exports.createCohortGatewayCheckout({ ...input, gateway: "stripe", registrationId: "another-id" }), /does not match/);

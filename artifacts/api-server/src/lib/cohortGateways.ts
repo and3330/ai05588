@@ -93,12 +93,16 @@ export async function createCohortGatewayCheckout(input: CohortGatewayCheckoutIn
       CustomerURL: `${base}/api/newebpay/customer`, ClientBackURL: returnUrl,
       CREDIT: "0", VACC: "0", CVS: "0", LINEPAY: "0", APPLEPAY: "0", GOOGLEPAY: "0", WEBATM: "0", BARCODE: "0", TAIWANPAY: "0",
       TradeLimit: String(Math.min(900, Math.floor((expiresAt.getTime() - Date.now()) / 1000))),
-      ExpireDate: offlineDay,
     };
     if (method) fields[method] = "1";
     else {
       fields.CREDIT = fields.LINEPAY = fields.APPLEPAY = fields.GOOGLEPAY = "1";
       if (deadline.getTime() > Date.now()) fields.VACC = fields.CVS = "1";
+    }
+    // MPG validates ExpireDate even for card-only checkout. A short card hold
+    // rounds to yesterday, so never send an offline deadline unless enabled.
+    if (["VACC", "CVS", "BARCODE"].some(key => fields[key] === "1")) {
+      fields.ExpireDate = offlineDay;
     }
     if (input.installment) fields.InstFlag = String(input.installment);
     const encrypted = aesEncrypt(new URLSearchParams(fields).toString(), cfg.hashKey, cfg.hashIv);
