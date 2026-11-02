@@ -3,6 +3,20 @@ name: Physical cohort commerce boundaries
 description: Confirmed scheduling, gateway parity, late payments and currency boundaries for physical classes
 ---
 
+## Administrator rescheduling policy (2026-11-02)
+
+The owner approved administrator-only transfers between cohorts of the same course and delivery mode. Keep the original purchase and redeemed voucher; do not grant a second seat or extend the expiry. Cross-mode/course changes require separate manual handling.
+
+**Why:** students may need another date after booking, without cancelling and repurchasing or receiving duplicate attendance rights.
+
+**How to apply:** validate target availability before releasing the original seat, atomically preserve the payment and entitlement records, and retain who changed the cohort and why.
+
+The owner also confirmed that existing registrations must not prevent stopping enrollment or cancelling a cohort. Staff should be able to relocate paid learners affected by cancellation to a compatible cohort.
+
+**Why:** closing a class is an operational decision; it must not force a refund/re-purchase merely to arrange another class.
+
+**How to apply:** distinguish cancellation-related review from other financial issues. Resolve only the former on successful relocation; retain unrelated payment-review flags.
+
 Physical class dates are confirmed by staff before opening enrollment. Online
 courses remain independently available; enrolled students pay only the physical
 fee. The user explicitly requires existing payment channels, including ATM,

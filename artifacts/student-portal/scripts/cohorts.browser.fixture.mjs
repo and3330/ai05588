@@ -72,6 +72,9 @@ async function intercept(req) {
   if (p === "/api/lessons") return json(req, []);
   if (p === "/api/admin/courses") return json(req, courses.map(({ id, slug, title }) => ({ id, slug, title })));
   if (p === "/api/admin/cohorts" && m === "GET") return json(req, { cohorts: state.cohorts });
+  if (/^\/api\/admin\/cohorts\/\d+\/registrations\/[^/]+\/transfer$/.test(p) && m === "POST") {
+    return json(req, { registrationId: p.split("/")[6], cohortId: body.targetCohortId });
+  }
   if (p === "/api/admin/cohorts" && m === "POST") {
     const c = mkCohort({ ...body, id: state.nextId++, version: 1 });
     state.cohorts.push(c);
@@ -314,6 +317,17 @@ try {
   assert.match(legacyRosterAmount, /4,800/);
   assert.ok(!legacyRosterAmount.includes("合購訂單總額"), "standalone roster amounts remain unchanged");
   await shot(a, "admin-roster", false);
+  // Same-course transfer UI, exact guarded payload, no payment request.
+  state.cohorts.push(mkCohort({ ...state.cohorts[0], id: 999, name: "換班目標", status: "open", confirmedCount: 0, heldCount: 0 }));
+  await clickText(a, "換梯次", dlg);
+  await a.waitForFunction(() => [...document.querySelectorAll('option')].some(o => o.textContent.includes("換班目標")));
+  await a.select(`${dlg} select`, "999");
+  await a.type(`${dlg} textarea`, "學員申請調整日期");
+  await clickText(a, "確認換梯次", dlg);
+  await waitText(a, "已換梯次");
+  const transferCall = calls.find(c => c.p.endsWith("/transfer"));
+  assert.deepEqual(transferCall.body, { targetCohortId: 999, reason: "學員申請調整日期", transferCount: 0 });
+  state.cohorts = state.cohorts.filter(c => c.id !== 999);
   await clickText(a, "匯出 CSV", dlg);
   await a.waitForFunction(() => true);
   await new Promise((r) => setTimeout(r, 500));
@@ -326,6 +340,21 @@ try {
   await shot(a, "admin-cancel-confirm", false);
   await clickText(a, "確認", dlg);
   await waitText(a, "已將梯次設為「已取消」");
+  registrations[0].status = "needs_review";
+  registrations[0].needsReview = true;
+  registrations[0].reviewReason = "班次已取消，款項需人工處理；尚未退款";
+  state.cohorts.push(mkCohort({ ...state.cohorts[0], id: 998, name: "停班後安置目標", status: "open", confirmedCount: 0, heldCount: 0 }));
+  await clickInCard(a, "台北 6 月週末班", "名單");
+  await waitText(a, "待安排／處理");
+  await clickText(a, "換梯次", dlg);
+  await a.waitForFunction(() => [...document.querySelectorAll("option")].some(o => o.textContent.includes("停班後安置目標")));
+  await a.select(`${dlg} select`, "998");
+  await a.type(`${dlg} textarea`, "原班停開，安置至同課程實體班");
+  await clickText(a, "確認換梯次", dlg);
+  await waitText(a, "已換梯次");
+  assert.equal(calls.filter(c => c.p.endsWith("/transfer")).at(-1).body.targetCohortId, 998);
+  await a.keyboard.press("Escape");
+  state.cohorts = state.cohorts.filter(c => c.id !== 998);
 
   // delete unused draft
   await clickInCard(a, "台中 草稿", "刪除");
@@ -340,6 +369,29 @@ try {
   await am.goto(`${baseUrl}/admin/cohorts`, { waitUntil: "domcontentloaded" });
   await waitText(am, "台北 9 月兩日班");
   await shot(am, "admin-list-mobile");
+  // Copy is available even for cancelled/booked classes, never inherits bookings.
+  const originalBeforeCopy = structuredClone(state.cohorts.find(c => c.id === 1));
+  for (const page of [a, am]) {
+    await clickInCard(page, "台北 6 月週末班", "複製");
+    await waitText(page, "複製梯次為新草稿");
+    assert.equal(await page.$eval("#cohort-course", el => el.disabled), false);
+    assert.equal(await page.$eval("#cohort-delivery", el => el.disabled), false);
+    assert.equal(await page.$eval('[data-testid="input-cohort-new-student-price"]', el => el.value), String(originalBeforeCopy.newStudentPriceTwd));
+    await clickText(page, "儲存", dlg);
+    await waitText(page, "已儲存梯次");
+    const copy = calls.filter(c => c.m === "POST" && c.p === "/api/admin/cohorts").at(-1).body;
+    assert.equal(copy.name, "台北 6 月週末班（副本）");
+    assert.equal(copy.status, "draft");
+    assert.equal(copy.courseId, originalBeforeCopy.courseId);
+    assert.equal(copy.location, originalBeforeCopy.location);
+    assert.equal(copy.capacity, originalBeforeCopy.capacity);
+    assert.deepEqual(copy.sessions, originalBeforeCopy.sessions);
+    for (const key of ["id", "version", "confirmedCount", "heldCount", "registrations", "orderId"]) assert.equal(copy[key], undefined);
+    assert.deepEqual(state.cohorts.find(c => c.id === 1), originalBeforeCopy);
+    const created = state.cohorts.at(-1);
+    assert.equal(created.confirmedCount, 0);
+    assert.equal(created.heldCount, 0);
+  }
 
   // sub_admin blocked
   state.role = "sub_admin";

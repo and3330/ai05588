@@ -12,13 +12,14 @@ const field = "w-full rounded-xl border border-border bg-background px-3 py-2 te
 const label = "block text-xs font-bold text-muted-foreground mb-1";
 
 export function CohortForm({
-  initial, courses, saving, serverError, isNew, hasBookings = false, onSubmit, onCancel,
+  initial, courses, saving, serverError, isNew, draftOnly = false, hasBookings = false, onSubmit, onCancel,
 }: {
   initial: CohortFormValues;
   courses: CourseOption[];
   saving: boolean;
   serverError: string | null;
   isNew: boolean;
+  draftOnly?: boolean;
   hasBookings?: boolean;
   onSubmit: (v: CohortFormValues) => void;
   onCancel: () => void;
@@ -32,7 +33,7 @@ export function CohortForm({
 
   // Status options: new cohorts start as draft/open; lifecycle transitions are separate actions.
   const isStaff = courses.find((c) => String(c.id) === String(v.courseId))?.slug === STAFF_COURSE_SLUG;
-  const statusOptions: CohortStatus[] = isNew ? ["draft", "open"] : [initial.status];
+  const statusOptions: CohortStatus[] = draftOnly ? ["draft"] : isNew ? ["draft", "open"] : [initial.status];
 
   return (
     <form

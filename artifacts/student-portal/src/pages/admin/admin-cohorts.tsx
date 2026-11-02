@@ -1,7 +1,7 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
 import { Link, useLocation, useSearch } from "wouter";
-import { CalendarDays, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert, ArrowLeft } from "lucide-react";
+import { CalendarDays, Copy, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert, ArrowLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CohortForm, type CourseOption } from "@/components/cohorts/cohort-form";
 import { STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref } from "@/lib/course-center";
@@ -18,7 +18,7 @@ const STATUS_STYLE: Record<CohortStatus, string> = {
   cancelled: "bg-red-100 text-red-700",
 };
 
-type Editing = { mode: "new" } | { mode: "edit"; cohort: Cohort } | null;
+type Editing = { mode: "new" } | { mode: "edit" | "copy"; cohort: Cohort } | null;
 type Pending = { cohort: Cohort; action: "open" | "closed" | "cancelled" | "delete" } | null;
 
 export default function AdminCohorts() {
@@ -104,7 +104,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
       if (editing?.mode === "edit") {
         await apiJson(`/api/admin/cohorts/${editing.cohort.id}`, { method: "PATCH", body: JSON.stringify(formToInput(v, editing.cohort.version)) });
       } else {
-        await apiJson("/api/admin/cohorts", { method: "POST", body: JSON.stringify(formToInput(v)) });
+        await apiJson("/api/admin/cohorts", { method: "POST", body: JSON.stringify(formToInput(editing?.mode === "copy" ? { ...v, status: "draft" } : v)) });
       }
       setEditing(null); setNotice("已儲存梯次。");
       void load();
@@ -250,6 +250,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
                   <ActionBtn icon={Edit} onClick={() => { setFormErr(null); setEditing({ mode: "edit", cohort: c }); }}>編輯</ActionBtn>
                 )}
                 <ActionBtn icon={Users} onClick={() => setRoster(c)}>名單</ActionBtn>
+                <ActionBtn icon={Copy} onClick={() => { setFormErr(null); setEditing({ mode: "copy", cohort: c }); }}>複製</ActionBtn>
                 {(c.status === "draft" || c.status === "closed") && <ActionBtn icon={PlayCircle} onClick={() => { setActionErr(null); setPending({ cohort: c, action: "open" }); }}>{c.status === "draft" ? "開放報名" : "重新開放"}</ActionBtn>}
                 {c.status === "open" && <ActionBtn icon={Lock} onClick={() => { setActionErr(null); setPending({ cohort: c, action: "closed" }); }}>截止報名</ActionBtn>}
                 {(c.status === "open" || c.status === "closed") && <ActionBtn icon={Ban} danger onClick={() => { setActionErr(null); setPending({ cohort: c, action: "cancelled" }); }}>取消梯次</ActionBtn>}
@@ -262,12 +263,14 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editing?.mode === "edit" ? "編輯梯次" : "新增梯次"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.mode === "edit" ? "編輯梯次" : editing?.mode === "copy" ? "複製梯次為新草稿" : "新增梯次"}</DialogTitle></DialogHeader>
+          {editing?.mode === "copy" && <p className="text-sm text-muted-foreground">已帶入原梯次設定，請確認名稱、上課日期與截止時間。只會建立新草稿，不會複製學員、訂單或付款紀錄。</p>}
           {editing && (
             <CohortForm
-              key={editing.mode === "edit" ? `e${editing.cohort.id}-${editing.cohort.version}` : "new"}
-              initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : newForm()}
-              isNew={editing.mode === "new"}
+              key={editing.mode !== "new" ? `${editing.mode}${editing.cohort.id}-${editing.cohort.version}` : "new"}
+              initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : editing.mode === "copy" ? { ...cohortToForm(editing.cohort), name: `${editing.cohort.name.slice(0, 194)}（副本）`, status: "draft" } : newForm()}
+              isNew={editing.mode !== "edit"}
+              draftOnly={editing.mode === "copy"}
               hasBookings={editing.mode === "edit" && (editing.cohort.registrationCount ?? (editing.cohort.confirmedCount + editing.cohort.heldCount)) > 0}
               courses={courses} saving={saving} serverError={formErr}
               onSubmit={save} onCancel={() => setEditing(null)}
@@ -279,7 +282,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
       <Dialog open={!!roster} onOpenChange={(o) => !o && setRoster(null)}>
         <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{roster?.name} ・ 報名名單</DialogTitle></DialogHeader>
-          {roster && <CohortRoster cohort={roster} />}
+          {roster && <CohortRoster cohort={cohorts?.find(c => c.id === roster.id) ?? roster} onChanged={() => void load()} />}
         </DialogContent>
       </Dialog>
 

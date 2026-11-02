@@ -3,14 +3,16 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { cohortRegistrationsTable as registrations, physicalCohortsTable as cohorts, coursesTable, usersTable } from "@workspace/db/schema";
 import { requireSameOrigin } from "../lib/require-same-origin";
-import { assertSafeCohortEdit, CohortInputError, csvCell, parseCohortInput, positiveInteger } from "../lib/cohortAdminPolicy";
+import { assertSafeCohortEdit, CANCELLED_COHORT_REVIEW_REASON, CohortInputError, csvCell, parseCohortInput, positiveInteger } from "../lib/cohortAdminPolicy";
+import { transferCohort } from "../lib/cohortTransfer";
+import { CohortCheckoutError } from "../lib/cohortCommerce";
 
 const router: IRouter = Router();
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Cohort = typeof cohorts.$inferSelect;
 const run = (fn: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response, next: NextFunction) => {
   try { await fn(req, res); } catch (error) {
-    if (error instanceof CohortInputError) { res.status(error.statusCode).json({ message: error.message }); return; }
+    if (error instanceof CohortInputError || error instanceof CohortCheckoutError) { res.status(error instanceof CohortInputError ? error.statusCode : error.status).json({ message: error.message }); return; }
     next(error);
   }
 };
@@ -39,8 +41,9 @@ async function expireHolds(tx: Tx, id: number) {
   ));
 }
 export async function cancelCohortRegistrations(tx: Tx, id: number) {
-  await tx.update(registrations).set({ status: "needs_review", needsReview: true, reviewReason: "班次已取消，款項需人工處理；尚未退款", updatedAt: new Date() })
-    .where(and(eq(registrations.cohortId, id), eq(registrations.paymentStatus, "paid")));
+  await tx.update(registrations).set({ status: "needs_review", needsReview: true, reviewReason: CANCELLED_COHORT_REVIEW_REASON, updatedAt: new Date() })
+    .where(and(eq(registrations.cohortId, id), eq(registrations.paymentStatus, "paid"),
+      eq(registrations.status, "confirmed"), eq(registrations.needsReview, false)));
   await tx.update(registrations).set({ status: "cancelled", updatedAt: new Date() })
     .where(and(eq(registrations.cohortId, id), eq(registrations.status, "held"), eq(registrations.paymentStatus, "pending")));
 }
@@ -142,11 +145,22 @@ async function adminRegistrations(id: number) {
       bundleId: sql<string | null>`${registrations.checkoutData}->>'bundleId'`,
       amountScope: sql<string>`CASE WHEN ${registrations.checkoutData}->>'bundleId' IS NOT NULL THEN 'parent_order_total_not_seat_charge' ELSE 'registration_total' END`,
       needsReview: registrations.needsReview, reviewReason: registrations.reviewReason, expiresAt: registrations.expiresAt,
+      transfers: sql<unknown[]>`COALESCE(${registrations.checkoutData}->'cohortTransfers', '[]'::jsonb)`,
     }).from(registrations).where(eq(registrations.cohortId, id)).orderBy(desc(registrations.createdAt));
   });
 }
 router.get("/admin/cohorts/:id/registrations", admin, run(async (req, res) => {
   res.json({ registrations: await adminRegistrations(routeId(req)) });
+}));
+router.post("/admin/cohorts/:id/registrations/:registrationId/transfer", admin, requireSameOrigin, run(async (req, res) => {
+  const count = req.body.transferCount;
+  if (!Number.isSafeInteger(count) || count < 0 || typeof req.body.reason !== "string") throw new CohortInputError("換班資料無效");
+  const row = await db.transaction(tx => transferCohort(tx, {
+    fromCohortId: routeId(req), targetCohortId: positiveInteger(req.body.targetCohortId, "新梯次"),
+    registrationId: String(req.params.registrationId), transferCount: count,
+    actorId: req.session.userId!, reason: req.body.reason,
+  }));
+  res.json({ registrationId: row.id, cohortId: row.cohortId });
 }));
 router.get("/admin/cohorts/:id/registrations.csv", admin, run(async (req, res) => {
   const id = routeId(req);

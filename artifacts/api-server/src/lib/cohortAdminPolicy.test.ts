@@ -8,6 +8,16 @@ const input = () => ({
   sessions: [{ startsAt: "2099-01-02T09:00:00+08:00", endsAt: "2099-01-02T12:00:00+08:00" }],
 });
 
+test("close/cancel booked cohorts ignores JSONB object key order and equivalent date formatting", () => {
+  const current = parseCohortInput(input());
+  current.sessions = [{ endsAt: "2099-01-02T12:00:00+08:00", startsAt: "2099-01-02T09:00:00+08:00" }];
+  for (const status of ["closed", "cancelled"]) {
+    const next = parseCohortInput({ ...input(), status });
+    assert.doesNotThrow(() => assertSafeCohortEdit(current, next, true, 1));
+    assert.throws(() => assertSafeCohortEdit(current, { ...next, sessions: [{ ...next.sessions[0], endsAt: "2099-01-02T05:00:00.000Z" }] }, true, 1), /已有報名/);
+  }
+});
+
 test("delivery is explicit per cohort, defaults historical data to physical, and is immutable after booking", () => {
   const physical = parseCohortInput(input());
   const live = parseCohortInput({ ...input(), deliveryMode: "live", location: "Zoom" });

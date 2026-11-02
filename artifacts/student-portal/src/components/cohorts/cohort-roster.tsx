@@ -10,10 +10,38 @@ const STATUS_STYLE: Record<string, string> = {
   cancelled: "bg-red-100 text-red-700",
 };
 
-export function CohortRoster({ cohort }: { cohort: Cohort }) {
+export function CohortRoster({ cohort, onChanged }: { cohort: Cohort; onChanged?: () => void }) {
   const [rows, setRows] = React.useState<AdminRegistration[] | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
   const [downloading, setDownloading] = React.useState(false);
+  const [moving, setMoving] = React.useState<AdminRegistration | null>(null);
+  const [options, setOptions] = React.useState<Cohort[]>([]);
+  const [target, setTarget] = React.useState("");
+  const [reason, setReason] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [moveError, setMoveError] = React.useState("");
+  const [success, setSuccess] = React.useState("");
+  const beginMove = async (row: AdminRegistration) => {
+    setMoving(row); setTarget(""); setReason(""); setMoveError(""); setOptions([]); setBusy(true);
+    try {
+      const data = await apiJson<{ cohorts: Cohort[] }>("/api/admin/cohorts", { cache: "no-store" });
+      setOptions(data.cohorts.filter(c => c.id !== cohort.id && c.courseId === cohort.courseId &&
+        (c.deliveryMode ?? "physical") === (cohort.deliveryMode ?? "physical") && c.status === "open" &&
+        c.remainingSeats > 0 && Date.parse(c.signupDeadline) > Date.now()));
+    } catch (e) { setMoveError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const move = async () => {
+    if (!moving || !target || !reason.trim()) return;
+    setBusy(true); setMoveError("");
+    try {
+      await apiJson(`/api/admin/cohorts/${cohort.id}/registrations/${moving.id}/transfer`, {
+        method: "POST", body: JSON.stringify({ targetCohortId: Number(target), reason, transferCount: moving.transfers?.length ?? 0 }),
+      });
+      setMoving(null); setSuccess("已換梯次，原訂單與選課券保留，不另收費。"); load(); onChanged?.();
+    } catch (e) { setMoveError((e as Error).message); }
+    finally { setBusy(false); }
+  };
 
   const load = React.useCallback(() => {
     setErr(null); setRows(null);
@@ -41,6 +69,26 @@ export function CohortRoster({ cohort }: { cohort: Cohort }) {
 
   return (
     <div className="space-y-3">
+      {success && <p role="status" className="text-sm text-primary">{success}</p>}
+      {moving && <div className="rounded-xl border border-primary p-4 space-y-3">
+        <h3 className="font-bold">替 {moving.name || `#${moving.userId}`} 換梯次</h3>
+        <p className="text-sm">僅限同課程、同授課方式。確認成功後才釋放原名額；不退款、不重複發券。</p>
+        <label className="block text-sm">新梯次
+          <select value={target} onChange={e => setTarget(e.target.value)} disabled={busy} className="block w-full rounded-lg border p-2 bg-background">
+            <option value="">請選擇梯次</option>
+            {options.map(c => <option key={c.id} value={c.id}>{c.name} · {c.sessions[0] ? formatTaipeiDateTime(c.sessions[0].startsAt) : ""} · 剩 {c.remainingSeats} 位</option>)}
+          </select>
+        </label>
+        {!busy && !options.length && <p className="text-sm">目前沒有符合條件且有名額的梯次。</p>}
+        <label className="block text-sm">換班原因
+          <textarea maxLength={500} value={reason} onChange={e => setReason(e.target.value)} disabled={busy} className="block w-full rounded-lg border p-2 bg-background" />
+        </label>
+        {moveError && <p role="alert" className="text-sm text-red-700">{moveError}</p>}
+        <div className="flex gap-3">
+          <button disabled={busy || !target || !reason.trim()} onClick={move} className="rounded-lg bg-primary px-3 py-2 text-white disabled:opacity-50">{busy ? "處理中…" : "確認換梯次"}</button>
+          <button disabled={busy} onClick={() => setMoving(null)} className="rounded-lg border px-3 py-2">返回</button>
+        </div>
+      </div>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-sm text-muted-foreground">
           已確認 <b className="text-foreground">{cohort.confirmedCount}</b> ・ 保留中 <b className="text-foreground">{cohort.heldCount}</b> ・ 剩餘 <b className="text-foreground">{cohort.remainingSeats}</b> / {cohort.capacity}
@@ -63,14 +111,14 @@ export function CohortRoster({ cohort }: { cohort: Cohort }) {
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
-              <tr>{["學員", "聯絡", "狀態", "付款", "金額", "報名時間"].map((h) => <th key={h} className="px-3 py-2 text-left font-bold whitespace-nowrap">{h}</th>)}</tr>
+              <tr>{["學員", "聯絡", "狀態", "付款", "金額", "報名時間", "換班"].map((h) => <th key={h} className="px-3 py-2 text-left font-bold whitespace-nowrap">{h}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} data-testid={`roster-registration-${r.id}`} className="border-t border-border">
                   <td className="px-3 py-2 font-medium whitespace-nowrap">{r.name || `#${r.userId}`}</td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">{r.email}<br />{r.phone}</td>
-                  <td className="px-3 py-2"><span className={`text-[11px] font-bold px-2 py-0.5 rounded ${STATUS_STYLE[r.status] || "bg-muted"}`}>{r.status}</span></td>
+                  <td className="px-3 py-2"><span className={`text-[11px] font-bold px-2 py-0.5 rounded ${STATUS_STYLE[r.status] || "bg-muted"}`}>{r.status === "needs_review" ? "待安排／處理" : r.status}</span>{r.reviewReason && <p className="mt-1 text-xs">{r.reviewReason}</p>}</td>
                   <td className="px-3 py-2 text-xs">{r.paymentStatus}</td>
                   <td className="px-3 py-2">
                     <div className="whitespace-nowrap">{r.bundleId ? "合購訂單總額 " : ""}{formatTwd(r.amountTwd)}</div>
@@ -79,6 +127,15 @@ export function CohortRoster({ cohort }: { cohort: Cohort }) {
                     )}
                   </td>
                   <td className="px-3 py-2 text-xs whitespace-nowrap">{formatTaipeiDateTime(r.createdAt)}</td>
+                  <td className="px-3 py-2 text-xs min-w-40">
+                    {r.paymentStatus === "paid" && ((r.status === "confirmed" && !r.needsReview) ||
+                      (cohort.status === "cancelled" && r.status === "needs_review" && r.needsReview &&
+                        r.reviewReason === "班次已取消，款項需人工處理；尚未退款")) &&
+                      <button disabled={busy} onClick={() => void beginMove(r)} className="rounded-lg border px-3 py-2 font-bold">換梯次</button>}
+                    {!!r.transfers?.length && <details className="mt-2"><summary className="cursor-pointer">換班紀錄（{r.transfers.length}）</summary>
+                      {r.transfers.map((t, i) => <p key={i} className="mt-2">{formatTaipeiDateTime(t.at)}：{t.fromName} → {t.toName}<br />原因：{t.reason}（管理員 #{t.actorId}）</p>)}
+                    </details>}
+                  </td>
                 </tr>
               ))}
             </tbody>

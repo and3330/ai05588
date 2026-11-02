@@ -46,6 +46,7 @@ export interface CohortInput {
 }
 
 export interface AdminRegistration {
+  transfers?: { fromName: string; toName: string; reason: string; at: string; actorId: number }[];
   id: string;
   bundleId?: string | null;
   userId: number;

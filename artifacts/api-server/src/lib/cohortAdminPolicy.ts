@@ -17,6 +17,18 @@ export class CohortInputError extends Error {
   constructor(message: string, public statusCode = 400) { super(message); }
 }
 
+export const CANCELLED_COHORT_REVIEW_REASON = "班次已取消，款項需人工處理；尚未退款";
+
+// JSONB may reorder object keys; compare actual instants, not JSON text.
+function sameSessions(a: CohortInput["sessions"], b: CohortInput["sessions"]) {
+  const normalized = (items: CohortInput["sessions"]) => items
+    .map(s => [Date.parse(s.startsAt), Date.parse(s.endsAt)])
+    .sort((x, y) => x[0] - y[0]);
+  const left = normalized(a), right = normalized(b);
+  return left.length === right.length && left.every((s, i) =>
+    s.every((time, j) => Number.isFinite(time) && time === right[i][j]));
+}
+
 export function positiveInteger(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0 || value > 2147483647) {
     throw new CohortInputError(`${label} 必須是正整數`);
@@ -90,7 +102,7 @@ export function assertSafeCohortEdit(
     current.courseId !== next.courseId || current.name !== next.name || current.location !== next.location ||
     current.priceTwd !== next.priceTwd || current.newStudentPriceTwd !== next.newStudentPriceTwd ||
     current.alumniPriceTwd !== next.alumniPriceTwd || current.signupDeadline.getTime() !== next.signupDeadline.getTime() ||
-    JSON.stringify(current.sessions) !== JSON.stringify(next.sessions) || next.status === "draft"
+    !sameSessions(current.sessions, next.sessions) || next.status === "draft"
   )) throw new CohortInputError("已有報名紀錄，不可變更授課方式、課程、日期、地點或價格；請建立新班次", 409);
 }
 
