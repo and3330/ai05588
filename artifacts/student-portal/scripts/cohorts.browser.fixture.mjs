@@ -239,8 +239,9 @@ try {
   await waitText(a, "已將梯次設為「報名中」");
   const openPatch = calls.filter((c) => c.m === "PATCH").at(-1);
   assert.equal(openPatch.body.status, "open"); assert.equal(openPatch.body.version, 2);
-  assert.equal(openPatch.body.newStudentPriceTwd, 15000);
-  assert.equal(openPatch.body.alumniPriceTwd, 6789, "status transitions preserve both prices");
+  assert.deepEqual(Object.keys(openPatch.body).sort(), ["status", "version"]);
+  assert.equal(state.cohorts.find(c => c.name === "台北 9 月兩日班").newStudentPriceTwd, 15000);
+  assert.equal(state.cohorts.find(c => c.name === "台北 9 月兩日班").alumniPriceTwd, 6789, "status transitions preserve both prices");
 
   // Open is not a reason to lock course assignment when no one has booked.
   await clickInCard(a, "台北 9 月兩日班", "編輯");
@@ -296,9 +297,10 @@ try {
   await clickInCard(a, "台北 6 月週末班", "截止報名");
   await clickText(a, "確認", dlg);
   await waitText(a, "已將梯次設為「已截止」");
+  assert.deepEqual(Object.keys(calls.filter(c => c.m === "PATCH").at(-1).body).sort(), ["status", "version"]);
   await clickInCard(a, "台北 6 月週末班", "重新開放");
   await clickText(a, "確認", dlg);
-  await waitText(a, "已被其他人修改");
+  await waitText(a, "班次已由其他管理員更新");
   await shot(a, "admin-409-conflict", false);
 
   // roster + CSV

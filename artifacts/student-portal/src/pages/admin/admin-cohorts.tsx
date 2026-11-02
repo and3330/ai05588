@@ -63,26 +63,35 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
   const [roster, setRoster] = React.useState<Cohort | null>(null);
   const [pending, setPending] = React.useState<Pending>(null);
   const [actionErr, setActionErr] = React.useState<string | null>(null);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const loadSequence = React.useRef(0);
 
   const load = React.useCallback(async () => {
+    const sequence = ++loadSequence.current;
+    setRefreshing(true);
     setLoadErr(null);
     try {
-      const [c, cs] = await Promise.all([
-        apiJson<{ cohorts: Cohort[] }>("/api/admin/cohorts"),
-        apiJson<any>("/api/admin/courses"),
+      await Promise.all([
+        apiJson<{ cohorts: Cohort[] }>("/api/admin/cohorts", { cache: "no-store" }).then(c => {
+          if (sequence === loadSequence.current) setCohorts(c.cohorts || []);
+        }),
+        apiJson<any>("/api/admin/courses", { cache: "no-store" }).then(cs => {
+          if (sequence !== loadSequence.current) return;
+          const list = Array.isArray(cs) ? cs : cs?.courses || [];
+          setCourses(list.map((x: any) => ({ id: x.id, title: x.title, slug: x.slug })));
+        }),
       ]);
-      setCohorts(c.cohorts || []);
-      const list = Array.isArray(cs) ? cs : cs?.courses || [];
-      setCourses(list.map((x: any) => ({ id: x.id, title: x.title, slug: x.slug })));
     } catch (e) {
-      setLoadErr((e as Error).message);
+      if (sequence === loadSequence.current) setLoadErr((e as Error).message);
+    } finally {
+      if (sequence === loadSequence.current) setRefreshing(false);
     }
   }, []);
   React.useEffect(() => { void load(); }, [load]);
 
   const handleConflict = (e: unknown) => {
     if (e instanceof ApiError && e.status === 409) {
-      setNotice("此梯次已被其他人修改，已重新載入最新資料，請確認後再操作。");
+      setNotice(`${e.message}。正在重新載入資料，請確認後再操作。`);
       void load();
       return true;
     }
@@ -111,13 +120,18 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
     try {
       if (action === "delete") {
         await apiJson(`/api/admin/cohorts/${cohort.id}?version=${cohort.version}`, { method: "DELETE", body: JSON.stringify({ version: cohort.version }) });
+        ++loadSequence.current;
+        setCohorts(list => list?.filter(c => c.id !== cohort.id) ?? null);
       } else {
         if (action === "open") {
           const errs = validateCohortForm({ ...cohortToForm(cohort), status: "open" });
           if (errs.length) throw new Error(`尚未完整設定，無法開放報名：${errs.join("、")}`);
         }
-        const input = { ...formToInput(cohortToForm(cohort), cohort.version), status: action };
-        await apiJson(`/api/admin/cohorts/${cohort.id}`, { method: "PATCH", body: JSON.stringify(input) });
+        // Status changes must not round-trip dates through minute-only form fields.
+        const input = { version: cohort.version, status: action };
+        const result = await apiJson<{ cohort: Cohort }>(`/api/admin/cohorts/${cohort.id}`, { method: "PATCH", body: JSON.stringify(input) });
+        ++loadSequence.current;
+        setCohorts(list => list?.map(c => c.id === cohort.id ? result.cohort : c) ?? null);
       }
       setPending(null);
       setNotice(action === "delete" ? "已刪除草稿。" : `已將梯次設為「${COHORT_STATUS_LABEL[action]}」。`);
@@ -145,7 +159,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
           <p className="text-sm text-muted-foreground mt-1">直播／實體梯次的日期、名額與報名名單。所有時間皆以台北時間（UTC+8）顯示與輸入。</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => void load()} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm hover:bg-muted"><RefreshCw className="w-4 h-4" />重新整理</button>
+          <button onClick={() => void load()} disabled={refreshing || saving} aria-busy={refreshing} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm hover:bg-muted disabled:opacity-50"><RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />{refreshing ? "更新中…" : "重新整理"}</button>
           <button onClick={() => { setFormErr(null); setEditing({ mode: "new" }); }} data-testid="button-new-cohort" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90"><Plus className="w-4 h-4" />新增梯次</button>
         </div>
       </div>
