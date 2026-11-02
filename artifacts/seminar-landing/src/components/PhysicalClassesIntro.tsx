@@ -1,7 +1,6 @@
 // Concise intro for /physical-classes (before #team): videos → pain hook → four themes → workflow examples.
 import { ArrowRight, Bot, FileText, UserCheck, Target, ShieldCheck } from "lucide-react";
 import { PhysicalClassesMarketingVideos } from "./PhysicalClassesMarketingVideos";
-import { PHYSICAL_CLASSES_SALES_CONFIG as CFG } from "../lib/physicalClassesSalesConfig";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
 const CARD = "rounded-2xl border-2 border-border bg-card";
@@ -58,8 +57,8 @@ export function PhysicalClassesIntro() {
     </section>
 
     <section id="outcomes" className="pc-panel" aria-labelledby="out-h">
-      <h2 id="out-h" className="text-2xl font-black leading-tight sm:text-3xl">舉幾個例子，讓工作流真正跑起來</h2>
-      <p className={`mt-2 text-sm leading-relaxed sm:text-base ${MUTED}`}>將企業目標、資料與工作規則接給 {CFG.toolName}，讓它接手流程，你掌握決策。</p>
+      <h2 id="out-h" className="text-2xl font-black leading-tight sm:text-3xl">你看，這些流程交給 AI，就能少做多少事、少花多少人力！</h2>
+      <p className={`mt-2 text-sm leading-relaxed sm:text-base ${MUTED}`}>從行銷、客戶追蹤到行政整理，讓 AI 接手重複工作，把時間與預算留給更重要的事。</p>
       <ul className="mt-5 grid gap-4">
         {FLOWS.map((f, i) => <li key={f.t} data-testid={`workflow-${i}`} className={`${CARD} ${RISE} p-5 hover:border-primary/50 sm:p-6`}>
           <h3 className="flex items-center gap-2 text-base font-black sm:text-lg">
