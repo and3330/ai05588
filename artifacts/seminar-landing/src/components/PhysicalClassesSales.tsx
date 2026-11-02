@@ -127,7 +127,7 @@ export function PhysicalClassesStory() {
     <NarrativeSales showDecision={false} />
 
     <section id="ai-perspective" aria-labelledby="ai-perspective-h" className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-accent/5 p-6 sm:p-8">
-      <h2 id="ai-perspective-h" className="text-2xl font-black leading-snug sm:text-3xl">或許，這堂課會改變你思考 AI 的方式。</h2>
+      <h2 id="ai-perspective-h" className="text-2xl font-black leading-snug sm:text-3xl">或許，這堂課會改變你未來的生活方式。</h2>
       <div className={`mt-6 space-y-5 text-base leading-relaxed ${MUTED}`}>
         <p>學 AI，不是記住更多工具的名字，<br className="hidden sm:block" />而是搞懂底層邏輯：<strong className="font-bold text-foreground">怎麼把想法說清楚，讓 AI 接得住、做得出來。</strong></p>
         <p>你有想做的項目，就讓 AI 陪你拆解、推進。<br className="hidden sm:block" />還沒找到方向，也可以讓它幫你整理想法、探索機會，找到值得開始的第一步。</p>
