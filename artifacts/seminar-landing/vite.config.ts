@@ -179,6 +179,7 @@ const ROUTE_META: RouteMeta[] = [
 ];
 
 const NOINDEX_ROUTES: string[] = [
+  "/physical-classes/thanks",
   "/physical-classes/checkout",
   "/vsl", // 重播銷售頁保留 noindex
   "/checkout",

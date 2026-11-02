@@ -1,6 +1,17 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
   <head>
+    <!-- The completion page is currently page-only. Never expose an incoming
+         one-time handoff to analytics/referrers before server exchange exists. -->
+    <script>
+      if (/\/physical-classes\/thanks\/?$/.test(window.location.pathname)) {
+        window.history.replaceState(window.history.state, "", window.location.pathname);
+        var thanksReferrer = document.createElement("meta");
+        thanksReferrer.name = "referrer";
+        thanksReferrer.content = "no-referrer";
+        document.head.appendChild(thanksReferrer);
+      }
+    </script>
     <!-- Google Tag Manager -->
     <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
     new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
