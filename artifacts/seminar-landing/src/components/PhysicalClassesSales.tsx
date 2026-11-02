@@ -2,8 +2,7 @@
 // cohort data stays backend-driven on /physical-classes/register).
 // Left column uses the same clean bordered-card language as Home (AI創業家).
 import type { ReactNode } from "react";
-import { ArrowRight, Check, Bot, Video, Clock, PlayCircle, Package, Gift, ShieldCheck, HelpCircle, Laptop, Globe, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
-import { StudentShowcaseSection } from "./StudentShowcaseSection";
+import { ArrowRight, Bot, Video, Clock, PlayCircle, Package, Gift, ShieldCheck, HelpCircle, Sparkles, UserCheck, ChevronDown, Info, Monitor, Flame, CalendarDays } from "lucide-react";
 import { DeferredVimeo } from "./DeferredVimeo";
 import { StaffWebinarButton } from "./StaffWebinarButton";
 import { StaffWebinarCountdown } from "./StaffWebinarCountdown";
@@ -91,9 +90,6 @@ export function PhysicalClassesStory() {
         </p>
       </div>
       <InstructorMedia />
-      <div data-testid="founder-results" className="mt-10 min-w-0">
-        <StudentShowcaseSection compact className="bg-transparent" headingId="founder-results-title" title="網站已經完成，下一步，讓 AI 員工進駐。" />
-      </div>
     </section>
 
     <PhysicalClassesComparison />
@@ -107,21 +103,6 @@ export function PhysicalClassesStory() {
         width={1240}
         height={4522}
       />
-    </section>
-
-    <section id="prereq" className="pc-panel" aria-labelledby="prereq-h">
-      <SectionHead id="prereq-h" pill="上課前請完成" icon={Check} title="先準備好系統與設備，上課直接開始實作" sub="請在上課前完成以下準備；完整的上課前導片，都可以在學員後台觀看。" />
-      <ul className="grid gap-3 sm:grid-cols-3">
-        {[
-          { icon: Globe, t: `1. 註冊 ${CFG.toolName} 並購買基礎方案`, d: "請在上課前完成帳號註冊與基礎方案購買，並確認可以正常登入。" },
-          { icon: Laptop, t: "2. 準備筆電或平板", d: "以筆電或平板進行課堂實作，手機作為輔助設備。" },
-          { icon: Video, t: "3. 線上直播同學，確認網路順暢", d: "請提前測試上課環境的網路連線，確保直播觀看與實作順暢。" },
-        ].map(p => <li key={p.t} className={`${CARD} p-5`}>
-          <p.icon aria-hidden className="h-5 w-5 text-primary" />
-          <h3 className="mt-2 text-base font-black">{p.t}</h3>
-          <p className={`mt-1 text-sm ${MUTED}`}>{p.d}</p>
-        </li>)}
-      </ul>
     </section>
 
     <NarrativeSales showDecision={false} />
