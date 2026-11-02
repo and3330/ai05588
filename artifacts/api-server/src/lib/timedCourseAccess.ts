@@ -25,13 +25,14 @@ export async function hasStudentHistory(userId: number, reader: DbExecutor = db)
   const [purchase] = await reader.select({ id: rights.id }).from(rights).where(eq(rights.userId, userId)).limit(1);
   return !!purchase;
 }
-export async function timedSnapshot(reader: DbExecutor, planCode: string, kind: TimedContentSnapshot["kind"]): Promise<TimedContentSnapshot> {
+export async function timedSnapshot(reader: DbExecutor, planCode: string, kind: TimedContentSnapshot["kind"], includeEntrepreneur = true): Promise<TimedContentSnapshot> {
   const config = await readStaffContent(reader);
   if (config.version === 0) throw new Error("請先在後台儲存套裝內容設定並確認每月直播單元分類");
   const courses: (typeof coursesTable.$inferSelect)[] = await reader.select().from(coursesTable).where(inArray(coursesTable.slug, STAFF_COURSES));
   if (courses.length !== 2 || courses.some(c => !c.isActive)) throw new Error("套裝包含的課程尚未啟用");
   const targets: TimedContentSnapshot["courses"] = [];
   for (const slug of STAFF_COURSES) {
+    if (kind === "recordings" && !includeEntrepreneur && slug === "vibecoding") continue;
     const course = courses.find(c => c.slug === slug)!;
     const levelId = kind === "monthly_live" ? null : slug === "ai-staff-gorkbot" ? config.staffAccessLevelId : config.entrepreneurAccessLevelId;
     let lessonIds: number[] | null = null;

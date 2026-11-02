@@ -11,7 +11,7 @@ const LINE = "border-[hsl(240_20%_12%/0.12)]";
 export function registerHref() {
   const q = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
   q.set("courseSlug", "ai-staff-gorkbot");
-  return `/physical-classes/register?${q.toString()}`;
+  return `/physical-classes/checkout?${q.toString()}`;
 }
 
 export const SECTIONS = [

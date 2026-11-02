@@ -58,6 +58,9 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   validateBundleInput(input);
   // New staff-package orders always snapshot the one-year gift, even for older clients.
   const includesStaffGift = input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(code => code === i.planCode));
+  if (!includesStaffGift && input.items.some(i => i.planCode === MONTHLY_LIVE_PLAN)) {
+    throw new CohortCheckoutError("每月直播為學員贈品，目前不開放單獨購買", 409);
+  }
   if (includesStaffGift && input.items.length === 1) {
     input = { ...input, items: [...input.items, { planCode: MONTHLY_LIVE_PLAN }] };
   }
@@ -120,7 +123,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       (!plans.some(p => !!p.seatDeliveryMode) && !await hasStudentHistory(user.id, tx)))) {
       throw new CohortCheckoutError("每月直播年費僅供學員加購，或搭配超級主理人套裝；不包含實戰班座位");
     }
-    const grant = staffOffer ? await timedSnapshot(tx, plan.code, monthlyLive ? "monthly_live" : "recordings") : await snapshotPlan(tx, plan);
+    const grant = staffOffer ? await timedSnapshot(tx, plan.code, monthlyLive ? "monthly_live" : "recordings", !!staffBundle) : await snapshotPlan(tx, plan);
     const slugs = grant.mode === "legacy" ? grant.courseSlugs : grant.courses.map(c => c.courseSlug);
     if (staffPackage && (!plan.includesPhysicalClass ||
       !["physical", "live"].includes(plan.seatDeliveryMode ?? "") ||

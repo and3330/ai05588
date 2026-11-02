@@ -7,7 +7,7 @@ type Pricing = {
   version: string;
   entrepreneur: { priceTwd: number; isActive: boolean };
   starter: { priceTwd: number; isActive: boolean };
-  staff: { priceTwd: number; physicalAlumniPriceTwd: number; liveAlumniPriceTwd: number; isActive: boolean };
+  staff: { priceTwd: number; livePriceTwd: number; physicalAlumniPriceTwd: number; liveAlumniPriceTwd: number; isActive: boolean };
   monthlyLive: { priceTwd: number; isActive: boolean };
   bundle: { priceTwd: number | null; enabled: boolean; standaloneTotalTwd?: number; savingsTwd?: number };
   discounts: { allowAlumniCouponStack: boolean };
@@ -16,7 +16,7 @@ type Pricing = {
 type Draft = {
   entPrice: string; entActive: boolean;
   starterPrice: string; starterActive: boolean;
-  staffPrice: string; staffPhysAlumni: string; staffLiveAlumni: string; staffActive: boolean;
+  staffPrice: string; staffOnlinePrice: string; staffPhysAlumni: string; staffLiveAlumni: string; staffActive: boolean;
   livePrice: string; liveActive: boolean;
   bundlePrice: string; bundleEnabled: boolean;
   allowStack: boolean;
@@ -26,6 +26,7 @@ const toDraft = (p: Pricing): Draft => ({
   entPrice: String(p.entrepreneur.priceTwd ?? ""), entActive: !!p.entrepreneur.isActive,
   starterPrice: String(p.starter.priceTwd ?? ""), starterActive: !!p.starter.isActive,
   staffPrice: String(p.staff.priceTwd ?? ""), staffPhysAlumni: String(p.staff.physicalAlumniPriceTwd ?? ""),
+  staffOnlinePrice: String(p.staff.livePriceTwd ?? ""),
   staffLiveAlumni: String(p.staff.liveAlumniPriceTwd ?? ""), staffActive: !!p.staff.isActive,
   livePrice: String(p.monthlyLive.priceTwd ?? ""), liveActive: !!p.monthlyLive.isActive,
   bundlePrice: p.bundle.priceTwd == null ? "" : String(p.bundle.priceTwd), bundleEnabled: !!p.bundle.enabled,
@@ -70,6 +71,7 @@ export function CommercePricingPanel() {
     const fe: Partial<Record<keyof Draft, string>> = {};
     const req: Array<[keyof Draft, string]> = [["entPrice", "AI創業家售價"], ["starterPrice", "入門版售價"], ["staffPrice", "主理人新客價"], ["staffPhysAlumni", "實體舊生價"], ["staffLiveAlumni", "直播舊生價"], ["livePrice", "年度直播售價"]];
     for (const [k, label] of req) if (!posInt(String(d[k]))) fe[k] = `${label}須為大於 0 的 TWD 整數`;
+    if (!posInt(d.staffOnlinePrice)) fe.staffOnlinePrice = "線上新客價須為正整數";
     if (d.bundlePrice.trim() && !posInt(d.bundlePrice)) fe.bundlePrice = "合購價須為大於 0 的 TWD 整數，或留空";
     if (d.bundleEnabled && !d.bundlePrice.trim()) fe.bundlePrice = "合購價留空時不可上架，請填價格或取消上架";
     return fe;
@@ -87,7 +89,7 @@ export function CommercePricingPanel() {
         version: server.version,
         entrepreneur: { priceTwd: Number(draft.entPrice), isActive: draft.entActive },
         starter: { priceTwd: Number(draft.starterPrice), isActive: draft.starterActive },
-        staff: { priceTwd: Number(draft.staffPrice), physicalAlumniPriceTwd: Number(draft.staffPhysAlumni), liveAlumniPriceTwd: Number(draft.staffLiveAlumni), isActive: draft.staffActive },
+        staff: { priceTwd: Number(draft.staffPrice), livePriceTwd: Number(draft.staffOnlinePrice), physicalAlumniPriceTwd: Number(draft.staffPhysAlumni), liveAlumniPriceTwd: Number(draft.staffLiveAlumni), isActive: draft.staffActive },
         monthlyLive: { priceTwd: Number(draft.livePrice), isActive: draft.liveActive },
         bundle: { priceTwd: draft.bundlePrice.trim() ? Number(draft.bundlePrice) : null, enabled: draft.bundleEnabled },
         discounts: { allowAlumniCouponStack: draft.allowStack },
@@ -127,7 +129,7 @@ export function CommercePricingPanel() {
 
   const bundlePreview = draft && server ? (() => {
     const p = draft.bundlePrice.trim() ? Number(draft.bundlePrice) : null;
-    const standalone = (Number(draft.staffPrice) || 0) + (Number(draft.livePrice) || 0);
+    const standalone = (Number(draft.staffPrice) || 0) + (Number(draft.entPrice) || 0);
     return { p, standalone, saving: p != null ? standalone - p : null };
   })() : null;
 
@@ -156,26 +158,26 @@ export function CommercePricingPanel() {
               {toggle("entActive", "開放販售")}
             </fieldset>
             <fieldset className={card}>
-              <legend className="flex items-center gap-2 px-1 text-sm font-bold">AI創業家入門版（前六堂）{status(draft.starterActive)}</legend>
+              <legend className="flex items-center gap-2 px-1 text-sm font-bold">AI創業家基礎班{status(draft.starterActive)}</legend>
               {priceInput("starterPrice", "售價")}
               {toggle("starterActive", "開放販售")}
             </fieldset>
             <fieldset className={`${card} md:col-span-2`}>
               <legend className="flex items-center gap-2 px-1 text-sm font-bold">AI 超級主理人（錄播 + 一堂實體或直播課）{status(draft.staffActive)}</legend>
               <div className="grid gap-3 sm:grid-cols-3">
-                {priceInput("staffPrice", "新客價（實體／直播相同）")}
+                {priceInput("staffPrice", "新客價・實體班")}
+                {priceInput("staffOnlinePrice", "新客價・線上同步直播班")}
                 {priceInput("staffPhysAlumni", "舊生價・實體課", "已購任一課程的學員登入後自動套用。")}
                 {priceInput("staffLiveAlumni", "舊生價・直播課")}
               </div>
               {toggle("staffActive", "開放販售")}
             </fieldset>
             <fieldset className={card}>
-              <legend className="flex items-center gap-2 px-1 text-sm font-bold">每月直播課年度方案 {status(draft.liveActive)}</legend>
-              {priceInput("livePrice", "一年一次付清", "主理人加購與舊生單買皆以此價計算，不受優惠碼折抵。")}
-              {toggle("liveActive", "開放販售")}
+              <legend className="px-1 text-sm font-bold">每月直播一年・學員贈品</legend>
+              <p className="text-sm text-muted-foreground">不開放單獨購買。保留內部方案供贈品開通與歷史訂單使用。</p>
             </fieldset>
             <fieldset className={card}>
-              <legend className="flex items-center gap-2 px-1 text-sm font-bold">主理人 + 年度直播合購 {status(draft.bundleEnabled && !!draft.bundlePrice)}</legend>
+              <legend className="flex items-center gap-2 px-1 text-sm font-bold">AI創業家 + 主理人大套裝 {status(draft.bundleEnabled && !!draft.bundlePrice)}</legend>
               {priceInput("bundlePrice", "合購價（可留空，留空不可上架）")}
               {bundlePreview && <p className="text-[11px] text-muted-foreground" data-testid="text-bundle-preview">單買合計 {formatTwd(bundlePreview.standalone)}{bundlePreview.saving != null && bundlePreview.saving > 0 ? `・合購省 ${formatTwd(bundlePreview.saving)}` : ""}（以新客價試算，儲存後以伺服器計算為準）</p>}
               {toggle("bundleEnabled", "上架合購")}

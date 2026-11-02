@@ -38,7 +38,7 @@ export default function Login() {
           try {
             const target = new URL(returnTo, window.location.origin);
             // Only the course registration page and OAuth consent may receive a cross-artifact return.
-            if (target.origin === window.location.origin && (target.pathname === "/physical-classes/register" || target.pathname === "/oauth/authorize")) {
+            if (target.origin === window.location.origin && (target.pathname === "/physical-classes/checkout" || target.pathname === "/physical-classes/register" || target.pathname === "/oauth/authorize")) {
               window.location.assign(target.pathname + target.search);
               return;
             }

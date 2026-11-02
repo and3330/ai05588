@@ -6,7 +6,7 @@ import { STAFF_PACKAGE_CODES } from "./staffPackageCatalog";
 
 type Reader = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const PRICING_CODES = {
-  entrepreneur: "vibecoding-single", starter: "vibecoding-starter-six",
+  entrepreneur: "vibe02", starter: "vibe-01",
   physical: STAFF_PACKAGE_CODES.physical, live: STAFF_PACKAGE_CODES.live,
   monthlyLive: "ai-staff-monthly-live-year",
 } as const;
@@ -33,7 +33,7 @@ export async function readCommercePricing(tx: Reader = db) {
   return {
     version: crypto.createHash("sha256").update(JSON.stringify({rows,settings})).digest("hex"),
     entrepreneur, starter, monthlyLive,
-    staff: { priceTwd: physical.priceTwd, physicalAlumniPriceTwd: physical.alumniPrice,
+    staff: { priceTwd: physical.priceTwd, livePriceTwd: live.priceTwd, physicalAlumniPriceTwd: physical.alumniPrice,
       liveAlumniPriceTwd: live.alumniPrice, isActive: physical.isActive && live.isActive },
     bundle: { priceTwd, enabled: config?.bundleEnabled === true && priceTwd !== null &&
       entrepreneur.isActive && physical.isActive && live.isActive && monthlyLive.isActive,
@@ -55,8 +55,8 @@ export async function saveCommercePricing(input: any, tx: Reader) {
   for (const key of ["entrepreneur","starter","staff","monthlyLive"]) {
     if (!money(input[key]?.priceTwd) || typeof input[key]?.isActive !== "boolean") throw new PricingError("請填寫有效的正整數售價與上架狀態");
   }
-  if (!money(input.staff.physicalAlumniPriceTwd) || !money(input.staff.liveAlumniPriceTwd) ||
-    input.staff.physicalAlumniPriceTwd > input.staff.priceTwd || input.staff.liveAlumniPriceTwd > input.staff.priceTwd)
+  if (!money(input.staff.livePriceTwd) || !money(input.staff.physicalAlumniPriceTwd) || !money(input.staff.liveAlumniPriceTwd) ||
+    input.staff.physicalAlumniPriceTwd > input.staff.priceTwd || input.staff.liveAlumniPriceTwd > input.staff.livePriceTwd)
     throw new PricingError("舊生價須為正整數，且不得高於新客價");
   if (typeof input.bundle?.enabled !== "boolean" || (input.bundle.priceTwd !== null && !money(input.bundle.priceTwd)) ||
     (input.bundle.enabled && input.bundle.priceTwd === null) || typeof input.discounts?.allowAlumniCouponStack !== "boolean")
@@ -65,7 +65,7 @@ export async function saveCommercePricing(input: any, tx: Reader) {
     {code:PRICING_CODES.entrepreneur,...input.entrepreneur},
     {code:PRICING_CODES.starter,...input.starter},
     {code:PRICING_CODES.physical,...input.staff,alumniPriceTwd:input.staff.physicalAlumniPriceTwd},
-    {code:PRICING_CODES.live,...input.staff,alumniPriceTwd:input.staff.liveAlumniPriceTwd},
+    {code:PRICING_CODES.live,...input.staff,priceTwd:input.staff.livePriceTwd,alumniPriceTwd:input.staff.liveAlumniPriceTwd},
     {code:PRICING_CODES.monthlyLive,...input.monthlyLive},
   ];
   for (const p of updates) {

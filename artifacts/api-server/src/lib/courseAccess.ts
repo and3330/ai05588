@@ -17,6 +17,7 @@ import {
 import { eq, inArray, and, sql } from "drizzle-orm";
 import { recordUserEvent, type DbExecutor } from "./userEvents";
 import { fulfillTimedContent, type TimedContentSnapshot } from "./timedCourseAccess";
+import { ensureStudentMonthlyGift } from "./studentMonthlyGift";
 
 export type CourseTier = "starter" | "full";
 export type CourseAccessMode = "legacy" | "scoped";
@@ -224,6 +225,7 @@ export async function grantCourse(
       },
     });
 
+    await ensureStudentMonthlyGift(tx, userId);
     return didInsert;
   };
 
@@ -611,6 +613,7 @@ export async function resolveActiveCheckoutPlan(
 ): Promise<{ productSlug: string; productTitle: string; planCode: string; planTitle: string } | null> {
   if (planCode === "ai-staff-monthly-live-year") throw new Error("每月直播年費請從專用報名頁購買");
   const legacyAliases = new Set(["seminar", "ai-video", "global-starter", "global-full", "direct"]);
+  if (planCode === "ai-staff-monthly-live-year") throw new Error("每月直播為學員贈品，不開放單獨購買");
   if (!planCode) {
     if (productSlug) throw new Error("產品結帳缺少方案");
     return null;

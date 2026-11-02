@@ -10,7 +10,7 @@ export const MANAGED_PLAN_CODES = [
 ] as const;
 
 /** Plans whose price/isActive are owned by the central commerce pricing (統一價格管理). */
-export const CENTRAL_PRICED_PLAN_CODES = [...MANAGED_PLAN_CODES, "seminar", "vibecoding-single", "vibecoding-starter-six"] as const;
+export const CENTRAL_PRICED_PLAN_CODES = [...MANAGED_PLAN_CODES, "seminar", "vibe02", "vibe-01", "vibecoding-single", "vibecoding-starter-six"] as const;
 export function isCentralPricedPlanCode(code: string | null | undefined) {
   return !!code && (CENTRAL_PRICED_PLAN_CODES as readonly string[]).includes(code);
 }

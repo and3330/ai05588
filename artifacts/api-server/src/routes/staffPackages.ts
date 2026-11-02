@@ -59,7 +59,7 @@ router.get("/staff-packages", run(async (req, res) => {
     entrepreneurOffer: pricing.entrepreneur.isActive ? { title: "AI創業家", priceTwd: pricing.entrepreneur.priceTwd, checkoutUrl: "/checkout" } : null,
     discounts: pricing.discounts,
     bundleOffers: course?.isActive && config.version > 0 && config.monthlyLiveEnabled && monthly?.active && monthly?.productActive
-      ? availableStaffBundles(bundlePricing.config,bundlePricing.standaloneTotalTwd).filter(o => result.packages.some(p => p.isActive && p.deliveryMode === o.deliveryMode)) : [],
+      ? availableStaffBundles(bundlePricing.config,bundlePricing.standaloneTotalTwd,bundlePricing.liveStandaloneTotalTwd).filter(o => result.packages.some(p => p.isActive && p.deliveryMode === o.deliveryMode)) : [],
     isAlumni: req.session.userId ? await hasStudentHistory(req.session.userId) : false,
     monthlyLiveOffer: { planCode: MONTHLY_LIVE_PLAN, priceTwd: pricing.monthlyLive.priceTwd, months: 12,
       isActive: !!course?.isActive && config.monthlyLiveEnabled && !!monthly?.active && !!monthly?.productActive } });

@@ -17,7 +17,7 @@ router.get("/commerce-pricing/discount", async (req,res,next) => {
     const offer = String(req.query.offerCode ?? ""), code = String(req.query.code ?? "").trim();
     const isStaff = offer === PRICING_CODES.physical || offer === PRICING_CODES.live;
     let price: number | null = null;
-    if (isStaff && p.staff.isActive) price = alumni ? (offer === PRICING_CODES.physical ? p.staff.physicalAlumniPriceTwd : p.staff.liveAlumniPriceTwd) : p.staff.priceTwd;
+    if (isStaff && p.staff.isActive) price = alumni ? (offer === PRICING_CODES.physical ? p.staff.physicalAlumniPriceTwd : p.staff.liveAlumniPriceTwd) : (offer === PRICING_CODES.physical ? p.staff.priceTwd : p.staff.livePriceTwd);
     if (["entrepreneur-staff-physical","entrepreneur-staff-live"].includes(offer) && p.bundle.enabled) price=p.bundle.priceTwd;
     if (offer === PRICING_CODES.monthlyLive && p.monthlyLive.isActive) price=p.monthlyLive.priceTwd;
     if (isStaff && alumni && !p.discounts.allowAlumniCouponStack) {

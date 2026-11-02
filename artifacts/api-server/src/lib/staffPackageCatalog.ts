@@ -1,6 +1,6 @@
-/** 授課方式不同、目前新生同價；舊直播 SKU 僅供歷史查詢。 */
+/** 現場與線上分別定價，沿用正式站原有識別碼。 */
 export const STAFF_PACKAGE_CODES = {
   physical: "ai-staff-package-physical",
-  live: "ai-staff-package-live-standard",
+  live: "ai-staff-package-live",
 } as const;
-export const RETIRED_STAFF_LIVE_CODE = "ai-staff-package-live";
+export const RETIRED_STAFF_LIVE_CODE = "ai-staff-package-live-standard";

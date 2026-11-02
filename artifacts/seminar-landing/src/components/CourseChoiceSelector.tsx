@@ -23,7 +23,7 @@ export default function CourseChoiceSelector({ value, onChange, entrepreneur, st
         <p className={`text-2xl font-black ${staff.alumni ? "text-lg line-through opacity-60" : ""}`}>{twd(staff.newPrice)}</p>
         {staff.alumni && <p className="text-xl font-black text-primary">已購課學員 {twd(staff.alumniPrice)}</p>}
       </div> : <p className="text-sm">尚未開放</p>,
-      points: ["實體課、直播課同價", "錄播課程一年 + 一堂課（實體或直播擇一）", "每月直播可另加購"],
+      points: ["實體與線上同步直播分別定價", "主理人錄播一年 + 一堂課（實體或直播擇一）", "贈每月直播一年"],
     },
     {
       id: "bundle", tag: "推薦", title: "AI創業家 + AI超級主理人", disabled: !bundle,

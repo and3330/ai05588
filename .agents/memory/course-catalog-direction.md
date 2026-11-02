@@ -60,20 +60,16 @@ The owner wants the staff course sidebar to become a seminar registration entry.
 
 ## Entrepreneur and staff combined offer
 
-The owner wants a separately priced entrepreneur＋staff offer by delivery mode, with one year of monthly livestreams as its exclusive gift. The final instruction enables the offer in development at NT$16,800 (standalone comparison NT$21,688), without publishing. Preserve alumni prices and distinct premium SKUs.
+On 2026-11-02 the owner superseded prior pricing instructions: entrepreneur full NT$8,800, existing basic NT$3,280; staff onsite NT$12,800, live NT$8,800; entrepreneur＋staff bundle NT$16,800 for either mode. Preserve alumni prices and old orders.
 
-**Why:** the owner explicitly forbids inventing benefits or deleting old commercial records. The standard new-customer course price is NT$8,888, not a mandate to flatten premium/overseas offers. The final instruction supersedes the earlier off-until-approval instruction, but still prohibits publishing.
+**Why:** the owner wants only full/basic entrepreneur offers and clear delivery-based staff prices, all administratively editable rather than duplicated in code.
 
-**How to apply:** first check whether the underlying staff package already grants entrepreneur recordings; do not grant duplicate course rights. Keep gift fulfillment in the original payment snapshot, and distinguish development catalog edits from production catalog updates.
+**How to apply:** retire superseded offers without deletion. New staff-only orders grant only staff recordings; only the combined offer grants both courses. The owner explicitly confirmed this separation. Existing snapshots retaining both courses must remain valid.
 
-The owner later removed the cheaper online staff tier: online and onsite new-customer offers must both be NT$12,800. Retire the former NT$9,800 offer without deleting it; retain its historical orders and alumni pricing. Delivery mode alone is the verified distinction unless extra benefits are already attached to that offer.
+Monthly livestream access is a one-year student gift, not an exclusive bundle benefit and not a separately sold annual offer. The owner said「反正是學員都送」.
 
-**Why:** the user explicitly replaced the earlier two-price instruction and prohibited inventing gifts or rewriting historical purchases.
+**Why:** remove a separate purchase decision without removing previously purchased rights.
 
-**How to apply:** use a replacement live offer for new sales, retain the retired offer for history, and keep the founder NT$8,888 course's existing monthly-live and gift rights intact.
+**How to apply:** keep internal gift fulfillment distinct from standalone sale activation, deduplicate grants, and never shorten existing rights. Existing learners receive an additional welcome year when the new policy is applied; do not reset it on every deployment.
 
-The final sales structure has three main choices (founder, staff, recommended bundle) and a separate NT$3,600 founder introductory offer limited to its first six lessons. New staff/bundle checkouts require explicit attendance-policy consent, stored with the original order; do not require retrospective consent for old paid orders.
-
-**Why:** the owner wants the introductory offer as a webinar entry product, not a fourth main pricing column, and requires evidence of agreeing to onsite capacity and online-attendance fallback.
-
-**How to apply:** use the SellCase connection's verified registration URL, fail closed when unavailable, and keep the existing eWebinar integration separate. See admin-integrations-boundaries.md.
+New staff/bundle orders retain recorded attendance-policy consent. Keep SellCase and eWebinar separate, and do not publish without approval.

@@ -12,7 +12,7 @@ export default function PhysicalClasses() {
     staffPixel("ViewContent");
     const click = (event: MouseEvent) => {
       const anchor = (event.target as Element)?.closest?.("a");
-      if (anchor?.getAttribute("href")?.includes("/physical-classes/register")) staffPixel("StaffCheckoutClick");
+      if (/\/physical-classes\/(checkout|register)/.test(anchor?.getAttribute("href") ?? "")) staffPixel("StaffCheckoutClick");
       if (anchor?.getAttribute("href") === "#experience-register") staffPixel("StaffWebinarNavigate");
     };
     const video = (event: Event) => {

@@ -10,20 +10,22 @@ export const STAFF_BUNDLE_OFFERS: Record<Mode, StaffBundleOffer> = {
   physical: { enabled: false, priceTwd: null },
   live: { enabled: false, priceTwd: null },
 };
-export function availableStaffBundles(config = STAFF_BUNDLE_OFFERS, standaloneTotalTwd = 0) {
+export function availableStaffBundles(config = STAFF_BUNDLE_OFFERS, standaloneTotalTwd = 0, liveStandaloneTotalTwd = standaloneTotalTwd) {
   return (["physical", "live"] as const).flatMap(deliveryMode => {
     const offer = config[deliveryMode];
     return offer.enabled && Number.isSafeInteger(offer.priceTwd) &&
       offer.priceTwd! >= STAFF_BUNDLE_PRICE_RANGE.min && offer.priceTwd! <= STAFF_BUNDLE_PRICE_RANGE.max
       ? [{ code: `entrepreneur-staff-${deliveryMode}`, deliveryMode, priceTwd: offer.priceTwd!,
-        standaloneTotalTwd, savingsTwd: Math.max(0, standaloneTotalTwd - offer.priceTwd!),
-        title: "AI創業家＋AI 超級主理人合購（贈每月直播一年）" }] : [];
+        standaloneTotalTwd: deliveryMode === "live" ? liveStandaloneTotalTwd : standaloneTotalTwd,
+        savingsTwd: Math.max(0, (deliveryMode === "live" ? liveStandaloneTotalTwd : standaloneTotalTwd) - offer.priceTwd!),
+        title: "AI創業家＋AI 超級主理人大套裝" }] : [];
   });
 }
 export async function readStaffBundleOffers(tx?: Parameters<typeof readCommercePricing>[0]) {
   const p = await readCommercePricing(tx);
   const offer = {enabled:p.bundle.enabled,priceTwd:p.bundle.priceTwd};
-  return {config:{physical:offer,live:offer},standaloneTotalTwd:p.bundle.standaloneTotalTwd};
+  return {config:{physical:offer,live:offer},standaloneTotalTwd:p.bundle.standaloneTotalTwd,
+    liveStandaloneTotalTwd:p.entrepreneur.priceTwd+p.staff.livePriceTwd};
 }
 export function resolveStaffBundle(code: unknown, items: { planCode: string; cohortId?: number; addonIds?: number[] }[],
   config = STAFF_BUNDLE_OFFERS) {

@@ -8,7 +8,7 @@ const router: IRouter = Router();
 const MIN_FINAL_PRICE = 100;
 export function normalizeDiscountPlan(code: string) {
   const value=code.trim().toLowerCase();
-  return value === "seminar" ? "vibecoding-single" : value;
+  return value === "seminar" ? "vibe02" : value;
 }
 
 export interface AppliedPartnerCode {

@@ -103,7 +103,7 @@ export default function StaffPackageRegister() {
   // Bundle stays chosen across mode changes; if unavailable for this mode we block, never fall back to single staff.
   const selectedBundle = isBundle && liveOffer && pkg ? bundleOffers.find(o => o.deliveryMode === mode) : undefined;
   const bundleBlocked = isBundle && !!mode && !selectedBundle;
-  const anyBundle = liveOffer ? bundleOffers[0] : undefined;
+  const anyBundle = liveOffer ? (bundleOffers.find(o => o.deliveryMode === mode) ?? bundleOffers[0]) : undefined;
   const staffRef = pkg ?? pkgs?.find(p => p.deliveryMode === "physical") ?? pkgs?.[0];
   const physicalSeats = useMemo(() => cohorts.cohorts.filter(c => (c.deliveryMode ?? "physical") === "physical" && isBookable(c)).sort((a, b) => Date.parse(a.sessions[0]?.startsAt ?? "") - Date.parse(b.sessions[0]?.startsAt ?? "")), [cohorts.cohorts]);
   const alumni = !!user && isAlumni;
@@ -215,6 +215,7 @@ export default function StaffPackageRegister() {
 
   async function pay(e: React.FormEvent) {
     e.preventDefault(); if (busy) return; setError(""); setRequote(null);
+    if (offerOnly) { setError("每月直播為學員贈品，不再單獨販售。"); return; }
     const v = validate(); if (v) { setError(v); return; }
     if (couponPending) {
       // 已輸入優惠碼但尚未套用：先自動試算，金額變動後請使用者再次確認，絕不默默以原價收款。
@@ -253,6 +254,7 @@ export default function StaffPackageRegister() {
   }
 
   const field = "w-full rounded-xl border border-border bg-background px-4 py-3 text-base outline-none transition focus-visible:ring-2 focus-visible:ring-primary/50";
+  if (offerOnly) return <main className="min-h-screen bg-background p-8 text-foreground"><RegisterHeader /><h1 className="mt-8 text-2xl font-bold">每月直播為學員贈品</h1><p className="mt-4">贈送一年，不再單獨販售。請登入學員後台查看課程與有效期限。</p><a className="mt-6 inline-block text-primary underline" href="/student-portal/my-courses">前往我的課程</a></main>;
   const card = "rounded-2xl border bg-[hsl(36_50%_99%)] p-5 md:p-6";
 
   return <main className="min-h-[100dvh] bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
