@@ -35,6 +35,8 @@ export interface CourseCard {
   crossCourseUpsellEnabled?: boolean;
   upsellEligible?: boolean;
   enrolled: boolean;
+  courseOwned?: boolean;
+  monthlyOnlyAccess?: boolean;
   totalLessons: number;
   completedLessons: number;
   accessLevel?: {
@@ -96,7 +98,12 @@ export default function MyCourses() {
       if (!response.ok) {
         throw new Error(data?.message || "讀取失敗");
       }
-      const nextCourses = Array.isArray(data) ? data as CourseCard[] : [];
+      // Only this sales/catalog view normalizes ownership. Lesson APIs keep
+      // `enrolled` as learning access, including monthly-only gifts.
+      const nextCourses: CourseCard[] = Array.isArray(data) ? data.map((c:CourseCard)=>({
+        ...c,monthlyOnlyAccess:c.courseOwned===false && c.enrolled,
+        enrolled:c.courseOwned ?? c.enrolled,
+      })) : [];
       setCourses(nextCourses);
       return nextCourses;
     } catch (error) {
@@ -585,7 +592,7 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
               )
             ) : (
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">
-                查看方案
+                未購買
               </span>
             )}
             {course.accessLevel && (
@@ -637,7 +644,9 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
       </div>
     );
   }
-  return <button onClick={onLockedClick} className="block w-full text-left group">{inner}</button>;
+  return <div><button onClick={onLockedClick} className="block w-full text-left group">{inner}</button>
+    {course.monthlyOnlyAccess && <Link href={`/courses/${course.slug}`} className="block py-2 text-sm text-primary underline">觀看已贈送的每月直播（未含主課程）</Link>}
+  </div>;
 }
 
 function CourseTile({
@@ -652,6 +661,7 @@ function CourseTile({
 
   if (!course.enrolled) {
     return (
+      <div>
       <button
         type="button"
         onClick={onLockedClick}
@@ -664,6 +674,8 @@ function CourseTile({
           notPurchased
         />
       </button>
+      {course.monthlyOnlyAccess && <Link href={`/courses/${course.slug}`} className="block py-2 text-sm text-primary underline">觀看已贈送的每月直播（未含主課程）</Link>}
+      </div>
     );
   }
 
@@ -1038,6 +1050,7 @@ export function UpsellModal({
                   <p className="text-xs font-bold uppercase tracking-wide text-primary">既有學員專屬加購價</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     已有其他課程權限，可用專屬價格加購本課程。
+                    {course.slug === "ai-staff-gorkbot" && "加購成功另送一張一年有效的通用選課券，實體／直播擇一；到後台「選課與報名」選日期，不必再到前台購買。"}
                   </p>
                 </div>
                 <span className="shrink-0 font-display text-2xl font-bold text-foreground">

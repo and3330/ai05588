@@ -710,7 +710,15 @@ async function handleAirwallexCrossCourseUpsell(intent: AirwallexPaymentObject) 
   }
 
   // Idempotent enrollment grant (recovers from prior transient failures even on replay).
-  try {
+  if (courseSlug === "ai-staff-gorkbot" && intent.metadata?.staffVoucher === "any-v1") {
+    const {validateCrossCourseUpsellPaymentSnapshot} = await import("./lib/crossCourseUpsellPolicy");
+    validateCrossCourseUpsellPaymentSnapshot({
+      metadataAmountUsd:intent.metadata.amountUsd,sessionCurrency:intent.currency,
+      sessionAmountTotal:Math.round(intent.amount * 100),
+    });
+    const {grantStaffUpsellVoucher} = await import("./lib/staffUpsellVoucher");
+    await grantStaffUpsellVoucher(userId,`airwallex_upsell:${intent.id}`);
+  } else try {
     const { grantCoursesToUser } = await import("./lib/courseAccess");
     await grantCoursesToUser(userId, [courseSlug], `airwallex_upsell:${intent.id}`);
     console.log(`Airwallex upsell granted: user=${userId} course=${courseSlug}`);

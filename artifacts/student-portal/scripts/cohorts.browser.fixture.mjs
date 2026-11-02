@@ -72,6 +72,12 @@ async function intercept(req) {
   if (p === "/api/lessons") return json(req, []);
   if (p === "/api/admin/courses") return json(req, courses.map(({ id, slug, title }) => ({ id, slug, title })));
   if (p === "/api/admin/cohorts" && m === "GET") return json(req, { cohorts: state.cohorts });
+  if (p.endsWith("/cancel-hold") && m === "POST") {
+    assert.equal(body.reason,"未付款釋放");
+    const row = registrations.find(r=>r.id===p.split("/")[6]);
+    row.status="cancelled";row.holdCancellation={reason:body.reason,actorId:1,at:new Date().toISOString()};
+    return json(req,{registrationId:row.id,status:row.status});
+  }
   if (/^\/api\/admin\/cohorts\/\d+\/registrations\/[^/]+\/transfer$/.test(p) && m === "POST") {
     return json(req, { registrationId: p.split("/")[6], cohortId: body.targetCohortId });
   }
@@ -317,6 +323,14 @@ try {
   assert.match(legacyRosterAmount, /4,800/);
   assert.ok(!legacyRosterAmount.includes("合購訂單總額"), "standalone roster amounts remain unchanged");
   await shot(a, "admin-roster", false);
+  const pendingRow = registrations.find(r=>r.status==="held" && r.paymentStatus==="pending");
+  assert.ok(pendingRow);
+  await clickText(a, "取消保留", `[data-testid="roster-registration-${pendingRow.id}"]`);
+  await a.type(`${dlg} textarea`, "未付款釋放");
+  await clickText(a,"確認取消保留",dlg);
+  await waitText(a,"名額已釋放");
+  await waitText(a,"已取消保留：未付款釋放");
+  assert.equal(pendingRow.status,"cancelled");
   // Same-course transfer UI, exact guarded payload, no payment request.
   state.cohorts.push(mkCohort({ ...state.cohorts[0], id: 999, name: "換班目標", status: "open", confirmedCount: 0, heldCount: 0 }));
   await clickText(a, "換梯次", dlg);

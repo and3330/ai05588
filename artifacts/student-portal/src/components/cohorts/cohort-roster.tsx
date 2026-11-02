@@ -21,6 +21,20 @@ export function CohortRoster({ cohort, onChanged }: { cohort: Cohort; onChanged?
   const [busy, setBusy] = React.useState(false);
   const [moveError, setMoveError] = React.useState("");
   const [success, setSuccess] = React.useState("");
+  const [cancelling, setCancelling] = React.useState<AdminRegistration | null>(null);
+  const [cancelReason, setCancelReason] = React.useState("");
+  const [cancelError, setCancelError] = React.useState("");
+  const cancelHold = async () => {
+    if (!cancelling || busy || !cancelReason.trim()) return;
+    setBusy(true);setCancelError("");
+    try {
+      await apiJson(`/api/admin/cohorts/${cohort.id}/registrations/${cancelling.id}/cancel-hold`,{
+        method:"POST",body:JSON.stringify({reason:cancelReason}),
+      });
+      setCancelling(null);setSuccess("已取消未付款保留，名額已釋放；訂單紀錄保留，未執行退款。");load();onChanged?.();
+    } catch(e) {setCancelError((e as Error).message);}
+    finally {setBusy(false);}
+  };
   const beginMove = async (row: AdminRegistration) => {
     setMoving(row); setTarget(""); setReason(""); setMoveError(""); setOptions([]); setBusy(true);
     try {
@@ -70,6 +84,18 @@ export function CohortRoster({ cohort, onChanged }: { cohort: Cohort; onChanged?
   return (
     <div className="space-y-3">
       {success && <p role="status" className="text-sm text-primary">{success}</p>}
+      {cancelling && <form className="rounded-xl border border-red-200 p-4 space-y-3" onSubmit={e=>{e.preventDefault();void cancelHold();}}>
+        <h3 className="font-bold">取消 {cancelling.name || `#${cancelling.userId}`} 的未付款保留</h3>
+        <p className="text-sm">立即釋放此梯次名額，不刪訂單、不退款，也不會作廢金流繳費單。若之後付款，將標記人工處理，不自動確認座位。合購訂單的其他保留不會一起取消。</p>
+        <label className="block text-sm">取消原因
+          <textarea required maxLength={500} disabled={busy} value={cancelReason} onChange={e=>setCancelReason(e.target.value)} className="block w-full rounded-lg border p-2 bg-background" />
+        </label>
+        {cancelError && <p role="alert" className="text-sm text-red-700">{cancelError}</p>}
+        <div className="flex gap-3">
+          <button disabled={busy || !cancelReason.trim()} className="rounded-lg bg-red-700 px-3 py-2 text-white disabled:opacity-50">{busy?"處理中…":"確認取消保留"}</button>
+          <button type="button" disabled={busy} onClick={()=>setCancelling(null)} className="rounded-lg border px-3 py-2">返回</button>
+        </div>
+      </form>}
       {moving && <div className="rounded-xl border border-primary p-4 space-y-3">
         <h3 className="font-bold">替 {moving.name || `#${moving.userId}`} 換梯次</h3>
         <p className="text-sm">僅限同課程、同授課方式。確認成功後才釋放原名額；不退款、不重複發券。</p>
@@ -111,7 +137,7 @@ export function CohortRoster({ cohort, onChanged }: { cohort: Cohort; onChanged?
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
-              <tr>{["學員", "聯絡", "狀態", "付款", "金額", "報名時間", "換班"].map((h) => <th key={h} className="px-3 py-2 text-left font-bold whitespace-nowrap">{h}</th>)}</tr>
+              <tr>{["學員", "聯絡", "狀態", "付款", "金額", "報名時間", "操作"].map((h) => <th key={h} className="px-3 py-2 text-left font-bold whitespace-nowrap">{h}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((r) => (
@@ -128,6 +154,8 @@ export function CohortRoster({ cohort, onChanged }: { cohort: Cohort; onChanged?
                   </td>
                   <td className="px-3 py-2 text-xs whitespace-nowrap">{formatTaipeiDateTime(r.createdAt)}</td>
                   <td className="px-3 py-2 text-xs min-w-40">
+                    {r.status === "held" && r.paymentStatus === "pending" && <button disabled={busy} onClick={()=>{setMoving(null);setCancelling(r);setCancelReason("");setCancelError("");}} className="rounded-lg border border-red-200 px-3 py-2 font-bold text-red-700">取消保留</button>}
+                    {r.holdCancellation && <p className="mt-2">已取消保留：{r.holdCancellation.reason}<br />{formatTaipeiDateTime(r.holdCancellation.at)}・管理員 #{r.holdCancellation.actorId}</p>}
                     {r.paymentStatus === "paid" && ((r.status === "confirmed" && !r.needsReview) ||
                       (cohort.status === "cancelled" && r.status === "needs_review" && r.needsReview &&
                         r.reviewReason === "班次已取消，款項需人工處理；尚未退款")) &&

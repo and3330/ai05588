@@ -5,7 +5,27 @@ description: Confirmed scheduling, gateway parity, late payments and currency bo
 
 ## Administrator rescheduling policy (2026-11-02)
 
+Staff may manually release an unpaid reservation before its deadline. Keep its
+order and payment reference; cancellation is not a refund or provider-side void.
+
+**Why:** the owner wants unpaid orders not to block available class seats.
+
+**How to apply:** serialize against settlement, require an audit reason, reject
+paid rows, and send later payments to manual seat review rather than automatically
+restoring the cancelled reservation.
+
 ## Universal admin vouchers (2026-11-03)
+
+New backend cross-course purchases of AI 超級主理人 include one same-course
+universal voucher, in addition to the existing course access, after successful
+payment (or the explicitly configured free unlock).
+
+**Why:** the owner wants existing students to select attendance dates in their
+portal without buying again through the public checkout.
+
+**How to apply:** preserve configured upsell pricing, issue once per student,
+retain one-year validity and either-mode single redemption, and do not
+retroactively add gifts to old payment callbacks lacking this benefit snapshot.
 
 The owner chose same-course universal vouchers: physical OR live, one redemption,
 one-year validity. Existing purchased mode-bound rights must not be broadened.

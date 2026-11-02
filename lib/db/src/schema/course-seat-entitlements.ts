@@ -8,7 +8,7 @@ import { cohortRegistrationsTable } from "./cohorts";
 export const courseSeatEntitlementsTable = pgTable("course_seat_entitlements", {
   id: text("id").primaryKey(),
   bundleId: text("bundle_id").references(() => courseBundlesTable.id, { onDelete: "restrict" }),
-  source: text("source", { enum: ["purchase", "admin"] }).notNull().default("purchase"),
+  source: text("source", { enum: ["purchase", "admin", "upsell"] }).notNull().default("purchase"),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
   issuedByActorId: integer("issued_by_actor_id").references(() => usersTable.id, { onDelete: "restrict" }),
   reason: text("reason"),

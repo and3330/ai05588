@@ -1134,7 +1134,10 @@ async function handleCrossCourseUpsellCompleted(session: Stripe.Checkout.Session
   // index. A strict target check and an uncaught error ensure Stripe retries
   // after a transient failure instead of accepting a paid-but-unenrolled sale.
   const { grantCourse } = await import("./lib/courseAccess");
-  await grantCourse({
+  if (courseSlug === "ai-staff-gorkbot" && session.metadata?.staffVoucher === "any-v1") {
+    const {grantStaffUpsellVoucher} = await import("./lib/staffUpsellVoucher");
+    await grantStaffUpsellVoucher(userId,`stripe_upsell:${session.id}`);
+  } else await grantCourse({
     userId,
     courseSlug,
     source: `stripe_upsell:${session.id}`,

@@ -1,4 +1,5 @@
 import React from "react";
+import { UserTimedRights } from "../../components/admin/user-timed-rights";
 import { useGetMe } from "@workspace/api-client-react";
 import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2, Pencil, Sparkles, BookOpen, Lock, Activity, ClipboardList, FileText, ChevronRight } from "lucide-react";
 
@@ -23,8 +24,8 @@ const LIFECYCLE_COLORS: Record<LifecycleStage, string> = {
   blacklist: "bg-zinc-200 text-zinc-700 border-zinc-300",
 };
 
-const TRACKED_COURSE_SLUGS = ["vibecoding", "ai-video"] as const;
-type TrackedCourseSlug = typeof TRACKED_COURSE_SLUGS[number];
+type TrackedCourseSlug = string;
+type CourseOption = {id:number;slug:string;title:string};
 
 const COURSE_DISPLAY: Record<TrackedCourseSlug, { short: string; chip: string; chipOff: string }> = {
   vibecoding: {
@@ -38,6 +39,12 @@ const COURSE_DISPLAY: Record<TrackedCourseSlug, { short: string; chip: string; c
     chipOff: "bg-white text-orange-700 border-orange-200 hover:bg-orange-50",
   },
 };
+function courseDisplay(course: {slug:string;title:string}) {
+  return COURSE_DISPLAY[course.slug] ?? {
+    short:course.title,chip:"bg-violet-100 text-violet-700 border-violet-300",
+    chipOff:"bg-white text-violet-700 border-violet-200 hover:bg-violet-50",
+  };
+}
 
 const COUNTRY_OPTIONS = [
   { value: "", label: "未設定", flag: "" },
@@ -64,6 +71,7 @@ const COUNTRY_OPTIONS = [
 ];
 
 interface UserCourse {
+  timedOnly?: boolean;
   courseId: number;
   slug: string;
   title: string;
@@ -96,6 +104,7 @@ function labelGrantSource(s: string | null | undefined): string {
 }
 
 interface User {
+  monthlyLiveExpiresAt?: string | null;
   id: number;
   name: string;
   email: string;
@@ -1218,6 +1227,9 @@ export default function AdminUsers() {
   // Optimistic single-course toggle (uses the new /admin/users/:id/courses/:slug endpoints).
   const toggleCourseAccess = React.useCallback(
     async (userId: number, slug: TrackedCourseSlug, currentlyEnrolled: boolean) => {
+      if (!window.confirm(currentlyEnrolled
+        ? "確認收回這門課的一般課程權限？其他獨立期間權益仍保留。"
+        : "確認手動開通這門課的一般完整版權限？此操作不設定一年期限，也不會發選課券。")) return;
       const key = `${userId}:${slug}`;
       setCourseTogglePending(key);
       // Snapshot for rollback if the server call fails (so UI stays consistent
@@ -1232,7 +1244,7 @@ export default function AdminUsers() {
             next.push({
               courseId: -1,
               slug,
-              title: COURSE_DISPLAY[slug]?.short ?? slug,
+          title: coursesList.find(c=>c.slug===slug)?.title ?? COURSE_DISPLAY[slug]?.short ?? slug,
               totalLessons: 0,
               completedLessons: 0,
               source: "admin_single_grant",
@@ -1268,7 +1280,7 @@ export default function AdminUsers() {
         setCourseTogglePending(null);
       }
     },
-    [fetchUsers],
+    [fetchUsers,coursesList],
   );
 
   const updateLifecycle = React.useCallback(
@@ -1794,6 +1806,8 @@ export default function AdminUsers() {
                     <td className="px-4 py-3 align-top">
                       <UserCoursesCell
                         user={u}
+                        catalog={coursesList}
+                        onManageTimed={()=>setDetailUserId(u.id)}
                         pendingKey={courseTogglePending}
                         onToggle={(slug, enrolled) => toggleCourseAccess(u.id, slug, enrolled)}
                       />
@@ -2070,6 +2084,8 @@ export default function AdminUsers() {
                     <div className="flex-1">
                       <UserCoursesCell
                         user={u}
+                        catalog={coursesList}
+                        onManageTimed={()=>setDetailUserId(u.id)}
                         pendingKey={courseTogglePending}
                         onToggle={(slug, enrolled) => toggleCourseAccess(u.id, slug, enrolled)}
                       />
@@ -2192,6 +2208,7 @@ export default function AdminUsers() {
       {detailUserId !== null && (
         <UserDetailDrawer
           userId={detailUserId}
+          catalog={coursesList}
           onClose={() => setDetailUserId(null)}
           onMutate={fetchUsers}
         />
@@ -2306,28 +2323,33 @@ function BatchGrantCoursesModal({
 
 function UserCoursesCell({
   user,
+  catalog,
+  onManageTimed,
   pendingKey,
   onToggle,
 }: {
   user: User;
+  catalog: CourseOption[];
+  onManageTimed:()=>void;
   pendingKey: string | null;
   onToggle: (slug: TrackedCourseSlug, currentlyEnrolled: boolean) => void;
 }) {
   const courses = user.courses ?? [];
   const enrolledMap = new Map(courses.map((c) => [c.slug, c]));
+  const visibleCourses = Array.from(new Map([...catalog,...courses.map(c=>({id:c.courseId,slug:c.slug,title:c.title}))].map(c=>[c.slug,c])).values());
   const isAdminLike = user.role === "admin" || user.role === "sub_admin";
 
   if (isAdminLike) {
     return (
       <div className="flex flex-wrap gap-1.5 min-w-[180px]">
-        {TRACKED_COURSE_SLUGS.map((slug) => (
+        {visibleCourses.map((course) => (
           <span
-            key={slug}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border ${COURSE_DISPLAY[slug].chip}`}
+            key={course.slug}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border ${courseDisplay(course).chip}`}
             title="管理員預設可進入所有課程"
           >
             <Check className="w-3 h-3" />
-            {COURSE_DISPLAY[slug].short}
+            {courseDisplay(course).short}
           </span>
         ))}
       </div>
@@ -2337,17 +2359,19 @@ function UserCoursesCell({
   return (
     <div className="flex flex-col gap-1.5 min-w-[180px]">
       <div className="flex flex-wrap gap-1.5">
-        {TRACKED_COURSE_SLUGS.map((slug) => {
+        {visibleCourses.map((course) => {
+          const {slug} = course;
           const enrolled = enrolledMap.has(slug);
           const key = `${user.id}:${slug}`;
           const pending = pendingKey === key;
-          const display = COURSE_DISPLAY[slug];
+          const display = courseDisplay(course);
+          const timedOnly = enrolledMap.get(slug)?.timedOnly;
           return (
             <button
               key={slug}
               type="button"
               onClick={() => !pending && onToggle(slug, enrolled)}
-              disabled={pending}
+              disabled={pending || timedOnly}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border transition-colors disabled:opacity-60 ${
                 enrolled ? display.chip : display.chipOff
               }`}
@@ -2361,14 +2385,17 @@ function UserCoursesCell({
                 <X className="w-3 h-3 opacity-60" />
               )}
               {display.short}
+              {timedOnly && "（期間權益，詳情管理）"}
             </button>
           );
         })}
       </div>
+      <button type="button" onClick={onManageTimed} className="text-left text-xs text-primary underline">
+        每月直播年度：{user.monthlyLiveExpiresAt ? `有效至 ${new Date(user.monthlyLiveExpiresAt).toLocaleDateString("zh-TW",{timeZone:"Asia/Taipei"})}` : "查看／管理"}
+      </button>
       {courses.length > 0 && (
         <div className="flex flex-col gap-0.5 text-[11px] text-muted-foreground/80">
           {courses
-            .filter((c): c is UserCourse => TRACKED_COURSE_SLUGS.includes(c.slug as TrackedCourseSlug))
             .map((c) => {
               const done = c.totalLessons > 0 && c.completedLessons >= c.totalLessons;
               const short = COURSE_DISPLAY[c.slug as TrackedCourseSlug]?.short ?? c.title;
@@ -2513,10 +2540,12 @@ function formatEventDetail(eventType: string, p: Record<string, unknown>): strin
 
 function UserDetailDrawer({
   userId,
+  catalog,
   onClose,
   onMutate,
 }: {
   userId: number;
+  catalog: CourseOption[];
   onClose: () => void;
   onMutate: () => void;
 }) {
@@ -2552,6 +2581,9 @@ function UserDetailDrawer({
   );
 
   const handleToggleCourse = async (slug: TrackedCourseSlug, enrolled: boolean) => {
+    if (!window.confirm(enrolled
+      ? "確認收回一般課程權限？獨立期間權益不受影響。"
+      : "確認開通一般完整版權限？不設定一年期限，不會發選課券。")) return;
     setTogglePending(slug);
     try {
       const res = await fetch(`/api/admin/users/${userId}/courses/${slug}`, {
@@ -2721,14 +2753,16 @@ function UserDetailDrawer({
             {/* Section: 課程權限 */}
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">課程權限</h3>
+              <p className="text-xs text-muted-foreground">以下管理一般課程權限；每月直播年度及限期回放請使用下方「期間權益」。</p>
               {data.user.role === "admin" || data.user.role === "sub_admin" ? (
                 <p className="text-sm text-muted-foreground">管理員帳號可進入所有課程，無需手動開通。</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  {TRACKED_COURSE_SLUGS.map((slug) => {
+                  {Array.from(new Map([...catalog,...data.enrollments.map(e=>({id:e.id,slug:e.slug,title:e.title}))].map(c=>[c.slug,c])).values()).map((course) => {
+                    const {slug} = course;
                     const enrolled = enrolledSlugs.has(slug);
                     const pending = togglePending === slug;
-                    const d = COURSE_DISPLAY[slug];
+                    const d = courseDisplay(course);
                     return (
                       <button
                         key={slug}
@@ -2768,6 +2802,7 @@ function UserDetailDrawer({
             </section>
 
             {/* Section: 備註 */}
+            <UserTimedRights userId={userId} onChanged={()=>{void load();onMutate();}} />
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
                 <FileText className="w-4 h-4" /> 客戶備註

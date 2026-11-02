@@ -26,6 +26,18 @@ the generate guard (`resolveToolForUser`), and any frontend menu gating. Several
 
 ## Existing-student pricing and archived courses
 
+Monthly-live gifts do not constitute ownership of the host course for purchase
+or cross-course upsell decisions. They still grant access to the gifted lessons.
+
+**Why:** student gifts include monthly-live rights under both entrepreneur and
+super-owner courses; treating those as main-course ownership hid the unpurchased
+super-owner card and rejected legitimate upgrades.
+
+**How to apply:** keep learning authorization and sale ownership separate.
+Ordinary enrollment or active recording rights count as main-course ownership;
+monthly-only access must retain a learning link and allow eligible upgrades.
+Use the same distinction for checkout authorization and post-payment confirmation.
+
 Existing-student pricing eligibility must include ownership of archived courses,
 even though the visible course catalog contains only active courses.
 

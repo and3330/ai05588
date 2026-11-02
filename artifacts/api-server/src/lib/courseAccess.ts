@@ -744,8 +744,8 @@ export async function getUserCourseAccess(userId: number, courseId: number, exec
  * Returns the set of course slugs the user is enrolled in.
  * Admins/sub-admins always have access to all active courses.
  */
-export async function getUserEnrolledCourseSlugs(userId: number): Promise<Set<string>> {
-  const [user] = await db
+export async function getUserEnrolledCourseSlugs(userId: number, excludeMonthlyGift = false, reader: DbExecutor = db): Promise<Set<string>> {
+  const [user] = await reader
     .select({ role: usersTable.role, courseTier: usersTable.courseTier })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
@@ -754,22 +754,28 @@ export async function getUserEnrolledCourseSlugs(userId: number): Promise<Set<st
   if (!user) return new Set();
 
   if (user.role === "admin" || user.role === "sub_admin") {
-    const all = await db.select({ slug: coursesTable.slug }).from(coursesTable);
+    const all: {slug:string}[] = await reader.select({ slug: coursesTable.slug }).from(coursesTable);
     return new Set(all.map((c) => c.slug));
   }
 
-  const rows = await db
+  const rows: {slug:string}[] = await reader
     .select({ slug: coursesTable.slug })
     .from(courseEnrollmentsTable)
     .innerJoin(coursesTable, eq(courseEnrollmentsTable.courseId, coursesTable.id))
     .where(eq(courseEnrollmentsTable.userId, userId));
 
-  const timed = await db.select({ slug: coursesTable.slug }).from(timedCourseAccessTable)
+  const timed: {slug:string}[] = await reader.select({ slug: coursesTable.slug }).from(timedCourseAccessTable)
     .innerJoin(coursesTable, eq(coursesTable.id, timedCourseAccessTable.courseId)).where(and(
       eq(timedCourseAccessTable.userId, userId), sql`${timedCourseAccessTable.startsAt} <= clock_timestamp()`,
       sql`${timedCourseAccessTable.expiresAt} > clock_timestamp()`,
+      ...(excludeMonthlyGift ? [eq(timedCourseAccessTable.kind, "recordings")] : []),
     ));
   return new Set([...rows, ...timed].map((r) => r.slug));
+}
+
+/** Sale ownership excludes monthly-only gifts; learning access remains unchanged. */
+export function getUserOwnedCourseSlugs(userId: number, reader: DbExecutor = db) {
+  return getUserEnrolledCourseSlugs(userId, true, reader);
 }
 
 export async function isUserEnrolledInCourse(userId: number, courseSlug: string): Promise<boolean> {

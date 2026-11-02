@@ -101,7 +101,7 @@ export function AdminCourseVouchers({ courseId, courseTitle }: { courseId: numbe
                       <td className="px-3 py-2"><span className="block font-medium">{v.name || "—"}</span><span className="block text-xs text-muted-foreground break-all">{v.email || "—"}</span></td>
                       <td className="px-3 py-2 whitespace-nowrap">{SEAT_MODE[v.deliveryMode]}</td>
                       <td className="px-3 py-2"><span className={`text-[11px] font-bold px-2 py-0.5 rounded ${st.cls}`}>{st.label}</span></td>
-                      <td className="px-3 py-2 text-xs">{v.source === "admin" ? <>補發{v.reason && <span className="block text-muted-foreground">{v.reason}</span>}</> : "購買"}</td>
+                      <td className="px-3 py-2 text-xs">{v.source === "admin" ? <>補發{v.reason && <span className="block text-muted-foreground">{v.reason}</span>}</> : v.source === "upsell" ? "跨課程加購贈券" : "購買"}</td>
                       <td className="px-3 py-2 text-xs tabular-nums whitespace-nowrap">{formatTaipeiDateTime(v.createdAt)}</td>
                       <td className="px-3 py-2 text-xs">{seatExpiryText(v)}</td>
                       <td className="px-3 py-2 text-xs">

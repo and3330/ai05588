@@ -9,7 +9,7 @@ import {
   courseAccessLevelsTable,
 } from "@workspace/db/schema";
 import { eq, asc, sql, and, inArray } from "drizzle-orm";
-import { getUserEnrolledCourseSlugs, getUserCourseAccess, isLessonAllowedByCourseAccess, grantCoursesToUser } from "../lib/courseAccess";
+import { getUserEnrolledCourseSlugs, getUserOwnedCourseSlugs, getUserCourseAccess, isLessonAllowedByCourseAccess, grantCoursesToUser } from "../lib/courseAccess";
 import { GetAdminCourseStudentsParams, GetAdminCourseStudentsQueryParams, GetAdminCourseStudentsResponse } from "@workspace/api-zod";
 import { getCourseStudentRoster } from "../lib/courseStudentRoster";
 import { levelHasOrderDependencies, RETIREMENT_MESSAGE } from "../lib/catalogRetirement";
@@ -105,6 +105,7 @@ router.get("/courses", async (req, res) => {
       .orderBy(asc(coursesTable.sortOrder), asc(coursesTable.id));
 
     const enrolledSlugs = await getUserEnrolledCourseSlugs(req.session.userId);
+    const ownedSlugs = await getUserOwnedCourseSlugs(req.session.userId);
 
     // Lessons + progress aggregated per course
     const allLessons = await db
@@ -147,10 +148,11 @@ router.get("/courses", async (req, res) => {
         upsellPriceUsd: c.upsellPriceUsd,
         crossCourseUpsellEnabled: c.crossCourseUpsellEnabled,
         enrolled: enrolledSlugs.has(c.slug),
+        courseOwned: ownedSlugs.has(c.slug),
         // Keep the upsell CTA available for owners of archived courses too.
         // `enrolledSlugs` is the authoritative full enrollment set, whereas
         // this endpoint's catalog itself intentionally contains active rows.
-        upsellEligible: enrolledSlugs.size > 0,
+        upsellEligible: ownedSlugs.size > 0,
         accessLevel: access?.accessLevel ?? null,
         accessibleLessons: access ? lessonRows.filter((lesson) => lesson.isPublic || isLessonAllowedByCourseAccess(access, lesson.id, lesson.tierRequired)).length : 0,
         totalLessons,

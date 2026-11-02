@@ -27,6 +27,29 @@ test("admin transfer keeps paid rights, rejects stale/wrong/full/expired targets
         courseId: course.id, courseSlug: course.slug, courseTitle: course.title, planCode: "fixture",
         deliveryMode: "physical", registrationId: row.id, redeemedAt: new Date(), expiresAt: new Date("2099-01-01"),
       }).returning();
+      const {cancelCohortHold} = await import("./cancelCohortHold");
+      const {occupied,finalizeCohortPaymentInTransaction} = await import("./cohortCommerce");
+      await assert.rejects(cancelCohortHold(tx,{registrationId:row.id,cohortId:a.id,actorId:user.id,reason:"未付款"}),/付款狀態/);
+      const pendingId = randomUUID();
+      const [pending] = await tx.insert(s.cohortRegistrationsTable).values({
+        ...row,id:pendingId,reference:pendingId,status:"held",paymentStatus:"pending",cohortId:live.id,
+      }).returning();
+      assert.equal(await occupied(tx,live.id),1);
+      const cancelInput = {registrationId:pending.id,cohortId:live.id,actorId:user.id,reason:"學員未付款"};
+      await assert.rejects(cancelCohortHold(tx,{...cancelInput,reason:" "}),/原因/);
+      await assert.rejects(cancelCohortHold(tx,{...cancelInput,cohortId:a.id}),/找不到/);
+      const cancelled = await cancelCohortHold(tx,cancelInput);
+      assert.equal(cancelled.status,"cancelled");
+      assert.equal(cancelled.paymentStatus,"pending");
+      assert.equal(cancelled.amountTwd,pending.amountTwd);
+      assert.equal(await occupied(tx,live.id),0);
+      assert.deepEqual((await cancelCohortHold(tx,cancelInput)).checkoutData,cancelled.checkoutData);
+      await finalizeCohortPaymentInTransaction(tx,{gateway:"ecpay",reference:pending.reference,amountTwd:pending.amountTwd,currency:"TWD",state:"paid"});
+      const [late] = await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.id,pending.id));
+      assert.equal(late.status,"needs_review");
+      assert.equal(late.paymentStatus,"paid");
+      assert.ok(late.checkoutData.holdCancellation);
+      await tx.delete(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.id,pending.id));
       const input = { registrationId: row.id, fromCohortId: a.id, targetCohortId: b.id, actorId: user.id, reason: "Student request", transferCount: 0 };
       const reject = (data: typeof input, re: RegExp) => assert.rejects(tx.transaction(sp => transferCohort(sp, data)), re);
       await reject({ ...input, targetCohortId: live.id }, /同授課/);

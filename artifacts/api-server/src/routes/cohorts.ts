@@ -5,6 +5,7 @@ import { cohortRegistrationsTable as registrations, physicalCohortsTable as coho
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { assertSafeCohortEdit, CANCELLED_COHORT_REVIEW_REASON, CohortInputError, csvCell, parseCohortInput, positiveInteger } from "../lib/cohortAdminPolicy";
 import { transferCohort } from "../lib/cohortTransfer";
+import { cancelCohortHold } from "../lib/cancelCohortHold";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
 
 const router: IRouter = Router();
@@ -146,11 +147,19 @@ async function adminRegistrations(id: number) {
       amountScope: sql<string>`CASE WHEN ${registrations.checkoutData}->>'bundleId' IS NOT NULL THEN 'parent_order_total_not_seat_charge' ELSE 'registration_total' END`,
       needsReview: registrations.needsReview, reviewReason: registrations.reviewReason, expiresAt: registrations.expiresAt,
       transfers: sql<unknown[]>`COALESCE(${registrations.checkoutData}->'cohortTransfers', '[]'::jsonb)`,
+      holdCancellation: sql<unknown>`${registrations.checkoutData}->'holdCancellation'`,
     }).from(registrations).where(eq(registrations.cohortId, id)).orderBy(desc(registrations.createdAt));
   });
 }
 router.get("/admin/cohorts/:id/registrations", admin, run(async (req, res) => {
   res.json({ registrations: await adminRegistrations(routeId(req)) });
+}));
+router.post("/admin/cohorts/:id/registrations/:registrationId/cancel-hold", admin, requireSameOrigin, run(async (req, res) => {
+  if (typeof req.body?.reason !== "string") throw new CohortInputError("請填寫取消原因");
+  const row = await db.transaction(tx => cancelCohortHold(tx,{
+    registrationId:String(req.params.registrationId),cohortId:routeId(req),actorId:req.session.userId!,reason:req.body.reason,
+  }));
+  res.json({registrationId:row.id,status:row.status});
 }));
 router.post("/admin/cohorts/:id/registrations/:registrationId/transfer", admin, requireSameOrigin, run(async (req, res) => {
   const count = req.body.transferCount;

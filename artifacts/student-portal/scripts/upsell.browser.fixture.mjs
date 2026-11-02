@@ -52,7 +52,8 @@ const course = ({
 const enrolledCourses = [
   course({ id: 101, slug: "fixture-enrolled", title: "已購課程", enrolled: true, upsellEligible: true }),
   course({ id: 102, slug: "fixture-upsell-null", title: "USD99 加購課程", upsellPriceUsd: null }),
-  course({ id: 103, slug: "fixture-upsell-168", title: "USD168 加購課程", upsellPriceUsd: 168 }),
+  { ...course({ id: 103, slug: "fixture-upsell-168", title: "USD168 加購課程", upsellPriceUsd: 168, enrolled: true }),
+    courseOwned:false },
   course({ id: 104, slug: "fixture-upsell-free", title: "免費加購課程", upsellPriceUsd: 0 }),
 ];
 

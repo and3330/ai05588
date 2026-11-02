@@ -1,4 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
+import userTimedRightsRouter from "./userTimedRights";
+import { timedCourseAccessTable } from "@workspace/db/schema";
 import { db, pool } from "@workspace/db";
 import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, consultationMessagesTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, subsidyApplicationsTable, generationHistoryTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
 import { decryptSecret } from "../lib/secret-crypto";
@@ -2297,6 +2299,7 @@ router.put("/admin/lessons/:id/slides/reorder", requireAdmin, async (req, res) =
   }
 });
 
+router.use("/admin/users/:id/timed-rights",requireAdminOrSubAdmin,userTimedRightsRouter);
 router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
   try {
     const users = await db
@@ -2319,8 +2322,7 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
     // ---- Per-course enrollments + progress ----
     const courses = await db
       .select({ id: coursesTable.id, slug: coursesTable.slug, title: coursesTable.title })
-      .from(coursesTable)
-      .where(eq(coursesTable.isActive, true));
+      .from(coursesTable);
     const courseById = new Map(courses.map((c) => [c.id, c]));
 
     const lessons = await db
@@ -2367,6 +2369,13 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
       completedByUserCourse.set(p.userId, userMap);
     }
 
+    const timedRows = await db.select().from(timedCourseAccessTable);
+    const timedByUser = new Map<number,typeof timedRows>();
+    for(const right of timedRows) {
+      const rows=timedByUser.get(right.userId)??[];
+      rows.push(right);timedByUser.set(right.userId,rows);
+    }
+    const now=Date.now();
     const adminUserIds = new Set(
       users.filter((u) => u.role === "admin" || u.role === "sub_admin").map((u) => u.id),
     );
@@ -2406,7 +2415,20 @@ router.get("/admin/users", requireAdminOrSubAdmin, async (_req, res) => {
             })
             .filter((x): x is NonNullable<typeof x> => x !== null);
 
-      return { ...u, courses: courseRows };
+      const userRights=timedByUser.get(u.id)??[];
+      for(const right of userRights) {
+        if(right.startsAt.getTime()>now || right.expiresAt.getTime()<=now || courseRows.some(c=>c.courseId===right.courseId))continue;
+        const c=courseById.get(right.courseId);
+        if(c)courseRows.push({
+          courseId:c.id,slug:c.slug,title:c.title,totalLessons:lessonsByCourse.get(c.id)?.length??0,
+          completedLessons:userCompleted.get(c.id)??0,source:"timed_access",enrolledAt:right.createdAt.toISOString(),
+          grantSource:null,grantReason:"限期課程權益",grantedByActorId:null,
+        });
+      }
+      const enrollmentIds=new Set(userEnrollments.map(e=>e.courseId));
+      const monthly=userRights.filter(r=>r.kind==="monthly_live" && r.startsAt.getTime()<=now && r.expiresAt.getTime()>now);
+      return { ...u, courses: courseRows.map(c=>({...c,timedOnly:!isAdminLike&&!enrollmentIds.has(c.courseId)})),
+        monthlyLiveExpiresAt:monthly.length ? new Date(Math.max(...monthly.map(r=>r.expiresAt.getTime()))).toISOString():null };
     });
 
     res.json(payload);

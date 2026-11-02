@@ -12,7 +12,7 @@ export interface CourseSeat {
   deliveryMode: "physical" | "live" | "any";
   expiresAt: string | null;
   createdAt: string;
-  source?: "purchase" | "admin";
+  source?: "purchase" | "admin" | "upsell";
   status: "available" | "redeemed" | "expired" | "revoked";
   registrationId: string | null;
 }
@@ -78,7 +78,7 @@ export function SeatEntitlements({ onRedeemed }: { onRedeemed: () => void }) {
                 <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm" data-testid={`row-voucher-history-${s.id}`}>
                   <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${st.cls}`}>{st.label}</span>
                   <span className="font-medium">{s.courseTitle}・{SEAT_MODE[s.deliveryMode]}</span>
-                  <span className="text-xs text-muted-foreground">{s.source === "admin" ? "客服補發" : "購買取得"} {formatTaipeiDate(s.createdAt)}</span>
+                  <span className="text-xs text-muted-foreground">{s.source === "admin" ? "客服補發" : s.source === "upsell" ? "跨課程加購贈券" : "購買取得"} {formatTaipeiDate(s.createdAt)}</span>
                   <span className="text-xs text-muted-foreground ml-auto">{seatExpiryText(s)}</span>
                 </li>
               );
@@ -139,7 +139,7 @@ function SeatCard({ seat, onDone }: { seat: CourseSeat; onDone: () => void }) {
     <div data-testid={`card-seat-${seat.id}`} className="rounded-2xl border border-primary/30 bg-primary/5 p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-xs text-muted-foreground">{seat.source === "admin" ? "客服補發" : "購買取得"}於 {formatTaipeiDateTime(seat.createdAt)}</p>
+          <p className="text-xs text-muted-foreground">{seat.source === "admin" ? "客服補發" : seat.source === "upsell" ? "跨課程加購贈券" : "購買取得"}於 {formatTaipeiDateTime(seat.createdAt)}</p>
           <h3 className="font-bold text-lg">{seat.courseTitle}・{SEAT_MODE[seat.deliveryMode]}選課券</h3>
           {seat.deliveryMode === "any" && <p className="mt-1 text-xs text-muted-foreground">限本課程，實體或直播擇一兌換一次；確認後不會再取得另一張券。</p>}
           <p className={`mt-0.5 text-xs flex items-center gap-1 ${seat.expiresAt ? "text-foreground" : "text-muted-foreground"}`} data-testid={`text-seat-expiry-${seat.id}`}>

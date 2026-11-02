@@ -21,6 +21,16 @@ The owner defines the current offering as four courses: 創業家、影片課程
 **How to apply:** prefer one course-centered management entry and one authoritative place for each price, included benefit, and validity setting. Separate delivery mode from course identity. Do not assume 免費直播 means the paid monthly-live add-on; do not delete historical modules, orders, or ownership merely to simplify navigation.
 
 ## Free webinar ownership
+Student management must expose every course plus monthly-live benefits. Keep
+ordinary enrollment controls separate from dated recording/monthly-live rights;
+revoking one dated grant must not erase independent full-course ownership.
+
+**Why:** the owner expects all learning rights in student management, but a
+monthly-live gift is not a standalone course or a permanent enrollment.
+
+**How to apply:** show expiry and distinct actions, preserve audit history, and
+do not turn a timed grant into permanent access just to make it appear enrolled.
+
 Keep the existing eWebinar integration and signup flow unchanged. Do not build a new eWebinar synchronization project unless explicitly requested again.
 
 **Why:** after initially choosing to retain eWebinar, the owner clarified「EWEB其實已經串好不用特別修改」and redirected optimization to other backend administration.

@@ -24,14 +24,17 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
   if (seat.expiresAt && seat.expiresAt <= new Date()) throw new CohortCheckoutError("選課券已到期，請聯繫客服", 409);
   const [bundle] = seat.bundleId ? await tx.select().from(bundles).where(and(eq(bundles.id, seat.bundleId), eq(bundles.userId, userId))) : [];
   const item = bundle?.items.find(i => i.planCode === seat.planCode && i.seatDeliveryMode === seat.deliveryMode && i.courseSlug === seat.courseSlug);
-  if (seat.source === "admin") {
+  if (seat.source === "upsell") {
+    if (seat.bundleId || !seat.requestKey || seat.courseSlug !== "ai-staff-gorkbot" ||
+      seat.planCode !== `cross-course-upsell:${seat.courseSlug}`) throw new CohortCheckoutError("加購發券紀錄不完整",409);
+  } else if (seat.source === "admin") {
     if (seat.bundleId || !seat.issuedByActorId || !seat.reason) throw new CohortCheckoutError("管理員發券紀錄不完整", 409);
   } else {
     if (!bundle || bundle.paymentStatus !== "paid") throw new CohortCheckoutError("套裝尚未付款完成", 409);
     if (!item || !item.includesPhysicalClass) throw new CohortCheckoutError("選班資格與原訂單不符", 409);
   }
   // Only explicitly admin-issued universal vouchers may choose either mode.
-  const universal = seat.source === "admin" && seat.deliveryMode === "any";
+  const universal = ["admin","upsell"].includes(seat.source) && seat.deliveryMode === "any";
   if (cohort.courseId !== seat.courseId || (!universal && cohort.deliveryMode !== seat.deliveryMode)) throw new CohortCheckoutError("請選擇套裝對應的課程與授課方式");
   const now = new Date();
   if (cohort.status !== "open" || cohort.signupDeadline <= now || !cohort.sessions.length ||
@@ -51,7 +54,8 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
     orderId: bundle?.orderId ?? null, planCode: seat.planCode, name: user.name, email: user.email, phone: user.phone,
     checkoutData: { bundleId: bundle?.id ?? null, entitlementId: seat.id, parentPaymentAmountTwd: bundle?.amountTwd ?? 0,
       ...(bundle?.checkoutData.attendanceConsent ? { attendanceConsent: bundle.checkoutData.attendanceConsent } : {}),
-      ...(seat.source === "admin" ? { adminVoucher: true, paymentExempt: true } : {}) },
+      ...(seat.source === "admin" ? { adminVoucher: true, paymentExempt: true } : {}),
+      ...(seat.source === "upsell" ? { upsellVoucher:true, paymentExempt:true, upsellReference:seat.requestKey } : {}) },
     snapshot: { courseId: seat.courseId, courseSlug: seat.courseSlug, courseTitle: seat.courseTitle,
       cohortName: cohort.name, deliveryMode: cohort.deliveryMode, location: cohort.location, sessions: cohort.sessions,
       timezone: "Asia/Taipei", priceTwd: cohort.newStudentPriceTwd, newStudentPriceTwd: cohort.newStudentPriceTwd,

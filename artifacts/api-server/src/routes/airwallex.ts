@@ -559,7 +559,8 @@ router.post("/airwallex/cross-course-upsell", async (req, res) => {
       res.status(404).json({ message: "找不到此課程" });
       return;
     }
-    const enrolled = await getUserEnrolledCourseSlugs(user.id);
+    const {getUserOwnedCourseSlugs} = await import("../lib/courseAccess");
+    const enrolled = await getUserOwnedCourseSlugs(user.id);
     if (enrolled.has(courseSlug)) {
       res.status(400).json({ message: "您已擁有此課程" });
       return;
@@ -573,7 +574,10 @@ router.post("/airwallex/cross-course-upsell", async (req, res) => {
     // entirely (payment gateways cannot process a $0 charge).
     if (course.upsellPriceUsd === 0) {
       const { grantCoursesToUser } = await import("../lib/courseAccess");
-      await grantCoursesToUser(user.id, [courseSlug], `free_upsell:${user.id}:${courseSlug}`);
+      if (courseSlug === "ai-staff-gorkbot") {
+        const {grantStaffUpsellVoucher} = await import("../lib/staffUpsellVoucher");
+        await grantStaffUpsellVoucher(user.id,`free_upsell:${user.id}:${courseSlug}`);
+      } else await grantCoursesToUser(user.id, [courseSlug], `free_upsell:${user.id}:${courseSlug}`);
       console.log(`Free cross-course upsell granted: user=${user.id} course=${courseSlug}`);
       res.json({ free: true });
       return;
@@ -594,6 +598,7 @@ router.post("/airwallex/cross-course-upsell", async (req, res) => {
       merchant_order_id: `UPSELL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`,
       metadata: {
         type: "cross_course_upsell",
+        ...(courseSlug === "ai-staff-gorkbot" ? {staffVoucher:"any-v1"} : {}),
         userId: String(user.id),
         customerName: user.name,
         customerEmail: user.email,
