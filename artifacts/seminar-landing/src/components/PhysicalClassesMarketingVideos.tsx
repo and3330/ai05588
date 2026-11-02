@@ -28,10 +28,10 @@ export function PhysicalClassesMarketingVideos() {
       <div className="mb-5 sm:mb-6">
         <p className="font-mono text-[11px] font-bold tracking-[0.2em] text-primary">先看實際成果</p>
         <h2 id="marketing-videos-h" className="mt-2 text-2xl font-black leading-tight sm:text-3xl">
-          首先我拿{CFG.toolName}先幫我完成了什麼?
+          我用 {CFG.toolName}，取代了團隊裡的剪輯師
         </h2>
-        <p className="mt-4 text-base font-bold leading-relaxed">
-          沒錯就是先處理每一個商業模式裡面最重要的<span className="text-primary">行銷流</span>
+        <p className="mt-4 text-base font-bold leading-relaxed text-primary">
+          每支影片從 NT$6,000 降到 NT$300，交片更快，品質更好。
         </p>
         <p className="mt-2 text-sm leading-relaxed text-[hsl(240_10%_32%)]">
           這些影片都是{CFG.toolName}自主企劃腳本出來的結果
