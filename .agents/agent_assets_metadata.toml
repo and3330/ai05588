@@ -276,3 +276,17 @@ uri = "file://.local/packages/ai-video-landing.zip"
 type = "unspecified"
 title = "AI 影音課程落地頁模組 (ai-video-landing.zip)"
 logical_id = "b2787ca4-ae51-43d2-8273-2008841980a0"
+
+[[outputs]]
+id = "gVgh7SMMr7z4xWbmutNJM"
+uri = "file://generated-artifacts/course-email/ai-owner-email-preview.html"
+type = "html"
+title = "AI 超級主理人｜購買與報名通知信預覽"
+description = "可切換實體班、直播班、已購買未選班三個版本。含課程 Banner、真實梯次資訊、課前準備與客服入口；僅供預覽，未寄送。"
+logical_id = "808ea75f-4024-4a36-beed-891069eb4ed3"
+content_hash = "sha256:cbd90b959c03cc4ac178c7ec9a0d973eecc300b364ad637491f7f2d77cc706f9"
+size = 831261
+mtime_ms = 1793642821585
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/808ea75f-4024-4a36-beed-891069eb4ed3/10d0a97f-c970-49dc-9e79-301729d6fac3"
+storage_version_token = "1793642842647912"
+content_type = "text/html"
