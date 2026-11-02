@@ -82,8 +82,8 @@ export const PHYSICAL_CLASSES_SALES_CONFIG: PhysicalClassesSalesConfig = {
   testimonials: [],
   // 工具名稱：改這裡即可更新整頁
   toolName: "Grok Bot",
-  // 主視覺影片：填入 https://www.youtube.com/embed/... 或 https://player.vimeo.com/video/...；null 不顯示
-  heroVideoUrl: null,
+  // 主視覺影片：HTTPS MP4（9:16）或 YouTube/Vimeo 嵌入網址；null 不顯示
+  heroVideoUrl: "https://gork.b-cdn.net/videos/2026-11-03/ai-employee-free-time-1.mp4",
   // 主視覺資訊卡文字（「工具」卡會自動使用 toolName）
   heroFacts: {
     mode: "線上直播或實體到場，依需求選擇",

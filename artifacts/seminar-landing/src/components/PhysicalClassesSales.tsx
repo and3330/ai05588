@@ -43,6 +43,7 @@ const FACTS = [
 
 export function PhysicalClassesHero() {
   const videoUrl = safeEmbedUrl(CFG.heroVideoUrl);
+  const isVideoFile = videoUrl ? new URL(videoUrl).pathname.toLowerCase().endsWith(".mp4") : false;
   return <header className="px-5 pt-6 lg:px-0 lg:pt-10"><div>
     <div className="pc-rise pc-panel-head min-w-0">
       <Pill icon={Sparkles}>AI大學 直播實作課 · {CFG.toolName}</Pill>
@@ -51,8 +52,13 @@ export function PhysicalClassesHero() {
       </h1>
       <p className="mt-3 text-lg font-black leading-snug sm:text-xl">一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
       <p className={`mt-3 text-sm leading-relaxed sm:text-base ${MUTED}`}>網站做好了，事情還是全靠自己？用 {CFG.toolName} 建立有職務、有工作說明書的 AI 員工，由你指揮、由你把關。</p>
-      {videoUrl && <div className="mt-5 aspect-video overflow-hidden rounded-2xl bg-[hsl(var(--pc-deep))]">
-        <iframe src={videoUrl} title="AI 超級主理人課程介紹影片" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full" data-testid="iframe-hero-video" />
+      {videoUrl && <div className={`mt-5 overflow-hidden rounded-2xl border-[6px] border-[#142b56] bg-[#142b56] shadow-lg ${isVideoFile ? "mx-auto aspect-[9/16] w-full max-w-[320px]" : "aspect-video"}`}>
+        {isVideoFile ? <video src={videoUrl} controls playsInline preload="metadata" autoPlay={false}
+          aria-label="AI 超級主理人介紹：AI 員工讓時間更自由"
+          className="h-full w-full bg-black object-contain focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+          data-testid="hero-video">
+          您的瀏覽器不支援影片播放。<a href={videoUrl}>開啟介紹影片</a>
+        </video> : <iframe src={videoUrl} title="AI 超級主理人課程介紹影片" allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full" data-testid="iframe-hero-video" />}
       </div>}
     </div>
     <dl data-testid="hero-facts" className="pc-info mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
