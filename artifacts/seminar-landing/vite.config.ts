@@ -29,7 +29,7 @@ const ROUTE_META: RouteMeta[] = [
     path: "/physical-classes",
     title: "AI 超級主理人｜打造你的第一支 AI 數位軍團 — AI大學|AI University",
     description:
-      "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！參加 30 分鐘限時免費體驗課，認識 GORKBOT AI 員工。正式課程可選線上直播或實體到場，小安老師親自陪跑，帶你建立 AI 員工工作流。",
+      "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！參加 30 分鐘限時免費體驗課，認識 Grok Bot AI 員工。正式課程可選線上直播或實體到場，小安老師親自陪跑，帶你建立 AI 員工工作流。",
     ogImage: PHYSICAL_CLASSES_BANNER.src,
   },
   {

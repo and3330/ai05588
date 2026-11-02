@@ -81,7 +81,7 @@ export const PHYSICAL_CLASSES_SALES_CONFIG: PhysicalClassesSalesConfig = {
   demoScreenshotAlt: null,
   testimonials: [],
   // 工具名稱：改這裡即可更新整頁
-  toolName: "GORKBOT",
+  toolName: "Grok Bot",
   // 主視覺影片：填入 https://www.youtube.com/embed/... 或 https://player.vimeo.com/video/...；null 不顯示
   heroVideoUrl: null,
   // 主視覺資訊卡文字（「工具」卡會自動使用 toolName）

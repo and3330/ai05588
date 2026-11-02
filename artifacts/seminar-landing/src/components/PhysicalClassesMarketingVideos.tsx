@@ -58,7 +58,7 @@ export function PhysicalClassesMarketingVideos() {
         id="marketing-videos-track"
         ref={trackRef}
         role="region"
-        aria-label="GORKBOT 行銷成果影片，共五部"
+        aria-label={`${CFG.toolName} 行銷成果影片，共五部`}
         tabIndex={0}
         className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
       >
