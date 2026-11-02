@@ -9,19 +9,20 @@ export interface CourseSeat {
   courseId?: number;
   courseSlug: string;
   courseTitle: string;
-  deliveryMode: "physical" | "live";
+  deliveryMode: "physical" | "live" | "any";
   expiresAt: string | null;
   createdAt: string;
   source?: "purchase" | "admin";
-  status: "available" | "redeemed" | "expired";
+  status: "available" | "redeemed" | "expired" | "revoked";
   registrationId: string | null;
 }
 
-export const SEAT_MODE: Record<"physical" | "live", string> = { physical: "實體課", live: "直播課" };
+export const SEAT_MODE: Record<CourseSeat["deliveryMode"], string> = { physical: "實體課", live: "直播課", any: "通用（實體／直播）" };
 export const SEAT_STATUS: Record<CourseSeat["status"], { label: string; cls: string }> = {
   available: { label: "可使用", cls: "bg-emerald-100 text-emerald-800" },
   redeemed: { label: "已使用", cls: "bg-slate-200 text-slate-700" },
   expired: { label: "已過期", cls: "bg-red-100 text-red-700" },
+  revoked: { label: "已收回", cls: "bg-red-100 text-red-700" },
 };
 export const LEGACY_EXPIRY_TEXT = "原有名額依原權益保留";
 
@@ -68,7 +69,7 @@ export function SeatEntitlements({ onRedeemed }: { onRedeemed: () => void }) {
       {history.length > 0 && (
         <details className="rounded-2xl border border-border bg-card" data-testid="details-voucher-history">
           <summary className="cursor-pointer px-4 py-3 text-sm font-bold flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl">
-            <History className="w-4 h-4 text-muted-foreground" />已使用／已過期（{history.length}）
+            <History className="w-4 h-4 text-muted-foreground" />已使用／已過期／已收回（{history.length}）
           </summary>
           <ul className="divide-y divide-border border-t border-border">
             {history.map((s) => {
@@ -102,7 +103,7 @@ function SeatCard({ seat, onDone }: { seat: CourseSeat; onDone: () => void }) {
   const load = React.useCallback(() => {
     setErr(null); setCohorts(null);
     apiJson<{ cohorts: Cohort[] }>(`/api/cohorts?courseSlug=${encodeURIComponent(seat.courseSlug)}`)
-      .then((d) => setCohorts((d.cohorts || []).filter((c) => c.status === "open" && c.courseSlug === seat.courseSlug && (c.deliveryMode ?? "physical") === seat.deliveryMode)))
+      .then((d) => setCohorts((d.cohorts || []).filter((c) => c.status === "open" && c.courseSlug === seat.courseSlug && (seat.deliveryMode === "any" || (c.deliveryMode ?? "physical") === seat.deliveryMode))))
       .catch((e: Error) => setErr(e.message));
   }, [seat.courseSlug, seat.deliveryMode]);
   React.useEffect(load, [load]);
@@ -140,6 +141,7 @@ function SeatCard({ seat, onDone }: { seat: CourseSeat; onDone: () => void }) {
         <div>
           <p className="text-xs text-muted-foreground">{seat.source === "admin" ? "客服補發" : "購買取得"}於 {formatTaipeiDateTime(seat.createdAt)}</p>
           <h3 className="font-bold text-lg">{seat.courseTitle}・{SEAT_MODE[seat.deliveryMode]}選課券</h3>
+          {seat.deliveryMode === "any" && <p className="mt-1 text-xs text-muted-foreground">限本課程，實體或直播擇一兌換一次；確認後不會再取得另一張券。</p>}
           <p className={`mt-0.5 text-xs flex items-center gap-1 ${seat.expiresAt ? "text-foreground" : "text-muted-foreground"}`} data-testid={`text-seat-expiry-${seat.id}`}>
             <CalendarClock className="w-3.5 h-3.5" />{seatExpiryText(seat)}
           </p>
@@ -162,6 +164,7 @@ function SeatCard({ seat, onDone }: { seat: CourseSeat; onDone: () => void }) {
                 onClick={() => setPicked(k.id)} data-testid={`button-seat-cohort-${seat.id}-${k.id}`}
                 className={`rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${on ? "border-primary bg-background ring-2 ring-primary/30" : "border-border bg-background"}`}>
                 <span className="flex items-center justify-between gap-2"><b>{k.name}</b><span aria-hidden className={`h-3.5 w-3.5 shrink-0 rounded-full border-2 ${on ? "border-primary bg-primary" : "border-muted-foreground/40"}`} /></span>
+                <span className="block text-xs font-bold text-primary">{SEAT_MODE[k.deliveryMode ?? "physical"]}</span>
                 <span className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="w-3 h-3" />{k.location}</span>
                 {k.sessions.map((s, i) => <span key={i} className="block text-xs tabular-nums">{formatSession(s)}</span>)}
                 <span className="block text-xs text-muted-foreground">{k.remainingSeats <= 0 ? "已額滿" : blocked ? "已截止" : `剩餘 ${k.remainingSeats} 位・不另收費`}</span>

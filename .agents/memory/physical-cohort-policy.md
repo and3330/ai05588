@@ -5,6 +5,30 @@ description: Confirmed scheduling, gateway parity, late payments and currency bo
 
 ## Administrator rescheduling policy (2026-11-02)
 
+## Universal admin vouchers (2026-11-03)
+
+The owner chose same-course universal vouchers: physical OR live, one redemption,
+one-year validity. Existing purchased mode-bound rights must not be broadened.
+Unused vouchers may be revoked with an audit reason, without refunding purchases
+or removing recording access; redeemed vouchers require booking handling instead.
+
+**Why:** staff need flexible manual gifts and a way to correct issuing mistakes
+without accidentally cancelling a paid booking.
+
+**How to apply:** allow either mode only for explicitly issued universal vouchers;
+retain issuance/revocation history and serialize redemption against revocation.
+
+Production voucher redemption can fail even when dev tests pass: the managed
+production DB was observed retaining legacy positive-amount/non-admin-gateway
+CHECK constraints after code supporting free admin vouchers was published.
+
+**Why:** free admin vouchers insert a zero-price registration with an admin
+gateway; the legacy constraints reject that insert.
+
+**How to apply:** compare production and dev CHECK definitions read-only when
+redemption returns 500. Use Publish schema synchronization, never startup DDL,
+fake paid amounts, or a payment-provider label to bypass the constraint.
+
 The owner approved administrator-only transfers between cohorts of the same course and delivery mode. Keep the original purchase and redeemed voucher; do not grant a second seat or extend the expiry. Cross-mode/course changes require separate manual handling.
 
 **Why:** students may need another date after booking, without cancelling and repurchasing or receiving duplicate attendance rights.

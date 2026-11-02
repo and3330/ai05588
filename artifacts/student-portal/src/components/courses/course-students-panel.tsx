@@ -32,7 +32,7 @@ const REG_STATUS: Record<CourseStudentRegistration["status"], string> = {
   held: "保留中", confirmed: "已確認", expired: "保留逾期", cancelled: "已取消", needs_review: "待人工確認",
 };
 const PAY_STATUS: Record<CourseStudentRegistration["paymentStatus"], string> = { pending: "待付款", paid: "已付款", failed: "付款失敗" };
-const MODE_LABEL = { physical: "實體", live: "線上直播" } as const;
+const MODE_LABEL = { physical: "實體", live: "線上直播", any: "通用（實體／直播）" } as const;
 
 function useRosterParams() {
   const search = useSearch();

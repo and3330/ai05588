@@ -3,8 +3,8 @@ import { Ticket, RefreshCw, Search, Loader2, AlertTriangle, CheckCircle2 } from 
 import { formatTaipeiDateTime } from "@/lib/cohorts";
 import { type CourseSeat, SEAT_MODE, SEAT_STATUS, seatExpiryText, voucherApi } from "./seat-entitlements";
 
-type AdminVoucher = CourseSeat & { name: string | null; email: string | null; issuedByActorId: number | null; reason: string | null };
-type Mode = "physical" | "live";
+type AdminVoucher = CourseSeat & { name: string | null; email: string | null; issuedByActorId: number | null; reason: string | null; revokeReason?: string | null; revokedAt?: string | null; revokedByActorId?: number | null };
+type Mode = CourseSeat["deliveryMode"];
 
 function newKey() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID()
@@ -17,6 +17,20 @@ export function AdminCourseVouchers({ courseId, courseTitle }: { courseId: numbe
   const [err, setErr] = React.useState<string | null>(null);
   const [emailDraft, setEmailDraft] = React.useState("");
   const [emailQ, setEmailQ] = React.useState("");
+  const [revoking, setRevoking] = React.useState<AdminVoucher | null>(null);
+  const [revokeReason, setRevokeReason] = React.useState("");
+  const [revokeBusy, setRevokeBusy] = React.useState(false);
+  const [revokeError, setRevokeError] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState("");
+  async function revoke() {
+    if (!revoking || revokeBusy || !revokeReason.trim()) return;
+    setRevokeBusy(true); setRevokeError(null);
+    try {
+      await voucherApi(`/api/admin/course-vouchers/${encodeURIComponent(revoking.id)}/revoke`, {method:"POST",body:JSON.stringify({reason:revokeReason.trim()})});
+      setRevoking(null); setRevokeReason(""); setNotice("選課券已收回。訂單、付款與已開通課程不變。"); await load();
+    } catch (e) { setRevokeError(e instanceof Error ? e.message : "收回失敗"); }
+    finally { setRevokeBusy(false); }
+  }
 
   const load = React.useCallback(async () => {
     setErr(null); setVouchers(null);
@@ -37,6 +51,18 @@ export function AdminCourseVouchers({ courseId, courseTitle }: { courseId: numbe
       </div>
 
       <IssueForm courseId={courseId} courseTitle={courseTitle} onIssued={() => void load()} />
+      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
+      {revoking && <form className="rounded-xl border border-red-200 bg-red-50 p-4 space-y-3" onSubmit={e => {e.preventDefault(); void revoke();}}>
+        <h3 className="font-bold">確認收回選課券</h3>
+        <p className="text-sm">{revoking.email}・{SEAT_MODE[revoking.deliveryMode]}。收回後不能兌換，不會退款或取消錄播權限；紀錄仍保留。</p>
+        <label htmlFor="voucher-revoke-reason" className="block text-sm">收回原因</label>
+        <input id="voucher-revoke-reason" value={revokeReason} onChange={e=>setRevokeReason(e.target.value)} required maxLength={500} disabled={revokeBusy} className="w-full rounded-lg border p-2 focus-visible:ring-2 focus-visible:ring-primary" />
+        <div className="flex gap-2">
+          <button type="submit" disabled={revokeBusy || !revokeReason.trim()} className="rounded-lg bg-red-700 text-white px-3 py-2 disabled:opacity-50">{revokeBusy ? "收回中…" : "確認收回"}</button>
+          <button type="button" disabled={revokeBusy} onClick={()=>setRevoking(null)} className="rounded-lg border px-3 py-2">取消</button>
+        </div>
+        {revokeError && <p role="alert" className="text-sm text-red-700">{revokeError}</p>}
+      </form>}
 
       <div className="space-y-2">
         <form role="search" className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setEmailQ(emailDraft.trim()); }}>
@@ -65,7 +91,7 @@ export function AdminCourseVouchers({ courseId, courseTitle }: { courseId: numbe
             <table className="w-full text-sm" data-testid="table-vouchers">
               <caption className="sr-only">選課券清單（最新 100 筆）</caption>
               <thead className="bg-muted/50 text-xs text-muted-foreground">
-                <tr><th scope="col" className="px-3 py-2 text-left font-medium">學員</th><th scope="col" className="px-3 py-2 text-left font-medium">方式</th><th scope="col" className="px-3 py-2 text-left font-medium">狀態</th><th scope="col" className="px-3 py-2 text-left font-medium">來源</th><th scope="col" className="px-3 py-2 text-left font-medium">建立</th><th scope="col" className="px-3 py-2 text-left font-medium">效期</th></tr>
+                <tr><th scope="col" className="px-3 py-2 text-left font-medium">學員</th><th scope="col" className="px-3 py-2 text-left font-medium">方式</th><th scope="col" className="px-3 py-2 text-left font-medium">狀態</th><th scope="col" className="px-3 py-2 text-left font-medium">來源</th><th scope="col" className="px-3 py-2 text-left font-medium">建立</th><th scope="col" className="px-3 py-2 text-left font-medium">效期</th><th scope="col" className="px-3 py-2 text-left font-medium">操作</th></tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {vouchers.map((v) => {
@@ -78,6 +104,10 @@ export function AdminCourseVouchers({ courseId, courseTitle }: { courseId: numbe
                       <td className="px-3 py-2 text-xs">{v.source === "admin" ? <>補發{v.reason && <span className="block text-muted-foreground">{v.reason}</span>}</> : "購買"}</td>
                       <td className="px-3 py-2 text-xs tabular-nums whitespace-nowrap">{formatTaipeiDateTime(v.createdAt)}</td>
                       <td className="px-3 py-2 text-xs">{seatExpiryText(v)}</td>
+                      <td className="px-3 py-2 text-xs">
+                        {!v.registrationId && v.status !== "revoked" && <button type="button" data-testid={`button-revoke-${v.id}`} onClick={()=>{setRevoking(v);setRevokeReason("");setRevokeError(null);setNotice("");}} className="rounded-lg border border-red-200 px-3 py-2 text-red-700 focus-visible:ring-2 focus-visible:ring-ring">收回</button>}
+                        {v.status === "revoked" && <span>收回原因：{v.revokeReason}<br />{v.revokedAt && formatTaipeiDateTime(v.revokedAt)}・管理員 #{v.revokedByActorId}</span>}
+                      </td>
                     </tr>
                   );
                 })}
@@ -137,13 +167,14 @@ function IssueForm({ courseId, courseTitle, onIssued }: { courseId: number; cour
         </div>
         <fieldset>
           <legend className="block text-xs font-medium mb-1">授課方式</legend>
-          <div className="flex gap-2">
-            {(["physical", "live"] as const).map((m) => (
+          <div className="flex flex-wrap gap-2">
+            {(["physical", "live", "any"] as const).map((m) => (
               <label key={m} className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-sm text-center focus-within:ring-2 focus-within:ring-ring ${mode === m ? "border-primary bg-background font-bold text-primary" : "border-border bg-background"}`}>
                 <input type="radio" name="issue-mode" value={m} checked={mode === m} disabled={busy} onChange={() => { setMode(m); setConfirming(false); setOk(null); }} className="sr-only" data-testid={`radio-issue-mode-${m}`} />{SEAT_MODE[m]}
               </label>
             ))}
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">通用券限本課程，實體或直播擇一使用一次，不跨課程。</p>
         </fieldset>
       </div>
       <div>

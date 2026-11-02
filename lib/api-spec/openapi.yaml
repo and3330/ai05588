@@ -1204,7 +1204,7 @@ components:
       required: [id, deliveryMode, registrationId]
       properties:
         id: { type: string }
-        deliveryMode: { type: string, enum: [physical, live] }
+        deliveryMode: { type: string, enum: [physical, live, any] }
         registrationId: { type: ["string", "null"] }
     CourseStudentRegistration:
       type: object

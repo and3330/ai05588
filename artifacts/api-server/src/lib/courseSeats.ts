@@ -15,6 +15,7 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
   const cohort = await lockCohort(tx, cohortId);
   await tx.execute(sql`SELECT id FROM course_seat_entitlements WHERE id = ${seatId} FOR UPDATE`);
   const [seat] = await tx.select().from(seats).where(eq(seats.id, seatId));
+  if (seat.revokedAt) throw new CohortCheckoutError("選課券已收回，無法使用，請聯繫客服", 409);
   if (seat.registrationId) {
     const [existing] = await tx.select().from(registrations).where(eq(registrations.id, seat.registrationId));
     if (existing?.cohortId === cohortId) return { registrationId: existing.id };
@@ -29,7 +30,9 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
     if (!bundle || bundle.paymentStatus !== "paid") throw new CohortCheckoutError("套裝尚未付款完成", 409);
     if (!item || !item.includesPhysicalClass) throw new CohortCheckoutError("選班資格與原訂單不符", 409);
   }
-  if (cohort.courseId !== seat.courseId || cohort.deliveryMode !== seat.deliveryMode) throw new CohortCheckoutError("請選擇套裝對應的課程與授課方式");
+  // Only explicitly admin-issued universal vouchers may choose either mode.
+  const universal = seat.source === "admin" && seat.deliveryMode === "any";
+  if (cohort.courseId !== seat.courseId || (!universal && cohort.deliveryMode !== seat.deliveryMode)) throw new CohortCheckoutError("請選擇套裝對應的課程與授課方式");
   const now = new Date();
   if (cohort.status !== "open" || cohort.signupDeadline <= now || !cohort.sessions.length ||
     cohort.sessions.some(s => !Number.isFinite(Date.parse(s.startsAt)) || !Number.isFinite(Date.parse(s.endsAt)) ||
@@ -50,7 +53,7 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
       ...(bundle?.checkoutData.attendanceConsent ? { attendanceConsent: bundle.checkoutData.attendanceConsent } : {}),
       ...(seat.source === "admin" ? { adminVoucher: true, paymentExempt: true } : {}) },
     snapshot: { courseId: seat.courseId, courseSlug: seat.courseSlug, courseTitle: seat.courseTitle,
-      cohortName: cohort.name, deliveryMode: seat.deliveryMode, location: cohort.location, sessions: cohort.sessions,
+      cohortName: cohort.name, deliveryMode: cohort.deliveryMode, location: cohort.location, sessions: cohort.sessions,
       timezone: "Asia/Taipei", priceTwd: cohort.newStudentPriceTwd, newStudentPriceTwd: cohort.newStudentPriceTwd,
       alumniPriceTwd: cohort.alumniPriceTwd, isAlumni: item?.isAlumni ?? false, includesPhysicalClass: true,
       signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version },

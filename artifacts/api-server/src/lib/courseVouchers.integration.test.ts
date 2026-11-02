@@ -4,7 +4,7 @@ import test, { after } from "node:test";
 import { db, pool } from "@workspace/db";
 import * as s from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
-import { issueCourseVoucher, voucherStatus } from "./courseVouchers";
+import { issueCourseVoucher, revokeCourseVoucher, voucherStatus } from "./courseVouchers";
 import { redeemCourseSeat } from "./courseSeats";
 import { nextAccessYear } from "./timedCourseAccess";
 import { isBlockedTestAccount } from "./blockedTestAccounts";
@@ -73,9 +73,47 @@ test("voucher issue, authorization, idempotency, expiry and free exactly-once re
       const [registration] = await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.id,redeemed.registrationId));
       assert.equal(registration.gateway, "admin");
       assert.equal(registration.amountTwd, 0);
+      await assert.rejects(revokeCourseVoucher(tx,admin.id,seat.id,"不能收回已使用券"),/已兌換/);
+      const revokeSeat = await issueCourseVoucher(tx,admin.id,{...input,deliveryMode:"any",requestKey:crypto.randomUUID()});
+      await assert.rejects(revokeCourseVoucher(tx,user.id,revokeSeat.id,"無權限"),/管理員/);
+      await assert.rejects(revokeCourseVoucher(tx,admin.id,revokeSeat.id," "),/原因/);
+      const revoked = await revokeCourseVoucher(tx,admin.id,revokeSeat.id,"管理員誤發");
+      assert.equal(voucherStatus(revoked),"revoked");
+      assert.equal(revoked.revokeReason,"管理員誤發");
+      assert.equal(revoked.revokedByActorId,admin.id);
+      assert.equal((await revokeCourseVoucher(tx,admin.id,revokeSeat.id,"重試")).revokeReason,"管理員誤發");
+      await assert.rejects(redeemCourseSeat(tx,user.id,revokeSeat.id,cohort.id),/已收回/);
       const otherSeat = await issueCourseVoucher(tx, admin.id, {...input,userEmail:other.email,requestKey:crypto.randomUUID()});
       await assert.rejects(redeemCourseSeat(tx, other.id, otherSeat.id, cohort.id), /額滿/);
       assert.equal((await tx.select().from(s.courseEnrollmentsTable).where(eq(s.courseEnrollmentsTable.userId,user.id))).length, 0);
+      // Universal vouchers remain course-bound and single-use, for either delivery.
+      const [differentCourse] = await tx.insert(s.coursesTable).values({slug:`${key}-other`,title:"Other course"}).returning();
+      for (const mode of ["physical", "live"] as const) {
+        const [target] = await tx.insert(s.physicalCohortsTable).values({
+          courseId: course.id, name: `Universal ${mode}`, location: mode, deliveryMode: mode,
+          capacity: 1, newStudentPriceTwd: 12800, alumniPriceTwd: 8000,
+          signupDeadline: new Date("2098-01-01"), status: "open",
+          sessions: [{startsAt:`2098-03-${mode === "physical" ? "01" : "02"}T01:30:00Z`,endsAt:`2098-03-${mode === "physical" ? "01" : "02"}T08:30:00Z`}],
+        }).returning();
+        const universalInput = {...input, deliveryMode:"any" as const,requestKey:crypto.randomUUID()};
+        const universal = await issueCourseVoucher(tx, admin.id, universalInput);
+        assert.equal((await issueCourseVoucher(tx, admin.id, universalInput)).id, universal.id);
+        assert.equal(universal.deliveryMode,"any");
+        assert.equal(universal.expiresAt!.toISOString(),nextAccessYear(universal.createdAt).toISOString());
+        await tx.update(s.physicalCohortsTable).set({courseId:differentCourse.id}).where(eq(s.physicalCohortsTable.id,target.id));
+        await assert.rejects(redeemCourseSeat(tx,user.id,universal.id,target.id),/課程與授課方式/);
+        await tx.update(s.physicalCohortsTable).set({courseId:course.id}).where(eq(s.physicalCohortsTable.id,target.id));
+        const result = await redeemCourseSeat(tx,user.id,universal.id,target.id);
+        assert.deepEqual(await redeemCourseSeat(tx,user.id,universal.id,target.id),result);
+        await assert.rejects(redeemCourseSeat(tx,user.id,universal.id,cohort.id),/已選過梯次/);
+        const [booked] = await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.id,result.registrationId));
+        assert.equal(booked.snapshot.deliveryMode,mode);
+        assert.equal(booked.amountTwd,0);
+        const full = await issueCourseVoucher(tx,admin.id,{...universalInput,userEmail:other.email,requestKey:crypto.randomUUID()});
+        await assert.rejects(redeemCourseSeat(tx,other.id,full.id,target.id),/額滿/);
+        await tx.update(s.courseSeatEntitlementsTable).set({expiresAt:new Date("2000-01-01")}).where(eq(s.courseSeatEntitlementsTable.id,full.id));
+        await assert.rejects(redeemCourseSeat(tx,other.id,full.id,target.id),/已到期/);
+      }
       throw rollback;
     });
   } catch (error) { if (error !== rollback) throw error; }

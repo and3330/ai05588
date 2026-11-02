@@ -7,7 +7,7 @@ import { requireSameOrigin } from "../lib/require-same-origin";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
 import { redeemCourseSeat } from "../lib/courseSeats";
 import { hasStudentHistory, MONTHLY_LIVE_PLAN, readStaffContent } from "../lib/timedCourseAccess";
-import { issueCourseVoucher, voucherStatus } from "../lib/courseVouchers";
+import { issueCourseVoucher, revokeCourseVoucher, voucherStatus } from "../lib/courseVouchers";
 import { availableStaffBundles, readStaffBundleOffers } from "../lib/staffBundleOffers";
 import { STAFF_PACKAGE_CODES, RETIRED_STAFF_LIVE_CODE } from "../lib/staffPackageCatalog";
 import { STAFF_ATTENDANCE_POLICY } from "../lib/staffAttendancePolicy";
@@ -74,7 +74,10 @@ router.get("/course-seats/me", run(async (req, res) => {
   if (!req.session.userId) throw new CohortCheckoutError("請先登入", 401);
   const rows = await db.select().from(seats).where(eq(seats.userId, req.session.userId)).orderBy(desc(seats.createdAt));
   res.setHeader("Cache-Control", "no-store");
-  res.json({ seats: rows.map(({ reason: _, requestKey: __, issuedByActorId: ___, ...r }) => ({ ...r, status: voucherStatus({ ...r, reason: _, requestKey: __, issuedByActorId: ___ }) })) });
+  res.json({ seats: rows.map(row => {
+    const { reason, requestKey, issuedByActorId, revokedByActorId, revokeReason, ...publicSeat } = row;
+    return {...publicSeat, status:voucherStatus(row)};
+  }) });
 }));
 router.get("/admin/course-vouchers", admin, run(async (req, res) => {
   const courseId = Number(req.query.courseId);
@@ -89,11 +92,16 @@ router.get("/admin/course-vouchers", admin, run(async (req, res) => {
 router.post("/admin/course-vouchers", requireSameOrigin, admin, run(async (req, res) => {
   const b = req.body;
   if (!b || !Number.isSafeInteger(b.courseId) || b.courseId <= 0 || typeof b.userEmail !== "string" || b.userEmail.length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.userEmail.trim()) || !modes.includes(b.deliveryMode) ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.userEmail.trim()) || ![...modes, "any"].includes(b.deliveryMode) ||
     typeof b.reason !== "string" || !b.reason.trim() || b.reason.length > 500 ||
     typeof b.requestKey !== "string" || !/^[0-9a-f-]{36}$/i.test(b.requestKey)) throw new CohortCheckoutError("請填寫有效課程、學員 Email、授課方式與發券原因");
   const voucher = await db.transaction(tx => issueCourseVoucher(tx, req.session.userId!, b));
   res.status(201).json({ voucher: {...voucher, status: voucherStatus(voucher)} });
+}));
+router.post("/admin/course-vouchers/:id/revoke", requireSameOrigin, admin, run(async (req, res) => {
+  if (typeof req.body?.reason !== "string") throw new CohortCheckoutError("請填寫收回原因");
+  const voucher = await db.transaction(tx => revokeCourseVoucher(tx,req.session.userId!,String(req.params.id),req.body.reason));
+  res.json({voucher:{...voucher,status:voucherStatus(voucher)}});
 }));
 router.post("/course-seats/:id/redeem", requireSameOrigin, run(async (req, res) => {
   if (!req.session.userId) throw new CohortCheckoutError("請先登入", 401);

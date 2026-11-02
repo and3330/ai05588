@@ -12,4 +12,5 @@ export type CourseStudentSeatDeliveryMode =
 export const CourseStudentSeatDeliveryMode = {
   physical: "physical",
   live: "live",
+  any: "any",
 } as const;

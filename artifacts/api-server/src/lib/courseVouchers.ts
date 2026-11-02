@@ -6,10 +6,25 @@ import { CohortCheckoutError } from "./cohortCommerce";
 import { nextAccessYear } from "./timedCourseAccess";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const voucherStatus = (seat: typeof seats.$inferSelect, now = new Date()) =>
-  seat.registrationId ? "redeemed" : seat.expiresAt && seat.expiresAt <= now ? "expired" : "available";
+  seat.revokedAt ? "revoked" : seat.registrationId ? "redeemed" : seat.expiresAt && seat.expiresAt <= now ? "expired" : "available";
+
+export async function revokeCourseVoucher(tx: Tx, actorId: number, seatId: string, reason: string) {
+  const [actor] = await tx.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, actorId));
+  if (actor?.role !== "admin") throw new CohortCheckoutError("需要管理員權限", 403);
+  if (!reason.trim() || reason.length > 500) throw new CohortCheckoutError("請填寫收回原因");
+  // Serialize with redemption on the same entitlement. No seat or payment mutation.
+  await tx.execute(sql`SELECT id FROM course_seat_entitlements WHERE id = ${seatId} FOR UPDATE`);
+  const [seat] = await tx.select().from(seats).where(eq(seats.id, seatId));
+  if (!seat) throw new CohortCheckoutError("找不到選課券", 404);
+  if (seat.registrationId) throw new CohortCheckoutError("選課券已兌換，請至梯次名單處理報名，不能直接收回", 409);
+  if (seat.revokedAt) return seat;
+  const [updated] = await tx.update(seats).set({revokedAt:new Date(),revokedByActorId:actorId,revokeReason:reason.trim()})
+    .where(eq(seats.id,seatId)).returning();
+  return updated;
+}
 
 export async function issueCourseVoucher(tx: Tx, actorId: number, input: {
-  courseId: number; userEmail: string; deliveryMode: "physical" | "live"; reason: string; requestKey: string;
+  courseId: number; userEmail: string; deliveryMode: "physical" | "live" | "any"; reason: string; requestKey: string;
 }) {
   const [actor] = await tx.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, actorId));
   if (actor?.role !== "admin") throw new CohortCheckoutError("需要管理員權限", 403);

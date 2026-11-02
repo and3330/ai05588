@@ -44,7 +44,12 @@ function handler(req) {
       return json({ registrationId: "r9" });
     });
   }
-  if (p === "/api/cohorts") return json({ cohorts: [cohort(1), cohort(2, 0)] });
+  if (p === "/api/cohorts") return json({ cohorts: [cohort(1), cohort(2, 0), {...cohort(3),deliveryMode:"live"}, {...cohort(4),courseSlug:"other-course"}] });
+  if (p === "/api/admin/course-vouchers/s-new/revoke" && m === "POST") {
+    assert.equal(body.reason,"誤發收回");
+    st.vouchers = st.vouchers.map(v=>v.id==="s-new"?{...v,status:"revoked",revokeReason:body.reason,revokedByActorId:1,revokedAt:new Date().toISOString()}:v);
+    return json({voucher:st.vouchers.find(v=>v.id==="s-new")});
+  }
   if (p === "/api/cohort-registrations/me") return json({ registrations: [] });
   if (p === "/api/admin/course-vouchers" && m === "GET") {
     const email = u.searchParams.get("email");
@@ -122,6 +127,25 @@ try {
     await pg.close();
   }
 
+  for (const width of [1280, 390]) {
+    st.seats.push(seat({id:`s-any-${width}`,deliveryMode:"any",source:"admin",status:"available",expiresAt:"2099-08-01T00:00:00Z"}));
+    const pg = await open("/my-cohorts");
+    await pg.setViewport({width,height:844});
+    const prefix = `button-seat-cohort-s-any-${width}-`;
+    await pg.waitForSelector(`[data-testid="${prefix}3"]`);
+    assert.ok(await pg.$(`[data-testid="${prefix}1"]`));
+    assert.equal(await pg.$(`[data-testid="${prefix}4"]`), null);
+    assert.match(await text(pg,`[data-testid="card-seat-s-any-${width}"]`),/通用（實體／直播）/);
+    await pg.focus(`[data-testid="${prefix}3"]`);
+    await pg.keyboard.press("Space");
+    await pg.click(`[data-testid="button-redeem-seat-s-any-${width}"]`);
+    await pg.waitForFunction(id => !document.querySelector(`[data-testid="card-seat-${id}"]`),{},`s-any-${width}`);
+    assert.deepEqual(st.redeems.at(-1),{id:`s-any-${width}`,cohortId:3});
+    assert.deepEqual(pg.errors,[]);
+    await pg.close();
+    results.push(`universal voucher both modes, course filter, keyboard redemption ${width}px: PASS`);
+  }
+
   // ---- Admin: list, search, issue fail + same-key retry + success ----
   {
     const pg = await open("/admin/courses?course=fx-course&tab=cohorts");
@@ -129,7 +153,7 @@ try {
     assert.equal((await pg.$$('[data-testid^="row-voucher-"]')).length, 4);
     assert.match(await text(pg, '[data-testid="row-voucher-s-legacy"]'), /原有名額依原權益保留/);
     await pg.type('[data-testid="input-issue-email"]', "new@example.tw");
-    await pg.click('[data-testid="radio-issue-mode-live"]');
+    await pg.click('[data-testid="radio-issue-mode-any"]');
     await pg.type('[data-testid="input-issue-reason"]', "梯次取消補償");
     await pg.click('[data-testid="button-issue-voucher"]');
     await pg.waitForSelector('[data-testid="confirm-issue-voucher"]');
@@ -142,9 +166,17 @@ try {
     assert.equal(st.issues.length, 2);
     assert.equal(st.issues[0].requestKey, st.issues[1].requestKey, "retry reuses requestKey");
     assert.match(st.issues[0].requestKey, /^[0-9a-f-]{36}$/);
-    assert.deepEqual({ ...st.issues[1], requestKey: undefined }, { courseId: 30, userEmail: "new@example.tw", deliveryMode: "live", reason: "梯次取消補償", requestKey: undefined });
+    assert.deepEqual({ ...st.issues[1], requestKey: undefined }, { courseId: 30, userEmail: "new@example.tw", deliveryMode: "any", reason: "梯次取消補償", requestKey: undefined });
     await pg.waitForSelector('[data-testid="row-voucher-s-new"]');
     results.push("admin issue: confirm, fail, same-requestKey retry, success, list refresh: PASS");
+    assert.equal(await pg.$('[data-testid="button-revoke-s-used"]'),null);
+    await pg.click('[data-testid="button-revoke-s-new"]');
+    await pg.type('#voucher-revoke-reason',"誤發收回");
+    await pg.$eval('#voucher-revoke-reason',el=>el.closest('form').requestSubmit());
+    await pg.waitForFunction(()=>document.querySelector('[data-testid="row-voucher-s-new"]')?.textContent.includes("已收回"));
+    assert.match(await text(pg,'[data-testid="row-voucher-s-new"]'),/誤發收回/);
+    assert.equal(await pg.$('[data-testid="button-revoke-s-new"]'),null);
+    results.push("admin revoke confirmation, retained audit, no revoke for redeemed: PASS");
 
     await pg.type('[data-testid="input-voucher-email-search"]', "nobody@example.tw");
     await pg.click('[data-testid="button-voucher-search"]');

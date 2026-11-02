@@ -35,7 +35,7 @@ export async function getCourseStudentRoster(
     await reader.select().from(enrollments).where(and(eq(enrollments.courseId, courseId), inArray(enrollments.userId, ids))),
     await reader.select().from(timed).where(and(eq(timed.courseId, courseId), inArray(timed.userId, ids))).orderBy(desc(timed.expiresAt)),
     await reader.select({ id: seats.id, userId: seats.userId, deliveryMode: seats.deliveryMode, registrationId: seats.registrationId })
-      .from(seats).where(and(eq(seats.courseId, courseId), inArray(seats.userId, ids))),
+      .from(seats).where(and(eq(seats.courseId, courseId), inArray(seats.userId, ids), sql`${seats.revokedAt} IS NULL`)),
     await reader.select({
       id: registrations.id, userId: registrations.userId, cohortId: cohorts.id, cohortName: cohorts.name,
       deliveryMode: cohorts.deliveryMode, status: registrations.status, paymentStatus: registrations.paymentStatus,

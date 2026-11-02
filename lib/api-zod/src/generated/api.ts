@@ -98,7 +98,7 @@ export const GetAdminCourseStudentsResponse = zod.object({
       seats: zod.array(
         zod.object({
           id: zod.string(),
-          deliveryMode: zod.enum(["physical", "live"]),
+          deliveryMode: zod.enum(["physical", "live", "any"]),
           registrationId: zod.string().nullable(),
         }),
       ),
