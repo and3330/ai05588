@@ -11,7 +11,7 @@ import { ExpandableImage } from "./ExpandableImage";
 import { PhysicalClassesIntro } from "./PhysicalClassesIntro";
 import { PhysicalClassesComparison } from "./PhysicalClassesComparison";
 import { NarrativeSoloOrg, NarrativeSales } from "./PhysicalClassesNarrative";
-import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, STAFF_BONUS_ITEMS, STAFF_WEBINAR_CONFIRMED_REGISTRATIONS, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
+import { PHYSICAL_CLASSES_SALES_CONFIG as CFG, STAFF_WEBINAR_CONFIRMED_REGISTRATIONS, safeEmbedUrl } from "../lib/physicalClassesSalesConfig";
 import "./physical-classes.css";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
@@ -115,17 +115,6 @@ export function PhysicalClassesStory() {
         <p>當目標清楚、工作流程建立好，你會發現——<br />原來，不必每件事都親手重做。</p>
       </div>
       <p className="mt-6 border-l-4 border-primary pl-4 text-lg font-black leading-relaxed text-primary sm:text-xl">讓 AI 準備，讓 AI 執行。<br />把你的時間，留給判斷與確認。</p>
-    </section>
-
-    <section id="bonus-pack" className="pc-panel" aria-labelledby="bonus-pack-h">
-      <SectionHead id="bonus-pack-h" pill="超級主理人 · 七大贈品" icon={Package} title="來到這裡，你不用擔心，我們會直接送你超強輔助包" />
-      <ExpandableImage
-        src="https://gork.b-cdn.net/web/ai-super-owner/bonus-pack-1000x800.png"
-        alt={`超級主理人七大贈品：${STAFF_BONUS_ITEMS.join("；")}`}
-        title="超級主理人七大贈品"
-        width={1000}
-        height={800}
-      />
     </section>
 
     <section id="free-webinar" aria-labelledby="final-h" className="overflow-hidden rounded-3xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 via-card to-blue-50 p-6 sm:p-8">
