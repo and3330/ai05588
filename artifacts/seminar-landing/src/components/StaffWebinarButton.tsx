@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { SellCaseRegistrationModal } from "./SellCaseRegistrationModal";
+import { staffPixel } from "../lib/staffPixel";
 
 // Public staff-course registration CTA. Driven solely by the server-validated
 // GET /api/sellcase/registration. No widget script is ever loaded here and no
@@ -33,7 +34,7 @@ export function StaffWebinarButton({ className, testId, id, label = "參加限�
   }, []);
 
   const url = state.reg?.canRegister ? safeHttps(state.reg.registrationUrl) : null;
-    return <><button id={id} type="button" onClick={() => setOpen(true)} data-testid={testId} className={className}
+    return <><button id={id} type="button" onClick={() => { staffPixel("StaffWebinarClick", { location: testId }); setOpen(true); }} data-testid={testId} className={className}
       aria-haspopup="dialog" aria-label={state.reg?.webinarTitle ? `${label}：${experienceLabel(state.reg.webinarTitle)}` : label}>
       {label} <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
     </button><SellCaseRegistrationModal open={open} onOpenChange={setOpen} registrationUrl={url || ""}

@@ -6,6 +6,7 @@ import {
 import StaffPackageRegister from "../components/StaffPackageRegister";
 import { RegisterHeader } from "../components/PhysicalClassesStory";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
+import { staffPixel } from "../lib/staffPixel";
 
 // Public standalone physical-class enrollment. Only real OPEN cohorts from
 // GET /api/cohorts are shown. Prices: newStudentPriceTwd = 原價,
@@ -59,6 +60,9 @@ function GenericRegister() {
   const state = useCohorts(requestedCourse ? visibleCourses.map(c => c.slug) : SLUGS, params.get("cohortId") || "", "public");
   const open = useMemo(() => state.cohorts.filter(c => c.status === "open"), [state.cohorts]);
   const selected = state.selected && state.selected.status === "open" ? state.selected : undefined;
+  useEffect(() => {
+    if (selected?.courseSlug === "ai-staff-gorkbot") staffPixel("InitiateCheckout", { cohort_id: selected.id });
+  }, [selected?.id, selected?.courseSlug]);
 
   const [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true);
@@ -159,7 +163,9 @@ function GenericRegister() {
         name: user ? user.name : name.trim(), email: user ? user.email : email.trim(),
         password: user ? undefined : password, phone, contractVersion: CONTRACT_VERSION,
         referralCode: localStorage.getItem("referral_code") || undefined, source: "physical-public",
-      }, expected);
+      }, expected, (amount, registrationId) => {
+        if (selected?.courseSlug === "ai-staff-gorkbot") staffPixel("AddPaymentInfo", { value: amount, currency: "TWD", payment_method: gw!.gateway }, `cohort:${registrationId}`);
+      });
     } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }
     finally { setBusy(false); }
   }

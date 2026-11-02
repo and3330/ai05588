@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isStaffRegistrationMessage, staffPixel } from "../lib/staffPixel";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Loader2, X } from "lucide-react";
 
@@ -10,6 +11,7 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
   webinarId?: string | null; title: string; pending?: boolean; unavailableReason?: string;
 }) {
   const [loaded, setLoaded] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
   const [failed, setFailed] = useState(false);
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
   let embedUrl: string | null = null;
@@ -20,6 +22,18 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
       if (id && UUID.test(id)) embedUrl = `${ORIGIN}/embed/register/${id}`;
     }
   } catch { /* Fail closed for malformed URLs. */ }
+
+  useEffect(() => {
+    if (!open || !embedUrl) return;
+    const id = embedUrl.split("/").pop()!;
+    const receive = (event: MessageEvent) => {
+      if (isStaffRegistrationMessage(event, frame.current?.contentWindow ?? null, id)) {
+        staffPixel("CompleteRegistration", { webinar_id: id, status: true, currency: "TWD", value: 0 }, `webinar:${id}`);
+      }
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [open, embedUrl]);
 
   useEffect(() => {
     if (!open) return;
@@ -56,7 +70,7 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
           {!loaded && !failed && embedUrl && <div role="status" className="absolute inset-x-0 top-4 flex justify-center gap-2 bg-white p-3 text-sm">
             <Loader2 aria-hidden className="h-5 w-5 motion-safe:animate-spin" />正在載入報名表單…
           </div>}
-          {embedUrl && <iframe key={embedUrl} src={embedUrl} title="SellCase 說明會報名表單"
+          {embedUrl && <iframe ref={frame} key={embedUrl} src={embedUrl} title="SellCase 說明會報名表單"
             className="h-full min-h-[200px] w-full border-0" referrerPolicy="strict-origin-when-cross-origin"
             onLoad={() => setLoaded(true)} onError={() => { setFailed(true); setLoaded(false); }} />}
         </div>

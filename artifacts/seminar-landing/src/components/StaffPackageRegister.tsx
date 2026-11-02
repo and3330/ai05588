@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { staffPixel } from "../lib/staffPixel";
 import { useCohorts, isBookable, twd, dispatchCohortPayment, type Cohort, type CohortPayment, type Gateway } from "../lib/cohorts";
 import { RegisterHeader } from "./PhysicalClassesStory";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "./PurchaseAgreement";
@@ -119,6 +120,9 @@ export default function StaffPackageRegister() {
   const mainPrice = offerOnly ? (liveOffer?.priceTwd ?? 0) : pkgPrice;
   const discountedMain = appliedQuote ? appliedQuote.finalPrice : mainPrice;
   const expected = discountedMain;
+  useEffect(() => {
+    if (!offerOnly) staffPixel("InitiateCheckout");
+  }, [offerOnly]);
   const matching = useMemo(() => cohorts.cohorts.filter(c => c.status === "open" && (c.deliveryMode ?? "physical") === mode), [cohorts.cohorts, mode]);
   const chosen: Cohort | undefined = timing === "now" ? matching.find(c => String(c.id) === cohorts.selectedId) : undefined;
   const phone = country && localPhone.trim() ? `${country} ${localPhone.trim().replace(/^0+/, "")}` : "";
@@ -239,6 +243,7 @@ export default function StaffPackageRegister() {
       if (!res.ok) throw new Error(data.message || "建立付款失敗，未完成任何扣款");
       if (keyRef.current !== sentKey) throw new Error("結帳內容已變更，請重新確認後付款");
       if (!Number.isSafeInteger(data.amountTwd) || data.amountTwd <= 0) throw new Error("伺服器未提供有效應付金額，未前往付款");
+      if (!offerOnly) staffPixel("AddPaymentInfo", { value: data.amountTwd, currency: "TWD", plan_code: offerCode, payment_method: gw!.gateway }, `bundle:${data.bundleId ?? data.registrationId}`);
       const id = data.bundleId ?? data.registrationId;
       if (id != null && data.statusToken) { try { sessionStorage.setItem(`bundle-status:${id}`, data.statusToken); } catch { /* token also in session */ } }
       const p: CohortPayment = { ...(data.checkout?.type ? data.checkout : data), registrationId: undefined, statusToken: undefined };

@@ -1,3 +1,4 @@
+- [SellCase conversion evidence](sellcase-pixel-boundary.md) — parent origin and thank-you settings affect completion messages; iframe loading never proves registration.
 - [Email case-insensitive lookups](email-case-insensitive-lookups.md) — emails stored verbatim; always match with lower(email) or lookups silently miss (broke forgot-password + login).
 - [Checkout success & email delivery](checkout-success-and-email-delivery.md) — success page must read recorded paid status; ECPay pending context is in-memory only; Resend free tier is 2 req/s with no retry.
 - [Drizzle pg error wrapping](drizzle-pg-error-wrapping.md) — drizzle-orm node-postgres wraps pg errors; the Postgres code (e.g. 23505) lives under err.cause.code, not err.code.

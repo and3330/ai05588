@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { dispatchCohortPayment, taipeiDate, twd, type CohortPayment } from "../lib/cohorts";
+import { staffPixel } from "../lib/staffPixel";
 
 type Registration = {
   deliveryMode?: "physical" | "live";
@@ -66,6 +67,13 @@ export default function PhysicalClassStatus() {
   }, [id, token, revision]);
   const review = registration?.needsReview || registration?.status === "needs_review";
   const confirmed = !review && registration?.status === "confirmed" && registration.paymentStatus === "paid";
+  useEffect(() => {
+    if (!confirmed || !registration || !Number.isFinite(registration.amountTwd) || registration.amountTwd! <= 0) return;
+    const staff = registration.items?.some(item => item.planCode.startsWith("ai-staff-") || item.courseTitle?.includes("超級主理人"))
+      || registration.courseTitle?.includes("超級主理人");
+    if (!staff) return;
+    staffPixel("Purchase", { value: registration.amountTwd, currency: "TWD", order_id: `${bundleId ? "bundle" : "cohort"}:${registration.id}` }, `${bundleId ? "bundle" : "cohort"}:${registration.id}`);
+  }, [confirmed, registration, bundleId]);
   const pending = registration?.status === "held" && registration.paymentStatus === "pending";
   function resume() {
     try {

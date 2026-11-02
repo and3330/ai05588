@@ -132,12 +132,13 @@ export function useCohortPaymentConfirmation(key: string) {
   const [quote, setQuote] = useState<{ key: string; amountTwd: number; expectedTwd: number; pay: CohortPayment } | null>(null);
   const confirmation = quote?.key === key ? quote : null;
   useEffect(() => { setQuote(null); }, [key]);
-  async function pay(body: Record<string, unknown>, expectedTwd: number) {
+  async function pay(body: Record<string, unknown>, expectedTwd: number, onCreated?: (amountTwd: number, registrationId: unknown) => void) {
     const requestKey = key;
     setQuote(null);
     const data = await requestCohortCheckout(body);
     if (currentKey.current !== requestKey) throw new Error("結帳內容已變更，請重新確認後付款");
     if (!Number.isSafeInteger(data.amountTwd) || data.amountTwd <= 0) throw new Error("伺服器未提供有效應付金額，未前往付款");
+    onCreated?.(data.amountTwd, data.registrationId);
     const payment: CohortPayment = { ...(data.checkout?.type ? data.checkout : data), registrationId: data.registrationId, statusToken: data.statusToken };
     if (data.amountTwd !== expectedTwd) {
       setQuote({ key: requestKey, amountTwd: data.amountTwd, expectedTwd, pay: payment });
