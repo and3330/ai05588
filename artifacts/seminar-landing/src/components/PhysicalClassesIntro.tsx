@@ -7,8 +7,9 @@ const CARD = "rounded-2xl border-2 border-border bg-card";
 const RISE = "transition duration-300 motion-safe:hover:-translate-y-1 motion-reduce:transition-none";
 
 const CHANGES = [
-  "不必每增加一項工作就花大錢找員工，讓 AI 接手重複任務，減輕人力開支。",
-  "讓 AI 工作流 24 小時持續運作，由你掌握方向，讓想做的事情持續發展。",
+  "你再也不用花大錢找員工，為你省下超級多的錢！",
+  "讓你真的可以24小時掌控你想做的事情持續發展",
+  "把你省下真實員工的錢，成為你體驗生活的人生開支",
 ];
 
 const THEMES = [
