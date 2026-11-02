@@ -6,10 +6,9 @@ const MUTED = "text-[hsl(240_10%_32%)]";
 const CARD = "rounded-2xl border-2 border-border bg-card";
 const RISE = "transition duration-300 motion-safe:hover:-translate-y-1 motion-reduce:transition-none";
 
-const PAINS = [
-  "AI 風潮下，用了一堆 AI 工具，用到昏頭。",
-  "自己摸索，實在花太多時間跟費用。",
-  "不敢請人？你需要一個有工作說明書的 AI 團隊。",
+const CHANGES = [
+  "不必每增加一項工作就花大錢找員工，讓 AI 接手重複任務，減輕人力開支。",
+  "讓 AI 工作流 24 小時持續運作，由你掌握方向，讓想做的事情持續發展。",
 ];
 
 const THEMES = [
@@ -31,10 +30,10 @@ export function PhysicalClassesIntro() {
     <PhysicalClassesMarketingVideos />
 
     <section id="confirm" className="pc-panel" aria-labelledby="confirm-h">
-      <p className="font-mono text-[11px] font-bold tracking-[0.2em] text-primary">先確認你的處境</p>
-      <h2 id="confirm-h" className="mt-2 text-2xl font-black leading-tight sm:text-3xl">你遇到了哪些問題？</h2>
+      <p className="font-mono text-[11px] font-bold tracking-[0.2em] text-primary">把時間與選擇權留給自己</p>
+      <h2 id="confirm-h" className="mt-2 text-2xl font-black leading-tight sm:text-3xl">你即將迎來這樣改變的生活</h2>
       <ol className="mt-5 grid gap-2">
-        {PAINS.map((p, i) => <li key={p} data-testid={`pain-${i}`} className={`${CARD} flex items-start gap-3 p-4 text-sm font-bold sm:text-base`}>
+        {CHANGES.map((p, i) => <li key={p} data-testid={`life-change-${i}`} className={`${CARD} flex items-start gap-3 p-4 text-sm font-bold sm:text-base`}>
           <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-black text-primary">{i + 1}</span>
           <span className="pt-0.5">{p}</span>
         </li>)}
