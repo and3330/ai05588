@@ -11,7 +11,7 @@ import { issueCourseVoucher, voucherStatus } from "../lib/courseVouchers";
 import { availableStaffBundles, readStaffBundleOffers } from "../lib/staffBundleOffers";
 import { STAFF_PACKAGE_CODES, RETIRED_STAFF_LIVE_CODE } from "../lib/staffPackageCatalog";
 import { STAFF_ATTENDANCE_POLICY } from "../lib/staffAttendancePolicy";
-import { readCommercePricing } from "../lib/commercePricing";
+import { readCommercePricing, PRICING_CODES } from "../lib/commercePricing";
 
 const router = Router();
 const modes = ["physical", "live"] as const;
@@ -56,7 +56,7 @@ router.get("/staff-packages", run(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json({ packages: course?.isActive && config.version > 0 ? result.packages.filter(p => p.isActive) : [],
     attendancePolicy: STAFF_ATTENDANCE_POLICY,
-    entrepreneurOffer: pricing.entrepreneur.isActive ? { title: "AI創業家", priceTwd: pricing.entrepreneur.priceTwd, checkoutUrl: "/checkout" } : null,
+    entrepreneurOffer: pricing.entrepreneur.isActive ? { title: "AI創業家", planCode: PRICING_CODES.entrepreneur, priceTwd: pricing.entrepreneur.priceTwd, checkoutUrl: "/checkout" } : null,
     discounts: pricing.discounts,
     bundleOffers: course?.isActive && config.version > 0 && config.monthlyLiveEnabled && monthly?.active && monthly?.productActive
       ? availableStaffBundles(bundlePricing.config,bundlePricing.standaloneTotalTwd,bundlePricing.liveStandaloneTotalTwd).filter(o => result.packages.some(p => p.isActive && p.deliveryMode === o.deliveryMode)) : [],

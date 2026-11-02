@@ -15,7 +15,7 @@ export default function CourseChoiceSelector({ value, onChange, entrepreneur, st
     {
       id: "entrepreneur", title: entrepreneur?.title || "AI創業家", disabled: !entrepreneur,
       price: entrepreneur ? <p className="text-2xl font-black">{twd(entrepreneur.priceTwd)}</p> : <p className="text-sm">尚未開放</p>,
-      points: ["含每月直播課", "其他原有贈品不變", "前往 AI創業家專屬結帳頁"],
+      points: ["含每月直播課", "其他原有贈品不變", "直接於本頁完成購買"],
     },
     {
       id: "staff", title: "AI超級主理人", disabled: !staff,

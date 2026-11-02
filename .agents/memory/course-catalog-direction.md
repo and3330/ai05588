@@ -73,3 +73,9 @@ Monthly livestream access is a one-year student gift, not an exclusive bundle be
 **How to apply:** keep internal gift fulfillment distinct from standalone sale activation, deduplicate grants, and never shorten existing rights. Existing learners receive an additional welcome year when the new policy is applied; do not reset it on every deployment.
 
 New staff/bundle orders retain recorded attendance-policy consent. Keep SellCase and eWebinar separate, and do not publish without approval.
+
+The owner wants founder-only, staff-only and combined purchases completed in the same checkout page, without redirecting founder buyers to another course's checkout.
+
+**Why:** switching checkout pages after choosing a course is confusing and adds a purchase step.
+
+**How to apply:** share the customer/payment form; founder-only purchases must not inherit staff class dates, seats or onsite attendance consent.

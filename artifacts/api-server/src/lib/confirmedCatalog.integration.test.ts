@@ -20,6 +20,14 @@ test("confirmed catalog: split prices, new grants, free gift, alumni and immutab
     assert.equal(prices.staff.livePriceTwd,8800);
     assert.equal(prices.bundle.priceTwd,16800);
     for (const gateway of ["stripe","ecpay","newebpay","airwallex","pay4u"] as const) {
+      const [founder] = await tx.insert(usersTable).values({name:"Founder fixture",email:`${crypto.randomUUID()}@example.invalid`,passwordHash:"not-a-login"}).returning();
+      const founderOrder = await reserveCourseBundle(tx,{userId:founder.id,gateway,contractVersion:"v1.2",statusTokenHash:"fixture",items:[{planCode:"vibe02"}]});
+      assert.equal(founderOrder.amountTwd,8800);
+      assert.equal(founderOrder.items.length,1);
+      assert.equal(founderOrder.items[0].courseSlug,"vibecoding");
+      assert.equal(founderOrder.items[0].cohortId,null);
+      await finalizeBundlePaymentInTransaction(tx,{gateway,reference:founderOrder.reference,amountTwd:8800,currency:"TWD",providerPaymentId:crypto.randomUUID(),state:"paid"});
+      assert.ok((await tx.select().from(timedCourseAccessTable).where(eq(timedCourseAccessTable.userId,founder.id))).some(r=>r.kind==="monthly_live"));
       for (const mode of ["physical","live"] as const) {
         for (const combined of [false,true]) {
           const [user] = await tx.insert(usersTable).values({name:"Catalog fixture",email:`${crypto.randomUUID()}@example.invalid`,passwordHash:"not-a-login"}).returning();
