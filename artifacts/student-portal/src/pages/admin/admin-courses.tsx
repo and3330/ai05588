@@ -314,6 +314,7 @@ function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab:
         {tab === "sales" && (
           <div className="space-y-6">
             <CourseSalesOverview courseSlug={course.slug} courseTitle={course.title} />
+            <VoucherRedemptionSetting key={course.id} courseId={course.id} />
             <LegacyUpsellEditor course={course} onSaved={onSaved} />
           </div>
         )}
@@ -466,6 +467,8 @@ function CourseBasicForm({ course, onSaved }: { course: Course; onSaved: (c: Cou
     </form>
   );
 }
+
+import { VoucherRedemptionSetting } from "../../components/admin/voucher-redemption-setting";
 
 function LegacyUpsellEditor({ course, onSaved }: { course: Course; onSaved: (c: Course) => void }) {
   const [enabled, setEnabled] = React.useState(course.crossCourseUpsellEnabled !== false);

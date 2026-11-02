@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { lockVoucherPolicy, voucherRedemptionEnabled } from "./voucher-redemption-policy";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { courseSeatEntitlementsTable as seats, courseBundlesTable as bundles,
@@ -20,6 +21,10 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
     const [existing] = await tx.select().from(registrations).where(eq(registrations.id, seat.registrationId));
     if (existing?.cohortId === cohortId) return { registrationId: existing.id };
     throw new CohortCheckoutError("此套裝已選過梯次；如需更改請聯繫客服", 409);
+  }
+  await lockVoucherPolicy(tx,seat.courseId);
+  if(!await voucherRedemptionEnabled(seat.courseId,tx)) {
+    throw new CohortCheckoutError("本課程已暫停選課券兌換，券仍保留，請聯繫客服或稍後再試。",409);
   }
   if (seat.expiresAt && seat.expiresAt <= new Date()) throw new CohortCheckoutError("選課券已到期，請聯繫客服", 409);
   const [bundle] = seat.bundleId ? await tx.select().from(bundles).where(and(eq(bundles.id, seat.bundleId), eq(bundles.userId, userId))) : [];

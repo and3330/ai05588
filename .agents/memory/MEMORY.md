@@ -1,3 +1,4 @@
+- [Voucher pause policy](voucher-redemption-toggle.md) — disabling pauses all unused vouchers, including issued ones; never cancels existing bookings.
 - [Admin pagination boundaries](admin-list-pagination.md) — search all records before paging; page-local selections and financial summaries must be explicit.
 - [Production CHECK synchronization](production-check-constraint-sync.md) — publishing alone does not prove voucher constraints migrated; verify production definitions before declaring fixed.
 - [SellCase conversion evidence](sellcase-pixel-boundary.md) — parent origin and thank-you settings affect completion messages; iframe loading never proves registration.

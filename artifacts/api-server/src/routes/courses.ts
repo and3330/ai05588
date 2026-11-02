@@ -13,8 +13,32 @@ import { getUserEnrolledCourseSlugs, getUserOwnedCourseSlugs, getUserCourseAcces
 import { GetAdminCourseStudentsParams, GetAdminCourseStudentsQueryParams, GetAdminCourseStudentsResponse } from "@workspace/api-zod";
 import { getCourseStudentRoster } from "../lib/courseStudentRoster";
 import { levelHasOrderDependencies, RETIREMENT_MESSAGE } from "../lib/catalogRetirement";
+import { requireSameOrigin } from "../lib/require-same-origin";
+import { voucherRedemptionEnabled, setVoucherRedemption } from "../lib/voucher-redemption-policy";
 
 const router: IRouter = Router();
+
+router.get("/admin/courses/:id/voucher-redemption",requireAdmin,async(req,res,next)=>{
+  try{
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<1){res.status(400).json({message:"課程編號錯誤"});return;}
+    const [course]=await db.select({id:coursesTable.id}).from(coursesTable).where(eq(coursesTable.id,id));
+    if(!course){res.status(404).json({message:"找不到課程"});return;}
+    res.json({enabled:await voucherRedemptionEnabled(id)});
+  }catch(error){next(error);}
+});
+router.put("/admin/courses/:id/voucher-redemption",requireAdmin,requireSameOrigin,async(req,res,next)=>{
+  try{
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<1||typeof req.body?.enabled!=="boolean"){
+      res.status(400).json({message:"請提供有效課程與開關設定"});return;
+    }
+    const [course]=await db.select({id:coursesTable.id}).from(coursesTable).where(eq(coursesTable.id,id));
+    if(!course){res.status(404).json({message:"找不到課程"});return;}
+    await db.transaction(tx=>setVoucherRedemption(tx,id,req.body.enabled));
+    res.json({enabled:req.body.enabled});
+  }catch(error){next(error);}
+});
 
 // Normalize an admin-supplied upsell price into a safe value:
 // - non-number / non-finite / negative => null (falls back to default $99)

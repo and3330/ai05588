@@ -6,6 +6,7 @@ import * as s from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import { issueCourseVoucher, revokeCourseVoucher, voucherStatus } from "./courseVouchers";
 import { redeemCourseSeat } from "./courseSeats";
+import { setVoucherRedemption, voucherRedemptionEnabled } from "./voucher-redemption-policy";
 import { nextAccessYear } from "./timedCourseAccess";
 import { isBlockedTestAccount } from "./blockedTestAccounts";
 import { reserveCourseBundle, finalizeBundlePaymentInTransaction } from "./courseBundleCommerce";
@@ -63,6 +64,15 @@ test("voucher issue, authorization, idempotency, expiry and free exactly-once re
         sessions: [{startsAt:"2098-02-01T01:30:00Z",endsAt:"2098-02-01T08:30:00Z"}],
       }).returning();
       await assert.rejects(redeemCourseSeat(tx, other.id, seat.id, cohort.id), /找不到/);
+      assert.equal(await voucherRedemptionEnabled(course.id,tx),true);
+      await setVoucherRedemption(tx,course.id,false);
+      assert.equal(await voucherRedemptionEnabled(course.id,tx),false);
+      await assert.rejects(redeemCourseSeat(tx,user.id,seat.id,cohort.id),/暫停選課券兌換/);
+      const [unused]=await tx.select().from(s.courseSeatEntitlementsTable).where(eq(s.courseSeatEntitlementsTable.id,seat.id));
+      assert.equal(unused.registrationId,null);
+      assert.equal(unused.revokedAt,null);
+      await setVoucherRedemption(tx,course.id,true);
+      assert.equal(await voucherRedemptionEnabled(course.id,tx),true);
       const expired = await issueCourseVoucher(tx, admin.id, {...input,requestKey:crypto.randomUUID()});
       await tx.update(s.courseSeatEntitlementsTable).set({expiresAt:new Date("2000-01-01")}).where(eq(s.courseSeatEntitlementsTable.id, expired.id));
       await assert.rejects(redeemCourseSeat(tx, user.id, expired.id, cohort.id), /已到期/);
