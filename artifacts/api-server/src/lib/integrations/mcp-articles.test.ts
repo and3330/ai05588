@@ -33,6 +33,7 @@ test("HTML removes active subtrees and all attributes; entities handled to fixed
 test("plain text extraction preserves Markdown and rejects controls/protocol strings", () => {
   const md = "# 標題\n\n- **重點**\n[網址](https://example.com)";
   assert.equal(cleanArticleText(md), md);
+  assert.equal(cleanArticleText("# Title\n\n    indented code\n\tmore code"), "# Title\n\n    indented code\n\tmore code");
   assert.equal(cleanArticleText("<p>第一段<br>第二行</p><div>第三段</div>"), "第一段\n第二行\n\n第三段");
   assert.equal(cleanArticleText("\0\t正常\u0007\n文字"), "正常\n文字");
   assert.doesNotMatch(cleanArticleText("javascript:alert(1) vbscript:evil data:text/plain,evil"), /javascript:|vbscript:|data:/);

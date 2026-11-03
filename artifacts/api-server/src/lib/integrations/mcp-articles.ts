@@ -72,7 +72,7 @@ export function cleanArticleText(raw: string): string {
     if (next === text) break;
     text = next;
   }
-  return text.replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return text.replace(/\n(?:[ \t]*\n){2,}/g, "\n\n").trim();
 }
 function cleaned(raw: string, max: number) {
   const value = cleanArticleText(raw);
