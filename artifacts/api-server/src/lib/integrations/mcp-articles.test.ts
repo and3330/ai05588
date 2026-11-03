@@ -14,6 +14,7 @@ test("strict slug: lowercase single hyphens, length 3–100, digits unchanged", 
   }
 });
 test("HTML removes active subtrees and all attributes; entities handled to fixed point", () => {
+  for (const format of ["markdown", "html"] as const) {
   for (const payload of [
     '<script>alert(1)</script>', '<img src=x onerror="alert(1)">',
     '<a href="javascript:alert(1)">連結</a>',
@@ -25,10 +26,24 @@ test("HTML removes active subtrees and all attributes; entities handled to fixed
     '<template><template>惡意</template>惡意</template><noscript>惡意</noscript><math>惡意</math>',
     '<img title=">" onerror="alert(1)">',
   ]) {
-    const out = cleanArticleText("正常" + payload);
+    const out = cleanArticleText("正常" + payload, format);
     assert.ok(out.startsWith("正常"));
     assert.doesNotMatch(out, /<|onerror|onload|javascript:|alert|惡意/i);
   }
+  }
+});
+test("normal prose, comparisons, autolinks and generics survive extraction", () => {
+  for (const format of ["markdown", "html"] as const) {
+    for (const text of ["如果 a<b 那麼後面這段文字還在嗎", "x < y", "big data: 大數據", "保留 <!-- 未閉合的註解"]) {
+      assert.equal(cleanArticleText(text, format), text);
+    }
+    assert.equal(cleanArticleText("請看 <https://noncodingai.com> 這個網址", format), "請看 https://noncodingai.com 這個網址");
+    assert.equal(cleanArticleText("請看 <http://example.com> 網址", format), "請看 http://example.com 網址");
+    assert.equal(cleanArticleText("data:text/html,evil data:image/png;base64,evil", format), "");
+  }
+  assert.equal(cleanArticleText("Python 的 List<int> 範例"), "Python 的 List<int> 範例");
+  assert.equal(cleanArticleText("Map<String> 範例"), "Map<String> 範例");
+  assert.equal(cleanArticleText("Python 的 List<int> 範例", "html"), "Python 的 List 範例");
 });
 test("plain text extraction preserves Markdown and rejects controls/protocol strings", () => {
   const md = "# 標題\n\n- **重點**\n[網址](https://example.com)";

@@ -40,15 +40,30 @@ function decodeEntities(s: string) {
 }
 const unsafe = new Set(["script", "style", "iframe", "object", "embed", "template", "noscript", "svg", "math"]);
 const blocks = new Set(["br", "p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "section", "article", "ul", "ol", "table", "hr"]);
+const htmlElements = new Set(`html head body title base link meta style script noscript template slot
+  address article aside footer header h1 h2 h3 h4 h5 h6 hgroup main nav section search
+  blockquote div dl dt dd figure figcaption hr li menu ol p pre ul a abbr b bdi bdo
+  br cite code data dfn em i kbd mark q rp rt ruby s samp small span strong sub sup
+  time u var wbr area audio img map track video embed iframe object picture portal
+  source canvas svg math del ins caption col colgroup table tbody td tfoot th thead tr
+  button datalist fieldset form input label legend meter optgroup option output progress
+  select textarea details dialog summary frame frameset marquee acronym applet basefont
+  big center dir font noframes param strike tt`.split(/\s+/));
+type ContentFormat = "markdown" | "html";
 // Text extraction only, NOT an HTML renderer/sanitizer. All consumers must escape.
 // Quote-aware tag scanning discards attributes and suppresses unsafe subtrees.
-function stripTags(s: string) {
-  const tags = /<!--[\s\S]*?(?:-->|$)|<![^>]*(?:>|$)|<\/?([a-z][a-z0-9:-]*)\b(?:[^"'<>]|"[^"]*"|'[^']*')*(?:>|$)/gi;
+function stripTags(s: string, format: ContentFormat) {
+  const tags = /<!--[\s\S]*?-->|<![A-Z][^>]*>|<\/?([a-z][a-z0-9:-]*)\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi;
   let out = "", cursor = 0;
   const stack: string[] = [];
   for (const match of s.matchAll(tags)) {
     if (!stack.length) out += s.slice(cursor, match.index);
     const name = (match[1] ?? "").toLowerCase();
+    if (format === "markdown" && name && !htmlElements.has(name) && !unsafe.has(name)) {
+      if (!stack.length) out += match[0];
+      cursor = match.index! + match[0].length;
+      continue;
+    }
     const closing = /^<\//.test(match[0]);
     if (unsafe.has(name)) {
       if (closing) {
@@ -62,20 +77,20 @@ function stripTags(s: string) {
   if (!stack.length) out += s.slice(cursor);
   return out;
 }
-export function cleanArticleText(raw: string): string {
+export function cleanArticleText(raw: string, format: ContentFormat = "markdown"): string {
   let text = raw.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, "");
   // Every changing pass removes tags or shortens entities; fixed point handles nested encoding.
   for (;;) {
-    const next = stripTags(decodeEntities(text))
+    const next = stripTags(decodeEntities(text).replace(/<(https?:\/\/[^\s<>]+)>/gi, "$1"), format)
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, "")
-      .replace(/(?:javascript|vbscript|data):[^\s<>"']*/gi, "");
+      .replace(/(?:javascript|vbscript):[^\s<>"']*|data:[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+[^\s<>"']*/gi, "");
     if (next === text) break;
     text = next;
   }
   return text.replace(/\n(?:[ \t]*\n){2,}/g, "\n\n").trim();
 }
-function cleaned(raw: string, max: number) {
-  const value = cleanArticleText(raw);
+function cleaned(raw: string, max: number, format: ContentFormat = "markdown") {
+  const value = cleanArticleText(raw, format);
   if (!value || value.length > max) throw new IntegrationError(400, "清理後的標題或內文為空，或超過長度限制");
   return value;
 }
@@ -103,7 +118,7 @@ async function writeArticle(user: McpActor, name: string, input: Record<string, 
       const a = publishArticleSchema.parse(input);
       const result = await conn.query(`INSERT INTO announcements(title,content,slug,category,pinned,published,shareable)
         VALUES($1,$2,$3,$4,$5,true,true) ON CONFLICT (slug) DO NOTHING RETURNING ${columns}`,
-      [cleaned(a.title, 200), cleaned(a.content, 20000), a.slug, a.category, a.pinned]);
+      [cleaned(a.title, 200), cleaned(a.content, 20000, a.content_format), a.slug, a.category, a.pinned]);
       row = result.rows[0];
       if (!row) throw new IntegrationError(409, "slug 已存在");
     } else {
@@ -117,7 +132,7 @@ async function writeArticle(user: McpActor, name: string, input: Record<string, 
         entries.push(["content", current.rows[0].content]);
       }
       const args = entries.map(([key, value]) => key === "title" || key === "content"
-        ? cleaned(value as string, key === "title" ? 200 : 20000) : value);
+        ? cleaned(value as string, key === "title" ? 200 : 20000, key === "title" ? "markdown" : a.content_format ?? "markdown") : value);
       const setters = entries.map(([key], i) => `${key}=$${i + 1}`);
       // Column names come ONLY from the strict schema above, never arbitrary input.
       const result = await conn.query(`UPDATE announcements SET ${[...setters, "updated_at=now()"].join(",")}

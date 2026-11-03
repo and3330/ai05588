@@ -13,9 +13,10 @@ const slug = "test-mcp-publish-20261103";
 const actions = ["publish_article", "update_article", "list_articles"];
 const report: Record<string, unknown> = {};
 let articleId: number | undefined;
+const created: {id: number; slug: string}[] = [];
 let server: ReturnType<typeof app.listen> | undefined;
 let failed = false;
-let checkPublic = async (_expected: number, _title?: string) => "";
+let checkPublic = async (_expected: number, _title?: string, _slug = slug) => "";
 try {
   assert.equal(process.env.NODE_ENV, "development");
   assert.notEqual(process.env.REPLIT_DEPLOYMENT, "1");
@@ -26,7 +27,7 @@ try {
   } else {
     assert.ok(process.env.MCP_ADMIN_API_KEY, "Existing MCP key required");
     assert.ok(process.env.REPLIT_DEV_DOMAIN, "Development URL required");
-    assert.equal((await pool.query("SELECT id FROM announcements WHERE slug=$1", [slug])).rowCount, 0, "Slug already exists; refusing to alter it");
+    assert.equal((await pool.query("SELECT id FROM announcements WHERE slug=ANY($1::text[])", [[slug, `${slug}-b`, `${slug}-markdown`]])).rowCount, 0, "Test slug already exists; refusing to alter it");
     // Assignment lives only for this short-lived test process, never in config/Secrets.
     process.env.MCP_ADMIN_USER_ID = String(admin.id);
     const start = (await pool.query("SELECT coalesce(max(id),0) AS id FROM integration_audit")).rows[0].id;
@@ -53,8 +54,8 @@ try {
       assert.equal(Boolean(result?.isError || response.json.error), expectedError);
       return {http: response.http, result, data: expectedError ? result?.content?.[0]?.text ?? response.json.error?.message : JSON.parse(result.content[0].text)};
     };
-    checkPublic = async (expected, expectedTitle) => {
-      const response = await fetch(`${dev}/articles/${slug}?check=${Date.now()}`, {
+    checkPublic = async (expected, expectedTitle, publicSlug = slug) => {
+      const response = await fetch(`${dev}/articles/${publicSlug}?check=${Date.now()}`, {
         headers: {"cache-control": "no-cache"}, redirect: "manual",
       });
       const html = await response.text();
@@ -71,6 +72,7 @@ try {
       content: '這是 MCP 發布測試內文<script>untrustedArticleScript()</script><img src=x onerror="untrustedArticleError()">'};
     const published = await call("publish_article", input);
     articleId = published.data.id;
+    created.push({id: published.data.id, slug});
     assert.equal(published.data.public_url, `https://noncodingai.com/articles/${slug}`);
     report.b = {http: published.http, ...published.data};
     const html = await checkPublic(200, "這是 MCP 發布測試內文");
@@ -104,14 +106,23 @@ try {
     const updated = await call("update_article", {id: articleId, title: "MCP 發布測試（已修改）"});
     await checkPublic(200, "MCP 發布測試（已修改）");
     report.i = {http: updated.http, publicHttp: 200};
-    const other = (await pool.query(`SELECT slug FROM announcements WHERE id<>$1
-      AND slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(slug) BETWEEN 3 AND 100 ORDER BY id LIMIT 1`, [articleId])).rows[0];
-    if (other) {
-      const conflict = await call("update_article", {id: articleId, slug: other.slug, title: "不能部分更新"}, true);
+    const second = await call("publish_article", {...input, slug: `${slug}-b`});
+    created.push({id: second.data.id, slug: `${slug}-b`});
+    {
+      const wholeBefore = (await pool.query("SELECT * FROM announcements WHERE id=$1", [articleId])).rows[0];
+      const conflict = await call("update_article", {id: articleId, slug: `${slug}-b`, title: "不能部分更新"}, true);
       assert.match(conflict.data, /slug 已存在/);
-      assert.equal((await pool.query("SELECT title FROM announcements WHERE id=$1", [articleId])).rows[0].title, "MCP 發布測試（已修改）");
+      assert.deepEqual((await pool.query("SELECT * FROM announcements WHERE id=$1", [articleId])).rows[0], wholeBefore);
       (report.i as Record<string,unknown>).slugConflict = conflict.data;
-    } else (report.i as Record<string,unknown>).slugConflict = "Skipped: no other valid existing slug";
+      (report.i as Record<string,unknown>).wholeRowUnchanged = true;
+    }
+    const markdown = await call("publish_article", {slug: `${slug}-markdown`, title: "Python 的 List<int> 範例",
+      content_format: "markdown", content: "如果 a<b 那麼後面這段文字還在嗎\n請看 <https://noncodingai.com> 這個網址"});
+    created.push({id: markdown.data.id, slug: `${slug}-markdown`});
+    const mdHtml = await checkPublic(200, "如果 a&lt;b 那麼後面這段文字還在嗎", `${slug}-markdown`);
+    assert.ok(mdHtml.includes('href="https://noncodingai.com"'));
+    assert.ok(mdHtml.includes("這個網址") && mdHtml.includes("List&lt;int&gt;"));
+    report.markdown = {http: 200, id: markdown.data.id, completeText: true, clickableUrl: true, titleGenericPreserved: true};
     // Extra security checks: strict input, empty cleaned text, empty update and missing id.
     for (const [name, args] of [
       ["publish_article", {...input, slug: `${slug}-other`, ignored: true}],
@@ -135,11 +146,12 @@ try {
   // Never dump responses, environment, requests or error objects that might contain secrets.
   report.failure = e instanceof assert.AssertionError ? {type: "assertion", message: e.message} : {type: "unexpected", message: "Smoke check failed; inspect assertion/phase without logging credentials"};
 } finally {
-  if (articleId) {
-    const deleted = await pool.query("DELETE FROM announcements WHERE id=$1 AND slug=$2 RETURNING id", [articleId, slug]);
+  report.l = [];
+  for (const item of created) {
+    const deleted = await pool.query("DELETE FROM announcements WHERE id=$1 AND slug=$2 RETURNING id", [item.id, item.slug]);
     assert.equal(deleted.rowCount, 1);
-    await checkPublic(404);
-    report.l = {id: articleId, deleted: true, publicHttp: 404};
+    await checkPublic(404, undefined, item.slug);
+    (report.l as unknown[]).push({...item, deleted: true, publicHttp: 404});
   }
   if (server) await new Promise<void>((resolve, reject) => server!.close(e => e ? reject(e) : resolve()));
   await pool.end();
