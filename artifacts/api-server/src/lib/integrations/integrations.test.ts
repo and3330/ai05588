@@ -152,7 +152,11 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
       params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "admin-fixture", version: "1.0.0" } } }, keyHeaders);
     assert.equal(keyInitialize.status, 200);
     const keyList = await call("/mcp", { jsonrpc: "2.0", id: 102, method: "tools/list" }, keyHeaders);
-    assert.equal((await keyList.json() as any).result.tools.length, 13);
+    const keyTools = (await keyList.json() as any).result.tools;
+    assert.equal(keyTools.length, 16);
+    for (const name of ["publish_article", "update_article", "list_articles"]) {
+      assert.ok(keyTools.some((tool: { name: string }) => tool.name === name));
+    }
     const keyRead = await call("/mcp", { jsonrpc: "2.0", id: 103, method: "tools/call", params: {
       name: "list_courses", arguments: {} } }, keyHeaders);
     assert.ok(!(await keyRead.json() as any).result.isError);

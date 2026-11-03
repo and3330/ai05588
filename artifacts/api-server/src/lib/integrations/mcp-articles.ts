@@ -1,0 +1,180 @@
+import { z } from "zod";
+import { pool } from "@workspace/db";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpActor } from "./mcp-tools";
+import { audit, IntegrationError } from "./security";
+
+export const articleSlug = z.string().min(3).max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug 格式不合法");
+const format = z.enum(["markdown", "html"]);
+const category = z.enum(["announcement", "knowledge"]);
+const title = z.string().trim().min(1).max(200);
+const content = z.string().trim().min(1).max(20000);
+export const publishArticleSchema = z.object({
+  title, content, slug: articleSlug, content_format: format.default("markdown"),
+  category: category.default("knowledge"), pinned: z.boolean().default(false),
+}).strict();
+export const updateArticleSchema = z.object({
+  id: z.number().int().positive().max(2147483647),
+  title: title.optional(), content: content.optional(), slug: articleSlug.optional(),
+  content_format: format.optional(), category: category.optional(),
+  pinned: z.boolean().optional(), published: z.boolean().optional(), shareable: z.boolean().optional(),
+}).strict();
+export const listArticlesSchema = z.object({
+  limit: z.number().int().min(1).max(100).default(25),
+  offset: z.number().int().min(0).max(100000).default(0), slug: articleSlug.optional(),
+}).strict();
+
+const entities: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  colon: ":", tab: "\t", newline: "\n", sol: "/", equals: "=",
+  ndash: "–", mdash: "—", hellip: "…", copy: "©", reg: "®",
+  lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", bull: "•",
+};
+function decodeEntities(s: string) {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
+    if (name[0] !== "#") return entities[name.toLowerCase()] ?? whole;
+    const n = name[1].toLowerCase() === "x" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+    return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "";
+  });
+}
+const unsafe = new Set(["script", "style", "iframe", "object", "embed", "template", "noscript", "svg", "math"]);
+const blocks = new Set(["br", "p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "section", "article", "ul", "ol", "table", "hr"]);
+// Text extraction only, NOT an HTML renderer/sanitizer. All consumers must escape.
+// Quote-aware tag scanning discards attributes and suppresses unsafe subtrees.
+function stripTags(s: string) {
+  const tags = /<!--[\s\S]*?(?:-->|$)|<![^>]*(?:>|$)|<\/?([a-z][a-z0-9:-]*)\b(?:[^"'<>]|"[^"]*"|'[^']*')*(?:>|$)/gi;
+  let out = "", cursor = 0;
+  const stack: string[] = [];
+  for (const match of s.matchAll(tags)) {
+    if (!stack.length) out += s.slice(cursor, match.index);
+    const name = (match[1] ?? "").toLowerCase();
+    const closing = /^<\//.test(match[0]);
+    if (unsafe.has(name)) {
+      if (closing) {
+        const index = stack.lastIndexOf(name);
+        if (index >= 0) stack.splice(index);
+      } else if (!/\/>$/.test(match[0])) stack.push(name);
+    }
+    if (!stack.length && blocks.has(name)) out += "\n";
+    cursor = match.index! + match[0].length;
+  }
+  if (!stack.length) out += s.slice(cursor);
+  return out;
+}
+export function cleanArticleText(raw: string): string {
+  let text = raw.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, "");
+  // Every changing pass removes tags or shortens entities; fixed point handles nested encoding.
+  for (;;) {
+    const next = stripTags(decodeEntities(text))
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, "")
+      .replace(/(?:javascript|vbscript|data):[^\s<>"']*/gi, "");
+    if (next === text) break;
+    text = next;
+  }
+  return text.replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function cleaned(raw: string, max: number) {
+  const value = cleanArticleText(raw);
+  if (!value || value.length > max) throw new IntegrationError(400, "清理後的標題或內文為空，或超過長度限制");
+  return value;
+}
+const columns = "id,title,slug,category,pinned,published,shareable,created_at,updated_at";
+function publicUrl(row: { published: boolean; shareable: boolean; slug: string | null }) {
+  return row.published && row.shareable && row.slug
+    ? `https://noncodingai.com/articles/${encodeURIComponent(row.slug)}` : null;
+}
+function isUniqueError(error: unknown): boolean {
+  let e = error;
+  const seen = new Set();
+  while (e && typeof e === "object" && !seen.has(e)) {
+    seen.add(e);
+    if ("code" in e && e.code === "23505") return true;
+    e = "cause" in e ? e.cause : undefined;
+  }
+  return false;
+}
+async function writeArticle(user: McpActor, name: string, input: Record<string, unknown>) {
+  const conn = await pool.connect();
+  try {
+    await conn.query("BEGIN");
+    let row;
+    if (name === "publish_article") {
+      const a = publishArticleSchema.parse(input);
+      const result = await conn.query(`INSERT INTO announcements(title,content,slug,category,pinned,published,shareable)
+        VALUES($1,$2,$3,$4,$5,true,true) ON CONFLICT (slug) DO NOTHING RETURNING ${columns}`,
+      [cleaned(a.title, 200), cleaned(a.content, 20000), a.slug, a.category, a.pinned]);
+      row = result.rows[0];
+      if (!row) throw new IntegrationError(409, "slug 已存在");
+    } else {
+      const a = updateArticleSchema.parse(input);
+      if (Object.keys(a).length <= 1) throw new IntegrationError(400, "至少提供一個更新欄位");
+      const entries = Object.entries(a).filter(([key]) => key !== "id" && key !== "content_format");
+      // content_format alone is a valid option; re-clean the stored plain text without adding a column.
+      if (a.content_format && a.content === undefined) {
+        const current = await conn.query("SELECT content FROM announcements WHERE id=$1 FOR UPDATE", [a.id]);
+        if (!current.rows[0]) throw new IntegrationError(404, "找不到文章");
+        entries.push(["content", current.rows[0].content]);
+      }
+      const args = entries.map(([key, value]) => key === "title" || key === "content"
+        ? cleaned(value as string, key === "title" ? 200 : 20000) : value);
+      const setters = entries.map(([key], i) => `${key}=$${i + 1}`);
+      // Column names come ONLY from the strict schema above, never arbitrary input.
+      const result = await conn.query(`UPDATE announcements SET ${[...setters, "updated_at=now()"].join(",")}
+        WHERE id=$${args.length + 1} RETURNING ${columns}`, [...args, a.id]);
+      row = result.rows[0];
+      if (!row) throw new IntegrationError(404, "找不到文章");
+    }
+    await conn.query("INSERT INTO integration_audit(user_id,client_id,action,outcome) VALUES($1,$2,$3,'success')", [user.id, user.clientId, name]);
+    await conn.query("COMMIT");
+    if (name === "publish_article") return { id: row.id, slug: row.slug, published: row.published, shareable: row.shareable, public_url: publicUrl(row) };
+    const { created_at: _created, ...data } = row;
+    return { ...data, public_url: publicUrl(row) };
+  } catch (e) {
+    await conn.query("ROLLBACK");
+    if (isUniqueError(e)) throw new IntegrationError(409, "slug 已存在");
+    throw e;
+  } finally { conn.release(); }
+}
+
+export function registerArticleTools(server: McpServer, user: McpActor) {
+  if (user.clientId !== "admin-key" || user.role !== "admin") return;
+  function register(name: string, schema: z.AnyZodObject, write: boolean) {
+    // SDK validates before invoking the handler. Decorate this per-server schema instance
+    // so rejected inputs ALSO receive attempt/failed; retain its strict JSON schema metadata.
+    const local = schema.extend({}).strict();
+    const parse = local.safeParseAsync.bind(local);
+    local.safeParseAsync = async (data, params) => {
+      await audit(user.id, user.clientId, name, "attempt");
+      const result = await parse(data, params);
+      if (!result.success) await audit(user.id, user.clientId, name, "failed");
+      return result;
+    };
+    server.registerTool(name, {
+      description: write ? "管理金鑰專用：發布或更新純文字文章；不回傳內文或使用者資料。" : "管理金鑰專用：分頁查詢文章，不含內文或使用者資料。",
+      inputSchema: local,
+      annotations: { readOnlyHint: !write, destructiveHint: false, idempotentHint: !write, openWorldHint: false },
+    }, async (args) => {
+      try {
+        let data;
+        if (write) data = await writeArticle(user, name, args);
+        else {
+          const a = listArticlesSchema.parse(args);
+          data = (await pool.query(`SELECT ${columns} FROM announcements
+            WHERE ($1::text IS NULL OR slug=$1) ORDER BY id DESC LIMIT $2 OFFSET $3`, [a.slug ?? null, a.limit, a.offset])).rows;
+          await audit(user.id, user.clientId, name, "success");
+        }
+        return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
+      } catch (e) {
+        await audit(user.id, user.clientId, name, "failed");
+        return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({
+          status: e instanceof IntegrationError ? e.status : 500,
+          message: e instanceof IntegrationError ? e.message : "文章操作失敗",
+        }) }] };
+      }
+    });
+  }
+  register("publish_article", publishArticleSchema, true);
+  register("update_article", updateArticleSchema, true);
+  register("list_articles", listArticlesSchema, false);
+}

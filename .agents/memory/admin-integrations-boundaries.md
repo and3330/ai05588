@@ -3,11 +3,17 @@ name: Admin integration boundaries
 description: MCP and SellCase safety and compatibility decisions.
 ---
 
-MCP must not grant broader permissions than the existing admin role. sub_admin authorization is limited to order/purchase reads; full admin may create cohort/reply drafts, never auto-publish.
+MCP must not grant broader permissions than the existing admin role. sub_admin authorization is limited to order/purchase reads; full admin may create cohort/reply drafts, never auto-publish those.
 
 **Why:** user requested administrator MCP without changing existing login/payment behavior; adding a new channel cannot become privilege escalation.
 
 **How to apply:** retain per-request role checks, revoked grant checks, explicit in-portal confirmation for replies, and draft-only cohort writes.
+
+Article publishing is an explicitly authorized exception: the fixed admin key may directly publish articles; OAuth clients must neither discover nor invoke article tools. No article deletion tool.
+
+**Why:** the owner authorized automated publishing while retaining the draft-only restrictions for cohorts and forum replies.
+
+**How to apply:** keep article output to metadata only (no body or user data), preserve numeric slugs/URLs rather than applying the generic phone mask, and audit validation failures as well as accepted calls. SDK input validation happens before tool callbacks, so callback-only auditing misses malformed inputs.
 
 Owner approved a separate fixed administrator key for Grok Bot; OAuth remains for external clients. Bind the key to an explicitly configured existing admin, never an arbitrary fallback account.
 
