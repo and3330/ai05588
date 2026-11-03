@@ -5,7 +5,7 @@ import { eq, desc, sql, and, or } from "drizzle-orm";
 import { analyzeSeo } from "../lib/seoCheck";
 import { captureAndStoreScreenshot } from "../lib/screenshot";
 import { isBunnyPublicUrl } from "../lib/bunnyStorage";
-import { sanitizeArticleHtml } from "../lib/articleHtml";
+import { sanitizeArticleHtml, articleHtmlToText } from "../lib/articleHtml";
 
 const router: IRouter = Router();
 
@@ -71,6 +71,7 @@ router.get("/public/articles/:slug", async (req: Request, res: Response) => {
         id: announcementsTable.id,
         title: announcementsTable.title,
         content: announcementsTable.content,
+        contentFormat: announcementsTable.contentFormat,
         category: announcementsTable.category,
         createdAt: announcementsTable.createdAt,
       })
@@ -89,7 +90,8 @@ router.get("/public/articles/:slug", async (req: Request, res: Response) => {
       return;
     }
 
-    res.json(article);
+    // Legacy SPA consumes this endpoint as plain text; never expose raw HTML tags.
+    res.json(article.contentFormat === "html" ? {...article, content:articleHtmlToText(article.content), contentFormat:"text"} : article);
   } catch (err) {
     console.error("Get public article error:", err);
     res.status(500).json({ message: "伺服器錯誤" });

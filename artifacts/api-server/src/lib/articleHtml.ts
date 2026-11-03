@@ -1,6 +1,22 @@
 import sanitize from "sanitize-html";
 
 const blocked = ["script", "style", "svg", "math", "object", "embed", "form", "input", "textarea", "select", "button", "template", "noscript", "meta", "link", "base"];
+/** Comparison only: NEVER render this unfiltered serialization. */
+function normalizeForComparison(raw: string) {
+  return sanitize(raw.replace(/\r\n?/g, "\n"), {
+    allowedTags: false, allowedAttributes: false, allowedSchemes: false,
+    allowProtocolRelative: true, allowVulnerableTags: true,
+    transformTags: { "*": (tagName, attrs) => {
+      if (tagName === "a" && attrs.target) {
+        attrs.target = "_blank"; attrs.rel = "noopener noreferrer nofollow";
+      }
+      return {tagName, attribs:Object.fromEntries(Object.entries(attrs).sort(([a],[b])=>a.localeCompare(b)))};
+    }},
+  }).trim();
+}
+export function articleContentRemoved(raw: string): boolean {
+  return normalizeForComparison(raw) !== normalizeForComparison(sanitizeArticleHtml(raw));
+}
 function safeUrl(value: string, schemes: string[]) {
   if (/[\s\u0000-\u001f\u007f]/.test(value)) return false;
   try {

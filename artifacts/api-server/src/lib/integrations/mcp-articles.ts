@@ -3,7 +3,7 @@ import { pool } from "@workspace/db";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { McpActor } from "./mcp-tools";
 import { audit, hash, IntegrationError } from "./security";
-import { validatedArticleHtml } from "../articleHtml";
+import { validatedArticleHtml, articleContentRemoved } from "../articleHtml";
 
 export const articleSlug = z.string().min(3).max(100)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug 格式不合法");
@@ -176,7 +176,7 @@ async function writeArticle(user: McpActor, name: string, input: Record<string, 
     await conn.query("COMMIT");
     const rawHash = typeof input.content === "string" ? hash(input.content) : null;
     const storedHash = storedContent === null ? null : hash(storedContent);
-    const hashes = { content_sha256: rawHash, stored_content_sha256: storedHash,
+    const hashes = { content_removed_by_sanitizer: row.format === "html" && typeof input.content === "string" ? articleContentRemoved(input.content) : null, content_sha256: rawHash, stored_content_sha256: storedHash,
       content_changed_by_cleaning: rawHash === null ? null : rawHash !== storedHash };
     if (name === "publish_article") return { id: row.id, slug: row.slug, published: row.published, shareable: row.shareable, public_url: publicUrl(row), ...hashes };
     const { created_at: _created, ...data } = row;

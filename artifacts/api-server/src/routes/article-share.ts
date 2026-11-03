@@ -162,7 +162,8 @@ const PAGE_STYLE = `
     footer { border-top: 1px solid #f3e8ff; padding: 32px 16px; text-align: center; color: #9ca3af; font-size: 14px; }
 `;
 
-function siteHeader(): string {
+function siteHeader(htmlArticle = false): string {
+  if (htmlArticle) return `<header class="site"><div class="bar"><a class="brand" href="/">AI大學|AI University</a><a href="/">了解課程 →</a></div></header>`;
   return `<header class="site"><div class="bar">
     <a class="brand" href="/"><img src="/logo.png" alt="AI大學|AI University" onerror="this.style.display='none'"/>AI大學|AI University</a>
     <a href="/" style="color:#7c3aed;font-weight:500;font-size:14px;text-decoration:none;">了解課程 →</a>
@@ -397,7 +398,7 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
     ` : ""}</style>
   </head>
   <body>
-    ${siteHeader()}
+    ${siteHeader(isHtml)}
     <main>
       <span class="badge">${escapeHtml(categoryLabel)}</span>
       <h1>${escapeHtml(article.title)}</h1>

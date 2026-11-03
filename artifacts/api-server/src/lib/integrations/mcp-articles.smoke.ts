@@ -77,6 +77,10 @@ try {
     const changed = await call("update_article",{id:rich.data.id,content:"<p>乾淨內容</p><script>BAD</script>"});
     assert.equal(changed.data.format,"html");
     assert.equal(changed.data.content_changed_by_cleaning,true);
+    assert.equal(changed.data.content_removed_by_sanitizer,true);
+    const imageOnly = await call("update_article",{id:rich.data.id,content:'<img src="https://x">'});
+    assert.equal(imageOnly.data.content_changed_by_cleaning,true);
+    assert.equal(imageOnly.data.content_removed_by_sanitizer,false);
     assert.equal(changed.data.stored_content_sha256,hash("<p>乾淨內容</p>"));
     const noContent = await call("update_article",{id:rich.data.id,format:"text"},true);
     assert.equal(JSON.parse(noContent.data).status,400);

@@ -26,8 +26,6 @@ const EmbedIframe = Node.create({
       mergeAttributes(HTMLAttributes, {
         allowfullscreen: "true",
         allow: "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen",
-        loading: "lazy",
-        referrerpolicy: "strict-origin-when-cross-origin",
         frameborder: "0",
       }),
     ];
@@ -150,7 +148,7 @@ export function RichContentEditor({ value, onChange, className }: { value: strin
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },
-        link: { openOnClick: false, autolink: true, HTMLAttributes: { target: "_blank", rel: "noopener noreferrer" } },
+        link: { openOnClick: false, autolink: true, HTMLAttributes: { target: "_blank", rel: "noopener noreferrer nofollow" } },
       }),
       Image,
       EmbedIframe,

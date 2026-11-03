@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sanitizeArticleHtml as clean, articleHtmlToText, validatedArticleHtml } from "./articleHtml";
+import { sanitizeArticleHtml as clean, articleHtmlToText, validatedArticleHtml, articleContentRemoved } from "./articleHtml";
+test("substantive removal ignores serialization and enforced link rel",()=>{
+  assert.equal(articleContentRemoved('<img src="https://x">'),false);
+  assert.equal(articleContentRemoved("<a target='_blank' href='https://x' rel='noopener'>X</a>"),false);
+  for (const raw of ['<script>x</script>','<img src="https://x" onerror="x">','<iframe src="https://evil.com/embed/x"></iframe>']) assert.equal(articleContentRemoved(raw),true);
+});
 test("HTML whitelist removes active payloads and unsafe URLs", () => {
   for (const attack of [
     '<script>BAD</script>','<ScRiPt>BAD</ScRiPt>','<svg onload="BAD"><script>BAD</script></svg>',

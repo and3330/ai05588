@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import userTimedRightsRouter from "./userTimedRights";
-import { validatedArticleHtml } from "../lib/articleHtml";
+import { validatedArticleHtml, articleContentRemoved } from "../lib/articleHtml";
 export { requireAdmin };
 import { selectAdminPage } from "../lib/admin-list-page";
 import { timedCourseAccessTable } from "@workspace/db/schema";
@@ -5345,7 +5345,7 @@ router.post("/admin/announcements/preview", requireAdmin, (req: Request, res: Re
   try {
     if (typeof req.body.content !== "string") { res.status(400).json({message:"內文必須是字串"}); return; }
     const content = validatedArticleHtml(req.body.content);
-    res.json({content, changed: content !== req.body.content});
+    res.json({content, changed: articleContentRemoved(req.body.content)});
   } catch (e) { res.status(400).json({message: (e as Error).message}); }
 });
 
