@@ -1023,6 +1023,18 @@ export default function AiVideoCourse() {
                         Facebook 個人資料
                         <ExternalLink className="w-3 h-3" />
                       </a>
+                      <div className="mt-3">
+                        <a
+                          href="https://studio.hallucination28.com/works/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="更多作品集（另開分頁）"
+                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-md transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                        >
+                          更多作品集
+                          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                        </a>
+                      </div>
                     </div>
                   </div>
 
