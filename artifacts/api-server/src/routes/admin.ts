@@ -1,5 +1,7 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import userTimedRightsRouter from "./userTimedRights";
+import { validatedArticleHtml } from "../lib/articleHtml";
+export { requireAdmin };
 import { selectAdminPage } from "../lib/admin-list-page";
 import { timedCourseAccessTable } from "@workspace/db/schema";
 import { db, pool } from "@workspace/db";
@@ -5339,16 +5341,32 @@ router.get("/admin/announcements", requireAdmin, async (_req: Request, res: Resp
   }
 });
 
+router.post("/admin/announcements/preview", requireAdmin, (req: Request, res: Response) => {
+  try {
+    if (typeof req.body.content !== "string") { res.status(400).json({message:"內文必須是字串"}); return; }
+    const content = validatedArticleHtml(req.body.content);
+    res.json({content, changed: content !== req.body.content});
+  } catch (e) { res.status(400).json({message: (e as Error).message}); }
+});
+
 router.post("/admin/announcements", requireAdmin, async (req: Request, res: Response) => {
   try {
     const { title, content, category, pinned, published, slug, shareable } = req.body;
+    const contentFormat = req.body.contentFormat ?? "text";
+    if (!["text","html"].includes(contentFormat)) { res.status(400).json({message:"不合法的 contentFormat"}); return; }
+    let storedContent = content;
+    if (contentFormat === "html") {
+      try { if (typeof content !== "string") throw new Error("內文必須是字串"); storedContent = validatedArticleHtml(content); }
+      catch (e) { res.status(400).json({message:(e as Error).message}); return; }
+    }
     if (!title || !content) {
       res.status(400).json({ message: "標題與內容為必填" });
       return;
     }
     const values: Record<string, unknown> = {
       title,
-      content,
+      content: storedContent,
+      contentFormat,
       category: category || "announcement",
       pinned: pinned ?? false,
       published: published ?? true,
@@ -5371,9 +5389,18 @@ router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: R
   try {
     const id = parseInt(String(req.params.id));
     const { title, content, category, pinned, published, slug, shareable } = req.body;
+    const [existing] = await db.select().from(announcementsTable).where(eq(announcementsTable.id,id)).limit(1);
+    if (!existing) { res.status(404).json({message:"找不到此公告"}); return; }
+    const contentFormat = req.body.contentFormat ?? existing.contentFormat;
+    if (!["text","html"].includes(contentFormat)) { res.status(400).json({message:"不合法的 contentFormat"}); return; }
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
+    if (req.body.contentFormat !== undefined) updateData.contentFormat = contentFormat;
     if (title !== undefined) updateData.title = title;
     if (content !== undefined) updateData.content = content;
+    if (contentFormat === "html" && (content !== undefined || req.body.contentFormat !== undefined)) {
+      try { updateData.content = validatedArticleHtml(content ?? existing.content); }
+      catch (e) { res.status(400).json({message:(e as Error).message}); return; }
+    }
     if (category !== undefined) updateData.category = category;
     if (pinned !== undefined) updateData.pinned = pinned;
     if (published !== undefined) updateData.published = published;

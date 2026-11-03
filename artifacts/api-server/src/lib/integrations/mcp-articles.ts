@@ -3,6 +3,7 @@ import { pool } from "@workspace/db";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { McpActor } from "./mcp-tools";
 import { audit, hash, IntegrationError } from "./security";
+import { validatedArticleHtml } from "../articleHtml";
 
 export const articleSlug = z.string().min(3).max(100)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug 格式不合法");
@@ -10,15 +11,16 @@ const format = z.enum(["markdown", "html"]);
 const category = z.enum(["announcement", "knowledge"]);
 const title = z.string().trim().min(1).max(200);
 // Preserve caller bytes through SDK validation; trimming happens only at storage.
-const content = z.string().refine(v => v.trim().length >= 1 && v.trim().length <= 20000, "內文長度須為 1–20000");
+const content = z.string().refine(v => v.trim().length >= 1, "內文不可為空");
 export const publishArticleSchema = z.object({
-  title, content, slug: articleSlug, content_format: format.default("markdown"),
+  title, content, slug: articleSlug, content_format: format.optional(), format: z.enum(["text","html"]).optional(),
   category: category.default("knowledge"), pinned: z.boolean().default(false),
 }).strict();
 export const updateArticleSchema = z.object({
   id: z.number().int().positive().max(2147483647),
   title: title.optional(), content: content.optional(), slug: articleSlug.optional(),
   content_format: format.optional(), category: category.optional(),
+  format: z.enum(["text","html"]).optional(),
   pinned: z.boolean().optional(), published: z.boolean().optional(), shareable: z.boolean().optional(),
 }).strict();
 export const listArticlesSchema = z.object({
@@ -95,7 +97,15 @@ function cleaned(raw: string, max: number, format: ContentFormat = "markdown") {
   if (!value || value.length > max) throw new IntegrationError(400, "清理後的標題或內文為空，或超過長度限制");
   return value;
 }
-const columns = "id,title,slug,category,pinned,published,shareable,created_at,updated_at";
+const columns = "id,title,slug,category,pinned,published,shareable,created_at,updated_at,content_format AS format";
+function storedArticleContent(raw: string, target: string, legacy?: ContentFormat) {
+  if (target === "html") {
+    if (legacy !== undefined) throw new IntegrationError(400, "html 不可同時帶 content_format");
+    try { return validatedArticleHtml(raw); } catch (e) { throw new IntegrationError(400,(e as Error).message); }
+  }
+  if (raw.trim().length > 20000) throw new IntegrationError(400,"內文長度須為 1–20000");
+  return cleaned(raw,20000,legacy ?? "markdown");
+}
 export function articleAuditAction(name: string, raw: unknown, outcome: "attempt" | "success" | "failed", articleId?: number): string {
   if (name === "list_articles") return name;
   const a = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
@@ -130,14 +140,19 @@ async function writeArticle(user: McpActor, name: string, input: Record<string, 
     let storedContent: string | null = null;
     if (name === "publish_article") {
       const a = publishArticleSchema.parse(input);
-      storedContent = cleaned(a.content, 20000, a.content_format);
-      const result = await conn.query(`INSERT INTO announcements(title,content,slug,category,pinned,published,shareable)
-        VALUES($1,$2,$3,$4,$5,true,true) ON CONFLICT (slug) DO NOTHING RETURNING ${columns}`,
-      [cleaned(a.title, 200), storedContent, a.slug, a.category, a.pinned]);
+      storedContent = storedArticleContent(a.content, a.format ?? "text", a.content_format);
+      const result = await conn.query(`INSERT INTO announcements(title,content,slug,category,pinned,published,shareable,content_format)
+        VALUES($1,$2,$3,$4,$5,true,true,$6) ON CONFLICT (slug) DO NOTHING RETURNING ${columns}`,
+      [cleaned(a.title, 200), storedContent, a.slug, a.category, a.pinned, a.format ?? "text"]);
       row = result.rows[0];
       if (!row) throw new IntegrationError(409, "slug 已存在");
     } else {
       const a = updateArticleSchema.parse(input);
+      const currentRow = (await conn.query("SELECT content,content_format FROM announcements WHERE id=$1 FOR UPDATE",[a.id])).rows[0];
+      if (!currentRow) throw new IntegrationError(404,"找不到文章");
+      const targetFormat = a.format ?? currentRow.content_format;
+      if (a.format && a.format !== currentRow.content_format && a.content === undefined) throw new IntegrationError(400,"變更 format 時必須同時提供 content");
+      if (targetFormat === "html" && a.content_format !== undefined) throw new IntegrationError(400,"html 不可同時帶 content_format");
       if (Object.keys(a).length <= 1) throw new IntegrationError(400, "至少提供一個更新欄位");
       const entries = Object.entries(a).filter(([key]) => key !== "id" && key !== "content_format");
       // content_format alone is a valid option; re-clean the stored plain text without adding a column.
@@ -146,9 +161,9 @@ async function writeArticle(user: McpActor, name: string, input: Record<string, 
         if (!current.rows[0]) throw new IntegrationError(404, "找不到文章");
         entries.push(["content", current.rows[0].content]);
       }
-      const args = entries.map(([key, value]) => key === "title" || key === "content"
-        ? cleaned(value as string, key === "title" ? 200 : 20000, key === "title" ? "markdown" : a.content_format ?? "markdown") : value);
-      const setters = entries.map(([key], i) => `${key}=$${i + 1}`);
+      const args = entries.map(([key, value]) => key === "title" ? cleaned(value as string,200) : key === "content"
+        ? storedArticleContent(value as string,targetFormat,a.content_format) : value);
+      const setters = entries.map(([key], i) => `${key === "format" ? "content_format" : key}=$${i + 1}`);
       const contentIndex = entries.findIndex(([key]) => key === "content");
       if (contentIndex >= 0) storedContent = args[contentIndex] as string;
       // Column names come ONLY from the strict schema above, never arbitrary input.
@@ -188,7 +203,7 @@ export function registerArticleTools(server: McpServer, user: McpActor) {
     };
     server.registerTool(name, {
       description: "除馬丁（行銷副總）外禁止呼叫；只發老闆審過的文稿，並先記核准紀錄。" +
-        (write ? `管理金鑰專用：${name === "publish_article" ? "發布" : "更新"}純文字文章；不回傳內文或使用者資料。` : "管理金鑰專用：分頁查詢文章，不含內文或使用者資料。"),
+        (write ? `管理金鑰專用：${name === "publish_article" ? "發布" : "更新"}text／html 文章；不回傳內文或使用者資料。` : "管理金鑰專用：分頁查詢文章，不含內文或使用者資料。"),
       inputSchema: local,
       annotations: { readOnlyHint: !write, destructiveHint: false, idempotentHint: !write, openWorldHint: false },
     }, async (args) => {

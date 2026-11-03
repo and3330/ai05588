@@ -4,6 +4,7 @@ export const announcementsTable = pgTable("announcements", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
   content: text("content").notNull(),
+  contentFormat: text("content_format").notNull().default("text"),
   category: text("category").notNull().default("announcement"),
   slug: text("slug").unique(),
   shareable: boolean("shareable").notNull().default(false),

@@ -12,7 +12,7 @@ const EXT_BY_TYPE: Record<string, string> = {
 };
 
 /** Verify the buffer's leading bytes match a real image format, not just a spoofed header. */
-function sniffImageType(buf: Buffer): "image/jpeg" | "image/png" | "image/gif" | "image/webp" | null {
+export function sniffImageType(buf: Buffer): "image/jpeg" | "image/png" | "image/gif" | "image/webp" | null {
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
   if (
     buf.length >= 8 &&

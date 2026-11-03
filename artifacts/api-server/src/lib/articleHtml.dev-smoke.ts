@@ -1,0 +1,21 @@
+/** Explicit development-only fixture; intentionally retains article and image for owner review. */
+import assert from "node:assert/strict";
+import { pool } from "@workspace/db";
+import { uploadArticleImage } from "../routes/article-image-upload-handler";
+import { sanitizeArticleHtml } from "./articleHtml";
+assert.equal(process.env.NODE_ENV,"development");
+assert.notEqual(process.env.REPLIT_DEPLOYMENT,"1");
+assert.equal((await pool.query("select current_database() as name")).rows[0].name,"heliumdb");
+const slug = "test-richtext-dev-20261103";
+assert.equal((await pool.query("select id from announcements where slug=$1",[slug])).rowCount,0,"Refuse overwrite");
+const imageUrl = await uploadArticleImage(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aOXsAAAAASUVORK5CYII=","base64"));
+const content = sanitizeArticleHtml(`<h2>富文本開發驗收</h2><p><strong>粗體文字</strong></p><ul><li>第一項</li><li>第二項</li></ul><img src="${imageUrl}" alt="上傳測試小圖"><img src="https://gork.b-cdn.net/web/ai-super-owner/bonus-pack-1000x800.png" alt="圖片網址測試"><iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" title="影片測試" allowfullscreen></iframe><script>RICH_UNSAFE_SCRIPT()</script><img src="https://example.com/a.png" onerror="RICH_UNSAFE_EVENT()">`);
+const row = (await pool.query("insert into announcements(title,content,content_format,slug,category,published,shareable) values($1,$2,'html',$3,'knowledge',true,true) returning id",["富文本開發驗收",content,slug])).rows[0];
+const response = await fetch(`https://${process.env.REPLIT_DEV_DOMAIN}/articles/${slug}`);
+const html = await response.text();
+assert.equal(response.status,200);
+assert.ok(response.headers.get("content-security-policy")?.includes("script-src 'none'"));
+assert.ok(html.includes(imageUrl) && html.includes("youtube-nocookie.com/embed/"));
+assert.ok(!html.includes("RICH_UNSAFE_SCRIPT") && !html.includes("RICH_UNSAFE_EVENT"));
+console.log(JSON.stringify({id:row.id,slug,imageUrl,status:response.status,csp:true,payloadRemoved:true,retained:true}));
+await pool.end();

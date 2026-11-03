@@ -3,6 +3,9 @@ import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
 import { ArrowLeft, Loader2, Megaphone, Plus, Pencil, Trash2, Pin, PinOff, Eye, EyeOff, BookOpen, Share2, Link2, Copy, Check } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
+import { RichContentEditor } from "@/components/announcements/rich-content-editor";
+import { AnnouncementEditorModes, type EditorMode } from "@/components/announcements/editor-modes";
+import { type ContentFormat, textToHtml, htmlToText, stripHtmlPreview, RICH_PROSE_CLASS } from "@/components/announcements/announcement-content";
 
 const CATEGORIES = [
   { value: "announcement", label: "公告", icon: "📢", color: "bg-blue-100 text-blue-700" },
@@ -17,6 +20,7 @@ interface Announcement {
   id: number;
   title: string;
   content: string;
+  contentFormat?: ContentFormat;
   category: CategoryValue;
   slug?: string | null;
   shareable?: boolean;
@@ -49,6 +53,46 @@ export default function AdminAnnouncements() {
   const [formSlug, setFormSlug] = React.useState("");
   const [formShareable, setFormShareable] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [editorMode, setEditorMode] = React.useState<EditorMode>("text");
+  const [editorKey, setEditorKey] = React.useState(0);
+  const [previewHtml, setPreviewHtml] = React.useState<string | null>(null);
+  const [previewChanged, setPreviewChanged] = React.useState(false);
+  const [previewLoading, setPreviewLoading] = React.useState(false);
+  const formFormat: ContentFormat = editorMode === "text" ? "text" : "html";
+
+  const switchMode = (next: EditorMode) => {
+    if (next === editorMode) return;
+    setPreviewHtml(null);
+    if (editorMode === "text") {
+      setFormContent(textToHtml(formContent));
+    } else if (next === "text") {
+      if (formContent.trim() && !confirm("切換為純文字會移除所有格式（標題、粗體、圖片與影片會轉為網址）。確定要轉換嗎？")) return;
+      setFormContent(htmlToText(formContent));
+    }
+    if (next === "rich") setEditorKey((k) => k + 1);
+    setEditorMode(next);
+  };
+
+  const runPreview = async () => {
+    setPreviewLoading(true);
+    try {
+      const res = await fetch("/api/admin/announcements/preview", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: formContent }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { alert(data.message || "預覽失敗"); return; }
+      setPreviewHtml(data.content ?? "");
+      setPreviewChanged(!!data.changed);
+    } catch (e) {
+      console.error(e);
+      alert("預覽失敗，請稍後再試");
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
   const [copiedSlug, setCopiedSlug] = React.useState<string | null>(null);
 
   const fetchData = async () => {
@@ -75,6 +119,8 @@ export default function AdminAnnouncements() {
     setFormPublished(true);
     setFormSlug("");
     setFormShareable(false);
+    setEditorMode("text");
+    setPreviewHtml(null);
   };
 
   const startEdit = (a: Announcement) => {
@@ -86,11 +132,15 @@ export default function AdminAnnouncements() {
     setFormPublished(a.published);
     setFormSlug(a.slug || "");
     setFormShareable(a.shareable ?? false);
+    setEditorMode(a.contentFormat === "html" ? "rich" : "text");
+    setEditorKey((k) => k + 1);
+    setPreviewHtml(null);
     setShowForm(true);
   };
 
   const handleSave = async () => {
-    if (!formTitle.trim() || !formContent.trim()) return;
+    const isEmpty = formFormat === "html" ? !stripHtmlPreview(formContent) && !/<(img|iframe)\b/i.test(formContent) : !formContent.trim();
+    if (!formTitle.trim() || isEmpty) return;
     setSaving(true);
     try {
       const url = editingId ? `/api/admin/announcements/${editingId}` : "/api/admin/announcements";
@@ -99,7 +149,7 @@ export default function AdminAnnouncements() {
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: formTitle, content: formContent, category: formCategory, pinned: formPinned, published: formPublished, slug: formSlug || null, shareable: formShareable }),
+        body: JSON.stringify({ title: formTitle, content: formContent, contentFormat: formFormat, category: formCategory, pinned: formPinned, published: formPublished, slug: formSlug || null, shareable: formShareable }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -214,15 +264,62 @@ export default function AdminAnnouncements() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-foreground mb-1">內容</label>
-            <textarea
-              value={formContent}
-              onChange={(e) => setFormContent(e.target.value)}
-              rows={6}
-              className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-foreground resize-y"
-              placeholder="公告內容...&#10;&#10;貼上 Vimeo 連結會自動顯示影片播放器&#10;例：https://vimeo.com/123456789"
-            />
-            <p className="text-xs text-muted-foreground mt-1">💡 貼上 Vimeo 連結（如 https://vimeo.com/123456789）會自動嵌入影片播放器</p>
+            <div className="flex items-center justify-between gap-3 flex-wrap mb-1.5">
+              <label className="block text-sm font-medium text-foreground">內容</label>
+              <AnnouncementEditorModes mode={editorMode} onChange={switchMode} />
+            </div>
+            {editorMode === "text" && (
+              <>
+                <textarea
+                  value={formContent}
+                  onChange={(e) => setFormContent(e.target.value)}
+                  rows={6}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-foreground resize-y"
+                  placeholder="公告內容...&#10;&#10;貼上 Vimeo 連結會自動顯示影片播放器&#10;例：https://vimeo.com/123456789"
+                />
+                <p className="text-xs text-muted-foreground mt-1">貼上 Vimeo 連結（如 https://vimeo.com/123456789）會自動嵌入影片播放器</p>
+              </>
+            )}
+            {editorMode === "rich" && (
+              <RichContentEditor key={editorKey} value={formContent} onChange={setFormContent} className={RICH_PROSE_CLASS} />
+            )}
+            {editorMode === "html" && (
+              <textarea
+                value={formContent}
+                onChange={(e) => setFormContent(e.target.value)}
+                rows={12}
+                spellCheck={false}
+                className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-foreground resize-y font-mono text-xs"
+                placeholder="<h2>標題</h2>&#10;<p>內容...</p>"
+              />
+            )}
+            {editorMode !== "text" && (
+              <div className="mt-2 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-xs text-muted-foreground">影片僅支援 YouTube（隱私模式）與 Bunny Stream 嵌入；儲存時伺服器會清理不安全的 HTML。</p>
+                  <button type="button" onClick={runPreview} disabled={previewLoading} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50">
+                    {previewLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
+                    {previewHtml !== null ? "重新預覽" : "預覽學員看到的樣子"}
+                  </button>
+                </div>
+                {previewHtml !== null && (
+                  <div className="rounded-xl border border-dashed border-primary/30 bg-primary/[0.03] p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-semibold text-primary">學員端預覽（伺服器清理後）</span>
+                      <button type="button" onClick={() => setPreviewHtml(null)} className="text-xs text-muted-foreground hover:text-foreground">關閉</button>
+                    </div>
+                    {previewChanged && (
+                      <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">內容已被淨化修改，請確認下方結果；儲存時也會套用相同清理規則。</p>
+                    )}
+                    {previewHtml ? (
+                      <div className={RICH_PROSE_CLASS} dangerouslySetInnerHTML={{ __html: previewHtml }} />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">（內容為空）</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-foreground mb-1">
@@ -302,7 +399,7 @@ export default function AdminAnnouncements() {
                   )}
                   <h3 className="text-base font-bold text-foreground">{a.title}</h3>
                 </div>
-                <p className="text-sm text-muted-foreground mt-1 line-clamp-2 whitespace-pre-wrap">{a.content}</p>
+                <p className="text-sm text-muted-foreground mt-1 line-clamp-2 whitespace-pre-wrap">{a.contentFormat === "html" ? stripHtmlPreview(a.content) : a.content}</p>
                 <p className="text-xs text-muted-foreground/60 mt-2">
                   {new Date(a.createdAt).toLocaleString("zh-TW")}
                 </p>

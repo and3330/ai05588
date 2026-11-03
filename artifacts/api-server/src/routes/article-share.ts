@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { announcementsTable } from "@workspace/db/schema";
+import { articleCsp, articleHtmlToText, sanitizeArticleHtml } from "../lib/articleHtml";
 import { eq, and, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -263,6 +264,7 @@ router.get("/articles", async (_req: Request, res: Response) => {
         slug: announcementsTable.slug,
         category: announcementsTable.category,
         content: announcementsTable.content,
+        contentFormat: announcementsTable.contentFormat,
         createdAt: announcementsTable.createdAt,
       })
       .from(announcementsTable)
@@ -283,7 +285,7 @@ router.get("/articles", async (_req: Request, res: Response) => {
         return `<a class="article-item" href="${href}">
           <span class="badge">${escapeHtml(categoryLabel)}</span>
           <h2>${escapeHtml(row.title)}</h2>
-          <p class="excerpt">${escapeHtml(buildDescription(row.content))}</p>
+          <p class="excerpt">${escapeHtml(buildDescription(row.contentFormat === "html" ? articleHtmlToText(row.content) : row.content))}</p>
           <span class="meta">${escapeHtml(formatDate(new Date(row.createdAt)))}</span>
         </a>`;
       })
@@ -338,6 +340,7 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
       .select({
         title: announcementsTable.title,
         content: announcementsTable.content,
+        contentFormat: announcementsTable.contentFormat,
         category: announcementsTable.category,
         createdAt: announcementsTable.createdAt,
         updatedAt: announcementsTable.updatedAt,
@@ -361,7 +364,9 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
     }
 
     const url = `${SITE_URL}/articles/${encodeURIComponent(slug)}`;
-    const description = buildDescription(article.content);
+    const isHtml = article.contentFormat === "html";
+    const description = buildDescription(isHtml ? articleHtmlToText(article.content) : article.content);
+    if (isHtml) res.set("Content-Security-Policy", articleCsp);
     const categoryLabel =
       article.category === "knowledge" ? "知識文章" : "最新公告";
 
@@ -382,7 +387,14 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
       datePublished: new Date(article.createdAt),
       dateModified: new Date(article.updatedAt ?? article.createdAt),
     })}
-    <style>${PAGE_STYLE}</style>
+    <style>${PAGE_STYLE}${isHtml ? `
+    .article-html { white-space:normal; }
+    .article-html img { max-width:100%; height:auto; border-radius:12px; }
+    .article-html iframe { width:100%; aspect-ratio:16/9; height:auto; border:0; }
+    .article-html h2,.article-html h3 { margin:1.2em 0 .5em; line-height:1.4; }
+    .article-html ul,.article-html ol { padding-left:1.5em; }
+    .article-html blockquote { border-left:4px solid #7c3aed; margin:1em 0; padding-left:1em; }
+    ` : ""}</style>
   </head>
   <body>
     ${siteHeader()}
@@ -390,7 +402,7 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
       <span class="badge">${escapeHtml(categoryLabel)}</span>
       <h1>${escapeHtml(article.title)}</h1>
       <div class="meta">${escapeHtml(formatDate(new Date(article.createdAt)))} · AI大學|AI University</div>
-      <article class="card">${renderContent(article.content)}</article>
+      <article class="card${isHtml ? " article-html" : ""}">${isHtml ? sanitizeArticleHtml(article.content) : renderContent(article.content)}</article>
       ${ctaBlock()}
     </main>
     <footer>© ${new Date().getFullYear()} AI大學|AI University. All rights reserved.</footer>

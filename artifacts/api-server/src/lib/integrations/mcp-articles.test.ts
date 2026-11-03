@@ -6,6 +6,14 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "./mcp-tools";
 import { articleAuditAction, articleSlug, cleanArticleText, publishArticleSchema, updateArticleSchema, listArticlesSchema } from "./mcp-articles";
 after(() => pool.end());
+test("article format is strict, optional, and audited without changing original bytes", () => {
+  const raw = {title:"標題",slug:"test-html",content:" <p>原文</p> ",format:"html"};
+  assert.equal(publishArticleSchema.parse(raw).content,raw.content);
+  assert.equal(publishArticleSchema.parse(raw).format,"html");
+  assert.ok(!publishArticleSchema.safeParse({...raw,format:"markdown"}).success);
+  assert.equal(articleAuditAction("update_article",{id:1,format:"html",content:"abc"},"attempt"),
+    "update_article:1:fields=content,format:sha256=ba7816bf8f01cfea");
+});
 test("audit actions allow only safe identifiers and hash original bytes", () => {
   const a = {slug: "test-slug", content: "abc"};
   for (const [outcome, id] of [["attempt", "pending"], ["failed", "none"]] as const) {

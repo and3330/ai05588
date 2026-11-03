@@ -53,6 +53,8 @@ async function buildAll() {
       !allowlist.includes(dep) &&
       !(pkg.dependencies?.[dep]?.startsWith("workspace:")),
   );
+  // sanitize-html intentionally stays external (included by the dependency filter
+  // above). Production installs dependencies; do not drop its parser dependencies.
 
   await esbuild({
     entryPoints: [path.resolve(__dirname, "src/index.ts")],

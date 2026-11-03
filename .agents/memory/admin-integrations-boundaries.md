@@ -11,7 +11,11 @@ MCP must not grant broader permissions than the existing admin role. sub_admin a
 
 Article publishing is an explicitly authorized exception: the fixed admin key may directly publish articles; OAuth clients must neither discover nor invoke article tools. No article deletion tool.
 
-This exception is limited to announcements; cohorts and forum replies still require drafts. Public and student article views must keep escaping plain text. Any future Markdown/HTML rendering requires renewed review.
+This exception is limited to announcements; cohorts and forum replies still require drafts. Owner authorized HTML rendering on 2026-11-03 at 19:59: server whitelist sanitization, sanitization again on output, and CSP on public HTML article pages. All other surfaces and text articles still escape plain text.
+
+**Why:** rich announcements need images and embedded videos without allowing arbitrary active content.
+
+**How to apply:** use the shared sanitizer for every HTML write and read; never render unsanitized stored HTML. Expanding tags, attributes or iframe hosts requires another review.
 
 Audit actions never contain article bodies: `publish_article:<id|pending|none>:<valid-slug|invalid>:sha256=<16 hex|none>`, `update_article:<id|invalid>:fields=<sorted allowed input fields>:sha256=<16 hex|none>`, and `list_articles`. Hash the caller's original untrimmed content, consistently across attempt/outcome; no shared request state.
 

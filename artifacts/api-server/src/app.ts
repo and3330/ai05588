@@ -18,6 +18,8 @@ import { handleShowcaseImageUpload } from "./routes/showcase-image-upload-handle
 import mcpOAuthRouter from "./routes/mcp-oauth";
 import mcpRouter from "./routes/mcp";
 import adminIntegrationsRouter from "./routes/admin-integrations";
+import { requireAdmin } from "./routes/admin";
+import { handleArticleImageUpload } from "./routes/article-image-upload-handler";
 import { isProtocolPath, protocolCors } from "./lib/integrations/protocolCors";
 
 declare module "express-session" {
@@ -127,6 +129,7 @@ app.post(
 );
 
 // New protocol endpoints never need the large media payload allowance.
+app.post("/api/admin/announcements/images", requireAdmin, express.raw({type: () => true, limit:"5mb"}), handleArticleImageUpload);
 app.use(["/mcp", "/oauth"], express.json({ limit: "64kb" }), express.urlencoded({ extended: false, limit: "64kb" }));
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));

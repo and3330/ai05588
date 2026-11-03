@@ -5,6 +5,7 @@ import { eq, desc, sql, and, or } from "drizzle-orm";
 import { analyzeSeo } from "../lib/seoCheck";
 import { captureAndStoreScreenshot } from "../lib/screenshot";
 import { isBunnyPublicUrl } from "../lib/bunnyStorage";
+import { sanitizeArticleHtml } from "../lib/articleHtml";
 
 const router: IRouter = Router();
 
@@ -35,7 +36,7 @@ router.get("/announcements", async (req: Request, res: Response) => {
       .from(announcementsTable)
       .where(eq(announcementsTable.published, true))
       .orderBy(desc(announcementsTable.pinned), desc(announcementsTable.createdAt));
-    res.json(rows);
+    res.json(rows.map(row => row.contentFormat === "html" ? {...row, content: sanitizeArticleHtml(row.content)} : row));
   } catch (err) {
     console.error("Get announcements error:", err);
     res.status(500).json({ message: "伺服器錯誤" });

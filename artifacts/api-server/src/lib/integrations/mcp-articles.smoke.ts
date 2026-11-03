@@ -67,8 +67,24 @@ try {
     };
     assert.equal((await rpc("initialize", {protocolVersion: "2025-03-26", capabilities: {}, clientInfo: {name: "article-smoke", version: "1"}})).http, 200);
     const listed = await rpc("tools/list", {});
+    assert.equal(listed.json.result.tools.length,16);
     for (const name of actions) assert.ok(listed.json.result.tools.some((t: {name: string}) => t.name === name));
     report.a = {http: listed.http, visible: actions};
+    const rich = await call("publish_article", {slug:`${slug}-rich`,title:"HTML 測試",format:"html",content:"<p>乾淨內容</p>"});
+    created.push({id:rich.data.id,slug:`${slug}-rich`});
+    assert.equal(rich.data.content_changed_by_cleaning,false);
+    assert.equal(rich.data.stored_content_sha256,hash("<p>乾淨內容</p>"));
+    const changed = await call("update_article",{id:rich.data.id,content:"<p>乾淨內容</p><script>BAD</script>"});
+    assert.equal(changed.data.format,"html");
+    assert.equal(changed.data.content_changed_by_cleaning,true);
+    assert.equal(changed.data.stored_content_sha256,hash("<p>乾淨內容</p>"));
+    const noContent = await call("update_article",{id:rich.data.id,format:"text"},true);
+    assert.equal(JSON.parse(noContent.data).status,400);
+    const ambiguous = await call("update_article",{id:rich.data.id,content:"<p>x</p>",format:"html",content_format:"html"},true);
+    assert.equal(JSON.parse(ambiguous.data).status,400);
+    const richList = await call("list_articles",{slug:`${slug}-rich`});
+    assert.equal(richList.data[0].format,"html");
+    report.rich = {hashes:true,inheritedFormat:true,formatChangeWithoutContent:400,ambiguous:400,listFormat:"html"};
     const input = {slug, title: "MCP 發布測試", content_format: "html",
       content: ' 這是 MCP 發布測試內文<script>untrustedArticleScript()</script><img src=x onerror="untrustedArticleError()"> \n'};
     const published = await call("publish_article", input);

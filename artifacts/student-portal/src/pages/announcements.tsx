@@ -1,11 +1,13 @@
 import React from "react";
 import { motion } from "framer-motion";
+import { stripHtmlPreview, RICH_PROSE_CLASS, type ContentFormat } from "@/components/announcements/announcement-content";
 import { Megaphone, BookOpen, Pin, Loader2, Calendar, ArrowLeft, ChevronRight, Share2, Check, Copy } from "lucide-react";
 
 export interface Announcement {
   id: number;
   title: string;
   content: string;
+  contentFormat?: ContentFormat;
   category: string;
   slug?: string | null;
   shareable?: boolean;
@@ -194,9 +196,13 @@ export default function Announcements() {
             <Calendar className="w-3.5 h-3.5" />
             {formatDate(selected.createdAt)}
           </div>
-          <div className="text-foreground leading-relaxed whitespace-pre-wrap">
-            <RichContent text={selected.content} />
-          </div>
+          {selected.contentFormat === "html" ? (
+            <div className={RICH_PROSE_CLASS} dangerouslySetInnerHTML={{ __html: selected.content }} />
+          ) : (
+            <div className="text-foreground leading-relaxed whitespace-pre-wrap">
+              <RichContent text={selected.content} />
+            </div>
+          )}
         </div>
       </motion.div>
     );
@@ -255,7 +261,7 @@ export default function Announcements() {
                     )}
                     <h2 className="font-bold text-foreground truncate">{a.title}</h2>
                   </div>
-                  <p className="text-sm text-muted-foreground truncate">{getPreview(a.content)}</p>
+                  <p className="text-sm text-muted-foreground truncate">{getPreview(a.contentFormat === "html" ? stripHtmlPreview(a.content) : a.content)}</p>
                   <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground/50">
                     <Calendar className="w-3 h-3" />
                     {formatDate(a.createdAt)}
