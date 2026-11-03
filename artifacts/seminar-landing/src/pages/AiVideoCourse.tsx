@@ -26,6 +26,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { Footer } from "../components/Footer";
+import { Navbar } from "../components/Navbar";
 import testimonialChat1 from "@assets/655862997_27244875598435461_2441728370457969401_n_1779182087221.jpg";
 
 const VIMEO_ID = "1206405553";
@@ -662,8 +663,14 @@ export default function AiVideoCourse() {
       {/* Background gradient + blur for the whole hero+content area */}
       <div className="absolute inset-x-0 top-0 h-[900px] bg-gradient-to-b from-primary/5 via-background to-background pointer-events-none" />
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-primary/10 rounded-full blur-[150px] pointer-events-none" />
+      <Navbar />
+      <div className="pt-[84px] relative">
+        <div data-testid="ai-video-top-banner" className="w-full overflow-hidden bg-[#0e0a22] aspect-video max-h-[560px]">
+          <img src={VIDEO_COVER_URL} alt="AI 影音實戰課程主視覺" decoding="async" className="w-full h-full object-contain" />
+        </div>
+      </div>
       <div className="container mx-auto px-3 sm:px-6 lg:px-8 max-w-[1400px] relative">
-        <div className="grid lg:grid-cols-[1fr_380px] gap-6 lg:gap-10 items-start pt-5 sm:pt-12 pb-14">
+        <div className="grid lg:grid-cols-[1fr_380px] gap-6 lg:gap-10 items-start pt-5 sm:pt-10 pb-14">
           {/* Left column: hero + all main content */}
           <main className="min-w-0">
             {/* Hero */}
@@ -1730,7 +1737,7 @@ export default function AiVideoCourse() {
             </section>
           </main>
 
-          <aside className="hidden lg:block lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:[scrollbar-width:thin]">{sidebar}</aside>
+          <aside className="hidden lg:block lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:[scrollbar-width:thin]">{sidebar}</aside>
         </div>
       </div>
       <Footer />
