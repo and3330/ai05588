@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { pool } from "@workspace/db";
 import app from "../../app";
+import { hash } from "./security";
 
 const slug = "test-mcp-publish-20261103";
 const actions = ["publish_article", "update_article", "list_articles"];
@@ -69,7 +70,7 @@ try {
     for (const name of actions) assert.ok(listed.json.result.tools.some((t: {name: string}) => t.name === name));
     report.a = {http: listed.http, visible: actions};
     const input = {slug, title: "MCP 發布測試", content_format: "html",
-      content: '這是 MCP 發布測試內文<script>untrustedArticleScript()</script><img src=x onerror="untrustedArticleError()">'};
+      content: ' 這是 MCP 發布測試內文<script>untrustedArticleScript()</script><img src=x onerror="untrustedArticleError()"> \n'};
     const published = await call("publish_article", input);
     articleId = published.data.id;
     created.push({id: published.data.id, slug});
@@ -79,6 +80,9 @@ try {
     assert.ok(!html.includes("untrustedArticleScript") && !html.includes("untrustedArticleError"));
     const stored = (await pool.query("SELECT content FROM announcements WHERE id=$1", [articleId])).rows[0].content;
     assert.equal(stored, "這是 MCP 發布測試內文");
+    assert.equal(published.data.content_sha256, hash(input.content));
+    assert.equal(published.data.stored_content_sha256, hash(stored));
+    assert.equal(published.data.content_changed_by_cleaning, true);
     report.c = {http: 200, contentVisible: true, injectedScriptAndOnerrorAbsent: true,
       existingPageScriptTags: (html.match(/<script\b/gi) ?? []).length,
       existingPageOnerrorAttributes: (html.match(/\bonerror=/gi) ?? []).length};
@@ -102,8 +106,13 @@ try {
     const exact = await call("list_articles", {slug});
     assert.equal(exact.data.length, 1); assert.equal(exact.data[0].id, articleId);
     assert.ok(!("content" in exact.data[0]));
+    for (const key of ["content_sha256", "stored_content_sha256", "content_changed_by_cleaning"]) assert.equal(exact.data[0][key], null);
     report.h = {http: 200, listed: true, exactMatch: true, noContent: true};
-    const updated = await call("update_article", {id: articleId, title: "MCP 發布測試（已修改）"});
+    const updateContent = " 更新後的測試內文 \n";
+    const updated = await call("update_article", {id: articleId, title: "MCP 發布測試（已修改）", content: updateContent});
+    assert.equal(updated.data.content_sha256, hash(updateContent));
+    assert.equal(updated.data.stored_content_sha256, hash(updateContent.trim()));
+    assert.equal(updated.data.content_changed_by_cleaning, true);
     await checkPublic(200, "MCP 發布測試（已修改）");
     report.i = {http: updated.http, publicHttp: 200};
     const second = await call("publish_article", {...input, slug: `${slug}-b`});
@@ -132,14 +141,26 @@ try {
     ] as const) await call(name, args, true);
     const hidden = await call("update_article", {id: articleId, published: false});
     assert.equal(hidden.data.public_url, null);
+    for (const key of ["content_sha256", "stored_content_sha256", "content_changed_by_cleaning"]) assert.equal(hidden.data[key], null);
     await checkPublic(404);
     report.j = {http: hidden.http, publicHttp: 404};
     const counts = (await pool.query(`SELECT action,outcome,count(*)::int AS count FROM integration_audit
-      WHERE id>$1 AND user_id=$2 AND client_id='admin-key' AND action=ANY($3::text[])
+      WHERE id>$1 AND user_id=$2 AND client_id='admin-key' AND split_part(action,':',1)=ANY($3::text[])
       GROUP BY action,outcome ORDER BY action,outcome`, [start, admin.id, actions])).rows;
     assert.equal(counts.filter(x => x.outcome === "attempt").reduce((sum,x) => sum+x.count,0), calls);
     assert.equal(counts.filter(x => x.outcome !== "attempt").reduce((sum,x) => sum+x.count,0), calls);
     report.k = counts;
+    const digest = published.data.content_sha256.slice(0, 16);
+    const has = (action: string, outcome: string) => assert.ok(counts.some(r => r.action === action && r.outcome === outcome), `${action} ${outcome}`);
+    has(`publish_article:pending:${slug}:sha256=${digest}`, "attempt");
+    has(`publish_article:${articleId}:${slug}:sha256=${digest}`, "success");
+    has(`publish_article:none:${slug}:sha256=${digest}`, "failed");
+    for (const outcome of ["attempt", "success"]) {
+      has(`update_article:${articleId}:fields=content,title:sha256=${hash(updateContent).slice(0, 16)}`, outcome);
+      has(`update_article:${articleId}:fields=published:sha256=none`, outcome);
+    }
+    for (const r of counts) for (const secretText of ["這是 MCP", "更新後的測試內文", "untrustedArticle", "不能覆蓋"]) assert.ok(!r.action.includes(secretText));
+    report.auditHashes = {rawWhitespacePreserved: true, matchingAttemptAndOutcome: true, noBodyInAudit: true};
   }
 } catch (e) {
   failed = true;

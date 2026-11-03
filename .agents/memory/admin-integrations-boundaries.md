@@ -11,6 +11,10 @@ MCP must not grant broader permissions than the existing admin role. sub_admin a
 
 Article publishing is an explicitly authorized exception: the fixed admin key may directly publish articles; OAuth clients must neither discover nor invoke article tools. No article deletion tool.
 
+This exception is limited to announcements; cohorts and forum replies still require drafts. Public and student article views must keep escaping plain text. Any future Markdown/HTML rendering requires renewed review.
+
+Audit actions never contain article bodies: `publish_article:<id|pending|none>:<valid-slug|invalid>:sha256=<16 hex|none>`, `update_article:<id|invalid>:fields=<sorted allowed input fields>:sha256=<16 hex|none>`, and `list_articles`. Hash the caller's original untrimmed content, consistently across attempt/outcome; no shared request state.
+
 **Why:** the owner authorized automated publishing while retaining the draft-only restrictions for cohorts and forum replies.
 
 **How to apply:** keep article output to metadata only (no body or user data), preserve numeric slugs/URLs rather than applying the generic phone mask, and audit validation failures as well as accepted calls. SDK input validation happens before tool callbacks, so callback-only auditing misses malformed inputs.

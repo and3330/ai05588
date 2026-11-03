@@ -4,8 +4,24 @@ import { pool } from "@workspace/db";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "./mcp-tools";
-import { articleSlug, cleanArticleText, publishArticleSchema, updateArticleSchema, listArticlesSchema } from "./mcp-articles";
+import { articleAuditAction, articleSlug, cleanArticleText, publishArticleSchema, updateArticleSchema, listArticlesSchema } from "./mcp-articles";
 after(() => pool.end());
+test("audit actions allow only safe identifiers and hash original bytes", () => {
+  const a = {slug: "test-slug", content: "abc"};
+  for (const [outcome, id] of [["attempt", "pending"], ["failed", "none"]] as const) {
+    assert.equal(articleAuditAction("publish_article", a, outcome), `publish_article:${id}:test-slug:sha256=ba7816bf8f01cfea`);
+  }
+  assert.equal(articleAuditAction("publish_article", a, "success", 12), "publish_article:12:test-slug:sha256=ba7816bf8f01cfea");
+  assert.equal(articleAuditAction("publish_article", {slug: "BAD", content: 5}, "failed"), "publish_article:none:invalid:sha256=none");
+  assert.equal(articleAuditAction("update_article", {id: 12, title: "秘密", published: false, content: "abc", unknown: "秘密", toString: "秘密"}, "attempt"),
+    "update_article:12:fields=content,published,title:sha256=ba7816bf8f01cfea");
+  for (const id of [-1, 0, 1.5, "12", null]) {
+    assert.equal(articleAuditAction("update_article", {id}, "failed"), "update_article:invalid:fields=:sha256=none");
+  }
+  assert.equal(articleAuditAction("list_articles", a, "success"), "list_articles");
+  assert.equal(publishArticleSchema.parse({...a, title: "test", content: " abc \n"}).content, " abc \n");
+  assert.ok(!articleAuditAction("publish_article", {...a, content: "不能存進稽核的內文"}, "attempt").includes("不能存進稽核的內文"));
+});
 
 test("strict slug: lowercase single hyphens, length 3–100, digits unchanged", () => {
   for (const slug of ["abc", "test-mcp-publish-20261103", "123", "a".repeat(100)]) assert.equal(articleSlug.parse(slug), slug);

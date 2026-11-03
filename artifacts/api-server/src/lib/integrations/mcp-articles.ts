@@ -2,14 +2,15 @@ import { z } from "zod";
 import { pool } from "@workspace/db";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { McpActor } from "./mcp-tools";
-import { audit, IntegrationError } from "./security";
+import { audit, hash, IntegrationError } from "./security";
 
 export const articleSlug = z.string().min(3).max(100)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug 格式不合法");
 const format = z.enum(["markdown", "html"]);
 const category = z.enum(["announcement", "knowledge"]);
 const title = z.string().trim().min(1).max(200);
-const content = z.string().trim().min(1).max(20000);
+// Preserve caller bytes through SDK validation; trimming happens only at storage.
+const content = z.string().refine(v => v.trim().length >= 1 && v.trim().length <= 20000, "內文長度須為 1–20000");
 export const publishArticleSchema = z.object({
   title, content, slug: articleSlug, content_format: format.default("markdown"),
   category: category.default("knowledge"), pinned: z.boolean().default(false),
@@ -95,6 +96,18 @@ function cleaned(raw: string, max: number, format: ContentFormat = "markdown") {
   return value;
 }
 const columns = "id,title,slug,category,pinned,published,shareable,created_at,updated_at";
+export function articleAuditAction(name: string, raw: unknown, outcome: "attempt" | "success" | "failed", articleId?: number): string {
+  if (name === "list_articles") return name;
+  const a = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const digest = typeof a.content === "string" ? hash(a.content).slice(0, 16) : "none";
+  if (name === "publish_article") {
+    const id = articleId ?? (outcome === "attempt" ? "pending" : "none");
+    return `${name}:${id}:${articleSlug.safeParse(a.slug).success ? a.slug : "invalid"}:sha256=${digest}`;
+  }
+  const id = articleId ?? (typeof a.id === "number" && Number.isSafeInteger(a.id) && a.id > 0 ? a.id : "invalid");
+  const fields = Object.keys(a).filter(k => k !== "id" && Object.hasOwn(updateArticleSchema.shape, k)).sort().join(",");
+  return `${name}:${id}:fields=${fields}:sha256=${digest}`;
+}
 function publicUrl(row: { published: boolean; shareable: boolean; slug: string | null }) {
   return row.published && row.shareable && row.slug
     ? `https://noncodingai.com/articles/${encodeURIComponent(row.slug)}` : null;
@@ -114,11 +127,13 @@ async function writeArticle(user: McpActor, name: string, input: Record<string, 
   try {
     await conn.query("BEGIN");
     let row;
+    let storedContent: string | null = null;
     if (name === "publish_article") {
       const a = publishArticleSchema.parse(input);
+      storedContent = cleaned(a.content, 20000, a.content_format);
       const result = await conn.query(`INSERT INTO announcements(title,content,slug,category,pinned,published,shareable)
         VALUES($1,$2,$3,$4,$5,true,true) ON CONFLICT (slug) DO NOTHING RETURNING ${columns}`,
-      [cleaned(a.title, 200), cleaned(a.content, 20000, a.content_format), a.slug, a.category, a.pinned]);
+      [cleaned(a.title, 200), storedContent, a.slug, a.category, a.pinned]);
       row = result.rows[0];
       if (!row) throw new IntegrationError(409, "slug 已存在");
     } else {
@@ -134,17 +149,23 @@ async function writeArticle(user: McpActor, name: string, input: Record<string, 
       const args = entries.map(([key, value]) => key === "title" || key === "content"
         ? cleaned(value as string, key === "title" ? 200 : 20000, key === "title" ? "markdown" : a.content_format ?? "markdown") : value);
       const setters = entries.map(([key], i) => `${key}=$${i + 1}`);
+      const contentIndex = entries.findIndex(([key]) => key === "content");
+      if (contentIndex >= 0) storedContent = args[contentIndex] as string;
       // Column names come ONLY from the strict schema above, never arbitrary input.
       const result = await conn.query(`UPDATE announcements SET ${[...setters, "updated_at=now()"].join(",")}
         WHERE id=$${args.length + 1} RETURNING ${columns}`, [...args, a.id]);
       row = result.rows[0];
       if (!row) throw new IntegrationError(404, "找不到文章");
     }
-    await conn.query("INSERT INTO integration_audit(user_id,client_id,action,outcome) VALUES($1,$2,$3,'success')", [user.id, user.clientId, name]);
+    await conn.query("INSERT INTO integration_audit(user_id,client_id,action,outcome) VALUES($1,$2,$3,'success')", [user.id, user.clientId, articleAuditAction(name, input, "success", row.id)]);
     await conn.query("COMMIT");
-    if (name === "publish_article") return { id: row.id, slug: row.slug, published: row.published, shareable: row.shareable, public_url: publicUrl(row) };
+    const rawHash = typeof input.content === "string" ? hash(input.content) : null;
+    const storedHash = storedContent === null ? null : hash(storedContent);
+    const hashes = { content_sha256: rawHash, stored_content_sha256: storedHash,
+      content_changed_by_cleaning: rawHash === null ? null : rawHash !== storedHash };
+    if (name === "publish_article") return { id: row.id, slug: row.slug, published: row.published, shareable: row.shareable, public_url: publicUrl(row), ...hashes };
     const { created_at: _created, ...data } = row;
-    return { ...data, public_url: publicUrl(row) };
+    return { ...data, public_url: publicUrl(row), ...hashes };
   } catch (e) {
     await conn.query("ROLLBACK");
     if (isUniqueError(e)) throw new IntegrationError(409, "slug 已存在");
@@ -160,13 +181,14 @@ export function registerArticleTools(server: McpServer, user: McpActor) {
     const local = schema.extend({}).strict();
     const parse = local.safeParseAsync.bind(local);
     local.safeParseAsync = async (data, params) => {
-      await audit(user.id, user.clientId, name, "attempt");
+      await audit(user.id, user.clientId, articleAuditAction(name, data, "attempt"), "attempt");
       const result = await parse(data, params);
-      if (!result.success) await audit(user.id, user.clientId, name, "failed");
+      if (!result.success) await audit(user.id, user.clientId, articleAuditAction(name, data, "failed"), "failed");
       return result;
     };
     server.registerTool(name, {
-      description: write ? "管理金鑰專用：發布或更新純文字文章；不回傳內文或使用者資料。" : "管理金鑰專用：分頁查詢文章，不含內文或使用者資料。",
+      description: "除馬丁（行銷副總）外禁止呼叫；只發老闆審過的文稿，並先記核准紀錄。" +
+        (write ? `管理金鑰專用：${name === "publish_article" ? "發布" : "更新"}純文字文章；不回傳內文或使用者資料。` : "管理金鑰專用：分頁查詢文章，不含內文或使用者資料。"),
       inputSchema: local,
       annotations: { readOnlyHint: !write, destructiveHint: false, idempotentHint: !write, openWorldHint: false },
     }, async (args) => {
@@ -176,12 +198,14 @@ export function registerArticleTools(server: McpServer, user: McpActor) {
         else {
           const a = listArticlesSchema.parse(args);
           data = (await pool.query(`SELECT ${columns} FROM announcements
-            WHERE ($1::text IS NULL OR slug=$1) ORDER BY id DESC LIMIT $2 OFFSET $3`, [a.slug ?? null, a.limit, a.offset])).rows;
+            WHERE ($1::text IS NULL OR slug=$1) ORDER BY id DESC LIMIT $2 OFFSET $3`, [a.slug ?? null, a.limit, a.offset])).rows.map(row => ({
+              ...row, content_sha256: null, stored_content_sha256: null, content_changed_by_cleaning: null,
+            }));
           await audit(user.id, user.clientId, name, "success");
         }
         return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
       } catch (e) {
-        await audit(user.id, user.clientId, name, "failed");
+        await audit(user.id, user.clientId, articleAuditAction(name, args, "failed"), "failed");
         return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({
           status: e instanceof IntegrationError ? e.status : 500,
           message: e instanceof IntegrationError ? e.message : "文章操作失敗",
