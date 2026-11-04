@@ -1,4 +1,5 @@
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
+import { randomUUID } from "node:crypto";
 import userTimedRightsRouter from "./userTimedRights";
 import { validatedArticleHtml, articleContentRemoved } from "../lib/articleHtml";
 export { requireAdmin };
@@ -5373,6 +5374,9 @@ router.post("/admin/announcements", requireAdmin, async (req: Request, res: Resp
       shareable: shareable ?? false,
     };
     if (slug) values.slug = slug.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff-]/g, "-").replace(/-+/g, "-");
+    if (values.category === "knowledge" && values.shareable && !values.slug) {
+      values.slug = `knowledge-${randomUUID()}`;
+    }
     const [row] = await db.insert(announcementsTable).values(values as any).returning();
     res.json(row);
   } catch (err: any) {
@@ -5407,6 +5411,10 @@ router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: R
     if (shareable !== undefined) updateData.shareable = shareable;
     if (slug !== undefined) {
       updateData.slug = slug ? slug.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff-]/g, "-").replace(/-+/g, "-") : null;
+    }
+    if ((category ?? existing.category) === "knowledge" && (shareable ?? existing.shareable) &&
+        !(slug !== undefined ? updateData.slug : existing.slug)) {
+      updateData.slug = existing.slug || `knowledge-${randomUUID()}`;
     }
 
     const [updated] = await db.update(announcementsTable).set(updateData).where(eq(announcementsTable.id, id)).returning();

@@ -35,6 +35,7 @@ export function Navbar() {
 
           <nav aria-label="主選單" className="hidden xl:flex items-center gap-5 whitespace-nowrap">
             <CourseNav basePath={basePath} />
+            <a href="/articles" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">AI 知識庫</a>
             <a href={`${basePath}/showcase`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員作品區</a>
             <a href={`${basePath}/ai-upgrade`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">AI產業升級</a>
             <a href={`${basePath}/services`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">開發服務</a>
@@ -68,6 +69,7 @@ export function Navbar() {
             </div>
             <nav className="flex flex-col gap-4">
               <CourseNav basePath={basePath} mobile onNavigate={() => setMobileOpen(false)} />
+              <a onClick={() => setMobileOpen(false)} href="/articles" className="text-base font-medium text-foreground hover:text-primary transition-colors py-2 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">AI 知識庫</a>
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/showcase`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員作品區</a>
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/ai-upgrade`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">AI產業升級</a>
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/services`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">開發服務</a>

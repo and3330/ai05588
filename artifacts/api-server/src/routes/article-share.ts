@@ -241,7 +241,7 @@ router.get("/articles/sitemap.xml", async (_req: Request, res: Response) => {
       })
       .join("\n");
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`;
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${escapeXml(`${SITE_URL}/articles`)}</loc><changefreq>weekly</changefreq></url>\n${urls}\n</urlset>`;
 
     res
       .status(200)
@@ -263,7 +263,6 @@ router.get("/articles", async (_req: Request, res: Response) => {
       .select({
         title: announcementsTable.title,
         slug: announcementsTable.slug,
-        category: announcementsTable.category,
         content: announcementsTable.content,
         contentFormat: announcementsTable.contentFormat,
         createdAt: announcementsTable.createdAt,
@@ -273,22 +272,23 @@ router.get("/articles", async (_req: Request, res: Response) => {
         and(
           eq(announcementsTable.published, true),
           eq(announcementsTable.shareable, true),
+          eq(announcementsTable.category, "knowledge"),
         ),
       )
       .orderBy(desc(announcementsTable.createdAt));
 
     const url = `${SITE_URL}/articles`;
-    const listItems = rows
-      .filter((row): row is typeof row & { slug: string } => !!row.slug)
+    const items = rows.filter((row): row is typeof row & { slug: string } => !!row.slug && row.slug.trim() !== "");
+    const listItems = items
       .map((row) => {
-        const categoryLabel = row.category === "knowledge" ? "知識文章" : "最新公告";
         const href = `/articles/${encodeURIComponent(row.slug)}`;
-        return `<a class="article-item" href="${href}">
-          <span class="badge">${escapeHtml(categoryLabel)}</span>
-          <h2>${escapeHtml(row.title)}</h2>
-          <p class="excerpt">${escapeHtml(buildDescription(row.contentFormat === "html" ? articleHtmlToText(row.content) : row.content))}</p>
-          <span class="meta">${escapeHtml(formatDate(new Date(row.createdAt)))}</span>
-        </a>`;
+        const d = new Date(row.createdAt);
+        return `<li><article class="kb-card">
+          <time class="kb-date" datetime="${escapeHtml(d.toISOString().slice(0, 10))}">${escapeHtml(formatDate(d))}</time>
+          <h2><a class="kb-link" href="${href}">${escapeHtml(row.title)}</a></h2>
+          <p class="kb-excerpt">${escapeHtml(buildDescription(row.contentFormat === "html" ? articleHtmlToText(row.content) : row.content))}</p>
+          <span class="kb-more" aria-hidden="true">閱讀全文 →</span>
+        </article></li>`;
       })
       .join("\n");
 
@@ -296,27 +296,60 @@ router.get("/articles", async (_req: Request, res: Response) => {
 <html lang="zh-Hant">
   <head>
     ${metaHead({
-      title: "文章列表｜AI大學|AI University",
-      description: "瀏覽 AI大學|AI University發布的最新公告與知識文章，掌握 AI 創業與無代碼開發的最新資訊。",
+      title: "AI 知識庫｜AI大學|AI University",
+      description: "AI大學|AI University 的公開 AI 知識庫：整理 AI 工具應用、無代碼開發與 AI 創業的實戰知識文章。",
       url,
       image: DEFAULT_OG_IMAGE,
     })}
     <style>${PAGE_STYLE}
-    .article-list { display: flex; flex-direction: column; gap: 16px; }
-    .article-item { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid #f3e8ff; border-radius: 16px; padding: 20px 24px; transition: box-shadow 0.15s; }
-    .article-item:hover { box-shadow: 0 4px 16px rgba(124,58,237,0.12); }
-    .article-item h2 { margin: 8px 0; font-size: 20px; color: #111827; }
-    .article-item .excerpt { margin: 0 0 8px; color: #4b5563; font-size: 14px; }
-    .article-item .meta { color: #9ca3af; font-size: 13px; }
+    .bar { max-width: 1040px; }
+    .kb-nav { display: flex; align-items: center; gap: 4px; }
+    .kb-nav a { color: #5b21b6; font-weight: 500; font-size: 14px; text-decoration: none; padding: 8px 12px; border-radius: 10px; }
+    .kb-nav a:hover { background: #f3e8ff; }
+    .kb-nav a[aria-current="page"] { background: #f3e8ff; font-weight: 700; }
+    a:focus-visible { outline: 3px solid #7c3aed; outline-offset: 3px; border-radius: 8px; }
+    .skip { position: absolute; left: -9999px; top: 8px; background: #6d28d9; color: #fff; padding: 8px 14px; border-radius: 8px; z-index: 10; }
+    .skip:focus { left: 8px; }
+    main.kb { max-width: 1040px; padding: 40px 16px 48px; }
+    .kb-hero { padding: 36px 32px; border-radius: 24px; background: radial-gradient(circle at 85% 15%, rgba(167,139,250,0.35), transparent 55%), linear-gradient(135deg, #f5f3ff, #ede9fe); border: 1px solid #e9d5ff; margin-bottom: 32px; }
+    .kb-hero h1 { font-size: clamp(30px, 5vw, 44px); margin: 12px 0 10px; letter-spacing: -0.01em; }
+    .kb-hero p { margin: 0; color: #4b5563; max-width: 560px; font-size: 16px; }
+    .kb-count { margin-top: 16px !important; color: #5b21b6 !important; font-weight: 600; font-size: 14px !important; }
+    .kb-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+    .kb-card { position: relative; height: 100%; display: flex; flex-direction: column; background: #fff; border: 1px solid #ede9fe; border-radius: 18px; padding: 22px 24px; transition: box-shadow .2s, transform .2s, border-color .2s; }
+    .kb-card:hover, .kb-card:focus-within { border-color: #c4b5fd; box-shadow: 0 10px 28px rgba(124,58,237,0.14); transform: translateY(-2px); }
+    .kb-date { color: #6b7280; font-size: 13px; }
+    .kb-card h2 { margin: 6px 0 10px; font-size: 19px; line-height: 1.45; }
+    .kb-link { color: #111827; text-decoration: none; }
+    .kb-link::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
+    .kb-link:focus-visible { outline: none; }
+    .kb-link:focus-visible::after { outline: 3px solid #7c3aed; outline-offset: 2px; }
+    .kb-excerpt { margin: 0 0 16px; color: #4b5563; font-size: 14px; flex: 1; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .kb-more { color: #6d28d9; font-weight: 700; font-size: 14px; }
+    .kb-empty { text-align: center; background: #fff; border: 1px dashed #c4b5fd; border-radius: 20px; padding: 48px 24px; }
+    .kb-empty h2 { margin: 0 0 8px; font-size: 20px; color: #111827; }
+    .kb-empty p { margin: 0 0 20px; color: #4b5563; }
+    .kb-empty a { display: inline-block; background: #6d28d9; color: #fff; padding: 10px 20px; border-radius: 12px; font-weight: 700; text-decoration: none; }
+    @media (max-width: 640px) { .kb-hero { padding: 26px 20px; } .kb-nav a.home { display: none; } .brand { font-size: 16px; } }
+    @media (prefers-reduced-motion: reduce) { .kb-card { transition: none; } .kb-card:hover, .kb-card:focus-within { transform: none; } }
     </style>
   </head>
   <body>
-    ${siteHeader()}
-    <main>
-      <h1>文章列表</h1>
-      <div class="article-list">
-        ${rows.length > 0 ? listItems : `<p style="color:#6b7280;">目前尚無公開文章。</p>`}
-      </div>
+    <a class="skip" href="#main">跳至主要內容</a>
+    <header class="site"><div class="bar">
+      <a class="brand" href="/">AI大學|AI University</a>
+      <nav class="kb-nav" aria-label="主選單"><a href="/articles" aria-current="page">AI 知識庫</a><a class="home" href="/">了解課程 →</a></nav>
+    </div></header>
+    <main id="main" class="kb">
+      <section class="kb-hero" aria-labelledby="kb-title">
+        <span class="badge">知識文章</span>
+        <h1 id="kb-title">AI 知識庫</h1>
+        <p>把 AI 工具、無代碼開發與 AI 創業的實戰經驗整理成文章，隨時回來查閱。</p>
+        ${items.length > 0 ? `<p class="kb-count">共 ${items.length} 篇文章</p>` : ""}
+      </section>
+      ${items.length > 0
+        ? `<section aria-label="文章列表"><ul class="kb-grid">${listItems}</ul></section>`
+        : `<section class="kb-empty"><h2>知識庫文章準備中</h2><p>目前尚無公開的知識文章，歡迎先了解我們的課程。</p><a href="/">前往首頁 →</a></section>`}
       ${ctaBlock()}
     </main>
     <footer>© ${new Date().getFullYear()} AI大學|AI University. All rights reserved.</footer>

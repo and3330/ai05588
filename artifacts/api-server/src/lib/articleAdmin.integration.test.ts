@@ -4,6 +4,7 @@ import express from "express";
 import { pool } from "@workspace/db";
 import adminRouter, { requireAdmin } from "../routes/admin";
 import { handleArticleImageUpload } from "../routes/article-image-upload-handler";
+import articleRouter from "../routes/article-share";
 
 test("development admin preview, CRUD format inheritance, validation and image authentication", async () => {
   assert.equal(process.env.NODE_ENV,"development");
@@ -16,6 +17,7 @@ test("development admin preview, CRUD format inheritance, validation and image a
   app.post("/api/admin/announcements/images",requireAdmin,express.raw({type:()=>true,limit:"5mb"}),handleArticleImageUpload);
   app.use(express.json({limit:"50mb"}));
   app.use("/api",adminRouter);
+  app.use(articleRouter);
   const server = app.listen(0,"127.0.0.1");
   await new Promise<void>(r=>server.once("listening",r));
   const base = `http://127.0.0.1:${(server.address() as any).port}`;
@@ -41,6 +43,29 @@ test("development admin preview, CRUD format inheritance, validation and image a
     assert.ok(updated.data.content.includes("<h2>Changed</h2>") && !updated.data.content.includes("onerror"));
     assert.equal((await request(`/${id}`,{contentFormat:"evil"},"PUT")).status,400);
     assert.equal((await request("/preview",{content:"<script>x</script>"})).status,400);
+    // A knowledge draft without a manually entered URL can be made public in one save.
+    await request(`/${id}`,{category:"knowledge",slug:null,shareable:false},"PUT");
+    const shared = await request(`/${id}`,{shareable:true},"PUT");
+    const generatedSlug = shared.data.slug;
+    assert.match(generatedSlug,/^knowledge-[a-f0-9-]+$/);
+    // Restore the cleanup slug even if a later assertion fails.
+    try {
+      assert.equal((await fetch(`${base}/articles/${generatedSlug}`)).status,404);
+      assert.ok(!(await (await fetch(`${base}/articles`)).text()).includes(generatedSlug));
+      await request(`/${id}`,{published:true},"PUT");
+      assert.equal((await fetch(`${base}/articles/${generatedSlug}`)).status,200);
+      assert.ok((await (await fetch(`${base}/articles`)).text()).includes(generatedSlug));
+      assert.ok((await (await fetch(`${base}/articles/sitemap.xml`)).text()).includes(generatedSlug));
+      await request(`/${id}`,{category:"announcement"},"PUT");
+      assert.ok(!(await (await fetch(`${base}/articles`)).text()).includes(generatedSlug));
+      await request(`/${id}`,{category:"knowledge",shareable:false},"PUT");
+      assert.ok(!(await (await fetch(`${base}/articles`)).text()).includes(generatedSlug));
+      assert.equal((await fetch(`${base}/articles/${generatedSlug}`)).status,404);
+      const restored = await request(`/${id}`,{shareable:true},"PUT");
+      assert.equal(restored.data.slug,generatedSlug);
+    } finally {
+      await request(`/${id}`,{slug,shareable:false,published:false},"PUT");
+    }
   } finally {
     if (id) await pool.query("delete from announcements where id=$1 and slug=$2",[id,slug]);
     await new Promise<void>((r,e)=>server.close(err=>err?e(err):r()));

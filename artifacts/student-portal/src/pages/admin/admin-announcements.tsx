@@ -342,7 +342,7 @@ export default function AdminAnnouncements() {
                 </span>
               )}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">設定後可產生公開分享連結（僅限英文、數字、連字號）</p>
+            <p className="text-xs text-muted-foreground mt-1">知識文章公開時，留白會自動產生網址。也可自訂英文、數字與連字號。</p>
           </div>
           <div className="flex items-center gap-6">
             <label className="flex items-center gap-2 text-sm">
@@ -354,9 +354,12 @@ export default function AdminAnnouncements() {
               發布
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={formShareable} onChange={(e) => setFormShareable(e.target.checked)} className="rounded" disabled={!formSlug} />
+              <input type="checkbox" checked={formShareable} onChange={(e) => {
+                setFormShareable(e.target.checked);
+                if (e.target.checked && formCategory === "knowledge") setFormPublished(true);
+              }} className="rounded" disabled={formCategory !== "knowledge" && !formSlug} />
               <Share2 className="w-3.5 h-3.5" />
-              允許公開分享
+              {formCategory === "knowledge" ? "公開到網站 AI 知識庫" : "允許公開分享"}
             </label>
           </div>
           <div className="flex gap-3">
