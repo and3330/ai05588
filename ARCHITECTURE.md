@@ -1,0 +1,58 @@
+# 模組地圖：AI創業家／Nocoding AI 大學（noncodingai.com）
+
+> 給所有 AI（Grok、CC、CX、Replit Agent）看的地圖：**先看這份，只打開跟任務有關的模組。**
+> 細節規格在 `replit.md`（技術與每個功能的說明）、`docs/`（各功能的合約／規格）、`.agents/memory/`（過去踩過的坑）。
+> 知識庫專案卡：`project:ai-entrepreneur`。初版 2026-11-05，依目錄結構、檔名與 replit.md 整理；改了結構請順手更新本檔。
+
+## 一、整體結構
+
+pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAPI + Orval、React + Vite），部署在 Replit。
+
+| 位置 | 是什麼 | 網址路徑 |
+|---|---|---|
+| `artifacts/api-server` | 後端 API（全部業務邏輯都在這） | `/api` |
+| `artifacts/seminar-landing` | 對外網站：說明會著陸頁、銷售頁、結帳頁、文章 | `/` |
+| `artifacts/student-portal` | 學員平台＋管理後台（`pages/admin/`） | `/student-portal/` |
+| `artifacts/notionai` | 「雲停駐 Notion 系統設計工作坊」獨立頁 | `/notionai/` |
+| `artifacts/mockup-sandbox` | Replit 的設計草稿沙盒，不是正式功能 | — |
+| `lib/db` | 資料庫 schema（`src/schema/*.ts`，一個檔一組表） | |
+| `lib/api-spec` | OpenAPI 規格 `openapi.yaml`；codegen 產生下面兩個 | |
+| `lib/api-zod`、`lib/api-client-react` | **自動產生**的 Zod schema 與 React Query hooks，不要手改 | |
+| `lib/integrations-openai-*` | OpenAI 串接共用碼 | |
+| `scripts/` | 一次性腳本（seed 等） | |
+| `line-integration-kit/`、`google-sheets-integration-kit/` | 給學員的教學範例包，不是網站本身 | |
+
+改 API 的固定流程：改 `lib/api-spec/openapi.yaml` → `pnpm --filter @workspace/api-spec run codegen` → 後端 route 與前端用新產生的型別。改資料表：改 `lib/db/src/schema/` → 開發環境 `pnpm --filter @workspace/db run push`。
+
+## 二、功能模組
+
+後端檔案都在 `artifacts/api-server/src/` 底下（`routes/` 是 API，`lib/` 是商業邏輯）；資料表在 `lib/db/src/schema/`。
+
+| 模組 | 後端 routes | 後端 lib | 資料表 | 前端 |
+|---|---|---|---|---|
+| **帳號與權限**（學員／admin／sub_admin） | `auth.ts` | `require-same-origin.ts` | `users`、`user-timeline` | portal：login、register、forgot/reset-password、settings |
+| **課程與學習** | `courses.ts`、`lessons.ts`、`assignments.ts`、`cohorts.ts`、`courseBundles.ts`、`userTimedRights.ts` | `courseAccess*.ts`、`courseSeats.ts`、`timedCourseAccess.ts`、`managedCourseCatalog.ts`、`catalogRetirement.ts`、`applyConfirmedCatalog.ts`、`cohort*.ts`、`courseStudentRoster.ts` | `courses`、`lessons`、`lesson-progress`、`assignments`、`cohorts`、`course-bundles`、`course-seat-entitlements`、`timed-course-access` | portal：dashboard、my-courses、course-detail、lesson-detail、assignment、my-cohorts、my-results |
+| **商品、價格與結帳** | `products.ts`、`services.ts`、`commercePricing.ts`、`cohortCheckout.ts`、`staffPackages.ts`、`sales-pages.ts`、`admin-promo-codes.ts`、`partner.ts` | `commercePricing.ts`、`cohortCommerce.ts`、`courseBundleCommerce.ts`、`courseVouchers.ts`、`voucher-redemption-policy.ts`、`serviceCommercePolicy.ts`、`crossCourseUpsellPolicy.ts`、`staff*.ts` | `products`、`services`、`orders`、`purchases`、`purchase-agreements`、`partner-codes` | landing：Buy、Checkout、CourseCheckout、GlobalCheckout、Services；portal：upgrade、checkout-* |
+| **金流閘道**（五家並行） | `stripe.ts`、`airwallex.ts`、`newebpay.ts`（藍新）、`ecpay.ts`（綠界）、`pay4u.ts`（和潤無卡分期） | `cohortGateways.ts` | `orders`、`purchases` | landing／portal 結帳頁 |
+| **發票與財務** | `ecpay-invoice.ts`、`tax-lookup.ts` | — | `invoices`、`finance` | portal admin：finance、invoices、hk-invoice |
+| **AI 工具與點數** | `ai-tools.ts`、`ark-images.ts`、`ark-videos.ts`、`credits.ts`、`generations.ts`、`shared-tools.ts`、`ai-upgrade.ts`、`openai/` | `credit-billing.ts`（預扣→結算→退款）、`ark-client.ts`、`anthropic-client.ts`、`generationArchive.ts`、`rag.ts` | `ai-tool-results`、`custom-ai-tools`、`ai-tool-overrides`、`shared-ai-tools`、`credit-transactions`、`generation-history`、`conversations`、`messages`、`knowledge-base`、`ai-upgrade-submissions` | portal：ai-chat、ai-tools/、shared-tools/、ai-video-tools、credit-topup、credit-history |
+| **社群與內容** | `forum.ts`、`board.ts`、`article-share.ts`、`staffContent.ts` | `articleHtml.ts`、`seoCheck.ts` | `forum`、`announcements`、`resources`、`resource-download-logs`、`showcase-websites` | portal：forum、announcements、resource-downloads、showcase-websites；landing：Article、Showcase |
+| **諮詢服務** | `consultation-messages.ts`、`services.ts` | — | `consultations` | portal：consultation、enterprise-support |
+| **行銷、推薦與通知** | `newsletter.ts`、`email-templates.ts`、`referral.ts`、`manychat.ts`、`notify.ts`、`seminar-timer.ts`、`geo.ts` | `email.ts`、`emailTemplates.ts`、`slack.ts`、`line.ts`、`line-ai.ts`（LINE 客服小N）、`manychat-api.ts`、`userEvents.ts`、`studentMonthlyGift.ts`、`seminar-timer.ts` | `newsletter`、`referral`、`email-templates` | portal：referral；landing：Vsl、SeminarAd、ThankYou |
+| **外部整合與檔案** | `erp.ts`、`mcp.ts`、`mcp-oauth.ts`（SellCase）、`admin-integrations.ts`、`storage.ts`、`bunny-upload-handler.ts`、`*-image-upload-handler.ts` | `objectStorage.ts`、`objectAcl.ts`、`bunnyStorage.ts`、`google-sheets.ts`、`secret-crypto.ts`、`screenshot.ts` | `admin-integrations` | portal admin：integrations |
+
+## 三、管理後台（最需要注意）
+
+- 後端 **`routes/admin.ts` 約 7,000 行**，幾乎所有 `/api/admin/*` 都在這一個檔案。改後台功能時用搜尋找路徑，不要整檔讀。主要區塊（依路由數）：
+  `finance`（18）、`users`（17）、`lessons`（11）、`knowledge-base`（8）、`orders`（7）、`all-tools`、`purchases`、`announcements`、`showcase-websites`、`resources`、`custom-tools`、`invoices`、`consultations`、其餘零星。
+- 其他後台 API 已拆在獨立檔：`admin-integrations.ts`、`admin-promo-codes.ts`、`newsletter.ts`、`referral.ts`。
+- 前端後台頁：`artifacts/student-portal/src/pages/admin/admin-<功能>.tsx`，一頁對一個功能。
+- 將來若要拆 `admin.ts`，照上面的區塊一次拆一塊成 `routes/admin/<區塊>.ts`，先拆 `finance`、`users`。
+
+## 四、改東西前要知道的
+
+- **自動產生的檔案不要手改**：`lib/api-zod/src/generated/`、`lib/api-client-react/src/generated/`。
+- **金鑰放 Replit Secrets，不要寫進 `.replit` 或任何檔案。** 程式需要的環境變數清單見 `replit.md`。
+- 金流、發票、點數扣款都有冪等與簽章驗證，改之前先讀 `replit.md` 對應段落與 `docs/` 裡的合約文件。
+- 型別檢查一律從根目錄跑 `pnpm run typecheck`。
+- `.agents/memory/` 有 60 多份過去的經驗筆記，檔名就是主題，碰到相關功能先看。

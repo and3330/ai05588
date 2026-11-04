@@ -54,3 +54,6 @@ cookie.jar
 .credentials/
 */.credentials/
 generated-artifacts/
+
+# graphify analysis output (local only)
+graphify-out/
