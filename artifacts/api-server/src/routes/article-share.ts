@@ -390,6 +390,7 @@ router.get("/articles/:slug", async (req: Request, res: Response) => {
     })}
     <style>${PAGE_STYLE}${isHtml ? `
     .article-html { white-space:normal; }
+    .article-html pre { white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere; overflow-x:auto; max-width:100%; }
     .article-html img { max-width:100%; height:auto; border-radius:12px; }
     .article-html iframe { width:100%; aspect-ratio:16/9; height:auto; border:0; }
     .article-html h2,.article-html h3 { margin:1.2em 0 .5em; line-height:1.4; }
