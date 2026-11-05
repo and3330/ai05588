@@ -28,8 +28,10 @@ export async function selectAdminPage(kind: "users" | "orders", query: Record<st
     if (query.lifecycle && query.lifecycle !== "all") filters.push(`lifecycle=${param(query.lifecycle)}`);
   } else {
     base = `SELECT *, CASE
+      WHEN plan_code LIKE 'ai-staff%' THEN 'ai-staff-gorkbot'
       WHEN plan_code LIKE 'ai-video%' THEN 'ai-video'
       WHEN plan_code IN ('vibecoding','seminar') THEN 'vibecoding'
+      WHEN lower(product_name) LIKE ANY(ARRAY['%ai-staff%','%超級主理人%','%ai 主理人%','%ai主理人%']) THEN 'ai-staff-gorkbot'
       WHEN lower(product_name) LIKE ANY(ARRAY['%ai-video%','%ai 影音%','%商業影片%','%影音實戰%']) THEN 'ai-video'
       WHEN lower(product_name) LIKE ANY(ARRAY['%vibecoding%','%nocoding%','%ai創業家%','%ai 創業家%','%賺錢系統%','%創業套餐%']) THEN 'vibecoding'
       ELSE 'unknown' END AS course FROM (
@@ -45,7 +47,10 @@ export async function selectAdminPage(kind: "users" | "orders", query: Record<st
       const p = param(q);
       filters.push(`(${["order_number","product_name","name","email"].map(c=>`strpos(lower(coalesce(${c},'')),lower(${p}))>0`).join(" OR ")})`);
     }
-    for (const [input, column] of [["status","status"],["source","source"],["course","course"]] as const) {
+    const courseOrder = "(source='purchase' OR course<>'unknown' OR order_number LIKE 'COH%')";
+    if (query.source === "purchase") filters.push(courseOrder);
+    if (query.source === "order") filters.push(`NOT ${courseOrder}`);
+    for (const [input, column] of [["status","status"],["course","course"]] as const) {
       if (query[input] && query[input] !== "all") filters.push(`${column}=${param(query[input])}`);
     }
     if (query.invoice === "yes") filters.push("invoice_required=true");

@@ -95,36 +95,12 @@ function isTWD(currency?: string): boolean {
   return !currency || currency.toUpperCase() === "TWD";
 }
 
-type ResolvedCourse = "vibecoding" | "ai-video" | null;
+import { inferCourse, isCourseOrder, type ResolvedCourse } from "../../lib/adminOrderCourse";
 
 import { ListPagination } from "../../components/admin/list-pagination";
 
-function inferCourse(productName: string | null | undefined, planCode: string | null | undefined): ResolvedCourse {
-  if (planCode) {
-    if (planCode === "ai-video" || planCode.startsWith("ai-video")) return "ai-video";
-    if (planCode === "vibecoding" || planCode === "seminar") return "vibecoding";
-  }
-  if (!productName) return null;
-  const n = productName.toLowerCase();
-  if (
-    n.includes("ai-video") ||
-    n.includes("ai 影音") ||
-    n.includes("商業影片") ||
-    productName.includes("AI 影音") ||
-    productName.includes("影音實戰")
-  ) return "ai-video";
-  if (
-    n.includes("vibecoding") ||
-    n.includes("nocoding") ||
-    productName.includes("AI創業家") ||
-    productName.includes("AI 創業家") ||
-    productName.includes("賺錢系統") ||
-    productName.includes("創業套餐")
-  ) return "vibecoding";
-  return null;
-}
-
 const COURSE_BADGE: Record<Exclude<ResolvedCourse, null>, { label: string; cls: string }> = {
+  "ai-staff-gorkbot": { label: "AI 超級主理人", cls: "bg-blue-100 text-blue-700 border-blue-200" },
   vibecoding: { label: "AI創業家", cls: "bg-violet-100 text-violet-700 border-violet-200" },
   "ai-video": { label: "AI商業影音實戰", cls: "bg-orange-100 text-orange-700 border-orange-200" },
 };
@@ -1426,7 +1402,7 @@ export default function AdminOrders() {
   const [loadError,setLoadError]=React.useState<string|null>(null);
   const requestId=React.useRef(0);
   const [statusFilter, setStatusFilter] = React.useState("all");
-  const [courseFilter, setCourseFilter] = React.useState<"all" | "vibecoding" | "ai-video" | "unknown">("all");
+  const [courseFilter, setCourseFilter] = React.useState<"all" | Exclude<ResolvedCourse, null> | "unknown">("all");
   const [sourceFilter, setSourceFilter] = React.useState("all");
   const [invoiceFilter, setInvoiceFilter] = React.useState("all");
   const [editOrder, setEditOrder] = React.useState<Order | null>(null);
@@ -1602,8 +1578,8 @@ export default function AdminOrders() {
     return <div className="text-center py-20 text-muted-foreground">沒有權限</div>;
   }
 
-  const purchaseCount = orders.filter((o) => o.source === "purchase").length;
-  const topupCount = orders.filter((o) => o.source === "order").length;
+  const purchaseCount = orders.filter(isCourseOrder).length;
+  const topupCount = orders.filter((o) => !isCourseOrder(o)).length;
 
   const filteredOrders = orders; // Search and filters cover all records on the server.
 
@@ -1682,7 +1658,7 @@ export default function AdminOrders() {
         : "";
       return [
         o.orderNumber,
-        o.source === "purchase" ? "課程" : "充值",
+        isCourseOrder(o) ? "課程" : "充值",
         o.userName || "",
         o.userEmail || "",
         o.userPhone || "",
@@ -2078,6 +2054,7 @@ export default function AdminOrders() {
             <option value="all">全部課程</option>
             <option value="vibecoding">AI創業家</option>
             <option value="ai-video">AI商業影音實戰</option>
+            <option value="ai-staff-gorkbot">AI 超級主理人</option>
             <option value="unknown">未分類</option>
           </select>
           <select
@@ -2166,6 +2143,8 @@ export default function AdminOrders() {
             <tbody>
               {filteredOrders.map((order) => {
                 const isPurchase = order.source === "purchase";
+                const courseOrder = isCourseOrder(order);
+                const course = inferCourse(order.productName, order.planCode);
                 return (
                   <React.Fragment key={`${order.source}-${order.id}`}>
                   <tr className="border-b border-border/50 hover:bg-muted/20 transition-colors">
@@ -2181,9 +2160,9 @@ export default function AdminOrders() {
                     {col("type") && (
                     <td className="px-3 py-3">
                       <div className="flex flex-col gap-1">
-                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium ${isPurchase ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
-                          {isPurchase ? <ShoppingCart className="w-3 h-3" /> : <Coins className="w-3 h-3" />}
-                          {isPurchase ? "課程" : "充值"}
+                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium ${courseOrder ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
+                          {courseOrder ? <ShoppingCart className="w-3 h-3" /> : <Coins className="w-3 h-3" />}
+                          {courseOrder ? "課程" : "充值"}
                         </span>
                         {(() => {
                           const ch = order.paymentChannel || order.paymentGateway;
@@ -2290,6 +2269,8 @@ export default function AdminOrders() {
                     )}
                     <td className="px-3 py-3">
                       <div className="flex flex-col gap-0.5">
+                        {course && <span className={`inline-block w-fit rounded border px-1.5 py-0.5 text-xs ${COURSE_BADGE[course].cls}`}>{COURSE_BADGE[course].label}</span>}
+                        {courseOrder && !col("product") && <span className="max-w-64 text-xs leading-relaxed text-muted-foreground">{order.productName}</span>}
                         {(() => {
                           const t = (order as { tier?: string | null }).tier;
                           if (t === "full") return <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-700 w-fit">Full</span>;

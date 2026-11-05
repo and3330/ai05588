@@ -11,6 +11,7 @@ test("page validation and legacy compatibility",()=>{
 
 test("SQL pagination and all-record search/filtering, with rollback",async()=>{
   const client=await pool.connect();
+  assert.equal((await client.query("SELECT current_database() AS name")).rows[0].name, "heliumdb", "development database only");
   await client.query("BEGIN");
   const tag=`paging-${crypto.randomUUID()}`;
   try {
@@ -39,5 +40,18 @@ test("SQL pagination and all-record search/filtering, with rollback",async()=>{
     assert.equal((await selectAdminPage("orders",{page:1,search:tag,source:"purchase"},client))!.total,0);
     assert.equal((await selectAdminPage("orders",{page:1,search:tag,status:"paid"},client))!.total,0);
     assert.equal((await selectAdminPage("orders",{page:1,search:tag,invoice:"yes"},client))!.total,0);
+    for (const [number, name, plan] of [
+      [`COH${tag}`, `AI 超級主理人｜實體班 ${tag}`, null],
+      [`ADD${tag}`, `學員加購課程 ${tag}`, "ai-staff-gorkbot"],
+    ]) {
+      await client.query("INSERT INTO orders(user_id,order_number,product_name,plan_code,amount,status) VALUES($1,$2,$3,$4,12800,'failed')",
+        [ids[0],number,name,plan]);
+    }
+    const staff = (await selectAdminPage("orders",{page:1,search:tag,course:"ai-staff-gorkbot"},client))!;
+    assert.equal(staff.total,2);
+    assert.ok(staff.rows.every(r=>r.source==="order"),"storage source stays unchanged for editing");
+    assert.equal((await selectAdminPage("orders",{page:1,search:tag,source:"purchase"},client))!.total,2,"course type includes cohort records");
+    assert.equal((await selectAdminPage("orders",{page:1,search:tag,source:"order"},client))!.total,23,"top-ups exclude course records");
+    assert.equal((await selectAdminPage("orders",{page:1,search:tag,course:"unknown"},client))!.total,23);
   }finally{await client.query("ROLLBACK");client.release();await pool.end();}
 });
