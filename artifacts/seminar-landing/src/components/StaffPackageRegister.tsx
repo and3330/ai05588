@@ -4,6 +4,9 @@ import { useCohorts, isBookable, twd, dispatchCohortPayment, type Cohort, type C
 import { RegisterHeader } from "./PhysicalClassesStory";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "./PurchaseAgreement";
 import CourseChoiceSelector, { type CourseChoice } from "./CourseChoiceSelector";
+import { PhysicalClassesBanner } from "./PhysicalClassesBanner";
+import StaffValueSummary from "./StaffValueSummary";
+import "./physical-classes.css";
 
 // AI 超級主理人 package: online course access + exactly one class (physical or live).
 // Buyer either picks a date now or pays first and redeems a date later in the portal
@@ -254,15 +257,19 @@ export default function StaffPackageRegister() {
     } catch (err) { setError(err instanceof Error ? err.message : "付款失敗"); setBusy(false); }
   }
 
-  const field = "w-full rounded-xl border border-border bg-background px-4 py-3 text-base outline-none transition focus-visible:ring-2 focus-visible:ring-primary/50";
+  const field = "w-full min-w-0 rounded-xl border border-[hsl(240_20%_12%/0.2)] bg-[hsl(36_50%_99%)] px-4 py-3 text-base outline-none transition focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-60";
   if (offerOnly) return <main className="min-h-screen bg-background p-8 text-foreground"><RegisterHeader /><h1 className="mt-8 text-2xl font-bold">每月直播為學員贈品</h1><p className="mt-4">贈送一年，不再單獨販售。請登入學員後台查看課程與有效期限。</p><a className="mt-6 inline-block text-primary underline" href="/student-portal/my-courses">前往我的課程</a></main>;
   const card = "rounded-2xl border bg-[hsl(36_50%_99%)] p-5 md:p-6";
 
   return <main className="min-h-[100dvh] bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
+    <div className="mx-auto max-w-6xl px-0 sm:px-5 sm:pt-4"><div className="overflow-hidden sm:rounded-2xl"><PhysicalClassesBanner /></div></div>
     <RegisterHeader />
     <p className="mx-auto max-w-6xl px-5 pt-6 text-lg font-bold text-primary" data-testid="text-staff-course">報名課程：AI 超級主理人｜打造你的第一支 AI 數位軍團</p>
-    <div className="mx-auto grid max-w-6xl gap-10 px-5 py-10 lg:grid-cols-[1fr_400px]">
-      <section className="space-y-8" aria-labelledby="staff-h">
+    <ol className="mx-auto mt-3 flex max-w-6xl flex-wrap gap-x-4 gap-y-1 px-5 text-xs font-bold text-[hsl(240_10%_32%)]" aria-label="報名步驟">
+      {["選方案", "選上課方式與日期", "填資料並付款"].map((t, i) => <li key={t} className="flex items-center gap-1.5"><span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{i + 1}</span>{t}</li>)}
+    </ol>
+    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-5 md:gap-10 md:py-10 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <section className="min-w-0 space-y-8" aria-labelledby="staff-h">
         <h2 id="staff-h" className="sr-only">選擇方案</h2>
 
         {offerOnly ? <MonthlyLiveOnly offer={liveOffer} loading={!pkgs && !pkgErr} err={pkgErr} retry={() => setPkgRev(v => v + 1)} user={user} isAlumni={isAlumni} checking={checking} />
@@ -287,7 +294,7 @@ export default function StaffPackageRegister() {
                 const p = pkgs.find(x => x.deliveryMode === m);
                 const on = mode === m;
                 return <button key={m} type="button" role="radio" aria-checked={on} disabled={!p} onClick={() => pickMode(m)} data-testid={`button-package-${m}`}
-                  className={`${card} text-left transition disabled:cursor-not-allowed disabled:opacity-40 ${on ? "border-primary ring-2 ring-primary/30" : "border-[hsl(240_20%_12%/0.12)] hover:border-primary/50"}`}>
+                  className={`${card} text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 ${on ? "border-primary ring-2 ring-primary/30" : "border-[hsl(240_20%_12%/0.12)] hover:border-primary/50"}`}>
                   <p className="text-xs text-[hsl(240_10%_40%)]">錄播課程 + 一堂{MODE_LABEL[m]}</p>
                   <p className="mt-1 text-2xl font-black">{MODE_LABEL[m]}</p>
                   <p className="mt-2 text-sm text-[hsl(240_10%_35%)]">{m === "physical" ? "到實體教室現場上課，地點依所選梯次。" : "線上同步直播參加，平台依所選梯次。"}</p>
@@ -314,7 +321,7 @@ export default function StaffPackageRegister() {
           <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="選日期時機">
             {([["now", "現在選日期", "從開放的" + MODE_LABEL[pkg.deliveryMode] + "梯次中選一場"], ["later", "付款後再選日期", "先取得線上課程權限，之後到學員後台免費選日期"]] as const).map(([t, title, sub]) =>
               <button key={t} type="button" role="radio" aria-checked={timing === t} data-testid={`button-timing-${t}`} onClick={() => { setTiming(t); setError(""); if (t === "later") cohorts.setSelectedId(""); }}
-                className={`rounded-2xl border p-4 text-left transition ${timing === t ? "border-primary bg-primary/5" : "border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]"}`}>
+                className={`rounded-2xl border p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${timing === t ? "border-primary bg-primary/5" : "border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]"}`}>
                 <p className="font-bold">{title}</p><p className="mt-1 text-xs text-[hsl(240_10%_35%)]">{sub}</p></button>)}
           </div>
           {timing === "now" && <div className="mt-4">
@@ -326,7 +333,7 @@ export default function StaffPackageRegister() {
               : <ul className="space-y-3">{matching.map(c => {
                 const ok = isBookable(c); const on = cohorts.selectedId === String(c.id);
                 return <li key={c.id}><button type="button" disabled={!ok} aria-pressed={on} onClick={() => { cohorts.setSelectedId(String(c.id)); setError(""); }} data-testid={`button-cohort-${c.id}`}
-                  className={`w-full rounded-2xl border p-4 text-left transition disabled:opacity-45 ${on ? "border-primary ring-2 ring-primary/30 bg-[hsl(36_50%_99%)]" : "border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]"}`}>
+                  className={`w-full rounded-2xl border p-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-45 ${on ? "border-primary ring-2 ring-primary/30 bg-[hsl(36_50%_99%)]" : "border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)]"}`}>
                   <span className="flex justify-between gap-3"><b>{c.name}</b><span className="font-mono text-xs">{ok ? `剩 ${c.remainingSeats} 位` : c.remainingSeats <= 0 ? "已額滿" : "已截止"}</span></span>
                   <span className="block text-sm text-[hsl(240_10%_35%)]">{c.deliveryMode === "live" ? "平台：" : "地點："}{c.location}</span>
                   {c.sessions.map((s, i) => <span key={i} className="block text-xs">{full(s.startsAt)} 起</span>)}
@@ -335,6 +342,7 @@ export default function StaffPackageRegister() {
               })}</ul>}
           </div>}
         </div>}
+        {(choice === "" || choice === "staff" || choice === "bundle") && <StaffValueSummary />}
         {pkg && choice === "staff" && <div className="rounded-2xl border border-primary bg-primary/5 p-4 text-sm" data-testid="gift-monthly-live">
           <b>贈送每月直播更新升級說明會一年</b>
           <p className="mt-1 text-xs text-[hsl(240_10%_35%)]">不另收費，自付款成功起一年內有效，不會自動續約。實際直播內容依每月上架為準。</p>
@@ -343,7 +351,8 @@ export default function StaffPackageRegister() {
 
       <aside aria-labelledby="pay-h" className="lg:sticky lg:top-6 lg:self-start">
         <div className="rounded-3xl border border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)] p-5 shadow-[0_20px_50px_-30px_hsl(258_60%_30%/0.45)] md:p-6">
-          <h2 id="pay-h" className="text-xl font-black">訂單</h2>
+          <h2 id="pay-h" className="text-xl font-black">訂單摘要</h2>
+          <p className="mt-1 text-xs text-[hsl(240_10%_32%)]">付款金額以所選方案的伺服器價格為準。</p>
           {error && <p role="alert" className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive" data-testid="text-error">{error}</p>}
           {offerOnly ? (liveOffer ? <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="staff-summary">
               <p className="font-bold">AI 超級主理人・每月直播課年度方案</p>
@@ -410,7 +419,7 @@ export default function StaffPackageRegister() {
               <legend className="mb-2 text-sm font-bold">付款方式</legend>
               <div className="space-y-2">{GATEWAYS.map(g => {
                 const disabled = !!g.min && !!pkg && expected < g.min;
-                return <label key={g.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm ${method === g.id ? "border-primary bg-primary/5" : "border-border"} ${disabled ? "cursor-not-allowed opacity-45" : ""}`}>
+                return <label key={g.id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/50 ${method === g.id ? "border-primary bg-primary/5" : "border-border"} ${disabled ? "cursor-not-allowed opacity-45" : ""}`}>
                   <input type="radio" name="sp-gateway" disabled={disabled} checked={method === g.id} onChange={() => setMethod(g.id)} className="accent-[hsl(var(--primary))]" data-testid={`radio-gateway-${g.id}`} />
                   <span className="flex-1"><b>{g.label}</b><span className="block text-xs text-muted-foreground">{g.note}</span></span>
                 </label>;
@@ -433,10 +442,10 @@ export default function StaffPackageRegister() {
             </div>
             <details className="rounded-xl border border-border p-3 text-sm"><summary className="cursor-pointer font-bold">購課合約（{CONTRACT_VERSION}）</summary><div className="mt-3 max-h-64 overflow-auto"><PurchaseAgreementContent /></div></details>
             {needConsent && (policy ? <label className="flex items-start gap-2 rounded-xl border border-primary/40 bg-primary/5 p-3 text-sm" data-testid="label-attendance-consent">
-              <input type="checkbox" className="mt-1" checked={consent} onChange={e => { setConsent(e.target.checked); setError(""); }} aria-required="true" data-testid="checkbox-attendance-consent" />
+              <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" checked={consent} onChange={e => { setConsent(e.target.checked); setError(""); }} aria-required="true" data-testid="checkbox-attendance-consent" />
               <span>{policy.text}<span className="sr-only">（必填）</span></span></label>
               : <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm">上課出席政策載入失敗，暫時無法付款。<button type="button" className="underline" onClick={() => setPkgRev(v => v + 1)}>重新載入</button></p>)}
-            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={agreed} onChange={e => setAgreed(e.target.checked)} data-testid="checkbox-agree" />我已閱讀並同意購課合約、<a href="/terms" className="underline">服務條款</a>與<a href="/privacy" className="underline">隱私政策</a></label>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]" checked={agreed} onChange={e => setAgreed(e.target.checked)} data-testid="checkbox-agree" />我已閱讀並同意購課合約、<a href="/terms" className="underline">服務條款</a>與<a href="/privacy" className="underline">隱私政策</a></label>
             {activeRequote && <div role="alert" className="space-y-3 rounded-xl border border-primary bg-primary/5 p-4 text-sm" data-testid="staff-requote">
               <p>伺服器確認的應付金額為 <b>{twd(activeRequote.amountTwd)}</b>，與頁面顯示的 {twd(expected)} 不同。尚未付款。</p>
               <div className="flex flex-wrap gap-2">
@@ -444,7 +453,7 @@ export default function StaffPackageRegister() {
                 <button type="button" className="rounded-lg border border-border px-4 py-2" onClick={() => { setRequote(null); setPkgRev(v => v + 1); }}>重新整理價格</button>
               </div>
             </div>}
-            <button disabled={busy || quoting || !consentOk || (isEnt ? !entOffer : offerOnly ? !liveOffer || !alumni : !pkg || bundleBlocked || (choice !== "staff" && choice !== "bundle"))} className="w-full rounded-2xl bg-primary py-4 text-lg font-black text-primary-foreground transition hover:translate-y-[-1px] disabled:opacity-50" data-testid="button-pay">
+            <button disabled={busy || quoting || !consentOk || (isEnt ? !entOffer : offerOnly ? !liveOffer || !alumni : !pkg || bundleBlocked || (choice !== "staff" && choice !== "bundle"))} className="w-full rounded-2xl bg-primary py-4 text-lg font-black text-primary-foreground transition motion-safe:hover:translate-y-[-1px] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[hsl(240_20%_12%)] disabled:opacity-50" data-testid="button-pay">
               {busy ? "建立付款中…" : couponPending ? (quoting ? "驗證優惠碼中…" : "套用優惠碼並確認金額") : (offerOnly ? liveOffer && alumni : pkg) ? `前往付款 ${twd(expected)}` : "請先選擇方案"}
             </button>
             <p className="text-xs leading-relaxed text-muted-foreground">金額以伺服器確認為準，若與頁面不同會先請你確認。選擇「付款後再選日期」時，付款完成後到學員後台「我的報名梯次」選日期，不會再次收費。</p>
