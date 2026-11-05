@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { isStaffRegistrationMessage, staffPixel } from "../lib/staffPixel";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Loader2, X } from "lucide-react";
 
@@ -27,9 +26,18 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
     if (!open || !embedUrl) return;
     const id = embedUrl.split("/").pop()!;
     const receive = (event: MessageEvent) => {
-      if (isStaffRegistrationMessage(event, frame.current?.contentWindow ?? null, id)) {
-        staffPixel("CompleteRegistration", { webinar_id: id, status: true, currency: "TWD", value: 0 }, `webinar:${id}`);
+      if (event.source === frame.current?.contentWindow && event.origin === window.location.origin &&
+          event.data?.type === "ai-university:handoff-ready") {
+        void fetch("/api/sellcase/handoff/result", { credentials: "include", cache: "no-store" })
+          .then(async r => {
+            if (!r.ok) return;
+            const result = await r.json();
+            if (result.webinarId === id && result.registrationId) window.location.assign("/physical-classes/thanks");
+          }).catch(() => { /* Embedded result and support remain visible. */ });
+        return;
       }
+      // Legacy provider postMessages do not prove a server-verified registration.
+      // Conversion is emitted only by the verified top-level thanks page.
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);

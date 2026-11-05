@@ -43,6 +43,7 @@ import cohortCheckoutRouter from "./cohortCheckout";
 import staffPackagesRouter from "./staffPackages";
 import staffContentRouter from "./staffContent";
 import courseBundlesRouter from "./courseBundles";
+import sellcaseHandoffRouter from "./sellcase-handoff";
 
 const router: IRouter = Router();
 
@@ -90,5 +91,6 @@ router.use(cohortCheckoutRouter);
 router.use(staffPackagesRouter);
 router.use(staffContentRouter);
 router.use(courseBundlesRouter);
+router.use(sellcaseHandoffRouter);
 
 export default router;

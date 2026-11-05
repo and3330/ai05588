@@ -1,10 +1,18 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
   <head>
-    <!-- The completion page is currently page-only. Never expose an incoming
-         one-time handoff to analytics/referrers before server exchange exists. -->
+    <!-- Consume the one-time handoff before analytics sees the URL. Never persist it. -->
     <script>
       if (/\/physical-classes\/thanks\/?$/.test(window.location.pathname)) {
+        (function () {
+          var handoff = new URLSearchParams(window.location.search).get("handoff");
+          window.takeSellCaseHandoff = function () {
+            var value = handoff;
+            handoff = null;
+            delete window.takeSellCaseHandoff;
+            return value;
+          };
+        })();
         window.history.replaceState(window.history.state, "", window.location.pathname);
         var thanksReferrer = document.createElement("meta");
         thanksReferrer.name = "referrer";

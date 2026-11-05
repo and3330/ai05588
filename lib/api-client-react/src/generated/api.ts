@@ -42,6 +42,7 @@ import type {
   CreditsBalance,
   DisconnectSellcase200,
   ErrorResponse,
+  ExchangeSellcaseRegistrationBody,
   GenerateAiToolBody,
   GenerationRecord,
   GetAdminCourseStudentsParams,
@@ -67,6 +68,7 @@ import type {
   RevokeMcpApp200,
   SaveAssignmentRequest,
   SelectPublicSellcase200,
+  SellcaseVerifiedRegistration,
   SendOpenaiMessageBody,
 } from "./api.schemas";
 
@@ -78,6 +80,237 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+export const getInitializeSellcaseHandoffUrl = () => {
+  return `/api/sellcase/handoff/session`;
+};
+
+export const initializeSellcaseHandoff = async (
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getInitializeSellcaseHandoffUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getInitializeSellcaseHandoffMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["initializeSellcaseHandoff"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
+    void
+  > = () => {
+    return initializeSellcaseHandoff(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type InitializeSellcaseHandoffMutationResult = NonNullable<
+  Awaited<ReturnType<typeof initializeSellcaseHandoff>>
+>;
+
+export type InitializeSellcaseHandoffMutationError = ErrorType<unknown>;
+
+export const useInitializeSellcaseHandoff = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getInitializeSellcaseHandoffMutationOptions(options));
+};
+
+export const getExchangeSellcaseRegistrationUrl = () => {
+  return `/api/sellcase/handoff/exchange`;
+};
+
+export const exchangeSellcaseRegistration = async (
+  exchangeSellcaseRegistrationBody: ExchangeSellcaseRegistrationBody,
+  options?: RequestInit,
+): Promise<SellcaseVerifiedRegistration> => {
+  return customFetch<SellcaseVerifiedRegistration>(
+    getExchangeSellcaseRegistrationUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(exchangeSellcaseRegistrationBody),
+    },
+  );
+};
+
+export const getExchangeSellcaseRegistrationMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
+    TError,
+    { data: BodyType<ExchangeSellcaseRegistrationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
+  TError,
+  { data: BodyType<ExchangeSellcaseRegistrationBody> },
+  TContext
+> => {
+  const mutationKey = ["exchangeSellcaseRegistration"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
+    { data: BodyType<ExchangeSellcaseRegistrationBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return exchangeSellcaseRegistration(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ExchangeSellcaseRegistrationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof exchangeSellcaseRegistration>>
+>;
+export type ExchangeSellcaseRegistrationMutationBody =
+  BodyType<ExchangeSellcaseRegistrationBody>;
+export type ExchangeSellcaseRegistrationMutationError = ErrorType<void>;
+
+export const useExchangeSellcaseRegistration = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
+    TError,
+    { data: BodyType<ExchangeSellcaseRegistrationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
+  TError,
+  { data: BodyType<ExchangeSellcaseRegistrationBody> },
+  TContext
+> => {
+  return useMutation(getExchangeSellcaseRegistrationMutationOptions(options));
+};
+
+export const getGetSellcaseRegistrationUrl = () => {
+  return `/api/sellcase/registration`;
+};
+
+export const getSellcaseRegistration = async (
+  options?: RequestInit,
+): Promise<GetSellcaseRegistration200> => {
+  return customFetch<GetSellcaseRegistration200>(
+    getGetSellcaseRegistrationUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetSellcaseRegistrationQueryKey = () => {
+  return [`/api/sellcase/registration`] as const;
+};
+
+export const getGetSellcaseRegistrationQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSellcaseRegistration>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSellcaseRegistration>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetSellcaseRegistrationQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSellcaseRegistration>>
+  > = ({ signal }) => getSellcaseRegistration({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSellcaseRegistration>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSellcaseRegistrationQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSellcaseRegistration>>
+>;
+export type GetSellcaseRegistrationQueryError = ErrorType<unknown>;
+
+export function useGetSellcaseRegistration<
+  TData = Awaited<ReturnType<typeof getSellcaseRegistration>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSellcaseRegistration>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSellcaseRegistrationQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 export const getGetMcpAppsUrl = () => {
   return `/api/admin/mcp/apps`;
@@ -806,78 +1039,6 @@ export const useSelectPublicSellcase = <
 > => {
   return useMutation(getSelectPublicSellcaseMutationOptions(options));
 };
-
-export const getGetSellcaseRegistrationUrl = () => {
-  return `/api/sellcase/registration`;
-};
-
-export const getSellcaseRegistration = async (
-  options?: RequestInit,
-): Promise<GetSellcaseRegistration200> => {
-  return customFetch<GetSellcaseRegistration200>(
-    getGetSellcaseRegistrationUrl(),
-    {
-      ...options,
-      method: "GET",
-    },
-  );
-};
-
-export const getGetSellcaseRegistrationQueryKey = () => {
-  return [`/api/sellcase/registration`] as const;
-};
-
-export const getGetSellcaseRegistrationQueryOptions = <
-  TData = Awaited<ReturnType<typeof getSellcaseRegistration>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getSellcaseRegistration>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey =
-    queryOptions?.queryKey ?? getGetSellcaseRegistrationQueryKey();
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getSellcaseRegistration>>
-  > = ({ signal }) => getSellcaseRegistration({ signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getSellcaseRegistration>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetSellcaseRegistrationQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getSellcaseRegistration>>
->;
-export type GetSellcaseRegistrationQueryError = ErrorType<unknown>;
-
-export function useGetSellcaseRegistration<
-  TData = Awaited<ReturnType<typeof getSellcaseRegistration>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getSellcaseRegistration>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetSellcaseRegistrationQueryOptions(options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
 
 export const getGetAdminCourseStudentsUrl = (
   courseId: number,

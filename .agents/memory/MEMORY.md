@@ -1,4 +1,5 @@
 - [Public knowledge policy](public-knowledge-policy.md) — explicitly public knowledge articles join AI 知識庫; exclude announcements and never bulk-publish learner-only content.
+- [SellCase handoff contract](sellcase-handoff-contract.md) — one-time ten-minute credentials, no retry after ambiguous consumption; iframe redirect requires verified parent handoff.
 - [Voucher pause policy](voucher-redemption-toggle.md) — disabling pauses all unused vouchers, including issued ones; never cancels existing bookings.
 - [Admin pagination boundaries](admin-list-pagination.md) — search all records before paging; page-local selections and financial summaries must be explicit.
 - [Production CHECK synchronization](production-check-constraint-sync.md) — publishing alone does not prove voucher constraints migrated; verify production definitions before declaring fixed.

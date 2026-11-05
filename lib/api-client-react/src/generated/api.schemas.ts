@@ -5,6 +5,23 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type SellcaseVerifiedRegistrationKind =
+  (typeof SellcaseVerifiedRegistrationKind)[keyof typeof SellcaseVerifiedRegistrationKind];
+
+export const SellcaseVerifiedRegistrationKind = {
+  instant: "instant",
+  scheduled: "scheduled",
+} as const;
+
+export interface SellcaseVerifiedRegistration {
+  kind: SellcaseVerifiedRegistrationKind;
+  registrationId: string;
+  webinarId: string;
+  title: string;
+  startsAt?: string;
+  watchUrl?: string;
+}
+
 export type CoursePermanentRightMode =
   (typeof CoursePermanentRightMode)[keyof typeof CoursePermanentRightMode];
 
@@ -666,6 +683,14 @@ export interface AiToolResultResponse {
   result: string;
   createdAt: string;
 }
+
+export type ExchangeSellcaseRegistrationBody = {
+  /**
+   * @minLength 1
+   * @maxLength 4096
+   */
+  handoff: string;
+};
 
 export type GetMcpApps200 = { [key: string]: unknown };
 

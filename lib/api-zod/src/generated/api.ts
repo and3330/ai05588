@@ -7,6 +7,26 @@
  */
 import * as zod from "zod";
 
+export const exchangeSellcaseRegistrationBodyHandoffMax = 4096;
+
+export const ExchangeSellcaseRegistrationBody = zod.object({
+  handoff: zod.string().min(1).max(exchangeSellcaseRegistrationBodyHandoffMax),
+});
+
+export const ExchangeSellcaseRegistrationResponse = zod.object({
+  kind: zod.enum(["instant", "scheduled"]),
+  registrationId: zod.string(),
+  webinarId: zod.string(),
+  title: zod.string(),
+  startsAt: zod.string().optional(),
+  watchUrl: zod.string().optional(),
+});
+
+export const GetSellcaseRegistrationResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
 export const GetMcpAppsResponse = zod.record(zod.string(), zod.unknown());
 
 export const RevokeMcpAppParams = zod.object({
@@ -40,11 +60,6 @@ export const DisconnectSellcaseResponse = zod.record(
 );
 
 export const SelectPublicSellcaseResponse = zod.record(
-  zod.string(),
-  zod.unknown(),
-);
-
-export const GetSellcaseRegistrationResponse = zod.record(
   zod.string(),
   zod.unknown(),
 );

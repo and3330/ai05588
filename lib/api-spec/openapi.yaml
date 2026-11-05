@@ -31,6 +31,45 @@ tags:
   - name: stripe
     description: Payment and checkout operations
 paths:
+  /sellcase/handoff/session:
+    post:
+      operationId: initializeSellcaseHandoff
+      responses:
+        "200":
+          description: Cookie session initialized; same-origin POST required.
+  /sellcase/handoff/exchange:
+    post:
+      operationId: exchangeSellcaseRegistration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [handoff]
+              properties:
+                handoff: { type: string, minLength: 1, maxLength: 4096 }
+      responses:
+        "200":
+          description: Verified registration; contact data excluded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellcaseVerifiedRegistration"
+        "409": { description: "Missing session, pending or already consumed exchange." }
+        "410": { description: Expired or consumed upstream handoff. }
+        "503": { description: Integration not configured. }
+  /sellcase/handoff/result:
+    get:
+      operationId: getSellcaseRegistration
+      responses:
+        "200":
+          description: Session-bound verified registration, no-store.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SellcaseVerifiedRegistration"
+        "404": { description: No saved verified registration. }
   /admin/mcp/apps:
     get:
       operationId: getMcpApps
@@ -1143,6 +1182,16 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
+    SellcaseVerifiedRegistration:
+      type: object
+      required: [kind, registrationId, webinarId, title]
+      properties:
+        kind: { type: string, enum: [instant, scheduled] }
+        registrationId: { type: string }
+        webinarId: { type: string }
+        title: { type: string }
+        startsAt: { type: string }
+        watchUrl: { type: string }
     CourseStudentRoster:
       type: object
       required: [students, total, page, pageSize, asOf]

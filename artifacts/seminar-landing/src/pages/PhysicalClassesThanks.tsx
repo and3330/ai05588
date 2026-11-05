@@ -1,18 +1,18 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { loadHandoff, type HandoffResult } from "../lib/sellcaseHandoff";
+import { staffPixel } from "../lib/staffPixel";
 import { Navbar } from "../components/Navbar";
 import { PhysicalClassesBanner } from "../components/PhysicalClassesBanner";
 
 /*
  * READINESS BOUNDARY
- * - This page is presentation-only. The external handoff API (auth + response contract) is NOT yet defined.
- * - A parent may pass `instant` / `scheduled` ONLY after a server-verified exchange.
+ * - State comes ONLY from a server-verified exchange or its session-bound saved result.
  * - NEVER derive state from query params (mode, watch URL, etc.). A direct visit proves nothing.
- * - The default route therefore renders `unavailable`.
- * - No fbq / conversion tracking here.
+ * - Tokens and watch URLs must never enter tracking parameters.
  */
 
 export type ThanksState =
-  | { kind: "instant"; watchUrl: string; title: string }
+  | { kind: "instant"; watchUrl?: string; title: string }
   | { kind: "scheduled"; title: string; startsAt?: string }
   | { kind: "unavailable" };
 
@@ -67,10 +67,10 @@ function Eyebrow({ children }: { children: string }) {
 export function PhysicalClassesThanksView({ state }: { state: ThanksState }) {
   let body: ReactNode;
   if (state.kind === "instant") {
-    const url = safeWatchUrl(state.watchUrl);
+    const url = state.watchUrl ? safeWatchUrl(state.watchUrl) : null;
     body = <>
       <Eyebrow>免費體驗課・報名完成</Eyebrow>
-      <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]">報名完成，<br />現在就可以開始觀看</h1>
+      <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]">報名完成{url && <>，<br />現在就可以開始觀看</>}</h1>
       <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]" data-testid="text-thanks-title">{state.title}</p>
       {url ? <a href={url} target="_blank" rel="noopener noreferrer" data-testid="link-watch-now"
         className={`mt-8 inline-flex min-h-14 w-full items-center justify-center rounded-full bg-[hsl(240_50%_16%)] px-8 text-lg font-bold text-[hsl(40_40%_97%)] shadow-[0_10px_30px_-12px_hsl(258_60%_30%/0.6)] transition-transform hover:-translate-y-0.5 sm:w-auto ${focus}`}>
@@ -110,8 +110,33 @@ export function PhysicalClassesThanksView({ state }: { state: ThanksState }) {
   </article>;
 }
 
-/** Default route: no verified exchange exists yet, so always `unavailable`. */
+/** Query strings never determine a successful registration. */
 export default function PhysicalClassesThanks() {
+  const [result, setResult] = useState<HandoffResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    let trackingTimer: ReturnType<typeof setInterval> | undefined;
+    loadHandoff().then(data => {
+      if (!active) return;
+      setResult(data); setLoading(false);
+      if (window.parent !== window) {
+        // The parent verifies origin/source AND fetches the session result itself.
+        window.parent.postMessage({ type: "ai-university:handoff-ready" }, window.location.origin);
+      } else {
+        const track = () => {
+          if (typeof window.fbq !== "function") return;
+          staffPixel("CompleteRegistration", { webinar_id: data.webinarId, currency: "TWD", value: 0 },
+            `registration:${data.registrationId}`);
+          if (trackingTimer) clearInterval(trackingTimer);
+        };
+        trackingTimer = setInterval(track, 1000);
+        track();
+      }
+    }).catch(e => { if (active) { setError(e.message); setLoading(false); } });
+    return () => { active = false; if (trackingTimer) clearInterval(trackingTimer); };
+  }, []);
   useEffect(() => {
     const prevTitle = document.title;
     document.title = "報名結果｜AI 超級主理人 — AI大學|AI University";
@@ -125,7 +150,10 @@ export default function PhysicalClassesThanks() {
     <Navbar />
     <main className="pt-[84px]">
       <PhysicalClassesBanner />
-      <PhysicalClassesThanksView state={{ kind: "unavailable" }} />
+      {loading ? <p role="status" className="p-12 text-center">正在確認報名資訊，請稍候…</p> : <>
+        {error && <p role="alert" className="mx-auto max-w-[720px] px-5 pt-6 text-center">{error}</p>}
+        <PhysicalClassesThanksView state={result || { kind: "unavailable" }} />
+      </>}
     </main>
   </div>;
 }
