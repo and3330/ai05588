@@ -28,14 +28,15 @@ const COUNTRY_CODES = [
   { code: "+81", label: "日本 +81" }, { code: "+1", label: "美國／加拿大 +1" }, { code: "+61", label: "澳洲 +61" },
   { code: "+44", label: "英國 +44" },
 ];
-const GATEWAYS: { id: string; gateway: Gateway; paymentMethod?: string; installment?: number; label: string; note: string; min?: number }[] = [
-  { id: "stripe", gateway: "stripe", label: "Stripe 信用卡", note: "一次付清" },
-  { id: "airwallex", gateway: "airwallex", label: "Airwallex 信用卡", note: "一次付清" },
-  { id: "newebpay-credit", gateway: "newebpay", paymentMethod: "credit", label: "藍新金流・信用卡", note: "一次付清" },
-  { id: "newebpay-atm", gateway: "newebpay", paymentMethod: "atm", label: "藍新金流・ATM 轉帳", note: "取得虛擬帳號後轉帳" },
-  { id: "ecpay-3", gateway: "ecpay", installment: 3, label: "綠界信用卡分 3 期", note: "最低 TWD 5,000", min: 5000 },
-  { id: "ecpay-6", gateway: "ecpay", installment: 6, label: "綠界信用卡分 6 期", note: "最低 TWD 5,000", min: 5000 },
-  { id: "pay4u-3", gateway: "pay4u", installment: 3, label: "Pay4U 無卡分期 3 期", note: "免信用卡，審核後分期" },
+type Region = "tw" | "intl";
+const GATEWAYS: { region: Region; id: string; gateway: Gateway; paymentMethod?: string; installment?: number; label: string; note: string; min?: number }[] = [
+  { region: "intl", id: "stripe", gateway: "stripe", label: "Stripe 信用卡", note: "一次付清" },
+  { region: "intl", id: "airwallex", gateway: "airwallex", label: "Airwallex 信用卡", note: "一次付清" },
+  { region: "tw", id: "newebpay-credit", gateway: "newebpay", paymentMethod: "credit", label: "藍新金流・信用卡", note: "一次付清" },
+  { region: "tw", id: "newebpay-atm", gateway: "newebpay", paymentMethod: "atm", label: "藍新金流・ATM 轉帳", note: "取得虛擬帳號後轉帳" },
+  { region: "tw", id: "ecpay-3", gateway: "ecpay", installment: 3, label: "綠界信用卡分 3 期", note: "最低 TWD 5,000", min: 5000 },
+  { region: "tw", id: "ecpay-6", gateway: "ecpay", installment: 6, label: "綠界信用卡分 6 期", note: "最低 TWD 5,000", min: 5000 },
+  { region: "tw", id: "pay4u-3", gateway: "pay4u", installment: 3, label: "Pay4U 無卡分期 3 期", note: "免信用卡，審核後分期" },
 ];
 const MODE_LABEL: Record<Mode, string> = { physical: "實體課", live: "直播課" };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -55,7 +56,7 @@ export default function StaffPackageRegister() {
   const [step, setStep] = useState<"email" | "login" | "new">("email");
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [name, setName] = useState("");
   const [country, setCountry] = useState(""); const [localPhone, setLocalPhone] = useState("");
-  const [method, setMethod] = useState(""); const [agreed, setAgreed] = useState(false);
+  const [method, setMethod] = useState(""); const [region, setRegion] = useState<Region>("intl"); const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const offerOnly = useMemo(() => new URLSearchParams(window.location.search).get("offer") === "monthly-live", []);
   const [liveOffer, setLiveOffer] = useState<LiveOffer | null>(null);
@@ -160,6 +161,7 @@ export default function StaffPackageRegister() {
   }
   function clearCoupon() { setCouponInput(""); setQuote(null); setCouponMsg(null); }
 
+  function pickRegion(r: Region) { if (r === region) return; setRegion(r); setMethod(""); setRequote(null); setError(""); }
   function pickChoice(c: CourseChoice) { setChoice(c); setError(""); }
   function pickMode(m: Mode) { setMode(m); cohorts.setSelectedId(""); setError(""); }
 
@@ -268,9 +270,10 @@ export default function StaffPackageRegister() {
     <ol className="mx-auto mt-3 flex max-w-6xl flex-wrap gap-x-4 gap-y-1 px-5 text-xs font-bold text-[hsl(240_10%_32%)]" aria-label="報名步驟">
       {["選方案", "選上課方式與日期", "填資料並付款"].map((t, i) => <li key={t} className="flex items-center gap-1.5"><span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{i + 1}</span>{t}</li>)}
     </ol>
-    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-5 md:gap-10 md:py-10 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <section className="min-w-0 space-y-8" aria-labelledby="staff-h">
-        <h2 id="staff-h" className="sr-only">選擇方案</h2>
+    {choice !== "entrepreneur" && <div className="mx-auto mt-6 max-w-6xl px-4 sm:px-5"><StaffValueSummary /></div>}
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-5 md:py-10">
+      <section className="min-w-0 space-y-8 rounded-3xl border border-[hsl(240_20%_12%/0.08)] bg-[hsl(36_50%_99%/0.6)] p-4 sm:p-6 md:p-8" aria-labelledby="staff-h">
+        <div className="flex items-baseline gap-3"><span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">Step 1–2</span><h2 id="staff-h" className="text-xl font-black md:text-2xl">選擇方案、上課方式與日期</h2></div>
 
         {offerOnly ? <MonthlyLiveOnly offer={liveOffer} loading={!pkgs && !pkgErr} err={pkgErr} retry={() => setPkgRev(v => v + 1)} user={user} isAlumni={isAlumni} checking={checking} />
         : <>{pkgs && !pkgErr && <CourseChoiceSelector value={choice} onChange={pickChoice} entrepreneur={entOffer}
@@ -342,42 +345,19 @@ export default function StaffPackageRegister() {
               })}</ul>}
           </div>}
         </div>}
-        {(choice === "" || choice === "staff" || choice === "bundle") && <StaffValueSummary />}
         {pkg && choice === "staff" && <div className="rounded-2xl border border-primary bg-primary/5 p-4 text-sm" data-testid="gift-monthly-live">
           <b>贈送每月直播更新升級說明會一年</b>
           <p className="mt-1 text-xs text-[hsl(240_10%_35%)]">不另收費，自付款成功起一年內有效，不會自動續約。實際直播內容依每月上架為準。</p>
         </div>}</>}
       </section>
+    </div>
 
-      <aside aria-labelledby="pay-h" className="lg:sticky lg:top-6 lg:self-start">
-        <div className="rounded-3xl border border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)] p-5 shadow-[0_20px_50px_-30px_hsl(258_60%_30%/0.45)] md:p-6">
-          <h2 id="pay-h" className="text-xl font-black">訂單摘要</h2>
-          <p className="mt-1 text-xs text-[hsl(240_10%_32%)]">付款金額以所選方案的伺服器價格為準。</p>
-          {error && <p role="alert" className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive" data-testid="text-error">{error}</p>}
-          {offerOnly ? (liveOffer ? <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="staff-summary">
-              <p className="font-bold">AI 超級主理人・每月直播課年度方案</p>
-              <p className="mt-1 text-sm opacity-80">{liveOffer.months} 個月，不自動續約；已有權限者從最晚到期日延長</p>
-              {appliedQuote && <p className="mt-2 flex justify-between text-sm" data-testid="text-coupon-line"><span>優惠碼 {appliedQuote.code}</span><span>− {twd(mainPrice - appliedQuote.finalPrice)}</span></p>}
-              <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3"><span className="text-sm">一次付清</span><span className="text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</span></div>
-            </div> : <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">每月直播年度方案目前未開放。</p>)
-          : isEnt ? <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-white"><p className="font-bold">AI創業家完整版</p><p className="mt-2 text-sm">含每月直播一年，其他原有贈品不變</p>{appliedQuote && <p className="mt-2 text-sm">優惠碼 {appliedQuote.code}：− {twd(mainPrice - expected)}</p>}<p className="mt-3 text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</p></div>
-          : !choice ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">請先選擇課程方案。</p>
-          : !pkg ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">請先選擇實體課或直播課。</p>
-          : bundleBlocked ? <p className="mt-4 rounded-xl bg-destructive/10 p-4 text-sm">此上課方式的合購方案無法購買，請改選。</p>
-            : <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="staff-summary">
-              <p className="font-bold">{selectedBundle?.title || pkg.title || `AI 超級主理人・${MODE_LABEL[pkg.deliveryMode]}方案`}</p>
-              <p className="mt-1 text-sm opacity-80">錄播課程一年 + 一堂{MODE_LABEL[pkg.deliveryMode]}</p>
-              <p className="mt-1 text-sm opacity-80">{timing === "later" ? "日期：付款後於學員後台選擇（不另收費）" : chosen ? `日期：${chosen.name}` : "日期：尚未選擇"}</p>
-              <p className="mt-1 flex justify-between text-sm opacity-80"><span>{selectedBundle ? "合購價" : alumni ? "學員價" : "新學員價"}</span><span>{twd(pkgPrice)}</span></p>
-              {appliedQuote && <p className="flex justify-between text-sm" data-testid="text-coupon-line"><span>優惠碼 {appliedQuote.code}</span><span>− {twd(mainPrice - appliedQuote.finalPrice)}</span></p>}
-              {liveOn && <p className="flex justify-between text-sm opacity-80" data-testid="text-addon-line"><span>每月直播年度方案</span><span>贈送一年</span></p>}
-              <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3">
-                <span className="text-sm">合計</span>
-                <span className="text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</span>
-              </div>
-            </div>}
-
-          {<><div className="mt-6">
+    <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-5">
+      <div className="mb-4 flex items-baseline gap-3"><span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">Step 3</span><h2 id="buyer-h" className="text-xl font-black md:text-2xl">填寫資料並付款</h2></div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
+        <section aria-labelledby="buyer-h" className="min-w-0 rounded-3xl border border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)] p-5 md:p-7">
+          {error && <p role="alert" className="mb-4 rounded-xl bg-destructive/10 p-3 text-sm font-medium text-destructive" data-testid="text-error">{error}</p>}
+          {<><div>
             {checking ? <p role="status" className="text-sm">確認登入狀態…</p> : user ? <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
               <span>已登入：<b>{user.name}</b><span className="block text-xs text-muted-foreground">{user.email}</span></span>
               <button type="button" onClick={logout} className="shrink-0 underline" data-testid="button-switch-account">切換帳號</button>
@@ -417,7 +397,12 @@ export default function StaffPackageRegister() {
             </fieldset>
             <fieldset>
               <legend className="mb-2 text-sm font-bold">付款方式</legend>
-              <div className="space-y-2">{GATEWAYS.map(g => {
+              <div className="mb-3 grid grid-cols-2 rounded-xl border border-[hsl(240_20%_12%/0.15)] bg-[hsl(36_40%_96%)] p-1" role="group" aria-label="付款地區">
+                {([["tw", "台灣地區"], ["intl", "國際付款"]] as const).map(([r, t]) => <button key={r} type="button" aria-pressed={region === r} onClick={() => pickRegion(r)} data-testid={`button-region-${r}`}
+                  className={`rounded-lg px-3 py-2 text-sm font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${region === r ? "bg-primary text-primary-foreground" : "text-[hsl(240_10%_30%)] hover:text-[hsl(240_20%_12%)]"}`}>{t}</button>)}
+              </div>
+              <p className="mb-3 text-xs leading-relaxed text-[hsl(240_10%_30%)]" data-testid="text-region-note">{region === "tw" ? "藍新信用卡／ATM、綠界信用卡分期、Pay4U 無卡分期。" : "Stripe／Airwallex 國際信用卡。在台灣？切換「台灣地區」可使用本地付款與分期。"} 所有方式皆以新台幣計價{(pkg || isEnt) && expected > 0 ? `，實際扣款 ${twd(expected)}` : ""}{region === "intl" ? "；海外發卡行可能另行換匯或收手續費" : ""}。</p>
+              <div className="space-y-2">{GATEWAYS.filter(g => g.region === region).map(g => {
                 const disabled = !!g.min && !!pkg && expected < g.min;
                 return <label key={g.id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/50 ${method === g.id ? "border-primary bg-primary/5" : "border-border"} ${disabled ? "cursor-not-allowed opacity-45" : ""}`}>
                   <input type="radio" name="sp-gateway" disabled={disabled} checked={method === g.id} onChange={() => setMethod(g.id)} className="accent-[hsl(var(--primary))]" data-testid={`radio-gateway-${g.id}`} />
@@ -458,8 +443,36 @@ export default function StaffPackageRegister() {
             </button>
             <p className="text-xs leading-relaxed text-muted-foreground">金額以伺服器確認為準，若與頁面不同會先請你確認。選擇「付款後再選日期」時，付款完成後到學員後台「我的報名梯次」選日期，不會再次收費。</p>
           </form>}</>}
-        </div>
-      </aside>
+        </section>
+        <aside aria-labelledby="pay-h" className="order-first lg:order-none lg:sticky lg:top-6 lg:self-start">
+          <div className="rounded-3xl border border-[hsl(240_20%_12%/0.12)] bg-[hsl(36_50%_99%)] p-5 shadow-[0_20px_50px_-30px_hsl(258_60%_30%/0.45)] md:p-6">
+            <h2 id="pay-h" className="text-xl font-black">訂單摘要</h2>
+            <p className="mt-1 text-xs text-[hsl(240_10%_32%)]">付款金額以所選方案的伺服器價格為準。</p>
+          {offerOnly ? (liveOffer ? <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="staff-summary">
+              <p className="font-bold">AI 超級主理人・每月直播課年度方案</p>
+              <p className="mt-1 text-sm opacity-80">{liveOffer.months} 個月，不自動續約；已有權限者從最晚到期日延長</p>
+              {appliedQuote && <p className="mt-2 flex justify-between text-sm" data-testid="text-coupon-line"><span>優惠碼 {appliedQuote.code}</span><span>− {twd(mainPrice - appliedQuote.finalPrice)}</span></p>}
+              <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3"><span className="text-sm">一次付清</span><span className="text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</span></div>
+            </div> : <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">每月直播年度方案目前未開放。</p>)
+          : isEnt ? <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-white"><p className="font-bold">AI創業家完整版</p><p className="mt-2 text-sm">含每月直播一年，其他原有贈品不變</p>{appliedQuote && <p className="mt-2 text-sm">優惠碼 {appliedQuote.code}：− {twd(mainPrice - expected)}</p>}<p className="mt-3 text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</p></div>
+          : !choice ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">請先選擇課程方案。</p>
+          : !pkg ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">請先選擇實體課或直播課。</p>
+          : bundleBlocked ? <p className="mt-4 rounded-xl bg-destructive/10 p-4 text-sm">此上課方式的合購方案無法購買，請改選。</p>
+            : <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="staff-summary">
+              <p className="font-bold">{selectedBundle?.title || pkg.title || `AI 超級主理人・${MODE_LABEL[pkg.deliveryMode]}方案`}</p>
+              <p className="mt-1 text-sm opacity-80">錄播課程一年 + 一堂{MODE_LABEL[pkg.deliveryMode]}</p>
+              <p className="mt-1 text-sm opacity-80">{timing === "later" ? "日期：付款後於學員後台選擇（不另收費）" : chosen ? `日期：${chosen.name}` : "日期：尚未選擇"}</p>
+              <p className="mt-1 flex justify-between text-sm opacity-80"><span>{selectedBundle ? "合購價" : alumni ? "學員價" : "新學員價"}</span><span>{twd(pkgPrice)}</span></p>
+              {appliedQuote && <p className="flex justify-between text-sm" data-testid="text-coupon-line"><span>優惠碼 {appliedQuote.code}</span><span>− {twd(mainPrice - appliedQuote.finalPrice)}</span></p>}
+              {liveOn && <p className="flex justify-between text-sm opacity-80" data-testid="text-addon-line"><span>每月直播年度方案</span><span>贈送一年</span></p>}
+              <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3">
+                <span className="text-sm">合計</span>
+                <span className="text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</span>
+              </div>
+            </div>}
+          </div>
+        </aside>
+      </div>
     </div>
   </main>;
 }

@@ -102,6 +102,20 @@ try {
     await page.waitForSelector('[data-testid="staff-requote"]');
     assert.equal(st.checkouts.length, 1);
     assert.equal(st.checkouts[0].partnerCode, "GOOD500");
+    // Region changes must discard a hidden gateway and pending payment confirmation.
+    await page.click('[data-testid="button-region-tw"]');
+    assert.equal(await page.$('[data-testid="radio-gateway-stripe"]'), null);
+    assert.equal(await page.$('[data-testid="staff-requote"]'), null);
+    await page.waitForSelector('[data-testid="radio-gateway-newebpay-credit"]');
+    await page.click('[data-testid="button-pay"]');
+    assert.equal(st.checkouts.length, 1, "switching regions requires a fresh method selection");
+    await page.click('[data-testid="radio-gateway-newebpay-atm"]');
+    await page.click('[data-testid="button-region-intl"]');
+    assert.equal(await page.$('[data-testid="radio-gateway-newebpay-atm"]'), null);
+    assert.equal(await page.$eval('[data-testid="radio-gateway-stripe"]', e => e.checked), false);
+    await page.waitForSelector('[data-testid="radio-gateway-airwallex"]');
+    await page.click('[data-testid="button-pay"]');
+    assert.equal(st.checkouts.length, 1, "hidden Taiwan payment must not survive switching");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     assert.equal(overflow, false, `no horizontal overflow at ${viewport.width}`);
     assert.deepEqual(st.errors, []);
