@@ -13,7 +13,7 @@ type Props = {
 export default function CourseChoiceSelector({ value, onChange, staff, bundle }: Props) {
   const opts: { id: CourseChoice; tag?: string; title: string; disabled: boolean; price: React.ReactNode; points: string[] }[] = [
     {
-      id: "staff", title: "AI超級主理人", disabled: !staff,
+      id: "staff", title: "AI 超級主理人｜Grok實戰班", disabled: !staff,
       price: staff ? <div>
          <p className={`text-2xl font-black ${staff.alumni ? "text-lg line-through opacity-60" : ""}`}>{twd(staff.newPrice)}{staff.starting ? " 起" : ""}</p>
         {staff.alumni && <p className="text-xl font-black text-primary">已購課學員 {twd(staff.alumniPrice)}</p>}
@@ -21,7 +21,7 @@ export default function CourseChoiceSelector({ value, onChange, staff, bundle }:
       points: ["實體與線上同步直播分別定價", "主理人錄播一年 + 一堂課（實體或直播擇一）", "贈每月直播一年"],
     },
     {
-       id: "bundle", tag: "推薦", title: "大禮包", disabled: !bundle,
+       id: "bundle", tag: "推薦", title: "AI創業大套裝組合", disabled: !bundle,
       price: bundle ? <div>
         <p className="text-2xl font-black">{twd(bundle.priceTwd)}</p>
         {bundle.standaloneTotalTwd ? <p className="text-xs text-[hsl(240_10%_35%)]">分開購買 <s>{twd(bundle.standaloneTotalTwd)}</s></p> : null}

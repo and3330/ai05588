@@ -74,7 +74,7 @@ export default function StaffPackageRegister() {
   const [requote, setRequote] = useState<{ key: string; amountTwd: number; pay: CohortPayment } | null>(null);
 
   useEffect(() => {
-    document.title = "AI 超級主理人報名｜實體課・直播課 — AI大學|AI University";
+    document.title = "AI 超級主理人｜Grok實戰班報名 — AI大學|AI University";
     fetch("/api/auth/me", { credentials: "include" }).then(async r => {
       if (r.ok) setUser(await r.json());
       else if (r.status !== 401) throw new Error("無法確認登入狀態，請重新整理");
@@ -266,7 +266,7 @@ export default function StaffPackageRegister() {
   return <main className="min-h-[100dvh] bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
     <div className="mx-auto max-w-6xl px-0 sm:px-5 sm:pt-4"><div className="overflow-hidden sm:rounded-2xl"><PhysicalClassesBanner /></div></div>
     <RegisterHeader />
-    <p className="mx-auto max-w-6xl px-5 pt-6 text-lg font-bold text-primary" data-testid="text-staff-course">報名課程：AI 超級主理人｜打造你的第一支 AI 數位軍團</p>
+    <p className="mx-auto max-w-6xl px-5 pt-6 text-lg font-bold text-primary" data-testid="text-staff-course">報名課程：AI 超級主理人｜Grok實戰班</p>
     <ol className="mx-auto mt-3 flex max-w-6xl flex-wrap gap-x-4 gap-y-1 px-5 text-xs font-bold text-[hsl(240_10%_32%)]" aria-label="報名步驟">
       {["選方案", "選上課方式與日期", "填資料並付款"].map((t, i) => <li key={t} className="flex items-center gap-1.5"><span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{i + 1}</span>{t}</li>)}
     </ol>
@@ -401,8 +401,8 @@ export default function StaffPackageRegister() {
                 {([["tw", "台灣地區"], ["intl", "國際付款"]] as const).map(([r, t]) => <button key={r} type="button" aria-pressed={region === r} onClick={() => pickRegion(r)} data-testid={`button-region-${r}`}
                   className={`rounded-lg px-3 py-2 text-sm font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${region === r ? "bg-primary text-primary-foreground" : "text-[hsl(240_10%_30%)] hover:text-[hsl(240_20%_12%)]"}`}>{t}</button>)}
               </div>
-              <p className="mb-3 text-xs leading-relaxed text-[hsl(240_10%_30%)]" data-testid="text-region-note">{region === "tw" ? "藍新信用卡／ATM、綠界信用卡分期、Pay4U 無卡分期。" : "Stripe／Airwallex 國際信用卡。在台灣？切換「台灣地區」可使用本地付款與分期。"} 所有方式皆以新台幣計價{(pkg || isEnt) && expected > 0 ? `，實際扣款 ${twd(expected)}` : ""}{region === "intl" ? "；海外發卡行可能另行換匯或收手續費" : ""}。</p>
-              <div className="space-y-2">{GATEWAYS.filter(g => g.region === region).map(g => {
+              <p className="mb-3 text-xs leading-relaxed text-[hsl(240_10%_30%)]" data-testid="text-region-note">{region === "tw" ? "Stripe／Airwallex 信用卡、藍新信用卡／ATM、綠界信用卡分期、Pay4U 無卡分期。" : "Stripe／Airwallex 國際信用卡。在台灣？切換「台灣地區」可使用本地付款與分期。"} 所有方式皆以新台幣計價{(pkg || isEnt) && expected > 0 ? `，實際扣款 ${twd(expected)}` : ""}{region === "intl" ? "；海外發卡行可能另行換匯或收手續費" : ""}。</p>
+              <div className="space-y-2">{GATEWAYS.filter(g => region === "tw" || g.region === "intl").map(g => {
                 const disabled = !!g.min && !!pkg && expected < g.min;
                 return <label key={g.id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/50 ${method === g.id ? "border-primary bg-primary/5" : "border-border"} ${disabled ? "cursor-not-allowed opacity-45" : ""}`}>
                   <input type="radio" name="sp-gateway" disabled={disabled} checked={method === g.id} onChange={() => setMethod(g.id)} className="accent-[hsl(var(--primary))]" data-testid={`radio-gateway-${g.id}`} />
