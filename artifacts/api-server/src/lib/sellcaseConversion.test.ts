@@ -9,7 +9,10 @@ import {
 } from "./sellcaseConversion";
 
 const SECRET = "test-only-" + crypto.randomBytes(16).toString("hex"); // ephemeral, never a real secret
-const CONFIG: ConversionConfig = { url: "https://sellcase-dev.example.test/hooks/conversion", secret: SECRET };
+const WEBINAR = "53d161f6-68b7-4876-b2f3-ebba3f61d752"; // SellCase DEV test webinar
+const DEV_BASE = "https://sellcase-dev.example.test";
+const CONFIG: ConversionConfig = { url: `${DEV_BASE}/api/external/merchant-events/${WEBINAR}`, secret: SECRET, webinarId: WEBINAR, isTest: true };
+const ENV = { SELLCASE_BASE_URL: DEV_BASE, SELLCASE_EXTERNAL_SECRET: SECRET, SELLCASE_WEBINAR_ID: WEBINAR };
 const REF = "scr_7f3a9c2b1e4d";
 const EMAIL = "buyer@example.invalid", PHONE = "0912345678";
 
@@ -60,18 +63,29 @@ test("token sanitize: allow-listed opaque token only, no PII, noop when missing"
   assert.equal(sellcaseCheckoutData({ ref: REF }), undefined);
 });
 
-test("config: unset → null (no outbound); production SellCase host and plain http refused", () => {
+test("config: needs base + SELLCASE_EXTERNAL_SECRET + SELLCASE_WEBINAR_ID; production host and plain http refused", () => {
   assert.equal(resolveConversionConfig({}), null);
-  assert.equal(resolveConversionConfig({ SELLCASE_CONVERSION_WEBHOOK_URL: CONFIG.url }), null);
-  assert.equal(resolveConversionConfig({ SELLCASE_CONVERSION_WEBHOOK_URL: CONFIG.url, SELLCASE_CONVERSION_HMAC_SECRET: "short" }), null);
-  for (const url of ["https://icta-webinar.com/api/conv", "https://www.icta-webinar.com/x", "http://sellcase-dev.example.test/x", "https://u:p@sellcase-dev.example.test/x", "not a url"]) {
-    assert.equal(resolveConversionConfig({ SELLCASE_CONVERSION_WEBHOOK_URL: url, SELLCASE_CONVERSION_HMAC_SECRET: SECRET }), null, url);
+  for (const missing of ["SELLCASE_BASE_URL", "SELLCASE_EXTERNAL_SECRET", "SELLCASE_WEBINAR_ID"] as const) {
+    const env: Record<string, string | undefined> = { ...ENV }; delete env[missing];
+    assert.equal(resolveConversionConfig(env), null, missing);
   }
-  assert.deepEqual(resolveConversionConfig({ SELLCASE_CONVERSION_WEBHOOK_URL: CONFIG.url, SELLCASE_CONVERSION_HMAC_SECRET: SECRET }), CONFIG);
-  assert.ok(resolveConversionConfig({ SELLCASE_CONVERSION_WEBHOOK_URL: "http://localhost:4010/conv", SELLCASE_CONVERSION_HMAC_SECRET: SECRET }));
+  assert.equal(resolveConversionConfig({ ...ENV, SELLCASE_EXTERNAL_SECRET: "short" }), null);
+  assert.equal(resolveConversionConfig({ ...ENV, SELLCASE_WEBINAR_ID: "../admin" }), null);
+  // SESSION_SECRET / the old HMAC secret name are never read.
+  assert.equal(resolveConversionConfig({ SELLCASE_BASE_URL: DEV_BASE, SELLCASE_WEBINAR_ID: WEBINAR, SESSION_SECRET: SECRET, SELLCASE_CONVERSION_HMAC_SECRET: SECRET }), null);
+  for (const url of ["https://icta-webinar.com", "https://www.icta-webinar.com", "http://sellcase-dev.example.test", "https://u:p@sellcase-dev.example.test", "not a url"]) {
+    assert.equal(resolveConversionConfig({ ...ENV, SELLCASE_BASE_URL: url }), null, url);
+  }
+  assert.deepEqual(resolveConversionConfig(ENV), CONFIG);
+  // Path is fixed to the merchant-events contract regardless of any path on the base.
+  assert.equal(resolveConversionConfig({ ...ENV, SELLCASE_BASE_URL: `${DEV_BASE}/some/path/` })!.url, CONFIG.url);
+  // Explicit DEV base wins over SELLCASE_BASE_URL (which is production for OAuth/MCP).
+  assert.deepEqual(resolveConversionConfig({ ...ENV, SELLCASE_BASE_URL: "https://icta-webinar.com", SELLCASE_MERCHANT_EVENTS_BASE_URL: DEV_BASE }), CONFIG);
+  assert.equal(resolveConversionConfig({ ...ENV, SELLCASE_MERCHANT_EVENTS_BASE_URL: "http://localhost:4010" })!.url,
+    `http://localhost:4010/api/external/merchant-events/${WEBINAR}`);
 });
 
-test("event_id: deterministic per order, distinct across orders, not a Pixel Purchase id", () => {
+test("eventId: deterministic per order, distinct across orders, not a Pixel Purchase id", () => {
   assert.equal(conversionEventId("COHaaaa"), conversionEventId("COHaaaa"));
   assert.notEqual(conversionEventId("COHaaaa"), conversionEventId("COHbbbb"));
   assert.match(conversionEventId("COHaaaa"), /^scp_[0-9a-f]{32}$/);
@@ -82,6 +96,7 @@ test("eligibility: pending / failed / needs_review / no token never qualify", ()
   const base: PaidRow = { reference: "COH1", amountTwd: 36800, currency: "TWD", status: "confirmed", paymentStatus: "paid",
     needsReview: false, paidAt: "2026-11-07T02:00:00.000Z", checkoutData: { sellcase: { ref: REF } } };
   assert.ok(buildPaidConversion(base));
+  assert.equal(buildPaidConversion({ ...base, amountTwd: 368.5 }), null); // never a float amount
   assert.equal(buildPaidConversion({ ...base, status: "held", paymentStatus: "pending" }), null);
   assert.equal(buildPaidConversion({ ...base, status: "cancelled", paymentStatus: "failed" }), null);
   assert.equal(buildPaidConversion({ ...base, status: "needs_review", needsReview: true }), null);
@@ -107,24 +122,29 @@ test("fake payment: pending sends nothing, paid sends exactly once, gateway rede
   assert.equal(calls.length, 1);
 
   const call = calls[0];
-  assert.equal(call.url, CONFIG.url);
+  assert.equal(call.url, `${DEV_BASE}/api/external/merchant-events/${WEBINAR}`);
+  assert.equal(call.init.method, "POST");
   const body = String(call.init.body);
   const payload = JSON.parse(body);
-  assert.deepEqual(Object.keys(payload).sort(), ["amount", "currency", "event", "event_id", "order_id", "paid_at", "sc_ref"]);
-  assert.deepEqual(payload, { event: "purchase.paid", event_id: conversionEventId("COHpaid0001"), order_id: "COHpaid0001",
-    sc_ref: REF, amount: 36800, currency: "TWD", paid_at: "2026-11-07T02:00:00.000Z" });
+  assert.deepEqual(payload, { eventId: conversionEventId("COHpaid0001"), orderId: "COHpaid0001", status: "paid",
+    amountMinor: 3680000, currency: "TWD", scRef: REF, webinarId: WEBINAR, occurredAt: "2026-11-07T02:00:00.000Z", isTest: true });
+  assert.ok(Number.isSafeInteger(payload.amountMinor));
+  for (const legacy of ["event", "event_id", "order_id", "sc_ref", "amount", "paid_at"]) assert.ok(!(legacy in payload), legacy);
   // No PII in URL, headers or body.
   const headers = call.init.headers as Record<string, string>;
   for (const text of [call.url, body, JSON.stringify(headers)]) {
     assert.ok(!text.includes(EMAIL) && !text.includes(PHONE) && !text.includes("@"), "no email/phone");
     assert.ok(!text.includes(SECRET), "secret never transmitted");
   }
-  // HMAC verifies with the shared secret over `${timestamp}.${rawBody}`.
-  const ts = Number(headers["X-SellCase-Timestamp"]);
-  assert.equal(headers["X-SellCase-Signature"], signConversion(body, SECRET, ts));
-  const expected = "sha256=" + crypto.createHmac("sha256", SECRET).update(`${ts}.${body}`).digest("hex");
-  assert.equal(headers["X-SellCase-Signature"], expected);
-  assert.equal(headers["Idempotency-Key"], payload.event_id);
+  assert.ok(!Object.keys(headers).some(h => /^x-sellcase-/i.test(h)), "no legacy X-SellCase-* headers");
+  // X-External-Signature = plain hex HMAC-SHA256 over `${timestamp}.${rawBody}` (no sha256= prefix).
+  const ts = headers["X-External-Timestamp"];
+  assert.match(ts, /^\d{10}$/);
+  const sig = headers["X-External-Signature"];
+  assert.match(sig, /^[0-9a-f]{64}$/);
+  assert.ok(!sig.startsWith("sha256="));
+  assert.equal(sig, crypto.createHmac("sha256", SECRET).update(`${ts}.${body}`).digest("hex"));
+  assert.equal(sig, signConversion(body, SECRET, Number(ts)));
   assert.equal(call.init.redirect, "error");
 });
 
@@ -138,7 +158,7 @@ test("fake payment: failed and needs_review orders are never posted", async () =
   assert.equal(calls.length, 0);
 });
 
-test("retry: network + 5xx retried with backoff, same event_id and body every attempt", async () => {
+test("retry: network + 5xx retried with backoff, same eventId and body every attempt", async () => {
   const { fn, calls } = mockFetch(["network", 503, 502, 200]);
   const sleeps: number[] = [];
   const conv = buildPaidConversion({ reference: "COHretry", amountTwd: 1200, currency: "twd", status: "confirmed", paymentStatus: "paid",
@@ -146,14 +166,14 @@ test("retry: network + 5xx retried with backoff, same event_id and body every at
   const r = await postConversion(conv, { config: CONFIG, fetch: fn, sleep: async ms => { sleeps.push(ms); }, backoffMs: [10, 20, 40] });
   assert.deepEqual(r, { status: "sent", attempts: 4, httpStatus: 200 });
   assert.deepEqual(sleeps, [10, 20, 40]);
-  const ids = calls.map(c => JSON.parse(String(c.init.body)).event_id);
+  const ids = calls.map(c => JSON.parse(String(c.init.body)).eventId);
   assert.equal(new Set(ids).size, 1);
   assert.equal(ids[0], conversionEventId("COHretry"));
   assert.equal(new Set(calls.map(c => String(c.init.body))).size, 1);
   assert.equal(JSON.parse(String(calls[0].init.body)).currency, "TWD");
 });
 
-test("retry: bounded attempts; 4xx not retried; unsent order retried later with the same event_id", async () => {
+test("retry: bounded attempts; 4xx not retried; unsent order retried later with the same eventId", async () => {
   const down = mockFetch([500]);
   const conv = buildPaidConversion({ reference: "COHdown", amountTwd: 1200, currency: "TWD", status: "confirmed", paymentStatus: "paid",
     paidAt: null, checkoutData: { sellcase: { ref: REF } } })!;
@@ -171,7 +191,7 @@ test("retry: bounded attempts; 4xx not retried; unsent order retried later with 
   assert.equal((await d1("stripe", "COHlater")).status, "failed");
   const d2 = createPaidConversionDispatcher({ config: CONFIG, fetch: second.fn, sleep: noSleep, loadRow: orders.loadRow, markSent: orders.markSent });
   assert.equal((await d2("stripe", "COHlater")).status, "sent");
-  const ids = [...first.calls, ...second.calls].map(c => JSON.parse(String(c.init.body)).event_id);
+  const ids = [...first.calls, ...second.calls].map(c => JSON.parse(String(c.init.body)).eventId);
   assert.equal(new Set(ids).size, 1);
 });
 

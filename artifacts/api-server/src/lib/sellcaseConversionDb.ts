@@ -16,7 +16,7 @@ function getDispatcher() {
   const config = resolveConversionConfig();
   if (!config && !warned) {
     warned = true;
-    console.info("[sellcase-conversion] not configured (SELLCASE_CONVERSION_WEBHOOK_URL / SELLCASE_CONVERSION_HMAC_SECRET); postbacks disabled");
+    console.info("[sellcase-conversion] not configured (SELLCASE_EXTERNAL_SECRET / SELLCASE_BASE_URL or SELLCASE_MERCHANT_EVENTS_BASE_URL / SELLCASE_WEBINAR_ID, DEV host only); merchant-events postbacks disabled");
   }
   dispatcher = createPaidConversionDispatcher({
     config, fetch: globalThis.fetch,

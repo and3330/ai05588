@@ -1,5 +1,7 @@
 # CC-REPORT：跨站 SellCase → AI創業家 成交回傳（feat/funnel-p0-tracking）
 
+> ⚠️ 2026-11-07 更新：第三節的 header／body／Secret 名稱已作廢，改依 SellCase merchant-events 合約，見 `CC-REPORT-contract-align.md`。
+
 在 P0 commit `1b064e8` 之上追加，沒有 revert P0。沒有 Publish、沒有 push、沒有真扣款、沒有改 `approvedOrigins`、沒有改 consent／index.html、沒有做 CAPI、沒有寫入或印出任何密鑰。
 
 ## 一、改了哪些檔
