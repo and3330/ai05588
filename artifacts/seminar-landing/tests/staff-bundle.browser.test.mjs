@@ -25,7 +25,7 @@ try {
       if (url.pathname === "/api/auth/me") return r.respond({ contentType: "application/json", body: JSON.stringify({name:"測試學員",email:"fixture@example.invalid"}) });
       if (url.pathname === "/api/staff-packages") return r.respond({ contentType: "application/json", body: JSON.stringify({
         packages: ["physical", "live"].map(deliveryMode => ({ deliveryMode, planCode: deliveryMode === "live" ? "ai-staff-package-live-standard" : "ai-staff-package-physical",
-          title: deliveryMode === "physical" ? "實體課方案" : "直播課方案", newStudentPriceTwd: 12800,
+          title: deliveryMode === "physical" ? "實體課方案" : "直播課方案", newStudentPriceTwd: deliveryMode === "physical" ? 12800 : 8800,
           alumniPriceTwd: deliveryMode === "physical" ? 8000 : 6888, isActive: true })),
         monthlyLiveOffer: { planCode: "ai-staff-monthly-live-year", priceTwd: 3600, months: 12, isActive: true },
         isAlumni: false,
@@ -41,6 +41,8 @@ try {
       enabled = on;
       await page.goto(`${base}/physical-classes/register?courseSlug=ai-staff-gorkbot`, { waitUntil: "networkidle0" });
       await page.waitForSelector('[data-testid="course-choice-staff"]');
+      assert.equal(await page.$('[data-testid="course-choice-entrepreneur"]'), null);
+      assert.match(await page.$eval('[data-testid="course-choice-staff"]', e => e.textContent), /8,800.*起/);
       await page.click('[data-testid="course-choice-staff"]');
       await page.waitForSelector('[data-testid="button-package-live"]');
       await page.click('[data-testid="button-package-live"]');
@@ -48,19 +50,19 @@ try {
       assert.equal(await page.$eval('[data-testid="button-pay"]', el => el.disabled), true);
       await page.click('[data-testid="checkbox-attendance-consent"]');
       assert.equal(await page.$eval('[data-testid="button-pay"]', el => el.disabled), false);
-      assert.equal((await page.$$('[data-testid^="course-choice-"]')).length, 3);
-      assert.match(await page.$eval('[data-testid="text-expected-amount"]', e => e.textContent), /12,800/);
+      assert.equal((await page.$$('[data-testid^="course-choice-"]')).length, 2);
+      assert.match(await page.$eval('[data-testid="text-expected-amount"]', e => e.textContent), /8,800/);
       if (on) {
         await page.click('[data-testid="course-choice-bundle"]');
         assert.match(await page.$eval('[data-testid="text-expected-amount"]', e => e.textContent), /16,800/);
         assert.match(await page.$eval('[data-testid="text-addon-line"]', e => e.textContent), /贈送一年/);
         assert.equal(await page.$('[data-testid="checkbox-addon-monthly-live"]'), null);
         await page.click('[data-testid="course-choice-staff"]');
-        assert.match(await page.$eval('[data-testid="text-expected-amount"]', e => e.textContent), /12,800/);
+        assert.match(await page.$eval('[data-testid="text-expected-amount"]', e => e.textContent), /8,800/);
       }
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await page.close();
-    console.log(`PASS ${width}px: 三欄選購、必勾條款、合購16800、贈品不加價、無橫向溢出`);
+    console.log(`PASS ${width}px: 兩種方案、8800起、必勾條款、合購16800、贈品不加價、無橫向溢出`);
   }
 } finally { await browser.close(); server.close(); }

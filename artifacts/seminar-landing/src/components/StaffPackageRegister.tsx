@@ -108,7 +108,7 @@ export default function StaffPackageRegister() {
   const selectedBundle = isBundle && liveOffer && pkg ? bundleOffers.find(o => o.deliveryMode === mode) : undefined;
   const bundleBlocked = isBundle && !!mode && !selectedBundle;
   const anyBundle = liveOffer ? (bundleOffers.find(o => o.deliveryMode === mode) ?? bundleOffers[0]) : undefined;
-  const staffRef = pkg ?? pkgs?.find(p => p.deliveryMode === "physical") ?? pkgs?.[0];
+  const staffRef = pkg ?? pkgs?.filter(p => p.isActive).sort((a, b) => a.newStudentPriceTwd - b.newStudentPriceTwd)[0];
   const physicalSeats = useMemo(() => cohorts.cohorts.filter(c => (c.deliveryMode ?? "physical") === "physical" && isBookable(c)).sort((a, b) => Date.parse(a.sessions[0]?.startsAt ?? "") - Date.parse(b.sessions[0]?.startsAt ?? "")), [cohorts.cohorts]);
   const alumni = !!user && isAlumni;
   const pkgPrice = selectedBundle ? selectedBundle.priceTwd : pkg ? (alumni ? pkg.alumniPriceTwd : pkg.newStudentPriceTwd) : 0;
@@ -277,7 +277,7 @@ export default function StaffPackageRegister() {
 
         {offerOnly ? <MonthlyLiveOnly offer={liveOffer} loading={!pkgs && !pkgErr} err={pkgErr} retry={() => setPkgRev(v => v + 1)} user={user} isAlumni={isAlumni} checking={checking} />
         : <>{pkgs && !pkgErr && <CourseChoiceSelector value={choice} onChange={pickChoice} entrepreneur={entOffer}
-            staff={staffRef ? { newPrice: staffRef.newStudentPriceTwd, alumniPrice: staffRef.alumniPriceTwd, alumni } : null}
+            staff={staffRef ? { newPrice: staffRef.newStudentPriceTwd, alumniPrice: staffRef.alumniPriceTwd, alumni, starting: !mode } : null}
             bundle={anyBundle ? { priceTwd: anyBundle.priceTwd, standaloneTotalTwd: anyBundle.standaloneTotalTwd, savingsTwd: anyBundle.savingsTwd } : null} />}
           {isEnt && <div className="rounded-2xl border border-primary bg-primary/5 p-5 text-sm" data-testid="entrepreneur-panel">
             {entOffer ? <><p className="font-bold">{entOffer.title}：{twd(entOffer.priceTwd)}</p>
