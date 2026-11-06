@@ -165,6 +165,7 @@ function GenericRegister() {
         password: user ? undefined : password, phone, contractVersion: CONTRACT_VERSION,
         referralCode: localStorage.getItem("referral_code") || undefined, source: "physical-public",
         attribution: funnelState.attribution(),
+        sellcaseRef: funnelState.sellcaseRef(),
       }, expected, (amount, registrationId) => {
         funnelState.remember("order_id", `cohort:${registrationId}`);
         if (selected?.courseSlug === "ai-staff-gorkbot") staffPixel("AddPaymentInfo", { value: amount, currency: "TWD", payment_method: gw!.gateway }, `cohort:${registrationId}`);

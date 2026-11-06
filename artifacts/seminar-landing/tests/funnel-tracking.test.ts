@@ -163,3 +163,27 @@ test("first-touch UTM: stored once, PII and query strings excluded", () => {
   assert.equal(safeAttributionValue("someone%40mail.com"), undefined);
   assert.equal(safeAttributionValue("春季_說明會"), "春季_說明會");
 });
+
+test("SellCase scRef: captured from checkout URL, short-lived, PII refused, missing → noop, never in Pixel payload", () => {
+  const { parseSellcaseRef, safeSellcaseRef } = m;
+  let t = 1_000_000;
+  const store = mem(), s = createFunnelState(store, () => t);
+  assert.equal(s.sellcaseRef(), undefined);
+  assert.equal(s.captureSellcaseRef("?utm_source=x"), null, "no param → noop");
+  assert.equal(s.sellcaseRef(), undefined);
+  assert.equal(s.captureSellcaseRef("?scRef=scr_7f3a9c2b1e4d&plan=x"), "scr_7f3a9c2b1e4d");
+  assert.equal(s.sellcaseRef(), "scr_7f3a9c2b1e4d");
+  assert.equal(parseSellcaseRef("?sc_ref=abcDEF12_-x"), "abcDEF12_-x");
+  for (const bad of ["?scRef=a%40b.com", "?scRef=buyer@example.invalid", "?scRef=0912345678", "?scRef=%2B886912345678", "?scRef=short", "?scRef=" + "x".repeat(200), "?email=a@b.com&phone=0912345678"]) {
+    assert.equal(parseSellcaseRef(bad), undefined, bad);
+  }
+  assert.equal(safeSellcaseRef(42), undefined);
+  // Tracker payloads (Pixel/test channel) never carry the correlation token.
+  const logs: unknown[][] = [];
+  const track = createFunnelTracker({ config: { mode: "noop", testPixelId: null }, state: s, getFbq: () => undefined, dedupe: mem(), log: (...a) => logs.push(a) });
+  track("Purchase", { value: 100, currency: "TWD" }, { key: "bundle:1" });
+  assert.ok(!JSON.stringify(logs).includes("scr_7f3a9c2b1e4d"));
+  assert.ok(!JSON.stringify(s.attribution()).includes("scr_7f3a9c2b1e4d"));
+  t += 8 * 86400_000; // TTL 7 days
+  assert.equal(s.sellcaseRef(), undefined);
+});

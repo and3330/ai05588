@@ -181,7 +181,37 @@ export function createFunnelState(store: KeyValueStore | null, now: () => number
     if (t) for (const k of [...UTM_KEYS, "fbclid", "landing_path"] as const) { const v = t[k]; if (typeof v === "string") out[k] = v; }
     return out;
   }
-  return { journeyId, captureFirstTouch, firstTouch, keys, remember, attribution };
+  /** Latest SellCase correlation token from the URL (last touch, short TTL). Missing → no-op. */
+  function captureSellcaseRef(search: string) {
+    const ref = parseSellcaseRef(search);
+    if (ref) writeJson(store, SELLCASE_REF_KEY, { ref, exp: now() + SELLCASE_REF_TTL_MS });
+    return ref ?? null;
+  }
+  function sellcaseRef(): string | undefined {
+    const s = readJson<{ ref?: unknown; exp?: number }>(store, SELLCASE_REF_KEY);
+    return s && typeof s.exp === "number" && s.exp > now() ? safeSellcaseRef(s.ref) : undefined;
+  }
+  return { journeyId, captureFirstTouch, firstTouch, keys, remember, attribution, captureSellcaseRef, sellcaseRef };
+}
+
+// ---------- SellCase cross-site correlation token ----------
+
+const SELLCASE_REF_KEY = "aiu_sellcase_ref";
+const SELLCASE_REF_TTL_MS = 7 * 86400_000;
+export const SELLCASE_REF_PARAMS = ["scRef", "sc_ref"] as const;
+
+/** Opaque URL-safe token only; email/phone-shaped or all-digit values are rejected. */
+export function safeSellcaseRef(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const v = value.trim();
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(v) || /^\d+$/.test(v) || !safeAttributionValue(v)) return undefined;
+  return v;
+}
+export function parseSellcaseRef(search: string): string | undefined {
+  let params: URLSearchParams;
+  try { params = new URLSearchParams(search); } catch { return undefined; }
+  for (const k of SELLCASE_REF_PARAMS) { const v = safeSellcaseRef(params.get(k)); if (v) return v; }
+  return undefined;
 }
 
 // ---------- dispatcher ----------
@@ -267,4 +297,5 @@ export function initFunnelJourney() {
   if (typeof window === "undefined") return;
   funnelState.journeyId();
   funnelState.captureFirstTouch(window.location.search, window.location.pathname);
+  funnelState.captureSellcaseRef(window.location.search);
 }

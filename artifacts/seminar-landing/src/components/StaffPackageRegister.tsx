@@ -246,6 +246,7 @@ export default function StaffPackageRegister() {
           referralCode: localStorage.getItem("referral_code") || undefined, source: isEnt ? "entrepreneur_shared_checkout" : "staff_package_checkout",
           ...(needConsent ? { attendanceConsent: true, attendancePolicyVersion: policy!.version } : {}),
           attribution: funnelState.attribution(),
+          sellcaseRef: funnelState.sellcaseRef(),
         }),
       });
       const data = await readJson(res);

@@ -15,6 +15,7 @@ import { resolveStaffBundle, readStaffBundleOffers } from "./staffBundleOffers";
 import { STAFF_PACKAGE_CODES } from "./staffPackageCatalog";
 import { hasCurrentAttendanceConsent, attendanceConsentSnapshot, type AttendanceConsentInput } from "./staffAttendancePolicy";
 import { sanitizeAttribution } from "./funnelAttribution";
+import { sellcaseCheckoutData } from "./sellcaseConversion";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Bundle = typeof bundles.$inferSelect;
@@ -24,6 +25,8 @@ export type BundleInput = AttendanceConsentInput & {
   userId: number; gateway: CohortGateway; installment?: number; paymentMethod?: string;
   /** Untrusted first-party funnel attribution; sanitized before storage. */
   attribution?: unknown;
+  /** Untrusted SellCase correlation token (scRef); sanitized, stored at checkoutData.sellcase. */
+  sellcaseRef?: unknown;
   contractVersion: string; source?: string; referralCode?: string; partnerCode?: string; coupon?: string; couponCode?: string; discountCode?: string;
   statusTokenHash: string; ipAddress?: string | null;
 };
@@ -190,13 +193,13 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   const expiresAt = new Date(Math.min(now + (offline ? 72 : 1) * 3600_000, ...[...locked.values()].flatMap(c => [c.signupDeadline.getTime(), ...c.sessions.map(s => Date.parse(s.startsAt))])));
   if (expiresAt.getTime()-now < (input.gateway === "stripe" ? 32 : 5)*60_000) throw new CohortCheckoutError("班次即將截止，已停止付款");
   const id = crypto.randomUUID(), reference = `COH${crypto.randomBytes(8).toString("hex")}`;
-  const attribution = sanitizeAttribution(input.attribution);
+  const attribution = sanitizeAttribution(input.attribution), sellcase = sellcaseCheckoutData(input.sellcaseRef);
   const consent = needsAttendanceConsent ? attendanceConsentSnapshot(user.id, input.ipAddress) : undefined;
   const checkoutData = { ...(consent ? { attendanceConsent: consent } : {}),
     ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
     source: input.source ?? null, referralCode: input.referralCode ?? null, contractVersion: input.contractVersion, partner,
     paymentMethod: input.paymentMethod ?? null, installment: input.installment ?? null,
-    ...(attribution ? { attribution } : {}) };
+    ...(attribution ? { attribution } : {}), ...(sellcase ? { sellcase } : {}) };
   const [order] = await tx.insert(ordersTable).values({ userId: user.id, orderNumber: reference,
     productName: items.map(i => `${i.courseTitle} · ${i.planTitle}`).join(" + "), amount: amountTwd, amountMinor: amountTwd*100, currency: "TWD",
     status: "pending", paymentGateway: input.gateway, paymentMethod: input.paymentMethod ?? "card",

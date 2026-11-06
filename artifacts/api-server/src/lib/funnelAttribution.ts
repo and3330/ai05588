@@ -7,7 +7,7 @@
 export const ATTRIBUTION_KEYS = ["journey_id", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "fbclid", "landing_path"] as const;
 export type FunnelAttribution = Partial<Record<(typeof ATTRIBUTION_KEYS)[number], string>>;
 
-function looksPersonal(v: string) {
+export function looksPersonal(v: string) {
   return v.includes("@") || /%40/i.test(v)
     || /(?:^|\D)(?:\+?886[\s-]?0?9\d{2}|09\d{2})[\s-]?\d{3}[\s-]?\d{3}(?:\D|$)/.test(v)
     || /^\+[\d\s-]{8,18}$/.test(v);
