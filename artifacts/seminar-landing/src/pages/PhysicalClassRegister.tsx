@@ -7,6 +7,7 @@ import StaffPackageRegister from "../components/StaffPackageRegister";
 import { RegisterHeader } from "../components/PhysicalClassesStory";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/PurchaseAgreement";
 import { staffPixel } from "../lib/staffPixel";
+import { funnelState } from "../lib/funnelTracking";
 
 // Public standalone physical-class enrollment. Only real OPEN cohorts from
 // GET /api/cohorts are shown. Prices: newStudentPriceTwd = 原價,
@@ -163,7 +164,9 @@ function GenericRegister() {
         name: user ? user.name : name.trim(), email: user ? user.email : email.trim(),
         password: user ? undefined : password, phone, contractVersion: CONTRACT_VERSION,
         referralCode: localStorage.getItem("referral_code") || undefined, source: "physical-public",
+        attribution: funnelState.attribution(),
       }, expected, (amount, registrationId) => {
+        funnelState.remember("order_id", `cohort:${registrationId}`);
         if (selected?.courseSlug === "ai-staff-gorkbot") staffPixel("AddPaymentInfo", { value: amount, currency: "TWD", payment_method: gw!.gateway }, `cohort:${registrationId}`);
       });
     } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }

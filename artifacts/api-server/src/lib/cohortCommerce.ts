@@ -13,6 +13,7 @@ import { founderPrice } from "./commercePricing";
 import { normalizeDiscountPlan, type AppliedPartnerCode } from "../routes/partner";
 import { isEligibleCourseAddonSelection } from "./serviceCommercePolicy";
 import { hasCurrentAttendanceConsent, attendanceConsentSnapshot, type AttendanceConsentInput } from "./staffAttendancePolicy";
+import { sanitizeAttribution } from "./funnelAttribution";
 
 export type CohortGateway = "stripe" | "ecpay" | "newebpay" | "airwallex" | "pay4u";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -101,6 +102,8 @@ export interface ReserveCohortInput extends AttendanceConsentInput {
   cohortId: number; userId: number; mode: "existing" | "bundle" | "standalone"; gateway: CohortGateway;
   planCode?: string; paymentMethod?: string; installment?: number; contractVersion?: string;
   partnerCode?: string; referralCode?: string; source?: string; addonIds?: unknown;
+  /** Untrusted first-party funnel attribution; sanitized before storage. */
+  attribution?: unknown;
   ipAddress?: string | null; statusTokenHash?: string;
 }
 /** Caller owns the transaction; every capacity mutation serializes on the cohort row. */
@@ -246,10 +249,12 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
     cohortName: cohort.name, deliveryMode: cohort.deliveryMode, location: cohort.location, sessions: cohort.sessions, timezone: "Asia/Taipei" as const,
     priceTwd: cohort.newStudentPriceTwd, newStudentPriceTwd: cohort.newStudentPriceTwd, alumniPriceTwd: cohort.alumniPriceTwd,
     isAlumni, includesPhysicalClass, signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version };
+  const attribution = sanitizeAttribution(input.attribution);
   const checkoutData = { isAlumni, includesPhysicalClass, onlineAmountTwd, physicalAmountTwd, addonAmountTwd, addons, partner,
     ...(course.slug === "ai-staff-gorkbot" ? { attendanceConsent: attendanceConsentSnapshot(user.id, input.ipAddress) } : {}),
     contractVersion: input.contractVersion ?? null, source: input.source?.slice(0, 100) ?? null,
-    referralCode: input.referralCode?.slice(0, 64) ?? null, paymentMethod: input.paymentMethod ?? null };
+    referralCode: input.referralCode?.slice(0, 64) ?? null, paymentMethod: input.paymentMethod ?? null,
+    ...(attribution ? { attribution } : {}) };
   const [order] = await tx.insert(ordersTable).values({
     userId: user.id, orderNumber: reference, productName: `${course.title} · ${cohort.name}`,
     amount: amountTwd, amountMinor: amountTwd * 100, currency: "TWD", status: "pending",

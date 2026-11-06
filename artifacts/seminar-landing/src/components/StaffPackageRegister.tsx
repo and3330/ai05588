@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { staffPixel } from "../lib/staffPixel";
+import { funnelState } from "../lib/funnelTracking";
 import { useCohorts, isBookable, twd, dispatchCohortPayment, type Cohort, type CohortPayment, type Gateway } from "../lib/cohorts";
 import { RegisterHeader } from "./PhysicalClassesStory";
 import { PurchaseAgreementContent, CONTRACT_VERSION } from "./PurchaseAgreement";
@@ -244,12 +245,14 @@ export default function StaffPackageRegister() {
           partnerCode: appliedQuote?.code || undefined,
           referralCode: localStorage.getItem("referral_code") || undefined, source: isEnt ? "entrepreneur_shared_checkout" : "staff_package_checkout",
           ...(needConsent ? { attendanceConsent: true, attendancePolicyVersion: policy!.version } : {}),
+          attribution: funnelState.attribution(),
         }),
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(data.message || "建立付款失敗，未完成任何扣款");
       if (keyRef.current !== sentKey) throw new Error("結帳內容已變更，請重新確認後付款");
       if (!Number.isSafeInteger(data.amountTwd) || data.amountTwd <= 0) throw new Error("伺服器未提供有效應付金額，未前往付款");
+      funnelState.remember("order_id", `bundle:${data.bundleId ?? data.registrationId}`);
       if (!offerOnly) staffPixel("AddPaymentInfo", { value: data.amountTwd, currency: "TWD", plan_code: offerCode, payment_method: gw!.gateway }, `bundle:${data.bundleId ?? data.registrationId}`);
       const id = data.bundleId ?? data.registrationId;
       if (id != null && data.statusToken) { try { sessionStorage.setItem(`bundle-status:${id}`, data.statusToken); } catch { /* token also in session */ } }
