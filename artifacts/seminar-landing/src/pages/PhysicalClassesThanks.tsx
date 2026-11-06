@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { loadHandoff, type HandoffResult } from "../lib/sellcaseHandoff";
 import { staffPixel } from "../lib/staffPixel";
+import { funnelState } from "../lib/funnelTracking";
 import { Navbar } from "../components/Navbar";
 import { PhysicalClassesBanner } from "../components/PhysicalClassesBanner";
 
@@ -125,14 +126,16 @@ export default function PhysicalClassesThanks() {
         // The parent verifies origin/source AND fetches the session result itself.
         window.parent.postMessage({ type: "ai-university:handoff-ready" }, window.location.origin);
       } else {
+        // Only reached after the server-verified handoff (loadHandoff resolved).
+        funnelState.remember("registration_id", data.registrationId);
         const track = () => {
-          if (typeof window.fbq !== "function") return;
-          staffPixel("CompleteRegistration", { webinar_id: data.webinarId, currency: "TWD", value: 0 },
+          const r = staffPixel("CompleteRegistration", { webinar_id: data.webinarId, currency: "TWD", value: 0 },
             `registration:${data.registrationId}`);
-          if (trackingTimer) clearInterval(trackingTimer);
+          // Retry (same key → same event_id) only while the production pixel is still loading.
+          if (r.skipped !== "no-transport" && trackingTimer) clearInterval(trackingTimer);
+          return r.skipped !== "no-transport";
         };
-        trackingTimer = setInterval(track, 1000);
-        track();
+        if (!track()) trackingTimer = setInterval(track, 1000);
       }
     }).catch(e => { if (active) { setError(e.message); setLoading(false); } });
     return () => { active = false; if (trackingTimer) clearInterval(trackingTimer); };

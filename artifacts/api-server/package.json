@@ -11,6 +11,7 @@
     "test:course-access": "node --import tsx --test src/lib/courseAccessPolicy.test.ts src/lib/courseAccess.integration.test.ts",
     "test:course-bundles": "node --import tsx --test src/lib/courseBundleCommerce.integration.test.ts src/lib/cohortCommerce.integration.test.ts src/lib/cohortGateways.test.ts",
     "test:physical-addons": "node --import tsx --test src/lib/physicalAddonCommerce.integration.test.ts src/lib/cohortAdminPolicy.test.ts",
+    "test:funnel-attribution": "node --import tsx --test src/lib/funnelAttribution.test.ts src/lib/sellcaseConversion.test.ts",
     "test:service-commerce": "node --import tsx --test src/lib/serviceCommercePolicy.test.ts src/lib/serviceCommerce.integration.test.ts"
   },
   "dependencies": {
