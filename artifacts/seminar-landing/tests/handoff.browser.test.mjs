@@ -39,6 +39,13 @@ try {
     await page.waitForSelector('[data-testid="text-starts-at"]');
     assert.match(await page.$eval('[data-testid="text-starts-at"]',e=>e.textContent),/20:00/);
     assert.equal(await page.$('[data-testid="link-watch-now"]'),null);
+    assert.equal(await page.$eval('[data-testid="link-join-webinar"]',e=>e.href),result.watchUrl);
+    for (const watchUrl of [undefined, "https://icta-webinar.com.evil.example/webinar/test"]) {
+      result.watchUrl=watchUrl;
+      await page.reload({waitUntil:"networkidle0"});
+      await page.waitForSelector('[data-testid="status-watch-invalid"]');
+      assert.equal(await page.$('[data-testid="link-join-webinar"]'),null);
+    }
     console.log(`PASS ${width}: exchange once, clean URL, reload, pixel dedupe/no tokens, scheduled Taipei time`);
     await page.close();
   }

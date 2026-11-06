@@ -13,7 +13,7 @@ import { PhysicalClassesBanner } from "../components/PhysicalClassesBanner";
 
 export type ThanksState =
   | { kind: "instant"; watchUrl?: string; title: string }
-  | { kind: "scheduled"; title: string; startsAt?: string }
+  | { kind: "scheduled"; title: string; startsAt?: string; watchUrl?: string }
   | { kind: "unavailable" };
 
 const LINE_URL = "https://lin.ee/xTi1XBz";
@@ -46,11 +46,11 @@ const focus = "focus-visible:outline focus-visible:outline-[3px] focus-visible:o
 function Support() {
   return <section aria-labelledby="thanks-support" className="mt-10 border-t border-[hsl(240_25%_86%)] pt-8">
     <h2 id="thanks-support" className="text-sm font-semibold tracking-[0.18em] text-[hsl(240_30%_40%)]">需要協助</h2>
-    <p className="mt-2 text-[15px] leading-7 text-[hsl(240_20%_32%)]">找不到連結或有任何問題，直接私訊客服，我們會協助你。</p>
+    <p className="mt-2 text-[15px] leading-7 text-[hsl(240_20%_32%)]">若未出現「加入直播間／立即觀看」按鈕，或點擊後無法進入，請前往 LINE 客服詢問，我們會協助你確認報名與觀看方式。</p>
     <div className="mt-4 flex flex-col gap-3 sm:flex-row">
       <a href={LINE_URL} target="_blank" rel="noopener noreferrer" data-testid="link-support-line"
         className={`inline-flex min-h-12 items-center justify-center rounded-full border border-[hsl(240_40%_20%)] px-6 text-[15px] font-semibold text-[hsl(240_45%_16%)] transition-colors hover:bg-[hsl(240_40%_20%)] hover:text-[hsl(40_40%_97%)] ${focus}`}>
-        LINE 客服<span className="sr-only">（另開新分頁）</span>
+        前往 LINE 客服詢問<span className="sr-only">（另開新分頁）</span>
       </a>
       <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" data-testid="link-support-whatsapp"
         className={`inline-flex min-h-12 items-center justify-center rounded-full border border-[hsl(240_40%_20%)] px-6 text-[15px] font-semibold text-[hsl(240_45%_16%)] transition-colors hover:bg-[hsl(240_40%_20%)] hover:text-[hsl(40_40%_97%)] ${focus}`}>
@@ -81,6 +81,7 @@ export function PhysicalClassesThanksView({ state }: { state: ThanksState }) {
     </>;
   } else if (state.kind === "scheduled") {
     const when = formatTaipei(state.startsAt);
+    const url = state.watchUrl ? safeWatchUrl(state.watchUrl) : null;
     body = <>
       <Eyebrow>免費體驗課・預約完成</Eyebrow>
       <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]">報名完成，<br />我們上課見</h1>
@@ -89,6 +90,15 @@ export function PhysicalClassesThanksView({ state }: { state: ThanksState }) {
         <p className="text-xs font-semibold tracking-[0.18em] text-[hsl(258_40%_40%)]">上課時間</p>
         <p className="mt-1 text-lg font-bold text-[hsl(240_50%_14%)]" data-testid="text-starts-at">{when}</p>
       </div>}
+      {url ? <>
+        <a href={url} target="_blank" rel="noopener noreferrer" data-testid="link-join-webinar"
+          className={`mt-8 inline-flex min-h-14 w-full items-center justify-center rounded-full bg-[hsl(240_50%_16%)] px-8 text-lg font-bold text-[hsl(40_40%_97%)] shadow-[0_10px_30px_-12px_hsl(258_60%_30%/0.6)] transition-transform hover:-translate-y-0.5 sm:w-auto ${focus}`}>
+          加入直播間<span className="sr-only">（另開新分頁）</span>
+        </a>
+        <p className="mt-3 text-sm leading-7 text-[hsl(240_20%_30%)]">可先開啟直播間查看場次資訊，實際開放觀看時間依直播間安排。</p>
+      </> : <p role="alert" className="mt-8 rounded-xl bg-[hsl(258_45%_95%)] p-4 text-[15px] leading-7 text-[hsl(240_30%_25%)]" data-testid="status-watch-invalid">
+        目前未取得有效的直播間連結，請查看報名通知信中的觀看連結，或聯絡客服協助。
+      </p>}
       <p className="mt-6 text-[16px] leading-8 text-[hsl(240_20%_28%)]">請留意 SellCase 的報名確認與上課通知信，並檢查垃圾郵件匣。</p>
     </>;
   } else {
