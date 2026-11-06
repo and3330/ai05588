@@ -290,3 +290,17 @@ mtime_ms = 1793642821585
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/808ea75f-4024-4a36-beed-891069eb4ed3/10d0a97f-c970-49dc-9e79-301729d6fac3"
 storage_version_token = "1793642842647912"
 content_type = "text/html"
+
+[[outputs]]
+id = "Qn0mHvI0M1lzyz68NT1yS"
+uri = "file://.local/review/sellcase-dev-e2e-dev_e2e_1793996039895_23f29e22.txt"
+type = "text"
+title = "SellCase DEV 假付款 E2E 驗收報告"
+description = "A–G 實際結果、HTTP 回應摘要、測試事件識別與落庫驗證限制；不含密鑰、簽章或關聯 token。"
+logical_id = "d18cf71f-7c0e-4bdd-8149-f6638e784f3d"
+content_hash = "sha256:78ac71088413a7b82ab377c88c540827c825c1d02394948960a460a129bff1f2"
+size = 3830
+mtime_ms = 1793996065800
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/d18cf71f-7c0e-4bdd-8149-f6638e784f3d/2b8db912-1f61-4ca7-aae8-3903910d72ff"
+storage_version_token = "1793996076024895"
+content_type = "text/plain"
