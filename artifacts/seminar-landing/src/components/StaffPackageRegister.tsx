@@ -53,7 +53,7 @@ export default function StaffPackageRegister() {
   const [mode, setMode] = useState<Mode | "">("");
   const [timing, setTiming] = useState<"now" | "later" | "">(() => new URLSearchParams(window.location.search).get("cohortId") ? "now" : "later");
   const cohorts = useCohorts(SLUG, "", "staff-package");
-  const [step, setStep] = useState<"email" | "login" | "new">("email");
+  const [step, setStep] = useState<"login" | "new">(() => new URLSearchParams(window.location.search).get("offer") === "monthly-live" ? "login" : "new");
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [name, setName] = useState("");
   const [country, setCountry] = useState(""); const [localPhone, setLocalPhone] = useState("");
   const [method, setMethod] = useState(""); const [region, setRegion] = useState<Region>("intl"); const [agreed, setAgreed] = useState(false);
@@ -180,7 +180,7 @@ export default function StaffPackageRegister() {
       const r = await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
       if (!r.ok) throw new Error();
     } catch { setError("登出失敗，仍以目前帳號登入。請重試，避免以錯誤帳號付款。"); return; }
-    setUser(null); setStep("email"); setPassword("");
+    setUser(null); setStep(offerOnly ? "login" : "new"); setPassword("");
   }
 
   function validate(): string | null {
@@ -361,30 +361,24 @@ export default function StaffPackageRegister() {
             {checking ? <p role="status" className="text-sm">確認登入狀態…</p> : user ? <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm">
               <span>已登入：<b>{user.name}</b><span className="block text-xs text-muted-foreground">{user.email}</span></span>
               <button type="button" onClick={logout} className="shrink-0 underline" data-testid="button-switch-account">切換帳號</button>
-            </div> : step === "email" ? <div className="space-y-3">
-              <label className="block text-sm font-bold" htmlFor="sp-email">Email</label>
-              <input id="sp-email" className={field} type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} data-testid="input-email" />
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => { if (!EMAIL_RE.test(email.trim())) return setError("請填寫有效 Email"); setError(""); setStep("login"); }} className="rounded-xl border-2 border-[hsl(240_20%_12%)] px-3 py-3 text-sm font-bold" data-testid="button-have-account">我已有帳號</button>
-                <button type="button" onClick={() => { if (!EMAIL_RE.test(email.trim())) return setError("請填寫有效 Email"); setError(""); setStep("new"); }} className="rounded-xl bg-[hsl(240_20%_12%)] px-3 py-3 text-sm font-bold text-[hsl(36_40%_96%)]" data-testid="button-new-account">第一次報名</button>
-              </div>
             </div> : step === "login" ? <form onSubmit={login} className="space-y-3">
-              <p className="text-sm">以 <b>{email}</b> 登入</p>
+              <p className="text-sm font-bold">既有學員登入</p>
+              <label className="block text-sm font-bold" htmlFor="sp-login-email">Email</label>
+              <input id="sp-login-email" className={field} type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} data-testid="input-email" />
               <label className="block text-sm font-bold" htmlFor="sp-pw">密碼</label>
               <input id="sp-pw" className={field} type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} data-testid="input-login-password" />
               <button disabled={busy} className="w-full rounded-xl bg-primary py-3 font-bold text-primary-foreground disabled:opacity-50" data-testid="button-login">{busy ? "登入中…" : "登入"}</button>
-              <button type="button" onClick={() => { setStep("email"); setPassword(""); }} className="text-sm underline">更換 Email</button>
-            </form> : null}
+              {!offerOnly && <button type="button" onClick={() => { setStep("new"); setPassword(""); setError(""); }} className="text-sm underline" data-testid="button-new-account">返回訂購單</button>}
+            </form> : <p className="text-sm text-muted-foreground">已有學員帳號？<button type="button" onClick={() => { setStep("login"); setPassword(""); setError(""); }} className="ml-2 font-bold text-primary underline" data-testid="button-have-account">登入後訂購</button></p>}
           </div>
 
-          {(user || (step === "new" && !offerOnly)) && <form onSubmit={pay} className="mt-5 space-y-4" noValidate>
+          {!checking && (user || (step === "new" && !offerOnly)) && <form onSubmit={pay} className="mt-5 space-y-4" noValidate>
             {!user && <fieldset className="space-y-3">
-              <legend className="mb-1 text-sm font-bold">建立帳號（{email}）<button type="button" onClick={() => setStep("email")} className="ml-2 font-normal underline">更換</button></legend>
+              <legend className="mb-1 text-sm font-bold">訂購人資料</legend>
               <label className="block text-sm" htmlFor="sp-name">姓名</label>
               <input id="sp-name" className={field} autoComplete="name" value={name} onChange={e => setName(e.target.value)} data-testid="input-name" />
-              <label className="block text-sm" htmlFor="sp-newpw">設定密碼（至少 6 字元）</label>
-              <input id="sp-newpw" className={field} type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} data-testid="input-new-password" />
-              <p className="text-xs text-muted-foreground">未登入報名一律以新學員價計算；已購課學員請改用「我已有帳號」登入。</p>
+              <label className="block text-sm" htmlFor="sp-email">Email</label>
+              <input id="sp-email" className={field} type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} data-testid="input-email" />
             </fieldset>}
             <fieldset>
               <legend className="mb-1 text-sm font-bold">手機（須選國碼）</legend>
@@ -395,6 +389,11 @@ export default function StaffPackageRegister() {
                 <input aria-label="手機號碼" className={field} type="tel" inputMode="tel" autoComplete="tel-national" value={localPhone} onChange={e => setLocalPhone(e.target.value)} data-testid="input-phone" />
               </div>
             </fieldset>
+            {!user && <div className="space-y-2">
+              <label className="block text-sm" htmlFor="sp-newpw">設定學員中心密碼（至少 6 字元）</label>
+              <input id="sp-newpw" className={field} type="password" autoComplete="new-password" aria-describedby="sp-password-help" value={password} onChange={e => setPassword(e.target.value)} data-testid="input-new-password" />
+              <p id="sp-password-help" className="text-xs text-muted-foreground">付款後使用 Email 與此密碼登入學員中心、選課與觀看課程。已有帳號請使用上方「登入後訂購」。</p>
+            </div>}
             <fieldset>
               <legend className="mb-2 text-sm font-bold">付款方式</legend>
               <div className="mb-3 grid grid-cols-2 rounded-xl border border-[hsl(240_20%_12%/0.15)] bg-[hsl(36_40%_96%)] p-1" role="group" aria-label="付款地區">
