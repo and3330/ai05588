@@ -5,6 +5,45 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface AfterSalesResult {
+  message?: string;
+  success?: boolean;
+}
+
+export interface AfterSalesInvoiceInput {
+  /** @minimum 1 */
+  purchaseId?: number;
+  /** @minimum 1 */
+  orderId?: number;
+  customerIdentifier?: string;
+  customerName?: string;
+  customerAddr?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  carrierType?: string;
+  carrierNum?: string;
+  loveCode?: string;
+  donation?: boolean;
+  print?: boolean;
+}
+
+export interface AfterSalesInvoiceResult {
+  success: boolean;
+  invoiceNo: string;
+  invoiceDate: string;
+  randomNumber?: string;
+}
+
+export interface AfterSalesVoidInput {
+  /** @minimum 1 */
+  orderId?: number;
+  /** @minimum 1 */
+  purchaseId?: number;
+  invoiceNo: string;
+  invoiceDate: string;
+  reason?: string;
+}
+
 export type SellcaseVerifiedRegistrationKind =
   (typeof SellcaseVerifiedRegistrationKind)[keyof typeof SellcaseVerifiedRegistrationKind];
 

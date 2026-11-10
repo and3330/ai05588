@@ -19,6 +19,8 @@ import { AI_TOOLS } from "../ai-tools-config";
 import { VIDEO_COURSE_TOOLS, getVideoToolById } from "../video-course-tools-config";
 import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail, sendHkInvoiceEmail, sendRawEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
+import { loadPaidCourseOrder, orderInvoiceKey } from "../lib/orderAfterSales";
+import { deliverOrderWelcome } from "../lib/orderWelcome";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyAdminManualPurchase, lineNotifyCoursePurchase } from "../lib/line";
@@ -721,10 +723,14 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       };
     });
 
+    const orderInvoices = orders.length ? await db.select().from(invoicesTable)
+      .where(inArray(invoicesTable.note, orders.map(o => orderInvoiceKey(o.id)))) : [];
     const orderRows = orders.map((o) => ({
       ...o,
       currency: "TWD",
       source: "order" as const,
+      ecpayInvoiceNo: orderInvoices.find(i => i.note === orderInvoiceKey(o.id))?.invoiceNo ?? null,
+      ecpayInvoiceDate: orderInvoices.find(i => i.note === orderInvoiceKey(o.id))?.invoiceDate ?? null,
       grantStatus: { state: "none" as const },
     }));
 
@@ -1822,19 +1828,40 @@ router.post("/admin/purchases/:id/resend-welcome", requireAdminOrSubAdmin, async
     const baseUrl = getBaseUrl();
     const loginUrl = `${baseUrl}/student-portal/login`;
 
-    await sendWelcomeEmail({
+    const sent = await sendWelcomeEmail({
       to: user.email,
       name: user.name,
       loginUrl,
       userSetPassword: true,
       planCode: purchase.planCode ?? null,
     });
+    if (!sent) {
+      res.status(502).json({ message: "郵件服務未接受寄送，請稍後重試" });
+      return;
+    }
 
     console.log(`Admin resent welcome email to ${user.email} for purchase ${id} (plan=${purchase.planCode ?? "none"})`);
     res.json({ message: "歡迎信已補發成功" });
   } catch (err) {
     console.error("Admin resend welcome email error:", err);
     res.status(500).json({ message: "補發歡迎信失敗" });
+  }
+});
+
+router.post("/admin/orders/:id/resend-welcome", requireAdminOrSubAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ message: "訂單編號不正確" }); return; }
+  let data;
+  try { data = await loadPaidCourseOrder(id); }
+  catch (error) { res.status(400).json({ message: error instanceof Error ? error.message : "訂單無法補寄" }); return; }
+  try {
+    const [user] = await db.select({ name: usersTable.name, email: usersTable.email }).from(usersTable)
+      .where(eq(usersTable.id, data.order.userId));
+    if (!user) { res.status(404).json({ message: "找不到學員" }); return; }
+    await deliverOrderWelcome(data, user, getBaseUrl(), sendRawEmail);
+    res.json({ message: "歡迎信已交由郵件服務寄送" });
+  } catch {
+    res.status(502).json({ message: "郵件未確認寄送成功，請確認寄送紀錄後再試" });
   }
 });
 
@@ -7514,6 +7541,7 @@ router.get("/admin/invoices", async (req, res) => {
     const rows = await db
       .select()
       .from(invoicesTable)
+      .where(sql`${invoicesTable.invoiceNo} not like 'ISSUING-%' and coalesce(${invoicesTable.note}, '') not like 'void:order-invoice:%'`)
       .orderBy(desc(invoicesTable.createdAt));
 
     res.json({ invoices: rows });
@@ -7604,6 +7632,11 @@ router.delete("/admin/invoices/:id", async (req, res) => {
 
   try {
     const invoiceId = Number(req.params.id);
+    const [linked] = await db.select().from(invoicesTable).where(eq(invoicesTable.id, invoiceId));
+    if (linked?.note?.startsWith("order-invoice:") || linked?.note?.startsWith("void:order-invoice:")) {
+      res.status(409).json({ message: "此為訂單開票紀錄，不能直接刪除；請至訂單操作作廢，待確認紀錄請先核對綠界" });
+      return;
+    }
     await db.delete(invoicesTable).where(eq(invoicesTable.id, invoiceId));
     res.json({ success: true });
   } catch (err) {

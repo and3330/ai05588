@@ -22,6 +22,10 @@ import type {
   AdminLesson,
   AdminLessonDetail,
   AdminLessonInput,
+  AfterSalesInvoiceInput,
+  AfterSalesInvoiceResult,
+  AfterSalesResult,
+  AfterSalesVoidInput,
   AiToolResultResponse,
   ArkImageRequest,
   ArkImageResponse,
@@ -80,6 +84,263 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary 補寄已付款課程套裝或梯次訂單歡迎信
+ */
+export const getResendCourseOrderWelcomeUrl = (id: number) => {
+  return `/api/admin/orders/${id}/resend-welcome`;
+};
+
+export const resendCourseOrderWelcome = async (
+  id: number,
+  options?: RequestInit,
+): Promise<AfterSalesResult> => {
+  return customFetch<AfterSalesResult>(getResendCourseOrderWelcomeUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getResendCourseOrderWelcomeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resendCourseOrderWelcome>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resendCourseOrderWelcome>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["resendCourseOrderWelcome"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resendCourseOrderWelcome>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return resendCourseOrderWelcome(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResendCourseOrderWelcomeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resendCourseOrderWelcome>>
+>;
+
+export type ResendCourseOrderWelcomeMutationError = ErrorType<void>;
+
+/**
+ * @summary 補寄已付款課程套裝或梯次訂單歡迎信
+ */
+export const useResendCourseOrderWelcome = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resendCourseOrderWelcome>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resendCourseOrderWelcome>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getResendCourseOrderWelcomeMutationOptions(options));
+};
+
+/**
+ * @summary 開票；purchaseId 與 orderId 必須擇一，僅 admin 可操作
+ */
+export const getIssueAdminCourseInvoiceUrl = () => {
+  return `/api/admin/ecpay-invoice/issue`;
+};
+
+export const issueAdminCourseInvoice = async (
+  afterSalesInvoiceInput: AfterSalesInvoiceInput,
+  options?: RequestInit,
+): Promise<AfterSalesInvoiceResult> => {
+  return customFetch<AfterSalesInvoiceResult>(getIssueAdminCourseInvoiceUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(afterSalesInvoiceInput),
+  });
+};
+
+export const getIssueAdminCourseInvoiceMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof issueAdminCourseInvoice>>,
+    TError,
+    { data: BodyType<AfterSalesInvoiceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof issueAdminCourseInvoice>>,
+  TError,
+  { data: BodyType<AfterSalesInvoiceInput> },
+  TContext
+> => {
+  const mutationKey = ["issueAdminCourseInvoice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof issueAdminCourseInvoice>>,
+    { data: BodyType<AfterSalesInvoiceInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return issueAdminCourseInvoice(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type IssueAdminCourseInvoiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof issueAdminCourseInvoice>>
+>;
+export type IssueAdminCourseInvoiceMutationBody =
+  BodyType<AfterSalesInvoiceInput>;
+export type IssueAdminCourseInvoiceMutationError = ErrorType<void>;
+
+/**
+ * @summary 開票；purchaseId 與 orderId 必須擇一，僅 admin 可操作
+ */
+export const useIssueAdminCourseInvoice = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof issueAdminCourseInvoice>>,
+    TError,
+    { data: BodyType<AfterSalesInvoiceInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof issueAdminCourseInvoice>>,
+  TError,
+  { data: BodyType<AfterSalesInvoiceInput> },
+  TContext
+> => {
+  return useMutation(getIssueAdminCourseInvoiceMutationOptions(options));
+};
+
+/**
+ * @summary 管理員確認作廢已關聯的發票後才允許重新開立
+ */
+export const getVoidAdminCourseInvoiceUrl = () => {
+  return `/api/admin/ecpay-invoice/void`;
+};
+
+export const voidAdminCourseInvoice = async (
+  afterSalesVoidInput: AfterSalesVoidInput,
+  options?: RequestInit,
+): Promise<AfterSalesResult> => {
+  return customFetch<AfterSalesResult>(getVoidAdminCourseInvoiceUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(afterSalesVoidInput),
+  });
+};
+
+export const getVoidAdminCourseInvoiceMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voidAdminCourseInvoice>>,
+    TError,
+    { data: BodyType<AfterSalesVoidInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voidAdminCourseInvoice>>,
+  TError,
+  { data: BodyType<AfterSalesVoidInput> },
+  TContext
+> => {
+  const mutationKey = ["voidAdminCourseInvoice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voidAdminCourseInvoice>>,
+    { data: BodyType<AfterSalesVoidInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return voidAdminCourseInvoice(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoidAdminCourseInvoiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof voidAdminCourseInvoice>>
+>;
+export type VoidAdminCourseInvoiceMutationBody = BodyType<AfterSalesVoidInput>;
+export type VoidAdminCourseInvoiceMutationError = ErrorType<void>;
+
+/**
+ * @summary 管理員確認作廢已關聯的發票後才允許重新開立
+ */
+export const useVoidAdminCourseInvoice = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voidAdminCourseInvoice>>,
+    TError,
+    { data: BodyType<AfterSalesVoidInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof voidAdminCourseInvoice>>,
+  TError,
+  { data: BodyType<AfterSalesVoidInput> },
+  TContext
+> => {
+  return useMutation(getVoidAdminCourseInvoiceMutationOptions(options));
+};
 
 export const getInitializeSellcaseHandoffUrl = () => {
   return `/api/sellcase/handoff/session`;

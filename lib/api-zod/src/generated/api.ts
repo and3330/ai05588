@@ -7,6 +7,62 @@
  */
 import * as zod from "zod";
 
+/**
+ * @summary 補寄已付款課程套裝或梯次訂單歡迎信
+ */
+
+export const ResendCourseOrderWelcomeParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const ResendCourseOrderWelcomeResponse = zod.object({
+  message: zod.string().optional(),
+  success: zod.boolean().optional(),
+});
+
+/**
+ * @summary 開票；purchaseId 與 orderId 必須擇一，僅 admin 可操作
+ */
+
+export const IssueAdminCourseInvoiceBody = zod.object({
+  purchaseId: zod.number().min(1).optional(),
+  orderId: zod.number().min(1).optional(),
+  customerIdentifier: zod.string().optional(),
+  customerName: zod.string().optional(),
+  customerAddr: zod.string().optional(),
+  customerPhone: zod.string().optional(),
+  customerEmail: zod.string().optional(),
+  carrierType: zod.string().optional(),
+  carrierNum: zod.string().optional(),
+  loveCode: zod.string().optional(),
+  donation: zod.boolean().optional(),
+  print: zod.boolean().optional(),
+});
+
+export const IssueAdminCourseInvoiceResponse = zod.object({
+  success: zod.boolean(),
+  invoiceNo: zod.string(),
+  invoiceDate: zod.string(),
+  randomNumber: zod.string().optional(),
+});
+
+/**
+ * @summary 管理員確認作廢已關聯的發票後才允許重新開立
+ */
+
+export const VoidAdminCourseInvoiceBody = zod.object({
+  orderId: zod.number().min(1).optional(),
+  purchaseId: zod.number().min(1).optional(),
+  invoiceNo: zod.string(),
+  invoiceDate: zod.string(),
+  reason: zod.string().optional(),
+});
+
+export const VoidAdminCourseInvoiceResponse = zod.object({
+  message: zod.string().optional(),
+  success: zod.boolean().optional(),
+});
+
 export const exchangeSellcaseRegistrationBodyHandoffMax = 4096;
 
 export const ExchangeSellcaseRegistrationBody = zod.object({

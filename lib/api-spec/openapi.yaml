@@ -31,6 +31,59 @@ tags:
   - name: stripe
     description: Payment and checkout operations
 paths:
+  /admin/orders/{id}/resend-welcome:
+    post:
+      operationId: resendCourseOrderWelcome
+      summary: 補寄已付款課程套裝或梯次訂單歡迎信
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: 郵件服務已接受
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AfterSalesResult" }
+        "400": { description: 訂單不符合已付款課程條件 }
+        "401": { description: 未登入 }
+        "403": { description: 無管理權限 }
+        "502": { description: 郵件服務未接受 }
+  /admin/ecpay-invoice/issue:
+    post:
+      operationId: issueAdminCourseInvoice
+      summary: 開票；purchaseId 與 orderId 必須擇一，僅 admin 可操作
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AfterSalesInvoiceInput" }
+      responses:
+        "200":
+          description: 開票成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AfterSalesInvoiceResult" }
+        "400": { description: 資料不正確或尚未付款 }
+        "403": { description: 無管理權限 }
+        "409": { description: 已開票或結果待確認 }
+  /admin/ecpay-invoice/void:
+    post:
+      operationId: voidAdminCourseInvoice
+      summary: 管理員確認作廢已關聯的發票後才允許重新開立
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AfterSalesVoidInput" }
+      responses:
+        "200":
+          description: 作廢成功
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AfterSalesResult" }
+        "409": { description: 發票不符或結果待確認 }
   /sellcase/handoff/session:
     post:
       operationId: initializeSellcaseHandoff
@@ -1182,6 +1235,43 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
+    AfterSalesResult:
+      type: object
+      properties:
+        message: { type: string }
+        success: { type: boolean }
+    AfterSalesInvoiceInput:
+      type: object
+      properties:
+        purchaseId: { type: integer, minimum: 1 }
+        orderId: { type: integer, minimum: 1 }
+        customerIdentifier: { type: string }
+        customerName: { type: string }
+        customerAddr: { type: string }
+        customerPhone: { type: string }
+        customerEmail: { type: string }
+        carrierType: { type: string }
+        carrierNum: { type: string }
+        loveCode: { type: string }
+        donation: { type: boolean }
+        print: { type: boolean }
+    AfterSalesInvoiceResult:
+      type: object
+      required: [success, invoiceNo, invoiceDate]
+      properties:
+        success: { type: boolean }
+        invoiceNo: { type: string }
+        invoiceDate: { type: string }
+        randomNumber: { type: string }
+    AfterSalesVoidInput:
+      type: object
+      required: [invoiceNo, invoiceDate]
+      properties:
+        orderId: { type: integer, minimum: 1 }
+        purchaseId: { type: integer, minimum: 1 }
+        invoiceNo: { type: string }
+        invoiceDate: { type: string }
+        reason: { type: string }
     SellcaseVerifiedRegistration:
       type: object
       required: [kind, registrationId, webinarId, title]

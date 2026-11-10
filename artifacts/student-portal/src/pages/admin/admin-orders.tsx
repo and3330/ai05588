@@ -1197,7 +1197,7 @@ function EcpayInvoiceModal({ order, onClose, onIssued }: {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          purchaseId: order.id,
+          ...(order.source === "purchase" ? { purchaseId: order.id } : { orderId: order.id }),
           customerIdentifier: customerIdentifier.trim() || undefined,
           customerName: customerName.trim() || undefined,
           customerAddr: customerAddr.trim() || undefined,
@@ -1408,8 +1408,8 @@ export default function AdminOrders() {
   const [editOrder, setEditOrder] = React.useState<Order | null>(null);
   const [invoiceOrder, setInvoiceOrder] = React.useState<Order | null>(null);
   const [ecpayInvoiceOrder, setEcpayInvoiceOrder] = React.useState<Order | null>(null);
-  const [resendingId, setResendingId] = React.useState<number | null>(null);
-  const [resendMsg, setResendMsg] = React.useState<{ id: number; ok: boolean; text: string } | null>(null);
+  const [resendingId, setResendingId] = React.useState<string | null>(null);
+  const [resendMsg, setResendMsg] = React.useState<{ id: string; ok: boolean; text: string } | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(new Set());
   const [voidingId, setVoidingId] = React.useState<number | null>(null);
   const [batchOpen, setBatchOpen] = React.useState(false);
@@ -1709,7 +1709,7 @@ export default function AdminOrders() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          purchaseId: order.id,
+          ...(order.source === "purchase" ? { purchaseId: order.id } : { orderId: order.id }),
           invoiceNo: order.ecpayInvoiceNo,
           invoiceDate: order.ecpayInvoiceDate.split("+")[0].split(" ")[0],
           reason: reason || "管理員作廢",
@@ -1745,18 +1745,21 @@ export default function AdminOrders() {
     setRemindingId(null);
   };
 
-  const handleResendWelcome = async (id: number) => {
-    setResendingId(id);
+  const handleResendWelcome = async (order: Order) => {
+    if (!window.confirm(`補寄歡迎信至 ${order.userEmail || "此學員的登入信箱"}？此操作不會重複發課。`)) return;
+    const id = order.id;
+    const key = `${order.source}-${id}`;
+    setResendingId(key);
     setResendMsg(null);
     try {
-      const res = await fetch(`/api/admin/purchases/${id}/resend-welcome`, {
+      const res = await fetch(`/api/admin/${order.source === "purchase" ? "purchases" : "orders"}/${id}/resend-welcome`, {
         method: "POST",
         credentials: "include",
       });
       const data = await res.json();
-      setResendMsg({ id, ok: res.ok, text: data.message });
+      setResendMsg({ id: key, ok: res.ok, text: data.message });
     } catch {
-      setResendMsg({ id, ok: false, text: "發送失敗" });
+      setResendMsg({ id: key, ok: false, text: "發送失敗" });
     }
     setResendingId(null);
   };
@@ -2248,7 +2251,7 @@ export default function AdminOrders() {
                     </td>
                     )}
                     {col("product") && (
-                      <td className="px-3 py-3 text-foreground">
+                      <td className="min-w-64 max-w-md px-3 py-3 text-foreground break-words">
                         <div>{order.productName}</div>
                         {(() => {
                           const resolved = inferCourse(order.productName, order.planCode);
@@ -2267,7 +2270,7 @@ export default function AdminOrders() {
                         )}
                       </td>
                     )}
-                    <td className="px-3 py-3">
+                    <td className="min-w-64 max-w-md px-3 py-3">
                       <div className="flex flex-col gap-0.5">
                         {course && <span className={`inline-block w-fit rounded border px-1.5 py-0.5 text-xs ${COURSE_BADGE[course].cls}`}>{COURSE_BADGE[course].label}</span>}
                         {courseOrder && !col("product") && <span className="max-w-64 text-xs leading-relaxed text-muted-foreground">{order.productName}</span>}
@@ -2321,7 +2324,9 @@ export default function AdminOrders() {
                     )}
                     {col("invoice") && (
                     <td className="px-3 py-3 text-center">
-                      {isPurchase ? (
+                      {order.ecpayInvoiceNo ? <span className="text-xs text-primary">
+                        {order.ecpayInvoiceNo.startsWith("ISSUING-") ? "開票結果待確認" : order.ecpayInvoiceNo}
+                      </span> : isPurchase ? (
                         order.invoiceRequired ? (
                           <div className="flex flex-col items-center">
                             <Receipt className="w-3.5 h-3.5 text-amber-600" />
@@ -2330,7 +2335,7 @@ export default function AdminOrders() {
                         ) : (
                           <span className="text-xs text-muted-foreground">否</span>
                         )
-                      ) : null}
+                      ) : courseOrder ? <span className="text-xs text-muted-foreground">尚未開票</span> : null}
                     </td>
                     )}
                     {col("net") && (
@@ -2378,21 +2383,21 @@ export default function AdminOrders() {
                         >
                           編輯
                         </button>
-                        {isPurchase && (order.status === "completed" || order.status === "paid") && (
+                        {(isPurchase || courseOrder) && (order.status === "completed" || order.status === "paid") && (
                           <>
                             <button
-                              onClick={() => handleResendWelcome(order.id)}
-                              disabled={resendingId === order.id}
+                              onClick={() => handleResendWelcome(order)}
+                              disabled={resendingId !== null}
                               className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
                             >
-                              {resendingId === order.id ? (
+                              {resendingId === `${order.source}-${order.id}` ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
                               ) : (
                                 <Mail className="w-3 h-3" />
                               )}
                               補發歡迎信
                             </button>
-                            <button
+                            {isPurchase && <button
                               onClick={() => setInvoiceOrder(order)}
                               className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                                 order.invoiceSentAt
@@ -2411,11 +2416,13 @@ export default function AdminOrders() {
                                   HK Invoice
                                 </>
                               )}
-                            </button>
-                            {order.source === "purchase" && (
+                            </button>}
+                            {(isPurchase || courseOrder) && (
                               <>
                                 <button
                                   onClick={() => setEcpayInvoiceOrder(order)}
+                                  disabled={!!order.ecpayInvoiceNo}
+                                  title={order.ecpayInvoiceNo?.startsWith("ISSUING-") ? "開票結果待確認，請先核對綠界紀錄" : undefined}
                                   className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                                     order.ecpayInvoiceNo
                                       ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
@@ -2425,7 +2432,7 @@ export default function AdminOrders() {
                                   {order.ecpayInvoiceNo ? (
                                     <>
                                       <Check className="w-3 h-3" />
-                                      {order.ecpayInvoiceNo}
+                                      {order.ecpayInvoiceNo.startsWith("ISSUING-") ? "開票結果待確認" : order.ecpayInvoiceNo}
                                     </>
                                   ) : (
                                     <>
@@ -2434,7 +2441,7 @@ export default function AdminOrders() {
                                     </>
                                   )}
                                 </button>
-                                {order.ecpayInvoiceNo && (
+                                {order.ecpayInvoiceNo && !order.ecpayInvoiceNo.startsWith("ISSUING-") && (
                                   <button
                                     onClick={() => handleVoidInvoice(order)}
                                     disabled={voidingId === order.id}
@@ -2446,8 +2453,8 @@ export default function AdminOrders() {
                                 )}
                               </>
                             )}
-                            {resendMsg && resendMsg.id === order.id && (
-                              <span className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
+                            {resendMsg && resendMsg.id === `${order.source}-${order.id}` && (
+                              <span role="status" className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>
                                 {resendMsg.text}
                               </span>
                             )}

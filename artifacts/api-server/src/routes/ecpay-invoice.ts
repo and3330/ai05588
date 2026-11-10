@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { purchasesTable, usersTable, invoicesTable } from "@workspace/db/schema";
 import { eq, and, isNull, sql } from "drizzle-orm";
 import crypto from "crypto";
+import { loadPaidCourseOrder, claimOrderInvoice, releaseOrderInvoice, orderInvoiceKey } from "../lib/orderAfterSales";
 
 const router: IRouter = Router();
 
@@ -80,6 +81,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
 
   const {
     purchaseId,
+    orderId,
     customerIdentifier,
     customerName,
     customerAddr,
@@ -92,6 +94,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     print: printInvoice,
   } = req.body as {
     purchaseId: number;
+    orderId?: number;
     customerIdentifier?: string;
     customerName?: string;
     customerAddr?: string;
@@ -104,7 +107,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     print?: boolean;
   };
 
-  if (!purchaseId) {
+  if ((!!purchaseId === !!orderId) || !Number.isSafeInteger(orderId ?? purchaseId) || (orderId ?? purchaseId) <= 0) {
     res.status(400).json({ message: "缺少訂單編號" });
     return;
   }
@@ -120,11 +123,21 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     return;
   }
 
-  const [purchase] = await db
+  const [legacyPurchase] = orderId ? [] : await db
     .select()
     .from(purchasesTable)
     .where(eq(purchasesTable.id, purchaseId))
     .limit(1);
+
+  let courseOrder;
+  try {
+    courseOrder = orderId ? await loadPaidCourseOrder(orderId) : null;
+  } catch (error) {
+    res.status(400).json({ message: error instanceof Error ? error.message : "訂單無法開票" });
+    return;
+  }
+  const purchase = courseOrder ? { id: courseOrder.order.id, userId: courseOrder.order.userId,
+    amount: courseOrder.amount * 100, status: "completed", ecpayInvoiceNo: null } : legacyPurchase;
 
   if (!purchase) {
     res.status(404).json({ message: "找不到此訂單" });
@@ -141,14 +154,25 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     return;
   }
 
-  const claimToken = `ISSUING-${Date.now()}`;
-  const [claimed] = await db
+  const amountInTWD = Math.round(purchase.amount / 100);
+  if (!Number.isSafeInteger(amountInTWD) || amountInTWD <= 0) {
+    res.status(400).json({ message: "發票金額必須大於 0" });
+    return;
+  }
+  const claimToken = `ISSUING-${crypto.randomUUID()}`;
+  const [claimed] = orderId
+    ? (await claimOrderInvoice(orderId, claimToken, amountInTWD) ? [{ id: orderId }] : [])
+    : await db
     .update(purchasesTable)
     .set({ ecpayInvoiceNo: claimToken, updatedAt: new Date() })
     .where(and(eq(purchasesTable.id, purchaseId), isNull(purchasesTable.ecpayInvoiceNo)))
     .returning({ id: purchasesTable.id });
 
   if (!claimed) {
+    if (orderId) {
+      res.status(409).json({ message: "此訂單已開票或開票結果待確認，請勿重複開立" });
+      return;
+    }
     const [refreshed] = await db
       .select({ ecpayInvoiceNo: purchasesTable.ecpayInvoiceNo })
       .from(purchasesTable)
@@ -164,13 +188,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     .where(eq(usersTable.id, purchase.userId))
     .limit(1);
 
-  const amountInTWD = Math.round(purchase.amount / 100);
-  if (amountInTWD <= 0) {
-    res.status(400).json({ message: "發票金額必須大於 0" });
-    return;
-  }
-
-  const relateNumber = `INV${purchase.id}-${Date.now().toString(36).toUpperCase()}`;
+  const relateNumber = `${orderId ? "ORD" : "INV"}${purchase.id}-${Date.now().toString(36).toUpperCase()}`;
   const isDonation = donation ? "1" : "0";
   const shouldPrint = printInvoice || !!customerIdentifier ? "1" : "0";
   const hasIdentifier = !!customerIdentifier?.trim();
@@ -247,6 +265,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
   };
 
   async function rollbackClaim() {
+    if (orderId) { await releaseOrderInvoice(orderId, claimToken); return; }
     await db
       .update(purchasesTable)
       .set({ ecpayInvoiceNo: null, updatedAt: new Date() })
@@ -265,8 +284,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     if (!response.ok) {
       const text = await response.text();
       console.error(`ECPay invoice API HTTP error: ${response.status}`, text);
-      await rollbackClaim();
-      res.status(500).json({ message: `綠界 API 回應錯誤 (HTTP ${response.status})` });
+      res.status(502).json({ message: "綠界回應不明，已保留開票鎖定，請先核對發票再處理，勿重複開立" });
       return;
     }
 
@@ -300,6 +318,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
 
     const now = new Date();
     await db.transaction(async (tx) => {
+      if (!orderId) {
       await tx
         .update(purchasesTable)
         .set({
@@ -311,8 +330,9 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
           updatedAt: now,
         })
         .where(eq(purchasesTable.id, purchaseId));
+      }
 
-      await tx.insert(invoicesTable).values({
+      const invoiceRecord = {
         invoiceNo: decryptedData.InvoiceNo,
         invoiceDate: decryptedData.InvoiceDate,
         randomNumber: decryptedData.RandomNumber,
@@ -322,9 +342,15 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
         itemName: "課程費用",
         amount: amountInTWD,
         currency: "TWD",
-        source: "ecpay",
-        purchaseId: purchaseId,
-      });
+        source: "ecpay" as const,
+        purchaseId: orderId ? null : purchaseId,
+      };
+      if (orderId) {
+        await tx.update(invoicesTable).set(invoiceRecord).where(and(
+          eq(invoicesTable.note, orderInvoiceKey(orderId)), eq(invoicesTable.invoiceNo, claimToken)));
+      } else {
+        await tx.insert(invoicesTable).values(invoiceRecord);
+      }
     });
 
     console.log(`ECPay invoice issued: ${decryptedData.InvoiceNo} for purchase ${purchaseId}`);
@@ -337,8 +363,7 @@ router.post("/admin/ecpay-invoice/issue", async (req, res) => {
     });
   } catch (err) {
     console.error("ECPay invoice issue error:", err);
-    await rollbackClaim().catch((e) => console.error("Rollback claim failed:", e));
-    res.status(500).json({ message: "開立發票時發生錯誤" });
+    res.status(500).json({ message: "開票結果待確認，已保留鎖定。請核對綠界紀錄，勿重複開立" });
   }
 });
 
@@ -356,10 +381,20 @@ router.post("/admin/ecpay-invoice/void", async (req, res) => {
   const { merchantId, hashKey, hashIv, configured } = getEcpayConfig();
   if (!configured) { res.status(500).json({ message: "ECPay 發票功能未設定" }); return; }
 
-  const { purchaseId, invoiceNo, invoiceDate, reason } = req.body;
+  const { purchaseId, orderId, invoiceNo, invoiceDate, reason } = req.body;
   if (!invoiceNo || !invoiceDate) {
     res.status(400).json({ message: "發票號碼與開立日期為必填" });
     return;
+  }
+  if (orderId) {
+    if (purchaseId || !Number.isSafeInteger(orderId) || orderId <= 0) {
+      res.status(400).json({ message: "訂單編號不正確" }); return;
+    }
+    const [linked] = await db.select().from(invoicesTable).where(and(
+      eq(invoicesTable.note, orderInvoiceKey(orderId)), eq(invoicesTable.invoiceNo, invoiceNo)));
+    if (!linked || linked.invoiceNo.startsWith("ISSUING-") || linked.invoiceDate?.split(" ")[0] !== invoiceDate) {
+      res.status(409).json({ message: "發票與訂單不符或開票結果待確認" }); return;
+    }
   }
 
   const voidData: Record<string, unknown> = {
@@ -411,7 +446,10 @@ router.post("/admin/ecpay-invoice/void", async (req, res) => {
       return;
     }
 
-    if (purchaseId) {
+    if (orderId) {
+      await db.update(invoicesTable).set({ note: `void:${orderInvoiceKey(orderId)}` })
+        .where(and(eq(invoicesTable.note, orderInvoiceKey(orderId)), eq(invoicesTable.invoiceNo, invoiceNo)));
+    } else if (purchaseId) {
       await db.transaction(async (tx) => {
         await tx
           .update(purchasesTable)
