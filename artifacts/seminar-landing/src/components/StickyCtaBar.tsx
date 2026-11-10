@@ -1,67 +1,6 @@
 import { LogIn, Ticket } from "lucide-react";
 import { tracking } from "../lib/tracking";
-
-function scrollToCard(id: string) {
-  const getTarget = () =>
-    document.getElementById(id) ??
-    document.getElementById("register-cards") ??
-    document.getElementById("register");
-
-  if (!getTarget()) return;
-
-  // Content above the pricing section (images, etc.) can
-  // finish loading after the click, which shifts the layout and leaves the
-  // smooth scroll short of the target. Keep re-aligning until the target's
-  // position stops moving, or until a short time budget elapses. Abort if the
-  // user starts scrolling manually so we don't fight their input.
-  let aborted = false;
-  const cleanup = () => {
-    window.removeEventListener("wheel", abort);
-    window.removeEventListener("touchmove", abort);
-    window.removeEventListener("keydown", onKey);
-  };
-  const abort = () => {
-    aborted = true;
-    cleanup();
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (
-      ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)
-    ) {
-      abort();
-    }
-  };
-  window.addEventListener("wheel", abort, { passive: true });
-  window.addEventListener("touchmove", abort, { passive: true });
-  window.addEventListener("keydown", onKey);
-
-  const start = Date.now();
-  let lastTop = Number.NaN;
-  let stable = 0;
-
-  const tick = () => {
-    if (aborted) return;
-    const el = getTarget();
-    if (!el) {
-      cleanup();
-      return;
-    }
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-    const top = Math.round(el.getBoundingClientRect().top);
-    if (Number.isFinite(lastTop) && Math.abs(top - lastTop) <= 2) {
-      stable += 1;
-    } else {
-      stable = 0;
-    }
-    lastTop = top;
-    if (stable >= 3 || Date.now() - start > 1800) {
-      cleanup();
-      return;
-    }
-    window.setTimeout(tick, 220);
-  };
-  tick();
-}
+import { openSeminarRegistration } from "../lib/seminar";
 
 export function StickyCtaBar() {
   return (
@@ -70,10 +9,7 @@ export function StickyCtaBar() {
         <div className="mx-auto grid max-w-3xl grid-cols-2 gap-3">
           <button
             type="button"
-            onClick={() => {
-              tracking.ctaClick("報名說明會", "sticky_bar");
-              scrollToCard("register-seminar-card");
-            }}
+            onClick={() => openSeminarRegistration("sticky_bar")}
             className="group inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-accent px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary/30 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/40 sm:text-base"
           >
             <Ticket className="h-5 w-5" />

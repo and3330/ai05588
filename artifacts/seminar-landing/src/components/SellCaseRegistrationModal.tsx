@@ -5,9 +5,10 @@ import { Loader2, X } from "lucide-react";
 const ORIGIN = "https://icta-webinar.com";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl, webinarId, title, pending = false, unavailableReason }: {
+export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl, webinarId, title, pending = false, unavailableReason, funnel = "staff" }: {
   open: boolean; onOpenChange: (open: boolean) => void; registrationUrl: string;
   webinarId?: string | null; title: string; pending?: boolean; unavailableReason?: string;
+  funnel?: "staff" | "entrepreneur";
 }) {
   const [loaded, setLoaded] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -18,21 +19,30 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
     const url = new URL(registrationUrl);
     if (url.origin === ORIGIN && !url.username && !url.password) {
       const id = webinarId || url.pathname.split("/").find((part) => UUID.test(part));
-      if (id && UUID.test(id)) embedUrl = `${ORIGIN}/embed/register/${id}`;
+      if (id && UUID.test(id)) {
+        const embed = new URL(`${ORIGIN}/embed/register/${id}`);
+        for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"]) {
+          const value = url.searchParams.get(key);
+          if (value) embed.searchParams.set(key, value.slice(0, 500));
+        }
+        embedUrl = embed.href;
+      }
     }
   } catch { /* Fail closed for malformed URLs. */ }
 
   useEffect(() => {
     if (!open || !embedUrl) return;
-    const id = embedUrl.split("/").pop()!;
+    const id = new URL(embedUrl).pathname.split("/").pop()!;
     const receive = (event: MessageEvent) => {
       if (event.source === frame.current?.contentWindow && event.origin === window.location.origin &&
           event.data?.type === "ai-university:handoff-ready") {
-        void fetch("/api/sellcase/handoff/result", { credentials: "include", cache: "no-store" })
+        void fetch(`/api/sellcase/handoff/result?funnel=${funnel}`, { credentials: "include", cache: "no-store" })
           .then(async r => {
             if (!r.ok) return;
             const result = await r.json();
-            if (result.webinarId === id && result.registrationId) window.location.assign("/physical-classes/thanks");
+            if (result.webinarId === id && result.registrationId) {
+              window.location.assign(funnel === "entrepreneur" ? "/thank-you" : "/physical-classes/thanks");
+            }
           }).catch(() => { /* Embedded result and support remain visible. */ });
         return;
       }
@@ -41,7 +51,7 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [open, embedUrl]);
+  }, [open, embedUrl, funnel]);
 
   useEffect(() => {
     if (!open) return;

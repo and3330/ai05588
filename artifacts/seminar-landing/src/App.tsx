@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { StickyCtaBar } from "./components/StickyCtaBar";
+import { SeminarRegistrationModal } from "./components/SeminarRegistrationModal";
 import { LangProvider } from "./lib/i18n";
 
 const Home = lazy(() => import("./pages/Home"));
@@ -116,6 +117,7 @@ function App() {
             <ReferralCapture />
             <Router />
             <ConditionalRegistrationBar />
+            <SeminarRegistrationModal />
           </WouterRouter>
           <Toaster />
         </LangProvider>

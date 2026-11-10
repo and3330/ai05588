@@ -146,7 +146,7 @@ export default function PhysicalClassesThanks({ entrepreneur = false }: { entrep
         };
         trackSignup();
       }
-      if (!entrepreneur && window.parent !== window) {
+      if (window.parent !== window) {
         // The parent verifies origin/source AND fetches the session result itself.
         window.parent.postMessage({ type: "ai-university:handoff-ready" }, window.location.origin);
       } else {

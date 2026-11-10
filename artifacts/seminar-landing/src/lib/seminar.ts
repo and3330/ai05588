@@ -2,9 +2,10 @@ import { tracking } from "./tracking";
 
 export const SEMINAR_WEBINAR_ID = "f9c686d9-1a2c-47aa-bccf-8bcc3af2dc98";
 export const SEMINAR_REGISTER_URL = `https://icta-webinar.com/register/${SEMINAR_WEBINAR_ID}`;
+export const OPEN_SEMINAR_REGISTRATION = "ai-university:open-entrepreneur-registration";
 
 /**
- * Direct SellCase registration; embedding is not approved for this webinar.
+ * Open the approved SellCase form-only embed in the shared registration dialog.
  * Only attribution fields are forwarded, never arbitrary query credentials.
  */
 export function openSeminarRegistration(source = "register") {
@@ -16,5 +17,5 @@ export function openSeminarRegistration(source = "register") {
     const value = params.get(key);
     if (value) url.searchParams.set(key, value.slice(0, 500));
   }
-  window.location.assign(url.href);
+  window.dispatchEvent(new CustomEvent(OPEN_SEMINAR_REGISTRATION, { detail: { registrationUrl: url.href } }));
 }

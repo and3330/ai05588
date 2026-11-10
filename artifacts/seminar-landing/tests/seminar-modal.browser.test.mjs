@@ -1,0 +1,53 @@
+// No form submission, real handoff, or provider writes.
+import assert from "node:assert/strict";
+import puppeteer from "puppeteer";
+
+const origin = `https://${process.env.REPLIT_DEV_DOMAIN}`;
+const webinarId = "f9c686d9-1a2c-47aa-bccf-8bcc3af2dc98";
+const browser = await puppeteer.launch({ headless: true, executablePath: "/repl/tools/bin/chromium", args: ["--no-sandbox"] });
+try {
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage();
+    await page.setViewport({ width, height: 900 });
+    let resultRequests = 0;
+    await page.setRequestInterception(true);
+    page.on("request", request => {
+      const url = new URL(request.url());
+      if (url.origin === "https://icta-webinar.com" && url.pathname === `/embed/register/${webinarId}`) {
+        return request.respond({ contentType: "text/html", body: "<label>姓名<input /></label><label>Email<input type=email /></label>" });
+      }
+      if (url.pathname === "/api/sellcase/handoff/result") {
+        resultRequests++;
+        assert.equal(url.searchParams.get("funnel"), "entrepreneur");
+        return request.respond({ contentType: "application/json", body: JSON.stringify({ webinarId, registrationId: "fixture" }) });
+      }
+      if (url.origin !== origin) return request.abort();
+      request.continue();
+    });
+    await page.goto(`${origin}/?utm_source=modal-test&email=private`, { waitUntil: "networkidle0" });
+    const buttons = await page.$$("button");
+    const targets = [];
+    for (const button of buttons) {
+      if ((await button.evaluate(e => e.textContent)).trim() === "報名說明會") targets.push(button);
+    }
+    assert.ok(targets.length > 0);
+    for (const button of targets) {
+      if (!await button.isVisible()) continue;
+      await button.evaluate(e => e.click());
+      await page.waitForSelector('[role="dialog"] iframe');
+      const src = new URL(await page.$eval('[role="dialog"] iframe', e => e.src));
+      assert.equal(src.pathname, `/embed/register/${webinarId}`);
+      assert.equal(src.searchParams.get("utm_source"), "modal-test");
+      assert.equal(src.searchParams.has("email"), false);
+      assert.equal(new URL(page.url()).pathname, "/");
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      // A forged message from the top window cannot complete registration.
+      await page.evaluate(() => window.postMessage({ type: "ai-university:handoff-ready" }, location.origin));
+      await page.keyboard.press("Escape");
+      await page.waitForSelector('[role="dialog"]', { hidden: true });
+      assert.equal(resultRequests, 0);
+    }
+    console.log(`PASS ${width}px: CTA opens form-only dialog, no navigation, safe UTM, Escape closes, forged completion rejected`);
+    await page.close();
+  }
+} finally { await browser.close(); }

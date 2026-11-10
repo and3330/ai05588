@@ -37,5 +37,9 @@ test("entrepreneur registration still targets SellCase", async () => {
     path.join(root, "artifacts/seminar-landing/src/lib/seminar.ts"), "utf8",
   );
   assert.match(source, /https:\/\/icta-webinar\.com\/register\//);
-  assert.match(source, /window\.location\.assign/);
+  assert.match(source, /window\.dispatchEvent/);
+  const modal = await readFile(
+    path.join(root, "artifacts/seminar-landing/src/components/SeminarRegistrationModal.tsx"), "utf8",
+  );
+  assert.match(modal, /funnel="entrepreneur"/);
 });

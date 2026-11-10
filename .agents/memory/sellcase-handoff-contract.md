@@ -22,4 +22,12 @@ AI 創業家報名改用 SellCase；AI 主理人維持獨立直播間與感謝�
 
 **Why:** 網站主人要求兩門課都使用 SellCase，並完整刪除舊服務內容，但不能把不同課程的報名結果與轉換混在一起。
 
-**How to apply:** 創業家使用 `/thank-you`，主理人使用 `/physical-classes/thanks`；伺服器核對各自直播間，分開保存交接結果。未核准嵌入來源時用直接報名連結。
+**How to apply:** 創業家使用 `/thank-you`，主理人使用 `/physical-classes/thanks`；伺服器核對各自直播間，分開保存交接結果。網站主人要求報名按鈕開啟頁內純表單彈窗，而非完整介紹頁。嵌入前核對來源授權，不以 `/form/` 可直接開啟推定它允許 iframe。
+
+**Why:** SellCase 的 `/form/` 與 `/embed/register/` 回傳不同的 frame-ancestors；單獨表單頁可瀏覽，不代表可嵌入。已確認嵌入端點允許本站後，才改用彈窗。
+
+SellCase 的 iframe CSP 放行與 `approvedEmbedOrigins` 成功訊息授權是兩個不同條件；表單可顯示，不代表完成後一定能交接或通知父頁。
+
+**Why:** 曾看到嵌入端點的 CSP 允許本站，但公開 external-journey 設定的嵌入訊息來源名單仍為空，報名者停在供應商內建成功畫面。
+
+**How to apply:** 分別確認表單載入、外部成功回應中的安全交接，以及父頁成功訊息授權。沒有經過後端核對的觀看網址時，不自行補造直播間連結或宣稱串接已完成。
