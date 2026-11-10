@@ -88,16 +88,22 @@ export default function MyCourses() {
     error?: string;
   } | null>(null);
   const upsellConfirmationId = React.useRef(0);
+  const courseRequest = React.useRef<AbortController | null>(null);
 
-  const loadCourses = React.useCallback(async (): Promise<CourseCard[]> => {
-    setLoading(true);
+  const loadCourses = React.useCallback(async (background = false): Promise<CourseCard[]> => {
+    courseRequest.current?.abort();
+    const controller = new AbortController();
+    courseRequest.current = controller;
+    if (!background) setLoading(true);
     setErr(null);
     try {
-      const response = await fetch("/api/courses", { credentials: "include", cache: "no-store" });
-      const data = await response.json().catch(() => []);
+      const response = await fetch("/api/courses", { credentials: "include", cache: "no-store", signal: controller.signal });
+      const data = await response.json();
       if (!response.ok) {
         throw new Error(data?.message || "讀取失敗");
       }
+      if (!Array.isArray(data)) throw new Error("課程資料格式異常，請重新確認課程");
+      if (controller.signal.aborted) throw new Error("課程查詢已更新");
       // Only this sales/catalog view normalizes ownership. Lesson APIs keep
       // `enrolled` as learning access, including monthly-only gifts.
       const nextCourses: CourseCard[] = Array.isArray(data) ? data.map((c:CourseCard)=>({
@@ -107,16 +113,33 @@ export default function MyCourses() {
       setCourses(nextCourses);
       return nextCourses;
     } catch (error) {
-      setErr(error instanceof Error ? error.message : "讀取失敗");
+      if (!controller.signal.aborted) setErr(error instanceof Error ? error.message : "讀取失敗");
       throw error;
     } finally {
-      setLoading(false);
+      if (courseRequest.current === controller) setLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
+    setCourses([]);
+    if (!user?.id) return;
     void loadCourses().catch(() => {});
-  }, [loadCourses]);
+    const refresh = () => {
+      if (document.visibilityState === "visible") void loadCourses(true).catch(() => {});
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    const interval = window.setInterval(refresh, 30000);
+    return () => {
+      courseRequest.current?.abort();
+      ++upsellConfirmationId.current;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [loadCourses, user?.id]);
 
   const confirmUpsell = React.useCallback(async (slug: string) => {
     const confirmationId = ++upsellConfirmationId.current;
@@ -199,6 +222,18 @@ export default function MyCourses() {
 
   return (
     <>
+      <div className="mx-4 my-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 md:mx-0">
+        <p className="text-sm text-muted-foreground">已付款？課程權益會自動同步，也可手動重新確認，無須再次購買。</p>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void loadCourses().catch(() => {})}
+          className="rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+        >
+          {loading ? "確認中…" : "重新確認課程"}
+        </button>
+      </div>
+      {err && <p role="alert" className="mx-4 mb-3 text-sm text-red-700 md:mx-0">無法更新課程權益：{err}。請重新確認，勿重複付款。</p>}
       {upsellAccessConfirmed && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
