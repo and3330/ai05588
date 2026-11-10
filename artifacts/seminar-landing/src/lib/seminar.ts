@@ -1,25 +1,20 @@
 import { tracking } from "./tracking";
 
-const SEMINAR_REGISTER_URL = "https://ictaorg.ewebinar.com/webinar/23759";
+export const SEMINAR_WEBINAR_ID = "f9c686d9-1a2c-47aa-bccf-8bcc3af2dc98";
+export const SEMINAR_REGISTER_URL = `https://icta-webinar.com/register/${SEMINAR_WEBINAR_ID}`;
 
 /**
- * Open the same free seminar (eWebinar) registration as the homepage.
- *
- * Prefers clicking the embedded widget's register button (so the in-page modal
- * opens); falls back to opening the webinar URL in a new tab when the widget
- * has not mounted (e.g. routes where the widget script is suppressed).
+ * Direct SellCase registration; embedding is not approved for this webinar.
+ * Only attribution fields are forwarded, never arbitrary query credentials.
  */
 export function openSeminarRegistration(source = "register") {
   tracking.ctaClick("免費報名課前說明會", source);
 
-  const ewButton =
-    document.querySelector<HTMLElement>("#w1775097737885 .ewebinar__RegisterButton") ??
-    document.querySelector<HTMLElement>(".ewebinar__RegisterButton");
-
-  if (ewButton) {
-    ewButton.click();
-    return;
+  const url = new URL(SEMINAR_REGISTER_URL);
+  const params = new URLSearchParams(window.location.search);
+  for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"]) {
+    const value = params.get(key);
+    if (value) url.searchParams.set(key, value.slice(0, 500));
   }
-
-  window.open(SEMINAR_REGISTER_URL, "_blank", "noopener,noreferrer");
+  window.location.assign(url.href);
 }

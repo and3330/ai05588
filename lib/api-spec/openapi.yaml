@@ -86,12 +86,16 @@ paths:
         "409": { description: 發票不符或結果待確認 }
   /sellcase/handoff/session:
     post:
+      parameters:
+        - $ref: "#/components/parameters/HandoffFunnel"
       operationId: initializeSellcaseHandoff
       responses:
         "200":
           description: Cookie session initialized; same-origin POST required.
   /sellcase/handoff/exchange:
     post:
+      parameters:
+        - $ref: "#/components/parameters/HandoffFunnel"
       operationId: exchangeSellcaseRegistration
       requestBody:
         required: true
@@ -114,6 +118,8 @@ paths:
         "503": { description: Integration not configured. }
   /sellcase/handoff/result:
     get:
+      parameters:
+        - $ref: "#/components/parameters/HandoffFunnel"
       operationId: getSellcaseRegistration
       responses:
         "200":
@@ -1234,6 +1240,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 components:
+  parameters:
+    HandoffFunnel:
+      in: query
+      name: funnel
+      description: Server-owned webinar selection; no arbitrary webinar IDs or destinations.
+      schema:
+        type: string
+        enum: [staff, entrepreneur]
+        default: staff
   schemas:
     AfterSalesResult:
       type: object

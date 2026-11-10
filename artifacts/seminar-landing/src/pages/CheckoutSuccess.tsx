@@ -450,10 +450,6 @@ export default function CheckoutSuccess() {
   const isGlobal = isGlobalPlan(resolvedPlanCode) && !isGenericCheckoutSuccess;
   const isStarter = resolvedPlanCode === "global-starter";
 
-  const ewebinarPixelUrl = info && !isGlobal && !isGenericCheckoutSuccess
-    ? `https://api.ewebinar.com/v1/conversion/pixel/989?webinarId=23759&email=${encodeURIComponent(info.email)}&amount=${encodeURIComponent(info.amount)}&currency=${encodeURIComponent(info.currency)}&orderId=${encodeURIComponent(info.sessionId)}&productId=nocoding-ai-course&productName=${encodeURIComponent(info.productName)}`
-    : null;
-
   if (isGlobal) {
     return (
       <div className="min-h-screen bg-background flex flex-col">
@@ -686,7 +682,7 @@ export default function CheckoutSuccess() {
             <h3 className="text-lg font-bold text-foreground mb-2">參加免費說明會</h3>
             <p className="text-muted-foreground mb-4">報名說明會，了解更多課程內容與 AI 創業家的完整架構</p>
             <a
-              href="https://ictaorg.ewebinar.com/webinar/23759"
+              href="https://icta-webinar.com/register/f9c686d9-1a2c-47aa-bccf-8bcc3af2dc98"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-bold text-lg shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all hover:-translate-y-0.5"
@@ -729,15 +725,6 @@ export default function CheckoutSuccess() {
         </motion.div>
       </div>
 
-      {ewebinarPixelUrl && (
-        <img
-          src={ewebinarPixelUrl}
-          width={1}
-          height={1}
-          alt=""
-          style={{ position: "absolute", left: -9999, top: -9999 }}
-        />
-      )}
 
       <Footer />
     </div>

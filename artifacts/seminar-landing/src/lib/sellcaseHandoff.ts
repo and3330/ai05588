@@ -4,13 +4,14 @@ export type HandoffResult = {
 };
 declare global { interface Window { takeSellCaseHandoff?: () => string | null; } }
 // One promise per document: React StrictMode cannot consume a handoff twice.
-let pending: Promise<HandoffResult> | undefined;
-export function loadHandoff(): Promise<HandoffResult> {
-  if (pending) return pending;
+const pending = new Map<string, Promise<HandoffResult>>();
+export function loadHandoff(funnel: "staff" | "entrepreneur" = "staff"): Promise<HandoffResult> {
+  const existing = pending.get(funnel);
+  if (existing) return existing;
   const handoff = window.takeSellCaseHandoff?.();
-  pending = (async () => {
+  const promise = (async () => {
     const request = async (path: string, body?: object) => {
-      const response = await fetch(`/api/sellcase/handoff/${path}`, {
+      const response = await fetch(`/api/sellcase/handoff/${path}?funnel=${funnel}`, {
         method: body ? "POST" : "GET", credentials: "include", cache: "no-store",
         ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
       });
@@ -26,5 +27,6 @@ export function loadHandoff(): Promise<HandoffResult> {
     }
     return request("result");
   })();
-  return pending;
+  pending.set(funnel, promise);
+  return promise;
 }

@@ -1,9 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseHandoffResult, exchangeHandoff } from "./sellcaseHandoff";
+import { parseHandoffResult, exchangeHandoff, handoffFunnel, ENTREPRENEUR_WEBINAR_ID } from "./sellcaseHandoff";
 
 const id = "fixture-webinar";
 const base = { registrationId: "registration-fixture", webinarId: id, selectedSession: null };
+test("finite funnel selection preserves staff default and verifies entrepreneur webinar independently", () => {
+  assert.equal(handoffFunnel(undefined), "staff");
+  assert.equal(handoffFunnel("staff"), "staff");
+  assert.equal(handoffFunnel("entrepreneur"), "entrepreneur");
+  for (const invalid of ["other", "", ["entrepreneur"], {}, "https://evil.example"]) {
+    assert.throws(() => handoffFunnel(invalid), /報名流程無效/);
+  }
+  const raw = { ...base, webinarId: ENTREPRENEUR_WEBINAR_ID };
+  assert.equal(parseHandoffResult(raw, ENTREPRENEUR_WEBINAR_ID, "AI 創業家").title, "AI 創業家");
+  assert.throws(() => parseHandoffResult(base, ENTREPRENEUR_WEBINAR_ID, "AI 創業家"));
+});
 test("instant relative watch link normalizes; contact discarded", () => {
   const r = parseHandoffResult({ ...base, watchUrl: `/webinar/${id}?watchToken=synthetic`,
     contact: { name: "fixture", email: "fixture@example.invalid" } }, id, "體驗課");

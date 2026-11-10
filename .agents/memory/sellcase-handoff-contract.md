@@ -17,3 +17,9 @@ The response has registrationId, webinarId, selectedSession (null or UTC ISO str
 SellCase uses window.location.assign inside its iframe and does not emit livecast:registered on the external-thanks branch.
 
 **How to apply:** The same-origin thanks page can notify its parent after verification; the parent checks source/origin and retrieves the session-bound result before navigating. Never transmit handoffs or watch tokens in postMessage or analytics.
+
+AI 創業家報名改用 SellCase，不再使用 eWebinar；AI 主理人維持獨立直播間與感謝頁。
+
+**Why:** 網站主人要求兩門課都使用 SellCase，但不能把不同課程的報名結果與轉換混在一起。
+
+**How to apply:** 創業家使用 `/thank-you`，主理人使用 `/physical-classes/thanks`；伺服器核對各自直播間，分開保存交接結果。未核准嵌入來源時用直接報名連結。

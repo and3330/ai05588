@@ -3,6 +3,7 @@ import { loadHandoff, type HandoffResult } from "../lib/sellcaseHandoff";
 import { staffPixel } from "../lib/staffPixel";
 import { Navbar } from "../components/Navbar";
 import { PhysicalClassesBanner } from "../components/PhysicalClassesBanner";
+import { SEMINAR_WEBINAR_ID } from "../lib/seminar";
 
 /*
  * READINESS BOUNDARY
@@ -64,7 +65,7 @@ function Eyebrow({ children }: { children: string }) {
   return <p className="font-mono text-xs tracking-[0.28em] text-[hsl(258_55%_48%)]">{children}</p>;
 }
 
-export function PhysicalClassesThanksView({ state }: { state: ThanksState }) {
+export function PhysicalClassesThanksView({ state, entrepreneur = false }: { state: ThanksState; entrepreneur?: boolean }) {
   let body: ReactNode;
   if (state.kind === "instant") {
     const url = state.watchUrl ? safeWatchUrl(state.watchUrl) : null;
@@ -103,10 +104,10 @@ export function PhysicalClassesThanksView({ state }: { state: ThanksState }) {
     </>;
   } else {
     body = <>
-      <Eyebrow>AI 超級主理人・免費體驗課</Eyebrow>
+      <Eyebrow>{entrepreneur ? "AI 創業家・免費說明會" : "AI 超級主理人・免費體驗課"}</Eyebrow>
       <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]" data-testid="status-unavailable">未能確認報名資訊</h1>
       <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]">請查看報名通知信中的觀看連結，或聯絡客服協助。</p>
-      <a href="/physical-classes" data-testid="link-back-course"
+      <a href={entrepreneur ? "/" : "/physical-classes"} data-testid="link-back-course"
         className={`mt-6 inline-flex min-h-12 items-center text-[15px] font-semibold text-[hsl(258_55%_42%)] underline underline-offset-4 ${focus}`}>
         回到課程介紹
       </a>
@@ -121,23 +122,39 @@ export function PhysicalClassesThanksView({ state }: { state: ThanksState }) {
 }
 
 /** Query strings never determine a successful registration. */
-export default function PhysicalClassesThanks() {
+export default function PhysicalClassesThanks({ entrepreneur = false }: { entrepreneur?: boolean }) {
   const [result, setResult] = useState<HandoffResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     let trackingTimer: ReturnType<typeof setInterval> | undefined;
-    loadHandoff().then(data => {
+    loadHandoff(entrepreneur ? "entrepreneur" : "staff").then(data => {
       if (!active) return;
+      if (entrepreneur && data.webinarId !== SEMINAR_WEBINAR_ID) throw new Error("報名資料與目前直播間不符");
       setResult(data); setLoading(false);
-      if (window.parent !== window) {
+      if (entrepreneur) {
+        const trackSignup = () => {
+          if (typeof window.gtag !== "function") return;
+          const key = `entrepreneur-signup:${data.registrationId}`;
+          try {
+            if (!sessionStorage.getItem(key)) {
+              window.gtag("event", "sign_up", { method: "sellcase", webinar_id: data.webinarId });
+              sessionStorage.setItem(key, "1");
+            }
+          } catch { /* Analytics must not interrupt access to the watch link. */ }
+        };
+        trackSignup();
+      }
+      if (!entrepreneur && window.parent !== window) {
         // The parent verifies origin/source AND fetches the session result itself.
         window.parent.postMessage({ type: "ai-university:handoff-ready" }, window.location.origin);
       } else {
         const track = () => {
           if (typeof window.fbq !== "function") return;
-          staffPixel("CompleteRegistration", { webinar_id: data.webinarId, currency: "TWD", value: 0 },
+          staffPixel("CompleteRegistration", {
+            ...(entrepreneur ? { content_name: "AI創業家 線上說明會", content_ids: ["vibecoding"] } : {}),
+            webinar_id: data.webinarId, currency: "TWD", value: 0 },
             `registration:${data.registrationId}`);
           if (trackingTimer) clearInterval(trackingTimer);
         };
@@ -146,23 +163,23 @@ export default function PhysicalClassesThanks() {
       }
     }).catch(e => { if (active) { setError(e.message); setLoading(false); } });
     return () => { active = false; if (trackingTimer) clearInterval(trackingTimer); };
-  }, []);
+  }, [entrepreneur]);
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = "報名結果｜AI 超級主理人 — AI大學|AI University";
+    document.title = `報名結果｜${entrepreneur ? "AI 創業家" : "AI 超級主理人"} — AI大學|AI University`;
     const meta = document.createElement("meta");
     meta.name = "robots";
     meta.content = "noindex, nofollow";
     document.head.appendChild(meta);
     return () => { document.title = prevTitle; meta.remove(); };
-  }, []);
+  }, [entrepreneur]);
   return <div className="pc-root [--price-banner-h:0px] min-h-[100dvh] bg-[hsl(240_30%_95%)] text-[hsl(240_45%_14%)]">
     <Navbar />
     <main className="pt-[84px]">
-      <PhysicalClassesBanner />
+      {!entrepreneur && <PhysicalClassesBanner />}
       {loading ? <p role="status" className="p-12 text-center">正在確認報名資訊，請稍候…</p> : <>
         {error && <p role="alert" className="mx-auto max-w-[720px] px-5 pt-6 text-center">{error}</p>}
-        <PhysicalClassesThanksView state={result || { kind: "unavailable" }} />
+        <PhysicalClassesThanksView state={result || { kind: "unavailable" }} entrepreneur={entrepreneur} />
       </>}
     </main>
   </div>;

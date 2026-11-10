@@ -63,6 +63,28 @@ export const VoidAdminCourseInvoiceResponse = zod.object({
   success: zod.boolean().optional(),
 });
 
+export const initializeSellcaseHandoffQueryFunnelDefault = `staff`;
+
+export const InitializeSellcaseHandoffQueryParams = zod.object({
+  funnel: zod
+    .enum(["staff", "entrepreneur"])
+    .default(initializeSellcaseHandoffQueryFunnelDefault)
+    .describe(
+      "Server-owned webinar selection; no arbitrary webinar IDs or destinations.",
+    ),
+});
+
+export const exchangeSellcaseRegistrationQueryFunnelDefault = `staff`;
+
+export const ExchangeSellcaseRegistrationQueryParams = zod.object({
+  funnel: zod
+    .enum(["staff", "entrepreneur"])
+    .default(exchangeSellcaseRegistrationQueryFunnelDefault)
+    .describe(
+      "Server-owned webinar selection; no arbitrary webinar IDs or destinations.",
+    ),
+});
+
 export const exchangeSellcaseRegistrationBodyHandoffMax = 4096;
 
 export const ExchangeSellcaseRegistrationBody = zod.object({

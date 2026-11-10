@@ -47,6 +47,7 @@ import type {
   DisconnectSellcase200,
   ErrorResponse,
   ExchangeSellcaseRegistrationBody,
+  ExchangeSellcaseRegistrationParams,
   GenerateAiToolBody,
   GenerationRecord,
   GetAdminCourseStudentsParams,
@@ -57,6 +58,7 @@ import type {
   GetSellcaseRegistration200,
   GetSellcaseStatus200,
   HealthStatus,
+  InitializeSellcaseHandoffParams,
   LessonDetail,
   LessonSummary,
   LoginRequest,
@@ -342,14 +344,29 @@ export const useVoidAdminCourseInvoice = <
   return useMutation(getVoidAdminCourseInvoiceMutationOptions(options));
 };
 
-export const getInitializeSellcaseHandoffUrl = () => {
-  return `/api/sellcase/handoff/session`;
+export const getInitializeSellcaseHandoffUrl = (
+  params?: InitializeSellcaseHandoffParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/sellcase/handoff/session?${stringifiedParams}`
+    : `/api/sellcase/handoff/session`;
 };
 
 export const initializeSellcaseHandoff = async (
+  params?: InitializeSellcaseHandoffParams,
   options?: RequestInit,
 ): Promise<void> => {
-  return customFetch<void>(getInitializeSellcaseHandoffUrl(), {
+  return customFetch<void>(getInitializeSellcaseHandoffUrl(params), {
     ...options,
     method: "POST",
   });
@@ -362,14 +379,14 @@ export const getInitializeSellcaseHandoffMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
     TError,
-    void,
+    { params?: InitializeSellcaseHandoffParams },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
   TError,
-  void,
+  { params?: InitializeSellcaseHandoffParams },
   TContext
 > => {
   const mutationKey = ["initializeSellcaseHandoff"];
@@ -383,9 +400,11 @@ export const getInitializeSellcaseHandoffMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
-    void
-  > = () => {
-    return initializeSellcaseHandoff(requestOptions);
+    { params?: InitializeSellcaseHandoffParams }
+  > = (props) => {
+    const { params } = props ?? {};
+
+    return initializeSellcaseHandoff(params, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -404,29 +423,44 @@ export const useInitializeSellcaseHandoff = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
     TError,
-    void,
+    { params?: InitializeSellcaseHandoffParams },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof initializeSellcaseHandoff>>,
   TError,
-  void,
+  { params?: InitializeSellcaseHandoffParams },
   TContext
 > => {
   return useMutation(getInitializeSellcaseHandoffMutationOptions(options));
 };
 
-export const getExchangeSellcaseRegistrationUrl = () => {
-  return `/api/sellcase/handoff/exchange`;
+export const getExchangeSellcaseRegistrationUrl = (
+  params?: ExchangeSellcaseRegistrationParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/sellcase/handoff/exchange?${stringifiedParams}`
+    : `/api/sellcase/handoff/exchange`;
 };
 
 export const exchangeSellcaseRegistration = async (
   exchangeSellcaseRegistrationBody: ExchangeSellcaseRegistrationBody,
+  params?: ExchangeSellcaseRegistrationParams,
   options?: RequestInit,
 ): Promise<SellcaseVerifiedRegistration> => {
   return customFetch<SellcaseVerifiedRegistration>(
-    getExchangeSellcaseRegistrationUrl(),
+    getExchangeSellcaseRegistrationUrl(params),
     {
       ...options,
       method: "POST",
@@ -443,14 +477,20 @@ export const getExchangeSellcaseRegistrationMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
     TError,
-    { data: BodyType<ExchangeSellcaseRegistrationBody> },
+    {
+      data: BodyType<ExchangeSellcaseRegistrationBody>;
+      params?: ExchangeSellcaseRegistrationParams;
+    },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
   TError,
-  { data: BodyType<ExchangeSellcaseRegistrationBody> },
+  {
+    data: BodyType<ExchangeSellcaseRegistrationBody>;
+    params?: ExchangeSellcaseRegistrationParams;
+  },
   TContext
 > => {
   const mutationKey = ["exchangeSellcaseRegistration"];
@@ -464,11 +504,14 @@ export const getExchangeSellcaseRegistrationMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
-    { data: BodyType<ExchangeSellcaseRegistrationBody> }
+    {
+      data: BodyType<ExchangeSellcaseRegistrationBody>;
+      params?: ExchangeSellcaseRegistrationParams;
+    }
   > = (props) => {
-    const { data } = props ?? {};
+    const { data, params } = props ?? {};
 
-    return exchangeSellcaseRegistration(data, requestOptions);
+    return exchangeSellcaseRegistration(data, params, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -488,14 +531,20 @@ export const useExchangeSellcaseRegistration = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
     TError,
-    { data: BodyType<ExchangeSellcaseRegistrationBody> },
+    {
+      data: BodyType<ExchangeSellcaseRegistrationBody>;
+      params?: ExchangeSellcaseRegistrationParams;
+    },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof exchangeSellcaseRegistration>>,
   TError,
-  { data: BodyType<ExchangeSellcaseRegistrationBody> },
+  {
+    data: BodyType<ExchangeSellcaseRegistrationBody>;
+    params?: ExchangeSellcaseRegistrationParams;
+  },
   TContext
 > => {
   return useMutation(getExchangeSellcaseRegistrationMutationOptions(options));

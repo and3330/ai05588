@@ -3,7 +3,6 @@ import { Switch, Route, Router as WouterRouter, useLocation, Redirect } from "wo
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { EwebinarFixedBar } from "./components/EwebinarButton";
 import { StickyCtaBar } from "./components/StickyCtaBar";
 import { LangProvider } from "./lib/i18n";
 
@@ -61,8 +60,8 @@ function Router() {
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout">{() => <Checkout />}</Route>
         <Route path="/physical-class" component={PhysicalClass} />
-        <Route path="/physical-classes/thanks" component={PhysicalClassesThanks} />
-        <Route path="/physical-classes/thanks/" component={PhysicalClassesThanks} />
+        <Route path="/physical-classes/thanks">{() => <PhysicalClassesThanks />}</Route>
+        <Route path="/physical-classes/thanks/">{() => <PhysicalClassesThanks />}</Route>
         <Route path="/physical-classes/checkout" component={StaffCheckout} />
         <Route path="/physical-classes/register" component={PhysicalClassRegister} />
         <Route path="/physical-classes" component={PhysicalClasses} />
@@ -92,19 +91,9 @@ function Router() {
   );
 }
 
-function ConditionalEwebinarBar() {
+function ConditionalRegistrationBar() {
   const [location] = useLocation();
-  // EwebinarFixedBar is always mounted as a controller: it shows the eWebinar
-  // widget on allowed pages and forcibly hides it on /vsl, /checkout, the home
-  // page, and the other funnel routes (its HIDDEN_PATHS), so the bar stays
-  // hidden even after client-side navigation into those pages.
-  // On the home page we additionally render our own two-button sticky bar.
-  return (
-    <>
-      <EwebinarFixedBar />
-      {location === "/" && <StickyCtaBar />}
-    </>
-  );
+  return location === "/" ? <StickyCtaBar /> : null;
 }
 
 function ReferralCapture() {
@@ -126,7 +115,7 @@ function App() {
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
             <ReferralCapture />
             <Router />
-            <ConditionalEwebinarBar />
+            <ConditionalRegistrationBar />
           </WouterRouter>
           <Toaster />
         </LangProvider>

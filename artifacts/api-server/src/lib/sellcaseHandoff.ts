@@ -2,6 +2,12 @@ import { IntegrationError } from "./integrations/security";
 
 export const SELLCASE_ORIGIN = "https://icta-webinar.com";
 export const DESTINATION = "https://noncodingai.com";
+export const ENTREPRENEUR_WEBINAR_ID = "f9c686d9-1a2c-47aa-bccf-8bcc3af2dc98";
+export function handoffFunnel(raw: unknown): "staff" | "entrepreneur" {
+  if (raw === undefined || raw === "staff") return "staff";
+  if (raw === "entrepreneur") return "entrepreneur";
+  throw new IntegrationError(400, "報名流程無效");
+}
 export type VerifiedRegistration = {
   kind: "instant" | "scheduled"; registrationId: string; webinarId: string;
   title: string; startsAt?: string; watchUrl?: string;

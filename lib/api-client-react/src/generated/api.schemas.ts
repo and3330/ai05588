@@ -723,12 +723,41 @@ export interface AiToolResultResponse {
   createdAt: string;
 }
 
+export type HandoffFunnelParameter =
+  (typeof HandoffFunnelParameter)[keyof typeof HandoffFunnelParameter];
+
+export const HandoffFunnelParameter = {
+  staff: "staff",
+  entrepreneur: "entrepreneur",
+} as const;
+
+export type InitializeSellcaseHandoffParams = {
+  /**
+   * Server-owned webinar selection; no arbitrary webinar IDs or destinations.
+   */
+  funnel?: HandoffFunnelParameter;
+};
+
+export type ExchangeSellcaseRegistrationParams = {
+  /**
+   * Server-owned webinar selection; no arbitrary webinar IDs or destinations.
+   */
+  funnel?: HandoffFunnelParameter;
+};
+
 export type ExchangeSellcaseRegistrationBody = {
   /**
    * @minLength 1
    * @maxLength 4096
    */
   handoff: string;
+};
+
+export type GetSellcaseRegistrationParams = {
+  /**
+   * Server-owned webinar selection; no arbitrary webinar IDs or destinations.
+   */
+  funnel?: HandoffFunnelParameter;
 };
 
 export type GetMcpApps200 = { [key: string]: unknown };
