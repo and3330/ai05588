@@ -1,6 +1,6 @@
 # Admin MCP and SellCase interface
 
-New APIs are additive; existing authentication, eWebinar and commerce remain unchanged.
+New APIs are additive; existing authentication and commerce remain unchanged.
 All admin endpoints use existing cookie session. Mutations require same-origin.
 
 ## Browser contract

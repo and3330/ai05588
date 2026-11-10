@@ -5,7 +5,7 @@ import { staffPixel } from "../lib/staffPixel";
 
 // Public staff-course registration CTA. Driven solely by the server-validated
 // GET /api/sellcase/registration. No widget script is ever loaded here and no
-// payment/eWebinar link is used as a fallback.
+// unrelated registration or payment link is used as a fallback.
 interface Registration { canRegister: boolean; registrationUrl: string | null; webinarId?: string | null; webinarTitle: string | null; reason: string | null }
 
 const FALLBACK = "體驗課報名尚未開放，敬請期待。";

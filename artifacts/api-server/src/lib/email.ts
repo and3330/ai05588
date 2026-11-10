@@ -514,7 +514,7 @@ export async function sendAdminRegistrationNotification(options: {
               </tr>
               <tr>
                 <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">來源</td>
-                <td style="padding: 8px 0; color: #111827;">${options.source || "eWebinar 說明會"}</td>
+                <td style="padding: 8px 0; color: #111827;">${options.source || "線上說明會"}</td>
               </tr>
               <tr>
                 <td style="padding: 8px 0; color: #6b7280; font-size: 14px;">時間</td>
@@ -624,9 +624,11 @@ export async function sendAgreementConfirmationEmail(options: {
 export async function sendRegistrationThankYouEmail(options: {
   to: string;
   name: string;
-  sessionLink?: string;
+  sessionLink: string;
 }): Promise<boolean> {
-  const seminarLink = options.sessionLink || "https://ictaorg.ewebinar.com/webinar/23759";
+  // A verified viewing link is required; never substitute a registration URL.
+  if (!options.sessionLink) return false;
+  const seminarLink = options.sessionLink;
 
   const htmlBody = `
         <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 2;">

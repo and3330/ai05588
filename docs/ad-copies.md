@@ -2,7 +2,7 @@
 
 > 課程：AI 一人公司｜打造你的自動賺錢系統
 > 講師：ANDY 小安老師
-> 說明會報名連結：[填入你的 eWebinar 或 Landing Page 連結]
+> 說明會報名連結：[填入你的 SellCase 或 Landing Page 連結]
 
 ---
 

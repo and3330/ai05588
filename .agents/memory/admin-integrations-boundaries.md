@@ -29,7 +29,7 @@ Owner approved a separate fixed administrator key for Grok Bot; OAuth remains fo
 
 **How to apply:** keep draft-only tools and `admin-key` audit attribution; key rotation takes effect only after the serving processes load the new Secret.
 
-SellCase is separate from existing eWebinar. Owner reports OAuth/MCP published on 2026-10-29, but public discovery and MCP probes still returned HTML; treat its response contract as provisional until live acceptance.
+Owner reports OAuth/MCP published on 2026-10-29, but public discovery and MCP probes still returned HTML; treat its response contract as provisional until live acceptance.
 
 **Why:** no verified upstream contract exists yet. Guessing provider fields or falling back to an unrelated webinar/checkout would mislead learners.
 

@@ -117,7 +117,7 @@ React + Vite landing page for "Nocoding AI 大學" — course: "AI創業家｜�
 - Light professional theme with purple/blue accents
 - 15 sections: Hero, Target Audience, Market Truth (3-layer market: 工具紅海→應用競爭→變現藍海), Course Preview, Instructor (strengthened: "I do it, not just teach"), Portfolio, Testimonials, Student Outcomes (before/after comparison table), Curriculum (17 lessons), Exclusive Resources (merged bonuses+support+platform+teacher+traffic), 5-Dimension Comparison Table, Pricing, Guarantee, Register, FAQ
 - Uses framer-motion for scroll-triggered animations
-- eWebinar integration for CTA buttons
+- SellCase registration for seminar CTA buttons
 - Preview path: `/` (root)
 
 ### `artifacts/student-portal` (`@workspace/student-portal`)
@@ -410,7 +410,7 @@ Students can create their own AI assistants (system prompt + custom input fields
 - **Commission flow**: 10% on referred user's purchases/topups; 7-day pending→confirmed cooling period (hourly cron); manual bank transfer withdrawals (min NT$500, fee NT$30)
 - **Registration integration**: `auth.ts` register creates referral code + links referrer; Stripe webhook (`webhookHandler.ts`) handles landing purchase referral
 - **Landing referral capture**: `?ref=CODE` URL param stored in localStorage, sent with checkout
-- **Referral tracking (email binding)**: `referral_tracking` table persists email+referralCode bindings server-side (latest-write-wins upsert, unique per email). Auto-bound on `/thank-you` page after eWebinar seminar registration; manual input on `/checkout` page. Stripe landing-checkout and admin manual activation fall back to tracking table lookup when no referralCode is provided by frontend.
+- **Referral tracking (email binding)**: `referral_tracking` table persists email+referralCode bindings server-side (latest-write-wins upsert, unique per email). Manual input on `/checkout` page. Stripe landing-checkout and admin manual activation fall back to tracking table lookup when no referralCode is provided by frontend. `/thank-you` handles verified SellCase handoffs; it does not automatically bind referral email.
 - **Frontend**: `/referral` page in student portal; sidebar link under 帳戶 group; Checkout page has referral code input field
 
 ### Newsletter System (電子報系統)

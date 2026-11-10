@@ -50,7 +50,6 @@ export default function ScreenCapture() {
         const el = node as HTMLElement;
         if (el.tagName === "IFRAME") return false;
         if (el.tagName === "LINK" && (el as HTMLLinkElement).href?.includes("fonts.googleapis")) return false;
-        if (el.classList?.contains("ewebinar-widget")) return false;
         return true;
       },
     });

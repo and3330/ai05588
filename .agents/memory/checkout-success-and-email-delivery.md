@@ -10,7 +10,7 @@ recorded paid. It now gates ALL gateways behind `info.status === "paid"`; otherw
 it renders a "付款確認中" pending screen. For ECPay there is a read-only
 `GET /api/ecpay/purchase-info?trade_no=` (maps DB `completed` -> `"paid"`), and the
 ECPay `ClientBackURL` + installment-return success redirect carry `&trade_no=` so
-the frontend can poll it. Conversion pixels (fbq/gtag/ewebinar) now fire only on
+the frontend can poll it. Conversion pixels (fbq/gtag) now fire only on
 paid — intended.
 
 **Why:** ECPay installment success was shown unconditionally; a customer who paid

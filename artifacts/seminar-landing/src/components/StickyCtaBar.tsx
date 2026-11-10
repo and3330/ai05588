@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { LogIn, Ticket } from "lucide-react";
 import { tracking } from "../lib/tracking";
 
@@ -10,7 +9,7 @@ function scrollToCard(id: string) {
 
   if (!getTarget()) return;
 
-  // Content above the pricing section (images, the eWebinar widget, etc.) can
+  // Content above the pricing section (images, etc.) can
   // finish loading after the click, which shifts the layout and leaves the
   // smooth scroll short of the target. Keep re-aligning until the target's
   // position stops moving, or until a short time budget elapses. Abort if the
@@ -65,23 +64,6 @@ function scrollToCard(id: string) {
 }
 
 export function StickyCtaBar() {
-  // Hide only the eWebinar fixed bar (not the whole widget root), so the
-  // registration modal triggered by the 免費報名說明會 card still works while
-  // this custom bar replaces the eWebinar nav bar.
-  useEffect(() => {
-    const id = "sticky-cta-hide-ewebinar-bar";
-    if (!document.getElementById(id)) {
-      const style = document.createElement("style");
-      style.id = id;
-      style.textContent =
-        "#w1775097737885 .ewebinar__FixedBar, .ewebinar__FixedBar { display: none !important; }";
-      document.head.appendChild(style);
-    }
-    return () => {
-      document.getElementById(id)?.remove();
-    };
-  }, []);
-
   return (
     <div className="fixed inset-x-0 bottom-0 z-50 lg:hidden border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 shadow-[0_-4px_24px_rgba(0,0,0,0.1)]">
       <div className="container mx-auto px-3 py-3 sm:px-4">

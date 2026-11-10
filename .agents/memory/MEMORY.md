@@ -20,7 +20,6 @@
 - [Embedded-iframe session cookies](iframe-session-cookies.md) — login won't stick in Replit preview/canvas iframes unless session cookie is SameSite=None + Secure (third-party context).
 - [Course-gating read source](course-gating-read-source.md) — getUserEnrolledCourseSlugs grants admin AND sub_admin all courses; gate features off it (+ /api/courses on client), filter tools by requiredCourseSlug.
 - [Lesson nav course-scope](lesson-navigation-course-scope.md) — lessonNumber restarts per course; next/prev + unlock must filter by courseId first or 「下一堂課」jumps series.
-- [eWebinar widget dev-preview CORS](ewebinar-widget-dev-cors.md) — registration popup only works on published domain, not localhost preview; trigger it by clicking the existing .ewebinar__RegisterButton, not a new window.
 - [Finance date-range & Taipei tz](finance-range-taipei-tz.md) — all /admin/finance/* share parseFinanceRange; day-bucketing must use toTaipeiDate or daily vs ad-roas totals diverge.
 - [ECPay B2B invoice must print](ecpay-b2b-invoice-print.md) — a 統編 (company tax ID) invoice requires Print=1 + address, empty carrier, no donation; Print=0 with 統編 is rejected by ECPay.
 - [Admin modal save error surfacing](admin-modal-save-error-surfacing.md) — admin edit modals must show non-ok responses (esp 401 expired session); silent return reads as "cannot save" though backend/DB accept the edit.
@@ -29,7 +28,6 @@
 - [Video tools admin parity](video-tools-admin-toggle.md) — VIDEO_COURSE_TOOLS are a separate registry; admin toggle/override logic must check both it and AI_TOOLS, and enforce enabled in both available + resolveToolForUser.
 - [AI tools vision provider split](ai-tools-vision-provider.md) — /ai-tools/generate uses ARK for text, Claude for image input; gate provider keys per-branch, not for the whole route.
 - [AI upgrade industry analyzer](ai-upgrade-analyzer.md) — /ai-upgrade/analyze JSON shape is a 3-way contract (prompt schema + validation + AiUpgrade.tsx interface); change all together; revenueBlueprint is the scoped exception to the no-numbers rule.
-- [eWebinar widget path allowlist](ewebinar-path-allowlist.md) — index.html auto-injects the seminar widget by path regex; new landing routes inherit it free, checkout-style routes must opt out in index.html + App.tsx.
 - [Async ATM fulfillment durability](async-atm-fulfillment-durability.md) — async bank-transfer (NewebPay VACC) must DB-link the order BEFORE charging + strict positive amount match before granting; grant only in NotifyURL on SUCCESS+PayTime.
 - [Landing source attribution](landing-source-attribution.md) — tag conversions by setting purchases.source at pre-order; gateways update that same row by preOrderId so it survives finalization.
 - [drizzle push pending diffs](drizzle-push-pending-diffs.md) — push diffs the whole schema and may prompt to truncate unrelated tables; apply isolated additive columns with direct ALTER instead.
@@ -59,6 +57,6 @@
 - [Physical cohort policy](physical-cohort-policy.md) — confirmed dates, all-gateway seat reservations, late-payment review, and separate USD/TWD checkout boundaries.
 - [Course catalog direction](course-catalog-direction.md) — four current offerings; simplify course administration without conflating free livestreams and paid monthly live.
 - [Drizzle correlated selects](drizzle-correlated-selects.md) — explicitly qualify nested projection SQL; interpolated columns can lose prefixes and bind to the wrong table.
-- [Admin integration boundaries](admin-integrations-boundaries.md) — MCP retains role limits; SellCase contract provisional, separate from eWebinar, fail closed until verified.
+- [Admin integration boundaries](admin-integrations-boundaries.md) — MCP retains role limits; SellCase fails closed until its response contract is verified.
 - [主理人銷售頁資訊規則](physical-sales-content-policy.md) — 未提供的商業資訊隱藏，不虛構承諾；介紹設定不改變成交權益。
 - [Course order after-sales](course-order-after-sales.md) — separate ID spaces; preserve invoice linkage and retain claims when gateway results are uncertain.

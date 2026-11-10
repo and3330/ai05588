@@ -31,11 +31,11 @@ monthly-live gift is not a standalone course or a permanent enrollment.
 **How to apply:** show expiry and distinct actions, preserve audit history, and
 do not turn a timed grant into permanent access just to make it appear enrolled.
 
-Keep the existing eWebinar integration and signup flow unchanged. Do not build a new eWebinar synchronization project unless explicitly requested again.
+Public seminar registration uses SellCase. Treat paid monthly livestream benefits separately; do not infer verified registrations from the public thank-you notification endpoint.
 
-**Why:** after initially choosing to retain eWebinar, the owner clarified「EWEB其實已經串好不用特別修改」and redirected optimization to other backend administration.
+**Why:** The owner replaced the previous seminar provider and requested complete removal of the old integration.
 
-**How to apply:** preserve the existing public signup/widget flow and leave additional API authorization/synchronization out of the current backend cleanup. Treat paid monthly livestream benefits separately; do not infer verified registrations from the public thank-you notification endpoint.
+**How to apply:** Preserve separate seminar identities and verified handoffs; do not reintroduce the retired widget or its fallback links.
 
 ## Class-selection vouchers
 The owner wants sales to issue a course-selection voucher, with students choosing their class date in the portal after purchase. Administrators must also be able to issue vouchers to specified members; selected offers can include them.
@@ -82,7 +82,7 @@ Monthly livestream access is a one-year student gift, not an exclusive bundle be
 
 **How to apply:** keep internal gift fulfillment distinct from standalone sale activation, deduplicate grants, and never shorten existing rights. Existing learners receive an additional welcome year when the new policy is applied; do not reset it on every deployment.
 
-New staff/bundle orders retain recorded attendance-policy consent. Keep SellCase and eWebinar separate, and do not publish without approval.
+New staff/bundle orders retain recorded attendance-policy consent. Keep the entrepreneur and staff SellCase webinars separate, and do not publish without approval.
 
 The owner wants founder-only, staff-only and combined purchases completed in the same checkout page, without redirecting founder buyers to another course's checkout.
 

@@ -220,7 +220,7 @@ function CourseList({ courses, err, reload, params }: { courses: Course[] | null
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="free-seminar-h" className="font-bold flex items-center gap-2"><Radio className="h-4 w-4 text-primary" />免費直播說明會</h2>
-            <p className="mt-1 text-sm text-muted-foreground max-w-xl">既有的公開說明會報名頁（eWebinar），目前不是課程紀錄，沒有單元、方案或梯次可在此管理。</p>
+            <p className="mt-1 text-sm text-muted-foreground max-w-xl">公開說明會透過 SellCase 報名，不是課程紀錄，沒有單元、方案或梯次可在此管理。</p>
           </div>
           <a href="/seminar" target="_blank" rel="noopener noreferrer" data-testid="link-free-seminar"
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium hover:border-primary/40 hover:text-primary">

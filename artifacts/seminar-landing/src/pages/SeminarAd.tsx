@@ -143,7 +143,7 @@ function StudentShowcaseSection() {
 export default function SeminarAd() {
   useEffect(() => {
     document.title = "免費說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統";
-    // 30 分鐘線上直播，與首頁報名同一場 eWebinar
+    // 30 分鐘線上直播，與首頁報名同一場 SellCase 說明會
     tracking.viewContent("seminar-ad");
     window.scrollTo(0, 0);
   }, []);
