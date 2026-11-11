@@ -6,6 +6,7 @@ export { requireAdmin };
 import { selectAdminPage } from "../lib/admin-list-page";
 import { timedCourseAccessTable } from "@workspace/db/schema";
 import { db, pool } from "@workspace/db";
+import { revokeUserSessions } from "../lib/revoke-sessions";
 import { usersTable, lessonsTable, lessonContentsTable, lessonSlidesTable, ordersTable, assignmentsTable, customAiToolsTable, aiToolOverridesTable, lessonProgressTable, purchasesTable, creditTransactionsTable, expensesTable, incomeRecordsTable, consultationBookingsTable, consultationMessagesTable, announcementsTable, resourcesTable, purchaseAgreementsTable, showcaseWebsitesTable, knowledgeBaseTable, resourceDownloadLogsTable, invoicesTable, productPlansTable, productsTable, coursesTable, courseEnrollmentsTable, courseEnrollmentEventsTable, userEventsTable, userNotesTable, aiUpgradeSubmissionsTable, subsidyApplicationsTable, generationHistoryTable, LIFECYCLE_STAGES, type LifecycleStage } from "@workspace/db/schema";
 import { decryptSecret } from "../lib/secret-crypto";
 import { grantCoursesToUser, revokeCoursesFromUser, parseGrantSource } from "../lib/courseAccess";
@@ -2826,6 +2827,7 @@ router.put("/admin/users/:id/active", requireAdminOrSubAdmin, async (req: Reques
       .where(eq(usersTable.id, id))
       .returning({ id: usersTable.id, isActive: usersTable.isActive });
 
+    if (!isActive) await revokeUserSessions(id);
     res.json(updated);
   } catch (err) {
     console.error("Admin toggle user active error:", err);
@@ -2922,6 +2924,8 @@ router.put("/admin/users/:id/password", requireAdminOrSubAdmin, async (req: Requ
       .update(usersTable)
       .set({ passwordHash, resetToken: null, resetTokenExpiresAt: null })
       .where(eq(usersTable.id, user.id));
+    // Whoever was logged in with the old password is signed out.
+    await revokeUserSessions(user.id);
 
     res.json({ message: `已成功更新 ${user.email} 的密碼` });
   } catch (err) {
@@ -2964,6 +2968,8 @@ router.put("/admin/users/batch-active", requireAdminOrSubAdmin, async (req: Requ
       .update(usersTable)
       .set({ isActive })
       .where(sql`${usersTable.id} IN ${validIds}`);
+    // A disabled account must not keep working through an open session.
+    if (!isActive) await revokeUserSessions(validIds);
 
     res.json({ updated: validIds.length, skippedAdmins: adminIds.size > 0 ? adminIds.size : 0 });
   } catch (err) {
