@@ -21,6 +21,7 @@ import adminIntegrationsRouter from "./routes/admin-integrations";
 import { requireAdmin } from "./routes/admin";
 import { handleArticleImageUpload } from "./routes/article-image-upload-handler";
 import { isProtocolPath, protocolCors } from "./lib/integrations/protocolCors";
+import { csrfGuard } from "./lib/csrf-guard";
 
 declare module "express-session" {
   interface SessionData {
@@ -115,6 +116,9 @@ app.use(async (req, res, next) => {
     next();
   } catch (error) { next(error); }
 });
+
+// Logged-in writes must come from this site (the session cookie is SameSite=None).
+app.use(csrfGuard);
 
 app.post(
   "/api/storage/bunny/upload",
