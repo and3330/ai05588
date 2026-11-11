@@ -59,6 +59,9 @@ test("AI team uses built-in GPT and preserves chat validation and follow-ups", a
     assert.equal(requests[0].max_completion_tokens, 8192);
     assert.ok(!("max_tokens" in requests[0]));
     assert.equal(requests[0].messages[0].role, "system");
+    assert.match(requests[0].messages[0].content, /全文 150-220 字，不超過 250 字/);
+    assert.match(requests[0].messages[0].content, /全文 50-100 字、最多 3 個重點/);
+    assert.ok(!requests[0].messages[0].content.includes("600-900"));
     assert.deepEqual(requests[0].messages.slice(1), messages);
   } finally {
     if (previousBase === undefined) delete process.env.AI_INTEGRATIONS_OPENAI_BASE_URL;
