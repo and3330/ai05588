@@ -5,6 +5,188 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface FinanceForeignCurrency {
+  count: number;
+  total: number;
+  totalTWD: number;
+}
+
+export type FinanceSummaryForeignByCurrency = {
+  [key: string]: FinanceForeignCurrency;
+};
+
+export type FinanceSummaryThisMonthForeignByCurrency = {
+  [key: string]: FinanceForeignCurrency;
+};
+
+export type FinanceSummaryFxRates = { [key: string]: number };
+
+export interface FinanceSummary {
+  totalExpenses: number;
+  totalIncome: number;
+  totalManualIncome: number;
+  totalAutoIncome: number;
+  totalPurchaseIncome: number;
+  totalOrderIncome: number;
+  totalFees: number;
+  totalStripeFees: number;
+  totalManualFees: number;
+  totalInvoiceTax: number;
+  totalNetIncome: number;
+  netProfit: number;
+  thisMonthExpenses: number;
+  thisMonthIncome: number;
+  thisMonthFees: number;
+  thisMonthInvoiceTax: number;
+  thisMonthNetIncome: number;
+  thisMonthProfit: number;
+  expenseCount: number;
+  incomeCount: number;
+  purchaseCount: number;
+  foreignPurchaseCount: number;
+  orderCount: number;
+  invoicedPurchaseCount: number;
+  foreignByCurrency: FinanceSummaryForeignByCurrency;
+  thisMonthForeignByCurrency: FinanceSummaryThisMonthForeignByCurrency;
+  fxRates: FinanceSummaryFxRates;
+}
+
+export interface FinanceChannelPnlRow {
+  channel: string;
+  label: string;
+  count: number;
+  revenue: number;
+  fees: number;
+  tax: number;
+  grossProfit: number;
+  feeEstimated: boolean;
+}
+
+export interface FinanceChannelPnlTotals {
+  count: number;
+  revenue: number;
+  fees: number;
+  tax: number;
+  grossProfit: number;
+}
+
+export interface FinanceChannelPnl {
+  channels: FinanceChannelPnlRow[];
+  totals: FinanceChannelPnlTotals;
+}
+
+export interface FinanceCourseStatsRow {
+  project: string;
+  label: string;
+  orderCount: number;
+  revenue: number;
+  revenue7d: number;
+  revenue30d: number;
+  count7d: number;
+  count30d: number;
+  avgOrderValue: number;
+}
+
+export interface FinanceCourseStats {
+  projects: FinanceCourseStatsRow[];
+  totalRevenue: number;
+  totalOrders: number;
+}
+
+export interface FinanceSourceStatsRow {
+  source: string;
+  orderCount: number;
+  revenue: number;
+}
+
+export interface FinanceSourceStats {
+  sources: FinanceSourceStatsRow[];
+  totalOrders: number;
+  totalRevenue: number;
+}
+
+export interface FinanceProjectPnlRow {
+  project: string;
+  label: string;
+  orderCount: number;
+  revenue: number;
+  channelFees: number;
+  adSpend: number;
+  otherDirectExpense: number;
+  directExpense: number;
+  allocatedShared: number;
+  totalCost: number;
+  netProfit: number;
+  roas: number;
+}
+
+export interface FinanceProjectPnlTotals {
+  revenue: number;
+  channelFees: number;
+  adSpend: number;
+  directAdSpend: number;
+  sharedAdSpend: number;
+  directExpense: number;
+  sharedExpense: number;
+  netProfit: number;
+}
+
+export interface FinanceProjectPnl {
+  projects: FinanceProjectPnlRow[];
+  sharedExpense: number;
+  sharedAdSpend: number;
+  sharedAllocated: boolean;
+  unallocatedShared: number;
+  totals: FinanceProjectPnlTotals;
+}
+
+export type FinanceDailyOrderForeignPurchases = {
+  [key: string]: FinanceForeignCurrency;
+};
+
+export interface FinanceDailyOrder {
+  date: string;
+  purchaseCount: number;
+  purchaseAmount: number;
+  foreignPurchases: FinanceDailyOrderForeignPurchases;
+  orderCount: number;
+  orderAmount: number;
+  manualCount: number;
+  manualAmount: number;
+}
+
+export interface FinanceCountryRevenue {
+  revenue: number;
+  count: number;
+}
+
+export type FinanceAdRoasDayByCountry = {
+  [key: string]: FinanceCountryRevenue;
+};
+
+export interface FinanceAdRoasDay {
+  date: string;
+  revenue: number;
+  purchaseCount: number;
+  adSpend: number;
+  byCountry: FinanceAdRoasDayByCountry;
+}
+
+export type FinanceAdRoasCountryTotals = {
+  [key: string]: FinanceCountryRevenue;
+};
+
+export interface FinanceAdRoas {
+  daily: FinanceAdRoasDay[];
+  countryTotals: FinanceAdRoasCountryTotals;
+  totalRevenue: number;
+  totalAdSpend: number;
+  totalAllExpenses: number;
+  totalPurchaseCount: number;
+  roas: number;
+  roi: number;
+}
+
 export interface AfterSalesResult {
   message?: string;
   success?: boolean;
@@ -723,6 +905,16 @@ export interface AiToolResultResponse {
   createdAt: string;
 }
 
+/**
+ * First Taipei day to include, YYYY-MM-DD
+ */
+export type FinanceStartDateParameter = string;
+
+/**
+ * Last Taipei day to include, YYYY-MM-DD
+ */
+export type FinanceEndDateParameter = string;
+
 export type HandoffFunnelParameter =
   (typeof HandoffFunnelParameter)[keyof typeof HandoffFunnelParameter];
 
@@ -804,4 +996,117 @@ export type GetCheckoutSessionParams = {
 
 export type ReorderAdminContentsBody = {
   orderedIds: number[];
+};
+
+export type GetAdminFinanceSummaryParams = {
+  /**
+   * First Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: FinanceStartDateParameter;
+  /**
+   * Last Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  endDate?: FinanceEndDateParameter;
+};
+
+export type GetAdminFinanceChannelPnlParams = {
+  /**
+   * First Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: FinanceStartDateParameter;
+  /**
+   * Last Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  endDate?: FinanceEndDateParameter;
+};
+
+export type GetAdminFinanceCourseStatsParams = {
+  /**
+   * First Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: FinanceStartDateParameter;
+  /**
+   * Last Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  endDate?: FinanceEndDateParameter;
+};
+
+export type GetAdminFinanceSourceStatsParams = {
+  /**
+   * First Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: FinanceStartDateParameter;
+  /**
+   * Last Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  endDate?: FinanceEndDateParameter;
+};
+
+export type GetAdminFinanceProjectPnlParams = {
+  /**
+   * First Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: FinanceStartDateParameter;
+  /**
+   * Last Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  endDate?: FinanceEndDateParameter;
+  /**
+   * Spread shared expenses over projects by revenue (default true)
+   */
+  allocateShared?: GetAdminFinanceProjectPnlAllocateShared;
+};
+
+export type GetAdminFinanceProjectPnlAllocateShared =
+  (typeof GetAdminFinanceProjectPnlAllocateShared)[keyof typeof GetAdminFinanceProjectPnlAllocateShared];
+
+export const GetAdminFinanceProjectPnlAllocateShared = {
+  true: "true",
+  false: "false",
+} as const;
+
+export type GetAdminFinanceDailyOrdersParams = {
+  /**
+   * First Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: FinanceStartDateParameter;
+  /**
+   * Last Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  endDate?: FinanceEndDateParameter;
+  /**
+   * Days back from today when no date range is given
+   * @minimum 1
+   */
+  days?: number;
+};
+
+export type GetAdminFinanceAdRoasParams = {
+  /**
+   * First Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: FinanceStartDateParameter;
+  /**
+   * Last Taipei day to include, YYYY-MM-DD
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  endDate?: FinanceEndDateParameter;
+  /**
+   * Days back from today when no date range is given
+   * @minimum 1
+   */
+  days?: number;
 };
