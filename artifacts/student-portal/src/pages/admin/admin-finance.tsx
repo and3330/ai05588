@@ -1,3 +1,16 @@
+import type {
+  FinanceAdRoas,
+  FinanceChannelPnl,
+  FinanceChannelPnlRow,
+  FinanceCourseStats,
+  FinanceCourseStatsRow,
+  FinanceDailyOrder,
+  FinanceForeignCurrency,
+  FinanceProjectPnl,
+  FinanceProjectPnlRow,
+  FinanceSourceStats,
+  FinanceSummary,
+} from "@workspace/api-client-react";
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -21,6 +34,20 @@ import {
 
 const API = import.meta.env.VITE_API_BASE_URL || "";
 
+// Report shapes come from the API spec (lib/api-spec/openapi.yaml), so a field
+// the server renames or drops fails the typecheck here instead of showing 0.
+type CourseStatsRow = FinanceCourseStatsRow;
+type CourseStats = FinanceCourseStats;
+type PnLRow = FinanceProjectPnlRow;
+type ProjectPnL = FinanceProjectPnl;
+type ForeignCurrencyData = FinanceForeignCurrency;
+type Summary = FinanceSummary;
+type DailyOrder = FinanceDailyOrder;
+type AdRoasData = FinanceAdRoas;
+type ChannelPnLRow = FinanceChannelPnlRow;
+type ChannelPnL = FinanceChannelPnl;
+type SourceStats = FinanceSourceStats;
+
 interface Expense {
   id: number;
   category: string;
@@ -37,57 +64,6 @@ interface ProjectInfo {
   label: string;
 }
 
-interface CourseStatsRow {
-  project: string;
-  label: string;
-  orderCount: number;
-  revenue: number;
-  revenue7d: number;
-  revenue30d: number;
-  count7d: number;
-  count30d: number;
-  avgOrderValue: number;
-}
-
-interface CourseStats {
-  projects: CourseStatsRow[];
-  totalRevenue: number;
-  totalOrders: number;
-}
-
-interface PnLRow {
-  project: string;
-  label: string;
-  orderCount: number;
-  revenue: number;
-  channelFees: number;
-  adSpend: number;
-  otherDirectExpense: number;
-  directExpense: number;
-  allocatedShared: number;
-  totalCost: number;
-  netProfit: number;
-  roas: number;
-}
-
-interface ProjectPnL {
-  projects: PnLRow[];
-  sharedExpense: number;
-  sharedAdSpend: number;
-  sharedAllocated: boolean;
-  unallocatedShared?: number;
-  totals: {
-    revenue: number;
-    channelFees: number;
-    adSpend: number;
-    directAdSpend: number;
-    sharedAdSpend: number;
-    directExpense: number;
-    sharedExpense: number;
-    netProfit: number;
-  };
-}
-
 interface IncomeRecord {
   id: number;
   category: string;
@@ -99,42 +75,6 @@ interface IncomeRecord {
   note: string | null;
   orderId: number | null;
   purchaseId: number | null;
-}
-
-interface ForeignCurrencyData {
-  count: number;
-  total: number;
-  totalTWD: number;
-}
-
-interface Summary {
-  totalExpenses: number;
-  totalIncome: number;
-  totalManualIncome: number;
-  totalAutoIncome: number;
-  totalPurchaseIncome: number;
-  totalOrderIncome: number;
-  totalFees: number;
-  totalStripeFees: number;
-  totalManualFees: number;
-  totalInvoiceTax: number;
-  totalNetIncome: number;
-  netProfit: number;
-  thisMonthExpenses: number;
-  thisMonthIncome: number;
-  thisMonthFees: number;
-  thisMonthInvoiceTax: number;
-  thisMonthNetIncome: number;
-  thisMonthProfit: number;
-  expenseCount: number;
-  incomeCount: number;
-  purchaseCount: number;
-  foreignPurchaseCount: number;
-  orderCount: number;
-  invoicedPurchaseCount: number;
-  foreignByCurrency: Record<string, ForeignCurrencyData>;
-  thisMonthForeignByCurrency: Record<string, ForeignCurrencyData>;
-  fxRates?: Record<string, number>;
 }
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -265,57 +205,7 @@ const TXN_TYPE_LABELS: Record<string, string> = {
   manual: "手動收入",
 };
 
-interface DailyOrder {
-  date: string;
-  purchaseCount: number;
-  purchaseAmount: number;
-  foreignPurchases?: Record<string, { count: number; total: number; totalTWD: number }>;
-  orderCount: number;
-  orderAmount: number;
-  manualCount: number;
-  manualAmount: number;
-}
-
-interface AdRoasData {
-  daily: Array<{
-    date: string;
-    revenue: number;
-    purchaseCount: number;
-    adSpend: number;
-    byCountry: Record<string, { revenue: number; count: number }>;
-  }>;
-  countryTotals: Record<string, { revenue: number; count: number }>;
-  totalRevenue: number;
-  totalAdSpend: number;
-  totalAllExpenses: number;
-  totalPurchaseCount: number;
-  roas: number;
-  roi: number;
-}
-
 type Tab = "overview" | "daily" | "expenses" | "income" | "ad-roas" | "course-pnl" | "channel-pnl";
-
-type ChannelPnLRow = {
-  channel: string;
-  label: string;
-  count: number;
-  revenue: number;
-  fees: number;
-  tax: number;
-  grossProfit: number;
-  feeEstimated: boolean;
-};
-
-type ChannelPnL = {
-  channels: ChannelPnLRow[];
-  totals: { count: number; revenue: number; fees: number; tax: number; grossProfit: number };
-};
-
-type SourceStats = {
-  sources: { source: string; orderCount: number; revenue: number }[];
-  totalOrders: number;
-  totalRevenue: number;
-};
 
 export default function AdminFinance() {
   const [tab, setTab] = React.useState<Tab>("overview");

@@ -1,3 +1,5 @@
+import { GetAdminFinanceSummaryResponse, GetAdminFinanceChannelPnlResponse, GetAdminFinanceCourseStatsResponse, GetAdminFinanceSourceStatsResponse, GetAdminFinanceProjectPnlResponse, GetAdminFinanceDailyOrdersResponse, GetAdminFinanceAdRoasResponse } from "@workspace/api-zod";
+import { sendChecked } from "../lib/send-checked";
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { randomUUID } from "node:crypto";
 import userTimedRightsRouter from "./userTimedRights";
@@ -3777,7 +3779,7 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (req, res) =>
 
     const invoicedPurchaseCount = completedPurchases.filter((p) => p.invoiceRequired).length;
 
-    res.json({
+    sendChecked(res, GetAdminFinanceSummaryResponse, {
       totalExpenses,
       totalIncome,
       totalManualIncome,
@@ -3910,7 +3912,7 @@ router.get("/admin/finance/channel-pnl", requireAdminOrSubAdmin, async (req, res
       { count: 0, revenue: 0, fees: 0, tax: 0, grossProfit: 0 },
     );
 
-    res.json({ channels, totals });
+    sendChecked(res, GetAdminFinanceChannelPnlResponse, { channels, totals });
   } catch (err) {
     console.error("Admin finance channel-pnl error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4100,7 +4102,7 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (req, re
       }))
       .sort((a, b) => b.revenue - a.revenue);
 
-    res.json({
+    sendChecked(res, GetAdminFinanceCourseStatsResponse, {
       projects: rows,
       totalRevenue: rows.reduce((s, r) => s + r.revenue, 0),
       totalOrders: rows.reduce((s, r) => s + r.orderCount, 0),
@@ -4140,7 +4142,7 @@ router.get("/admin/finance/source-stats", requireAdminOrSubAdmin, async (req, re
     }
 
     const rows = Array.from(buckets.values()).sort((a, b) => b.orderCount - a.orderCount);
-    res.json({
+    sendChecked(res, GetAdminFinanceSourceStatsResponse, {
       sources: rows,
       totalOrders: rows.reduce((s, r) => s + r.orderCount, 0),
       totalRevenue: rows.reduce((s, r) => s + r.revenue, 0),
@@ -4263,7 +4265,7 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
     const rows = Array.from(buckets.values()).sort((a, b) => b.revenue - a.revenue);
     const unallocatedShared = canAllocate ? 0 : sharedExpense;
 
-    res.json({
+    sendChecked(res, GetAdminFinanceProjectPnlResponse, {
       projects: rows,
       sharedExpense,
       sharedAdSpend,
@@ -4391,7 +4393,7 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
 
     const daily = Array.from(dailyMap.values()).sort((a, b) => b.date.localeCompare(a.date));
 
-    res.json(daily);
+    sendChecked(res, GetAdminFinanceDailyOrdersResponse, daily);
   } catch (err) {
     console.error("Admin daily orders error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4534,7 +4536,7 @@ router.get("/admin/finance/ad-roas", requireAdminOrSubAdmin, async (req: Request
       }
     }
 
-    res.json({
+    sendChecked(res, GetAdminFinanceAdRoasResponse, {
       daily,
       countryTotals,
       totalRevenue,
