@@ -14,6 +14,8 @@ interface Campaign {
   targetTags: string[];
   status: string;
   scheduledAt: string | null;
+  approvedAt: string | null;
+  draftedBy: string | null;
   sentAt: string | null;
   totalRecipients: number;
   totalSent: number;
@@ -136,13 +138,25 @@ export default function AdminNewsletterCampaigns() {
 
   const scheduleCampaign = async (id: number) => {
     if (!scheduleDate) { alert("請選擇排程時間"); return; }
+    // The picker gives local time without a zone; send an absolute instant.
+    const when = new Date(scheduleDate);
+    if (Number.isNaN(when.getTime())) { alert("排程時間格式不正確"); return; }
     const r = await fetch(`/api/newsletter/campaigns/${id}/schedule`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ scheduledAt: scheduleDate }),
+      body: JSON.stringify({ scheduledAt: when.toISOString() }),
     });
     if (r.ok) { setShowSchedule(null); setScheduleDate(""); fetchCampaigns(); }
+    else { const d = await r.json().catch(() => ({})); alert(d.message || "排程失敗"); }
+  };
+
+  const approveCampaign = async (c: Campaign) => {
+    const when = c.scheduledAt ? new Date(c.scheduledAt).toLocaleString() : "排定時間";
+    if (!confirm(`確認這封電子報會在 ${when} 自動寄出？寄出後無法收回，建議先按預覽看過內容。`)) return;
+    const r = await fetch(`/api/newsletter/campaigns/${c.id}/approve`, { method: "POST", credentials: "include" });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); alert(d.message || "確認失敗"); }
+    fetchCampaigns();
   };
 
   const viewLogs = async (id: number) => {
@@ -224,6 +238,12 @@ export default function AdminNewsletterCampaigns() {
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusMap[c.status]?.color || "bg-gray-100"}`}>
                         {statusMap[c.status]?.label || c.status}
                       </span>
+                      {c.status === "scheduled" && !c.approvedAt && (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">待你確認</span>
+                      )}
+                      {c.draftedBy === "mcp" && (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700">AI 草稿</span>
+                      )}
                     </div>
                     <p className="text-sm text-muted-foreground">主旨: {c.subject}</p>
                     {(c.targetTags || []).length > 0 && (
@@ -240,7 +260,10 @@ export default function AdminNewsletterCampaigns() {
                       </p>
                     )}
                     {c.status === "scheduled" && c.scheduledAt && (
-                      <p className="text-xs text-blue-600 mt-2">排程時間: {new Date(c.scheduledAt).toLocaleString()}</p>
+                      <p className={`text-xs mt-2 ${c.approvedAt ? "text-blue-600" : "text-amber-700"}`}>
+                        排程時間: {new Date(c.scheduledAt).toLocaleString()}
+                        {c.approvedAt ? " · 已確認，時間到自動寄出" : " · 尚未確認，確認前不會寄出"}
+                      </p>
                     )}
                     {c.status === "sending" && (
                       <p className="text-xs text-yellow-700 mt-2">發送中… 已寄出 {c.totalSent} / 總計 {c.totalRecipients}（介面顯示會在發送完成後更新）</p>
@@ -269,6 +292,12 @@ export default function AdminNewsletterCampaigns() {
                           <Clock className="w-4 h-4" />
                         </button>
                       </>
+                    )}
+                    {c.status === "scheduled" && !c.approvedAt && (
+                      <button onClick={() => approveCampaign(c)}
+                        className="flex items-center gap-1 px-3 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 text-xs font-medium" title="確認寄送">
+                        <CheckCircle className="w-4 h-4" />確認寄送
+                      </button>
                     )}
                     {(c.status === "sending" || c.status === "scheduled") && (
                       <button onClick={() => cancelCampaign(c.id)}
