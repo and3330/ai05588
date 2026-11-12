@@ -48,9 +48,23 @@ import type {
   ErrorResponse,
   ExchangeSellcaseRegistrationBody,
   ExchangeSellcaseRegistrationParams,
+  FinanceAdRoas,
+  FinanceChannelPnl,
+  FinanceCourseStats,
+  FinanceDailyOrder,
+  FinanceProjectPnl,
+  FinanceSourceStats,
+  FinanceSummary,
   GenerateAiToolBody,
   GenerationRecord,
   GetAdminCourseStudentsParams,
+  GetAdminFinanceAdRoasParams,
+  GetAdminFinanceChannelPnlParams,
+  GetAdminFinanceCourseStatsParams,
+  GetAdminFinanceDailyOrdersParams,
+  GetAdminFinanceProjectPnlParams,
+  GetAdminFinanceSourceStatsParams,
+  GetAdminFinanceSummaryParams,
   GetCheckoutSessionParams,
   GetMcpApps200,
   GetMcpAudit200,
@@ -4690,6 +4704,702 @@ export function useGetAiToolHistoryByTool<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAiToolHistoryByToolQueryOptions(toolId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetAdminFinanceSummaryUrl = (
+  params?: GetAdminFinanceSummaryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/finance/summary?${stringifiedParams}`
+    : `/api/admin/finance/summary`;
+};
+
+export const getAdminFinanceSummary = async (
+  params?: GetAdminFinanceSummaryParams,
+  options?: RequestInit,
+): Promise<FinanceSummary> => {
+  return customFetch<FinanceSummary>(getGetAdminFinanceSummaryUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminFinanceSummaryQueryKey = (
+  params?: GetAdminFinanceSummaryParams,
+) => {
+  return [`/api/admin/finance/summary`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAdminFinanceSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminFinanceSummary>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminFinanceSummaryQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminFinanceSummary>>
+  > = ({ signal }) =>
+    getAdminFinanceSummary(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminFinanceSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminFinanceSummaryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminFinanceSummary>>
+>;
+export type GetAdminFinanceSummaryQueryError = ErrorType<void>;
+
+export function useGetAdminFinanceSummary<
+  TData = Awaited<ReturnType<typeof getAdminFinanceSummary>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceSummaryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminFinanceSummaryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetAdminFinanceChannelPnlUrl = (
+  params?: GetAdminFinanceChannelPnlParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/finance/channel-pnl?${stringifiedParams}`
+    : `/api/admin/finance/channel-pnl`;
+};
+
+export const getAdminFinanceChannelPnl = async (
+  params?: GetAdminFinanceChannelPnlParams,
+  options?: RequestInit,
+): Promise<FinanceChannelPnl> => {
+  return customFetch<FinanceChannelPnl>(
+    getGetAdminFinanceChannelPnlUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAdminFinanceChannelPnlQueryKey = (
+  params?: GetAdminFinanceChannelPnlParams,
+) => {
+  return [
+    `/api/admin/finance/channel-pnl`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetAdminFinanceChannelPnlQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminFinanceChannelPnl>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceChannelPnlParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceChannelPnl>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminFinanceChannelPnlQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminFinanceChannelPnl>>
+  > = ({ signal }) =>
+    getAdminFinanceChannelPnl(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminFinanceChannelPnl>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminFinanceChannelPnlQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminFinanceChannelPnl>>
+>;
+export type GetAdminFinanceChannelPnlQueryError = ErrorType<void>;
+
+export function useGetAdminFinanceChannelPnl<
+  TData = Awaited<ReturnType<typeof getAdminFinanceChannelPnl>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceChannelPnlParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceChannelPnl>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminFinanceChannelPnlQueryOptions(
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetAdminFinanceCourseStatsUrl = (
+  params?: GetAdminFinanceCourseStatsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/finance/course-stats?${stringifiedParams}`
+    : `/api/admin/finance/course-stats`;
+};
+
+export const getAdminFinanceCourseStats = async (
+  params?: GetAdminFinanceCourseStatsParams,
+  options?: RequestInit,
+): Promise<FinanceCourseStats> => {
+  return customFetch<FinanceCourseStats>(
+    getGetAdminFinanceCourseStatsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAdminFinanceCourseStatsQueryKey = (
+  params?: GetAdminFinanceCourseStatsParams,
+) => {
+  return [
+    `/api/admin/finance/course-stats`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetAdminFinanceCourseStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminFinanceCourseStats>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceCourseStatsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceCourseStats>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminFinanceCourseStatsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminFinanceCourseStats>>
+  > = ({ signal }) =>
+    getAdminFinanceCourseStats(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminFinanceCourseStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminFinanceCourseStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminFinanceCourseStats>>
+>;
+export type GetAdminFinanceCourseStatsQueryError = ErrorType<void>;
+
+export function useGetAdminFinanceCourseStats<
+  TData = Awaited<ReturnType<typeof getAdminFinanceCourseStats>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceCourseStatsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceCourseStats>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminFinanceCourseStatsQueryOptions(
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetAdminFinanceSourceStatsUrl = (
+  params?: GetAdminFinanceSourceStatsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/finance/source-stats?${stringifiedParams}`
+    : `/api/admin/finance/source-stats`;
+};
+
+export const getAdminFinanceSourceStats = async (
+  params?: GetAdminFinanceSourceStatsParams,
+  options?: RequestInit,
+): Promise<FinanceSourceStats> => {
+  return customFetch<FinanceSourceStats>(
+    getGetAdminFinanceSourceStatsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAdminFinanceSourceStatsQueryKey = (
+  params?: GetAdminFinanceSourceStatsParams,
+) => {
+  return [
+    `/api/admin/finance/source-stats`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetAdminFinanceSourceStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminFinanceSourceStats>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceSourceStatsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceSourceStats>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminFinanceSourceStatsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminFinanceSourceStats>>
+  > = ({ signal }) =>
+    getAdminFinanceSourceStats(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminFinanceSourceStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminFinanceSourceStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminFinanceSourceStats>>
+>;
+export type GetAdminFinanceSourceStatsQueryError = ErrorType<void>;
+
+export function useGetAdminFinanceSourceStats<
+  TData = Awaited<ReturnType<typeof getAdminFinanceSourceStats>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceSourceStatsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceSourceStats>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminFinanceSourceStatsQueryOptions(
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetAdminFinanceProjectPnlUrl = (
+  params?: GetAdminFinanceProjectPnlParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/finance/project-pnl?${stringifiedParams}`
+    : `/api/admin/finance/project-pnl`;
+};
+
+export const getAdminFinanceProjectPnl = async (
+  params?: GetAdminFinanceProjectPnlParams,
+  options?: RequestInit,
+): Promise<FinanceProjectPnl> => {
+  return customFetch<FinanceProjectPnl>(
+    getGetAdminFinanceProjectPnlUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAdminFinanceProjectPnlQueryKey = (
+  params?: GetAdminFinanceProjectPnlParams,
+) => {
+  return [
+    `/api/admin/finance/project-pnl`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetAdminFinanceProjectPnlQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminFinanceProjectPnl>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceProjectPnlParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceProjectPnl>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminFinanceProjectPnlQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminFinanceProjectPnl>>
+  > = ({ signal }) =>
+    getAdminFinanceProjectPnl(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminFinanceProjectPnl>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminFinanceProjectPnlQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminFinanceProjectPnl>>
+>;
+export type GetAdminFinanceProjectPnlQueryError = ErrorType<void>;
+
+export function useGetAdminFinanceProjectPnl<
+  TData = Awaited<ReturnType<typeof getAdminFinanceProjectPnl>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceProjectPnlParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceProjectPnl>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminFinanceProjectPnlQueryOptions(
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetAdminFinanceDailyOrdersUrl = (
+  params?: GetAdminFinanceDailyOrdersParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/finance/daily-orders?${stringifiedParams}`
+    : `/api/admin/finance/daily-orders`;
+};
+
+export const getAdminFinanceDailyOrders = async (
+  params?: GetAdminFinanceDailyOrdersParams,
+  options?: RequestInit,
+): Promise<FinanceDailyOrder[]> => {
+  return customFetch<FinanceDailyOrder[]>(
+    getGetAdminFinanceDailyOrdersUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAdminFinanceDailyOrdersQueryKey = (
+  params?: GetAdminFinanceDailyOrdersParams,
+) => {
+  return [
+    `/api/admin/finance/daily-orders`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetAdminFinanceDailyOrdersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminFinanceDailyOrders>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceDailyOrdersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceDailyOrders>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminFinanceDailyOrdersQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminFinanceDailyOrders>>
+  > = ({ signal }) =>
+    getAdminFinanceDailyOrders(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminFinanceDailyOrders>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminFinanceDailyOrdersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminFinanceDailyOrders>>
+>;
+export type GetAdminFinanceDailyOrdersQueryError = ErrorType<void>;
+
+export function useGetAdminFinanceDailyOrders<
+  TData = Awaited<ReturnType<typeof getAdminFinanceDailyOrders>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceDailyOrdersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceDailyOrders>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminFinanceDailyOrdersQueryOptions(
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetAdminFinanceAdRoasUrl = (
+  params?: GetAdminFinanceAdRoasParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/finance/ad-roas?${stringifiedParams}`
+    : `/api/admin/finance/ad-roas`;
+};
+
+export const getAdminFinanceAdRoas = async (
+  params?: GetAdminFinanceAdRoasParams,
+  options?: RequestInit,
+): Promise<FinanceAdRoas> => {
+  return customFetch<FinanceAdRoas>(getGetAdminFinanceAdRoasUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminFinanceAdRoasQueryKey = (
+  params?: GetAdminFinanceAdRoasParams,
+) => {
+  return [`/api/admin/finance/ad-roas`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAdminFinanceAdRoasQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminFinanceAdRoas>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceAdRoasParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceAdRoas>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminFinanceAdRoasQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminFinanceAdRoas>>
+  > = ({ signal }) =>
+    getAdminFinanceAdRoas(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminFinanceAdRoas>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminFinanceAdRoasQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminFinanceAdRoas>>
+>;
+export type GetAdminFinanceAdRoasQueryError = ErrorType<void>;
+
+export function useGetAdminFinanceAdRoas<
+  TData = Awaited<ReturnType<typeof getAdminFinanceAdRoas>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetAdminFinanceAdRoasParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminFinanceAdRoas>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminFinanceAdRoasQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

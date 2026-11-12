@@ -962,3 +962,340 @@ export const GetAiToolHistoryByToolResponseItem = zod.object({
 export const GetAiToolHistoryByToolResponse = zod.array(
   GetAiToolHistoryByToolResponseItem,
 );
+
+export const getAdminFinanceSummaryQueryStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getAdminFinanceSummaryQueryEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+
+export const GetAdminFinanceSummaryQueryParams = zod.object({
+  startDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceSummaryQueryStartDateRegExp)
+    .optional()
+    .describe("First Taipei day to include, YYYY-MM-DD"),
+  endDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceSummaryQueryEndDateRegExp)
+    .optional()
+    .describe("Last Taipei day to include, YYYY-MM-DD"),
+});
+
+export const GetAdminFinanceSummaryResponse = zod.object({
+  totalExpenses: zod.number(),
+  totalIncome: zod.number(),
+  totalManualIncome: zod.number(),
+  totalAutoIncome: zod.number(),
+  totalPurchaseIncome: zod.number(),
+  totalOrderIncome: zod.number(),
+  totalFees: zod.number(),
+  totalStripeFees: zod.number(),
+  totalManualFees: zod.number(),
+  totalInvoiceTax: zod.number(),
+  totalNetIncome: zod.number(),
+  netProfit: zod.number(),
+  thisMonthExpenses: zod.number(),
+  thisMonthIncome: zod.number(),
+  thisMonthFees: zod.number(),
+  thisMonthInvoiceTax: zod.number(),
+  thisMonthNetIncome: zod.number(),
+  thisMonthProfit: zod.number(),
+  expenseCount: zod.number(),
+  incomeCount: zod.number(),
+  purchaseCount: zod.number(),
+  foreignPurchaseCount: zod.number(),
+  orderCount: zod.number(),
+  invoicedPurchaseCount: zod.number(),
+  foreignByCurrency: zod.record(
+    zod.string(),
+    zod.object({
+      count: zod.number(),
+      total: zod.number(),
+      totalTWD: zod.number(),
+    }),
+  ),
+  thisMonthForeignByCurrency: zod.record(
+    zod.string(),
+    zod.object({
+      count: zod.number(),
+      total: zod.number(),
+      totalTWD: zod.number(),
+    }),
+  ),
+  fxRates: zod.record(zod.string(), zod.number()),
+});
+
+export const getAdminFinanceChannelPnlQueryStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getAdminFinanceChannelPnlQueryEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+
+export const GetAdminFinanceChannelPnlQueryParams = zod.object({
+  startDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceChannelPnlQueryStartDateRegExp)
+    .optional()
+    .describe("First Taipei day to include, YYYY-MM-DD"),
+  endDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceChannelPnlQueryEndDateRegExp)
+    .optional()
+    .describe("Last Taipei day to include, YYYY-MM-DD"),
+});
+
+export const GetAdminFinanceChannelPnlResponse = zod.object({
+  channels: zod.array(
+    zod.object({
+      channel: zod.string(),
+      label: zod.string(),
+      count: zod.number(),
+      revenue: zod.number(),
+      fees: zod.number(),
+      tax: zod.number(),
+      grossProfit: zod.number(),
+      feeEstimated: zod.boolean(),
+    }),
+  ),
+  totals: zod.object({
+    count: zod.number(),
+    revenue: zod.number(),
+    fees: zod.number(),
+    tax: zod.number(),
+    grossProfit: zod.number(),
+  }),
+});
+
+export const getAdminFinanceCourseStatsQueryStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getAdminFinanceCourseStatsQueryEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+
+export const GetAdminFinanceCourseStatsQueryParams = zod.object({
+  startDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceCourseStatsQueryStartDateRegExp)
+    .optional()
+    .describe("First Taipei day to include, YYYY-MM-DD"),
+  endDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceCourseStatsQueryEndDateRegExp)
+    .optional()
+    .describe("Last Taipei day to include, YYYY-MM-DD"),
+});
+
+export const GetAdminFinanceCourseStatsResponse = zod.object({
+  projects: zod.array(
+    zod.object({
+      project: zod.string(),
+      label: zod.string(),
+      orderCount: zod.number(),
+      revenue: zod.number(),
+      revenue7d: zod.number(),
+      revenue30d: zod.number(),
+      count7d: zod.number(),
+      count30d: zod.number(),
+      avgOrderValue: zod.number(),
+    }),
+  ),
+  totalRevenue: zod.number(),
+  totalOrders: zod.number(),
+});
+
+export const getAdminFinanceSourceStatsQueryStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getAdminFinanceSourceStatsQueryEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+
+export const GetAdminFinanceSourceStatsQueryParams = zod.object({
+  startDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceSourceStatsQueryStartDateRegExp)
+    .optional()
+    .describe("First Taipei day to include, YYYY-MM-DD"),
+  endDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceSourceStatsQueryEndDateRegExp)
+    .optional()
+    .describe("Last Taipei day to include, YYYY-MM-DD"),
+});
+
+export const GetAdminFinanceSourceStatsResponse = zod.object({
+  sources: zod.array(
+    zod.object({
+      source: zod.string(),
+      orderCount: zod.number(),
+      revenue: zod.number(),
+    }),
+  ),
+  totalOrders: zod.number(),
+  totalRevenue: zod.number(),
+});
+
+export const getAdminFinanceProjectPnlQueryStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getAdminFinanceProjectPnlQueryEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+
+export const GetAdminFinanceProjectPnlQueryParams = zod.object({
+  startDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceProjectPnlQueryStartDateRegExp)
+    .optional()
+    .describe("First Taipei day to include, YYYY-MM-DD"),
+  endDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceProjectPnlQueryEndDateRegExp)
+    .optional()
+    .describe("Last Taipei day to include, YYYY-MM-DD"),
+  allocateShared: zod
+    .enum(["true", "false"])
+    .optional()
+    .describe("Spread shared expenses over projects by revenue (default true)"),
+});
+
+export const GetAdminFinanceProjectPnlResponse = zod.object({
+  projects: zod.array(
+    zod.object({
+      project: zod.string(),
+      label: zod.string(),
+      orderCount: zod.number(),
+      revenue: zod.number(),
+      channelFees: zod.number(),
+      adSpend: zod.number(),
+      otherDirectExpense: zod.number(),
+      directExpense: zod.number(),
+      allocatedShared: zod.number(),
+      totalCost: zod.number(),
+      netProfit: zod.number(),
+      roas: zod.number(),
+    }),
+  ),
+  sharedExpense: zod.number(),
+  sharedAdSpend: zod.number(),
+  sharedAllocated: zod.boolean(),
+  unallocatedShared: zod.number(),
+  totals: zod.object({
+    revenue: zod.number(),
+    channelFees: zod.number(),
+    adSpend: zod.number(),
+    directAdSpend: zod.number(),
+    sharedAdSpend: zod.number(),
+    directExpense: zod.number(),
+    sharedExpense: zod.number(),
+    netProfit: zod.number(),
+  }),
+});
+
+export const getAdminFinanceDailyOrdersQueryStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getAdminFinanceDailyOrdersQueryEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getAdminFinanceDailyOrdersQueryDaysDefault = 30;
+
+export const GetAdminFinanceDailyOrdersQueryParams = zod.object({
+  startDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceDailyOrdersQueryStartDateRegExp)
+    .optional()
+    .describe("First Taipei day to include, YYYY-MM-DD"),
+  endDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceDailyOrdersQueryEndDateRegExp)
+    .optional()
+    .describe("Last Taipei day to include, YYYY-MM-DD"),
+  days: zod.coerce
+    .number()
+    .min(1)
+    .default(getAdminFinanceDailyOrdersQueryDaysDefault)
+    .describe("Days back from today when no date range is given"),
+});
+
+export const GetAdminFinanceDailyOrdersResponseItem = zod.object({
+  date: zod.string(),
+  purchaseCount: zod.number(),
+  purchaseAmount: zod.number(),
+  foreignPurchases: zod.record(
+    zod.string(),
+    zod.object({
+      count: zod.number(),
+      total: zod.number(),
+      totalTWD: zod.number(),
+    }),
+  ),
+  orderCount: zod.number(),
+  orderAmount: zod.number(),
+  manualCount: zod.number(),
+  manualAmount: zod.number(),
+});
+export const GetAdminFinanceDailyOrdersResponse = zod.array(
+  GetAdminFinanceDailyOrdersResponseItem,
+);
+
+export const getAdminFinanceAdRoasQueryStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getAdminFinanceAdRoasQueryEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getAdminFinanceAdRoasQueryDaysDefault = 30;
+
+export const GetAdminFinanceAdRoasQueryParams = zod.object({
+  startDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceAdRoasQueryStartDateRegExp)
+    .optional()
+    .describe("First Taipei day to include, YYYY-MM-DD"),
+  endDate: zod.coerce
+    .string()
+    .regex(getAdminFinanceAdRoasQueryEndDateRegExp)
+    .optional()
+    .describe("Last Taipei day to include, YYYY-MM-DD"),
+  days: zod.coerce
+    .number()
+    .min(1)
+    .default(getAdminFinanceAdRoasQueryDaysDefault)
+    .describe("Days back from today when no date range is given"),
+});
+
+export const GetAdminFinanceAdRoasResponse = zod.object({
+  daily: zod.array(
+    zod.object({
+      date: zod.string(),
+      revenue: zod.number(),
+      purchaseCount: zod.number(),
+      adSpend: zod.number(),
+      byCountry: zod.record(
+        zod.string(),
+        zod.object({
+          revenue: zod.number(),
+          count: zod.number(),
+        }),
+      ),
+    }),
+  ),
+  countryTotals: zod.record(
+    zod.string(),
+    zod.object({
+      revenue: zod.number(),
+      count: zod.number(),
+    }),
+  ),
+  totalRevenue: zod.number(),
+  totalAdSpend: zod.number(),
+  totalAllExpenses: zod.number(),
+  totalPurchaseCount: zod.number(),
+  roas: zod.number(),
+  roi: zod.number(),
+});
