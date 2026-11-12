@@ -1,5 +1,6 @@
 import app from "./app";
 import { migrateCohortDelivery } from "./lib/migrateCohortDelivery";
+import { migrateNewsletterApproval } from "./lib/newsletterSend";
 import { db, pool } from "@workspace/db";
 import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
@@ -9,22 +10,11 @@ import { applyConfirmedCatalog } from "./lib/applyConfirmedCatalog";
 import { seedCourses } from "./seed-courses";
 import bcrypt from "bcryptjs";
 
+/** Campaigns left in "sending" by a restart are resumed by the newsletter scheduler, skipping recipients already sent. */
 async function cleanupOrphanedCampaigns() {
   try {
-    const orphans = await db.select().from(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.status, "sending"));
-    for (const c of orphans) {
-      const sentRow = await db.select({ n: sql<number>`count(*)` }).from(newsletterSendLogsTable)
-        .where(and(eq(newsletterSendLogsTable.campaignId, c.id), eq(newsletterSendLogsTable.status, "sent")));
-      const failedRow = await db.select({ n: sql<number>`count(*)` }).from(newsletterSendLogsTable)
-        .where(and(eq(newsletterSendLogsTable.campaignId, c.id), eq(newsletterSendLogsTable.status, "failed")));
-      await db.update(newsletterCampaignsTable).set({
-        status: "cancelled",
-        totalSent: Number(sentRow[0]?.n ?? 0),
-        totalFailed: Number(failedRow[0]?.n ?? 0),
-        updatedAt: new Date(),
-      }).where(and(eq(newsletterCampaignsTable.id, c.id), eq(newsletterCampaignsTable.status, "sending")));
-      console.log(`Cleanup: campaign ${c.id} marked cancelled (orphaned 'sending' state)`);
-    }
+    const orphans = await db.select({ id: newsletterCampaignsTable.id }).from(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.status, "sending"));
+    if (orphans.length) console.log(`Newsletter: ${orphans.length} campaign(s) in 'sending' will be resumed by the scheduler`);
   } catch (err) {
     console.error("cleanupOrphanedCampaigns error:", err);
   }
@@ -148,7 +138,10 @@ async function migrateCourseAccessLevels() {
 
 async function startup() {
   // Production schema changes use managed publishing, never runtime DDL.
-  if (process.env.NODE_ENV !== "production") await migrateCohortDelivery();
+  if (process.env.NODE_ENV !== "production") {
+    await migrateCohortDelivery();
+    await migrateNewsletterApproval();
+  }
   await ensureAdmin();
   await seedTestAccounts();
   await seedLessons();
@@ -182,5 +175,6 @@ startup().then(() => {
       confirmPendingCommissions();
       setInterval(confirmPendingCommissions, 60 * 60 * 1000);
     });
+    import("./lib/newsletterSend").then(({ startNewsletterScheduler }) => startNewsletterScheduler());
   });
 });

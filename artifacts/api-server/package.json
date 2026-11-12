@@ -12,6 +12,7 @@
     "test:course-bundles": "node --import tsx --test src/lib/courseBundleCommerce.integration.test.ts src/lib/cohortCommerce.integration.test.ts src/lib/cohortGateways.test.ts",
     "test:physical-addons": "node --import tsx --test src/lib/physicalAddonCommerce.integration.test.ts src/lib/cohortAdminPolicy.test.ts",
     "test:api-contract": "node --import tsx --test src/lib/send-checked.test.ts",
+    "test:newsletter-mcp": "node --import tsx --test src/lib/integrations/mcp-newsletter.test.ts",
     "test:service-commerce": "node --import tsx --test src/lib/serviceCommercePolicy.test.ts src/lib/serviceCommerce.integration.test.ts"
   },
   "dependencies": {
