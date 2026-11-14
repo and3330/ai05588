@@ -5379,6 +5379,15 @@ router.post("/admin/announcements/preview", requireAdmin, (req: Request, res: Re
   } catch (e) { res.status(400).json({message: (e as Error).message}); }
 });
 
+/** A cover is an https picture address or nothing; anything else is refused. */
+function parseCoverImageUrl(value: unknown): { ok: true; url: string | null } | { ok: false } {
+  if (value === null || value === "") return { ok: true, url: null };
+  if (typeof value !== "string") return { ok: false };
+  const url = value.trim();
+  if (url.length > 500 || !/^https:\/\/[^\s"'<>]+$/.test(url)) return { ok: false };
+  return { ok: true, url };
+}
+
 router.post("/admin/announcements", requireAdmin, async (req: Request, res: Response) => {
   try {
     const { title, content, category, pinned, published, slug, shareable } = req.body;
@@ -5402,6 +5411,11 @@ router.post("/admin/announcements", requireAdmin, async (req: Request, res: Resp
       published: published ?? true,
       shareable: shareable ?? false,
     };
+    if (req.body.coverImageUrl !== undefined) {
+      const cover = parseCoverImageUrl(req.body.coverImageUrl);
+      if (!cover.ok) { res.status(400).json({ message: "封面圖必須是 https 開頭的圖片網址" }); return; }
+      values.coverImageUrl = cover.url;
+    }
     if (slug) values.slug = slug.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff-]/g, "-").replace(/-+/g, "-");
     if (values.category === "knowledge" && values.shareable && !values.slug) {
       values.slug = `knowledge-${randomUUID()}`;
@@ -5438,6 +5452,11 @@ router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: R
     if (pinned !== undefined) updateData.pinned = pinned;
     if (published !== undefined) updateData.published = published;
     if (shareable !== undefined) updateData.shareable = shareable;
+    if (req.body.coverImageUrl !== undefined) {
+      const cover = parseCoverImageUrl(req.body.coverImageUrl);
+      if (!cover.ok) { res.status(400).json({ message: "封面圖必須是 https 開頭的圖片網址" }); return; }
+      updateData.coverImageUrl = cover.url;
+    }
     if (slug !== undefined) {
       updateData.slug = slug ? slug.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff-]/g, "-").replace(/-+/g, "-") : null;
     }

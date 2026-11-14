@@ -7,6 +7,8 @@ export const announcementsTable = pgTable("announcements", {
   contentFormat: text("content_format").notNull().default("text"),
   category: text("category").notNull().default("announcement"),
   slug: text("slug").unique(),
+  /** Cover picture for article cards; optional, an article without one falls back to its first picture. */
+  coverImageUrl: text("cover_image_url"),
   shareable: boolean("shareable").notNull().default(false),
   pinned: boolean("pinned").notNull().default(false),
   published: boolean("published").notNull().default(true),
