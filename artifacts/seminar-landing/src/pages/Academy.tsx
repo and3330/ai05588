@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   BookOpen,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -360,6 +361,21 @@ function HeaderSearch({ keyword, onKeyword, onSearch }: { keyword: string; onKey
   );
 }
 
+/**
+ * Questions that apply across courses. The answers repeat what the course pages already
+ * say; anything that differs per course (refunds, access) points to that course's contract.
+ */
+const ACADEMY_FAQS: { q: string; a: string }[] = [
+  { q: "我完全沒有技術背景，可以學嗎？", a: "可以。課程是為零基礎的人設計的，不需要會寫程式，只要會打字、會上網，就能跟著做出成果。" },
+  { q: "三門課我該從哪一門開始？", a: "想自己做出一個能收錢的網站或系統，選「AI 創業家」；想讓 AI 幫你分擔團隊的工作，選「AI 超級主理人」；想靠影片接案或做內容，選「AI 商業影音實戰班」。每一門都可以單獨上，不必照順序。" },
+  { q: "可以先看看再決定嗎？", a: "可以。免費註冊後就能試看課程、讀教學文章、逛學員討論區，準備好了再買課。" },
+  { q: "買了之後多久可以開始上課？", a: "線上課完成付款後立即開通，你會收到 Email 通知，登入學員後台就能開始看。實體與直播課依該梯次的開課日期。" },
+  { q: "沒有電腦，用手機可以嗎？", a: "手機、平板、電腦都可以上課。如果要做比較大量的操作，建議還是使用電腦。" },
+  { q: "付款方式有哪些？", a: "支援信用卡（Visa／Master／JCB／American Express）、Apple Pay、Google Pay、PAY4U、ATM 轉帳等多種方式，海外學員也可以付款。" },
+  { q: "可以退費嗎？", a: "退費條件依各課程的購課合約，購買前在該課程頁面都看得到。以「AI 創業家」線上課為例：契約訂立後 7 天內，且僅觀看第一堂教材、尚未開通第二堂、亦未使用任何諮詢服務者，可申請退還全部款項。" },
+  { q: "課程由誰提供？", a: "由 KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司（香港）旗下的 AI大學|AI University 提供，台灣地區由育邦文化教育科技股份有限公司代理營運。" },
+];
+
 type Teacher = { name: string; role: string; bio: string; photo: string; links: { label: string; href: string }[] };
 
 /** Who teaches here. Wording and photos are the ones each course page already uses. */
@@ -399,6 +415,13 @@ export default function Academy() {
   const [keyword, setKeyword] = useState("");
 
   useEffect(() => { document.title = "AI 大學｜全齡華人的 AI 商業教育學院"; }, []);
+  // Arriving from another page's menu with #faq (or #catalog): go there once the page is laid out.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) return;
+    const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), 300);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const visible = useMemo(() => {
     const term = keyword.trim().toLowerCase();
@@ -591,6 +614,23 @@ export default function Academy() {
         )}
 
         {/* Knowledge base + closing */}
+        <section id="faq" className="scroll-mt-24 border-t border-border/60 py-12 sm:py-16">
+          <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+            <SectionHead eyebrow="FAQ" title="常見問題" />
+            <div className="space-y-3" data-testid="academy-faq">
+              {ACADEMY_FAQS.map(item => (
+                <details key={item.q} className="group rounded-2xl border border-border bg-card open:border-primary/30">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-bold [&::-webkit-details-marker]:hidden">
+                    {item.q}
+                    <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground group-open:rotate-180 group-open:text-primary" aria-hidden="true" />
+                  </summary>
+                  <p className="px-5 pb-5 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section className="pb-14 pt-2 sm:pb-20">
           <div className="container mx-auto grid max-w-[1240px] gap-4 px-4 sm:gap-5 sm:px-6 lg:grid-cols-2 lg:px-8">
             <a href="/articles" className="group rounded-3xl border border-border bg-card p-6 transition-colors hover:border-primary/40 sm:p-8">
