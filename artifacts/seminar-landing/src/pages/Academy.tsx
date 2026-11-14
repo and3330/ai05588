@@ -9,6 +9,7 @@ import {
   ExternalLink,
   GraduationCap,
   LayoutGrid,
+  LogIn,
   Mic,
   Search,
   Sparkles,
@@ -297,6 +298,18 @@ function WorkRow({ works, seconds }: { works: ShowcaseItem[]; seconds: number })
   );
 }
 
+/**
+ * The way into the student portal from the academy home: sign in, or go straight to
+ * my courses when already signed in. Opening an account still happens at checkout.
+ */
+function AccountEntry() {
+  const me = useQuery({ queryKey: ["academy", "me"], queryFn: () => getJson<{ name: string }>("/api/auth/me"), retry: false, staleTime: 60_000 });
+  const cls = "inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold sm:px-4";
+  return me.data
+    ? <a href="/student-portal/my-courses" className={`${cls} bg-gradient-to-r from-primary to-accent text-white shadow-md shadow-primary/25`} data-testid="academy-my-courses"><BookOpen className="h-4 w-4" />我的課程</a>
+    : <a href="/student-portal/login" className={`${cls} border border-border bg-card text-foreground hover:border-primary/50 hover:text-primary`} data-testid="academy-login"><LogIn className="h-4 w-4" />學員登入</a>;
+}
+
 type Teacher = { name: string; role: string; bio: string; photo: string; links: { label: string; href: string }[] };
 
 /** Who teaches here. Wording and photos are the ones each course page already uses. */
@@ -365,7 +378,7 @@ export default function Academy() {
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30">
-      <Navbar />
+      <Navbar actions={<AccountEntry />} />
       <main>
         {/* Banner: the top of the page is the courses themselves, the way a course platform opens. */}
         <section className="relative overflow-hidden pt-24 sm:pt-28">

@@ -1,9 +1,10 @@
 import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 import { CourseNav } from "./CourseNav";
 
-export function Navbar() {
+/** `actions` are extra controls shown at the right of the bar, before the menu button. */
+export function Navbar({ actions }: { actions?: ReactNode } = {}) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -42,7 +43,8 @@ export function Navbar() {
             <a href={`${basePath}/services`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">開發服務</a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            {actions}
             <button
               onClick={() => setMobileOpen(true)}
               className="xl:hidden p-2 rounded-lg hover:bg-muted transition-colors"
