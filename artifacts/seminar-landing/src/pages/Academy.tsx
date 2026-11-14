@@ -152,7 +152,7 @@ function BrandSlide({ className = "" }: { className?: string }) {
           <GraduationCap className="h-[1.9cqw] w-[1.9cqw]" />AI UNIVERSITY
         </p>
         <p className="text-[12cqw] font-black leading-none tracking-tight @lg:text-[9cqw]">AI 大學</p>
-        <p className="mt-[1.2cqw] bg-gradient-to-r from-violet-300 via-sky-300 to-cyan-200 bg-clip-text text-[5cqw] font-black leading-tight text-transparent @lg:text-[3.5cqw]">全齡華人的<br className="@lg:hidden" /> AI 成長教育學院</p>
+        <p className="mt-[1.2cqw] bg-gradient-to-r from-violet-300 via-sky-300 to-cyan-200 bg-clip-text text-[5cqw] font-black leading-tight text-transparent @lg:text-[3.5cqw]">全齡華人的<br className="@lg:hidden" /> AI 商業教育學院</p>
         <p className="mt-[1.6cqw] hidden text-[1.75cqw] font-medium leading-relaxed text-white/75 @lg:block">創業・AI 團隊・商業影音，整所學院只教 AI。<br />學完不只會用工具，還有整套系統可以開工。</p>
         <p className="mt-[3cqw] inline-flex w-fit items-center gap-[0.6cqw] rounded-[1.6cqw] bg-white px-[3cqw] py-[1.6cqw] text-[3.4cqw] font-black @lg:mt-[2.4cqw] @lg:rounded-[1.1cqw] @lg:px-[2.2cqw] @lg:py-[1cqw] @lg:text-[1.7cqw] text-[#3b1d9a] shadow-[0_1cqw_3cqw_rgba(124,58,237,0.6)]">
           探索全部課程<ArrowRight className="h-[3.4cqw] w-[3.4cqw] @lg:h-[1.8cqw] @lg:w-[1.8cqw]" />
@@ -169,7 +169,7 @@ function BrandSlide({ className = "" }: { className?: string }) {
 type Slide = { id: string; name: string; label: string; href: string; image: string | null };
 
 const SLIDES: Slide[] = [
-  { id: "brand", name: "AI 大學", label: "AI 大學：全齡華人的 AI 成長教育學院，探索全部課程", href: "#catalog", image: null },
+  { id: "brand", name: "AI 大學", label: "AI 大學：全齡華人的 AI 商業教育學院，探索全部課程", href: "#catalog", image: null },
   ...DEPARTMENTS.map(item => ({ id: item.id, name: item.name, label: `${item.name}：${item.tagline}`, href: item.href, image: item.image })),
 ];
 
@@ -248,7 +248,7 @@ export default function Academy() {
   const [dept, setDept] = useState<"all" | CatalogCourse["department"]>("all");
   const [keyword, setKeyword] = useState("");
 
-  useEffect(() => { document.title = "AI 大學｜全齡華人的 AI 成長教育學院"; }, []);
+  useEffect(() => { document.title = "AI 大學｜全齡華人的 AI 商業教育學院"; }, []);
 
   const visible = useMemo(() => {
     const term = keyword.trim().toLowerCase();
@@ -290,7 +290,7 @@ export default function Academy() {
                 </p>
                 <h1 className="text-[28px] font-black leading-[1.2] tracking-tight sm:text-4xl lg:text-[44px]">
                   AI 大學
-                  <span className="block bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-xl leading-snug text-transparent sm:text-3xl">全齡華人的 AI 成長教育學院</span>
+                  <span className="block bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-xl leading-snug text-transparent sm:text-3xl">全齡華人的 AI 商業教育學院</span>
                 </h1>
                 <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                   從創業、帶 AI 團隊到商業影音，每一門課都用 AI 做出能上線的成果。學完不只是會用工具，還有整套系統可以直接開工。
