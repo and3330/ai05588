@@ -38,33 +38,41 @@ async function getJson<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-type ProductResponse = { plans: { price: number }[] };
-type StaffResponse = { packages: { newStudentPriceTwd: number; isActive: boolean }[] };
+type ProductResponse = { plans: { code: string; title: string; price: number }[] };
+type StaffResponse = { packages: { planCode: string; title: string; newStudentPriceTwd: number; isActive: boolean }[] };
 type StatsResponse = { count: number };
 type ShowcaseItem = { id: number; url: string; title: string; description: string | null; screenshotUrl: string | null };
 
 const quiet = { retry: false, staleTime: 5 * 60_000 } as const;
 
+type PlanRow = { key: string; title: string; price: number; href: string };
+type Offer = { plans: PlanRow[]; buyHref: string | null };
+
 /**
- * Lowest live price of each course, read from the same endpoints the sales pages use.
- * No crossed-out price is shown: a product's list price belongs to its full package,
- * so setting it against the cheapest plan would overstate the discount.
+ * The plans of each course and where to buy them, read from the same endpoints the
+ * sales pages use, so a price on this page is always the price at checkout.
+ * This page only links to the existing checkout pages; it takes no payment itself.
  */
-function usePrices() {
+function useOffers() {
   const vibe = useQuery({ queryKey: ["academy", "product", "vibecoding"], queryFn: () => getJson<ProductResponse>("/api/products/vibecoding"), ...quiet });
   const video = useQuery({ queryKey: ["academy", "product", "ai-video"], queryFn: () => getJson<ProductResponse>("/api/products/ai-video"), ...quiet });
   const staff = useQuery({ queryKey: ["academy", "staff"], queryFn: () => getJson<StaffResponse>("/api/staff-packages"), ...quiet });
-  return (source: PriceSource): number | null => {
+  return (source: PriceSource): Offer => {
     if (source.kind === "product") {
       const data = source.slug === "vibecoding" ? vibe.data : source.slug === "ai-video" ? video.data : undefined;
-      const prices = data?.plans.map(plan => plan.price).filter(price => price > 0) ?? [];
-      return prices.length ? Math.min(...prices) : null;
+      const checkout = `/course/${source.slug}/checkout`;
+      const plans = (data?.plans ?? []).filter(plan => plan.price > 0)
+        .map(plan => ({ key: plan.code, title: plan.title, price: plan.price, href: `${checkout}?plan=${encodeURIComponent(plan.code)}` }));
+      return { plans, buyHref: checkout };
     }
     if (source.kind === "staff") {
-      const prices = staff.data?.packages.filter(pack => pack.isActive).map(pack => pack.newStudentPriceTwd) ?? [];
-      return prices.length ? Math.min(...prices) : null;
+      // The plan is chosen on that checkout page; it does not take one from the link.
+      const checkout = "/physical-classes/checkout";
+      const plans = (staff.data?.packages ?? []).filter(pack => pack.isActive)
+        .map(pack => ({ key: pack.planCode, title: pack.title, price: pack.newStudentPriceTwd, href: checkout }));
+      return { plans, buyHref: checkout };
     }
-    return null;
+    return { plans: [], buyHref: null };
   };
 }
 
@@ -100,34 +108,55 @@ function SectionHead({ eyebrow, title, note, action }: { eyebrow: string; title:
   );
 }
 
-function CourseCard({ course, price, students }: { course: CatalogCourse; price: number | null; students?: number }) {
+function CourseCard({ course, offer, students }: { course: CatalogCourse; offer: Offer; students?: number }) {
   const dept = DEPARTMENTS.find(item => item.id === course.department)!;
+  const intro = link(course.href);
+  const primary = "inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-primary to-accent px-4 text-sm font-bold text-white shadow-md shadow-primary/25 hover:opacity-95";
+  const secondary = "inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground hover:border-primary/50 hover:text-primary";
   return (
-    <a href={link(course.href)} data-testid={`academy-course-${course.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-      <div className="relative aspect-[16/9] overflow-hidden bg-muted">
+    <article data-testid={`academy-course-${course.id}`} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all hover:border-primary/40 hover:shadow-xl hover:shadow-primary/10">
+      <a href={intro} tabIndex={-1} aria-hidden="true" className="relative block aspect-[16/9] overflow-hidden bg-muted">
         <img src={course.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
         <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm ${course.format === "free" ? "bg-emerald-500 text-white" : "bg-background/95 text-foreground"}`}>{FORMAT_LABEL[course.format]}</span>
-      </div>
+      </a>
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <p className="mb-1.5 text-xs font-bold text-primary">{dept.name}</p>
-        <h3 className="mb-2 text-base font-black leading-snug sm:text-lg">{course.title}</h3>
-        <p className="mb-4 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{course.summary}</p>
+        <h3 className="mb-2 text-base font-black leading-snug sm:text-lg"><a href={intro} className="hover:text-primary">{course.title}</a></h3>
+        <p className="mb-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{course.summary}</p>
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{course.length}</span>
           {students != null && students >= COUNT_FLOOR && <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{students.toLocaleString("zh-TW")} 位學員</span>}
         </div>
-        <div className="mt-auto flex items-end justify-between gap-3 border-t border-border/70 pt-4">
-          <div className="min-w-0">
-            {course.price.kind === "free" ? <p className="text-xl font-black text-emerald-600">免費</p>
-              : course.price.kind === "see" ? <p className="text-sm font-bold text-foreground">{course.price.label}</p>
-              : price != null ? <p className="text-xl font-black text-foreground">{twd(price)}<span className="ml-0.5 text-xs font-bold text-muted-foreground">起</span></p>
-              : <p className="text-sm font-bold text-foreground">查看方案</p>}
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-primary">{course.price.kind === "free" ? "立即報名" : "看課程"}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+
+        {offer.plans.length > 0 && (
+          <ul className="mb-4 divide-y divide-border/70 rounded-xl border border-border/70 bg-muted/30" aria-label="方案與價格" data-testid={`academy-plans-${course.id}`}>
+            {offer.plans.map(plan => (
+              <li key={plan.key} className="flex items-center gap-3 px-3 py-2">
+                <span className="min-w-0 flex-1 text-sm font-medium leading-snug">{plan.title}</span>
+                <span className="shrink-0 text-sm font-black">{twd(plan.price)}</span>
+                <a href={link(plan.href)} aria-label={`購買 ${plan.title}`} className="inline-flex min-h-9 shrink-0 items-center rounded-lg bg-foreground px-3 text-xs font-bold text-background hover:opacity-90">購買</a>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-auto flex flex-wrap items-center gap-2">
+          {course.price.kind === "free" ? (
+            <>
+              <p className="mr-auto text-xl font-black text-emerald-600">免費</p>
+              <a href={intro} className={`${primary} flex-none`}>立即報名<ArrowRight className="h-4 w-4" /></a>
+            </>
+          ) : course.price.kind === "see" ? (
+            <a href={intro} className={primary}>{course.price.label}<ArrowRight className="h-4 w-4" /></a>
+          ) : (
+            <>
+              <a href={intro} className={secondary}>看課程介紹</a>
+              {offer.buyHref && <a href={link(offer.buyHref)} className={primary} data-testid={`academy-buy-${course.id}`}>購買課程<ArrowRight className="h-4 w-4" /></a>}
+            </>
+          )}
         </div>
       </div>
-    </a>
+    </article>
   );
 }
 
@@ -299,7 +328,7 @@ const FILTERS: { id: "all" | AcademyFormat; label: string }[] = [
 ];
 
 export default function Academy() {
-  const priceOf = usePrices();
+  const offerOf = useOffers();
   const counts = useStudentCounts();
   const showcase = useQuery({ queryKey: ["academy", "showcase"], queryFn: () => getJson<ShowcaseItem[]>("/api/showcase-websites/public?type=student"), ...quiet });
   const [filter, setFilter] = useState<"all" | AcademyFormat>("all");
@@ -413,7 +442,7 @@ export default function Academy() {
         {/* Catalog */}
         <section id="catalog" className="scroll-mt-24 border-y border-border/60 bg-muted/30 py-12 sm:py-16">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <SectionHead eyebrow="Courses" title="全部課程" note="線上課隨時開始；實體與直播依梯次開放；不確定適不適合，先上免費體驗課。" />
+            <SectionHead eyebrow="Courses" title="全部課程" note="每門課的方案與價格都列在卡片上，可以直接購買；想先了解內容，就看課程介紹。" />
             <div className="mb-6 flex flex-wrap items-center gap-2">
               <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0" aria-label="課程形式">
                 {FILTERS.map(item => (
@@ -432,7 +461,7 @@ export default function Academy() {
             </div>
             {visible.length > 0 ? (
               <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3" data-testid="academy-catalog">
-                {visible.map(course => <CourseCard key={course.id} course={course} price={priceOf(course.price)} students={course.statsSlug ? counts[course.statsSlug] : undefined} />)}
+                {visible.map(course => <CourseCard key={course.id} course={course} offer={offerOf(course.price)} students={course.statsSlug ? counts[course.statsSlug] : undefined} />)}
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
