@@ -16,13 +16,13 @@ export function CourseNav({ basePath, mobile = false, onNavigate }: {
   ]} />;
 }
 
-/** AI 寶典: the reading and service pages, gathered under one entry so the bar stays short. */
+/** AI 藏寶庫: the reading and service pages, gathered under one entry so the bar stays short. */
 export function GuideNav({ basePath, mobile = false, onNavigate }: {
   basePath: string;
   mobile?: boolean;
   onNavigate?: () => void;
 }) {
-  return <NavDropdown label="AI 寶典" mobile={mobile} onNavigate={onNavigate} items={[
+  return <NavDropdown label="AI 藏寶庫" mobile={mobile} onNavigate={onNavigate} items={[
     { label: "教學文章", href: "/articles" },
     { label: "AI 產業升級", href: `${basePath}/ai-upgrade` },
     { label: "AI 員工配置", href: `${basePath}/ai-team` },
