@@ -54,8 +54,12 @@ const COMBINABLE: AddableCourse[] = ["ai-starter", "vibecoding", "ai-video"].map
 const STAFF_COURSE = department(VOUCHER_COURSE);
 const STAFF_ADDABLE: AddableCourse = {
   slug: VOUCHER_COURSE, label: STAFF_COURSE.name, tagline: STAFF_COURSE.tagline, image: STAFF_COURSE.image,
-  note: "含一張選課券，付款後到學員後台選上課日期。想現在就選日期：", noteHref: "/checkout?course=ai-staff-gorkbot", noteLink: "到主理人報名頁",
+  note: "含一張選課券，付款後到學員後台選上課日期。想現在就選日期：", noteHref: "/physical-classes/checkout", noteLink: "到選日期的報名頁",
 };
+/** The product that holds the AI 超級主理人 packages; the course itself is VOUCHER_COURSE. */
+const STAFF_PRODUCT = "ai-staff-packages";
+/** A course code from a link or the cart, as the product the checkout loads. */
+const productOf = (course: string) => (course === VOUCHER_COURSE || course === STAFF_PRODUCT ? STAFF_PRODUCT : course);
 /** AI 創業家 and its main plan; the plan's price is the centrally managed founder price. */
 const FOUNDER_PRODUCT = "vibecoding";
 const FOUNDER_PLAN = "vibe02";
@@ -146,10 +150,10 @@ export default function CourseCheckout() {
   const productSlug = matchesProductCheckout
     ? routeParams?.productSlug?.toLowerCase()
     : matchesShared || matchesWebout
-      ? (/^[a-z0-9-]+$/.test(sharedCourse) ? sharedCourse
+      ? (/^[a-z0-9-]+$/.test(sharedCourse) ? productOf(sharedCourse)
         // The cart icon opens /checkout?cart=1: start from what is in the cart. A plain
         // /checkout is an ad link and always means AI 創業家.
-        : (entryParams.get("cart") ? readCart().find((item) => COMBINABLE.some((course) => course.slug === item.course))?.course : undefined) ?? FOUNDER_PRODUCT)
+        : (entryParams.get("cart") ? (() => { const first = readCart().find((item) => item.course === VOUCHER_COURSE || COMBINABLE.some((course) => course.slug === item.course)); return first ? productOf(first.course) : undefined; })() : undefined) ?? FOUNDER_PRODUCT)
       : undefined;
   // Where the buyer came from, kept in the values the older founder page recorded
   // ("webout", or whatever ?src= carried); otherwise the page names itself.
@@ -213,6 +217,7 @@ export default function CourseCheckout() {
         }
         const res = await fetch("/api/course-bundles/checkout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ items: [{ planCode: selectedPlan!.code, addonIds: selectedEligibleAddonIds }], gateway, installment, partnerCode,
+            ...(packageInCart && attendancePolicy ? { attendanceConsent: true, attendancePolicyVersion: attendancePolicy.version } : {}),
             name: name.trim(), email: email.trim(), phone: fullPhone(), password, contractVersion: CONTRACT_VERSION,
             referralCode: effectiveReferralCode(), source: checkoutSource }) });
         const data = await res.json().catch(() => ({}));
@@ -248,8 +253,9 @@ export default function CourseCheckout() {
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [loadingCampaign, setLoadingCampaign] = useState(true);
   const [catalogueReload, setCatalogueReload] = useState(0);
-  const thisCourse = COMBINABLE.find((course) => course.slug === productSlug);
-  const addable = thisCourse ? [...COMBINABLE.filter((course) => course.slug !== productSlug), STAFF_ADDABLE] : [];
+  const staffPrimary = productSlug === STAFF_PRODUCT;
+  const thisCourse = staffPrimary ? STAFF_ADDABLE : COMBINABLE.find((course) => course.slug === productSlug);
+  const addable = thisCourse ? [...COMBINABLE.filter((course) => course.slug !== productSlug), ...(staffPrimary ? [] : [STAFF_ADDABLE])] : [];
   const dualEligible = !starterEntry && addable.length > 0;
   // The other courses of the order are the rest of the cart. A link can name them too
   // (?course=a,b,c, or the older ?mode=dual, which meant AI 創業家 + AI 商業影音課).
@@ -263,7 +269,7 @@ export default function CourseCheckout() {
   }, [dualEligible, productSlug]);
   const linkNamedMore = (params.get("course") || "").includes(",") || params.get("mode") === "dual";
   // What buying several courses takes off, and whether it is allowed at all; set in the admin.
-  const [pairOffer, setPairOffer] = useState<{ enabled: boolean; discountTwd: number; tripleDiscountTwd: number } | null>(null);
+  const [pairOffer, setPairOffer] = useState<{ enabled: boolean; discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number } | null>(null);
   useEffect(() => {
     if (!dualEligible) return;
     let alive = true;
@@ -273,7 +279,8 @@ export default function CourseCheckout() {
         if (!alive || !data || typeof data.enabled !== "boolean") return;
         const two = Math.max(0, Number(data.discountTwd) || 0);
         const three = Number.isSafeInteger(data.tripleDiscountTwd) && data.tripleDiscountTwd >= 0 ? data.tripleDiscountTwd : two;
-        setPairOffer({ enabled: data.enabled, discountTwd: two, tripleDiscountTwd: three });
+        const four = Number.isSafeInteger(data.quadDiscountTwd) && data.quadDiscountTwd >= 0 ? data.quadDiscountTwd : three;
+        setPairOffer({ enabled: data.enabled, discountTwd: two, tripleDiscountTwd: three, quadDiscountTwd: four });
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -446,7 +453,10 @@ export default function CourseCheckout() {
     cohortState.loading || !!cohortState.error || !cohortState.selected || !isBookable(cohortState.selected)
   );
   const onlinePlan = plans.find((plan) => !plan.includesPhysicalClass);
-  const basePrice = selectedPlan?.price ?? 0;
+  const packagePrices = staffPrimary && Array.isArray(coursePlans[VOUCHER_COURSE]) ? coursePlans[VOUCHER_COURSE] : [];
+  const priceOf = (plan: { code: string; price: number }) => packagePrices.find((entry) => entry.code === plan.code)?.price ?? plan.price;
+  const alumniPackagePrice = !!selectedPlan && priceOf(selectedPlan) !== selectedPlan.price;
+  const basePrice = selectedPlan ? priceOf(selectedPlan) : 0;
   const finalPrice = partnerApplied ? partnerApplied.finalPrice : basePrice;
   const currency = campaign?.currency || "";
   const formatPlanMoney = (amount: number) => `${currency ? `${currency} ` : ""}${amount.toLocaleString()}`;
@@ -456,7 +466,7 @@ export default function CourseCheckout() {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
-  const summaryOriginalPrice = selectedPlan?.code === "vibecoding-starter-six" ? 0 : isGenericCheckout
+  const summaryOriginalPrice = staffPrimary || selectedPlan?.code === "vibecoding-starter-six" ? 0 : isGenericCheckout
     ? selectedPlan?.originalPrice ?? campaign?.originalPrice ?? 0
     : campaign?.originalPrice ?? 0;
   const allowedAddonIds = new Set(selectedPlan?.allowedServiceIds || []);
@@ -475,7 +485,7 @@ export default function CourseCheckout() {
   // Other courses can join the order when this plan sells exactly one course and holds no
   // seat voucher, and multi-course orders are switched on. The order endpoint applies the same rules.
   const firstGrants = selectedPlan?.grantsCourseCodes ?? (productSlug ? [productSlug] : []);
-  const canPair = dualEligible && pairOffer?.enabled === true && !!selectedPlan && firstGrants.length === 1 && !seatVoucherPlan;
+  const canPair = dualEligible && pairOffer?.enabled === true && !!selectedPlan && firstGrants.length === 1;
   const extras: AddedCourse[] = canPair ? cart.items.flatMap((item) => {
     const course = addable.find((entry) => entry.slug === item.course);
     const list = coursePlans[item.course];
@@ -483,16 +493,17 @@ export default function CourseCheckout() {
     const sellable = list.filter((plan) => sellableAlone(plan, item.course));
     // A line added without a plan (from a course card elsewhere) opens on the first online plan.
     const plan = sellable.find((entry) => entry.code === item.plan) ?? (item.plan ? undefined : sellable.find((entry) => !entry.includesPhysicalClass));
-    if (!plan || (plan.includesPhysicalClass && !item.cohortId)) return [];
+    if (!plan || (plan.includesPhysicalClass && !plan.seatDeliveryMode && !item.cohortId)) return [];
     return [{ slug: course.slug, label: course.label, plan, cohort: item.cohortId ? { id: item.cohortId, name: item.cohortName ?? "", place: item.cohortPlace ?? "" } : null }];
   }) : [];
-  const packageInCart = extras.some((item) => item.slug === VOUCHER_COURSE);
+  // The package's terms apply whether it is this page's own course or one of the other lines.
+  const packageInCart = (staffPrimary && seatVoucherPlan) || extras.some((item) => item.slug === VOUCHER_COURSE);
   const attendanceMissing = packageInCart && !(attendancePolicy && attendanceAgreed);
   const extrasTwd = extras.reduce((sum, item) => sum + item.plan.price, 0);
   const courseCount = 1 + extras.length;
-  // Two courses and three-or-more each have one amount; it never exceeds the plan prices.
+  // Two, three, and four-or-more courses each have one amount; it never exceeds the plan prices.
   const pairDiscountTwd = extras.length === 0 || !pairOffer ? 0
-    : Math.min(courseCount >= 3 ? pairOffer.tripleDiscountTwd : pairOffer.discountTwd, (selectedPlan?.price ?? 0) + extrasTwd);
+    : Math.min(courseCount >= 4 ? pairOffer.quadDiscountTwd : courseCount === 3 ? pairOffer.tripleDiscountTwd : pairOffer.discountTwd, basePrice + extrasTwd);
   const orderTotalTwd = payableTotal / 100 + extrasTwd - pairDiscountTwd;
   const formattedPayableTotal = extras.length > 0
     ? formatPlanMoney(orderTotalTwd)
@@ -501,7 +512,7 @@ export default function CourseCheckout() {
     : formatPlanMoney(payableTotal / 100);
   // The course this page opened on is a line of the cart as well.
   useEffect(() => {
-    if (thisCourse && selectedCode && firstGrants.length === 1 && !seatVoucherPlan) addToCart({ course: thisCourse.slug, plan: selectedCode });
+    if (thisCourse && selectedCode && firstGrants.length === 1) addToCart({ course: thisCourse.slug, plan: selectedCode });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thisCourse?.slug, selectedCode]);
   const selectedEligibleAddonIds = selectedAddons.map((service) => service.id);
@@ -1138,7 +1149,8 @@ export default function CourseCheckout() {
             <p className="text-sm font-bold">{isGenericCheckout ? productTitle : "AI 商業影音課"}</p>
             {plans.map((p) => {
               const selected = p.code === selectedCode;
-              const originalPrice = p.code === "vibecoding-starter-six" ? 0 : isGenericCheckout ? p.originalPrice ?? campaign.originalPrice : campaign.originalPrice;
+              // A package shows the price this buyer pays, with no struck-through figure beside it.
+              const originalPrice = staffPrimary || p.code === "vibecoding-starter-six" ? 0 : isGenericCheckout ? p.originalPrice ?? campaign.originalPrice : campaign.originalPrice;
               const savings = originalPrice - p.price;
               const isVibe = !isGenericCheckout && p.code === VIBE_PLAN_CODE;
               return (
@@ -1158,7 +1170,7 @@ export default function CourseCheckout() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap mb-1">
                           <span className="font-black text-base">{p.title}</span>
-                          {p.includesPhysicalClass && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">含實體課</span>}
+                          {p.includesPhysicalClass && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">{p.seatDeliveryMode === "live" ? "含直播選課券" : p.seatDeliveryMode === "physical" ? "含實體選課券" : "含實體課"}</span>}
                           {p.badge && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500">
                               {p.badge}
@@ -1173,7 +1185,7 @@ export default function CourseCheckout() {
                         {(!isGenericCheckout || originalPrice > p.price) && (
                           <div className="text-xs text-muted-foreground line-through">{formatPlanMoney(originalPrice)}</div>
                         )}
-                        <div className="text-xl font-black text-primary">{formatPlanMoney(p.price)}</div>
+                        <div className="text-xl font-black text-primary">{formatPlanMoney(priceOf(p))}</div>
                         {savings > 0 && (
                           <div className="text-[10px] text-red-500 font-bold">省 {formatPlanMoney(savings)}</div>
                         )}
@@ -1532,7 +1544,7 @@ export default function CourseCheckout() {
               )}
               <div className="flex items-baseline justify-between">
                 <span className="text-sm font-bold">{isGenericCheckout ? "方案售價" : "募資優惠價"}</span>
-                <span className={`font-black text-primary ${partnerApplied ? "text-lg line-through opacity-60" : "text-3xl"}`}>{formatPlanMoney(selectedPlan?.price ?? 0)}</span>
+                <span className={`font-black text-primary ${partnerApplied ? "text-lg line-through opacity-60" : "text-3xl"}`}>{formatPlanMoney(basePrice)}</span>
               </div>
               {partnerApplied && (
                 <div className="flex items-baseline justify-between pt-1">
@@ -1586,6 +1598,7 @@ export default function CourseCheckout() {
                 <span className="shrink-0">{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span>
               </div>
             )}
+            {alumniPackagePrice && <p className="mt-2 text-xs font-bold text-green-600" data-testid="summary-alumni-price">已套用舊生價</p>}
             {extras.length > 0 && (
               <div className="border-t border-border mt-4 pt-4 space-y-2 text-sm" data-testid="summary-extra-line">
                 {extras.map((item) => <div key={item.slug} className="flex items-baseline justify-between gap-3"><span className="min-w-0">{item.label}・{item.plan.title}</span><span className="shrink-0 font-bold">{formatPlanMoney(item.plan.price)}</span></div>)}

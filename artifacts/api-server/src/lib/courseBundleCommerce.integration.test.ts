@@ -408,6 +408,10 @@ test("three courses in one order: three-course discount, fallback to the two-cou
   assert.equal(multiCourseDiscountTwd({discountTwd:500},3),500,"unset three-course amount falls back");
   assert.equal(multiCourseDiscountTwd({discountTwd:500,tripleDiscountTwd:1500},3),1500);
   assert.equal(multiCourseDiscountTwd({discountTwd:500,tripleDiscountTwd:-1},3),500,"an invalid stored amount is ignored");
+  assert.equal(multiCourseDiscountTwd({discountTwd:500,tripleDiscountTwd:1500},4),1500,"four courses use the three-course amount until a full-set amount is set");
+  assert.equal(multiCourseDiscountTwd({discountTwd:500,tripleDiscountTwd:1500,quadDiscountTwd:6144},4),6144);
+  assert.equal(multiCourseDiscountTwd({discountTwd:500,tripleDiscountTwd:1500,quadDiscountTwd:6144},7),6144,"more than four is still the full-set amount");
+  assert.equal(multiCourseDiscountTwd({discountTwd:500,quadDiscountTwd:6144},3),500);
   await rollback(async tx=>{
     const key=`triple-fixture-${crypto.randomUUID()}`;
     const slugs=["vibecoding","ai-video","ai-starter"];
@@ -491,5 +495,42 @@ test("a seat-voucher package shares an order with another course: one payment, v
     assert.equal(vouchers.length,1,"one class voucher, issued once");
     const enrolled=await tx.select().from(s.courseEnrollmentsTable).where(and(eq(s.courseEnrollmentsTable.userId,users[1].id),eq(s.courseEnrollmentsTable.courseId,starter.id)));
     assert.equal(enrolled.length,1,"the other course is granted by the same payment");
+  });
+});
+
+test("any course can sell a class voucher: bought with a package in one order, each voucher redeemed for its own course (rollback)",async()=>{
+  const {redeemCourseSeat}=await import("./courseSeats");
+  await rollback(async tx=>{
+    const key=`voucher-fixture-${crypto.randomUUID()}`;
+    await tx.insert(s.staffContentSettingsTable).values({key:"staff",value:{staffAccessLevelId:null,entrepreneurAccessLevelId:null,monthlyLiveEnabled:false}}).onConflictDoNothing();
+    const [staffCourse]=await tx.select().from(s.coursesTable).where(eq(s.coursesTable.slug,"ai-staff-gorkbot"));
+    const [starter]=await tx.select().from(s.coursesTable).where(eq(s.coursesTable.slug,"ai-starter"));
+    const [product]=await tx.insert(s.productsTable).values({slug:key,title:"Disposable voucher test",originalPrice:12000,currency:"TWD",deadline:new Date("2099-01-01")}).returning();
+    const [packagePlan]=await tx.insert(s.productPlansTable).values({productId:product.id,code:`${key}-package`,title:"Package fixture",
+      grantsCourseCodes:[staffCourse.slug],price:12000,alumniPriceTwd:8000,seatDeliveryMode:"physical",includesPhysicalClass:true,allowPhysicalAddon:false}).returning();
+    const [classPlan]=await tx.insert(s.productPlansTable).values({productId:product.id,code:`${key}-class`,title:"In-person class fixture",
+      grantsCourseCodes:[starter.slug],price:3280,seatDeliveryMode:"physical",includesPhysicalClass:true,allowPhysicalAddon:false}).returning();
+    const cohorts=await tx.insert(s.physicalCohortsTable).values([starter,staffCourse].map((course,i)=>({
+      courseId:course.id,name:`${key}-${i}`,location:"Disposable fixture",deliveryMode:"physical" as const,capacity:10,status:"open" as const,
+      signupDeadline:new Date("2098-01-01"),sessions:[{startsAt:`2099-02-0${i+1}T01:30:00Z`,endsAt:`2099-02-0${i+1}T08:30:00Z`}],
+    }))).returning();
+    const [user]=await tx.insert(s.usersTable).values({name:"Disposable fixture",email:`${key}@example.invalid`,passwordHash:"not-a-password",isActive:false}).returning();
+    await tx.insert(s.commerceSettingsTable).values({key:"dual_course_offer",value:{enabled:true,discountTwd:0} as never})
+      .onConflictDoUpdate({target:s.commerceSettingsTable.key,set:{value:{enabled:true,discountTwd:0} as never}});
+
+    // No date is asked for at purchase: both lines are vouchers.
+    const order=await reserveCourseBundle(tx,{userId:user.id,gateway:"stripe",contractVersion:"v1.2",statusTokenHash:"fixture-token",
+      items:[{planCode:classPlan.code},{planCode:packagePlan.code}]});
+    assert.equal(order.amountTwd,3280+12000);
+    assert.ok(order.items.every(i=>i.cohortId===null&&i.seatDeliveryMode==="physical"));
+    const payment={gateway:"stripe" as const,reference:order.reference,amountTwd:order.amountTwd,currency:"TWD",providerPaymentId:`fixture-${order.id}`,state:"paid" as const};
+    await attachBundleCheckout(tx,order.id,{type:"redirect",url:"https://example.invalid/never-called",providerId:payment.providerPaymentId});
+    await finalizeBundlePaymentInTransaction(tx,payment);
+    const vouchers=await tx.select().from(s.courseSeatEntitlementsTable).where(eq(s.courseSeatEntitlementsTable.bundleId,order.id));
+    assert.equal(vouchers.length,2,"one voucher per course");
+    const starterVoucher=vouchers.find(v=>v.courseSlug===starter.slug)!;
+    await assert.rejects(redeemCourseSeat(tx,user.id,starterVoucher.id,cohorts[1].id),/.+/,"a voucher is not good for another course's class");
+    const seat=await redeemCourseSeat(tx,user.id,starterVoucher.id,cohorts[0].id);
+    assert.ok(seat,"the voucher books a class of its own course");
   });
 });

@@ -17,12 +17,12 @@ const money = (value: number) => `TWD ${value.toLocaleString()}`;
 export const VOUCHER_COURSE = "ai-staff-gorkbot";
 
 /**
- * A plan can join a cart when it sells exactly this one course. Plans with a class voucher
- * are the AI 超級主理人 packages, and only that course offers them.
+ * A plan can join a cart when it sells exactly this one course. A plan may carry a class
+ * voucher (the date is chosen later in the student portal) or ask for a date now.
  */
 export function sellableAlone(plan: AddablePlan, slug: string) {
   const grants = plan.grantsCourseCodes ?? [slug];
-  return plan.price > 0 && (!plan.seatDeliveryMode || slug === VOUCHER_COURSE) && grants.length === 1 && grants[0] === slug;
+  return plan.price > 0 && grants.length === 1 && grants[0] === slug;
 }
 
 /** One course as a small card: banner on top, its plans and prices under it, add in place. */
@@ -116,7 +116,7 @@ export function AddCoursesPanel({ courses, plans, added, cartCount, offer, separ
   added: AddedCourse[];
   /** Courses in the cart right now, counting the one this checkout opened on. */
   cartCount: number;
-  offer: { discountTwd: number; tripleDiscountTwd: number } | null;
+  offer: { discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number } | null;
   /** A course that is bought on its own page (AI 超級主理人, with its class vouchers). */
   separate?: { label: string; tagline: string; image: string; href: string; note: string };
   startOpen?: boolean;
@@ -127,12 +127,13 @@ export function AddCoursesPanel({ courses, plans, added, cartCount, offer, separ
   if (courses.length === 0 && !separate) return null;
 
   // What the next course would bring, said in the buyer's terms.
-  const saving = (count: number) => (!offer || count < 2 ? 0 : count >= 3 ? offer.tripleDiscountTwd : offer.discountTwd);
+  const saving = (count: number) => (!offer || count < 2 ? 0 : count >= 4 ? offer.quadDiscountTwd : count === 3 ? offer.tripleDiscountTwd : offer.discountTwd);
   const now = saving(cartCount);
   const next = saving(cartCount + 1);
   const canAddMore = added.length < courses.length;
+  const completesSet = added.length + 1 === courses.length;
   const nudge = canAddMore && next > now
-    ? `再加一門，整筆訂單${now > 0 ? `改折 ${money(next)}` : `折 ${money(next)}`}`
+    ? `${completesSet ? "再加一門就是全套" : "再加一門"}，整筆訂單${now > 0 ? `改折 ${money(next)}` : `折 ${money(next)}`}`
     : now > 0 ? `已套用多門課優惠，整筆折 ${money(now)}` : "";
 
   return (

@@ -73,10 +73,11 @@ const PRODUCTS = [
       {
         code: "ai-starter-physical",
         title: "幼幼班實體課",
-        description: "到現場跟著老師一步一步做，報名時選擇梯次",
+        description: "到現場跟著老師一步一步做，付款後到學員後台選上課梯次",
         price: 3280, sortOrder: 2, isActive: false,
         grantsCourseCodes: ["ai-starter"],
-        includesPhysicalClass: true,
+        // Sold with a class voucher: pay first, pick the date in the student portal.
+        includesPhysicalClass: true, seatDeliveryMode: "physical", allowPhysicalAddon: false,
         features: ["現場實作，老師帶著做", "含線上 14 支短影片", "5 個實作", "結業後開通 AI 創意工坊"],
       },
     ] as Array<any>,

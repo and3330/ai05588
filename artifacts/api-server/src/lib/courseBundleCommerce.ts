@@ -34,14 +34,16 @@ export async function readDualCourseOffer(tx: Tx | typeof db = db) {
  */
 export const MAX_ORDER_COURSES = 20;
 /**
- * What buying several courses in one order takes off, by how many courses it holds.
- * Two courses use the long-standing discountTwd; three or more use tripleDiscountTwd, which
- * falls back to the two-course amount until the owner sets it.
+ * What buying several courses in one order takes off, by how many courses it holds:
+ * discountTwd for two, tripleDiscountTwd for three, quadDiscountTwd for four or more
+ * (the full set). A tier the owner has not set uses the one below it.
  */
-export function multiCourseDiscountTwd(offer: { discountTwd: number; tripleDiscountTwd?: unknown }, courseCount: number): number {
+export function multiCourseDiscountTwd(offer: { discountTwd: number; tripleDiscountTwd?: unknown; quadDiscountTwd?: unknown }, courseCount: number): number {
   if (courseCount < 2) return 0;
-  const triple = offer.tripleDiscountTwd;
-  return courseCount >= 3 && typeof triple === "number" && Number.isSafeInteger(triple) && triple >= 0 ? triple : offer.discountTwd;
+  const amount = (value: unknown, fallback: number) => (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback);
+  const three = amount(offer.tripleDiscountTwd, offer.discountTwd);
+  if (courseCount === 2) return offer.discountTwd;
+  return courseCount === 3 ? three : amount(offer.quadDiscountTwd, three);
 }
 export async function getBundleIntentByReference(gateway: string, reference: string) {
   const [row] = await db.select().from(bundles).where(and(eq(bundles.gateway, gateway as CohortGateway), eq(bundles.reference, reference)));
@@ -131,7 +133,8 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     const staffOffer = staffPackage || monthlyLive;
     // A package may share a cart with other courses. What still holds: one package per
     // order, no plan twice, no service add-ons on the package itself.
-    if (staffOffer && (plans.filter(p => !!p.seatDeliveryMode).length > 1 ||
+    // Other courses may sell class vouchers of their own; only the package itself is limited to one.
+    if (staffOffer && (plans.filter(p => !!p.seatDeliveryMode && p.grantsCourseCodes.includes("ai-staff-gorkbot")).length > 1 ||
       new Set(input.items.map(i => i.planCode)).size !== input.items.length ||
       (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("請選擇一種超級主理人套裝，可另加購每月直播年費，不適用其他優惠");
     if (monthlyLive && (selected.cohortId || plan.includesPhysicalClass || !Number.isSafeInteger(plan.price) || plan.price <= 0 ||
