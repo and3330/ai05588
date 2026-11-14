@@ -460,6 +460,13 @@ export default function Academy() {
   // Popular courses: most students first. Until the counts arrive the written order stands.
   const popular = [...DEPARTMENTS].sort((a, b) => (counts[b.courseSlug] ?? -1) - (counts[a.courseSlug] ?? -1));
 
+  const popularRow = useRef<HTMLDivElement>(null);
+  const slidePopular = (direction: number) => {
+    const row = popularRow.current;
+    const card = row?.firstElementChild as HTMLElement | null;
+    if (row && card) row.scrollBy({ left: direction * (card.offsetWidth + 20), behavior: "smooth" });
+  };
+
   const toCatalog = (next: CatalogCourse["department"] | "all") => {
     setDept(next);
     setFilter("all");
@@ -497,10 +504,13 @@ export default function Academy() {
         <section className="py-12 sm:py-16">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <SectionHead eyebrow="Popular" title="熱門課程" note="依學員人數排序。每一門都對應一種靠 AI 賺錢的能力，可以單修，也可以一路修完。" />
-            {/* On a phone the cards sit in one row and are swiped sideways; the next card peeks in to show there is more. */}
-            <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-5 xl:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0 [&::-webkit-scrollbar]:hidden" data-testid="academy-popular">
+            {/* One row at every size, moved sideways by swipe, wheel or the arrows; the next card peeks in to show there is more. */}
+            <div className="relative">
+            <button type="button" onClick={() => slidePopular(-1)} aria-label="上一門課" className="absolute -left-4 top-[30%] z-10 hidden h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-lg hover:border-primary/50 hover:text-primary lg:flex"><ChevronLeft className="h-5 w-5" /></button>
+            <button type="button" onClick={() => slidePopular(1)} aria-label="下一門課" className="absolute -right-4 top-[30%] z-10 hidden h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-lg hover:border-primary/50 hover:text-primary lg:flex"><ChevronRight className="h-5 w-5" /></button>
+            <div ref={popularRow} className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:gap-5 lg:px-0 [&::-webkit-scrollbar]:hidden" data-testid="academy-popular">
               {popular.map((item, index) => (
-                <article key={item.id} className="group relative flex w-[84%] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-border bg-card sm:w-[46%] lg:w-auto">
+                <article key={item.id} className="group relative flex w-[84%] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-border bg-card sm:w-[46%] lg:w-[calc((100%-2.5rem)/2.4)] xl:w-[calc((100%-2.5rem)/3.2)]">
                   <div className="relative aspect-[16/9] overflow-hidden bg-muted">
                     <img src={item.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     <span className="absolute left-3 top-3 flex h-9 min-w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent px-2.5 text-sm font-black text-white shadow-lg shadow-black/30">{index + 1}</span>
@@ -522,6 +532,7 @@ export default function Academy() {
                   </div>
                 </article>
               ))}
+            </div>
             </div>
           </div>
         </section>
