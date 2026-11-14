@@ -483,27 +483,6 @@ export default function Academy() {
           </div>
         </section>
 
-        {/* Where to start: one situation per course */}
-        <section className="pb-2 pt-10 sm:pt-12" data-testid="academy-start-here">
-          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <SectionHead eyebrow="Start here" title="我該從哪一門開始？" note="會用 → 做出來 → 交出去，三階是同一條路。找到最像你現在的那一句，就是你的下一步。" />
-            <ol className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-              {START_HERE.map(item => {
-                const course = DEPARTMENTS.find(dept => dept.id === item.department)!;
-                return (
-                  <li key={item.department}>
-                    <a href={link(course.href)} className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
-                      <span className="mb-3 w-fit rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{item.stage}</span>
-                      <span className="flex-1 text-base font-bold leading-relaxed">「{item.situation}」</span>
-                      <span className="mt-4 inline-flex items-center gap-1 border-t border-border/70 pt-3 text-sm font-black text-primary">{course.name}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </section>
-
         {/* Popular courses, ranked by enrolled students */}
         <section className="py-12 sm:py-16">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
@@ -538,6 +517,27 @@ export default function Academy() {
         </section>
 
         {/* Catalog */}
+        {/* Where to start: one situation per course */}
+        <section className="pb-12 sm:pb-16" data-testid="academy-start-here">
+          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <SectionHead eyebrow="Start here" title="我該從哪一門開始？" note="會用 → 做出來 → 交出去，三階是同一條路。找到最像你現在的那一句，就是你的下一步。" />
+            <ol className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+              {START_HERE.map(item => {
+                const course = DEPARTMENTS.find(dept => dept.id === item.department)!;
+                return (
+                  <li key={item.department}>
+                    <a href={link(course.href)} className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
+                      <span className="mb-3 w-fit rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{item.stage}</span>
+                      <span className="flex-1 text-base font-bold leading-relaxed">「{item.situation}」</span>
+                      <span className="mt-4 inline-flex items-center gap-1 border-t border-border/70 pt-3 text-sm font-black text-primary">{course.name}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
+
         <section id="catalog" className="scroll-mt-24 border-y border-border/60 bg-muted/30 py-12 sm:py-16">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <SectionHead eyebrow="Courses" title="全部課程" note="每門課的方案與價格都列在卡片上，可以直接購買；想先了解內容，就看課程介紹。" />
