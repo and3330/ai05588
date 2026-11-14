@@ -103,6 +103,21 @@ type Service = {
   currency: string;
 };
 
+const STEP_CARD = "rounded-2xl border border-border bg-card p-5 sm:p-7";
+
+/** Heading of one of the three steps: cart, your details, confirm and pay. */
+function StepHead({ n, title, note }: { n: number; title: string; note?: string }) {
+  return (
+    <div className="mb-5 flex items-start gap-3">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-sm font-black text-white" aria-hidden="true">{n}</span>
+      <div className="min-w-0">
+        <h2 className="text-xl font-black leading-8">{title}</h2>
+        {note && <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>}
+      </div>
+    </div>
+  );
+}
+
 type ServicesLoadState = "idle" | "loading" | "ready" | "error";
 
 export default function CourseCheckout() {
@@ -206,7 +221,7 @@ export default function CourseCheckout() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [countryCode, setCountryCode] = useState("");
+  const [countryCode, setCountryCode] = useState("+886");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -553,6 +568,11 @@ export default function CourseCheckout() {
       localStorage.setItem("referral_code", referral);
       fetch("/api/referral/track", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), referralCode: referral, source: "checkout_input" }) }).catch(() => {});
+    }
+    if ((selectedPlan?.allowedServiceIds?.length ?? 0) === 0) {
+      setSelectedAddonIds([]);
+      setShowPaymentModal(true);
+      return;
     }
     setShowAddonModal(true);
     void loadServices();
@@ -959,7 +979,7 @@ export default function CourseCheckout() {
       <div className="max-w-5xl mx-auto px-4 pt-6 sm:pt-8">
         {isGenericCheckout ? (
           <div className="rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-lg">
-            <p className="text-sm font-medium text-muted-foreground mb-2">產品結帳</p>
+            <p className="text-sm font-medium text-muted-foreground mb-2">結帳</p>
             <h1 className="text-2xl sm:text-3xl font-black">{starterEntry ? "AI創業家入門版" : productTitle}</h1>
             {starterEntry ? <p className="mt-2 text-sm text-muted-foreground">{(() => { const sp = plans.find((p) => p.code === "vibecoding-starter-six"); return sp && Number.isFinite(sp.price) && sp.price > 0 ? `${formatPlanMoney(sp.price)}，` : ""; })()}僅前六堂錄播課程，不含完整版與每月直播。</p>
               : campaign.subtitle && <p className="mt-2 text-sm text-muted-foreground">{campaign.subtitle}</p>}
@@ -975,33 +995,19 @@ export default function CourseCheckout() {
         )}
       </div>
 
-      {dualEligible && (
-        <div className="max-w-5xl mx-auto px-4 pt-6" data-testid="purchase-mode">
-          <p className="text-sm font-bold mb-2">要不要一起帶另一門課？</p>
-          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="購買方式">
-            {[{ slug: "", label: "只買這門課", note: thisCourse!.label }, ...addable.map((course) => ({ slug: course.slug, label: `加購 ${course.label}`, note: "兩門課一張訂單、一次付款" }))].map((option) => (
-              <button key={option.slug || "single"} type="button" role="radio" aria-checked={addedSlug === option.slug} data-testid={`purchase-mode-${option.slug || "single"}`}
-                onClick={() => { setAddedSlug(option.slug); setError(""); setShowPaymentModal(false); setShowAddonModal(false); }}
-                className={`rounded-2xl border p-4 text-left transition ${addedSlug === option.slug ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}>
-                <span className="block font-black">{option.label}</span><span className="block text-xs text-muted-foreground mt-1">{option.note}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       {purchaseMode === "dual" && dualEligible && addedCourse ? <DualCourseCheckout key={`${productSlug}+${addedCourse.slug}`} courses={[thisCourse!, addedCourse]} onBackToSingle={() => setPurchaseMode("single")} /> : <>
       <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10 grid md:grid-cols-5 gap-6 md:gap-8">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="md:col-span-3 rounded-2xl border border-border bg-card p-5 sm:p-7"
+          className="md:col-span-3 min-w-0 space-y-5"
         >
-          <h1 className="text-2xl font-black mb-1">完成你的報名</h1>
-          <p className="text-sm text-muted-foreground mb-6">選擇方案 → 填寫資料 → 選填加購服務 → 選擇付款方式</p>
+          <section className={STEP_CARD} data-testid="step-cart">
+          <StepHead n={1} title="購物車" note={plans.length > 1 ? "選一個方案，右邊會算好總金額。" : "確認你要買的課程。"} />
 
           {/* Plan picker */}
           <div className="space-y-2.5 mb-6">
-            <label className="block text-sm font-medium mb-1">選擇方案</label>
+            <p className="text-sm font-bold">{isGenericCheckout ? productTitle : "AI 商業影音課"}</p>
             {plans.map((p) => {
               const selected = p.code === selectedCode;
               const originalPrice = p.code === "vibecoding-starter-six" ? 0 : isGenericCheckout ? p.originalPrice ?? campaign.originalPrice : campaign.originalPrice;
@@ -1076,7 +1082,31 @@ export default function CourseCheckout() {
               {onlinePlan && <button type="button" className="text-primary underline mt-2" onClick={() => setSelectedCode(onlinePlan.code)}>改選純線上方案</button>}
             </div>
           )}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {dualEligible && (
+            <div className="mt-2 border-t border-border pt-5" data-testid="purchase-mode">
+              <p className="mb-2 text-sm font-bold">還想一起帶走？</p>
+              <ul className="space-y-2">
+                {addable.map((course) => (
+                  <li key={course.slug} className="flex items-center gap-3 rounded-xl border border-dashed border-border p-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-bold">{course.label}</span>
+                      <span className="block text-xs text-muted-foreground">兩門課放同一張訂單，一次付款</span>
+                    </span>
+                    <button type="button" data-testid={`purchase-mode-${course.slug}`}
+                      onClick={() => { setAddedSlug(course.slug); setError(""); setShowPaymentModal(false); setShowAddonModal(false); }}
+                      className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-primary px-4 text-sm font-bold text-primary hover:bg-primary/10">
+                      <ShoppingCart className="h-4 w-4" />加入
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          </section>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <section className={`${STEP_CARD} space-y-4`} data-testid="step-details">
+            <StepHead n={2} title="你的資料" note="用來開通課程和寄通知。已經有帳號的話，填原本的 Email 和密碼。" />
             <div>
               <label className="block text-sm font-medium mb-1.5">姓名</label>
               <input
@@ -1121,7 +1151,7 @@ export default function CourseCheckout() {
                   value={phone}
                   autoComplete="tel-national"
                   onChange={(e) => setPhone(e.target.value)}
-                  className="flex-1 px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+                  className="min-w-0 flex-1 px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
                   required
                 />
               </div>
@@ -1147,8 +1177,12 @@ export default function CourseCheckout() {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <p className="text-xs text-muted-foreground mt-1">付款後將寄送開課通知與課程觀看連結</p>
+              <p className="text-xs text-muted-foreground mt-1">之後用這組 Email 和密碼登入上課。付款後會寄開課通知給你。</p>
             </div>
+            </section>
+
+            <section className={`${STEP_CARD} space-y-4`} data-testid="step-confirm">
+            <StepHead n={3} title="確認並付款" note="有推薦碼或折扣碼在這裡輸入，沒有就直接往下。" />
 
             {/* Friend referral code */}
             <div className="rounded-xl border border-border bg-muted/30 p-3">
@@ -1322,17 +1356,19 @@ export default function CourseCheckout() {
               ) : (
                 <>
                   <ShoppingCart className="w-5 h-5" />
-                  下一步 · 選擇付款方式
+                  選擇付款方式・{formattedPayableTotal}
                 </>
               )}
             </button>
+            <p className="text-center text-xs text-muted-foreground">下一步才會選信用卡、轉帳或分期，現在還不會扣款。</p>
+            </section>
           </form>
         </motion.div>
 
         {/* Order summary */}
-        <div className="md:col-span-2">
+        <div className="md:col-span-2 min-w-0">
           <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 sticky top-6">
-            <div className="text-xs text-muted-foreground mb-1">訂單摘要</div>
+            <div className="text-xs text-muted-foreground mb-1">購物車</div>
             <h2 className="text-lg font-black mb-3">{selectedPlan?.title || "—"}</h2>
 
             <div className="space-y-1.5 pb-4 border-b border-border">
