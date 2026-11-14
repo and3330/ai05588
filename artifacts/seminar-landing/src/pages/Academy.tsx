@@ -57,14 +57,16 @@ type Offer = { plans: PlanRow[]; buyHref: string | null };
 function useOffers() {
   const vibe = useQuery({ queryKey: ["academy", "product", "vibecoding"], queryFn: () => getJson<ProductResponse>("/api/products/vibecoding"), ...quiet });
   const video = useQuery({ queryKey: ["academy", "product", "ai-video"], queryFn: () => getJson<ProductResponse>("/api/products/ai-video"), ...quiet });
+  const starter = useQuery({ queryKey: ["academy", "product", "ai-starter"], queryFn: () => getJson<ProductResponse>("/api/products/ai-starter"), ...quiet });
   const staff = useQuery({ queryKey: ["academy", "staff"], queryFn: () => getJson<StaffResponse>("/api/staff-packages"), ...quiet });
   return (source: PriceSource): Offer => {
     if (source.kind === "product") {
-      const data = source.slug === "vibecoding" ? vibe.data : source.slug === "ai-video" ? video.data : undefined;
+      const data = source.slug === "vibecoding" ? vibe.data : source.slug === "ai-video" ? video.data : source.slug === "ai-starter" ? starter.data : undefined;
       const checkout = `/course/${source.slug}/checkout`;
       const plans = (data?.plans ?? []).filter(plan => plan.price > 0)
         .map(plan => ({ key: plan.code, title: plan.title, price: plan.price, href: `${checkout}?plan=${encodeURIComponent(plan.code)}` }));
-      return { plans, buyHref: checkout };
+      // A course with nothing on sale yet shows no buy button.
+      return { plans, buyHref: data && plans.length === 0 ? null : checkout };
     }
     if (source.kind === "staff") {
       // The plan is chosen on that checkout page; it does not take one from the link.

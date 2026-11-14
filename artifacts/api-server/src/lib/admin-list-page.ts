@@ -30,9 +30,11 @@ export async function selectAdminPage(kind: "users" | "orders", query: Record<st
     base = `SELECT *, CASE
       WHEN plan_code LIKE 'ai-staff%' THEN 'ai-staff-gorkbot'
       WHEN plan_code LIKE 'ai-video%' THEN 'ai-video'
+      WHEN plan_code LIKE 'ai-starter%' THEN 'ai-starter'
       WHEN plan_code IN ('vibecoding','seminar') THEN 'vibecoding'
       WHEN lower(product_name) LIKE ANY(ARRAY['%ai-staff%','%超級主理人%','%ai 主理人%','%ai主理人%']) THEN 'ai-staff-gorkbot'
       WHEN lower(product_name) LIKE ANY(ARRAY['%ai-video%','%ai 影音%','%商業影片%','%影音實戰%']) THEN 'ai-video'
+      WHEN lower(product_name) LIKE ANY(ARRAY['%ai-starter%','%幼幼班%']) THEN 'ai-starter'
       WHEN lower(product_name) LIKE ANY(ARRAY['%vibecoding%','%nocoding%','%ai創業家%','%ai 創業家%','%賺錢系統%','%創業套餐%']) THEN 'vibecoding'
       ELSE 'unknown' END AS course FROM (
       SELECT o.id,'order' AS source,o.created_at,o.order_number,o.product_name,o.plan_code,
