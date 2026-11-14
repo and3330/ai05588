@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  ExternalLink,
   GraduationCap,
   LayoutGrid,
   LogIn,
@@ -19,15 +18,12 @@ import {
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
-import { IndustryTestimonialsSection } from "../components/IndustryTestimonialsSection";
 import { mediaItems } from "../lib/mediaCoverage";
 import {
   CATALOG,
   DEPARTMENTS,
   FORMAT_LABEL,
   START_HERE,
-  TOOLBOX,
-  TOOLBOX_FLOW,
   type AcademyFormat,
   type CatalogCourse,
   type PriceSource,
@@ -416,6 +412,7 @@ export default function Academy() {
   const offerOf = useOffers();
   const counts = useStudentCounts();
   const showcase = useQuery({ queryKey: ["academy", "showcase"], queryFn: () => getJson<ShowcaseItem[]>("/api/showcase-websites/public?type=student"), ...quiet });
+  const articles = useQuery({ queryKey: ["academy", "articles"], queryFn: () => getJson<{ title: string; slug: string; excerpt: string; createdAt: string }[]>("/api/public/articles?limit=3"), ...quiet });
   const [filter, setFilter] = useState<"all" | AcademyFormat>("all");
   const [dept, setDept] = useState<"all" | CatalogCourse["department"]>("all");
   const [keyword, setKeyword] = useState("");
@@ -440,15 +437,6 @@ export default function Academy() {
   const works = showcase.data ?? [];
   // Popular courses: most students first. Until the counts arrive the written order stands.
   const popular = [...DEPARTMENTS].sort((a, b) => (counts[b.courseSlug] ?? -1) - (counts[a.courseSlug] ?? -1));
-
-  // Only live figures: enrolled students from the API (hidden until large enough), sites students put online.
-  const totalStudents = Object.values(counts).reduce((sum, value) => sum + value, 0);
-  const figures = [
-    ...(totalStudents >= COUNT_FLOOR ? [{ value: totalStudents.toLocaleString("zh-TW"), label: "位學員" }] : []),
-    ...(works.length > 0 ? [{ value: String(works.length), label: "個學員上線的網站" }] : []),
-    { value: String(DEPARTMENTS.length), label: "門課，三階學習路徑" },
-    { value: String(TOOLBOX.length), label: "套系統，學完就能開工" },
-  ];
 
   const toCatalog = (next: CatalogCourse["department"] | "all") => {
     setDept(next);
@@ -576,52 +564,7 @@ export default function Academy() {
           </div>
         </section>
 
-        {/* Toolbox */}
-        <section className="py-12 sm:py-16">
-          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <SectionHead eyebrow="Toolbox" title="學完就有系統可以開工" note="別的地方學完就結束。在 AI 大學，一個人做生意要用到的四套系統都準備好了。" />
-            <ol className="mb-6 flex flex-wrap items-center gap-2 text-sm font-bold">
-              {TOOLBOX_FLOW.map((step, index) => (
-                <li key={step} className="flex items-center gap-2">
-                  <span className="rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1.5 text-primary">{step}</span>
-                  {index < TOOLBOX_FLOW.length - 1 && <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-                </li>
-              ))}
-            </ol>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {TOOLBOX.map(tool => {
-                const body = (
-                  <>
-                    <p className="mb-3 inline-flex rounded-full bg-foreground px-2.5 py-1 text-[11px] font-bold text-background">{tool.dept}</p>
-                    <h3 className="mb-2 flex items-center gap-1.5 text-lg font-black">{tool.name}{tool.href && <ExternalLink className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}</h3>
-                    <p className="text-sm leading-relaxed text-muted-foreground">{tool.what}</p>
-                  </>
-                );
-                const cls = "block h-full rounded-2xl border border-border bg-card p-5 transition-colors";
-                return tool.href
-                  ? <a key={tool.name} href={tool.href} target="_blank" rel="noopener noreferrer" className={`${cls} hover:border-primary/40`}>{body}</a>
-                  : <div key={tool.name} className={cls}>{body}</div>;
-              })}
-            </div>
-          </div>
-        </section>
-
         {/* Instructors */}
-        {/* Students: live numbers and the testimonial videos the course pages use */}
-        <section className="border-t border-border/60 pt-12 sm:pt-16" data-testid="academy-students">
-          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <SectionHead eyebrow="Students" title="學員怎麼說" note="不保證收入，只看做出來的東西。這些是學員自己走過的路。" />
-            <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              {figures.map(item => (
-                <div key={item.label} className="flex flex-col-reverse rounded-2xl border border-border bg-card p-4 text-center sm:p-5">
-                  <dt className="mt-1 text-xs font-bold text-muted-foreground sm:text-sm">{item.label}</dt>
-                  <dd className="bg-gradient-to-r from-primary to-accent bg-clip-text text-3xl font-black text-transparent sm:text-4xl">{item.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <IndustryTestimonialsSection />
-        </section>
 
         <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
@@ -665,7 +608,26 @@ export default function Academy() {
           </section>
         )}
 
-        {/* Knowledge base + closing */}
+        {/* FAQ + closing */}
+        {/* Newest knowledge articles; the section is left out when there are none */}
+        {(articles.data?.length ?? 0) > 0 && (
+          <section className="border-t border-border/60 py-12 sm:py-16" data-testid="academy-articles">
+            <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+              <SectionHead eyebrow="Knowledge" title="最新知識" note="免費的教學文章，先看看 AI 現在能替你做到哪些事。" action={{ label: "看全部文章", href: "/articles" }} />
+              <div className="grid gap-4 md:grid-cols-3">
+                {articles.data!.map(item => (
+                  <a key={item.slug} href={`/articles/${encodeURIComponent(item.slug)}`} className="group flex flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
+                    <time dateTime={item.createdAt.slice(0, 10)} className="text-xs font-bold text-muted-foreground">{new Date(item.createdAt).toLocaleDateString("zh-TW", { year: "numeric", month: "long", day: "numeric" })}</time>
+                    <h3 className="mt-2 line-clamp-2 text-lg font-black leading-snug group-hover:text-primary">{item.title}</h3>
+                    <p className="mt-2 line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">{item.excerpt}</p>
+                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-primary">閱讀全文<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         <section id="faq" className="scroll-mt-24 border-t border-border/60 py-12 sm:py-16">
           <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
             <SectionHead eyebrow="FAQ" title="常見問題" />
@@ -684,13 +646,7 @@ export default function Academy() {
         </section>
 
         <section className="pb-14 pt-2 sm:pb-20">
-          <div className="container mx-auto grid max-w-[1240px] gap-4 px-4 sm:gap-5 sm:px-6 lg:grid-cols-2 lg:px-8">
-            <a href="/articles" className="group rounded-3xl border border-border bg-card p-6 transition-colors hover:border-primary/40 sm:p-8">
-              <BookOpen className="mb-3 h-7 w-7 text-primary" aria-hidden="true" />
-              <h2 className="text-xl font-black sm:text-2xl">AI 知識庫</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">還沒準備好上課？先看免費文章，了解 AI 現在能替你做到哪些事。</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-primary">看文章<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
-            </a>
+          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <div className="rounded-3xl bg-gradient-to-br from-primary to-accent p-6 text-white sm:p-8">
               <Sparkles className="mb-3 h-7 w-7" aria-hidden="true" />
               <h2 className="text-xl font-black sm:text-2xl">不知道從哪一門開始？</h2>

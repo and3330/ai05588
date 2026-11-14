@@ -64,6 +64,39 @@ router.get("/public/lesson-dates", async (_req: Request, res: Response) => {
   }
 });
 
+/** Newest published knowledge articles, as title + short excerpt, for the public site's home. */
+router.get("/public/articles", async (req: Request, res: Response) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 3, 1), 12);
+    const rows = await db
+      .select({
+        title: announcementsTable.title,
+        slug: announcementsTable.slug,
+        content: announcementsTable.content,
+        contentFormat: announcementsTable.contentFormat,
+        createdAt: announcementsTable.createdAt,
+      })
+      .from(announcementsTable)
+      .where(
+        and(
+          eq(announcementsTable.published, true),
+          eq(announcementsTable.shareable, true),
+          eq(announcementsTable.category, "knowledge"),
+          sql`coalesce(trim(${announcementsTable.slug}), '') <> ''`,
+        )
+      )
+      .orderBy(desc(announcementsTable.createdAt))
+      .limit(limit);
+    res.json(rows.map((row) => {
+      const text = (row.contentFormat === "html" ? articleHtmlToText(row.content) : row.content).replace(/\s+/g, " ").trim();
+      return { title: row.title, slug: row.slug, excerpt: text.length > 90 ? `${text.slice(0, 90)}…` : text, createdAt: row.createdAt };
+    }));
+  } catch (err) {
+    console.error("Get public articles error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.get("/public/articles/:slug", async (req: Request, res: Response) => {
   try {
     const slug = String(req.params.slug);
