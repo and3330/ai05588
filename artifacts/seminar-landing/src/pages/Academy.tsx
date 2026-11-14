@@ -428,7 +428,6 @@ const FILTERS: { id: "all" | AcademyFormat; label: string }[] = [
   { id: "all", label: "全部" },
   { id: "online", label: FORMAT_LABEL.online },
   { id: "live", label: FORMAT_LABEL.live },
-  { id: "free", label: FORMAT_LABEL.free },
 ];
 
 export default function Academy() {
@@ -575,7 +574,7 @@ export default function Academy() {
               </label>
             </div>
             {visible.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3" data-testid="academy-catalog">
+              <div className="grid grid-cols-2 gap-3 sm:gap-5" data-testid="academy-catalog">
                 {visible.map(course => <CourseCard key={course.id} course={course} offer={offerOf(course.price)} students={course.statsSlug ? counts[course.statsSlug] : undefined} />)}
               </div>
             ) : (
