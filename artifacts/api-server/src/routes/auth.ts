@@ -61,6 +61,10 @@ router.post("/auth/register", async (req, res) => {
         role: "student",
         phone: phone?.trim() || null,
         referralCode: newReferralCode,
+        // The column defaults to false, which the login treats as "disabled": without this
+        // a free member could never sign in again. Being enabled grants no course — a later
+        // purchase goes through the same path as an existing student buying another course.
+        isActive: true,
       })
       .returning();
 
