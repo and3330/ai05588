@@ -233,6 +233,29 @@ function BannerCarousel() {
   );
 }
 
+type Teacher = { name: string; role: string; bio: string; photo: string; links: { label: string; href: string }[] };
+
+/** Who teaches here. Wording and photos are the ones each course page already uses. */
+const FACULTY: Teacher[] = [
+  {
+    name: "ANDY 小安老師",
+    role: "AI 大學創辦人・AI 創業家、AI 超級主理人主講",
+    bio: "真正走過創業現場，才懂你卡在哪裡。從商業模式到系統上線，帶你把 AI 用在會賺錢的地方。",
+    photo: `${import.meta.env.BASE_URL}images/instructor.jpg?v=2`,
+    links: mediaItems.map(item => ({ label: `${item.name} 報導`, href: item.url })),
+  },
+  {
+    name: "黃宏瑞",
+    role: "AI 商業影音實戰主講",
+    bio: "愛奇藝萬人 AI 影音生成大賽，評選為亞洲區前十強商用影音選手。親自拆解得獎作品與企業案例，從報價、交付到客戶溝通都教。",
+    photo: "https://ictapro.b-cdn.net/2024_01%20(1).jpg",
+    links: [
+      { label: "老師作品集", href: "https://studio.hallucination28.com/works/" },
+      { label: "看這門課", href: "/course/ai-video" },
+    ],
+  },
+];
+
 const FILTERS: { id: "all" | AcademyFormat; label: string }[] = [
   { id: "all", label: "全部" },
   { id: "online", label: FORMAT_LABEL.online },
@@ -323,9 +346,10 @@ export default function Academy() {
         <section className="py-12 sm:py-16">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <SectionHead eyebrow="Popular" title="熱門課程" note="依學員人數排序。每一門都對應一種靠 AI 賺錢的能力，可以單修，也可以一路修完。" />
-            <div className="grid gap-4 sm:gap-5 lg:grid-cols-3" data-testid="academy-popular">
+            {/* On a phone the cards sit in one row and are swiped sideways; the next card peeks in to show there is more. */}
+            <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-0 [&::-webkit-scrollbar]:hidden" data-testid="academy-popular">
               {popular.map((item, index) => (
-                <article key={item.id} className="group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
+                <article key={item.id} className="group relative flex w-[84%] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-border bg-card sm:w-[46%] lg:w-auto">
                   <div className="relative aspect-[16/9] overflow-hidden bg-muted">
                     <img src={item.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                     <span className="absolute left-3 top-3 flex h-9 min-w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent px-2.5 text-sm font-black text-white shadow-lg shadow-black/30">{index + 1}</span>
@@ -418,19 +442,23 @@ export default function Academy() {
         <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <SectionHead eyebrow="Faculty" title="講師" />
-            <div className="grid gap-4 sm:gap-5 lg:grid-cols-[1.4fr_1fr]">
-              <article className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
-                <img src={`${import.meta.env.BASE_URL}images/instructor.jpg?v=2`} alt="ANDY 小安老師" loading="lazy" className="mx-auto h-40 w-40 shrink-0 rounded-2xl bg-primary/10 object-cover object-top sm:mx-0" />
-                <div className="min-w-0">
-                  <p className="mb-1 text-xs font-bold text-primary">AI 大學創辦人・主力課程主講</p>
-                  <h3 className="text-2xl font-black">ANDY 小安老師</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">真正走過創業現場，才懂你卡在哪裡。從商業模式到系統上線，帶你把 AI 用在會賺錢的地方。</p>
-                  <ul className="mt-3 flex flex-wrap gap-2">
-                    {mediaItems.map(item => <li key={item.name}><a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-border px-3.5 text-xs font-bold text-muted-foreground hover:text-foreground">{item.name} 報導</a></li>)}
-                  </ul>
-                </div>
-              </article>
-              <article className="flex flex-col justify-center rounded-3xl border border-dashed border-primary/40 bg-primary/5 p-6">
+            <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3" data-testid="academy-faculty">
+              {FACULTY.map(person => (
+                <article key={person.name} className="flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
+                  <div className="aspect-[4/3] overflow-hidden bg-gradient-to-b from-primary/15 to-accent/5">
+                    <img src={person.photo} alt={person.name} loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
+                  </div>
+                  <div className="flex flex-1 flex-col p-5">
+                    <p className="mb-1 text-xs font-bold text-primary">{person.role}</p>
+                    <h3 className="text-2xl font-black">{person.name}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{person.bio}</p>
+                    <ul className="mt-auto flex flex-wrap gap-2 pt-4">
+                      {person.links.map(item => <li key={item.label}><a href={link(item.href)} {...(item.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="inline-flex min-h-10 items-center rounded-full border border-border px-3.5 text-xs font-bold text-muted-foreground hover:border-primary/40 hover:text-foreground">{item.label}</a></li>)}
+                    </ul>
+                  </div>
+                </article>
+              ))}
+              <article className="flex flex-col justify-center rounded-3xl border border-dashed border-primary/40 bg-primary/5 p-6 sm:col-span-2 lg:col-span-1">
                 <Mic className="mb-3 h-7 w-7 text-primary" aria-hidden="true" />
                 <h3 className="text-xl font-black">講師招募中</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">你在某個領域把 AI 用出了成果？AI 大學即將開放外部講師開課，歡迎先與我們聯絡。</p>
