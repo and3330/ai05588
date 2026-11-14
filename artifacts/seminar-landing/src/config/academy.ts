@@ -195,9 +195,3 @@ export const START_HERE: { stage: string; situation: string; department: Departm
   { stage: "第三階・交出去", situation: "已經有網站或系統，想讓 AI 接手每天的工作。", department: "operator" },
   { stage: "專修・影音", situation: "想靠影片接案、做內容，或幫產品拍廣告。", department: "video" },
 ];
-
-/** Student stories, as told in the course briefings. Add one only when the student has agreed. */
-export const STUDENT_STORIES: { who: string; course: string; story: string }[] = [
-  { who: "島島永續柑仔店", course: "AI 創業家", story: "用 AI 做出自己的網站，再用這個網站向企業募到一台 150 萬的海廢教育胖卡。" },
-  { who: "鴛姐", course: "AI 超級主理人", story: "現在每天跟一整排 AI 助理一起工作：程式助理、設計助理、報價助理、會計助理。她說：「真的好用。」" },
-];
