@@ -30,6 +30,7 @@ const ReplitCredits = lazy(() => import("./pages/ReplitCredits"));
 const AiVideoCourse = lazy(() => import("./pages/AiVideoCourse"));
 const AiStarter = lazy(() => import("./pages/AiStarter"));
 const CourseCheckout = lazy(() => import("./pages/CourseCheckout"));
+const SharedCheckout = lazy(() => import("./pages/SharedCheckout"));
 const Global = lazy(() => import("./pages/Global"));
 const GlobalCheckout = lazy(() => import("./pages/GlobalCheckout"));
 const Showcase = lazy(() => import("./pages/Showcase"));
@@ -60,7 +61,7 @@ function Router() {
         <Route path="/malaysia">{() => <Redirect to="/globalmysg" />}</Route>
         <Route path="/buy" component={Buy} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
-        <Route path="/checkout" component={CourseCheckout} />
+        <Route path="/checkout" component={SharedCheckout} />
         <Route path="/physical-class" component={PhysicalClass} />
         <Route path="/physical-classes/thanks">{() => <PhysicalClassesThanks />}</Route>
         <Route path="/physical-classes/thanks/">{() => <PhysicalClassesThanks />}</Route>

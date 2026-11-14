@@ -3,11 +3,13 @@ import { ChevronUp, Loader2, ShieldCheck, Check, Eye, EyeOff, MapPin, Monitor } 
 import { useCohorts, isBookable, taipeiDate, twd, dispatchCohortPayment, canSelectPhysical, newStudentPrice, alumniPrice, type Gateway, type CohortPayment } from "../lib/cohorts";
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "./PurchaseAgreement";
 
-export const DUAL_COURSES = [
+export type CoursePick = { slug: string; label: string };
+export type CoursePair = readonly [CoursePick, CoursePick];
+export const DUAL_COURSES: CoursePair = [
   { slug: "vibecoding", label: "Vibecoding AI 創業家" },
   { slug: "ai-video", label: "AI 影音實戰" },
-] as const;
-type CourseSlug = (typeof DUAL_COURSES)[number]["slug"];
+];
+type CourseSlug = string;
 
 type Plan = {
   id: number; code: string; title: string; description: string | null; price: number;
@@ -33,13 +35,19 @@ const overlaps = (a: { startsAt: string; endsAt: string }[], b: { startsAt: stri
 
 const grants = (p: Plan, slug: string) => p.grantsCourseCodes ?? [slug];
 
-export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => void }) {
-  const [catalogs, setCatalogs] = useState<Record<CourseSlug, Catalog>>({ vibecoding: null, "ai-video": null });
+/**
+ * Two courses in one order, one payment. `courses` is the pair being bought; the parent
+ * remounts this (by key) when the pair changes, so every piece of state starts clean.
+ */
+export function DualCourseCheckout({ onBackToSingle, courses = DUAL_COURSES }: { onBackToSingle: () => void; courses?: CoursePair }) {
+  const [first, second] = courses;
+  const blank = <T,>(value: T): Record<CourseSlug, T> => ({ [first.slug]: value, [second.slug]: value });
+  const [catalogs, setCatalogs] = useState<Record<CourseSlug, Catalog>>(() => blank<Catalog>(null));
   const [reload, setReload] = useState(0);
   const [offer, setOffer] = useState<{ enabled: boolean; discountTwd: number } | null>(null);
   const [offerError, setOfferError] = useState("");
   const [offerReload, setOfferReload] = useState(0);
-  const [sel, setSel] = useState<Record<CourseSlug, CourseSel>>({ vibecoding: empty, "ai-video": empty });
+  const [sel, setSel] = useState<Record<CourseSlug, CourseSel>>(() => blank(empty));
   const [services, setServices] = useState<Service[]>([]);
   const [name, setName] = useState(""); const [email, setEmail] = useState("");
   const [cc, setCc] = useState(""); const [phone, setPhone] = useState("");
@@ -53,8 +61,8 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setCatalogs({ vibecoding: null, "ai-video": null });
-    for (const { slug } of DUAL_COURSES) {
+    setCatalogs(blank<Catalog>(null));
+    for (const { slug } of courses) {
       fetch(`/api/products/${slug}`, { signal: ctrl.signal })
         .then(async r => {
           const d = await r.json().catch(() => ({}));
@@ -85,15 +93,15 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
     const c = catalogs[slug];
     return c && "plans" in c ? c.plans.find(p => p.code === sel[slug].planCode) : undefined;
   };
-  const vPlan = planOf("vibecoding"); const aPlan = planOf("ai-video");
-  const vCohorts = useCohorts(canSelectPhysical(vPlan) ? grants(vPlan!, "vibecoding") : [], "", vPlan?.code);
-  const aCohorts = useCohorts(canSelectPhysical(aPlan) ? grants(aPlan!, "ai-video") : [], "", aPlan?.code);
-  const cohortsOf = { vibecoding: vCohorts, "ai-video": aCohorts };
+  const vPlan = planOf(first.slug); const aPlan = planOf(second.slug);
+  const vCohorts = useCohorts(canSelectPhysical(vPlan) ? grants(vPlan!, first.slug) : [], "", vPlan?.code);
+  const aCohorts = useCohorts(canSelectPhysical(aPlan) ? grants(aPlan!, second.slug) : [], "", aPlan?.code);
+  const cohortsOf: Record<CourseSlug, typeof vCohorts> = { [first.slug]: vCohorts, [second.slug]: aCohorts };
 
   const conflict = useMemo(() => {
     if (!vPlan || !aPlan) return "";
-    const a = new Set(grants(aPlan, "ai-video"));
-    const overlap = grants(vPlan, "vibecoding").filter(c => a.has(c));
+    const a = new Set(grants(aPlan, second.slug));
+    const overlap = grants(vPlan, first.slug).filter(c => a.has(c));
     if (overlap.length) return `兩個方案都包含「${overlap.join("、")}」課程，請調整其中一個方案，避免重複購買。`;
     if (vCohorts.selected && aCohorts.selected && overlaps(vCohorts.selected.sessions, aCohorts.selected.sessions))
       return "兩個實體梯次的上課時間重疊，請改選其他梯次。";
@@ -111,7 +119,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
     cohortsOf[slug].setSelectedId("");
   }
 
-  const items = DUAL_COURSES.map(({ slug, label }) => {
+  const items = courses.map(({ slug, label }) => {
     const plan = planOf(slug); const cs = cohortsOf[slug];
     const eligible = services.filter(s => plan?.allowedServiceIds?.includes(s.id) && s.currency === "TWD");
     const addons = eligible.filter(s => sel[slug].addonIds.includes(s.id));
@@ -217,7 +225,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 grid md:grid-cols-5 gap-6 pb-32 md:pb-8" data-testid="dual-checkout">
       <form onSubmit={submit} className="md:col-span-3 space-y-6">
-        {DUAL_COURSES.map(({ slug, label }, idx) => {
+        {courses.map(({ slug, label }, idx) => {
           const c = catalogs[slug]; const s = sel[slug]; const item = items[idx];
           return (
             <section key={slug} className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-4" data-testid={`course-card-${slug}`}>

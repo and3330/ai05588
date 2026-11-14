@@ -82,7 +82,7 @@ function usePlans(): Plan[] {
   return plans;
 }
 
-const checkoutHref = (code?: string) => `${base}/course/ai-starter/checkout${code ? `?plan=${encodeURIComponent(code)}` : ""}`;
+const checkoutHref = (code?: string) => `${base}/checkout?course=ai-starter${code ? `&plan=${encodeURIComponent(code)}` : ""}`;
 const twd = (value: number) => `NT$${value.toLocaleString("zh-TW")}`;
 
 function Actions({ className = "", plans = [] }: { className?: string; plans?: Plan[] }) {

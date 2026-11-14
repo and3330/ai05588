@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "../components/PurchaseAgreement";
 import { Footer } from "../components/Footer";
-import { DualCourseCheckout } from "../components/DualCourseCheckout";
+import { DualCourseCheckout, type CoursePick } from "../components/DualCourseCheckout";
 import { Pay4uTutorial } from "../components/Pay4uTutorial";
 import { tracking } from "../lib/tracking";
 import { useSimplified } from "../lib/useSimplified";
@@ -35,6 +35,15 @@ import { useSimplified } from "../lib/useSimplified";
 const SHOW_ECPAY_INSTALLMENTS = true;
 
 const VIBE_PLAN_CODE = "ai-video-startup";
+/**
+ * Courses that can share one order. The order endpoint takes at most two course plans and
+ * keeps AI 超級主理人 packages (seat vouchers) on their own, so that course is not listed.
+ */
+const COMBINABLE: CoursePick[] = [
+  { slug: "ai-starter", label: "AI 大學幼幼班" },
+  { slug: "vibecoding", label: "AI 創業家" },
+  { slug: "ai-video", label: "AI 商業影音課" },
+];
 /** AI 創業家 and its main plan; the plan's price is the centrally managed founder price. */
 const FOUNDER_PRODUCT = "vibecoding";
 const FOUNDER_PLAN = "vibe02";
@@ -179,8 +188,21 @@ export default function CourseCheckout() {
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [loadingCampaign, setLoadingCampaign] = useState(true);
   const [catalogueReload, setCatalogueReload] = useState(0);
-  const dualEligible = !starterEntry && (productSlug === "vibecoding" || productSlug === "ai-video");
-  const [purchaseMode, setPurchaseMode] = useState<"single" | "dual">(() => (dualEligible && params.get("mode") === "dual" ? "dual" : "single"));
+  const thisCourse = COMBINABLE.find((course) => course.slug === productSlug);
+  const addable = thisCourse ? COMBINABLE.filter((course) => course.slug !== productSlug) : [];
+  const dualEligible = !starterEntry && addable.length > 0;
+  // The second course of the order. It can arrive in the address (?course=a,b), or as the
+  // older ?mode=dual link, which always meant AI 創業家 + AI 商業影音課.
+  const [addedSlug, setAddedSlug] = useState<string>(() => {
+    if (!dualEligible) return "";
+    const named = (params.get("course") || "").split(",")[1]?.trim().toLowerCase();
+    if (named && addable.some((course) => course.slug === named)) return named;
+    if (params.get("mode") === "dual") return productSlug === "vibecoding" ? "ai-video" : productSlug === "ai-video" ? "vibecoding" : "";
+    return "";
+  });
+  const addedCourse = addable.find((course) => course.slug === addedSlug);
+  const purchaseMode: "single" | "dual" = addedCourse ? "dual" : "single";
+  const setPurchaseMode = (mode: "single" | "dual") => { if (mode === "single") setAddedSlug(""); };
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -955,18 +977,19 @@ export default function CourseCheckout() {
 
       {dualEligible && (
         <div className="max-w-5xl mx-auto px-4 pt-6" data-testid="purchase-mode">
-          <p className="text-sm font-bold mb-2">選擇購買方式</p>
-          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="購買方式">
-            {([["single", "單一課程", "只購買本課程"], ["dual", "雙課程", "Vibecoding + AI 影音實戰"]] as const).map(([m, t, d]) => (
-              <button key={m} type="button" role="radio" aria-checked={purchaseMode === m} onClick={() => { setPurchaseMode(m); setError(""); setShowPaymentModal(false); setShowAddonModal(false); }}
-                className={`rounded-2xl border p-4 text-left transition ${purchaseMode === m ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}>
-                <span className="block font-black">{t}</span><span className="block text-xs text-muted-foreground mt-1">{d}</span>
+          <p className="text-sm font-bold mb-2">要不要一起帶另一門課？</p>
+          <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="購買方式">
+            {[{ slug: "", label: "只買這門課", note: thisCourse!.label }, ...addable.map((course) => ({ slug: course.slug, label: `加購 ${course.label}`, note: "兩門課一張訂單、一次付款" }))].map((option) => (
+              <button key={option.slug || "single"} type="button" role="radio" aria-checked={addedSlug === option.slug} data-testid={`purchase-mode-${option.slug || "single"}`}
+                onClick={() => { setAddedSlug(option.slug); setError(""); setShowPaymentModal(false); setShowAddonModal(false); }}
+                className={`rounded-2xl border p-4 text-left transition ${addedSlug === option.slug ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}>
+                <span className="block font-black">{option.label}</span><span className="block text-xs text-muted-foreground mt-1">{option.note}</span>
               </button>
             ))}
           </div>
         </div>
       )}
-      {purchaseMode === "dual" && dualEligible ? <DualCourseCheckout onBackToSingle={() => setPurchaseMode("single")} /> : <>
+      {purchaseMode === "dual" && dualEligible && addedCourse ? <DualCourseCheckout key={`${productSlug}+${addedCourse.slug}`} courses={[thisCourse!, addedCourse]} onBackToSingle={() => setPurchaseMode("single")} /> : <>
       <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10 grid md:grid-cols-5 gap-6 md:gap-8">
         <motion.div
           initial={{ opacity: 0, y: 12 }}

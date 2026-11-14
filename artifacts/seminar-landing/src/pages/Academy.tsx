@@ -62,15 +62,15 @@ function useOffers() {
   return (source: PriceSource): Offer => {
     if (source.kind === "product") {
       const data = source.slug === "vibecoding" ? vibe.data : source.slug === "ai-video" ? video.data : source.slug === "ai-starter" ? starter.data : undefined;
-      const checkout = `/course/${source.slug}/checkout`;
+      const checkout = `/checkout?course=${source.slug}`;
       const plans = (data?.plans ?? []).filter(plan => plan.price > 0)
-        .map(plan => ({ key: plan.code, title: plan.title, price: plan.price, href: `${checkout}?plan=${encodeURIComponent(plan.code)}` }));
+        .map(plan => ({ key: plan.code, title: plan.title, price: plan.price, href: `${checkout}&plan=${encodeURIComponent(plan.code)}` }));
       // A course with nothing on sale yet shows no buy button.
       return { plans, buyHref: data && plans.length === 0 ? null : checkout };
     }
     if (source.kind === "staff") {
       // The plan is chosen on that checkout page; it does not take one from the link.
-      const checkout = "/physical-classes/checkout";
+      const checkout = "/checkout?course=ai-staff-gorkbot";
       const plans = (staff.data?.packages ?? []).filter(pack => pack.isActive)
         .map(pack => ({ key: pack.planCode, title: pack.title, price: pack.newStudentPriceTwd, href: checkout }));
       return { plans, buyHref: checkout };
