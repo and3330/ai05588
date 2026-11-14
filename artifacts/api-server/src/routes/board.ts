@@ -72,6 +72,7 @@ router.get("/public/articles", async (req: Request, res: Response) => {
       .select({
         title: announcementsTable.title,
         slug: announcementsTable.slug,
+        coverImageUrl: announcementsTable.coverImageUrl,
         content: announcementsTable.content,
         contentFormat: announcementsTable.contentFormat,
         createdAt: announcementsTable.createdAt,
@@ -89,8 +90,9 @@ router.get("/public/articles", async (req: Request, res: Response) => {
       .limit(limit);
     res.json(rows.map((row) => {
       const text = (row.contentFormat === "html" ? articleHtmlToText(row.content) : row.content).replace(/\s+/g, " ").trim();
-      // Articles have no cover field; the first picture inside the article stands in for one.
-      const image = row.contentFormat === "html" ? (/<img[^>]*?src=["'](https:\/\/[^"']+)["']/i.exec(row.content)?.[1] ?? null) : null;
+      // The cover set in the editor; an article without one uses the first picture inside it.
+      const firstPicture = row.contentFormat === "html" ? (/<img[^>]*?src=["'](https:\/\/[^"']+)["']/i.exec(row.content)?.[1] ?? null) : null;
+      const image = row.coverImageUrl || firstPicture;
       return { title: row.title, slug: row.slug, excerpt: text.length > 90 ? `${text.slice(0, 90)}…` : text, image, createdAt: row.createdAt };
     }));
   } catch (err) {
