@@ -109,28 +109,33 @@ function SectionHead({ eyebrow, title, note, action }: { eyebrow: string; title:
   );
 }
 
+/**
+ * On a phone two cards share a row, so the card shrinks to cover, name, lowest price and
+ * its buttons; the summary and the plan-by-plan list come back from the sm breakpoint up.
+ */
 function CourseCard({ course, offer, students }: { course: CatalogCourse; offer: Offer; students?: number }) {
+  const from = offer.plans.length ? Math.min(...offer.plans.map(plan => plan.price)) : null;
   const dept = DEPARTMENTS.find(item => item.id === course.department)!;
   const intro = link(course.href);
-  const primary = "inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-primary to-accent px-4 text-sm font-bold text-white shadow-md shadow-primary/25 hover:opacity-95";
-  const secondary = "inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground hover:border-primary/50 hover:text-primary";
+  const primary = "inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-primary to-accent px-2 text-xs font-bold sm:min-h-11 sm:px-4 sm:text-sm text-white shadow-md shadow-primary/25 hover:opacity-95";
+  const secondary = "inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-border bg-card px-2 text-xs font-bold sm:min-h-11 sm:px-4 sm:text-sm text-foreground hover:border-primary/50 hover:text-primary";
   return (
     <article data-testid={`academy-course-${course.id}`} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all hover:border-primary/40 hover:shadow-xl hover:shadow-primary/10">
       <a href={intro} tabIndex={-1} aria-hidden="true" className="relative block aspect-[16/9] overflow-hidden bg-muted">
         <img src={course.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-        <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm ${course.format === "free" ? "bg-emerald-500 text-white" : "bg-background/95 text-foreground"}`}>{FORMAT_LABEL[course.format]}</span>
+        <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm sm:left-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-[11px] ${course.format === "free" ? "bg-emerald-500 text-white" : "bg-background/95 text-foreground"}`}>{FORMAT_LABEL[course.format]}</span>
       </a>
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <p className="mb-1.5 text-xs font-bold text-primary">{dept.name}</p>
-        <h3 className="mb-2 text-base font-black leading-snug sm:text-lg"><a href={intro} className="hover:text-primary">{course.title}</a></h3>
-        <p className="mb-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{course.summary}</p>
-        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <div className="flex flex-1 flex-col p-3 sm:p-5">
+        <p className="mb-1 truncate text-[11px] font-bold text-primary sm:mb-1.5 sm:text-xs">{dept.name}</p>
+        <h3 className="mb-2 line-clamp-3 text-sm font-black leading-snug sm:line-clamp-none sm:text-lg"><a href={intro} className="hover:text-primary">{course.title}</a></h3>
+        <p className="mb-3 hidden text-sm leading-relaxed text-muted-foreground sm:line-clamp-2">{course.summary}</p>
+        <div className="mb-4 hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground sm:flex">
           <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{course.length}</span>
           {students != null && students >= COUNT_FLOOR && <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{students.toLocaleString("zh-TW")} 位學員</span>}
         </div>
 
         {offer.plans.length > 0 && (
-          <ul className="mb-4 divide-y divide-border/70 rounded-xl border border-border/70 bg-muted/30" aria-label="方案與價格" data-testid={`academy-plans-${course.id}`}>
+          <ul className="mb-4 hidden divide-y divide-border/70 rounded-xl border border-border/70 bg-muted/30 sm:block" aria-label="方案與價格" data-testid={`academy-plans-${course.id}`}>
             {offer.plans.map(plan => (
               <li key={plan.key} className="flex items-center gap-3 px-3 py-2">
                 <span className="min-w-0 flex-1 text-sm font-medium leading-snug">{plan.title}</span>
@@ -141,11 +146,13 @@ function CourseCard({ course, offer, students }: { course: CatalogCourse; offer:
           </ul>
         )}
 
-        <div className="mt-auto flex flex-wrap items-center gap-2">
+        {from != null && <p className="mb-2 text-base font-black sm:hidden">{twd(from)}<span className="ml-0.5 text-[11px] font-bold text-muted-foreground">起</span></p>}
+
+        <div className="mt-auto flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {course.price.kind === "free" ? (
             <>
-              <p className="mr-auto text-xl font-black text-emerald-600">免費</p>
-              <a href={intro} className={`${primary} flex-none`}>立即報名<ArrowRight className="h-4 w-4" /></a>
+              <p className="text-base font-black text-emerald-600 sm:mr-auto sm:text-xl">免費</p>
+              <a href={intro} className={`${primary} sm:flex-none`}>立即報名<ArrowRight className="h-4 w-4" /></a>
             </>
           ) : course.price.kind === "see" ? (
             <a href={intro} className={primary}>{course.price.label}<ArrowRight className="h-4 w-4" /></a>
@@ -478,7 +485,7 @@ export default function Academy() {
               </label>
             </div>
             {visible.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3" data-testid="academy-catalog">
+              <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3" data-testid="academy-catalog">
                 {visible.map(course => <CourseCard key={course.id} course={course} offer={offerOf(course.price)} students={course.statsSlug ? counts[course.statsSlug] : undefined} />)}
               </div>
             ) : (
