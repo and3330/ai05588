@@ -378,6 +378,29 @@ const ACADEMY_FAQS: { q: string; a: string }[] = [
   { q: "課程由誰提供？", a: "由 KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司（香港）旗下的 AI大學|AI University 提供，台灣地區由育邦文化教育科技股份有限公司代理營運。" },
 ];
 
+const COVER_TINTS = [
+  "linear-gradient(135deg, #3b1d9a 0%, #7c3aed 55%, #0ea5e9 100%)",
+  "linear-gradient(135deg, #0b1d3f 0%, #0b6fa8 55%, #22d3ee 100%)",
+  "linear-gradient(135deg, #1a1147 0%, #9333ea 55%, #f59e0b 100%)",
+];
+
+/** The article's own first picture; an article without one gets a drawn cover so every card has an image. */
+function ArticleCover({ image, index }: { image: string | null; index: number }) {
+  const [broken, setBroken] = useState(false);
+  if (image && !broken) {
+    return <div className="aspect-[16/9] overflow-hidden bg-muted"><img src={image} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /></div>;
+  }
+  return (
+    <div aria-hidden="true" className="relative flex aspect-[16/9] items-center justify-center overflow-hidden text-white" style={{ background: COVER_TINTS[index % COVER_TINTS.length] }}>
+      <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,0.7) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.7) 1px, transparent 1px)", backgroundSize: "28px 28px" }} />
+      <div className="relative flex flex-col items-center gap-2">
+        <BookOpen className="h-10 w-10" />
+        <span className="text-sm font-black tracking-[0.3em]">AI 知識</span>
+      </div>
+    </div>
+  );
+}
+
 type Teacher = { name: string; role: string; bio: string; photo: string; links: { label: string; href: string }[] };
 
 /** Who teaches here. Wording and photos are the ones each course page already uses. */
@@ -412,7 +435,7 @@ export default function Academy() {
   const offerOf = useOffers();
   const counts = useStudentCounts();
   const showcase = useQuery({ queryKey: ["academy", "showcase"], queryFn: () => getJson<ShowcaseItem[]>("/api/showcase-websites/public?type=student"), ...quiet });
-  const articles = useQuery({ queryKey: ["academy", "articles"], queryFn: () => getJson<{ title: string; slug: string; excerpt: string; createdAt: string }[]>("/api/public/articles?limit=3"), ...quiet });
+  const articles = useQuery({ queryKey: ["academy", "articles"], queryFn: () => getJson<{ title: string; slug: string; excerpt: string; image: string | null; createdAt: string }[]>("/api/public/articles?limit=3"), ...quiet });
   const [filter, setFilter] = useState<"all" | AcademyFormat>("all");
   const [dept, setDept] = useState<"all" | CatalogCourse["department"]>("all");
   const [keyword, setKeyword] = useState("");
@@ -615,12 +638,15 @@ export default function Academy() {
             <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
               <SectionHead eyebrow="Knowledge" title="最新知識" note="免費的教學文章，先看看 AI 現在能替你做到哪些事。" action={{ label: "看全部文章", href: "/articles" }} />
               <div className="grid gap-4 md:grid-cols-3">
-                {articles.data!.map(item => (
-                  <a key={item.slug} href={`/articles/${encodeURIComponent(item.slug)}`} className="group flex flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
+                {articles.data!.map((item, index) => (
+                  <a key={item.slug} href={`/articles/${encodeURIComponent(item.slug)}`} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
+                    <ArticleCover image={item.image} index={index} />
+                    <div className="flex flex-1 flex-col p-5">
                     <time dateTime={item.createdAt.slice(0, 10)} className="text-xs font-bold text-muted-foreground">{new Date(item.createdAt).toLocaleDateString("zh-TW", { year: "numeric", month: "long", day: "numeric" })}</time>
                     <h3 className="mt-2 line-clamp-2 text-lg font-black leading-snug group-hover:text-primary">{item.title}</h3>
                     <p className="mt-2 line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">{item.excerpt}</p>
                     <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-primary">閱讀全文<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+                    </div>
                   </a>
                 ))}
               </div>
