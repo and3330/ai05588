@@ -5,6 +5,7 @@ import { useCreateAdminLesson, getGetAdminLessonsQueryKey } from "@workspace/api
 import { useQueryClient } from "@tanstack/react-query";
 import { VimeoPlayer } from "@/components/vimeo-player";
 import { AI_TOOLS } from "@/lib/ai-tools-config";
+import { courseWorkspaceHref } from "@/lib/course-center";
 
 interface CustomTool {
   id: number;
@@ -19,7 +20,6 @@ export default function AdminLessonNew() {
     const n = Number(new URLSearchParams(search).get("courseId"));
     return Number.isInteger(n) && n > 0 ? n : null;
   }, [search]);
-  const backHref = presetCourseId ? `/admin/lessons?courseId=${presetCourseId}` : "/admin/lessons";
   const queryClient = useQueryClient();
 
   const [form, setForm] = React.useState({
@@ -42,11 +42,31 @@ export default function AdminLessonNew() {
   const [error, setError] = React.useState("");
   const [customTools, setCustomTools] = React.useState<CustomTool[]>([]);
   const [courses, setCourses] = React.useState<{ id: number; slug: string; title: string }[]>([]);
+  const [existing, setExisting] = React.useState<{ courseId: number | null; lessonNumber: number }[]>([]);
+  // Once the number has been typed by hand it is left alone.
+  const [numberTouched, setNumberTouched] = React.useState(false);
+
+  // Back to where the person came from: the units tab of that course, not the cross-course table.
+  const backCourse = courses.find((c) => c.id === (presetCourseId ?? form.courseId));
+  const backHref = backCourse ? courseWorkspaceHref(backCourse.slug, "lessons") : "/admin/lessons";
+
+  // A new unit goes after the last one of its course.
+  const nextNumber = React.useMemo(() => {
+    const inCourse = existing.filter((l) => l.courseId === (form.courseId === "" ? null : form.courseId));
+    return inCourse.reduce((max, l) => Math.max(max, l.lessonNumber), 0) + 1;
+  }, [existing, form.courseId]);
+  React.useEffect(() => {
+    if (!numberTouched) setForm((f) => (f.lessonNumber === nextNumber ? f : { ...f, lessonNumber: nextNumber }));
+  }, [nextNumber, numberTouched]);
 
   React.useEffect(() => {
     fetch("/api/admin/custom-tools", { credentials: "include" })
       .then((r) => r.json())
       .then((data) => setCustomTools(data))
+      .catch(console.error);
+    fetch("/api/admin/lessons", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setExisting(Array.isArray(data) ? data : []))
       .catch(console.error);
     fetch("/api/admin/courses", { credentials: "include" })
       .then((r) => r.json())
@@ -104,11 +124,11 @@ export default function AdminLessonNew() {
       <Link href={backHref}>
         <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
           <ArrowLeft className="w-4 h-4" />
-          返回課程列表
+          {backCourse ? `返回「${backCourse.title}」的單元` : "返回單元總表"}
         </span>
       </Link>
 
-      <h1 className="text-2xl font-display font-bold text-foreground">新建課程</h1>
+      <h1 className="text-2xl font-display font-bold text-foreground">新增單元</h1>
 
       {error && (
         <div className="bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-xl text-sm">
@@ -119,7 +139,7 @@ export default function AdminLessonNew() {
       <form onSubmit={handleSubmit} className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm space-y-5">
         <div>
           <label className="block text-sm font-medium text-muted-foreground mb-1.5">
-            所屬課程系列 <span className="text-destructive">*</span>
+            所屬課程 <span className="text-destructive">*</span>
           </label>
           <select
             value={form.courseId}
@@ -140,24 +160,24 @@ export default function AdminLessonNew() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1.5">
-              課程代碼 (slug) <span className="text-destructive">*</span>
+              單元代碼 (slug) <span className="text-destructive">*</span>
             </label>
             <input
               type="text"
               value={form.slug}
               onChange={(e) => setForm({ ...form, slug: e.target.value })}
               className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
-              placeholder="lesson-13"
+              placeholder={`例如 lesson-${nextNumber}`}
             />
           </div>
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1.5">
-              課程編號 <span className="text-destructive">*</span>
+              單元編號（第幾堂） <span className="text-destructive">*</span>
             </label>
             <input
               type="number"
               value={form.lessonNumber}
-              onChange={(e) => setForm({ ...form, lessonNumber: parseInt(e.target.value) || 0 })}
+              onChange={(e) => { setNumberTouched(true); setForm({ ...form, lessonNumber: parseInt(e.target.value) || 0 }); }}
               className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
             />
           </div>
@@ -165,7 +185,7 @@ export default function AdminLessonNew() {
 
         <div>
           <label className="block text-sm font-medium text-muted-foreground mb-1.5">
-            課程標題 <span className="text-destructive">*</span>
+            單元標題 <span className="text-destructive">*</span>
           </label>
           <input
             type="text"
@@ -177,7 +197,7 @@ export default function AdminLessonNew() {
 
         <div>
           <label className="block text-sm font-medium text-muted-foreground mb-1.5">
-            課程摘要 <span className="text-destructive">*</span>
+            單元摘要 <span className="text-destructive">*</span>
           </label>
           <textarea
             value={form.summary}
@@ -266,7 +286,7 @@ export default function AdminLessonNew() {
             <option value="full">完整版（需升級完整版才能觀看）</option>
           </select>
           <p className="mt-1 text-xs text-muted-foreground">
-            注意：課程是依序解鎖的。若把「完整版」課程插在入門課程中間，入門學員會卡住、後面的課程將無法解鎖。
+            注意：單元是依序解鎖的。若把「完整版」單元插在入門單元中間，入門學員會卡住、後面的單元將無法解鎖。
           </p>
         </div>
 
@@ -301,7 +321,7 @@ export default function AdminLessonNew() {
             </select>
             <p className="mt-1.5 text-xs text-muted-foreground">
               {form.aiToolId
-                ? `學員完成此課程後，會被引導前往所選的 AI 工具做作業`
+                ? `學員完成此單元後，會被引導前往所選的 AI 工具做作業`
                 : "未指定工具時，學員仍需繳交文字作業"}
             </p>
           </div>
@@ -330,7 +350,7 @@ export default function AdminLessonNew() {
           </div>
           {form.releaseDate && (
             <p className="mt-1.5 text-xs text-muted-foreground">
-              此課程將於 {new Date(form.releaseDate).toLocaleString("zh-TW", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })} 開放給學員
+              此單元將於 {new Date(form.releaseDate).toLocaleString("zh-TW", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })} 開放給學員
             </p>
           )}
         </div>
@@ -382,7 +402,7 @@ export default function AdminLessonNew() {
             ) : (
               <Save className="w-4 h-4" />
             )}
-            建立課程
+            建立單元
           </button>
         </div>
       </form>

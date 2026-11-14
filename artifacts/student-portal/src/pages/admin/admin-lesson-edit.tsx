@@ -1,5 +1,6 @@
 import React from "react";
 import { Link, useParams, useLocation, useSearch } from "wouter";
+import { courseWorkspaceHref } from "@/lib/course-center";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -483,7 +484,8 @@ export default function AdminLessonEdit() {
 
   const isSaving = updateMutation.isPending;
   const ctxCourseId = new URLSearchParams(search).get("courseId") || (lesson as { courseId?: number | null }).courseId || null;
-  const backHref = ctxCourseId ? `/admin/lessons?courseId=${ctxCourseId}` : "/admin/lessons";
+  const backCourse = courses.find((c) => c.id === Number(ctxCourseId));
+  const backHref = backCourse ? courseWorkspaceHref(backCourse.slug, "lessons") : ctxCourseId ? `/admin/lessons?courseId=${ctxCourseId}` : "/admin/lessons";
 
   return (
     <div className="space-y-6 pb-12">
@@ -491,7 +493,7 @@ export default function AdminLessonEdit() {
         <Link href={backHref}>
           <span className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer font-medium">
             <ArrowLeft className="w-4 h-4" />
-            返回課程列表
+            {backCourse ? `返回「${backCourse.title}」的單元` : "返回單元總表"}
           </span>
         </Link>
         <button
@@ -524,7 +526,7 @@ export default function AdminLessonEdit() {
         <h2 className="text-lg font-bold text-foreground">基本資訊</h2>
 
         <div>
-          <label className="block text-sm font-medium text-muted-foreground mb-1.5">所屬課程系列</label>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5">所屬課程</label>
           <select
             value={form.courseId}
             onChange={(e) =>
@@ -543,7 +545,7 @@ export default function AdminLessonEdit() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1.5">課程代碼 (slug)</label>
+            <label className="block text-sm font-medium text-muted-foreground mb-1.5">單元代碼 (slug)</label>
             <input
               type="text"
               value={form.slug}
@@ -553,7 +555,7 @@ export default function AdminLessonEdit() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1.5">課程編號</label>
+            <label className="block text-sm font-medium text-muted-foreground mb-1.5">單元編號（第幾堂）</label>
             <input
               type="number"
               value={form.lessonNumber}
@@ -564,7 +566,7 @@ export default function AdminLessonEdit() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-muted-foreground mb-1.5">課程標題</label>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5">單元標題</label>
           <input
             type="text"
             value={form.title}
@@ -574,7 +576,7 @@ export default function AdminLessonEdit() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-muted-foreground mb-1.5">課程摘要</label>
+          <label className="block text-sm font-medium text-muted-foreground mb-1.5">單元摘要</label>
           <textarea
             value={form.summary}
             onChange={(e) => setForm({ ...form, summary: e.target.value })}
@@ -660,7 +662,7 @@ export default function AdminLessonEdit() {
             <option value="full">完整版（需升級完整版才能觀看）</option>
           </select>
           <p className="mt-1 text-xs text-muted-foreground">
-            注意：課程是依序解鎖的。若把「完整版」課程插在入門課程中間，入門學員會卡住、後面的課程將無法解鎖。
+            注意：單元是依序解鎖的。若把「完整版」單元插在入門單元中間，入門學員會卡住、後面的單元將無法解鎖。
           </p>
         </div>
 
