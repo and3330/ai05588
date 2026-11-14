@@ -1,6 +1,8 @@
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { useGetMe } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
 import {
   ImageIcon,
   Images,
@@ -18,7 +20,8 @@ const tools = [
     name: "文字生圖",
     description: "輸入文字描述，AI 生成一張精美的 2K 高畫質圖片",
     icon: ImageIcon,
-    cost: "每張 3 點積分",
+    cost: "",
+    perImage: true,
     color: "from-blue-500 to-cyan-500",
   },
   {
@@ -26,7 +29,8 @@ const tools = [
     name: "文字生多圖",
     description: "輸入文字描述，一次生成多張不同風格的圖片（最多 4 張）",
     icon: Images,
-    cost: "每張 3 點積分",
+    cost: "",
+    perImage: true,
     color: "from-purple-500 to-pink-500",
   },
   {
@@ -34,7 +38,8 @@ const tools = [
     name: "參考圖像生圖",
     description: "上傳一張參考圖片搭配文字描述，生成全新的創意圖片",
     icon: Layers,
-    cost: "每張 3 點積分",
+    cost: "",
+    perImage: true,
     color: "from-orange-500 to-red-500",
   },
   {
@@ -42,7 +47,8 @@ const tools = [
     name: "圖像擴展多圖",
     description: "上傳參考圖片，AI 生成多張衍生變化圖片",
     icon: Expand,
-    cost: "每張 3 點積分",
+    cost: "",
+    perImage: true,
     color: "from-green-500 to-emerald-500",
   },
   {
@@ -50,7 +56,8 @@ const tools = [
     name: "多圖融合",
     description: "上傳多張參考圖片，AI 融合生成全新作品",
     icon: Blend,
-    cost: "每張 3 點積分",
+    cost: "",
+    perImage: true,
     color: "from-indigo-500 to-violet-500",
   },
   {
@@ -86,6 +93,16 @@ const itemVariants = {
 
 export default function AIToolsOverview() {
   const { data: user } = useGetMe();
+  // The price comes from the server, which knows which image service is in use.
+  const { data: imageConfig } = useQuery({
+    queryKey: ["arkImageConfig"],
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<{ creditsPerImage: number }> => {
+      const res = await fetch("/api/ark/images/config", { credentials: "include" });
+      if (!res.ok) throw new Error("config");
+      return res.json();
+    },
+  });
 
   return (
     <div>
@@ -128,7 +145,7 @@ export default function AIToolsOverview() {
                   {tool.description}
                 </p>
                 <div className="text-xs font-medium text-primary/80 bg-primary/5 rounded-lg px-3 py-1.5 inline-block">
-                  {tool.cost}
+                  {"perImage" in tool && tool.perImage ? (imageConfig ? `每張 ${imageConfig.creditsPerImage} 點積分` : "依張數計費") : tool.cost}
                 </div>
               </div>
             </Link>
@@ -136,7 +153,25 @@ export default function AIToolsOverview() {
         ))}
       </motion.div>
 
-      <div className="mt-8">
+      <a
+        href="https://cmai-marker.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 transition-colors hover:border-primary/40 sm:p-6"
+        data-testid="cmai-card"
+      >
+        <div className="min-w-0">
+          <p className="font-bold text-foreground">想做整組寫真、漫劇短片？</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            AI 創意工坊有寫真工作室、漫劇工作室、角色庫和 6,000 多個服裝與姿勢素材。那是另一個網站，帳號和積分與這裡分開。
+          </p>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">
+          前往 AI 創意工坊 <ExternalLink className="h-4 w-4" />
+        </span>
+      </a>
+
+      <div className="mt-4">
         <Link href="/ai-tools/history">
           <div className="text-center py-4 px-6 rounded-xl border border-border/60 bg-white hover:bg-muted/50 transition-colors cursor-pointer">
             <span className="text-muted-foreground font-medium">
