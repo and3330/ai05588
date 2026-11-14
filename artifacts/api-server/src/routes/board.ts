@@ -64,7 +64,7 @@ router.get("/public/lesson-dates", async (_req: Request, res: Response) => {
   }
 });
 
-/** Newest published knowledge articles, as title + short excerpt, for the public site's home. */
+/** Newest published knowledge articles, as title, short excerpt and first picture, for the public site's home. */
 router.get("/public/articles", async (req: Request, res: Response) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 3, 1), 12);
@@ -89,7 +89,9 @@ router.get("/public/articles", async (req: Request, res: Response) => {
       .limit(limit);
     res.json(rows.map((row) => {
       const text = (row.contentFormat === "html" ? articleHtmlToText(row.content) : row.content).replace(/\s+/g, " ").trim();
-      return { title: row.title, slug: row.slug, excerpt: text.length > 90 ? `${text.slice(0, 90)}…` : text, createdAt: row.createdAt };
+      // Articles have no cover field; the first picture inside the article stands in for one.
+      const image = row.contentFormat === "html" ? (/<img[^>]*?src=["'](https:\/\/[^"']+)["']/i.exec(row.content)?.[1] ?? null) : null;
+      return { title: row.title, slug: row.slug, excerpt: text.length > 90 ? `${text.slice(0, 90)}…` : text, image, createdAt: row.createdAt };
     }));
   } catch (err) {
     console.error("Get public articles error:", err);
