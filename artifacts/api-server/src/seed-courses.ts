@@ -38,6 +38,20 @@ export async function seedCourses(writer: Pick<typeof db, "insert"> = db) {
       sortOrder: 3,
       isActive: true,
     }).onConflictDoNothing({ target: coursesTable.slug });
+    // AI 大學幼幼班: the first of the three stages. Created unopened and with no sale plan;
+    // units, plans and the opening are set in the course centre.
+    await writer.insert(coursesTable).values({
+      slug: "ai-starter",
+      title: "AI大學幼幼班｜全齡學AI的入門必修課",
+      subtitle: "全年齡都能上，一支手機就能學",
+      description: "14 支短影片，從 AI 名詞、ChatGPT、Canva、CapCut、NotebookLM 四個工具到 5 個實作，最後用 AI 創意工坊做出你自己的第一支 AI 影片。",
+      landingUrl: "/course/ai-starter",
+      coverImageUrl: "/images/ai-starter-cover.svg",
+      comingSoon: true,
+      comingSoonMessage: "課程內容準備中，開課時間請以課程介紹頁公告為準。",
+      sortOrder: 0,
+      isActive: true,
+    }).onConflictDoNothing({ target: coursesTable.slug });
     // Existing titles and publication settings belong to the administrator.
     for (const c of CANONICAL_COURSES) {
         await writer.insert(coursesTable).values({
