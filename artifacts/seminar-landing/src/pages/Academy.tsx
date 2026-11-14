@@ -11,7 +11,6 @@ import {
   GraduationCap,
   LayoutGrid,
   LogIn,
-  Quote,
   Mic,
   Search,
   Sparkles,
@@ -27,7 +26,6 @@ import {
   DEPARTMENTS,
   FORMAT_LABEL,
   START_HERE,
-  STUDENT_STORIES,
   TOOLBOX,
   TOOLBOX_FLOW,
   type AcademyFormat,
@@ -609,11 +607,11 @@ export default function Academy() {
         </section>
 
         {/* Instructors */}
-        {/* Students: live numbers, stories, and the testimonial videos the course pages use */}
+        {/* Students: live numbers and the testimonial videos the course pages use */}
         <section className="border-t border-border/60 pt-12 sm:pt-16" data-testid="academy-students">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <SectionHead eyebrow="Students" title="學員怎麼說" note="不保證收入，只看做出來的東西。這些是學員自己走過的路。" />
-            <dl className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {figures.map(item => (
                 <div key={item.label} className="flex flex-col-reverse rounded-2xl border border-border bg-card p-4 text-center sm:p-5">
                   <dt className="mt-1 text-xs font-bold text-muted-foreground sm:text-sm">{item.label}</dt>
@@ -621,15 +619,6 @@ export default function Academy() {
                 </div>
               ))}
             </dl>
-            <div className="grid gap-4 md:grid-cols-2">
-              {STUDENT_STORIES.map(item => (
-                <figure key={item.who} className="flex flex-col rounded-3xl border border-border bg-card p-6">
-                  <Quote className="mb-3 h-7 w-7 text-primary/50" aria-hidden="true" />
-                  <blockquote className="flex-1 text-base font-medium leading-relaxed sm:text-lg">{item.story}</blockquote>
-                  <figcaption className="mt-4 text-sm"><span className="font-black">{item.who}</span><span className="ml-2 text-muted-foreground">{item.course} 學員</span></figcaption>
-                </figure>
-              ))}
-            </div>
           </div>
           <IndustryTestimonialsSection />
         </section>

@@ -33,7 +33,7 @@ export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: React
         }`}
       >
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-          <a href={basePath + "/"} className="flex items-center gap-2 whitespace-nowrap">
+          <a href={basePath + "/academy"} className="flex items-center gap-2 whitespace-nowrap">
             <img src={basePath + "/logo-nobg.png"} alt="AI大學|AI University" className="w-9 h-9 object-contain" />
             <span className="text-xl font-black tracking-tight"><span className="text-primary">AI</span>大學<span className={shortBrandOnPhone ? "hidden sm:inline" : undefined}>|AI University</span></span>
           </a>
