@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   GraduationCap,
@@ -129,6 +131,76 @@ function CourseCard({ course, price, students }: { course: CatalogCourse; price:
   );
 }
 
+const BANNER_INTERVAL_MS = 6000;
+
+/**
+ * The banner on top of the page: one slide per department, swiped natively on a phone.
+ * On a wide screen the other two departments sit beside the current slide, so all
+ * three banners are on screen at once without cropping any of them.
+ */
+function BannerCarousel() {
+  const track = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const count = DEPARTMENTS.length;
+
+  const go = useCallback((index: number) => {
+    const el = track.current;
+    if (!el) return;
+    const next = (index + count) % count;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: next * el.clientWidth, behavior: reduce ? "auto" : "smooth" });
+  }, [count]);
+
+  useEffect(() => {
+    if (paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => go(current + 1), BANNER_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [current, paused, go]);
+
+  // A slide is as wide as the track, so a rotated phone or resized window must land on a whole slide again.
+  useEffect(() => {
+    const realign = () => { const el = track.current; if (el) el.scrollTo({ left: current * el.clientWidth, behavior: "auto" }); };
+    window.addEventListener("resize", realign);
+    return () => window.removeEventListener("resize", realign);
+  }, [current]);
+
+  const others = DEPARTMENTS.map((item, index) => ({ item, index })).filter(entry => entry.index !== current);
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-4" data-testid="academy-banner"
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={() => setPaused(false)}>
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-muted shadow-xl shadow-primary/10 sm:rounded-3xl" role="region" aria-roledescription="輪播" aria-label="主打課程">
+        <div ref={track} onScroll={event => { const el = event.currentTarget; if (el.clientWidth) setCurrent(Math.round(el.scrollLeft / el.clientWidth) % count); }}
+          className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {DEPARTMENTS.map((item, index) => (
+            <a key={item.id} href={link(item.href)} aria-label={`${item.name}：${item.tagline}`} className="block w-full shrink-0 snap-start" data-testid={`academy-banner-slide-${item.id}`}>
+              <img src={item.image} alt={item.name} width={1024} height={576} decoding="async" loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} className="block aspect-[16/9] w-full object-cover" />
+            </a>
+          ))}
+        </div>
+        <button type="button" onClick={() => go(current - 1)} aria-label="上一張" className="absolute left-2 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-background/85 text-foreground shadow-md backdrop-blur hover:bg-background sm:flex"><ChevronLeft className="h-5 w-5" /></button>
+        <button type="button" onClick={() => go(current + 1)} aria-label="下一張" className="absolute right-2 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-background/85 text-foreground shadow-md backdrop-blur hover:bg-background sm:flex"><ChevronRight className="h-5 w-5" /></button>
+        <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1 sm:bottom-3">
+          {DEPARTMENTS.map((item, index) => (
+            <button key={item.id} type="button" onClick={() => go(index)} aria-label={`第 ${index + 1} 張：${item.name}`} aria-current={index === current ? "true" : undefined} className="flex h-8 w-8 items-center justify-center">
+              <span className={`block h-2 rounded-full transition-all ${index === current ? "w-6 bg-white shadow" : "w-2 bg-white/60"}`} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="hidden grid-rows-2 gap-4 lg:grid">
+        {others.map(({ item, index }) => (
+          <button key={item.id} type="button" onClick={() => go(index)} aria-label={`切換到${item.name}`} className="group relative overflow-hidden rounded-2xl border border-border bg-muted text-left">
+            <img src={item.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-2 pt-8 text-sm font-bold text-white">{item.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const FILTERS: { id: "all" | AcademyFormat; label: string }[] = [
   { id: "all", label: "全部" },
   { id: "online", label: FORMAT_LABEL.online },
@@ -173,34 +245,35 @@ export default function Academy() {
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30">
       <Navbar />
       <main>
-        {/* Hero */}
-        <section className="relative overflow-hidden pt-28 sm:pt-32">
-          <div className="pointer-events-none absolute inset-0">
-            <div className="absolute inset-x-0 top-0 h-full bg-gradient-to-b from-primary/10 via-background to-background" />
-            <div className="absolute -top-40 left-1/2 h-[620px] w-[620px] -translate-x-1/2 rounded-full bg-primary/15 blur-[140px]" />
-          </div>
+        {/* Banner: the top of the page is the courses themselves, the way a course platform opens. */}
+        <section className="relative overflow-hidden pt-24 sm:pt-28">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-gradient-to-b from-primary/10 via-background to-background" />
           <div className="container relative mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-3xl text-center">
-              <p className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary">
-                <GraduationCap className="h-3.5 w-3.5" />整所學院，只教 AI
-              </p>
-              <h1 className="text-[32px] font-black leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl">
-                AI 大學
-                <span className="mt-2 block bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-2xl leading-snug text-transparent sm:mt-3 sm:text-4xl lg:text-[44px]">全齡華人的 AI 成長教育學院</span>
-              </h1>
-              <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
-                從創業、帶 AI 團隊到商業影音，每一門課都用 AI 做出能上線的成果。學完不只是會用工具，還有整套系統可以直接開工。
-              </p>
+            <BannerCarousel />
+
+            <div className="mt-8 grid grid-cols-1 items-end gap-5 sm:mt-10 lg:grid-cols-[1fr_minmax(0,460px)] lg:gap-10">
+              <div className="min-w-0">
+                <p className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary">
+                  <GraduationCap className="h-3.5 w-3.5" />整所學院，只教 AI
+                </p>
+                <h1 className="text-[28px] font-black leading-[1.2] tracking-tight sm:text-4xl lg:text-[44px]">
+                  AI 大學
+                  <span className="block bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-xl leading-snug text-transparent sm:text-3xl">全齡華人的 AI 成長教育學院</span>
+                </h1>
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  從創業、帶 AI 團隊到商業影音，每一門課都用 AI 做出能上線的成果。學完不只是會用工具，還有整套系統可以直接開工。
+                </p>
+              </div>
               <form role="search" onSubmit={event => { event.preventDefault(); toCatalog("all"); }}
-                className="mx-auto mt-7 flex max-w-xl items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-lg shadow-primary/5">
+                className="flex min-w-0 items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-lg shadow-primary/5">
                 <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <input value={keyword} onChange={event => setKeyword(event.target.value)} type="search" aria-label="搜尋課程" placeholder="想學什麼？例如：影片、AI 員工、建站"
+                <input value={keyword} onChange={event => setKeyword(event.target.value)} type="search" aria-label="搜尋課程" placeholder="想學什麼？例如：影片、AI 員工"
                   className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base outline-none placeholder:text-muted-foreground/70" data-testid="academy-search" />
                 <button type="submit" className="shrink-0 rounded-xl bg-gradient-to-r from-primary to-accent px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-primary/30 sm:px-6">探索課程</button>
               </form>
             </div>
 
-            <dl className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-3 sm:mt-12 sm:gap-4 lg:grid-cols-4" data-testid="academy-stats">
+            <dl className="mt-7 grid grid-cols-2 gap-3 sm:mt-8 sm:gap-4 lg:grid-cols-4" data-testid="academy-stats">
               {stats.map(item => (
                 <div key={item.label} className="rounded-2xl border border-border bg-card/80 px-4 py-4 text-center backdrop-blur sm:py-5">
                   <dd className="text-2xl font-black sm:text-3xl"><span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">{item.value}</span><span className="ml-1 text-sm font-bold text-muted-foreground">{item.unit}</span></dd>
