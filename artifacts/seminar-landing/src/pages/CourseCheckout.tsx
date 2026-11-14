@@ -28,10 +28,16 @@ import {
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "../components/PurchaseAgreement";
 import { Footer } from "../components/Footer";
 import { DualCourseCheckout } from "../components/DualCourseCheckout";
+import { Pay4uTutorial } from "../components/Pay4uTutorial";
+import { tracking } from "../lib/tracking";
+import { useSimplified } from "../lib/useSimplified";
 
 const SHOW_ECPAY_INSTALLMENTS = true;
 
 const VIBE_PLAN_CODE = "ai-video-startup";
+/** AI 創業家 and its main plan; the plan's price is the centrally managed founder price. */
+const FOUNDER_PRODUCT = "vibecoding";
+const FOUNDER_PLAN = "vibe02";
 const VIBE_FALLBACK_FEATURES = [
   "從零到上線：用 AI 完整打造一個商業系統",
   "Vibecoding 工作流：自然語言 + AI 工具的開發模式",
@@ -95,7 +101,20 @@ export default function CourseCheckout() {
   const [matchesProductCheckout, routeParams] = useRoute("/course/:productSlug/checkout");
   // wouter routes are case-insensitive, so normalize the slug before asking
   // the case-sensitive API for the catalogue.
-  const productSlug = matchesProductCheckout ? routeParams?.productSlug?.toLowerCase() : undefined;
+  // The shared address is /checkout?course=<code>. With no course named it sells AI 創業家,
+  // which is what /checkout and /webout have always sold, so existing ad links keep working.
+  const [matchesShared] = useRoute("/checkout");
+  const [matchesWebout] = useRoute("/webout");
+  const entryParams = new URLSearchParams(window.location.search);
+  const sharedCourse = (entryParams.get("course") || "").split(",")[0].trim().toLowerCase();
+  const productSlug = matchesProductCheckout
+    ? routeParams?.productSlug?.toLowerCase()
+    : matchesShared || matchesWebout ? (/^[a-z0-9-]+$/.test(sharedCourse) ? sharedCourse : FOUNDER_PRODUCT) : undefined;
+  // Where the buyer came from, kept in the values the older founder page recorded
+  // ("webout", or whatever ?src= carried); otherwise the page names itself.
+  const entrySource = matchesWebout ? "webout" : (entryParams.get("src") || "").trim().slice(0, 40) || undefined;
+  const checkoutSource = entrySource || `product_checkout:${productSlug || "ai-video"}`;
+  useSimplified(entryParams.get("lang") === "cn");
   async function payPhysical(gateway: Gateway, installment?: number) {
     // Every gateway enters here before its online fallback. A missing required
     // cohort (or a stale selection) must consume the attempt, never fall through.
@@ -126,7 +145,7 @@ export default function CourseCheckout() {
         const res = await fetch("/api/course-bundles/checkout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ items: [{ planCode: selectedPlan!.code, addonIds: selectedEligibleAddonIds }], gateway, installment, partnerCode,
             name: name.trim(), email: email.trim(), phone: fullPhone(), password, contractVersion: CONTRACT_VERSION,
-            referralCode: effectiveReferralCode(), source: `product_checkout:${productSlug || "ai-video"}` }) });
+            referralCode: effectiveReferralCode(), source: checkoutSource }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || "建立付款失敗，未完成任何扣款");
         if (!Number.isSafeInteger(data.amountTwd) || data.amountTwd <= 0) throw new Error("伺服器未提供有效應付金額，未前往付款");
@@ -144,7 +163,7 @@ export default function CourseCheckout() {
       await physicalPayment.pay({ cohortId: cohortState.selected.id, mode: "bundle", planCode: selectedPlan?.code, gateway, installment,
         addonIds: selectedEligibleAddonIds, name: name.trim(), email: email.trim(), phone: fullPhone(), password,
         contractVersion: CONTRACT_VERSION, partnerCode: hasPartnerCode ? partnerApplied?.code : undefined,
-        referralCode: effectiveReferralCode(), source: `product_checkout:${productSlug || "ai-video"}` }, payableTotal / 100);
+        referralCode: effectiveReferralCode(), source: checkoutSource }, payableTotal / 100);
     } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }
     finally { setLoading(false); }
     return true;
@@ -189,6 +208,7 @@ export default function CourseCheckout() {
   const servicesRequestId = useRef(0);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showVibeModal, setShowVibeModal] = useState(false);
+  const [showPay4uTutorial, setShowPay4uTutorial] = useState(false);
   const [airwallexAvailable, setAirwallexAvailable] = useState(false);
   const [isOverseas, setIsOverseas] = useState(false);
 
@@ -200,6 +220,10 @@ export default function CourseCheckout() {
       });
     }
   }, [isGenericCheckout]);
+
+  useEffect(() => {
+    if (productSlug === FOUNDER_PRODUCT) tracking.viewContent("checkout");
+  }, [productSlug]);
 
   useEffect(() => {
     const stored = localStorage.getItem("referral_code");
@@ -252,7 +276,8 @@ export default function CourseCheckout() {
         setProductTitle(data.product.title);
         setPlans(starterEntry && requestedPlan ? [requestedPlan] : activePlans);
         const aiVideoDefault = activePlans.find((plan) => plan.code === "ai-video-bundle");
-        setSelectedCode(requestedPlan?.code || (productSlug === "ai-video" ? aiVideoDefault?.code : undefined) || activePlans[0].code);
+        const founderDefault = productSlug === FOUNDER_PRODUCT ? activePlans.find((plan) => plan.code === FOUNDER_PLAN) : undefined;
+        setSelectedCode(requestedPlan?.code || (productSlug === "ai-video" ? aiVideoDefault?.code : undefined) || founderDefault?.code || activePlans[0].code);
       })
       .catch((loadError) => {
         if (!cancelled && loadError instanceof Error && loadError.name !== "AbortError") {
@@ -319,6 +344,8 @@ export default function CourseCheckout() {
     ? formatServiceMoney(payableTotal)
     : formatPlanMoney(payableTotal / 100);
   const selectedEligibleAddonIds = selectedAddons.map((service) => service.id);
+  const pay4uCashInstalment = productSlug === FOUNDER_PRODUCT && selectedPlan?.code === FOUNDER_PLAN
+    && selectedAddons.length === 0 && !includesPhysicalClass && !cohortState.selected && !seatVoucherPlan;
   const hasSelectedAddons = selectedEligibleAddonIds.length > 0;
   const physicalPayment = useCohortPaymentConfirmation(JSON.stringify([
     productSlug, selectedCode, physicalAllowed, includesPhysicalClass, cohortState.selectedId, cohortState.selected,
@@ -495,6 +522,16 @@ export default function CourseCheckout() {
         value: finalPrice,
       });
     }
+    if (typeof window.gtag === "function") {
+      window.gtag("event", "begin_checkout", { currency, value: finalPrice, items: [{ item_name: selectedPlan?.title || productTitle, price: finalPrice }] });
+    }
+    // Remember who referred this buyer even if they leave before paying.
+    const referral = effectiveReferralCode();
+    if (referral) {
+      localStorage.setItem("referral_code", referral);
+      fetch("/api/referral/track", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), referralCode: referral, source: "checkout_input" }) }).catch(() => {});
+    }
     setShowAddonModal(true);
     void loadServices();
   }
@@ -529,7 +566,7 @@ export default function CourseCheckout() {
           password,
           plan: selectedPlan.code,
           productSlug: isGenericCheckout ? productSlug : undefined,
-          source: isGenericCheckout ? `product_checkout:${productSlug}` : undefined,
+          source: isGenericCheckout ? checkoutSource : undefined,
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
@@ -569,7 +606,7 @@ export default function CourseCheckout() {
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
-          source: isGenericCheckout ? `product_checkout:${productSlug}` : "ai_video_checkout",
+          source: isGenericCheckout ? checkoutSource : "ai_video_checkout",
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -645,6 +682,46 @@ export default function CourseCheckout() {
     }
   }
 
+  // Cash instalment through PAY4U. The server endpoint charges the founder price for the
+  // founder course and takes no plan of its own, so the request is exactly the one the
+  // older founder page sent (plan "seminar"), and the button only shows when that is
+  // what is being bought.
+  async function handlePay4uPay() {
+    if (await payPhysical("pay4u")) return;
+    if (!selectedPlan || loading) return;
+    setShowPay4uTutorial(false);
+    setShowPaymentModal(false);
+    setLoading(true);
+    setError("");
+    try {
+      const body = {
+        name: name.trim(),
+        email: email.trim(),
+        phone: fullPhone(),
+        password,
+        plan: "seminar",
+        referralCode: effectiveReferralCode(),
+        partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
+        contractVersion: CONTRACT_VERSION,
+      };
+      const pre = await fetch("/api/stripe/pre-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, source: entrySource }) });
+      const preData = await pre.json().catch(() => ({}));
+      if (!pre.ok) { setError(preData.message || "建立訂單失敗"); return; }
+      const res = await fetch("/api/pay4u/landing-checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, preOrderId: preData.preOrderId }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.message || "建立無卡分期申請失敗"); return; }
+      if (data.url) {
+        if (typeof window.fbq === "function") window.fbq("track", "AddPaymentInfo", { content_name: selectedPlan.title, currency: "TWD", value: finalPrice });
+        if (typeof window.gtag === "function") window.gtag("event", "add_payment_info", { currency: "TWD", value: finalPrice, payment_type: "installment_pay4u", items: [{ item_name: selectedPlan.title, price: finalPrice }] });
+        window.location.href = data.url;
+      }
+    } catch {
+      setError("網路錯誤，請稍後再試");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   // Crowdfunding payments via 藍新/Airwallex must durably link a pending purchase
   // row BEFORE charging (ATM can confirm days later). Create a fresh pre-order so
   // the row reflects the current plan + applied partner discount.
@@ -664,7 +741,7 @@ export default function CourseCheckout() {
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
-          source: isGenericCheckout ? `product_checkout:${productSlug}` : "ai_video_checkout",
+          source: isGenericCheckout ? checkoutSource : "ai_video_checkout",
         }),
       });
       const data = await res.json();
@@ -1430,6 +1507,7 @@ export default function CourseCheckout() {
 
       {/* Payment Modal */}
       <AnimatePresence>
+        {showPay4uTutorial && <Pay4uTutorial loading={loading} onConfirm={() => void handlePay4uPay()} onClose={() => setShowPay4uTutorial(false)} />}
         {showPaymentModal && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -1625,6 +1703,18 @@ export default function CourseCheckout() {
                       <ArrowRight className="w-5 h-5 text-indigo-600 shrink-0" />
                     </button>
                     </>)}
+
+                    {pay4uCashInstalment && (
+                      <button type="button" onClick={() => { setShowPaymentModal(false); setShowPay4uTutorial(true); }} data-testid="pay-pay4u-cash"
+                        className="w-full flex items-center gap-3 p-4 rounded-2xl bg-card border-2 border-green-500/40 hover:border-green-500 hover:bg-green-500/5 transition-all">
+                        <Banknote className="w-6 h-6 text-green-600 shrink-0" />
+                        <div className="flex-1 text-left">
+                          <p className="text-base font-bold">和潤現金無卡分期</p>
+                          <p className="text-xs text-muted-foreground font-normal">線上申辦無卡分期，免信用卡</p>
+                        </div>
+                        <ArrowRight className="w-5 h-5 text-green-600 shrink-0" />
+                      </button>
+                    )}
 
                     {(includesPhysicalClass || cohortState.selected) && (
                       <button type="button" onClick={() => void payPhysical("pay4u")} data-testid="pay-pay4u" className="w-full p-4 rounded-2xl border-2 border-border text-left">

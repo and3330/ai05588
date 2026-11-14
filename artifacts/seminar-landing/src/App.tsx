@@ -12,7 +12,6 @@ const Malaysia = lazy(() => import("./pages/Malaysia"));
 const Buy = lazy(() => import("./pages/Buy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
-const Checkout = lazy(() => import("./pages/Checkout"));
 const PhysicalClass = lazy(() => import("./pages/PhysicalClass"));
 const PhysicalClasses = lazy(() => import("./pages/PhysicalClasses"));
 const PhysicalClassesThanks = lazy(() => import("./pages/PhysicalClassesThanks"));
@@ -61,7 +60,7 @@ function Router() {
         <Route path="/malaysia">{() => <Redirect to="/globalmysg" />}</Route>
         <Route path="/buy" component={Buy} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
-        <Route path="/checkout">{() => <Checkout />}</Route>
+        <Route path="/checkout" component={CourseCheckout} />
         <Route path="/physical-class" component={PhysicalClass} />
         <Route path="/physical-classes/thanks">{() => <PhysicalClassesThanks />}</Route>
         <Route path="/physical-classes/thanks/">{() => <PhysicalClassesThanks />}</Route>
@@ -69,7 +68,7 @@ function Router() {
         <Route path="/physical-classes/register" component={PhysicalClassRegister} />
         <Route path="/physical-classes" component={PhysicalClasses} />
         <Route path="/physical-class/status" component={PhysicalClassStatus} />
-        <Route path="/webout">{() => <Checkout source="webout" />}</Route>
+        <Route path="/webout" component={CourseCheckout} />
         <Route path="/vsl" component={Vsl} />
         <Route path="/seminar" component={SeminarAd} />
         <Route path="/index2" component={Index2} />

@@ -41,6 +41,9 @@ pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAP
 | **行銷、推薦與通知** | `newsletter.ts`、`email-templates.ts`、`referral.ts`、`manychat.ts`、`notify.ts`、`seminar-timer.ts`、`geo.ts` | `email.ts`、`emailTemplates.ts`、`slack.ts`、`line.ts`、`line-ai.ts`（LINE 客服小N）、`manychat-api.ts`、`userEvents.ts`、`studentMonthlyGift.ts`、`seminar-timer.ts` | `newsletter`、`referral`、`email-templates` | portal：referral；landing：Vsl、SeminarAd、ThankYou |
 | **外部整合與檔案** | `erp.ts`、`mcp.ts`、`mcp-oauth.ts`（SellCase）、`admin-integrations.ts`、`storage.ts`、`bunny-upload-handler.ts`、`*-image-upload-handler.ts` | `objectStorage.ts`、`objectAcl.ts`、`bunnyStorage.ts`、`google-sheets.ts`、`secret-crypto.ts`、`screenshot.ts` | `admin-integrations` | portal admin：integrations |
 
+
+**共用結帳頁（進行中，分支 `feature/unified-checkout`）**：全站結帳收斂到 `seminar-landing/src/pages/CourseCheckout.tsx`，網址 `/checkout?course=<商品代碼>`；沒帶 `course` 視為 AI 創業家（`vibecoding`），所以舊的 `/checkout`、`/webout` 連結照常運作，`/course/:productSlug/checkout` 也保留。來源記錄沿用舊值（`webout`、`?src=`），沒有才用 `product_checkout:<代碼>`。和潤現金無卡分期（PAY4U）只在買 AI 創業家主方案 `vibe02`、且沒有加購與梯次時顯示，因為 `pay4u.ts` 只會收創業家統一價；請求內容與舊頁相同（`plan: "seminar"`）。舊的 `pages/Checkout.tsx` 仍被 `/vsl` 內嵌使用，尚未退役；AI 超級主理人（`/physical-classes/checkout`）與國際版（`/global/checkout`）尚未搬。
+
 ## 三、管理後台（最需要注意）
 
 - 後端 **`routes/admin.ts` 約 7,000 行**，幾乎所有 `/api/admin/*` 都在這一個檔案。改後台功能時用搜尋找路徑，不要整檔讀。主要區塊（依路由數）：
