@@ -65,7 +65,18 @@ function Router() {
         <Route path="/physical-class" component={PhysicalClass} />
         <Route path="/physical-classes/thanks">{() => <PhysicalClassesThanks />}</Route>
         <Route path="/physical-classes/thanks/">{() => <PhysicalClassesThanks />}</Route>
-        <Route path="/physical-classes/checkout" component={StaffCheckout} />
+        {/* AI 超級主理人 is bought on the shared checkout with a class voucher. The older sign-up
+            page only remains for the monthly-live notice it shows to existing students. */}
+        <Route path="/physical-classes/checkout">
+          {() => {
+            const query = new URLSearchParams(window.location.search);
+            if (query.get("offer") === "monthly-live") return <StaffCheckout />;
+            // Keep tracking parameters; a date in an old link is dropped, since the date is now picked after paying.
+            for (const key of ["courseSlug", "cohortId", "course", "plan", "cart", "mode"]) query.delete(key);
+            const rest = query.toString();
+            return <Redirect to={`/checkout?course=ai-staff-gorkbot${rest ? `&${rest}` : ""}`} replace />;
+          }}
+        </Route>
         <Route path="/physical-classes/register" component={PhysicalClassRegister} />
         <Route path="/physical-classes" component={PhysicalClasses} />
         <Route path="/physical-class/status" component={PhysicalClassStatus} />

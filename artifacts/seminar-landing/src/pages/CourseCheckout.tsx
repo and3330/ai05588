@@ -48,13 +48,13 @@ const COMBINABLE: AddableCourse[] = ["ai-starter", "vibecoding", "ai-video"].map
   return { slug, label: dept.name, tagline: dept.tagline, image: dept.image };
 });
 /**
- * AI 超級主理人 in a cart: bought as a package with a class voucher, the date picked later in
- * the student portal. Choosing a date while buying stays on that course's own sign-up page.
+ * AI 超級主理人 is bought as a package with a class voucher, the date picked later in the
+ * student portal. That is the only way it is sold now.
  */
 const STAFF_COURSE = department(VOUCHER_COURSE);
 const STAFF_ADDABLE: AddableCourse = {
   slug: VOUCHER_COURSE, label: STAFF_COURSE.name, tagline: STAFF_COURSE.tagline, image: STAFF_COURSE.image,
-  note: "含一張選課券，付款後到學員後台選上課日期。想現在就選日期：", noteHref: "/physical-classes/checkout", noteLink: "到選日期的報名頁",
+  note: "含一張選課券，付款後到學員後台選上課日期，不另收費。",
 };
 /** The product that holds the AI 超級主理人 packages; the course itself is VOUCHER_COURSE. */
 const STAFF_PRODUCT = "ai-staff-packages";
