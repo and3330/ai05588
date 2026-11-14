@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { forumPostsTable, forumRepliesTable, forumReactionsTable, usersTable } from "@workspace/db/schema";
 import { eq, desc, sql, asc, and, inArray } from "drizzle-orm";
+import { requirePaidMember } from "../lib/memberAccess";
 
 const router = Router();
 
@@ -197,11 +198,8 @@ router.get("/forum/posts/:id", async (req: Request, res: Response) => {
 });
 
 router.post("/forum/posts", async (req: Request, res: Response) => {
-  const userId = req.session.userId;
-  if (!userId) {
-    res.status(401).json({ message: "未登入" });
-    return;
-  }
+  const userId = await requirePaidMember(req, res);
+  if (userId === null) return;
 
   try {
     const { title, content } = req.body as { title?: string; content?: string };
@@ -227,11 +225,8 @@ router.post("/forum/posts", async (req: Request, res: Response) => {
 });
 
 router.post("/forum/posts/:id/replies", async (req: Request, res: Response) => {
-  const userId = req.session.userId;
-  if (!userId) {
-    res.status(401).json({ message: "未登入" });
-    return;
-  }
+  const userId = await requirePaidMember(req, res);
+  if (userId === null) return;
 
   try {
     const postId = parseInt(String(req.params.id));

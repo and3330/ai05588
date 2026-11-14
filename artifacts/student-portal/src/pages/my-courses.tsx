@@ -20,6 +20,7 @@ import {
 
 const LINE_URL = "https://lin.ee/xTi1XBz";
 import { useGetMe } from "@workspace/api-client-react";
+import { FreeMemberGuide } from "@/components/free-member-guide";
 
 export interface CourseCard {
   id: number;
@@ -222,6 +223,7 @@ export default function MyCourses() {
 
   return (
     <>
+      {!loading && !hasAnyEnrollment && user?.role === "student" && <div className="hidden md:block"><FreeMemberGuide name={user?.name} /></div>}
       <div className="mx-4 my-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 md:mx-0">
         <p className="text-sm text-muted-foreground">已付款？課程權益會自動同步，也可手動重新確認，無須再次購買。</p>
         <button

@@ -299,15 +299,20 @@ function WorkRow({ works, seconds }: { works: ShowcaseItem[]; seconds: number })
 }
 
 /**
- * The way into the student portal from the academy home: sign in, or go straight to
- * my courses when already signed in. Opening an account still happens at checkout.
+ * The way into the student portal from the academy home: register for free or sign in,
+ * or go straight to my courses when already signed in. On a phone only the register
+ * button fits; its page links to sign-in.
  */
 function AccountEntry() {
   const me = useQuery({ queryKey: ["academy", "me"], queryFn: () => getJson<{ name: string }>("/api/auth/me"), retry: false, staleTime: 60_000 });
-  const cls = "inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold sm:px-4";
-  return me.data
-    ? <a href="/student-portal/my-courses" className={`${cls} bg-gradient-to-r from-primary to-accent text-white shadow-md shadow-primary/25`} data-testid="academy-my-courses"><BookOpen className="h-4 w-4" />我的課程</a>
-    : <a href="/student-portal/login" className={`${cls} border border-border bg-card text-foreground hover:border-primary/50 hover:text-primary`} data-testid="academy-login"><LogIn className="h-4 w-4" />學員登入</a>;
+  const cls = "min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold sm:px-4";
+  if (me.data) return <a href="/student-portal/my-courses" className={`${cls} inline-flex bg-gradient-to-r from-primary to-accent text-white shadow-md shadow-primary/25`} data-testid="academy-my-courses"><BookOpen className="h-4 w-4" />我的課程</a>;
+  return (
+    <>
+      <a href="/student-portal/login" className={`${cls} hidden border border-border bg-card text-foreground hover:border-primary/50 hover:text-primary sm:inline-flex`} data-testid="academy-login"><LogIn className="h-4 w-4" />登入</a>
+      <a href="/student-portal/register" className={`${cls} inline-flex bg-gradient-to-r from-primary to-accent text-white shadow-md shadow-primary/25`} data-testid="academy-register">免費註冊</a>
+    </>
+  );
 }
 
 type Teacher = { name: string; role: string; bio: string; photo: string; links: { label: string; href: string }[] };

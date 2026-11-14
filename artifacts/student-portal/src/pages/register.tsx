@@ -79,10 +79,10 @@ export default function Register() {
             </div>
 
             <h1 className="text-4xl font-display font-extrabold text-foreground mb-3">
-              建立帳號
+              免費註冊
             </h1>
             <p className="text-muted-foreground text-lg mb-8">
-              開啟你的 AI 創業家之路，立刻註冊解鎖課程。
+              免費加入 AI 大學：試看課程、讀知識文章、逛社群討論區，準備好了再買課。
             </p>
 
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
@@ -133,9 +133,15 @@ export default function Register() {
                   variant="secondary"
                   isLoading={registerMutation.isPending}
                 >
-                  開始學習
+                  免費註冊
                 </BeautifulButton>
               </div>
+              <p className="text-center text-xs leading-relaxed text-muted-foreground">
+                註冊即表示你同意{" "}
+                <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">服務條款</a>
+                {" "}與{" "}
+                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">隱私權政策</a>。
+              </p>
             </form>
 
             <p className="mt-8 text-center text-muted-foreground font-medium">

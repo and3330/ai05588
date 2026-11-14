@@ -30,7 +30,7 @@ pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAP
 
 | 模組 | 後端 routes | 後端 lib | 資料表 | 前端 |
 |---|---|---|---|---|
-| **帳號與權限**（學員／admin／sub_admin） | `auth.ts` | `require-same-origin.ts` | `users`、`user-timeline` | portal：login、register、forgot/reset-password、settings |
+| **帳號與權限**（學員／admin／sub_admin） | `auth.ts` | `require-same-origin.ts`、`memberAccess.ts`（免費會員與已購課學員的分界）、`signupLimit.ts`（註冊頻率限制） | `users`、`user-timeline` | portal：login、register、forgot/reset-password、settings |
 | **課程與學習** | `courses.ts`、`lessons.ts`、`assignments.ts`、`cohorts.ts`、`courseBundles.ts`、`userTimedRights.ts` | `courseAccess*.ts`、`courseSeats.ts`、`timedCourseAccess.ts`、`managedCourseCatalog.ts`、`catalogRetirement.ts`、`applyConfirmedCatalog.ts`、`cohort*.ts`、`courseStudentRoster.ts` | `courses`、`lessons`、`lesson-progress`、`assignments`、`cohorts`、`course-bundles`、`course-seat-entitlements`、`timed-course-access` | portal：dashboard、my-courses、course-detail、lesson-detail、assignment、my-cohorts、my-results |
 | **商品、價格與結帳** | `products.ts`、`services.ts`、`commercePricing.ts`、`cohortCheckout.ts`、`staffPackages.ts`、`sales-pages.ts`、`admin-promo-codes.ts`、`partner.ts` | `commercePricing.ts`、`cohortCommerce.ts`、`courseBundleCommerce.ts`、`courseVouchers.ts`、`voucher-redemption-policy.ts`、`serviceCommercePolicy.ts`、`crossCourseUpsellPolicy.ts`、`staff*.ts` | `products`、`services`、`orders`、`purchases`、`purchase-agreements`、`partner-codes` | landing：Buy、Checkout、CourseCheckout、GlobalCheckout、Services；portal：upgrade、checkout-* |
 | **金流閘道**（五家並行） | `stripe.ts`、`airwallex.ts`、`newebpay.ts`（藍新）、`ecpay.ts`（綠界）、`pay4u.ts`（和潤無卡分期） | `cohortGateways.ts` | `orders`、`purchases` | landing／portal 結帳頁 |

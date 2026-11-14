@@ -46,7 +46,7 @@ const MOBILE_TABS = [
   { href: "/settings", match: ["/settings", "/credit-history"], label: "我的", icon: User },
 ];
 
-function MobileBottomTabs() {
+function MobileBottomTabs({ free = false }: { free?: boolean }) {
   const [location] = useLocation();
 
   // Special active state handling since /dashboard redirects to /my-courses.
@@ -60,7 +60,8 @@ function MobileBottomTabs() {
   return (
     <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-lg border-t border-border/60 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_20px_-10px_rgba(0,0,0,0.05)]">
       <nav className="flex items-center justify-between px-2 h-[60px]" aria-label="底部導覽">
-        {MOBILE_TABS.map((tab) => {
+        {MOBILE_TABS.map((base) => {
+          const tab = free && base.href === "/downloads" ? { ...base, href: "/announcements" } : base;
           const active = isMatch(tab.match);
           return (
             <Link 
@@ -244,13 +245,32 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
   const isStarterTier = user.courseTier === "starter";
 
-  // No course purchased yet -> minimal portal that guides them to buy.
+  // No course purchased yet: everything a free account can use, and nothing it cannot.
+  // Paid downloads and the AI tools stay out; the API refuses them for free accounts anyway.
   const noCourseGroups: NavGroup[] = [
     {
       title: "開始使用",
       emoji: "🚀",
       items: [
-        { href: "/my-courses", label: "我的課程", icon: BookOpen },
+        { href: "/my-courses?tab=all", label: "課程總覽", icon: BookOpen },
+        { href: "/my-cohorts", label: "選課與報名", icon: CalendarDays },
+      ],
+    },
+    {
+      title: "免費資源",
+      emoji: "📚",
+      items: [
+        { href: "/announcements", label: "公告 & 知識文章", icon: Megaphone },
+        { href: "/forum", label: "社群討論區", icon: MessageCircle },
+        { href: "/showcase", label: "夥伴網頁", icon: Globe },
+        { href: "/software", label: "軟體推薦", icon: Download },
+      ],
+    },
+    {
+      title: "我的帳號",
+      emoji: "👤",
+      items: [
+        { href: "/referral", label: "推薦分潤", icon: Gift },
         { href: "/faq", label: "常見問答", icon: HelpCircle },
         { href: "/settings", label: "個人設定", icon: Settings },
       ],
@@ -595,7 +615,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         </main>
       </div>
       
-      <MobileBottomTabs />
+      <MobileBottomTabs free={isStudentRole && coursesLoaded && !hasAnyCourse} />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { useGetMe } from "@workspace/api-client-react";
 import { AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { CommunityDialog } from "@/components/community-dialog";
+import { FreeMemberGuide } from "@/components/free-member-guide";
 
 const SHORTCUTS = [
   { label: "全部課程", icon: BookOpen, href: "/my-courses", color: "text-blue-500", bg: "bg-blue-50" },
@@ -89,6 +90,7 @@ function MobileDashboard() {
 
   return (
     <div className="md:hidden min-w-0 max-w-full overflow-hidden pb-4 space-y-6">
+      {!loadingCourses && !hasAnyEnrollment && user?.role === "student" && <div className="-mx-4"><FreeMemberGuide name={user?.name} /></div>}
       {/* (1) Welcome Banner */}
       <div className="bg-primary/5 rounded-3xl p-5 border border-primary/10">
         <div className="flex items-center justify-between mb-4">

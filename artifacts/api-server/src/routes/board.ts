@@ -6,6 +6,7 @@ import { analyzeSeo } from "../lib/seoCheck";
 import { captureAndStoreScreenshot } from "../lib/screenshot";
 import { isBunnyPublicUrl } from "../lib/bunnyStorage";
 import { sanitizeArticleHtml, articleHtmlToText } from "../lib/articleHtml";
+import { requirePaidMember } from "../lib/memberAccess";
 
 const router: IRouter = Router();
 
@@ -99,10 +100,7 @@ router.get("/public/articles/:slug", async (req: Request, res: Response) => {
 });
 
 router.get("/resources", async (req: Request, res: Response) => {
-  if (!req.session.userId) {
-    res.status(401).json({ message: "未登入" });
-    return;
-  }
+  if ((await requirePaidMember(req, res)) === null) return;
   try {
     const rows = await db
       .select()
@@ -117,11 +115,8 @@ router.get("/resources", async (req: Request, res: Response) => {
 });
 
 router.post("/resources/:id/download", async (req: Request, res: Response) => {
-  const userId = req.session.userId;
-  if (!userId) {
-    res.status(401).json({ message: "未登入" });
-    return;
-  }
+  const userId = await requirePaidMember(req, res);
+  if (userId === null) return;
 
   try {
     const id = parseInt(String(req.params.id));
@@ -271,11 +266,8 @@ router.get("/showcase-websites", async (req: Request, res: Response) => {
 });
 
 router.post("/showcase-websites", async (req: Request, res: Response) => {
-  const userId = req.session.userId;
-  if (!userId) {
-    res.status(401).json({ message: "未登入" });
-    return;
-  }
+  const userId = await requirePaidMember(req, res);
+  if (userId === null) return;
   try {
     const { url, title, description, screenshotUrl } = req.body;
     if (!url || typeof url !== "string" || !title || typeof title !== "string") {
