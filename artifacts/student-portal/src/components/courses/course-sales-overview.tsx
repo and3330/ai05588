@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { AlertTriangle, ArrowUpRight, Copy, LockKeyhole, Plus, RefreshCw } from "lucide-react";
-import { STAFF_COURSE_SLUG, STAFF_SALES_HREF, isCentralPricedPlanCode, isManagedPlanCode, isManagedProductSlug, productsHref } from "@/lib/course-center";
+import { isCentralPricedPlanCode, isManagedPlanCode, isManagedProductSlug, productsHref } from "@/lib/course-center";
 import { PlanEditorDialog, formatPlanPrice, type CourseOption, type Plan, type ServiceOption, type TmplOption } from "@/components/products/plan-editor";
 
 type Product = { id: number; slug: string; title: string; currency: string; isActive: boolean; plans: Plan[] };
@@ -11,9 +11,10 @@ type Editor = { mode: "create" | "edit"; product: Product; plan: Plan | null; ke
 /**
  * The plans that sell this course, edited right here: add one, change price and contents,
  * switch it on or off. It writes through the same admin endpoints as the cross-course
- * overview (/admin/products), so the two can never disagree. Plans whose price is managed
- * elsewhere (the fixed AI 超級主理人 packages, the centrally priced founder plans) stay
- * locked here and link to their own editor.
+ * overview (/admin/products), so the two can never disagree. Every course works the same
+ * way here. Two kinds of older plan are still guarded by the server and so link to the
+ * overview instead of being edited in place: the fixed AI 超級主理人 packages and the
+ * centrally priced founder plans; they move over when those courses join the shared checkout.
  */
 export function CourseSalesOverview({ courseSlug, courseTitle }: { courseSlug: string; courseTitle: string }) {
   const [products, setProducts] = React.useState<Product[] | null>(null);
@@ -68,8 +69,8 @@ export function CourseSalesOverview({ courseSlug, courseTitle }: { courseSlug: s
   }, [products, courseSlug]);
   // New plans go into the course's own sale zone: the product carrying the same code as the course.
   const zone = products?.find((p) => p.slug === courseSlug) ?? null;
-  // AI 超級主理人 is sold through its fixed packages, which have their own editor.
-  const zoneLocked = courseSlug === STAFF_COURSE_SLUG || isManagedProductSlug(courseSlug);
+  // Every course is set up the same way; only a reserved product code cannot be used as a sale zone.
+  const zoneLocked = isManagedProductSlug(courseSlug);
   const active = rows?.filter((r) => r.plan.isActive && r.product.isActive).length ?? 0;
   const overviewHref = productsHref(courseSlug);
 
@@ -139,13 +140,6 @@ export function CourseSalesOverview({ courseSlug, courseTitle }: { courseSlug: s
         )}
       </div>
 
-      {courseSlug === STAFF_COURSE_SLUG && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="section-staff-managed-link">
-          <span className="flex items-center gap-1.5"><LockKeyhole className="h-4 w-4" aria-hidden />AI 超級主理人固定方案的售價與內容範圍，在銷售方案頁的專屬設定編輯。</span>
-          <Link href={STAFF_SALES_HREF} className="font-bold text-primary underline-offset-2 hover:underline" data-testid="link-staff-managed-editor">開啟專屬設定</Link>
-        </div>
-      )}
-
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" data-testid="text-course-sales-notice">{notice}</p>}
       {err && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -181,7 +175,7 @@ export function CourseSalesOverview({ courseSlug, courseTitle }: { courseSlug: s
                       {!plan.seatDeliveryMode && plan.includesPhysicalClass && <span className="rounded bg-sky-100 px-1.5 py-0.5 text-sky-900">含實體課</span>}
                       {plan.courseAccessLevels?.length ? <span className="rounded bg-muted px-1.5 py-0.5">指定觀看等級</span> : <span className="rounded bg-muted px-1.5 py-0.5">整門課程</span>}
                       {plan.dependencies?.rightsLocked && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">權益已鎖定</span>}
-                      {managed && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">專屬設定管理</span>}
+                      {managed && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">舊版固定套裝</span>}
                       {!managed && centralPrice && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">售價由統一定價管理</span>}
                     </div>
                   </div>
@@ -191,7 +185,7 @@ export function CourseSalesOverview({ courseSlug, courseTitle }: { courseSlug: s
                   </div>
                   <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto" data-testid={`cell-course-sale-actions-${plan.code}`}>
                     {managed ? (
-                      <Link href={overviewHref} className={btn}><LockKeyhole className="h-3.5 w-3.5" />到專屬設定</Link>
+                      <Link href={overviewHref} className={btn}><LockKeyhole className="h-3.5 w-3.5" />到方案總覽修改</Link>
                     ) : (
                       <>
                         {centralPrice
