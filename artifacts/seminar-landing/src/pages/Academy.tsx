@@ -262,10 +262,13 @@ export default function Academy() {
   const works = showcase.data ?? [];
   const stats = [
     totalEnrolments > 0 ? { value: totalEnrolments.toLocaleString("zh-TW"), unit: "人次", label: "累計修課" } : null,
-    { value: String(DEPARTMENTS.length), unit: "大學系", label: "AI 實戰領域" },
+    { value: String(DEPARTMENTS.length), unit: "門", label: "主力課程" },
     works.length > 0 ? { value: String(works.length), unit: "件", label: "學員上線作品" } : null,
     { value: String(TOOLBOX.length), unit: "套", label: "學員專屬系統" },
   ].filter((item): item is { value: string; unit: string; label: string } => item !== null);
+
+  // Popular courses: most students first. Until the counts arrive the written order stands.
+  const popular = [...DEPARTMENTS].sort((a, b) => (counts[b.courseSlug] ?? -1) - (counts[a.courseSlug] ?? -1));
 
   const toCatalog = (next: CatalogCourse["department"] | "all") => {
     setDept(next);
@@ -316,27 +319,30 @@ export default function Academy() {
           </div>
         </section>
 
-        {/* Departments */}
+        {/* Popular courses, ranked by enrolled students */}
         <section className="py-12 sm:py-16">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <SectionHead eyebrow="Departments" title="三大學系" note="每個學系對應一種靠 AI 賺錢的能力，可以單修，也可以一路修完。" />
-            <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
-              {DEPARTMENTS.map((item, index) => (
+            <SectionHead eyebrow="Popular" title="熱門課程" note="依學員人數排序。每一門都對應一種靠 AI 賺錢的能力，可以單修，也可以一路修完。" />
+            <div className="grid gap-4 sm:gap-5 lg:grid-cols-3" data-testid="academy-popular">
+              {popular.map((item, index) => (
                 <article key={item.id} className="group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
                   <div className="relative aspect-[16/9] overflow-hidden bg-muted">
-                    <img src={item.image} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" className="h-full w-full object-cover" />
+                    <img src={item.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    <span className="absolute left-3 top-3 flex h-9 min-w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent px-2.5 text-sm font-black text-white shadow-lg shadow-black/30">{index + 1}</span>
                   </div>
                   <div className="flex flex-1 flex-col p-5">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">學系 0{index + 1}</p>
-                    <h3 className="mb-2 text-xl font-black sm:text-2xl">{item.name}</h3>
+                    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+                      <h3 className="text-xl font-black sm:text-2xl">{item.name}</h3>
+                      {(counts[item.courseSlug] ?? 0) >= COUNT_FLOOR && <p className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground"><Users className="h-3.5 w-3.5" />{counts[item.courseSlug].toLocaleString("zh-TW")} 位學員</p>}
+                    </div>
                     <p className="mb-1 text-base font-bold">{item.tagline}</p>
                     <p className="mb-4 text-sm leading-relaxed text-muted-foreground">適合：{item.forWho}</p>
                     <ul className="mb-5 flex flex-wrap gap-2">
                       {item.outcomes.map(outcome => <li key={outcome} className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{outcome}</li>)}
                     </ul>
                     <div className="mt-auto flex flex-wrap gap-2">
-                      <a href={link(item.href)} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-foreground px-4 py-2.5 text-sm font-bold text-background hover:opacity-90">認識這個學系<ArrowRight className="h-4 w-4" /></a>
-                      <button type="button" onClick={() => toCatalog(item.id)} className="inline-flex items-center justify-center rounded-xl border border-border px-4 py-2.5 text-sm font-bold hover:border-primary/50 hover:text-primary">看課程</button>
+                      <a href={link(item.href)} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-foreground px-4 py-2.5 text-sm font-bold text-background hover:opacity-90">看課程介紹<ArrowRight className="h-4 w-4" /></a>
+                      <button type="button" onClick={() => toCatalog(item.id)} className="inline-flex items-center justify-center rounded-xl border border-border px-4 py-2.5 text-sm font-bold hover:border-primary/50 hover:text-primary">相關課程</button>
                     </div>
                   </div>
                 </article>
@@ -358,9 +364,9 @@ export default function Academy() {
               </div>
               <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
                 <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only">學系</span>
+                <span className="sr-only">課程類別</span>
                 <select value={dept} onChange={event => setDept(event.target.value as typeof dept)} className="rounded-xl border border-border bg-card px-3 py-2 text-sm font-bold text-foreground">
-                  <option value="all">所有學系</option>
+                  <option value="all">所有類別</option>
                   {DEPARTMENTS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
               </label>
@@ -416,7 +422,7 @@ export default function Academy() {
               <article className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
                 <img src={`${import.meta.env.BASE_URL}images/instructor.jpg?v=2`} alt="ANDY 小安老師" loading="lazy" className="mx-auto h-40 w-40 shrink-0 rounded-2xl bg-primary/10 object-cover object-top sm:mx-0" />
                 <div className="min-w-0">
-                  <p className="mb-1 text-xs font-bold text-primary">AI 大學創辦人・三大學系主講</p>
+                  <p className="mb-1 text-xs font-bold text-primary">AI 大學創辦人・主力課程主講</p>
                   <h3 className="text-2xl font-black">ANDY 小安老師</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">真正走過創業現場，才懂你卡在哪裡。從商業模式到系統上線，帶你把 AI 用在會賺錢的地方。</p>
                   <ul className="mt-3 flex flex-wrap gap-2">
@@ -468,7 +474,7 @@ export default function Academy() {
             <div className="rounded-3xl bg-gradient-to-br from-primary to-accent p-6 text-white sm:p-8">
               <Sparkles className="mb-3 h-7 w-7" aria-hidden="true" />
               <h2 className="text-xl font-black sm:text-2xl">不知道從哪一門開始？</h2>
-              <p className="mt-2 text-sm leading-relaxed text-white/85 sm:text-base">先上 30 分鐘免費說明會，看完再決定要走哪個學系。</p>
+              <p className="mt-2 text-sm leading-relaxed text-white/85 sm:text-base">先上 30 分鐘免費說明會，看完再決定要上哪一門課。</p>
               <a href={link("/seminar")} className="mt-4 inline-flex items-center gap-1 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-primary hover:bg-white/90">報名免費說明會<ArrowRight className="h-4 w-4" /></a>
             </div>
           </div>

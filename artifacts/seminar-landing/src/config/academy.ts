@@ -28,7 +28,7 @@ export type Department = {
 export const DEPARTMENTS: Department[] = [
   {
     id: "founder",
-    name: "AI 創業家學系",
+    name: "AI 創業家",
     tagline: "不寫程式，用 AI 做出能收錢的系統",
     forWho: "想把想法變成產品的創業者、接案者、個人品牌",
     outcomes: ["商業模式設計", "無代碼建站與金流", "AI 自動成交流程"],
@@ -38,7 +38,7 @@ export const DEPARTMENTS: Department[] = [
   },
   {
     id: "operator",
-    name: "AI 超級主理人學系",
+    name: "AI 超級主理人",
     tagline: "一個人指揮一支 AI 團隊",
     forWho: "事情做不完的老闆、主管、一人公司",
     outcomes: ["建立 AI 員工", "設計 AI 工作流", "把重複工作交出去"],
@@ -48,7 +48,7 @@ export const DEPARTMENTS: Department[] = [
   },
   {
     id: "video",
-    name: "AI 商業影音學系",
+    name: "AI 商業影音實戰",
     tagline: "從腳本到成片，做出能賣東西的影片",
     forWho: "需要廣告片、社群短片、品牌影片的人",
     outcomes: ["AI 腳本與分鏡", "AI 配音與剪輯", "高轉換廣告影片"],
