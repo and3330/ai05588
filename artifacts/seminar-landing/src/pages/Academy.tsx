@@ -233,6 +233,41 @@ function BannerCarousel() {
   );
 }
 
+/** Enough cards to cover a very wide screen, so the loop never shows a gap. */
+const ROW_MIN_CARDS = 8;
+
+/**
+ * One row of student work that drifts to the right without stopping. The list is laid
+ * out twice and the track slides by exactly half its width, so the loop has no seam.
+ * It stops while a card is hovered or focused; with reduced motion it becomes an
+ * ordinary row the visitor scrolls by hand.
+ */
+function WorkRow({ works, seconds }: { works: ShowcaseItem[]; seconds: number }) {
+  const filled = useMemo(() => {
+    if (works.length === 0) return [];
+    const out: ShowcaseItem[] = [];
+    while (out.length < ROW_MIN_CARDS) out.push(...works);
+    return out;
+  }, [works]);
+  const card = (work: ShowcaseItem, key: string, hidden: boolean) => (
+    <a key={key} href={work.url} target="_blank" rel="noopener noreferrer" aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined}
+      className="group mr-4 block w-[240px] shrink-0 overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-primary/40 sm:mr-5 sm:w-[300px]">
+      <div className="aspect-[16/10] overflow-hidden bg-muted">
+        {work.screenshotUrl && <img src={work.screenshotUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />}
+      </div>
+      <p className="truncate px-4 py-3 text-sm font-black sm:text-base">{work.title}</p>
+    </a>
+  );
+  return (
+    <div className="overflow-hidden motion-reduce:overflow-x-auto" style={{ maskImage: "linear-gradient(90deg, transparent, black 6%, black 94%, transparent)", WebkitMaskImage: "linear-gradient(90deg, transparent, black 6%, black 94%, transparent)" }}>
+      <div className="flex w-max animate-scroll-reverse hover:[animation-play-state:paused] focus-within:[animation-play-state:paused] motion-reduce:animate-none" style={{ animationDuration: `${seconds}s` }} data-testid="academy-work-row">
+        {filled.map((work, index) => card(work, `a-${index}`, index >= works.length))}
+        {filled.map((work, index) => card(work, `b-${index}`, true))}
+      </div>
+    </div>
+  );
+}
+
 type Teacher = { name: string; role: string; bio: string; photo: string; links: { label: string; href: string }[] };
 
 /** Who teaches here. Wording and photos are the ones each course page already uses. */
@@ -468,24 +503,15 @@ export default function Academy() {
           </div>
         </section>
 
-        {/* Student work */}
+        {/* Student work: two rows drifting to the right */}
         {works.length > 0 && (
-          <section className="py-12 sm:py-16">
+          <section className="overflow-hidden py-12 sm:py-16">
             <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
               <SectionHead eyebrow="Student work" title="學員做出來的東西" note="這些都是學員自己上線、正在營運的網站。" action={{ label: "看全部作品", href: "/showcase" }} />
-              <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3" data-testid="academy-showcase">
-                {works.slice(0, 6).map(work => (
-                  <a key={work.id} href={work.url} target="_blank" rel="noopener noreferrer" className="group overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-primary/40">
-                    <div className="aspect-[16/10] overflow-hidden bg-muted">
-                      {work.screenshotUrl && <img src={work.screenshotUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" />}
-                    </div>
-                    <div className="p-4">
-                      <h3 className="truncate text-base font-black">{work.title}</h3>
-                      {work.description && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{work.description}</p>}
-                    </div>
-                  </a>
-                ))}
-              </div>
+            </div>
+            <div className="space-y-4 sm:space-y-5" data-testid="academy-showcase">
+              <WorkRow works={works.filter((_, index) => index % 2 === 0)} seconds={70} />
+              {works.length > 1 && <WorkRow works={works.filter((_, index) => index % 2 === 1)} seconds={90} />}
             </div>
           </section>
         )}
