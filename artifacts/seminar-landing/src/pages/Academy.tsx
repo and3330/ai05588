@@ -136,8 +136,8 @@ const BANNER_INTERVAL_MS = 6000;
 /**
  * The academy's own key visual, drawn in code rather than shipped as an image: it stays
  * sharp at any size, and the wording can change without a designer. Every size inside
- * is in container-width units, so the same slide also works as a small thumbnail.
- * Below 32rem wide (a phone, or a thumbnail) it drops the small print and enlarges the rest.
+ * is in container-width units, so it scales with the banner.
+ * Below 32rem wide (a phone) it drops the small print and enlarges the rest.
  */
 function BrandSlide({ className = "" }: { className?: string }) {
   const [first, second, third] = DEPARTMENTS;
@@ -175,8 +175,8 @@ const SLIDES: Slide[] = [
 
 /**
  * The banner on top of the page: the academy's key visual first, then one slide per
- * department, swiped natively on a phone. On a wide screen the next two slides sit
- * beside the current one, so three banners are on screen at once without cropping.
+ * department, swiped natively on a phone. It spans the full content width and keeps
+ * each banner's own 16:9 shape, so nothing drawn on a banner is ever cropped.
  */
 function BannerCarousel() {
   const track = useRef<HTMLDivElement>(null);
@@ -205,10 +205,8 @@ function BannerCarousel() {
     return () => window.removeEventListener("resize", realign);
   }, [current]);
 
-  const beside = [1, 2].map(step => (current + step) % count);
-
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-4" data-testid="academy-banner"
+    <div data-testid="academy-banner"
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={() => setPaused(false)}>
       <div className="relative overflow-hidden rounded-2xl border border-border bg-muted shadow-xl shadow-primary/10 sm:rounded-3xl" role="region" aria-roledescription="輪播" aria-label="主打課程">
         <div ref={track} onScroll={event => { const el = event.currentTarget; if (el.clientWidth) setCurrent(Math.round(el.scrollLeft / el.clientWidth) % count); }}
@@ -230,19 +228,6 @@ function BannerCarousel() {
             </button>
           ))}
         </div>
-      </div>
-      <div className="hidden grid-rows-2 gap-4 lg:grid">
-        {beside.map(index => {
-          const slide = SLIDES[index];
-          return (
-            <button key={slide.id} type="button" onClick={() => go(index)} aria-label={`切換到${slide.name}`} className="group relative overflow-hidden rounded-2xl border border-border bg-muted text-left">
-              {slide.image
-                ? <img src={slide.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                : <BrandSlide className="h-full w-full" />}
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-2 pt-8 text-sm font-bold text-white">{slide.name}</span>
-            </button>
-          );
-        })}
       </div>
     </div>
   );
