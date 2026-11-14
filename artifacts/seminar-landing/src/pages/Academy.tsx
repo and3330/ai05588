@@ -134,15 +134,55 @@ function CourseCard({ course, price, students }: { course: CatalogCourse; price:
 const BANNER_INTERVAL_MS = 6000;
 
 /**
- * The banner on top of the page: one slide per department, swiped natively on a phone.
- * On a wide screen the other two departments sit beside the current slide, so all
- * three banners are on screen at once without cropping any of them.
+ * The academy's own key visual, drawn in code rather than shipped as an image: it stays
+ * sharp at any size, and the wording can change without a designer. Every size inside
+ * is in container-width units, so the same slide also works as a small thumbnail.
+ * Below 32rem wide (a phone, or a thumbnail) it drops the small print and enlarges the rest.
+ */
+function BrandSlide({ className = "" }: { className?: string }) {
+  const [first, second, third] = DEPARTMENTS;
+  const shot = "absolute overflow-hidden rounded-[1.4cqw] border border-white/25 bg-black/30 shadow-[0_2cqw_5cqw_rgba(0,0,0,0.55)]";
+  return (
+    <div aria-hidden="true" className={`@container relative overflow-hidden bg-[#120a2e] text-white ${className}`}>
+      <div className="absolute inset-0" style={{ background: "radial-gradient(60% 90% at 12% 20%, rgba(124,58,237,0.75), transparent 62%), radial-gradient(55% 80% at 88% 85%, rgba(14,165,233,0.55), transparent 60%), linear-gradient(120deg, #150b36 0%, #1a1147 55%, #0b1d3f 100%)" }} />
+      <div className="absolute inset-0 opacity-[0.16]" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,0.7) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.7) 1px, transparent 1px)", backgroundSize: "6cqw 6cqw", maskImage: "radial-gradient(70% 70% at 70% 45%, black, transparent)", WebkitMaskImage: "radial-gradient(70% 70% at 70% 45%, black, transparent)" }} />
+
+      <div className="absolute inset-y-0 left-[5cqw] flex w-[50cqw] flex-col justify-center @lg:left-[6cqw]">
+        <p className="mb-[1.6cqw] hidden w-fit items-center @lg:inline-flex gap-[0.8cqw] rounded-full border border-white/25 bg-white/10 px-[1.6cqw] py-[0.6cqw] text-[1.5cqw] font-bold tracking-[0.25em] text-white/90">
+          <GraduationCap className="h-[1.9cqw] w-[1.9cqw]" />AI UNIVERSITY
+        </p>
+        <p className="text-[12cqw] font-black leading-none tracking-tight @lg:text-[9cqw]">AI 大學</p>
+        <p className="mt-[1.2cqw] bg-gradient-to-r from-violet-300 via-sky-300 to-cyan-200 bg-clip-text text-[5cqw] font-black leading-tight text-transparent @lg:text-[3.5cqw]">全齡華人的<br className="@lg:hidden" /> AI 成長教育學院</p>
+        <p className="mt-[1.6cqw] hidden text-[1.75cqw] font-medium leading-relaxed text-white/75 @lg:block">創業・AI 團隊・商業影音，整所學院只教 AI。<br />學完不只會用工具，還有整套系統可以開工。</p>
+        <p className="mt-[3cqw] inline-flex w-fit items-center gap-[0.6cqw] rounded-[1.6cqw] bg-white px-[3cqw] py-[1.6cqw] text-[3.4cqw] font-black @lg:mt-[2.4cqw] @lg:rounded-[1.1cqw] @lg:px-[2.2cqw] @lg:py-[1cqw] @lg:text-[1.7cqw] text-[#3b1d9a] shadow-[0_1cqw_3cqw_rgba(124,58,237,0.6)]">
+          探索全部課程<ArrowRight className="h-[3.4cqw] w-[3.4cqw] @lg:h-[1.8cqw] @lg:w-[1.8cqw]" />
+        </p>
+      </div>
+
+      <div className={`${shot} right-[4cqw] top-[9cqw] w-[30cqw] rotate-[5deg]`}><img src={second.image} alt="" loading="lazy" decoding="async" className="block aspect-[16/9] w-full object-cover" /></div>
+      <div className={`${shot} bottom-[5cqw] right-[15cqw] w-[30cqw] -rotate-[6deg]`}><img src={third.image} alt="" loading="lazy" decoding="async" className="block aspect-[16/9] w-full object-cover" /></div>
+      <div className={`${shot} right-[9cqw] top-[18cqw] w-[34cqw] -rotate-[2deg]`}><img src={first.image} alt="" decoding="async" className="block aspect-[16/9] w-full object-cover" /></div>
+    </div>
+  );
+}
+
+type Slide = { id: string; name: string; label: string; href: string; image: string | null };
+
+const SLIDES: Slide[] = [
+  { id: "brand", name: "AI 大學", label: "AI 大學：全齡華人的 AI 成長教育學院，探索全部課程", href: "#catalog", image: null },
+  ...DEPARTMENTS.map(item => ({ id: item.id, name: item.name, label: `${item.name}：${item.tagline}`, href: item.href, image: item.image })),
+];
+
+/**
+ * The banner on top of the page: the academy's key visual first, then one slide per
+ * department, swiped natively on a phone. On a wide screen the next two slides sit
+ * beside the current one, so three banners are on screen at once without cropping.
  */
 function BannerCarousel() {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
-  const count = DEPARTMENTS.length;
+  const count = SLIDES.length;
 
   const go = useCallback((index: number) => {
     const el = track.current;
@@ -165,7 +205,7 @@ function BannerCarousel() {
     return () => window.removeEventListener("resize", realign);
   }, [current]);
 
-  const others = DEPARTMENTS.map((item, index) => ({ item, index })).filter(entry => entry.index !== current);
+  const beside = [1, 2].map(step => (current + step) % count);
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-4" data-testid="academy-banner"
@@ -173,29 +213,36 @@ function BannerCarousel() {
       <div className="relative overflow-hidden rounded-2xl border border-border bg-muted shadow-xl shadow-primary/10 sm:rounded-3xl" role="region" aria-roledescription="輪播" aria-label="主打課程">
         <div ref={track} onScroll={event => { const el = event.currentTarget; if (el.clientWidth) setCurrent(Math.round(el.scrollLeft / el.clientWidth) % count); }}
           className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {DEPARTMENTS.map((item, index) => (
-            <a key={item.id} href={link(item.href)} aria-label={`${item.name}：${item.tagline}`} className="block w-full shrink-0 snap-start" data-testid={`academy-banner-slide-${item.id}`}>
-              <img src={item.image} alt={item.name} width={1024} height={576} decoding="async" loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} className="block aspect-[16/9] w-full object-cover" />
+          {SLIDES.map((slide, index) => (
+            <a key={slide.id} href={slide.href.startsWith("#") ? slide.href : link(slide.href)} aria-label={slide.label} className="block w-full shrink-0 snap-start" data-testid={`academy-banner-slide-${slide.id}`}>
+              {slide.image
+                ? <img src={slide.image} alt={slide.name} width={1024} height={576} decoding="async" loading={index <= 1 ? "eager" : "lazy"} className="block aspect-[16/9] w-full object-cover" />
+                : <BrandSlide className="aspect-[16/9] w-full" />}
             </a>
           ))}
         </div>
         <button type="button" onClick={() => go(current - 1)} aria-label="上一張" className="absolute left-2 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-background/85 text-foreground shadow-md backdrop-blur hover:bg-background sm:flex"><ChevronLeft className="h-5 w-5" /></button>
         <button type="button" onClick={() => go(current + 1)} aria-label="下一張" className="absolute right-2 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-background/85 text-foreground shadow-md backdrop-blur hover:bg-background sm:flex"><ChevronRight className="h-5 w-5" /></button>
-        <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1 sm:bottom-3">
-          {DEPARTMENTS.map((item, index) => (
-            <button key={item.id} type="button" onClick={() => go(index)} aria-label={`第 ${index + 1} 張：${item.name}`} aria-current={index === current ? "true" : undefined} className="flex h-8 w-8 items-center justify-center">
+        <div className="absolute inset-x-0 bottom-1 flex justify-center gap-1 sm:bottom-2">
+          {SLIDES.map((slide, index) => (
+            <button key={slide.id} type="button" onClick={() => go(index)} aria-label={`第 ${index + 1} 張：${slide.name}`} aria-current={index === current ? "true" : undefined} className="flex h-8 w-8 items-center justify-center">
               <span className={`block h-2 rounded-full transition-all ${index === current ? "w-6 bg-white shadow" : "w-2 bg-white/60"}`} />
             </button>
           ))}
         </div>
       </div>
       <div className="hidden grid-rows-2 gap-4 lg:grid">
-        {others.map(({ item, index }) => (
-          <button key={item.id} type="button" onClick={() => go(index)} aria-label={`切換到${item.name}`} className="group relative overflow-hidden rounded-2xl border border-border bg-muted text-left">
-            <img src={item.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-2 pt-8 text-sm font-bold text-white">{item.name}</span>
-          </button>
-        ))}
+        {beside.map(index => {
+          const slide = SLIDES[index];
+          return (
+            <button key={slide.id} type="button" onClick={() => go(index)} aria-label={`切換到${slide.name}`} className="group relative overflow-hidden rounded-2xl border border-border bg-muted text-left">
+              {slide.image
+                ? <img src={slide.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                : <BrandSlide className="h-full w-full" />}
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-2 pt-8 text-sm font-bold text-white">{slide.name}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
