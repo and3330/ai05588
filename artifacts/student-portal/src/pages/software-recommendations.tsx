@@ -79,7 +79,7 @@ export default function SoftwareRecommendations() {
       className="space-y-8"
     >
       <motion.div variants={itemVariants}>
-        <h1 className="text-3xl font-display font-bold text-foreground">
+        <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">
           軟體推薦下載
         </h1>
         <p className="text-muted-foreground mt-2 text-lg">

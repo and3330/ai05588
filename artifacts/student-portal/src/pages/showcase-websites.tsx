@@ -1,3 +1,5 @@
+import { useMembership } from "@/hooks/use-membership";
+import { MembersOnlyNotice } from "@/components/members-only-notice";
 import React from "react";
 import { motion } from "framer-motion";
 import {
@@ -545,6 +547,10 @@ export default function ShowcaseWebsites() {
   const [websites, setWebsites] = React.useState<ShowcaseWebsite[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [refreshKey, setRefreshKey] = React.useState(0);
+  const { isFree } = useMembership();
+  // The page opens on the official tab; when that one is empty, show the student works instead
+  // of an empty page. Only on first load, so choosing the official tab by hand still works.
+  const firstLoad = React.useRef(true);
 
   React.useEffect(() => {
     setLoading(true);
@@ -553,7 +559,13 @@ export default function ShowcaseWebsites() {
         if (!r.ok) throw new Error("載入失敗");
         return r.json();
       })
-      .then((data) => { if (Array.isArray(data)) setWebsites(data); })
+      .then((data) => {
+        if (!Array.isArray(data)) return;
+        const wasFirst = firstLoad.current;
+        firstLoad.current = false;
+        if (wasFirst && activeTab === "official" && data.length === 0) { setActiveTab("student"); return; }
+        setWebsites(data);
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [activeTab, refreshKey]);
@@ -575,7 +587,7 @@ export default function ShowcaseWebsites() {
             <Globe className="w-6 h-6 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-display font-bold text-foreground">夥伴網頁</h1>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">夥伴網頁</h1>
             <p className="text-muted-foreground text-sm">
               探索官方推薦資源與學員的精彩作品
             </p>
@@ -615,8 +627,14 @@ export default function ShowcaseWebsites() {
           <div className="mb-6 px-4 py-3 bg-emerald-50 border border-emerald-100 rounded-xl text-sm text-muted-foreground leading-relaxed">
             這裡是各位學員的精彩作品展示區，歡迎提交你的網站讓大家一起觀摩學習！
           </div>
-          <SubmitForm onSuccess={() => setRefreshKey((k) => k + 1)} />
-          <MySubmissions />
+          {isFree ? (
+            <div className="mb-6"><MembersOnlyNotice compact title="投稿作品是學員專屬" note="購買任一門課、做出自己的網站後，就能在這裡展示。" /></div>
+          ) : (
+            <>
+              <SubmitForm onSuccess={() => setRefreshKey((k) => k + 1)} />
+              <MySubmissions />
+            </>
+          )}
         </>
       )}
 

@@ -193,7 +193,7 @@ export default function CreditTopup({ embedded = false }: { embedded?: boolean }
         {embedded ? (
           <h2 className="text-xl font-display font-bold text-foreground">積分充值</h2>
         ) : (
-          <h1 className="text-3xl font-display font-bold text-foreground">積分充值</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">積分充值</h1>
         )}
         <p className="mt-2 text-muted-foreground">充值積分以使用 AI 工具與進階功能。</p>
         <OptionalServiceNotice />

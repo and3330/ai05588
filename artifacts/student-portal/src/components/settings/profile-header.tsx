@@ -1,6 +1,7 @@
 import React from "react";
 import { Coins, BookOpen, BookCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useMembership } from "@/hooks/use-membership";
 
 interface ProfileHeaderProps {
   user: any;
@@ -10,6 +11,7 @@ interface ProfileHeaderProps {
 
 export function ProfileHeader({ user, coursesCount, completedCoursesCount }: ProfileHeaderProps) {
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "U";
+  const { isFree } = useMembership();
   
   return (
     <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-violet-600 to-blue-600 text-white p-6 sm:p-8 shadow-xl shadow-blue-900/10 mb-8">
@@ -28,7 +30,7 @@ export function ProfileHeader({ user, coursesCount, completedCoursesCount }: Pro
                 {user?.name || "學員"}
               </h1>
               <span className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-xs font-semibold whitespace-nowrap border border-white/20">
-                {user?.role === "admin" ? "管理員" : user?.courseTier === "starter" ? "體驗會員" : "正式會員"}
+                {user?.role === "admin" ? "管理員" : user?.courseTier === "starter" ? "體驗會員" : isFree ? "免費會員" : "正式會員"}
               </span>
             </div>
             <p className="text-white/80 text-sm truncate font-mono">

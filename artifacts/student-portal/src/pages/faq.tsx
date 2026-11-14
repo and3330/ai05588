@@ -396,7 +396,7 @@ export default function FaqPage() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-display font-bold text-foreground">學員常見問答</h1>
+        <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">學員常見問答</h1>
         <p className="text-sm text-muted-foreground mt-1">
           課程操作、部署、API、資安、學習相關的常見問題都在這裡
         </p>

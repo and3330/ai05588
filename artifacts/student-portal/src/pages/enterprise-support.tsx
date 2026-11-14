@@ -112,7 +112,7 @@ export default function EnterpriseSupport() {
         <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center">
           <Building2 className="w-6 h-6 text-primary" />
         </div>
-        <h1 className="text-2xl font-bold text-foreground">台灣企業轉型輔助</h1>
+        <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">台灣企業轉型輔助</h1>
       </div>
       <p className="text-muted-foreground mb-8">
         依下列步驟完成 AI 產業競爭力輔導（服務業／製造業）申辦。請先確認申辦資格，再依三步驟完成登錄。

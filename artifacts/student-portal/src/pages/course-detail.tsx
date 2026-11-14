@@ -49,6 +49,7 @@ interface CourseMeta {
   enrolled: boolean;
   accessLevel?: AccessLevel | null;
   accessibleLessons?: number | null;
+  lessonCount?: number;
 }
 
 const containerVariants = {
@@ -185,7 +186,7 @@ export default function CourseDetail() {
       >
         <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-primary/20 to-secondary/20 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
         <div className="relative z-10">
-          <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">
             {course.title}
           </h1>
           {course.subtitle && (
@@ -205,6 +206,20 @@ export default function CourseDetail() {
       </motion.div>
 
       {course.enrolled && <PhysicalClassLink courseSlug={course.slug} variant="banner" />}
+
+      {!course.enrolled && !course.comingSoon && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6" data-testid="course-buy-notice">
+          <div className="min-w-0">
+            <p className="font-bold text-foreground">
+              {course.lessonCount ? `完整課程共 ${course.lessonCount} 堂` : "這是完整課程的試看內容"}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {isEmpty ? "購買後即可開始上課。" : "下面是可以免費試看的單元，其餘單元購買後開放。"}
+            </p>
+          </div>
+          <Link href="/my-courses?tab=all" className="shrink-0 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90">查看方案與價格</Link>
+        </div>
+      )}
 
       {course.comingSoon && isEmpty && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex gap-4 items-start">
@@ -228,7 +243,9 @@ export default function CourseDetail() {
               課程內容
             </h2>
             <span className="px-4 py-1.5 rounded-full bg-primary/10 text-primary font-medium text-sm">
-              {course.accessLevel
+              {!course.enrolled
+                ? `免費試看 ${totalCount} 堂`
+                : course.accessLevel
                 ? `可觀看 ${accessibleCount}/${totalCount} 堂．已完成 ${completedCount}/${accessibleCount} 堂`
                 : `已完成 ${completedCount}/${totalCount} 堂`}
             </span>

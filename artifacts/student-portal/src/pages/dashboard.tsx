@@ -4,7 +4,7 @@ import { Announcement } from "./announcements";
 import { Link } from "wouter";
 import { 
   BookOpen, FileDown, MessageCircle, HelpCircle, Users, Settings, 
-  Sparkles, Coins, Wand2, Bot, Bell, ChevronRight, Lock, Loader2, Pin, RefreshCw
+  Sparkles, Coins, Wand2, Bot, Bell, ChevronRight, Lock, Loader2, Pin, RefreshCw, PlayCircle
 } from "lucide-react";
 import { useGetMe } from "@workspace/api-client-react";
 import { AnimatePresence } from "framer-motion";
@@ -84,6 +84,8 @@ function MobileDashboard() {
     (course) => course.upsellEligible === true
       || (course.upsellEligible === undefined && course.enrolled),
   );
+  const heldCourses = courses.filter((course) => course.enrolled && !course.comingSoon);
+  const resumeCourse = heldCourses.find((course) => course.completedLessons < course.totalLessons) ?? heldCourses[0] ?? null;
   const handleLockedClick = (course: CourseCard) => {
     setUpsellCourse(course);
   };
@@ -93,20 +95,27 @@ function MobileDashboard() {
       {!loadingCourses && !hasAnyEnrollment && user?.role === "student" && <div className="-mx-4"><FreeMemberGuide name={user?.name} /></div>}
       {/* (1) Welcome Banner */}
       <div className="bg-primary/5 rounded-3xl p-5 border border-primary/10">
+        {(loadingCourses || hasAnyEnrollment || user?.role !== "student") && (
         <div className="flex items-center justify-between mb-4">
           <div>
             <h1 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
               歡迎回來，{isUserLoading ? <span className="w-16 h-6 bg-primary/10 rounded animate-pulse inline-block" /> : user?.name}
             </h1>
-            <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2 pr-4 leading-relaxed">
-              選擇您要學習的課程開始今天的進度，或瀏覽尚未購買的課程加入學習。
+            <p className="text-xs text-muted-foreground mt-1 line-clamp-2 pr-4 leading-relaxed">
+              {hasAnyEnrollment ? "從上次的進度接著學，或看看其他課程。" : "先試看、讀文章，準備好了再選一門課。"}
             </p>
           </div>
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0">
             <Sparkles className="w-5 h-5 text-white" />
           </div>
         </div>
-        
+        )}
+        {resumeCourse && (
+          <Link href={`/courses/${resumeCourse.slug}`} className="mb-3 flex items-center gap-2 rounded-2xl bg-primary px-4 py-3.5 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 active:scale-[0.99]" data-testid="resume-course">
+            <PlayCircle className="h-5 w-5 shrink-0" />
+            <span className="min-w-0 truncate">繼續上課：{resumeCourse.title}</span>
+          </Link>
+        )}
         <div className={cn("rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm", (isLowCredits && !isUserLoading) ? "bg-orange-50 border border-orange-200" : "bg-white border border-border/50")}>
           <div className="flex items-center gap-3">
             <div className={cn("w-10 h-10 rounded-full flex items-center justify-center shrink-0", (isLowCredits && !isUserLoading) ? "bg-orange-100" : "bg-primary/10")}>
@@ -123,7 +132,7 @@ function MobileDashboard() {
                 )}
                 <span className="text-xs text-muted-foreground font-medium">積分</span>
               </div>
-              <p className="text-[10px] text-muted-foreground mt-0.5 whitespace-nowrap">1 積分 = NT$1，用於 AI 工具與進階功能</p>
+              <p className="text-xs text-muted-foreground mt-0.5 whitespace-nowrap">1 積分 = NT$1，用於 AI 工具與進階功能</p>
             </div>
           </div>
           <Link href="/topup" className={cn("px-3 py-1.5 rounded-full text-xs font-bold transition-transform active:scale-95 whitespace-nowrap", (isLowCredits && !isUserLoading) ? "bg-gradient-to-r from-primary to-accent text-white" : "bg-muted text-muted-foreground hover:bg-muted/80")}>
@@ -140,7 +149,7 @@ function MobileDashboard() {
               <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center", item.bg)}>
                 <item.icon className={cn("w-5 h-5", item.color)} />
               </div>
-              <span className="text-[11px] font-medium text-foreground whitespace-nowrap">{item.label}</span>
+              <span className="text-xs font-medium text-foreground whitespace-nowrap">{item.label}</span>
             </div>
           );
           if (item.label === "加入社群") {
@@ -222,7 +231,7 @@ function MobileDashboard() {
                       </div>
                     )}
                     {course.comingSoon && !course.enrolled && (
-                      <div className="absolute top-2 left-2 bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-sm">
+                      <div className="absolute top-2 left-2 bg-amber-500 text-white text-xs font-bold px-1.5 py-0.5 rounded shadow-sm">
                         準備中
                       </div>
                     )}
@@ -243,7 +252,7 @@ function MobileDashboard() {
                               style={{ width: `${progressPct}%` }}
                             />
                           </div>
-                          <span className="text-[10px] font-bold text-muted-foreground">
+                          <span className="text-xs font-bold text-muted-foreground">
                             {course.accessLevel ? `${completedLessons}/${availableLessons}` : `${progressPct}%`}
                           </span>
                         </div>
@@ -314,11 +323,11 @@ function MobileDashboard() {
                           {isArticle ? "知識" : "公告"}
                         </span>
                         {ann.pinned && (
-                          <span className="flex items-center gap-1 bg-red-100 text-red-600 text-[9px] font-bold px-1.5 py-0.5 rounded">
+                          <span className="flex items-center gap-1 bg-red-100 text-red-600 text-xs font-bold px-1.5 py-0.5 rounded">
                             <Pin className="w-3 h-3" /> 置頂
                           </span>
                         )}
-                        <span className="text-[10px] text-muted-foreground">{new Date(ann.createdAt).toLocaleDateString("zh-TW")}</span>
+                        <span className="text-xs text-muted-foreground">{new Date(ann.createdAt).toLocaleDateString("zh-TW")}</span>
                       </div>
                       <h3 className="text-sm font-bold text-foreground line-clamp-1">{ann.title}</h3>
                     </div>

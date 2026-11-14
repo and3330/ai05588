@@ -38,12 +38,12 @@ export default function MyResults() {
       >
         <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-primary/20 to-secondary/20 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
         <div className="relative z-10">
-          <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground flex items-center gap-3">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground flex items-center gap-3">
             <Award className="w-9 h-9 text-primary" />
             我的成果
           </h1>
           <p className="mt-4 text-lg text-muted-foreground max-w-2xl">
-            這裡收集了你在每堂課完成的作業成果。每一份成果都是你建立 AI
+            這裡收集了你在每堂課完成的作業成果。每一份成果都是你
             AI 創業的重要里程碑。
           </p>
         </div>

@@ -1,3 +1,5 @@
+import { useMembership } from "@/hooks/use-membership";
+import { MembersOnlyNotice } from "@/components/members-only-notice";
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -101,6 +103,13 @@ function triggerDownload(url: string, filename?: string | null) {
 }
 
 export default function ResourceDownloads() {
+  const { loaded, isFree } = useMembership();
+  if (!loaded) return null;
+  if (isFree) return <MembersOnlyNotice title="資源下載是學員專屬" note="模板、提示詞與實戰素材在購買任一門課後開放下載。" />;
+  return <ResourceDownloadsPage />;
+}
+
+function ResourceDownloadsPage() {
   const { data: user } = useGetMe();
   const queryClient = useQueryClient();
   const [resources, setResources] = React.useState<Resource[]>([]);
@@ -225,10 +234,10 @@ export default function ResourceDownloads() {
       <motion.div variants={itemVariants} className="sm:hidden bg-primary/5 rounded-3xl p-5 border border-primary/10">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground flex items-center gap-2">
               資源下載中心
             </h1>
-            <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2 pr-4 leading-relaxed">
+            <p className="text-xs text-muted-foreground mt-1 line-clamp-2 pr-4 leading-relaxed">
               學員專屬模板、工具與實戰素材，幫你加速建站與創業
             </p>
           </div>
@@ -241,22 +250,22 @@ export default function ResourceDownloads() {
           <div className="bg-card border border-border/50 rounded-xl p-2 flex flex-col items-center justify-center gap-0.5 shadow-sm">
             <Package className="w-3.5 h-3.5 text-muted-foreground mb-0.5" />
             <div className="text-sm font-bold text-foreground">{resources.length}</div>
-            <div className="text-[9px] text-muted-foreground">總資源</div>
+            <div className="text-xs text-muted-foreground">總資源</div>
           </div>
           <div className="bg-card border border-border/50 rounded-xl p-2 flex flex-col items-center justify-center gap-0.5 shadow-sm">
             <Gift className="w-3.5 h-3.5 text-emerald-500 mb-0.5" />
             <div className="text-sm font-bold text-foreground">{freeCount}</div>
-            <div className="text-[9px] text-muted-foreground">免費</div>
+            <div className="text-xs text-muted-foreground">免費</div>
           </div>
           <div className="bg-card border border-border/50 rounded-xl p-2 flex flex-col items-center justify-center gap-0.5 shadow-sm">
             <Coins className="w-3.5 h-3.5 text-amber-500 mb-0.5" />
             <div className="text-sm font-bold text-foreground">{paidCount}</div>
-            <div className="text-[9px] text-muted-foreground">積分</div>
+            <div className="text-xs text-muted-foreground">積分</div>
           </div>
           <div className="bg-card border border-border/50 rounded-xl p-2 flex flex-col items-center justify-center gap-0.5 shadow-sm">
             <TrendingUp className="w-3.5 h-3.5 text-blue-500 mb-0.5" />
             <div className="text-sm font-bold text-foreground">{totalDownloads}</div>
-            <div className="text-[9px] text-muted-foreground">下載</div>
+            <div className="text-xs text-muted-foreground">下載</div>
           </div>
         </div>
         
@@ -280,7 +289,7 @@ export default function ResourceDownloads() {
             <Sparkles className="w-3.5 h-3.5" />
             學員專屬資源庫
           </div>
-          <h1 className="text-3xl sm:text-4xl font-display font-bold">資源下載中心</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold">資源下載中心</h1>
           <p className="text-white/80 mt-2 text-base sm:text-lg">模板、工具與實戰素材，幫你加速建站與創業</p>
 
           <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -330,7 +339,7 @@ export default function ResourceDownloads() {
                 <CategoryChip key={c} active={categoryFilter === c} onClick={() => setCategoryFilter(c)}>
                   <Icon className="w-3.5 h-3.5" />
                   {categoryLabels[c]}
-                  <span className="text-[10px] opacity-70">({count})</span>
+                  <span className="text-xs opacity-70">({count})</span>
                 </CategoryChip>
               );
             })}
@@ -415,7 +424,7 @@ function CategoryChip({
     <button
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[11px] sm:text-xs font-bold transition-transform active:scale-95 shrink-0",
+        "inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-xs sm:text-xs font-bold transition-transform active:scale-95 shrink-0",
         active
           ? "bg-primary text-white shadow-sm"
           : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent"
@@ -479,21 +488,21 @@ function ResourceCard({
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
-            <span className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded", colors.bg, colors.text)}>
+            <span className={cn("text-xs font-bold px-1.5 py-0.5 rounded", colors.bg, colors.text)}>
               {categoryLabels[r.category] || r.category}
             </span>
             {r.creditCost > 0 ? (
-              <span className="flex items-center gap-0.5 text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
+              <span className="flex items-center gap-0.5 text-xs font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">
                 <Coins className="w-3 h-3" /> {r.creditCost}
               </span>
             ) : (
-              <span className="flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+              <span className="flex items-center gap-0.5 text-xs font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
                 <Gift className="w-3 h-3" /> 免費
               </span>
             )}
             
             {r.fileName && r.fileSize && (
-               <span className="text-[10px] text-muted-foreground ml-auto hidden sm:inline-block">
+               <span className="text-xs text-muted-foreground ml-auto hidden sm:inline-block">
                  {formatFileSize(r.fileSize)}
                </span>
             )}
@@ -501,10 +510,10 @@ function ResourceCard({
           <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug line-clamp-2 [overflow-wrap:anywhere]">{r.title}</h3>
           
           {r.description && (
-            <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed [overflow-wrap:anywhere]">{r.description}</p>
+            <p className="text-xs sm:text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed [overflow-wrap:anywhere]">{r.description}</p>
           )}
 
-          <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground sm:hidden">
+          <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground sm:hidden">
              {r.fileName && r.fileSize && (
                <span className="truncate max-w-[120px]">{formatFileSize(r.fileSize)}</span>
              )}
@@ -522,7 +531,7 @@ function ResourceCard({
             {visibleText ? (
               <div className="space-y-3">
                 <div className={cn("relative rounded-xl border border-border bg-muted/30", expanded ? "" : "max-h-[160px] overflow-hidden")}>
-                  <pre className="min-w-0 max-w-full p-3 text-[11px] sm:text-xs text-foreground whitespace-pre-wrap [overflow-wrap:anywhere] font-mono leading-relaxed">
+                  <pre className="min-w-0 max-w-full p-3 text-xs sm:text-xs text-foreground whitespace-pre-wrap [overflow-wrap:anywhere] font-mono leading-relaxed">
                     {visibleText}
                   </pre>
                   {!expanded && visibleText.length > 200 && (
