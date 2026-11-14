@@ -29,6 +29,7 @@ const AiUpgrade = lazy(() => import("./pages/AiUpgrade"));
 const AiTeam = lazy(() => import("./pages/AiTeam"));
 const ReplitCredits = lazy(() => import("./pages/ReplitCredits"));
 const AiVideoCourse = lazy(() => import("./pages/AiVideoCourse"));
+const AiStarter = lazy(() => import("./pages/AiStarter"));
 const CourseCheckout = lazy(() => import("./pages/CourseCheckout"));
 const Global = lazy(() => import("./pages/Global"));
 const GlobalCheckout = lazy(() => import("./pages/GlobalCheckout"));
@@ -83,6 +84,7 @@ function Router() {
         <Route path="/capture" component={ScreenCapture} />
         <Route path="/articles/:slug" component={Article} />
         <Route path="/replit-credits" component={ReplitCredits} />
+        <Route path="/course/ai-starter" component={AiStarter} />
         <Route path="/course/ai-video/checkout" component={CourseCheckout} />
         <Route path="/course/:productSlug/checkout" component={CourseCheckout} />
         <Route path="/course/ai-video" component={AiVideoCourse} />

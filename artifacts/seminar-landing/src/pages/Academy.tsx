@@ -11,6 +11,7 @@ import {
   GraduationCap,
   LayoutGrid,
   LogIn,
+  Quote,
   Mic,
   Search,
   Sparkles,
@@ -19,11 +20,14 @@ import {
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
+import { IndustryTestimonialsSection } from "../components/IndustryTestimonialsSection";
 import { mediaItems } from "../lib/mediaCoverage";
 import {
   CATALOG,
   DEPARTMENTS,
   FORMAT_LABEL,
+  START_HERE,
+  STUDENT_STORIES,
   TOOLBOX,
   TOOLBOX_FLOW,
   type AcademyFormat,
@@ -87,7 +91,8 @@ function useStudentCounts() {
     useQuery({ queryKey: ["academy", "stats", slugs[2]], queryFn: () => getJson<StatsResponse>(`/api/course-stats/${slugs[2]}`), ...quiet }),
   ];
   const counts: Record<string, number> = {};
-  slugs.forEach((slug, index) => { const value = results[index].data?.count; if (typeof value === "number") counts[slug] = value; });
+  // Only the first three have a course in the system; a later department simply has no count.
+  results.forEach((result, index) => { const value = result.data?.count; if (typeof value === "number") counts[slugs[index]] = value; });
   return counts;
 }
 
@@ -366,11 +371,14 @@ function HeaderSearch({ keyword, onKeyword, onSearch }: { keyword: string; onKey
  * say; anything that differs per course (refunds, access) points to that course's contract.
  */
 const ACADEMY_FAQS: { q: string; a: string }[] = [
-  { q: "我完全沒有技術背景，可以學嗎？", a: "可以。課程是為零基礎的人設計的，不需要會寫程式，只要會打字、會上網，就能跟著做出成果。" },
-  { q: "三門課我該從哪一門開始？", a: "想自己做出一個能收錢的網站或系統，選「AI 創業家」；想讓 AI 幫你分擔團隊的工作，選「AI 超級主理人」；想靠影片接案或做內容，選「AI 商業影音實戰班」。每一門都可以單獨上，不必照順序。" },
+  { q: "我該從哪一門課開始？", a: "看你現在在哪一步。AI 還不太會用，頂多問問問題：從「AI 大學幼幼班」開始，先會用。工具買了一堆，還沒做出屬於自己的東西：上「AI 創業家」，把它做出來。已經有網站或系統，想讓 AI 接手每天的工作：上「AI 超級主理人」，把工作交出去。想靠影片接案或做內容，另外有「AI 商業影音課」。" },
+  { q: "我不會寫程式，也沒有技術背景，可以學嗎？", a: "可以。課程全程用中文，不用寫程式，只要會打字、會上網就能跟著做。" },
+  { q: "我怕跟不上怎麼辦？", a: "那就從「AI 大學幼幼班」開始，一階一階往上走。幼幼班全年齡都能上，用手機就能學。" },
+  { q: "我很忙，沒有時間學。", a: "正因為沒時間，才需要 AI。每天投入 1 個小時就好，持續做，成果才會慢慢出來。" },
+  { q: "除了學費，AI 工具還要另外付錢嗎？", a: "要，這點不騙你，有些 AI 工具需要自己訂閱。不過很多工具一開始都有免費額度，建議先想清楚要拿 AI 做什麼，再去買工具；還沒想清楚之前，用免費的就好。" },
+  { q: "上完課可以賺多少錢？", a: "AI 不是印鈔機，我們不保證你上完課會賺多少錢。能保證的是做得出成果：幼幼班上完會用 AI、手上有自己的作品；AI 創業家上完一定能架出屬於你的網站；AI 超級主理人上完一定會畫出你的組織圖，建好至少一位能上工的 AI 員工。" },
   { q: "可以先看看再決定嗎？", a: "可以。免費註冊後就能試看課程、讀教學文章、逛學員討論區，準備好了再買課。" },
   { q: "買了之後多久可以開始上課？", a: "線上課完成付款後立即開通，你會收到 Email 通知，登入學員後台就能開始看。實體與直播課依該梯次的開課日期。" },
-  { q: "沒有電腦，用手機可以嗎？", a: "手機、平板、電腦都可以上課。如果要做比較大量的操作，建議還是使用電腦。" },
   { q: "付款方式有哪些？", a: "支援信用卡（Visa／Master／JCB／American Express）、Apple Pay、Google Pay、PAY4U、ATM 轉帳等多種方式，海外學員也可以付款。" },
   { q: "可以退費嗎？", a: "退費條件依各課程的購課合約，購買前在該課程頁面都看得到。以「AI 創業家」線上課為例：契約訂立後 7 天內，且僅觀看第一堂教材、尚未開通第二堂、亦未使用任何諮詢服務者，可申請退還全部款項。" },
   { q: "課程由誰提供？", a: "由 KIDVEST ACADEMY LIMITED 越富教育科技事業有限公司（香港）旗下的 AI大學|AI University 提供，台灣地區由育邦文化教育科技股份有限公司代理營運。" },
@@ -435,6 +443,15 @@ export default function Academy() {
   // Popular courses: most students first. Until the counts arrive the written order stands.
   const popular = [...DEPARTMENTS].sort((a, b) => (counts[b.courseSlug] ?? -1) - (counts[a.courseSlug] ?? -1));
 
+  // Only live figures: enrolled students from the API (hidden until large enough), sites students put online.
+  const totalStudents = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  const figures = [
+    ...(totalStudents >= COUNT_FLOOR ? [{ value: totalStudents.toLocaleString("zh-TW"), label: "位學員" }] : []),
+    ...(works.length > 0 ? [{ value: String(works.length), label: "個學員上線的網站" }] : []),
+    { value: String(DEPARTMENTS.length), label: "門課，三階學習路徑" },
+    { value: String(TOOLBOX.length), label: "套系統，學完就能開工" },
+  ];
+
   const toCatalog = (next: CatalogCourse["department"] | "all") => {
     setDept(next);
     setFilter("all");
@@ -460,11 +477,32 @@ export default function Academy() {
                   <span className="block bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-xl leading-snug text-transparent sm:text-3xl">全齡華人的 AI 商業教育學院</span>
                 </h1>
                 <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  從創業、帶 AI 團隊到商業影音，每一門課都用 AI 做出能上線的成果。學完不只是會用工具，還有整套系統可以直接開工。
+                  從零基礎入門、創業、帶 AI 團隊到商業影音，每一門課都用 AI 做出能上線的成果。學完不只是會用工具，還有整套系統可以直接開工。
                 </p>
               </div>
             </div>
 
+          </div>
+        </section>
+
+        {/* Where to start: one situation per course */}
+        <section className="pb-2 pt-10 sm:pt-12" data-testid="academy-start-here">
+          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <SectionHead eyebrow="Start here" title="我該從哪一門開始？" note="會用 → 做出來 → 交出去，三階是同一條路。找到最像你現在的那一句，就是你的下一步。" />
+            <ol className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+              {START_HERE.map(item => {
+                const course = DEPARTMENTS.find(dept => dept.id === item.department)!;
+                return (
+                  <li key={item.department}>
+                    <a href={link(course.href)} className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
+                      <span className="mb-3 w-fit rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{item.stage}</span>
+                      <span className="flex-1 text-base font-bold leading-relaxed">「{item.situation}」</span>
+                      <span className="mt-4 inline-flex items-center gap-1 border-t border-border/70 pt-3 text-sm font-black text-primary">{course.name}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         </section>
 
@@ -473,7 +511,7 @@ export default function Academy() {
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <SectionHead eyebrow="Popular" title="熱門課程" note="依學員人數排序。每一門都對應一種靠 AI 賺錢的能力，可以單修，也可以一路修完。" />
             {/* On a phone the cards sit in one row and are swiped sideways; the next card peeks in to show there is more. */}
-            <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-0 [&::-webkit-scrollbar]:hidden" data-testid="academy-popular">
+            <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-5 xl:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0 [&::-webkit-scrollbar]:hidden" data-testid="academy-popular">
               {popular.map((item, index) => (
                 <article key={item.id} className="group relative flex w-[84%] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-border bg-card sm:w-[46%] lg:w-auto">
                   <div className="relative aspect-[16/9] overflow-hidden bg-muted">
@@ -571,6 +609,31 @@ export default function Academy() {
         </section>
 
         {/* Instructors */}
+        {/* Students: live numbers, stories, and the testimonial videos the course pages use */}
+        <section className="border-t border-border/60 pt-12 sm:pt-16" data-testid="academy-students">
+          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <SectionHead eyebrow="Students" title="學員怎麼說" note="不保證收入，只看做出來的東西。這些是學員自己走過的路。" />
+            <dl className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {figures.map(item => (
+                <div key={item.label} className="flex flex-col-reverse rounded-2xl border border-border bg-card p-4 text-center sm:p-5">
+                  <dt className="mt-1 text-xs font-bold text-muted-foreground sm:text-sm">{item.label}</dt>
+                  <dd className="bg-gradient-to-r from-primary to-accent bg-clip-text text-3xl font-black text-transparent sm:text-4xl">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="grid gap-4 md:grid-cols-2">
+              {STUDENT_STORIES.map(item => (
+                <figure key={item.who} className="flex flex-col rounded-3xl border border-border bg-card p-6">
+                  <Quote className="mb-3 h-7 w-7 text-primary/50" aria-hidden="true" />
+                  <blockquote className="flex-1 text-base font-medium leading-relaxed sm:text-lg">{item.story}</blockquote>
+                  <figcaption className="mt-4 text-sm"><span className="font-black">{item.who}</span><span className="ml-2 text-muted-foreground">{item.course} 學員</span></figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+          <IndustryTestimonialsSection />
+        </section>
+
         <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <SectionHead eyebrow="Faculty" title="講師" />

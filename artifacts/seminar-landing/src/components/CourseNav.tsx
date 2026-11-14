@@ -3,16 +3,17 @@ import { ChevronDown } from "lucide-react";
 
 type NavItem = { label: string; href: string };
 
-/** The course menu: the three courses, shown as the highlighted first entry of the bar. */
+/** The course menu: the four courses, shown as the highlighted first entry of the bar. */
 export function CourseNav({ basePath, mobile = false, onNavigate }: {
   basePath: string;
   mobile?: boolean;
   onNavigate?: () => void;
 }) {
   return <NavDropdown label="AI 課程專區" highlight mobile={mobile} onNavigate={onNavigate} items={[
-    { label: "AI創業家｜VibeCoding賺錢系統", href: `${basePath}/` },
-    { label: "AI 超級主理人｜打造你的第一支 AI 數位軍團", href: `${basePath}/physical-classes` },
-    { label: "AI商業影音實戰班", href: `${basePath}/course/ai-video` },
+    { label: "AI大學幼幼班｜全齡學AI的入門必修課", href: `${basePath}/course/ai-starter` },
+    { label: "AI創業家｜打造你的第一個賺錢系統", href: `${basePath}/` },
+    { label: "AI超級主理人｜讓AI員工持續為你創造收入", href: `${basePath}/physical-classes` },
+    { label: "AI商業影音課｜讓AI做出會成交的商業影片", href: `${basePath}/course/ai-video` },
   ]} />;
 }
 

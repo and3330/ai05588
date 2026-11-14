@@ -14,7 +14,7 @@ export const FORMAT_LABEL: Record<AcademyFormat, string> = {
 };
 
 export type Department = {
-  id: "founder" | "operator" | "video";
+  id: "founder" | "operator" | "video" | "starter";
   name: string;
   tagline: string;
   forWho: string;
@@ -29,7 +29,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "founder",
     name: "AI 創業家",
-    tagline: "不寫程式，用 AI 做出能收錢的系統",
+    tagline: "打造你的第一個賺錢系統",
     forWho: "想把想法變成產品的創業者、接案者、個人品牌",
     outcomes: ["商業模式設計", "無代碼建站與金流", "AI 自動成交流程"],
     href: "/",
@@ -39,7 +39,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "operator",
     name: "AI 超級主理人",
-    tagline: "一個人指揮一支 AI 團隊",
+    tagline: "讓 AI 員工持續為你創造收入",
     forWho: "事情做不完的老闆、主管、一人公司",
     outcomes: ["建立 AI 員工", "設計 AI 工作流", "把重複工作交出去"],
     href: "/physical-classes",
@@ -48,13 +48,24 @@ export const DEPARTMENTS: Department[] = [
   },
   {
     id: "video",
-    name: "AI 商業影音實戰",
-    tagline: "從腳本到成片，做出能賣東西的影片",
+    name: "AI 商業影音課",
+    tagline: "讓 AI 做出會成交的商業影片",
     forWho: "需要廣告片、社群短片、品牌影片的人",
     outcomes: ["AI 腳本與分鏡", "AI 配音與剪輯", "高轉換廣告影片"],
     href: "/course/ai-video",
     image: "https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B45%E6%9C%8819%E6%97%A5%20%E4%B8%8B%E5%8D%8804_02_30.png",
     courseSlug: "ai-video",
+  },
+  // Kept last: the banner artwork and the student counts read the first three by position.
+  {
+    id: "starter",
+    name: "AI 大學幼幼班",
+    tagline: "全齡學 AI 的入門必修課",
+    forWho: "AI 還不太會用的人、想教長輩或同事的人",
+    outcomes: ["聽懂 AI 名詞", "四個手機工具", "第一支 AI 影片"],
+    href: "/course/ai-starter",
+    image: "/images/ai-starter-cover.svg",
+    courseSlug: "ai-starter",
   },
 ];
 
@@ -83,9 +94,21 @@ const [founder, operator, video] = DEPARTMENTS;
 
 export const CATALOG: CatalogCourse[] = [
   {
+    id: "ai-starter",
+    department: "starter",
+    title: "AI大學幼幼班｜全齡學AI的入門必修課",
+    summary: "從 AI 名詞、ChatGPT、Canva、CapCut、NotebookLM 到 5 個實作，用手機做出你的第一支 AI 影片。",
+    format: "online",
+    length: "14 支短影片",
+    href: "/course/ai-starter",
+    image: "/images/ai-starter-cover.svg",
+    // Not on sale in the system yet, so the card only leads to the introduction page.
+    price: { kind: "see", label: "看課程介紹" },
+  },
+  {
     id: "vibecoding",
     department: "founder",
-    title: "AI 創業家｜用 AI 打造你的第一個賺錢系統",
+    title: "AI創業家｜打造你的第一個賺錢系統",
     summary: "從商業模式、無代碼建站、金流到 AI 自動成交，一條龍做出能營運的事業。",
     format: "online",
     length: "17 堂課",
@@ -97,7 +120,7 @@ export const CATALOG: CatalogCourse[] = [
   {
     id: "ai-staff",
     department: "operator",
-    title: "AI 超級主理人｜打造你的第一支 AI 數位軍團",
+    title: "AI超級主理人｜讓AI員工持續為你創造收入",
     summary: "建立自己的 AI 員工與工作流，可選實體到場或線上直播，老師親自陪跑。",
     format: "live",
     length: "實體或線上直播",
@@ -109,7 +132,7 @@ export const CATALOG: CatalogCourse[] = [
   {
     id: "ai-video",
     department: "video",
-    title: "AI 商業影音實戰｜從零打造高質感商業影片",
+    title: "AI商業影音課｜讓AI做出會成交的商業影片",
     summary: "腳本、配音、剪輯到上字幕，學會用 AI 產出廣告影片、社群短片與品牌故事。",
     format: "online",
     length: "10 堂直播＋錄播",
@@ -164,3 +187,17 @@ export const TOOLBOX: Tool[] = [
 ];
 
 export const TOOLBOX_FLOW = ["做內容", "經營社群", "成交收款", "後台管帳"];
+
+/** "Where do I start": one situation per course, in the order of the three stages. */
+export const START_HERE: { stage: string; situation: string; department: Department["id"] }[] = [
+  { stage: "第一階・會用", situation: "AI 還不太會用，頂多拿來問問問題。", department: "starter" },
+  { stage: "第二階・做出來", situation: "AI 工具買了一堆，還沒做出屬於自己的東西。", department: "founder" },
+  { stage: "第三階・交出去", situation: "已經有網站或系統，想讓 AI 接手每天的工作。", department: "operator" },
+  { stage: "專修・影音", situation: "想靠影片接案、做內容，或幫產品拍廣告。", department: "video" },
+];
+
+/** Student stories, as told in the course briefings. Add one only when the student has agreed. */
+export const STUDENT_STORIES: { who: string; course: string; story: string }[] = [
+  { who: "島島永續柑仔店", course: "AI 創業家", story: "用 AI 做出自己的網站，再用這個網站向企業募到一台 150 萬的海廢教育胖卡。" },
+  { who: "鴛姐", course: "AI 超級主理人", story: "現在每天跟一整排 AI 助理一起工作：程式助理、設計助理、報價助理、會計助理。她說：「真的好用。」" },
+];
