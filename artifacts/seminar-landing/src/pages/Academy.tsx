@@ -14,6 +14,7 @@ import {
   Search,
   Sparkles,
   Users,
+  X,
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
@@ -317,7 +318,44 @@ function AccountEntry() {
   return (
     <>
       <a href="/student-portal/login" className={`${cls} hidden border border-border bg-card text-foreground hover:border-primary/50 hover:text-primary sm:inline-flex`} data-testid="academy-login"><LogIn className="h-4 w-4" />登入</a>
-      <a href="/student-portal/register" className={`${cls} inline-flex bg-gradient-to-r from-primary to-accent text-white shadow-md shadow-primary/25`} data-testid="academy-register">免費註冊</a>
+      <a href="/student-portal/register" className={`${cls} inline-flex shrink-0 whitespace-nowrap bg-gradient-to-r from-primary to-accent text-white shadow-md shadow-primary/25`} data-testid="academy-register">免費註冊</a>
+    </>
+  );
+}
+
+/**
+ * Course search, kept out of the way: a magnifier in the top bar that opens the search box
+ * just under the bar. Searching jumps to the catalogue, which filters as you type.
+ */
+function HeaderSearch({ keyword, onKeyword, onSearch }: { keyword: string; onKeyword: (value: string) => void; onSearch: () => void }) {
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    input.current?.focus();
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); toggle.current?.focus(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  return (
+    <>
+      <button ref={toggle} type="button" onClick={() => setOpen(value => !value)} aria-label={open ? "關閉搜尋" : "搜尋課程"} aria-expanded={open} aria-controls="academy-search-panel" data-testid="academy-search-toggle"
+        className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-muted">
+        {open ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
+        {!open && keyword.trim() && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden="true" />}
+      </button>
+      {open && (
+        <div id="academy-search-panel" className="absolute inset-x-0 top-full border-b border-border bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md sm:px-6">
+          <form role="search" onSubmit={event => { event.preventDefault(); setOpen(false); onSearch(); }}
+            className="mx-auto flex max-w-2xl items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-lg shadow-primary/5">
+            <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <input ref={input} value={keyword} onChange={event => onKeyword(event.target.value)} type="search" aria-label="搜尋課程" placeholder="想學什麼？例如：影片、AI 員工"
+              className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base outline-none placeholder:text-muted-foreground/70" data-testid="academy-search" />
+            <button type="submit" className="shrink-0 rounded-xl bg-gradient-to-r from-primary to-accent px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-primary/30 sm:px-6">探索課程</button>
+          </form>
+        </div>
+      )}
     </>
   );
 }
@@ -382,19 +420,11 @@ export default function Academy() {
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30">
-      <Navbar actions={<AccountEntry />} />
+      <Navbar shortBrandOnPhone actions={<><HeaderSearch keyword={keyword} onKeyword={setKeyword} onSearch={() => toCatalog("all")} /><AccountEntry /></>} />
       <main>
-        {/* Top of the page: search first, then the banner — the way a course platform opens. */}
         <section className="relative overflow-hidden pt-24 sm:pt-28">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-gradient-to-b from-primary/10 via-background to-background" />
           <div className="container relative mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
-            <form role="search" onSubmit={event => { event.preventDefault(); toCatalog("all"); }}
-              className="mx-auto mb-4 flex max-w-2xl items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-lg shadow-primary/5 sm:mb-5">
-              <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <input value={keyword} onChange={event => setKeyword(event.target.value)} type="search" aria-label="搜尋課程" placeholder="想學什麼？例如：影片、AI 員工"
-                className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base outline-none placeholder:text-muted-foreground/70" data-testid="academy-search" />
-              <button type="submit" className="shrink-0 rounded-xl bg-gradient-to-r from-primary to-accent px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-primary/30 sm:px-6">探索課程</button>
-            </form>
             <BannerCarousel />
 
             <div className="mt-8 sm:mt-10">
@@ -459,6 +489,12 @@ export default function Academy() {
                     className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold transition-colors ${filter === item.id ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground hover:text-foreground"}`}>{item.label}</button>
                 ))}
               </div>
+              {keyword.trim() && (
+                <button type="button" onClick={() => setKeyword("")} data-testid="academy-keyword-chip"
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-2 text-sm font-bold text-primary">
+                  <span className="truncate">搜尋：{keyword.trim()}</span><X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="sr-only">清除搜尋</span>
+                </button>
+              )}
               <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
                 <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">課程類別</span>
