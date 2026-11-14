@@ -10,6 +10,7 @@ import {
   GraduationCap,
   LayoutGrid,
   LogIn,
+  ShoppingCart,
   Mic,
   Search,
   Sparkles,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
+import { addToCart, removeFromCart, useCart } from "../lib/cart";
 import { Footer } from "../components/Footer";
 import { mediaItems } from "../lib/mediaCoverage";
 import {
@@ -120,6 +122,10 @@ function CourseCard({ course, offer, students }: { course: CatalogCourse; offer:
   const from = offer.plans.length ? Math.min(...offer.plans.map(plan => plan.price)) : null;
   const dept = DEPARTMENTS.find(item => item.id === course.department)!;
   const intro = link(course.href);
+  // Courses with their own plans can go in the cart; AI 超級主理人 is signed up for on its own page.
+  const cart = useCart();
+  const cartable = course.price.kind === "product" && offer.plans.length > 0 ? course.price.slug : null;
+  const inCart = cartable ? cart.has(cartable) : false;
   const primary = "inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-primary to-accent px-2 text-xs font-bold sm:min-h-11 sm:px-4 sm:text-sm text-white shadow-md shadow-primary/25 hover:opacity-95";
   const secondary = "inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-border bg-card px-2 text-xs font-bold sm:min-h-11 sm:px-4 sm:text-sm text-foreground hover:border-primary/50 hover:text-primary";
   return (
@@ -163,6 +169,12 @@ function CourseCard({ course, offer, students }: { course: CatalogCourse; offer:
             <>
               <a href={intro} className={secondary}>看課程介紹</a>
               {offer.buyHref && <a href={link(offer.buyHref)} className={primary} data-testid={`academy-buy-${course.id}`}>購買課程<ArrowRight className="h-4 w-4" /></a>}
+              {cartable && (
+                <button type="button" aria-pressed={inCart} onClick={() => (inCart ? removeFromCart(cartable) : addToCart({ course: cartable }))} data-testid={`academy-cart-${course.id}`}
+                  className={`inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-bold sm:min-h-11 sm:text-sm ${inCart ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-primary/50 hover:text-primary"}`}>
+                  <ShoppingCart className="h-4 w-4" />{inCart ? "已加入購物車（點一下移除）" : "加入購物車"}
+                </button>
+              )}
             </>
           )}
         </div>

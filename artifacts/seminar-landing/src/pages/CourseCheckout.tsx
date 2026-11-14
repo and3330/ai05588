@@ -27,8 +27,9 @@ import {
 } from "lucide-react";
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "../components/PurchaseAgreement";
 import { Footer } from "../components/Footer";
-import type { CoursePick } from "../components/DualCourseCheckout";
-import { AddCourseRow, type AddedCourse } from "../components/AddCourseRow";
+import { AddCoursesPanel, sellableAlone, VOUCHER_COURSE, type AddableCourse, type AddedCourse, type CoursePlans } from "../components/AddCoursesPanel";
+import { addToCart, clearCart, readCart, removeFromCart, useCart } from "../lib/cart";
+import { DEPARTMENTS } from "../config/academy";
 import { Pay4uTutorial } from "../components/Pay4uTutorial";
 import { tracking } from "../lib/tracking";
 import { useSimplified } from "../lib/useSimplified";
@@ -37,14 +38,24 @@ const SHOW_ECPAY_INSTALLMENTS = true;
 
 const VIBE_PLAN_CODE = "ai-video-startup";
 /**
- * Courses that can share one order. The order endpoint takes at most two course plans and
- * keeps AI 超級主理人 packages (seat vouchers) on their own, so that course is not listed.
+ * Courses a cart can hold together, with the name, line and banner the academy home uses.
+ * AI 超級主理人 is not among them: its packages carry class vouchers and the order endpoint
+ * keeps them in an order of their own, so the cart links to its own sign-up instead.
  */
-const COMBINABLE: CoursePick[] = [
-  { slug: "ai-starter", label: "AI 大學幼幼班" },
-  { slug: "vibecoding", label: "AI 創業家" },
-  { slug: "ai-video", label: "AI 商業影音課" },
-];
+const department = (courseSlug: string) => DEPARTMENTS.find((item) => item.courseSlug === courseSlug)!;
+const COMBINABLE: AddableCourse[] = ["ai-starter", "vibecoding", "ai-video"].map((slug) => {
+  const dept = department(slug);
+  return { slug, label: dept.name, tagline: dept.tagline, image: dept.image };
+});
+/**
+ * AI 超級主理人 in a cart: bought as a package with a class voucher, the date picked later in
+ * the student portal. Choosing a date while buying stays on that course's own sign-up page.
+ */
+const STAFF_COURSE = department(VOUCHER_COURSE);
+const STAFF_ADDABLE: AddableCourse = {
+  slug: VOUCHER_COURSE, label: STAFF_COURSE.name, tagline: STAFF_COURSE.tagline, image: STAFF_COURSE.image,
+  note: "含一張選課券，付款後到學員後台選上課日期。想現在就選日期：", noteHref: "/checkout?course=ai-staff-gorkbot", noteLink: "到主理人報名頁",
+};
 /** AI 創業家 and its main plan; the plan's price is the centrally managed founder price. */
 const FOUNDER_PRODUCT = "vibecoding";
 const FOUNDER_PLAN = "vibe02";
@@ -134,7 +145,12 @@ export default function CourseCheckout() {
   const sharedCourse = (entryParams.get("course") || "").split(",")[0].trim().toLowerCase();
   const productSlug = matchesProductCheckout
     ? routeParams?.productSlug?.toLowerCase()
-    : matchesShared || matchesWebout ? (/^[a-z0-9-]+$/.test(sharedCourse) ? sharedCourse : FOUNDER_PRODUCT) : undefined;
+    : matchesShared || matchesWebout
+      ? (/^[a-z0-9-]+$/.test(sharedCourse) ? sharedCourse
+        // The cart icon opens /checkout?cart=1: start from what is in the cart. A plain
+        // /checkout is an ad link and always means AI 創業家.
+        : (entryParams.get("cart") ? readCart().find((item) => COMBINABLE.some((course) => course.slug === item.course))?.course : undefined) ?? FOUNDER_PRODUCT)
+      : undefined;
   // Where the buyer came from, kept in the values the older founder page recorded
   // ("webout", or whatever ?src= carried); otherwise the page names itself.
   const entrySource = matchesWebout ? "webout" : (entryParams.get("src") || "").trim().slice(0, 40) || undefined;
@@ -149,17 +165,19 @@ export default function CourseCheckout() {
       setError(validation);
       return true;
     }
-    if (extra) {
+    if (extras.length > 0) {
       setShowPaymentModal(false); setLoading(true); setError("");
       try {
         if (gateway === "ecpay" && orderTotalTwd < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
         if (includesPhysicalClass && (!cohortState.selected || !isBookable(cohortState.selected))) throw new Error("請先選擇開放報名的梯次");
+        if (attendanceMissing) throw new Error("請先勾選 AI 超級主理人的參加條款");
         const res = await fetch("/api/course-bundles/checkout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             items: [
               { planCode: selectedPlan!.code, cohortId: cohortState.selected?.id, addonIds: selectedEligibleAddonIds },
-              { planCode: extra.plan.code, cohortId: extra.cohort?.id },
+              ...extras.map((item) => ({ planCode: item.plan.code, cohortId: item.cohort?.id })),
             ],
+            ...(packageInCart ? { attendanceConsent: true, attendancePolicyVersion: attendancePolicy!.version } : {}),
             gateway, installment, name: name.trim(), email: email.trim(), phone: fullPhone(), password, contractVersion: CONTRACT_VERSION,
             referralCode: effectiveReferralCode(), source: checkoutSource }) });
         const data = await res.json().catch(() => ({}));
@@ -168,6 +186,8 @@ export default function CourseCheckout() {
         if (data.amountTwd !== orderTotalTwd) throw new Error(`伺服器確認的應付金額為 TWD ${data.amountTwd.toLocaleString()}，與頁面顯示不同，尚未付款，請重新整理後確認。`);
         const id = data.bundleId ?? data.registrationId;
         if (id != null && data.statusToken) { try { sessionStorage.setItem(`bundle-status:${id}`, data.statusToken); } catch { /* token also in session */ } }
+        // The order now holds these courses; the cart starts empty next time.
+        clearCart();
         dispatchCohortPayment({ ...(data.checkout?.type ? data.checkout : data), registrationId: undefined, statusToken: undefined });
       } catch (e) { setError(e instanceof Error ? e.message : "付款失敗"); }
       finally { setLoading(false); }
@@ -229,29 +249,70 @@ export default function CourseCheckout() {
   const [loadingCampaign, setLoadingCampaign] = useState(true);
   const [catalogueReload, setCatalogueReload] = useState(0);
   const thisCourse = COMBINABLE.find((course) => course.slug === productSlug);
-  const addable = thisCourse ? COMBINABLE.filter((course) => course.slug !== productSlug) : [];
+  const addable = thisCourse ? [...COMBINABLE.filter((course) => course.slug !== productSlug), STAFF_ADDABLE] : [];
   const dualEligible = !starterEntry && addable.length > 0;
-  // The second course of the order: a line of this cart. A link can name it (?course=a,b,
-  // or the older ?mode=dual, which meant AI 創業家 + AI 商業影音課); its options then open ready.
-  const [extraItem, setExtraItem] = useState<AddedCourse | null>(null);
-  const [presetExtraSlug] = useState<string>(() => {
-    if (!dualEligible) return "";
-    const named = (params.get("course") || "").split(",")[1]?.trim().toLowerCase();
-    if (named && addable.some((course) => course.slug === named)) return named;
-    if (params.get("mode") === "dual") return productSlug === "vibecoding" ? "ai-video" : productSlug === "ai-video" ? "vibecoding" : "";
-    return "";
-  });
-  // Whether two courses may share an order, and what the pair saves; set in the admin.
-  const [pairOffer, setPairOffer] = useState<{ enabled: boolean; discountTwd: number } | null>(null);
+  // The other courses of the order are the rest of the cart. A link can name them too
+  // (?course=a,b,c, or the older ?mode=dual, which meant AI 創業家 + AI 商業影音課).
+  const cart = useCart();
+  useEffect(() => {
+    if (!dualEligible) return;
+    const named = (params.get("course") || "").split(",").slice(1).map((slug) => slug.trim().toLowerCase());
+    if (params.get("mode") === "dual") named.push(productSlug === "vibecoding" ? "ai-video" : "vibecoding");
+    for (const slug of named) if (addable.some((course) => course.slug === slug) && !readCart().some((item) => item.course === slug)) addToCart({ course: slug });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dualEligible, productSlug]);
+  const linkNamedMore = (params.get("course") || "").includes(",") || params.get("mode") === "dual";
+  // What buying several courses takes off, and whether it is allowed at all; set in the admin.
+  const [pairOffer, setPairOffer] = useState<{ enabled: boolean; discountTwd: number; tripleDiscountTwd: number } | null>(null);
   useEffect(() => {
     if (!dualEligible) return;
     let alive = true;
     fetch("/api/course-bundles/offer")
       .then((response) => (response.ok ? response.json() : null))
-      .then((data) => { if (alive && data && typeof data.enabled === "boolean") setPairOffer({ enabled: data.enabled, discountTwd: Math.max(0, Number(data.discountTwd) || 0) }); })
+      .then((data) => {
+        if (!alive || !data || typeof data.enabled !== "boolean") return;
+        const two = Math.max(0, Number(data.discountTwd) || 0);
+        const three = Number.isSafeInteger(data.tripleDiscountTwd) && data.tripleDiscountTwd >= 0 ? data.tripleDiscountTwd : two;
+        setPairOffer({ enabled: data.enabled, discountTwd: two, tripleDiscountTwd: three });
+      })
       .catch(() => {});
     return () => { alive = false; };
   }, [dualEligible]);
+  // The terms a package buyer agrees to, and whether they have.
+  const [attendancePolicy, setAttendancePolicy] = useState<{ version: string; text: string } | null>(null);
+  const [attendanceAgreed, setAttendanceAgreed] = useState(false);
+  // Plans of the other courses, for the cards and for pricing the cart's lines.
+  const [coursePlans, setCoursePlans] = useState<Record<string, CoursePlans>>({});
+  useEffect(() => {
+    if (!dualEligible) return;
+    const controller = new AbortController();
+    setCoursePlans(Object.fromEntries(addable.map((course) => [course.slug, "loading" as const])));
+    // Packages are listed by their own endpoint, which also knows whether this buyer gets the alumni price.
+    fetch("/api/staff-packages", { credentials: "include", signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !Array.isArray(data.packages)) throw new Error("packages");
+        const alumni = data.isAlumni === true;
+        setCoursePlans((current) => ({ ...current, [VOUCHER_COURSE]: (data.packages as { planCode: string; title: string; deliveryMode: "physical" | "live"; newStudentPriceTwd: number; alumniPriceTwd: number; isActive: boolean }[])
+          .filter((pack) => pack.isActive)
+          .map((pack) => ({ code: pack.planCode, title: pack.title, price: alumni && pack.alumniPriceTwd > 0 ? pack.alumniPriceTwd : pack.newStudentPriceTwd,
+            description: alumni ? "已套用舊生價" : null, seatDeliveryMode: pack.deliveryMode, grantsCourseCodes: [VOUCHER_COURSE] })) }));
+        const policy = data.attendancePolicy;
+        if (policy && typeof policy.version === "string" && typeof policy.text === "string") setAttendancePolicy({ version: policy.version, text: policy.text });
+      })
+      .catch(() => { if (!controller.signal.aborted) setCoursePlans((current) => ({ ...current, [VOUCHER_COURSE]: "error" })); });
+    for (const course of addable.filter((entry) => entry.slug !== VOUCHER_COURSE)) {
+      fetch(`/api/products/${encodeURIComponent(course.slug)}`, { signal: controller.signal })
+        .then(async (response) => {
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !Array.isArray(data.plans)) throw new Error("plans");
+          setCoursePlans((current) => ({ ...current, [course.slug]: data.plans }));
+        })
+        .catch(() => { if (!controller.signal.aborted) setCoursePlans((current) => ({ ...current, [course.slug]: "error" })); });
+    }
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dualEligible, productSlug]);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -411,22 +472,41 @@ export default function CourseCheckout() {
   const basketTotal = discountedCourseSubtotal + addonTotal;
   const physicalTotal = includesPhysicalClass || !physicalAllowed ? 0 : (cohortState.selected ? newStudentPrice(cohortState.selected) : 0) * 100;
   const payableTotal = basketTotal + physicalTotal;
-  // Two courses can share an order when the first plan sells exactly one course and holds no
-  // seat voucher, and the pair is switched on. The order endpoint applies the same rules.
+  // Other courses can join the order when this plan sells exactly one course and holds no
+  // seat voucher, and multi-course orders are switched on. The order endpoint applies the same rules.
   const firstGrants = selectedPlan?.grantsCourseCodes ?? (productSlug ? [productSlug] : []);
   const canPair = dualEligible && pairOffer?.enabled === true && !!selectedPlan && firstGrants.length === 1 && !seatVoucherPlan;
-  const extra = canPair && extraItem && !firstGrants.includes(extraItem.slug) ? extraItem : null;
-  // The pair discount comes off the two plan prices, never more than they add up to.
-  const pairDiscountTwd = extra ? Math.min(pairOffer!.discountTwd, (selectedPlan?.price ?? 0) + extra.plan.price) : 0;
-  const orderTotalTwd = payableTotal / 100 + (extra ? extra.plan.price - pairDiscountTwd : 0);
-  const formattedPayableTotal = extra
+  const extras: AddedCourse[] = canPair ? cart.items.flatMap((item) => {
+    const course = addable.find((entry) => entry.slug === item.course);
+    const list = coursePlans[item.course];
+    if (!course || firstGrants.includes(item.course) || !Array.isArray(list)) return [];
+    const sellable = list.filter((plan) => sellableAlone(plan, item.course));
+    // A line added without a plan (from a course card elsewhere) opens on the first online plan.
+    const plan = sellable.find((entry) => entry.code === item.plan) ?? (item.plan ? undefined : sellable.find((entry) => !entry.includesPhysicalClass));
+    if (!plan || (plan.includesPhysicalClass && !item.cohortId)) return [];
+    return [{ slug: course.slug, label: course.label, plan, cohort: item.cohortId ? { id: item.cohortId, name: item.cohortName ?? "", place: item.cohortPlace ?? "" } : null }];
+  }) : [];
+  const packageInCart = extras.some((item) => item.slug === VOUCHER_COURSE);
+  const attendanceMissing = packageInCart && !(attendancePolicy && attendanceAgreed);
+  const extrasTwd = extras.reduce((sum, item) => sum + item.plan.price, 0);
+  const courseCount = 1 + extras.length;
+  // Two courses and three-or-more each have one amount; it never exceeds the plan prices.
+  const pairDiscountTwd = extras.length === 0 || !pairOffer ? 0
+    : Math.min(courseCount >= 3 ? pairOffer.tripleDiscountTwd : pairOffer.discountTwd, (selectedPlan?.price ?? 0) + extrasTwd);
+  const orderTotalTwd = payableTotal / 100 + extrasTwd - pairDiscountTwd;
+  const formattedPayableTotal = extras.length > 0
     ? formatPlanMoney(orderTotalTwd)
     : addonTotal > 0
     ? formatServiceMoney(payableTotal)
     : formatPlanMoney(payableTotal / 100);
+  // The course this page opened on is a line of the cart as well.
+  useEffect(() => {
+    if (thisCourse && selectedCode && firstGrants.length === 1 && !seatVoucherPlan) addToCart({ course: thisCourse.slug, plan: selectedCode });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thisCourse?.slug, selectedCode]);
   const selectedEligibleAddonIds = selectedAddons.map((service) => service.id);
   const pay4uCashInstalment = productSlug === FOUNDER_PRODUCT && selectedPlan?.code === FOUNDER_PLAN
-    && selectedAddons.length === 0 && !includesPhysicalClass && !cohortState.selected && !seatVoucherPlan && !extra;
+    && selectedAddons.length === 0 && !includesPhysicalClass && !cohortState.selected && !seatVoucherPlan && extras.length === 0;
   const hasSelectedAddons = selectedEligibleAddonIds.length > 0;
   const physicalPayment = useCohortPaymentConfirmation(JSON.stringify([
     productSlug, selectedCode, physicalAllowed, includesPhysicalClass, cohortState.selectedId, cohortState.selected,
@@ -595,6 +675,10 @@ export default function CourseCheckout() {
       }
       setPartnerApplied(applied);
       setPartnerError("");
+    }
+    if (attendanceMissing) {
+      setError("請先勾選 AI 超級主理人的參加條款");
+      return;
     }
     if (typeof window.fbq === "function") {
       window.fbq("track", "InitiateCheckout", {
@@ -1126,33 +1210,40 @@ export default function CourseCheckout() {
               {onlinePlan && <button type="button" className="text-primary underline mt-2" onClick={() => setSelectedCode(onlinePlan.code)}>改選純線上方案</button>}
             </div>
           )}
-          {extra && (
-            <div className="mt-2 border-t border-border pt-5" data-testid="cart-extra-line">
-              <p className="mb-2 text-sm font-bold">{extra.label}</p>
-              <div className="flex items-center gap-3 rounded-xl border-2 border-primary bg-primary/5 p-4">
-                <span className="min-w-0 flex-1">
-                  <span className="block font-black">{extra.plan.title}</span>
-                  {extra.cohort && <span className="mt-0.5 block text-xs text-muted-foreground">梯次：{extra.cohort.name}・{extra.cohort.location}</span>}
-                </span>
-                <span className="shrink-0 text-xl font-black text-primary">{formatPlanMoney(extra.plan.price)}</span>
-                <button type="button" onClick={() => { setExtraItem(null); setError(""); setShowPaymentModal(false); }} className="shrink-0 text-sm font-bold text-muted-foreground underline hover:text-foreground" data-testid="cart-extra-remove">移除</button>
-              </div>
-            </div>
+          {extras.length > 0 && (
+            <ul className="mt-2 space-y-3 border-t border-border pt-5" data-testid="cart-extra-lines">
+              {extras.map((item) => (
+                <li key={item.slug} data-testid={`cart-line-${item.slug}`}>
+                  <p className="mb-2 text-sm font-bold">{item.label}</p>
+                  <div className="flex items-center gap-3 rounded-xl border-2 border-primary bg-primary/5 p-4">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-black">{item.plan.title}</span>
+                      {item.cohort && <span className="mt-0.5 block text-xs text-muted-foreground">梯次：{item.cohort.name}{item.cohort.place ? `・${item.cohort.place}` : ""}</span>}
+                      {item.plan.seatDeliveryMode && <span className="mt-0.5 block text-xs text-muted-foreground">含一張{item.plan.seatDeliveryMode === "live" ? "直播" : "實體"}選課券，付款後到學員後台選日期</span>}
+                    </span>
+                    <span className="shrink-0 text-xl font-black text-primary">{formatPlanMoney(item.plan.price)}</span>
+                    <button type="button" onClick={() => { removeFromCart(item.slug); setError(""); setShowPaymentModal(false); }} className="shrink-0 text-sm font-bold text-muted-foreground underline hover:text-foreground" data-testid={`cart-remove-${item.slug}`}>移除</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
-          {canPair && !extra && (
-            <div className="mt-2 border-t border-border pt-5" data-testid="purchase-mode">
-              <p className="mb-2 text-sm font-bold">還想一起帶走？</p>
-              <ul className="space-y-2">
-                {addable.filter((course) => !firstGrants.includes(course.slug)).map((course) => (
-                  <AddCourseRow key={course.slug} slug={course.slug} label={course.label} startOpen={presetExtraSlug === course.slug}
-                    onAdd={(added) => {
-                      // An order of two courses takes no partner code, so one typed earlier is dropped.
-                      setExtraItem(added); setHasPartnerCode(false); setPartnerCodeInput(""); setPartnerApplied(null); setPartnerError("");
-                      setError(""); setShowPaymentModal(false); setShowAddonModal(false);
-                    }} />
-                ))}
-              </ul>
-            </div>
+          {canPair && (
+            <AddCoursesPanel
+              courses={addable.filter((course) => !firstGrants.includes(course.slug))}
+              plans={coursePlans}
+              added={extras}
+              cartCount={courseCount}
+              offer={pairOffer}
+              startOpen={linkNamedMore}
+              onAdd={(added) => {
+                addToCart({ course: added.slug, plan: added.plan.code, ...(added.cohort ? { cohortId: added.cohort.id, cohortName: added.cohort.name, cohortPlace: added.cohort.place } : {}) });
+                // An order of several courses takes no partner code, so one typed earlier is dropped.
+                setHasPartnerCode(false); setPartnerCodeInput(""); setPartnerApplied(null); setPartnerError("");
+                setError(""); setShowPaymentModal(false); setShowAddonModal(false);
+              }}
+              onRemove={(slug) => { removeFromCart(slug); setError(""); setShowPaymentModal(false); }}
+            />
           )}
           </section>
 
@@ -1276,8 +1367,8 @@ export default function CourseCheckout() {
             </div>
 
             {/* Partner / coupon code */}
-            {extra && <p className="rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground" data-testid="partner-code-off">兩門課一起買時不能再用合作折扣碼。</p>}
-            <div className={`rounded-xl border border-border bg-muted/30 p-3 ${extra ? "hidden" : ""}`}>
+            {extras.length > 0 && <p className="rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground" data-testid="partner-code-off">一次買多門課時不能再用合作折扣碼。</p>}
+            <div className={`rounded-xl border border-border bg-muted/30 p-3 ${extras.length > 0 ? "hidden" : ""}`}>
               <label className="flex items-start gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -1346,6 +1437,14 @@ export default function CourseCheckout() {
                 </div>
               )}
             </div>
+
+            {packageInCart && attendancePolicy && (
+              <label className="flex items-start gap-2 cursor-pointer select-none rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5" data-testid="attendance-terms">
+                <input type="checkbox" checked={attendanceAgreed} onChange={(event) => { setAttendanceAgreed(event.target.checked); setError(""); }}
+                  data-testid="checkout-attendance-agreement" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-border" />
+                <span className="text-xs leading-relaxed text-sky-950"><b>AI 超級主理人參加條款：</b>{attendancePolicy.text}</span>
+              </label>
+            )}
 
             {/* Terms agreement */}
             <label className="flex items-start gap-2 cursor-pointer select-none px-3 py-2.5 rounded-xl bg-muted/30">
@@ -1487,10 +1586,10 @@ export default function CourseCheckout() {
                 <span className="shrink-0">{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span>
               </div>
             )}
-            {extra && (
+            {extras.length > 0 && (
               <div className="border-t border-border mt-4 pt-4 space-y-2 text-sm" data-testid="summary-extra-line">
-                <div className="flex items-baseline justify-between gap-3"><span className="min-w-0">{extra.label}・{extra.plan.title}</span><span className="shrink-0 font-bold">{formatPlanMoney(extra.plan.price)}</span></div>
-                {pairDiscountTwd > 0 && <div className="flex items-baseline justify-between gap-3 font-bold text-green-600" data-testid="summary-pair-discount"><span>兩門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
+                {extras.map((item) => <div key={item.slug} className="flex items-baseline justify-between gap-3"><span className="min-w-0">{item.label}・{item.plan.title}</span><span className="shrink-0 font-bold">{formatPlanMoney(item.plan.price)}</span></div>)}
+                {pairDiscountTwd > 0 && <div className="flex items-baseline justify-between gap-3 font-bold text-green-600" data-testid="summary-pair-discount"><span>{courseCount} 門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
               </div>
             )}
             <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between" data-testid="checkout-payable-total" aria-live="polite">
@@ -1687,8 +1786,8 @@ export default function CourseCheckout() {
                           <span>{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span>
                         </div>
                       )}
-                      {extra && <div className="flex justify-between gap-3"><span>{extra.label}・{extra.plan.title}</span><span>{formatPlanMoney(extra.plan.price)}</span></div>}
-                  {extra && pairDiscountTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>兩門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
+                      {extras.map((item) => <div key={item.slug} className="flex justify-between gap-3"><span>{item.label}・{item.plan.title}</span><span>{formatPlanMoney(item.plan.price)}</span></div>)}
+                  {pairDiscountTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>{courseCount} 門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
                   <div className="border-t border-border pt-2 flex justify-between gap-3 font-black" data-testid="payment-payable-total">
                         <span>應付總額</span>
                         <span>{formattedPayableTotal}</span>
@@ -1726,8 +1825,8 @@ export default function CourseCheckout() {
                   <div className="flex justify-between gap-3"><span>{selectedPlan?.title}</span><span>{formatPlanMoney(finalPrice)}</span></div>
                   {cohortState.selected && <div className="flex justify-between gap-3"><span>{cohortState.selected.deliveryMode === "live" ? "直播課" : "實體課"}：{cohortState.selected.name}</span><span>{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span></div>}
                   {selectedAddons.map(service => <div key={service.id} className="flex justify-between gap-3"><span>{service.name}</span><span>{formatServiceMoney(service.price)}</span></div>)}
-                  {extra && <div className="flex justify-between gap-3"><span>{extra.label}・{extra.plan.title}</span><span>{formatPlanMoney(extra.plan.price)}</span></div>}
-                  {extra && pairDiscountTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>兩門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
+                  {extras.map((item) => <div key={item.slug} className="flex justify-between gap-3"><span>{item.label}・{item.plan.title}</span><span>{formatPlanMoney(item.plan.price)}</span></div>)}
+                  {pairDiscountTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>{courseCount} 門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
                   <div className="border-t border-border pt-2 flex justify-between gap-3 font-black" data-testid="payment-payable-total"><span>應付總額</span><span>{formattedPayableTotal}</span></div>
                 </div>
                 <div className="flex flex-col items-center gap-1.5 pb-1">

@@ -4,7 +4,7 @@ import { db } from "@workspace/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { usersTable, courseBundlesTable as bundles, commerceSettingsTable } from "@workspace/db/schema";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
-import { reserveCourseBundle, validateBundleInput, readDualCourseOffer, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
+import { reserveCourseBundle, validateBundleInput, readDualCourseOffer, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
 import { createCohortGatewayCheckout } from "../lib/cohortGateways";
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { getBaseUrl } from "../lib/base-url";
@@ -31,16 +31,25 @@ async function admin(req:Request,res:Response,next:NextFunction) {
     next();
   } catch { res.status(503).json({message:"無法驗證管理員權限"}); }
 }
-router.get("/course-bundles/offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await readDualCourseOffer()); }));
-router.get("/admin/dual-course-offer",admin,run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await readDualCourseOffer()); }));
+// The offer as the pages need it: the two-course amount as before, plus what three courses take off and the order's limit.
+async function offerPayload() {
+  const offer = await readDualCourseOffer();
+  return { enabled: offer.enabled, discountTwd: offer.discountTwd, tripleDiscountTwd: multiCourseDiscountTwd(offer, 3), maxCourses: MAX_ORDER_COURSES };
+}
+router.get("/course-bundles/offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await offerPayload()); }));
+router.get("/admin/dual-course-offer",admin,run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await offerPayload()); }));
 router.put("/admin/dual-course-offer",requireSameOrigin,admin,run(async (req,res) => {
-  const {enabled,discountTwd} = req.body ?? {};
+  const {enabled,discountTwd,tripleDiscountTwd} = req.body ?? {};
   if (typeof enabled !== "boolean" || !Number.isSafeInteger(discountTwd) || discountTwd < 0) throw new CohortCheckoutError("請提供啟用狀態與非負整數折扣金額");
-  const value = {enabled,discountTwd};
+  if (tripleDiscountTwd !== undefined && (!Number.isSafeInteger(tripleDiscountTwd) || tripleDiscountTwd < 0)) throw new CohortCheckoutError("三門課折扣須為非負整數");
+  // Left out, the three-course amount keeps whatever was stored before.
+  const previous = await readDualCourseOffer() as { tripleDiscountTwd?: unknown };
+  const triple = tripleDiscountTwd ?? (Number.isSafeInteger(previous.tripleDiscountTwd) ? previous.tripleDiscountTwd : undefined);
+  const value = {enabled,discountTwd,...(triple === undefined ? {} : {tripleDiscountTwd: triple})} as {enabled:boolean;discountTwd:number};
   await db.insert(commerceSettingsTable).values({key:"dual_course_offer",value}).onConflictDoUpdate({
     target:commerceSettingsTable.key,set:{value,updatedAt:new Date()},
   });
-  res.json(value);
+  res.json(await offerPayload());
 }));
 router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => {
   let bundleId:string|undefined;

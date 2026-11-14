@@ -4,7 +4,7 @@ import test, { after } from "node:test";
 import { db, pool } from "@workspace/db";
 import * as s from "@workspace/db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { reserveCourseBundle, finalizeBundlePaymentInTransaction, attachBundleCheckout, failBundleCheckout, readDualCourseOffer, refreshBundle, sessionsOverlap, validateBundleInput, type BundleInput } from "./courseBundleCommerce";
+import { reserveCourseBundle, finalizeBundlePaymentInTransaction, attachBundleCheckout, failBundleCheckout, readDualCourseOffer, multiCourseDiscountTwd, refreshBundle, sessionsOverlap, validateBundleInput, type BundleInput } from "./courseBundleCommerce";
 import { finalizeCohortPaymentInTransaction, getCohortIntentByReference, reserveCohort } from "./cohortCommerce";
 import { getUserCourseAccess, isLessonAllowedByCourseAccess } from "./courseAccess";
 
@@ -401,4 +401,95 @@ test("policy boundary: adjacency is not overlap and malformed arrays/coupons rej
     [{startsAt:"2099-01-01T00:30:00Z",endsAt:"2099-01-01T02:00:00Z"}]),true,"compare instants, not date strings");
   assert.throws(()=>validateBundleInput({items:null} as unknown as BundleInput));
   assert.throws(()=>validateBundleInput({items:[null]} as unknown as BundleInput));
+});
+test("three courses in one order: three-course discount, fallback to the two-course amount, absurd counts rejected (rollback)",async()=>{
+  assert.equal(multiCourseDiscountTwd({discountTwd:500},1),0);
+  assert.equal(multiCourseDiscountTwd({discountTwd:500},2),500);
+  assert.equal(multiCourseDiscountTwd({discountTwd:500},3),500,"unset three-course amount falls back");
+  assert.equal(multiCourseDiscountTwd({discountTwd:500,tripleDiscountTwd:1500},3),1500);
+  assert.equal(multiCourseDiscountTwd({discountTwd:500,tripleDiscountTwd:-1},3),500,"an invalid stored amount is ignored");
+  await rollback(async tx=>{
+    const key=`triple-fixture-${crypto.randomUUID()}`;
+    const slugs=["vibecoding","ai-video","ai-starter"];
+    const courses=await tx.select().from(s.coursesTable).where(inArray(s.coursesTable.slug,slugs));
+    assert.equal(courses.length,3,"The three course records must exist");
+    const [product]=await tx.insert(s.productsTable).values({slug:key,title:"Disposable triple test",originalPrice:10000,currency:"TWD",deadline:new Date("2099-01-01")}).returning();
+    const plans=await tx.insert(s.productPlansTable).values(courses.map((c,i)=>({
+      productId:product.id,code:`${key}-${i}`,title:`Fixture ${c.slug}`,price:3000+i*1000,grantsCourseCodes:[c.slug],
+    }))).returning();
+    const users=await tx.insert(s.usersTable).values(Array.from({length:4},(_,i)=>({
+      name:"Disposable fixture",email:`${key}-${i}@example.invalid`,passwordHash:"not-a-password",isActive:false,
+    }))).returning();
+    const setOffer=async(value:Record<string,unknown>)=>{
+      await tx.insert(s.commerceSettingsTable).values({key:"dual_course_offer",value:value as never})
+        .onConflictDoUpdate({target:s.commerceSettingsTable.key,set:{value:value as never}});
+    };
+    const input=(userIndex:number,count:number):BundleInput=>({userId:users[userIndex].id,gateway:"stripe",contractVersion:"v1.2",statusTokenHash:"fixture-token",
+      items:plans.slice(0,count).map(p=>({planCode:p.code}))});
+    const sum=3000+4000+5000;
+
+    await setOffer({enabled:true,discountTwd:500,tripleDiscountTwd:1500});
+    const three=await reserveCourseBundle(tx,input(0,3));
+    assert.equal(three.items.length,3);
+    assert.equal(three.discountTwd,1500);
+    assert.equal(three.amountTwd,sum-1500);
+    const lines=await tx.select().from(s.orderLinesTable).where(eq(s.orderLinesTable.orderId,three.orderId));
+    assert.equal(lines.length,3);
+    assert.equal(lines.reduce((n,l)=>n+l.unitAmount,0),(sum-1500)*100,"the order lines add up to what is charged");
+
+    await setOffer({enabled:true,discountTwd:500});
+    const fallback=await reserveCourseBundle(tx,input(1,3));
+    assert.equal(fallback.discountTwd,500);
+    assert.equal(fallback.amountTwd,sum-500);
+    const two=await reserveCourseBundle(tx,input(2,2));
+    assert.equal(two.discountTwd,500);
+    assert.equal(two.amountTwd,7000-500);
+
+    await setOffer({enabled:false,discountTwd:500,tripleDiscountTwd:1500});
+    // A buyer with no order waiting, so the refusal is the switched-off offer and not a resumed one.
+    await assert.rejects(reserveCourseBundle(tx,input(3,3)),/未開放/);
+    assert.throws(()=>validateBundleInput({...input(0,3),items:Array.from({length:21},(_,i)=>({planCode:`plan-${i}`}))}),/最多 20 門/);
+    assert.throws(()=>validateBundleInput({...input(0,3),partnerCode:"ANY"}),/不可與優惠碼併用/);
+  });
+});
+
+test("a seat-voucher package shares an order with another course: one payment, voucher issued once, other course granted (rollback)",async()=>{
+  await rollback(async tx=>{
+    const key=`mixed-fixture-${crypto.randomUUID()}`;
+    await tx.insert(s.staffContentSettingsTable).values({key:"staff",value:{staffAccessLevelId:null,entrepreneurAccessLevelId:null,monthlyLiveEnabled:false}}).onConflictDoNothing();
+    const [staffCourse]=await tx.select().from(s.coursesTable).where(eq(s.coursesTable.slug,"ai-staff-gorkbot"));
+    const [starter]=await tx.select().from(s.coursesTable).where(eq(s.coursesTable.slug,"ai-starter"));
+    assert.ok(staffCourse&&starter,"both course records must exist");
+    const [product]=await tx.insert(s.productsTable).values({slug:key,title:"Disposable mixed test",originalPrice:12000,currency:"TWD",deadline:new Date("2099-01-01")}).returning();
+    const [packagePlan]=await tx.insert(s.productPlansTable).values({productId:product.id,code:`${key}-package`,title:"Package fixture",
+      grantsCourseCodes:[staffCourse.slug],price:12000,alumniPriceTwd:8000,seatDeliveryMode:"physical",includesPhysicalClass:true,allowPhysicalAddon:false}).returning();
+    const [coursePlan]=await tx.insert(s.productPlansTable).values({productId:product.id,code:`${key}-course`,title:"Course fixture",
+      grantsCourseCodes:[starter.slug],price:3280}).returning();
+    const users=await tx.insert(s.usersTable).values(Array.from({length:3},(_,i)=>({
+      name:"Disposable fixture",email:`${key}-${i}@example.invalid`,passwordHash:"not-a-password",isActive:false,
+    }))).returning();
+    await tx.insert(s.commerceSettingsTable).values({key:"dual_course_offer",value:{enabled:true,discountTwd:300} as never})
+      .onConflictDoUpdate({target:s.commerceSettingsTable.key,set:{value:{enabled:true,discountTwd:300} as never}});
+    const base={gateway:"stripe" as const,contractVersion:"v1.2",statusTokenHash:"fixture-token"};
+
+    // The package on its own is priced exactly as before: no multi-course discount.
+    const alone=await reserveCourseBundle(tx,{...base,userId:users[0].id,items:[{planCode:packagePlan.code}]});
+    assert.equal(alone.amountTwd,12000);
+    assert.equal(alone.discountTwd,0);
+
+    const mixed=await reserveCourseBundle(tx,{...base,userId:users[1].id,items:[{planCode:coursePlan.code},{planCode:packagePlan.code}]});
+    assert.equal(mixed.items.length,2);
+    assert.equal(mixed.discountTwd,300,"two courses in one order");
+    assert.equal(mixed.amountTwd,12000+3280-300);
+    await assert.rejects(reserveCourseBundle(tx,{...base,userId:users[2].id,partnerCode:"ANY",items:[{planCode:coursePlan.code},{planCode:packagePlan.code}]}),/優惠碼/);
+
+    const payment={gateway:"stripe" as const,reference:mixed.reference,amountTwd:mixed.amountTwd,currency:"TWD",providerPaymentId:`fixture-${mixed.id}`,state:"paid" as const};
+    await attachBundleCheckout(tx,mixed.id,{type:"redirect",url:"https://example.invalid/never-called",providerId:payment.providerPaymentId});
+    await finalizeBundlePaymentInTransaction(tx,payment);
+    await finalizeBundlePaymentInTransaction(tx,payment);
+    const vouchers=await tx.select().from(s.courseSeatEntitlementsTable).where(eq(s.courseSeatEntitlementsTable.bundleId,mixed.id));
+    assert.equal(vouchers.length,1,"one class voucher, issued once");
+    const enrolled=await tx.select().from(s.courseEnrollmentsTable).where(and(eq(s.courseEnrollmentsTable.userId,users[1].id),eq(s.courseEnrollmentsTable.courseId,starter.id)));
+    assert.equal(enrolled.length,1,"the other course is granted by the same payment");
+  });
 });

@@ -1,7 +1,8 @@
 import { motion } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, ShoppingCart, X } from "lucide-react";
 import { CourseNav, GuideNav } from "./CourseNav";
+import { useCart } from "../lib/cart";
 
 /**
  * `actions` are extra controls shown at the right of the bar, before the menu button.
@@ -10,6 +11,7 @@ import { CourseNav, GuideNav } from "./CourseNav";
  */
 export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: ReactNode; shortBrandOnPhone?: boolean } = {}) {
   const [scrolled, setScrolled] = useState(false);
+  const cart = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -46,6 +48,14 @@ export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: React
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* The cart shows once something is in it, so an empty bar stays uncluttered. */}
+            {cart.count > 0 && (
+              <a href={`${basePath}/checkout?cart=1`} aria-label={`購物車，${cart.count} 門課`} data-testid="nav-cart"
+                className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-muted">
+                <ShoppingCart className="h-5 w-5" />
+                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-black text-white">{cart.count}</span>
+              </a>
+            )}
             {actions}
             <button
               onClick={() => setMobileOpen(true)}
