@@ -42,6 +42,7 @@ export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: React
             <CourseNav basePath={basePath} />
             <GuideNav basePath={basePath} />
             <a href={`${basePath}/showcase`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員作品</a>
+            <a href={`${basePath}/academy#faq`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">常見問題</a>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -75,6 +76,7 @@ export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: React
               <CourseNav basePath={basePath} mobile onNavigate={() => setMobileOpen(false)} />
               <GuideNav basePath={basePath} mobile onNavigate={() => setMobileOpen(false)} />
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/showcase`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員作品</a>
+              <a onClick={() => setMobileOpen(false)} href={`${basePath}/academy#faq`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">常見問題</a>
             </nav>
           </motion.div>
         </div>
