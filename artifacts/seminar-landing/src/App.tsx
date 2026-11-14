@@ -35,6 +35,7 @@ const GlobalCheckout = lazy(() => import("./pages/GlobalCheckout"));
 const Showcase = lazy(() => import("./pages/Showcase"));
 const SeminarAd = lazy(() => import("./pages/SeminarAd"));
 const Index2 = lazy(() => import("./pages/Index2"));
+const Academy = lazy(() => import("./pages/Academy"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -71,6 +72,7 @@ function Router() {
         <Route path="/vsl" component={Vsl} />
         <Route path="/seminar" component={SeminarAd} />
         <Route path="/index2" component={Index2} />
+        <Route path="/academy" component={Academy} />
         <Route path="/thank-you" component={ThankYou} />
         <Route path="/services" component={Services} />
         <Route path="/showcase" component={Showcase} />

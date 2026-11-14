@@ -179,6 +179,7 @@ const ROUTE_META: RouteMeta[] = [
 ];
 
 const NOINDEX_ROUTES: string[] = [
+  "/academy", // 學院首頁草稿，定案前不給搜尋引擎收錄
   "/physical-classes/thanks",
   "/physical-classes/checkout",
   "/vsl", // 重播銷售頁保留 noindex
@@ -307,6 +308,9 @@ function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
 const rawPort = process.env.PORT || "3000";
 const port = Number(rawPort);
 const basePath = process.env.BASE_PATH || "/";
+// Local preview only: read public data from a running site, e.g. DEV_API_PROXY=https://noncodingai.com.
+// Anything that is not a GET is refused, so a local preview can never write to that site.
+const devApiProxy = process.env.DEV_API_PROXY;
 
 export default defineConfig({
   base: basePath,
@@ -345,6 +349,15 @@ export default defineConfig({
     port,
     host: "0.0.0.0",
     allowedHosts: true,
+    proxy: devApiProxy
+      ? {
+          "/api": {
+            target: devApiProxy,
+            changeOrigin: true,
+            bypass: (req) => (req.method === "GET" ? undefined : false),
+          },
+        }
+      : undefined,
     fs: {
       strict: true,
       deny: ["**/.*"],

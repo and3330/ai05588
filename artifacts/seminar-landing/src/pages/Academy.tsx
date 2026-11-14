@@ -1,0 +1,375 @@
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  BookOpen,
+  Clock,
+  ExternalLink,
+  GraduationCap,
+  LayoutGrid,
+  Mic,
+  Search,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import { Navbar } from "../components/Navbar";
+import { Footer } from "../components/Footer";
+import { mediaItems } from "../lib/mediaCoverage";
+import {
+  CATALOG,
+  DEPARTMENTS,
+  FORMAT_LABEL,
+  TOOLBOX,
+  TOOLBOX_FLOW,
+  type AcademyFormat,
+  type CatalogCourse,
+  type PriceSource,
+} from "../config/academy";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const link = (path: string) => (path.startsWith("http") ? path : `${base}${path}`);
+const twd = (value: number) => `NT$${value.toLocaleString("zh-TW")}`;
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`${path} ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+type ProductResponse = { plans: { price: number }[] };
+type StaffResponse = { packages: { newStudentPriceTwd: number; isActive: boolean }[] };
+type StatsResponse = { count: number };
+type ShowcaseItem = { id: number; url: string; title: string; description: string | null; screenshotUrl: string | null };
+
+const quiet = { retry: false, staleTime: 5 * 60_000 } as const;
+
+/**
+ * Lowest live price of each course, read from the same endpoints the sales pages use.
+ * No crossed-out price is shown: a product's list price belongs to its full package,
+ * so setting it against the cheapest plan would overstate the discount.
+ */
+function usePrices() {
+  const vibe = useQuery({ queryKey: ["academy", "product", "vibecoding"], queryFn: () => getJson<ProductResponse>("/api/products/vibecoding"), ...quiet });
+  const video = useQuery({ queryKey: ["academy", "product", "ai-video"], queryFn: () => getJson<ProductResponse>("/api/products/ai-video"), ...quiet });
+  const staff = useQuery({ queryKey: ["academy", "staff"], queryFn: () => getJson<StaffResponse>("/api/staff-packages"), ...quiet });
+  return (source: PriceSource): number | null => {
+    if (source.kind === "product") {
+      const data = source.slug === "vibecoding" ? vibe.data : source.slug === "ai-video" ? video.data : undefined;
+      const prices = data?.plans.map(plan => plan.price).filter(price => price > 0) ?? [];
+      return prices.length ? Math.min(...prices) : null;
+    }
+    if (source.kind === "staff") {
+      const prices = staff.data?.packages.filter(pack => pack.isActive).map(pack => pack.newStudentPriceTwd) ?? [];
+      return prices.length ? Math.min(...prices) : null;
+    }
+    return null;
+  };
+}
+
+function useStudentCounts() {
+  const slugs = DEPARTMENTS.map(dept => dept.courseSlug);
+  const results = [
+    useQuery({ queryKey: ["academy", "stats", slugs[0]], queryFn: () => getJson<StatsResponse>(`/api/course-stats/${slugs[0]}`), ...quiet }),
+    useQuery({ queryKey: ["academy", "stats", slugs[1]], queryFn: () => getJson<StatsResponse>(`/api/course-stats/${slugs[1]}`), ...quiet }),
+    useQuery({ queryKey: ["academy", "stats", slugs[2]], queryFn: () => getJson<StatsResponse>(`/api/course-stats/${slugs[2]}`), ...quiet }),
+  ];
+  const counts: Record<string, number> = {};
+  slugs.forEach((slug, index) => { const value = results[index].data?.count; if (typeof value === "number") counts[slug] = value; });
+  return counts;
+}
+
+/** A count is shown on a card only once it is large enough to help rather than hurt. */
+const COUNT_FLOOR = 100;
+
+function SectionHead({ eyebrow, title, note, action }: { eyebrow: string; title: string; note?: string; action?: { label: string; href: string } }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3 sm:mb-8">
+      <div className="min-w-0">
+        <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.18em] text-primary">{eyebrow}</p>
+        <h2 className="text-2xl font-black leading-tight sm:text-3xl">{title}</h2>
+        {note && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">{note}</p>}
+      </div>
+      {action && (
+        <a href={link(action.href)} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-bold text-primary hover:underline">
+          {action.label}<ArrowRight className="h-4 w-4" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function CourseCard({ course, price, students }: { course: CatalogCourse; price: number | null; students?: number }) {
+  const dept = DEPARTMENTS.find(item => item.id === course.department)!;
+  return (
+    <a href={link(course.href)} data-testid={`academy-course-${course.id}`}
+      className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+      <div className="relative aspect-[16/9] overflow-hidden bg-muted">
+        <img src={course.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+        <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm ${course.format === "free" ? "bg-emerald-500 text-white" : "bg-background/95 text-foreground"}`}>{FORMAT_LABEL[course.format]}</span>
+      </div>
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <p className="mb-1.5 text-xs font-bold text-primary">{dept.name}</p>
+        <h3 className="mb-2 text-base font-black leading-snug sm:text-lg">{course.title}</h3>
+        <p className="mb-4 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{course.summary}</p>
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{course.length}</span>
+          {students != null && students >= COUNT_FLOOR && <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{students.toLocaleString("zh-TW")} 位學員</span>}
+        </div>
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-border/70 pt-4">
+          <div className="min-w-0">
+            {course.price.kind === "free" ? <p className="text-xl font-black text-emerald-600">免費</p>
+              : course.price.kind === "see" ? <p className="text-sm font-bold text-foreground">{course.price.label}</p>
+              : price != null ? <p className="text-xl font-black text-foreground">{twd(price)}<span className="ml-0.5 text-xs font-bold text-muted-foreground">起</span></p>
+              : <p className="text-sm font-bold text-foreground">查看方案</p>}
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-primary">{course.price.kind === "free" ? "立即報名" : "看課程"}<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+        </div>
+      </div>
+    </a>
+  );
+}
+
+const FILTERS: { id: "all" | AcademyFormat; label: string }[] = [
+  { id: "all", label: "全部" },
+  { id: "online", label: FORMAT_LABEL.online },
+  { id: "live", label: FORMAT_LABEL.live },
+  { id: "free", label: FORMAT_LABEL.free },
+];
+
+export default function Academy() {
+  const priceOf = usePrices();
+  const counts = useStudentCounts();
+  const showcase = useQuery({ queryKey: ["academy", "showcase"], queryFn: () => getJson<ShowcaseItem[]>("/api/showcase-websites/public?type=student"), ...quiet });
+  const [filter, setFilter] = useState<"all" | AcademyFormat>("all");
+  const [dept, setDept] = useState<"all" | CatalogCourse["department"]>("all");
+  const [keyword, setKeyword] = useState("");
+
+  useEffect(() => { document.title = "AI 大學｜全齡華人的 AI 成長教育學院"; }, []);
+
+  const visible = useMemo(() => {
+    const term = keyword.trim().toLowerCase();
+    return CATALOG.filter(course =>
+      (filter === "all" || course.format === filter) &&
+      (dept === "all" || course.department === dept) &&
+      (!term || `${course.title}${course.summary}`.toLowerCase().includes(term)));
+  }, [filter, dept, keyword]);
+
+  const totalEnrolments = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  const works = showcase.data ?? [];
+  const stats = [
+    totalEnrolments > 0 ? { value: totalEnrolments.toLocaleString("zh-TW"), unit: "人次", label: "累計修課" } : null,
+    { value: String(DEPARTMENTS.length), unit: "大學系", label: "AI 實戰領域" },
+    works.length > 0 ? { value: String(works.length), unit: "件", label: "學員上線作品" } : null,
+    { value: String(TOOLBOX.length), unit: "套", label: "學員專屬系統" },
+  ].filter((item): item is { value: string; unit: string; label: string } => item !== null);
+
+  const toCatalog = (next: CatalogCourse["department"] | "all") => {
+    setDept(next);
+    setFilter("all");
+    document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground selection:bg-primary/30">
+      <Navbar />
+      <main>
+        {/* Hero */}
+        <section className="relative overflow-hidden pt-28 sm:pt-32">
+          <div className="pointer-events-none absolute inset-0">
+            <div className="absolute inset-x-0 top-0 h-full bg-gradient-to-b from-primary/10 via-background to-background" />
+            <div className="absolute -top-40 left-1/2 h-[620px] w-[620px] -translate-x-1/2 rounded-full bg-primary/15 blur-[140px]" />
+          </div>
+          <div className="container relative mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-3xl text-center">
+              <p className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary">
+                <GraduationCap className="h-3.5 w-3.5" />整所學院，只教 AI
+              </p>
+              <h1 className="text-[32px] font-black leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl">
+                AI 大學
+                <span className="mt-2 block bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-2xl leading-snug text-transparent sm:mt-3 sm:text-4xl lg:text-[44px]">全齡華人的 AI 成長教育學院</span>
+              </h1>
+              <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
+                從創業、帶 AI 團隊到商業影音，每一門課都用 AI 做出能上線的成果。學完不只是會用工具，還有整套系統可以直接開工。
+              </p>
+              <form role="search" onSubmit={event => { event.preventDefault(); toCatalog("all"); }}
+                className="mx-auto mt-7 flex max-w-xl items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-lg shadow-primary/5">
+                <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <input value={keyword} onChange={event => setKeyword(event.target.value)} type="search" aria-label="搜尋課程" placeholder="想學什麼？例如：影片、AI 員工、建站"
+                  className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base outline-none placeholder:text-muted-foreground/70" data-testid="academy-search" />
+                <button type="submit" className="shrink-0 rounded-xl bg-gradient-to-r from-primary to-accent px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-primary/30 sm:px-6">探索課程</button>
+              </form>
+            </div>
+
+            <dl className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-3 sm:mt-12 sm:gap-4 lg:grid-cols-4" data-testid="academy-stats">
+              {stats.map(item => (
+                <div key={item.label} className="rounded-2xl border border-border bg-card/80 px-4 py-4 text-center backdrop-blur sm:py-5">
+                  <dd className="text-2xl font-black sm:text-3xl"><span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">{item.value}</span><span className="ml-1 text-sm font-bold text-muted-foreground">{item.unit}</span></dd>
+                  <dt className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">{item.label}</dt>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        {/* Departments */}
+        <section className="py-12 sm:py-16">
+          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <SectionHead eyebrow="Departments" title="三大學系" note="每個學系對應一種靠 AI 賺錢的能力，可以單修，也可以一路修完。" />
+            <div className="grid gap-4 sm:gap-5 lg:grid-cols-3">
+              {DEPARTMENTS.map((item, index) => (
+                <article key={item.id} className="group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
+                  <div className="relative aspect-[16/9] overflow-hidden bg-muted">
+                    <img src={item.image} alt="" loading={index === 0 ? "eager" : "lazy"} decoding="async" className="h-full w-full object-cover" />
+                  </div>
+                  <div className="flex flex-1 flex-col p-5">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">學系 0{index + 1}</p>
+                    <h3 className="mb-2 text-xl font-black sm:text-2xl">{item.name}</h3>
+                    <p className="mb-1 text-base font-bold">{item.tagline}</p>
+                    <p className="mb-4 text-sm leading-relaxed text-muted-foreground">適合：{item.forWho}</p>
+                    <ul className="mb-5 flex flex-wrap gap-2">
+                      {item.outcomes.map(outcome => <li key={outcome} className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{outcome}</li>)}
+                    </ul>
+                    <div className="mt-auto flex flex-wrap gap-2">
+                      <a href={link(item.href)} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-foreground px-4 py-2.5 text-sm font-bold text-background hover:opacity-90">認識這個學系<ArrowRight className="h-4 w-4" /></a>
+                      <button type="button" onClick={() => toCatalog(item.id)} className="inline-flex items-center justify-center rounded-xl border border-border px-4 py-2.5 text-sm font-bold hover:border-primary/50 hover:text-primary">看課程</button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Catalog */}
+        <section id="catalog" className="scroll-mt-24 border-y border-border/60 bg-muted/30 py-12 sm:py-16">
+          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <SectionHead eyebrow="Courses" title="全部課程" note="線上課隨時開始；實體與直播依梯次開放；不確定適不適合，先上免費體驗課。" />
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0" aria-label="課程形式">
+                {FILTERS.map(item => (
+                  <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)} data-testid={`academy-filter-${item.id}`}
+                    className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold transition-colors ${filter === item.id ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground hover:text-foreground"}`}>{item.label}</button>
+                ))}
+              </div>
+              <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+                <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">學系</span>
+                <select value={dept} onChange={event => setDept(event.target.value as typeof dept)} className="rounded-xl border border-border bg-card px-3 py-2 text-sm font-bold text-foreground">
+                  <option value="all">所有學系</option>
+                  {DEPARTMENTS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+            </div>
+            {visible.length > 0 ? (
+              <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3" data-testid="academy-catalog">
+                {visible.map(course => <CourseCard key={course.id} course={course} price={priceOf(course.price)} students={course.statsSlug ? counts[course.statsSlug] : undefined} />)}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+                <p className="font-bold">沒有符合條件的課程</p>
+                <button type="button" onClick={() => { setFilter("all"); setDept("all"); setKeyword(""); }} className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-primary hover:underline">清除篩選，看全部課程</button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Toolbox */}
+        <section className="py-12 sm:py-16">
+          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <SectionHead eyebrow="Toolbox" title="學完就有系統可以開工" note="別的地方學完就結束。在 AI 大學，一個人做生意要用到的四套系統都準備好了。" />
+            <ol className="mb-6 flex flex-wrap items-center gap-2 text-sm font-bold">
+              {TOOLBOX_FLOW.map((step, index) => (
+                <li key={step} className="flex items-center gap-2">
+                  <span className="rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1.5 text-primary">{step}</span>
+                  {index < TOOLBOX_FLOW.length - 1 && <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                </li>
+              ))}
+            </ol>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {TOOLBOX.map(tool => {
+                const body = (
+                  <>
+                    <p className="mb-3 inline-flex rounded-full bg-foreground px-2.5 py-1 text-[11px] font-bold text-background">{tool.dept}</p>
+                    <h3 className="mb-2 flex items-center gap-1.5 text-lg font-black">{tool.name}{tool.href && <ExternalLink className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}</h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">{tool.what}</p>
+                  </>
+                );
+                const cls = "block h-full rounded-2xl border border-border bg-card p-5 transition-colors";
+                return tool.href
+                  ? <a key={tool.name} href={tool.href} target="_blank" rel="noopener noreferrer" className={`${cls} hover:border-primary/40`}>{body}</a>
+                  : <div key={tool.name} className={cls}>{body}</div>;
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Instructors */}
+        <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
+          <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <SectionHead eyebrow="Faculty" title="講師" />
+            <div className="grid gap-4 sm:gap-5 lg:grid-cols-[1.4fr_1fr]">
+              <article className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:p-6">
+                <img src={`${import.meta.env.BASE_URL}images/instructor.jpg?v=2`} alt="ANDY 小安老師" loading="lazy" className="mx-auto h-40 w-40 shrink-0 rounded-2xl bg-primary/10 object-cover object-top sm:mx-0" />
+                <div className="min-w-0">
+                  <p className="mb-1 text-xs font-bold text-primary">AI 大學創辦人・三大學系主講</p>
+                  <h3 className="text-2xl font-black">ANDY 小安老師</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">真正走過創業現場，才懂你卡在哪裡。從商業模式到系統上線，帶你把 AI 用在會賺錢的地方。</p>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {mediaItems.map(item => <li key={item.name}><a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-border px-3.5 text-xs font-bold text-muted-foreground hover:text-foreground">{item.name} 報導</a></li>)}
+                  </ul>
+                </div>
+              </article>
+              <article className="flex flex-col justify-center rounded-3xl border border-dashed border-primary/40 bg-primary/5 p-6">
+                <Mic className="mb-3 h-7 w-7 text-primary" aria-hidden="true" />
+                <h3 className="text-xl font-black">講師招募中</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">你在某個領域把 AI 用出了成果？AI 大學即將開放外部講師開課，歡迎先與我們聯絡。</p>
+                <a href="https://lin.ee/xTi1XBz" target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-primary hover:underline">用 LINE 聯絡我們<ArrowRight className="h-4 w-4" /></a>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* Student work */}
+        {works.length > 0 && (
+          <section className="py-12 sm:py-16">
+            <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+              <SectionHead eyebrow="Student work" title="學員做出來的東西" note="這些都是學員自己上線、正在營運的網站。" action={{ label: "看全部作品", href: "/showcase" }} />
+              <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3" data-testid="academy-showcase">
+                {works.slice(0, 6).map(work => (
+                  <a key={work.id} href={work.url} target="_blank" rel="noopener noreferrer" className="group overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-primary/40">
+                    <div className="aspect-[16/10] overflow-hidden bg-muted">
+                      {work.screenshotUrl && <img src={work.screenshotUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" />}
+                    </div>
+                    <div className="p-4">
+                      <h3 className="truncate text-base font-black">{work.title}</h3>
+                      {work.description && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{work.description}</p>}
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Knowledge base + closing */}
+        <section className="pb-14 pt-2 sm:pb-20">
+          <div className="container mx-auto grid max-w-[1240px] gap-4 px-4 sm:gap-5 sm:px-6 lg:grid-cols-2 lg:px-8">
+            <a href="/articles" className="group rounded-3xl border border-border bg-card p-6 transition-colors hover:border-primary/40 sm:p-8">
+              <BookOpen className="mb-3 h-7 w-7 text-primary" aria-hidden="true" />
+              <h2 className="text-xl font-black sm:text-2xl">AI 知識庫</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">還沒準備好上課？先看免費文章，了解 AI 現在能替你做到哪些事。</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-primary">看文章<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+            </a>
+            <div className="rounded-3xl bg-gradient-to-br from-primary to-accent p-6 text-white sm:p-8">
+              <Sparkles className="mb-3 h-7 w-7" aria-hidden="true" />
+              <h2 className="text-xl font-black sm:text-2xl">不知道從哪一門開始？</h2>
+              <p className="mt-2 text-sm leading-relaxed text-white/85 sm:text-base">先上 30 分鐘免費說明會，看完再決定要走哪個學系。</p>
+              <a href={link("/seminar")} className="mt-4 inline-flex items-center gap-1 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-primary hover:bg-white/90">報名免費說明會<ArrowRight className="h-4 w-4" /></a>
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </div>
+  );
+}
