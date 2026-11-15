@@ -6,6 +6,7 @@ import { analyzeSeo } from "../lib/seoCheck";
 import { captureAndStoreScreenshot } from "../lib/screenshot";
 import { isBunnyPublicUrl } from "../lib/bunnyStorage";
 import { sanitizeArticleHtml, articleHtmlToText } from "../lib/articleHtml";
+import { requirePaidMember } from "../lib/memberAccess";
 
 const router: IRouter = Router();
 
@@ -63,6 +64,43 @@ router.get("/public/lesson-dates", async (_req: Request, res: Response) => {
   }
 });
 
+/** Newest published knowledge articles, as title, short excerpt and first picture, for the public site's home. */
+router.get("/public/articles", async (req: Request, res: Response) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 3, 1), 12);
+    const rows = await db
+      .select({
+        title: announcementsTable.title,
+        slug: announcementsTable.slug,
+        coverImageUrl: announcementsTable.coverImageUrl,
+        content: announcementsTable.content,
+        contentFormat: announcementsTable.contentFormat,
+        createdAt: announcementsTable.createdAt,
+      })
+      .from(announcementsTable)
+      .where(
+        and(
+          eq(announcementsTable.published, true),
+          eq(announcementsTable.shareable, true),
+          eq(announcementsTable.category, "knowledge"),
+          sql`coalesce(trim(${announcementsTable.slug}), '') <> ''`,
+        )
+      )
+      .orderBy(desc(announcementsTable.createdAt))
+      .limit(limit);
+    res.json(rows.map((row) => {
+      const text = (row.contentFormat === "html" ? articleHtmlToText(row.content) : row.content).replace(/\s+/g, " ").trim();
+      // The cover set in the editor; an article without one uses the first picture inside it.
+      const firstPicture = row.contentFormat === "html" ? (/<img[^>]*?src=["'](https:\/\/[^"']+)["']/i.exec(row.content)?.[1] ?? null) : null;
+      const image = row.coverImageUrl || firstPicture;
+      return { title: row.title, slug: row.slug, excerpt: text.length > 90 ? `${text.slice(0, 90)}…` : text, image, createdAt: row.createdAt };
+    }));
+  } catch (err) {
+    console.error("Get public articles error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.get("/public/articles/:slug", async (req: Request, res: Response) => {
   try {
     const slug = String(req.params.slug);
@@ -99,10 +137,7 @@ router.get("/public/articles/:slug", async (req: Request, res: Response) => {
 });
 
 router.get("/resources", async (req: Request, res: Response) => {
-  if (!req.session.userId) {
-    res.status(401).json({ message: "未登入" });
-    return;
-  }
+  if ((await requirePaidMember(req, res)) === null) return;
   try {
     const rows = await db
       .select()
@@ -117,11 +152,8 @@ router.get("/resources", async (req: Request, res: Response) => {
 });
 
 router.post("/resources/:id/download", async (req: Request, res: Response) => {
-  const userId = req.session.userId;
-  if (!userId) {
-    res.status(401).json({ message: "未登入" });
-    return;
-  }
+  const userId = await requirePaidMember(req, res);
+  if (userId === null) return;
 
   try {
     const id = parseInt(String(req.params.id));
@@ -271,11 +303,8 @@ router.get("/showcase-websites", async (req: Request, res: Response) => {
 });
 
 router.post("/showcase-websites", async (req: Request, res: Response) => {
-  const userId = req.session.userId;
-  if (!userId) {
-    res.status(401).json({ message: "未登入" });
-    return;
-  }
+  const userId = await requirePaidMember(req, res);
+  if (userId === null) return;
   try {
     const { url, title, description, screenshotUrl } = req.body;
     if (!url || typeof url !== "string" || !title || typeof title !== "string") {

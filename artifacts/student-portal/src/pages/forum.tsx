@@ -1,3 +1,5 @@
+import { useMembership } from "@/hooks/use-membership";
+import { MembersOnlyNotice } from "@/components/members-only-notice";
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGetMe } from "@workspace/api-client-react";
@@ -238,6 +240,7 @@ function PostCard({
   };
 
   const canDelete = isAdmin || post.userId === user?.id;
+  const { isFree } = useMembership();
 
   return (
     <motion.div
@@ -406,7 +409,7 @@ function PostCard({
         </div>
       )}
 
-      {(showReplyInput || post.replies.length > 0) && (
+      {!isFree && (showReplyInput || post.replies.length > 0) && (
         <div className="px-5 py-3 border-t border-border/30 flex items-center gap-2.5">
           <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold ${
             user?.role === "admin" ? "bg-primary/15 text-primary" : "bg-gradient-to-br from-violet-100 to-blue-100 text-violet-600"
@@ -447,6 +450,7 @@ function PostCard({
 
 export default function Forum() {
   const { data: user } = useGetMe();
+  const { isFree } = useMembership();
   const [posts, setPosts] = React.useState<ForumPost[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [newContent, setNewContent] = React.useState("");
@@ -579,13 +583,16 @@ export default function Forum() {
         animate={{ opacity: 1, y: 0 }}
         className="text-center py-2"
       >
-        <h1 className="text-2xl font-display font-bold text-foreground flex items-center justify-center gap-2">
+        <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground flex items-center justify-center gap-2">
           <MessageSquare className="w-6 h-6 text-primary" />
           社群動態
         </h1>
         <p className="text-muted-foreground text-sm mt-1">和同學們分享想法，一起交流學習</p>
       </motion.div>
 
+      {isFree ? (
+        <MembersOnlyNotice compact title="發文與留言是學員專屬" note="你可以先看大家的討論，購買任一門課後就能參與。" />
+      ) : (
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -635,6 +642,7 @@ export default function Forum() {
           </div>
         </div>
       </motion.div>
+      )}
 
       {posts.length === 0 ? (
         <motion.div

@@ -310,6 +310,8 @@ router.get("/courses/:slug", async (req, res) => {
       enrolled,
       accessLevel: access.accessLevel,
       accessibleLessons: lessonRows.filter((lesson) => lesson.isPublic || isLessonAllowedByCourseAccess(access, lesson.id, lesson.tierRequired as "starter" | "full")).length,
+      // How many lessons the course has in all, so the page can say how much opens after buying.
+      lessonCount: lessonRows.length,
     });
   } catch (err) {
     console.error("Get course error:", err);

@@ -5,6 +5,7 @@ export * from "./generated/types";
 export {
   GetAdminCourseStudentsParams,
   CreateOpenaiConversationBody,
+  ExchangeSellcaseRegistrationBody,
   GenerateAiToolBody,
   ReorderAdminContentsBody,
   SendOpenaiMessageBody,

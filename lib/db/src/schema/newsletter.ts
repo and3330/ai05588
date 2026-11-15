@@ -26,6 +26,13 @@ export const newsletterCampaignsTable = pgTable("newsletter_campaigns", {
   targetTags: text("target_tags").array().default([]),
   status: text("status", { enum: ["draft", "scheduled", "sending", "sent", "failed", "cancelled"] }).notNull().default("draft"),
   scheduledAt: timestamp("scheduled_at"),
+  // A scheduled campaign is only sent once an admin has approved it in the back office.
+  approvedAt: timestamp("approved_at"),
+  approvedBy: integer("approved_by"),
+  // "mcp" when an agent drafted or last edited it through MCP.
+  draftedBy: text("drafted_by"),
+  // Send lease, so only one worker sends a campaign at a time.
+  lockedUntil: timestamp("locked_until"),
   sentAt: timestamp("sent_at"),
   totalRecipients: integer("total_recipients").default(0),
   totalSent: integer("total_sent").default(0),

@@ -10,16 +10,9 @@ import {
   newsletterSequenceEnrollmentsTable,
 } from "@workspace/db/schema";
 import { eq, and, desc, sql, inArray, like, or } from "drizzle-orm";
-import { Resend } from "resend";
+import { campaignAudience, cronSecretMatches, driveCampaign, getResend, runNewsletterTick } from "../lib/newsletterSend";
 
 const router: IRouter = Router();
-
-let resendClient: Resend | null = null;
-function getResend(): Resend | null {
-  if (!process.env.RESEND_API_KEY) return null;
-  if (!resendClient) resendClient = new Resend(process.env.RESEND_API_KEY);
-  return resendClient;
-}
 
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   const userId = req.session.userId;
@@ -29,10 +22,6 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-const BATCH_SIZE = 2;
-const BATCH_DELAY_MS = 1000;
-
-function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)); }
 
 router.get("/newsletter/subscribers", requireAdmin, async (req, res) => {
   try {
@@ -431,6 +420,7 @@ router.delete("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
 router.post("/newsletter/campaigns/:id/send", requireAdmin, async (req, res) => {
   try {
     const id = parseInt(String(req.params.id));
+    if (!getResend()) { res.status(500).json({ message: "郵件服務未設定" }); return; }
 
     const updated = await db.update(newsletterCampaignsTable)
       .set({ status: "sending", updatedAt: new Date() })
@@ -441,109 +431,14 @@ router.post("/newsletter/campaigns/:id/send", requireAdmin, async (req, res) => 
       if (!existing) { res.status(404).json({ message: "找不到活動" }); return; }
       res.status(400).json({ message: "此活動已發送或正在發送中" }); return;
     }
-    const campaign = updated[0];
 
-    const resend = getResend();
-    if (!resend) {
-      await db.update(newsletterCampaignsTable).set({ status: "draft", updatedAt: new Date() }).where(eq(newsletterCampaignsTable.id, id));
-      res.status(500).json({ message: "郵件服務未設定" }); return;
-    }
-
-    let subscribers = await db.select().from(newsletterSubscribersTable)
-      .where(eq(newsletterSubscribersTable.status, "subscribed"));
-
-    const tags = campaign.targetTags as string[] | null;
-    if (tags && tags.length > 0) {
-      subscribers = subscribers.filter((s: any) => {
-        const sTags = (s.tags as string[]) || [];
-        return tags.some((t: string) => sTags.includes(t));
-      });
-    }
-
-    await db.update(newsletterCampaignsTable)
-      .set({ totalRecipients: subscribers.length, updatedAt: new Date() })
-      .where(eq(newsletterCampaignsTable.id, id));
-
-    res.json({ message: "開始發送", totalRecipients: subscribers.length });
-
-    let sent = 0;
-    let failed = 0;
-    let cancelled = false;
-    const fromStr = `${campaign.fromName} <${campaign.fromEmail}>`;
-
-    for (let i = 0; i < subscribers.length; i += BATCH_SIZE) {
-      const [check] = await db.select({ status: newsletterCampaignsTable.status })
-        .from(newsletterCampaignsTable).where(eq(newsletterCampaignsTable.id, id));
-      if (!check || check.status === "cancelled") {
-        cancelled = true;
-        console.log(`Campaign ${id} cancelled mid-flight at batch ${i / BATCH_SIZE}`);
-        break;
-      }
-
-      const batch = subscribers.slice(i, i + BATCH_SIZE);
-      const results = await Promise.allSettled(
-        batch.map(async (sub) => {
-          try {
-            const result = await resend.emails.send({
-              from: fromStr,
-              to: [sub.email],
-              replyTo: campaign.replyTo || undefined,
-              subject: campaign.subject,
-              html: campaign.htmlContent,
-            });
-            await db.insert(newsletterSendLogsTable).values({
-              campaignId: id,
-              subscriberId: sub.id,
-              email: sub.email,
-              status: "sent",
-              resendId: (result.data as any)?.id || null,
-            });
-            return true;
-          } catch (err: any) {
-            await db.insert(newsletterSendLogsTable).values({
-              campaignId: id,
-              subscriberId: sub.id,
-              email: sub.email,
-              status: "failed",
-              errorMessage: err.message || "Unknown error",
-            });
-            return false;
-          }
-        })
-      );
-
-      for (const r of results) {
-        if (r.status === "fulfilled" && r.value) sent++;
-        else failed++;
-      }
-
-      if (i + BATCH_SIZE < subscribers.length) await sleep(BATCH_DELAY_MS);
-    }
-
-    const sentLogCount = await db.select({ n: sql<number>`count(*)` }).from(newsletterSendLogsTable)
-      .where(and(eq(newsletterSendLogsTable.campaignId, id), eq(newsletterSendLogsTable.status, "sent")));
-    const failedLogCount = await db.select({ n: sql<number>`count(*)` }).from(newsletterSendLogsTable)
-      .where(and(eq(newsletterSendLogsTable.campaignId, id), eq(newsletterSendLogsTable.status, "failed")));
-    const finalSent = Number(sentLogCount[0]?.n ?? sent);
-    const finalFailed = Number(failedLogCount[0]?.n ?? failed);
-
-    await db.update(newsletterCampaignsTable).set({
-      status: cancelled ? "cancelled" : "sent",
-      totalSent: finalSent,
-      totalFailed: finalFailed,
-      sentAt: new Date(),
-      updatedAt: new Date(),
-    }).where(and(
-      eq(newsletterCampaignsTable.id, id),
-      eq(newsletterCampaignsTable.status, "sending"),
-    ));
-
-    console.log(`Campaign ${id} ${cancelled ? "cancelled" : "sent"}: ${finalSent} success, ${finalFailed} failed`);
+    const { total } = await campaignAudience(updated[0]);
+    res.json({ message: "開始發送", totalRecipients: total });
+    // Runs past the response; if the process stops, the scheduler resumes it.
+    driveCampaign(id).catch(err => console.error("Send campaign error:", err));
   } catch (err) {
     console.error("Send campaign error:", err);
-    const id = parseInt(String(req.params.id));
-    await db.update(newsletterCampaignsTable).set({ status: "failed", updatedAt: new Date() })
-      .where(eq(newsletterCampaignsTable.id, id));
+    if (!res.headersSent) res.status(500).json({ message: "伺服器錯誤" });
   }
 });
 
@@ -579,17 +474,53 @@ router.post("/newsletter/campaigns/:id/schedule", requireAdmin, async (req, res)
   try {
     const id = parseInt(String(req.params.id));
     const { scheduledAt } = req.body;
-    if (!scheduledAt) { res.status(400).json({ message: "請設定排程時間" }); return; }
+    const when = scheduledAt ? new Date(scheduledAt) : null;
+    if (!when || Number.isNaN(when.getTime())) { res.status(400).json({ message: "請設定排程時間" }); return; }
 
+    // An admin scheduling it in the back office is the approval.
     const [updated] = await db.update(newsletterCampaignsTable).set({
       status: "scheduled",
-      scheduledAt: new Date(scheduledAt),
+      scheduledAt: when,
+      approvedAt: new Date(),
+      approvedBy: req.session.userId ?? null,
       updatedAt: new Date(),
-    }).where(eq(newsletterCampaignsTable.id, id)).returning();
+    }).where(and(eq(newsletterCampaignsTable.id, id), or(eq(newsletterCampaignsTable.status, "draft"), eq(newsletterCampaignsTable.status, "scheduled")))).returning();
+    if (!updated) { res.status(400).json({ message: "只有草稿或已排程的電子報可以排程" }); return; }
 
     res.json(updated);
   } catch (err) {
     console.error("Schedule campaign error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+/** Approve a campaign an agent scheduled over MCP, so the scheduler will send it. */
+router.post("/newsletter/campaigns/:id/approve", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(String(req.params.id));
+    const [updated] = await db.update(newsletterCampaignsTable).set({
+      approvedAt: new Date(),
+      approvedBy: req.session.userId ?? null,
+      updatedAt: new Date(),
+    }).where(and(eq(newsletterCampaignsTable.id, id), eq(newsletterCampaignsTable.status, "scheduled"))).returning();
+    if (!updated) { res.status(400).json({ message: "只有已排程的電子報可以確認" }); return; }
+    res.json(updated);
+  } catch (err) {
+    console.error("Approve campaign error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+/**
+ * Wake-up call for scheduled sending. The app runs on autoscale hosting, so an
+ * outside cron should POST here every few minutes with the x-cron-secret header.
+ */
+router.post("/newsletter/cron/tick", async (req, res) => {
+  if (!cronSecretMatches(req.get("x-cron-secret"))) { res.status(401).json({ message: "unauthorized" }); return; }
+  try {
+    res.json(await runNewsletterTick(45_000));
+  } catch (err) {
+    console.error("Newsletter cron error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });

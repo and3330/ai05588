@@ -46,6 +46,42 @@ const PRODUCTS = [
     productMatch: "vibecoding",
     plans: [] as Array<any>,
   },
+  // AI 大學幼幼班. Both plans start off sale (isActive: false): the course has no units yet,
+  // so the owner switches them on in the admin when it is ready to sell.
+  {
+    slug: "ai-starter",
+    title: "AI大學幼幼班｜全齡學AI的入門必修課",
+    subtitle: "全年齡都能上，一支手機就能學",
+    brandColor: "violet",
+    targetCount: 100,
+    baseCount: 0,
+    deadline: new Date("2099-12-31T23:59:59"),
+    originalPrice: 3280,
+    currency: "TWD",
+    productMatch: "ai-starter",
+    plans: [
+      {
+        code: "ai-starter-online",
+        title: "幼幼班線上課",
+        description: "14 支短影片，用手機隨時看、可以重複看",
+        price: 3280, sortOrder: 1, isActive: false,
+        grantsCourseCodes: ["ai-starter"],
+        // The in-person class is its own plan at the same price, not an add-on to this one.
+        allowPhysicalAddon: false,
+        features: ["14 支短影片", "ChatGPT、Canva、CapCut、NotebookLM 四個工具", "5 個實作", "結業後開通 AI 創意工坊"],
+      },
+      {
+        code: "ai-starter-physical",
+        title: "幼幼班實體課",
+        description: "到現場跟著老師一步一步做，付款後到學員後台選上課梯次",
+        price: 3280, sortOrder: 2, isActive: false,
+        grantsCourseCodes: ["ai-starter"],
+        // Sold with a class voucher: pay first, pick the date in the student portal.
+        includesPhysicalClass: true, seatDeliveryMode: "physical", allowPhysicalAddon: false,
+        features: ["現場實作，老師帶著做", "含線上 14 支短影片", "5 個實作", "結業後開通 AI 創意工坊"],
+      },
+    ] as Array<any>,
+  },
 ];
 
 export async function seedProducts() {
@@ -80,8 +116,8 @@ export async function seedProducts() {
         if (existingPlan.length === 0) {
           await db.insert(productPlansTable).values({
             productId,
-            ...plan,
             isActive: true,
+            ...plan,
           });
           console.log(`[seed-products] Created plan "${plan.code}"`);
         }

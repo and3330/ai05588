@@ -103,6 +103,7 @@ const COURSE_BADGE: Record<Exclude<ResolvedCourse, null>, { label: string; cls: 
   "ai-staff-gorkbot": { label: "AI 超級主理人", cls: "bg-blue-100 text-blue-700 border-blue-200" },
   vibecoding: { label: "AI創業家", cls: "bg-violet-100 text-violet-700 border-violet-200" },
   "ai-video": { label: "AI商業影音實戰", cls: "bg-orange-100 text-orange-700 border-orange-200" },
+  "ai-starter": { label: "AI大學幼幼班", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
 };
 
 interface RegionStat {
@@ -2058,6 +2059,7 @@ export default function AdminOrders() {
             <option value="vibecoding">AI創業家</option>
             <option value="ai-video">AI商業影音實戰</option>
             <option value="ai-staff-gorkbot">AI 超級主理人</option>
+            <option value="ai-starter">AI大學幼幼班</option>
             <option value="unknown">未分類</option>
           </select>
           <select

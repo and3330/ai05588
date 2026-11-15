@@ -8,6 +8,7 @@ import {
 } from "@workspace/db/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { ARK_TOOLS_MODEL, ARK_RESPONSES_URL } from "../lib/ark-client";
+import { requirePaidMember } from "../lib/memberAccess";
 
 const router: IRouter = Router();
 
@@ -346,6 +347,7 @@ router.post("/shared-tools", async (req, res) => {
     res.status(401).json({ message: "未登入" });
     return;
   }
+  if ((await requirePaidMember(req, res)) === null) return;
   try {
     const { name, description, systemPrompt, fields, pricePerUse } = req.body;
 
@@ -384,6 +386,7 @@ router.put("/shared-tools/:id", async (req, res) => {
     res.status(401).json({ message: "未登入" });
     return;
   }
+  if ((await requirePaidMember(req, res)) === null) return;
   try {
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) {
@@ -450,6 +453,7 @@ router.post("/shared-tools/:id/submit", async (req, res) => {
     res.status(401).json({ message: "未登入" });
     return;
   }
+  if ((await requirePaidMember(req, res)) === null) return;
   try {
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) {

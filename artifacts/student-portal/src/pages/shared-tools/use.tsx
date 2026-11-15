@@ -158,7 +158,7 @@ export default function SharedToolUse() {
           </span>
         </Link>
         <div className="flex-1">
-          <h1 className="text-2xl font-display font-bold text-foreground">{tool.name}</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">{tool.name}</h1>
           <p className="text-sm text-muted-foreground mt-1">{tool.description}</p>
         </div>
         <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 border border-amber-200">

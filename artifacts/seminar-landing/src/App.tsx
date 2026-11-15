@@ -12,7 +12,6 @@ const Malaysia = lazy(() => import("./pages/Malaysia"));
 const Buy = lazy(() => import("./pages/Buy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
-const Checkout = lazy(() => import("./pages/Checkout"));
 const PhysicalClass = lazy(() => import("./pages/PhysicalClass"));
 const PhysicalClasses = lazy(() => import("./pages/PhysicalClasses"));
 const PhysicalClassesThanks = lazy(() => import("./pages/PhysicalClassesThanks"));
@@ -29,12 +28,15 @@ const AiUpgrade = lazy(() => import("./pages/AiUpgrade"));
 const AiTeam = lazy(() => import("./pages/AiTeam"));
 const ReplitCredits = lazy(() => import("./pages/ReplitCredits"));
 const AiVideoCourse = lazy(() => import("./pages/AiVideoCourse"));
+const AiStarter = lazy(() => import("./pages/AiStarter"));
 const CourseCheckout = lazy(() => import("./pages/CourseCheckout"));
+const SharedCheckout = lazy(() => import("./pages/SharedCheckout"));
 const Global = lazy(() => import("./pages/Global"));
 const GlobalCheckout = lazy(() => import("./pages/GlobalCheckout"));
 const Showcase = lazy(() => import("./pages/Showcase"));
 const SeminarAd = lazy(() => import("./pages/SeminarAd"));
 const Index2 = lazy(() => import("./pages/Index2"));
+const Academy = lazy(() => import("./pages/Academy"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -59,18 +61,30 @@ function Router() {
         <Route path="/malaysia">{() => <Redirect to="/globalmysg" />}</Route>
         <Route path="/buy" component={Buy} />
         <Route path="/checkout/success" component={CheckoutSuccess} />
-        <Route path="/checkout">{() => <Checkout />}</Route>
+        <Route path="/checkout" component={SharedCheckout} />
         <Route path="/physical-class" component={PhysicalClass} />
         <Route path="/physical-classes/thanks">{() => <PhysicalClassesThanks />}</Route>
         <Route path="/physical-classes/thanks/">{() => <PhysicalClassesThanks />}</Route>
-        <Route path="/physical-classes/checkout" component={StaffCheckout} />
+        {/* AI 超級主理人 is bought on the shared checkout with a class voucher. The older sign-up
+            page only remains for the monthly-live notice it shows to existing students. */}
+        <Route path="/physical-classes/checkout">
+          {() => {
+            const query = new URLSearchParams(window.location.search);
+            if (query.get("offer") === "monthly-live") return <StaffCheckout />;
+            // Keep tracking parameters; a date in an old link is dropped, since the date is now picked after paying.
+            for (const key of ["courseSlug", "cohortId", "course", "plan", "cart", "mode"]) query.delete(key);
+            const rest = query.toString();
+            return <Redirect to={`/checkout?course=ai-staff-gorkbot${rest ? `&${rest}` : ""}`} replace />;
+          }}
+        </Route>
         <Route path="/physical-classes/register" component={PhysicalClassRegister} />
         <Route path="/physical-classes" component={PhysicalClasses} />
         <Route path="/physical-class/status" component={PhysicalClassStatus} />
-        <Route path="/webout">{() => <Checkout source="webout" />}</Route>
+        <Route path="/webout" component={CourseCheckout} />
         <Route path="/vsl" component={Vsl} />
         <Route path="/seminar" component={SeminarAd} />
         <Route path="/index2" component={Index2} />
+        <Route path="/academy" component={Academy} />
         <Route path="/thank-you" component={ThankYou} />
         <Route path="/services" component={Services} />
         <Route path="/showcase" component={Showcase} />
@@ -81,6 +95,7 @@ function Router() {
         <Route path="/capture" component={ScreenCapture} />
         <Route path="/articles/:slug" component={Article} />
         <Route path="/replit-credits" component={ReplitCredits} />
+        <Route path="/course/ai-starter" component={AiStarter} />
         <Route path="/course/ai-video/checkout" component={CourseCheckout} />
         <Route path="/course/:productSlug/checkout" component={CourseCheckout} />
         <Route path="/course/ai-video" component={AiVideoCourse} />

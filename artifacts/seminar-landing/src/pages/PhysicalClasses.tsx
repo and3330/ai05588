@@ -12,7 +12,8 @@ export default function PhysicalClasses() {
     staffPixel("ViewContent");
     const click = (event: MouseEvent) => {
       const anchor = (event.target as Element)?.closest?.("a");
-      if (/\/physical-classes\/(checkout|register)/.test(anchor?.getAttribute("href") ?? "")) staffPixel("StaffCheckoutClick");
+      // Sign-up now leads to the shared checkout; the older addresses still count.
+      if (/\/physical-classes\/(checkout|register)|\/checkout\?course=ai-staff-gorkbot/.test(anchor?.getAttribute("href") ?? "")) staffPixel("StaffCheckoutClick");
       if (anchor?.getAttribute("href") === "#experience-register") staffPixel("StaffWebinarNavigate");
     };
     const video = (event: Event) => {

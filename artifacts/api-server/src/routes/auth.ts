@@ -5,7 +5,8 @@ import { db } from "@workspace/db";
 import { revokeUserSessions } from "../lib/revoke-sessions";
 import { usersTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
-import { generateUniqueReferralCode, processReferralReward } from "./referral";
+import { generateUniqueReferralCode } from "./referral";
+import { signupLimiter } from "../lib/signupLimit";
 import { sendPasswordResetEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import {
@@ -27,7 +28,11 @@ router.post("/auth/register", async (req, res) => {
     }
 
     const { name, email, password, phone } = parsed.data;
-    const referralCode = (req.body as any).referralCode;
+
+    if (!signupLimiter.allow(req.ip ?? "unknown")) {
+      res.status(429).json({ message: "註冊次數過多，請稍後再試。" });
+      return;
+    }
 
     const existing = await db
       .select()
@@ -40,19 +45,12 @@ router.post("/auth/register", async (req, res) => {
       return;
     }
 
-    let referrerId: number | null = null;
-    if (referralCode) {
-      const [referrer] = await db
-        .select({ id: usersTable.id })
-        .from(usersTable)
-        .where(eq(usersTable.referralCode, referralCode.toUpperCase().trim()))
-        .limit(1);
-      if (referrer) referrerId = referrer.id;
-    }
-
+    // Registration is free and unverified, so it grants nothing by itself:
+    // - every new account is a student; staff roles are only ever given by an admin;
+    // - no referral is bound and no points are paid here. A referral is bound, and its
+    //   reward paid, when the person buys — the checkout already does both — so opening
+    //   accounts in bulk earns nothing.
     const passwordHash = await bcrypt.hash(password, 10);
-    const ADMIN_EMAIL = "andy@cms-edu.com";
-    const role = email.toLowerCase() === ADMIN_EMAIL ? "admin" : "student";
     const newReferralCode = await generateUniqueReferralCode();
 
     const [user] = await db
@@ -61,18 +59,15 @@ router.post("/auth/register", async (req, res) => {
         name,
         email,
         passwordHash,
-        role,
+        role: "student",
         phone: phone?.trim() || null,
         referralCode: newReferralCode,
-        referredBy: referrerId,
+        // The column defaults to false, which the login treats as "disabled": without this
+        // a free member could never sign in again. Being enabled grants no course — a later
+        // purchase goes through the same path as an existing student buying another course.
+        isActive: true,
       })
       .returning();
-
-    if (referrerId) {
-      processReferralReward(referrerId, user.id).catch((err) =>
-        console.error("推薦獎勵處理失敗:", err),
-      );
-    }
 
     req.session.regenerate((err) => {
       if (err) {

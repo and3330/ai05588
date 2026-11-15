@@ -87,7 +87,7 @@ export default function AiVideoTools() {
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center shadow-lg shadow-rose-500/30">
               <Clapperboard className="w-6 h-6 text-white" />
             </div>
-            <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">
               AI 影音實戰工具
             </h1>
           </div>

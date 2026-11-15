@@ -194,7 +194,7 @@ export default function ReferralPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">推薦分潤</h1>
+        <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">推薦分潤</h1>
         <p className="text-muted-foreground mt-1">
           邀請好友加入課程，每筆消費可獲得 10% 佣金獎勵
         </p>

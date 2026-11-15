@@ -1,3 +1,5 @@
+import { GetAdminFinanceSummaryResponse, GetAdminFinanceChannelPnlResponse, GetAdminFinanceCourseStatsResponse, GetAdminFinanceSourceStatsResponse, GetAdminFinanceProjectPnlResponse, GetAdminFinanceDailyOrdersResponse, GetAdminFinanceAdRoasResponse } from "@workspace/api-zod";
+import { sendChecked } from "../lib/send-checked";
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { randomUUID } from "node:crypto";
 import userTimedRightsRouter from "./userTimedRights";
@@ -3783,7 +3785,7 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (req, res) =>
 
     const invoicedPurchaseCount = completedPurchases.filter((p) => p.invoiceRequired).length;
 
-    res.json({
+    sendChecked(res, GetAdminFinanceSummaryResponse, {
       totalExpenses,
       totalIncome,
       totalManualIncome,
@@ -3916,7 +3918,7 @@ router.get("/admin/finance/channel-pnl", requireAdminOrSubAdmin, async (req, res
       { count: 0, revenue: 0, fees: 0, tax: 0, grossProfit: 0 },
     );
 
-    res.json({ channels, totals });
+    sendChecked(res, GetAdminFinanceChannelPnlResponse, { channels, totals });
   } catch (err) {
     console.error("Admin finance channel-pnl error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4106,7 +4108,7 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (req, re
       }))
       .sort((a, b) => b.revenue - a.revenue);
 
-    res.json({
+    sendChecked(res, GetAdminFinanceCourseStatsResponse, {
       projects: rows,
       totalRevenue: rows.reduce((s, r) => s + r.revenue, 0),
       totalOrders: rows.reduce((s, r) => s + r.orderCount, 0),
@@ -4146,7 +4148,7 @@ router.get("/admin/finance/source-stats", requireAdminOrSubAdmin, async (req, re
     }
 
     const rows = Array.from(buckets.values()).sort((a, b) => b.orderCount - a.orderCount);
-    res.json({
+    sendChecked(res, GetAdminFinanceSourceStatsResponse, {
       sources: rows,
       totalOrders: rows.reduce((s, r) => s + r.orderCount, 0),
       totalRevenue: rows.reduce((s, r) => s + r.revenue, 0),
@@ -4269,7 +4271,7 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
     const rows = Array.from(buckets.values()).sort((a, b) => b.revenue - a.revenue);
     const unallocatedShared = canAllocate ? 0 : sharedExpense;
 
-    res.json({
+    sendChecked(res, GetAdminFinanceProjectPnlResponse, {
       projects: rows,
       sharedExpense,
       sharedAdSpend,
@@ -4397,7 +4399,7 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
 
     const daily = Array.from(dailyMap.values()).sort((a, b) => b.date.localeCompare(a.date));
 
-    res.json(daily);
+    sendChecked(res, GetAdminFinanceDailyOrdersResponse, daily);
   } catch (err) {
     console.error("Admin daily orders error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4540,7 +4542,7 @@ router.get("/admin/finance/ad-roas", requireAdminOrSubAdmin, async (req: Request
       }
     }
 
-    res.json({
+    sendChecked(res, GetAdminFinanceAdRoasResponse, {
       daily,
       countryTotals,
       totalRevenue,
@@ -5383,6 +5385,15 @@ router.post("/admin/announcements/preview", requireAdmin, (req: Request, res: Re
   } catch (e) { res.status(400).json({message: (e as Error).message}); }
 });
 
+/** A cover is an https picture address or nothing; anything else is refused. */
+function parseCoverImageUrl(value: unknown): { ok: true; url: string | null } | { ok: false } {
+  if (value === null || value === "") return { ok: true, url: null };
+  if (typeof value !== "string") return { ok: false };
+  const url = value.trim();
+  if (url.length > 500 || !/^https:\/\/[^\s"'<>]+$/.test(url)) return { ok: false };
+  return { ok: true, url };
+}
+
 router.post("/admin/announcements", requireAdmin, async (req: Request, res: Response) => {
   try {
     const { title, content, category, pinned, published, slug, shareable } = req.body;
@@ -5406,6 +5417,11 @@ router.post("/admin/announcements", requireAdmin, async (req: Request, res: Resp
       published: published ?? true,
       shareable: shareable ?? false,
     };
+    if (req.body.coverImageUrl !== undefined) {
+      const cover = parseCoverImageUrl(req.body.coverImageUrl);
+      if (!cover.ok) { res.status(400).json({ message: "封面圖必須是 https 開頭的圖片網址" }); return; }
+      values.coverImageUrl = cover.url;
+    }
     if (slug) values.slug = slug.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff-]/g, "-").replace(/-+/g, "-");
     if (values.category === "knowledge" && values.shareable && !values.slug) {
       values.slug = `knowledge-${randomUUID()}`;
@@ -5442,6 +5458,11 @@ router.put("/admin/announcements/:id", requireAdmin, async (req: Request, res: R
     if (pinned !== undefined) updateData.pinned = pinned;
     if (published !== undefined) updateData.published = published;
     if (shareable !== undefined) updateData.shareable = shareable;
+    if (req.body.coverImageUrl !== undefined) {
+      const cover = parseCoverImageUrl(req.body.coverImageUrl);
+      if (!cover.ok) { res.status(400).json({ message: "封面圖必須是 https 開頭的圖片網址" }); return; }
+      updateData.coverImageUrl = cover.url;
+    }
     if (slug !== undefined) {
       updateData.slug = slug ? slug.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff-]/g, "-").replace(/-+/g, "-") : null;
     }

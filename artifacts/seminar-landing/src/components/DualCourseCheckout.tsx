@@ -3,11 +3,13 @@ import { ChevronUp, Loader2, ShieldCheck, Check, Eye, EyeOff, MapPin, Monitor } 
 import { useCohorts, isBookable, taipeiDate, twd, dispatchCohortPayment, canSelectPhysical, newStudentPrice, alumniPrice, type Gateway, type CohortPayment } from "../lib/cohorts";
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "./PurchaseAgreement";
 
-export const DUAL_COURSES = [
+export type CoursePick = { slug: string; label: string };
+export type CoursePair = readonly [CoursePick, CoursePick];
+export const DUAL_COURSES: CoursePair = [
   { slug: "vibecoding", label: "Vibecoding AI 創業家" },
   { slug: "ai-video", label: "AI 影音實戰" },
-] as const;
-type CourseSlug = (typeof DUAL_COURSES)[number]["slug"];
+];
+type CourseSlug = string;
 
 type Plan = {
   id: number; code: string; title: string; description: string | null; price: number;
@@ -33,16 +35,22 @@ const overlaps = (a: { startsAt: string; endsAt: string }[], b: { startsAt: stri
 
 const grants = (p: Plan, slug: string) => p.grantsCourseCodes ?? [slug];
 
-export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => void }) {
-  const [catalogs, setCatalogs] = useState<Record<CourseSlug, Catalog>>({ vibecoding: null, "ai-video": null });
+/**
+ * Two courses in one order, one payment. `courses` is the pair being bought; the parent
+ * remounts this (by key) when the pair changes, so every piece of state starts clean.
+ */
+export function DualCourseCheckout({ onBackToSingle, courses = DUAL_COURSES }: { onBackToSingle: () => void; courses?: CoursePair }) {
+  const [first, second] = courses;
+  const blank = <T,>(value: T): Record<CourseSlug, T> => ({ [first.slug]: value, [second.slug]: value });
+  const [catalogs, setCatalogs] = useState<Record<CourseSlug, Catalog>>(() => blank<Catalog>(null));
   const [reload, setReload] = useState(0);
   const [offer, setOffer] = useState<{ enabled: boolean; discountTwd: number } | null>(null);
   const [offerError, setOfferError] = useState("");
   const [offerReload, setOfferReload] = useState(0);
-  const [sel, setSel] = useState<Record<CourseSlug, CourseSel>>({ vibecoding: empty, "ai-video": empty });
+  const [sel, setSel] = useState<Record<CourseSlug, CourseSel>>(() => blank(empty));
   const [services, setServices] = useState<Service[]>([]);
   const [name, setName] = useState(""); const [email, setEmail] = useState("");
-  const [cc, setCc] = useState(""); const [phone, setPhone] = useState("");
+  const [cc, setCc] = useState("+886"); const [phone, setPhone] = useState("");
   const [password, setPassword] = useState(""); const [showPw, setShowPw] = useState(false);
   const [agreed, setAgreed] = useState(false); const [agreedContract, setAgreedContract] = useState(false);
   const [showContract, setShowContract] = useState(false);
@@ -53,8 +61,8 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setCatalogs({ vibecoding: null, "ai-video": null });
-    for (const { slug } of DUAL_COURSES) {
+    setCatalogs(blank<Catalog>(null));
+    for (const { slug } of courses) {
       fetch(`/api/products/${slug}`, { signal: ctrl.signal })
         .then(async r => {
           const d = await r.json().catch(() => ({}));
@@ -85,15 +93,15 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
     const c = catalogs[slug];
     return c && "plans" in c ? c.plans.find(p => p.code === sel[slug].planCode) : undefined;
   };
-  const vPlan = planOf("vibecoding"); const aPlan = planOf("ai-video");
-  const vCohorts = useCohorts(canSelectPhysical(vPlan) ? grants(vPlan!, "vibecoding") : [], "", vPlan?.code);
-  const aCohorts = useCohorts(canSelectPhysical(aPlan) ? grants(aPlan!, "ai-video") : [], "", aPlan?.code);
-  const cohortsOf = { vibecoding: vCohorts, "ai-video": aCohorts };
+  const vPlan = planOf(first.slug); const aPlan = planOf(second.slug);
+  const vCohorts = useCohorts(canSelectPhysical(vPlan) ? grants(vPlan!, first.slug) : [], "", vPlan?.code);
+  const aCohorts = useCohorts(canSelectPhysical(aPlan) ? grants(aPlan!, second.slug) : [], "", aPlan?.code);
+  const cohortsOf: Record<CourseSlug, typeof vCohorts> = { [first.slug]: vCohorts, [second.slug]: aCohorts };
 
   const conflict = useMemo(() => {
     if (!vPlan || !aPlan) return "";
-    const a = new Set(grants(aPlan, "ai-video"));
-    const overlap = grants(vPlan, "vibecoding").filter(c => a.has(c));
+    const a = new Set(grants(aPlan, second.slug));
+    const overlap = grants(vPlan, first.slug).filter(c => a.has(c));
     if (overlap.length) return `兩個方案都包含「${overlap.join("、")}」課程，請調整其中一個方案，避免重複購買。`;
     if (vCohorts.selected && aCohorts.selected && overlaps(vCohorts.selected.sessions, aCohorts.selected.sessions))
       return "兩個實體梯次的上課時間重疊，請改選其他梯次。";
@@ -111,7 +119,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
     cohortsOf[slug].setSelectedId("");
   }
 
-  const items = DUAL_COURSES.map(({ slug, label }) => {
+  const items = courses.map(({ slug, label }) => {
     const plan = planOf(slug); const cs = cohortsOf[slug];
     const eligible = services.filter(s => plan?.allowedServiceIds?.includes(s.id) && s.currency === "TWD");
     const addons = eligible.filter(s => sel[slug].addonIds.includes(s.id));
@@ -216,12 +224,20 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 grid md:grid-cols-5 gap-6 pb-32 md:pb-8" data-testid="dual-checkout">
-      <form onSubmit={submit} className="md:col-span-3 space-y-6">
-        {DUAL_COURSES.map(({ slug, label }, idx) => {
+      <form onSubmit={submit} className="md:col-span-3 min-w-0 space-y-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-sm font-black text-white" aria-hidden="true">1</span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl font-black leading-8">購物車</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">兩門課放同一張訂單，各自選方案，一次付款。</p>
+          </div>
+        </div>
+        {courses.map(({ slug, label }, idx) => {
           const c = catalogs[slug]; const s = sel[slug]; const item = items[idx];
           return (
             <section key={slug} className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-4" data-testid={`course-card-${slug}`}>
-              <div className="flex items-baseline gap-3"><span className="text-xs font-mono text-muted-foreground">0{idx + 1}</span><h2 className="text-xl font-black">{c && "title" in c ? c.title : label}</h2></div>
+              <div className="flex items-start gap-3"><h3 className="min-w-0 flex-1 text-lg font-black">{c && "title" in c ? c.title : label}</h3>
+                {idx === 1 && <button type="button" onClick={onBackToSingle} className="shrink-0 text-sm font-bold text-muted-foreground underline hover:text-foreground" data-testid="dual-remove-second">移除</button>}</div>
               {!c ? <div className="space-y-2"><div className="h-12 rounded-lg bg-muted animate-pulse" /><div className="h-12 rounded-lg bg-muted animate-pulse" /></div>
                 : "error" in c ? <p role="alert" className="text-sm">{c.error} <button type="button" className="underline text-primary" onClick={() => setReload(r => r + 1)}>重試</button></p>
                 : <>
@@ -272,12 +288,12 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
         {conflict && <p role="alert" className="rounded-xl bg-destructive/10 text-destructive p-3 text-sm" data-testid="dual-conflict">{conflict}</p>}
 
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-3">
-          <h2 className="text-lg font-black">聯絡資料</h2>
+          <div className="flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-sm font-black text-white" aria-hidden="true">2</span><div className="min-w-0"><h2 className="text-xl font-black leading-8">你的資料</h2><p className="mt-0.5 text-sm text-muted-foreground">用來開通課程和寄通知。</p></div></div>
           <input aria-label="姓名" placeholder="姓名" value={name} onChange={e => setName(e.target.value)} className="w-full rounded-lg border border-border p-3 bg-background" />
           <input aria-label="Email" type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} className="w-full rounded-lg border border-border p-3 bg-background" />
           <div className="flex gap-2">
             <select aria-label="國碼" value={cc} onChange={e => setCc(e.target.value)} required className="rounded-lg border border-border p-3 bg-background"><option value="" disabled>國碼</option>{COUNTRY_CODES.map(c => <option key={c}>{c}</option>)}</select>
-            <input aria-label="手機" placeholder="手機號碼" value={phone} onChange={e => setPhone(e.target.value)} className="flex-1 rounded-lg border border-border p-3 bg-background" />
+            <input aria-label="手機" placeholder="手機號碼" value={phone} onChange={e => setPhone(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-border p-3 bg-background" />
           </div>
           <div className="relative">
             <input aria-label="密碼" type={showPw ? "text" : "password"} placeholder="設定登入密碼（至少 6 字元）" value={password} onChange={e => setPassword(e.target.value)} className="w-full rounded-lg border border-border p-3 pr-10 bg-background" />
@@ -289,7 +305,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-2">
-          <h2 className="text-lg font-black">付款方式</h2>
+          <div className="flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-sm font-black text-white" aria-hidden="true">3</span><div className="min-w-0"><h2 className="text-xl font-black leading-8">付款方式</h2><p className="mt-0.5 text-sm text-muted-foreground">選一種，按下付款後才會扣款。</p></div></div>
           {GATEWAYS.map(g => <div key={g.id} className={`rounded-xl border p-3 ${gateway === g.id ? "border-primary bg-primary/5" : "border-border"}`}>
             <label className="flex items-center gap-3 cursor-pointer">
               <input type="radio" name="gateway" checked={gateway === g.id} onChange={() => { setGateway(g.id); setOptionKey(""); setError(""); }} />
@@ -316,7 +332,7 @@ export function DualCourseCheckout({ onBackToSingle }: { onBackToSingle: () => v
         <button type="button" onClick={onBackToSingle} className="w-full text-sm text-muted-foreground underline">改為只買單一課程</button>
       </form>
 
-      <aside className="hidden md:block md:col-span-2"><div className="sticky top-6 rounded-2xl border border-border bg-card p-5"><h2 className="font-black mb-3">訂單摘要</h2>{summary}</div></aside>
+      <aside className="hidden md:block md:col-span-2"><div className="sticky top-6 rounded-2xl border border-border bg-card p-5"><h2 className="font-black mb-3">購物車</h2>{summary}</div></aside>
 
       <div className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur px-4 py-3" data-testid="dual-mobile-summary">
         {summaryOpen && <div className="max-h-[55dvh] overflow-y-auto mb-3">{summary}</div>}

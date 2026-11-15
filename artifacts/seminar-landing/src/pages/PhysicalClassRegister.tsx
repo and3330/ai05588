@@ -201,7 +201,7 @@ function GenericRegister() {
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">{course.tag}</p>
             <h3 id={`c-${course.slug}`} className="text-2xl font-black">{course.title}<span className="ml-2 text-base font-bold text-[hsl(240_10%_40%)]">{course.sub}</span></h3>
             <p className="mt-2 text-sm text-[hsl(240_10%_35%)]">套裝方案：線上課程 + 一堂實體或直播課，可現在選日期或付款後再選。</p>
-            <a href="/physical-classes/checkout" data-testid="link-staff-package" className="mt-4 inline-block rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground">查看方案並報名</a>
+            <a href="/checkout?course=ai-staff-gorkbot" data-testid="link-staff-package" className="mt-4 inline-block rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground">查看方案並報名</a>
           </section>;
           return <section key={course.slug} aria-labelledby={`c-${course.slug}`}>
             <div className="mb-4 flex items-end justify-between gap-4 border-b-2 border-[hsl(240_20%_12%)] pb-3">

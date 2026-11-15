@@ -7,11 +7,17 @@ const INK = "text-[hsl(240_20%_12%)]";
 const MUTED = "text-[hsl(240_10%_32%)]";
 const LINE = "border-[hsl(240_20%_12%/0.12)]";
 
-/** Registration route, preserving any incoming query (e.g. ?cohortId=). */
+/**
+ * Where "sign up" leads: the shared checkout, with the course named and any incoming
+ * tracking query (utm, src) carried along. The course is bought with a class voucher, so a
+ * date in the link is no longer used. The monthly-live notice keeps its own page.
+ */
 export function registerHref() {
   const q = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-  q.set("courseSlug", "ai-staff-gorkbot");
-  return `/physical-classes/checkout?${q.toString()}`;
+  if (q.get("offer") === "monthly-live") { q.set("courseSlug", "ai-staff-gorkbot"); return `/physical-classes/checkout?${q.toString()}`; }
+  for (const key of ["courseSlug", "cohortId", "course", "plan", "cart", "mode"]) q.delete(key);
+  const rest = q.toString();
+  return `/checkout?course=ai-staff-gorkbot${rest ? `&${rest}` : ""}`;
 }
 
 export const SECTIONS = [
