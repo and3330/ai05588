@@ -1143,7 +1143,7 @@ export default function CourseCheckout() {
           animate={{ opacity: 1, y: 0 }}
           className="md:col-span-3 min-w-0 space-y-5"
         >
-          {canPair && pairOffer && <CartAddonReminder offer={pairOffer} />}
+          {canPair && pairOffer && <CartAddonReminder />}
           <section className={STEP_CARD} data-testid="step-cart">
           <StepHead n={1} title="購物車" note={plans.length > 1 ? "選一個方案，右邊會算好總金額。" : "確認你要買的課程。"} />
 

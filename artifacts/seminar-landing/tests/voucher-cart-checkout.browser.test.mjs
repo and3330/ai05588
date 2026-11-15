@@ -134,15 +134,17 @@ try {
   const reminder = await open();
   try {
     const { page } = reminder;
-    const readTimer = () => page.$eval('[data-testid="cart-addon-countdown"]', element => element.textContent);
-    await page.waitForFunction(() => /^\d{2}:\d{2}:\d{2}$/.test(document.querySelector('[data-testid="cart-addon-countdown"]')?.textContent || ""));
+    const readTimer = () => page.$eval('[data-testid="cart-addon-countdown"]', element => element.dataset.time);
+    await page.waitForFunction(() => /^\d{2}:\d{2}:\d{2}$/.test(document.querySelector('[data-testid="cart-addon-countdown"]')?.dataset.time || ""));
     const deadline = await page.evaluate(() => Number(localStorage.getItem("aiu-cart-addon-reminder-v1")));
     assert.ok(deadline > Date.now() + 23 * 3600_000 && deadline <= Date.now() + 24 * 3600_000);
     const initial = await readTimer();
-    await page.waitForFunction(value => document.querySelector('[data-testid="cart-addon-countdown"]').textContent !== value, {}, initial);
+    await page.waitForFunction(value => document.querySelector('[data-testid="cart-addon-countdown"]').dataset.time !== value, {}, initial);
     assert.equal(await page.evaluate(() => document.querySelector('[data-testid="cart-addon-reminder"]').getBoundingClientRect().top < document.querySelector('[data-testid="step-cart"]').getBoundingClientRect().top), true);
-    assert.ok((await page.$eval('[data-testid="cart-addon-reminder"]', element => element.textContent)).includes("NT$500"));
-    console.log("PASS reminder above cart shows configured discounts and ticks down");
+    assert.equal(await page.$eval('#cart-addon-reminder-title', element => element.textContent.trim()), "優惠只剩下");
+    assert.equal(await page.$('[data-testid="cart-addon-reminder"] a'), null);
+    assert.equal(await page.$('[data-testid="cart-addon-reminder"] ul'), null);
+    console.log("PASS compact reminder above cart shows countdown only and ticks down");
     passed++;
     await page.removeScriptToEvaluateOnNewDocument(reminder.storageInit.identifier);
     await page.reload({ waitUntil: "networkidle2" });
@@ -157,12 +159,9 @@ try {
     assert.equal(await page.$eval('[data-testid="checkout-payable-total"]', element => element.textContent), price);
     assert.ok((await page.$eval('[data-testid="summary-pair-discount"]', element => element.textContent)).includes("500"));
     assert.ok(await page.$('[data-testid="add-courses-panel"]'));
-    await page.focus('a[href="#checkout-add-courses"]');
-    await page.keyboard.press("Enter");
-    await page.waitForFunction(() => location.hash === "#checkout-add-courses");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(reminder.calls.length, 0);
-    console.log("PASS expired reminder stays at zero, keeps discount and total; keyboard link works; mobile has no overflow");
+    console.log("PASS expired reminder stays at zero, keeps discount and total; mobile has no overflow");
     passed++;
   } finally { await reminder.page.close(); }
   const disabled = await open({ offerEnabled: false, extras: false });
