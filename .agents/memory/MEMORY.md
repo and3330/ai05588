@@ -61,3 +61,4 @@
 - [主理人銷售頁資訊規則](physical-sales-content-policy.md) — 未提供的商業資訊隱藏，不虛構承諾；介紹設定不改變成交權益。
 - [Course order after-sales](course-order-after-sales.md) — separate ID spaces; preserve invoice linkage and retain claims when gateway results are uncertain.
 - [Academy homepage direction](academy-home-direction.md) — owner chose the academy overview as homepage; retain the founder course sales and checkout flows.
+- [Payment wallet opt-in](gateway-wallet-opt-in.md) — generic NewebPay checkout must not request unverified wallet services; an inactive wallet can block ordinary card checkout.
