@@ -198,7 +198,7 @@ export default function AssignmentPage() {
           <span className="inline-block px-3 py-1 bg-primary/10 text-primary text-sm font-bold rounded-lg mb-4">
             第 {existingAssignment?.lessonNumber ?? lessonId} 堂作業
           </span>
-          <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground mb-3">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground mb-3">
             人生定位草稿
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl">
@@ -364,7 +364,7 @@ function SummaryView({
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
           <CheckCircle2 className="w-10 h-10 text-green-600" />
         </div>
-        <h1 className="text-3xl font-display font-bold text-foreground mb-2">
+        <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground mb-2">
           作業提交成功！
         </h1>
         <p className="text-muted-foreground text-lg">

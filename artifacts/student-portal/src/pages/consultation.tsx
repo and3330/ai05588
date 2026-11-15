@@ -180,7 +180,7 @@ export default function ConsultationPage() {
       <div className="min-h-screen flex items-center justify-center px-6 py-20">
         <div className="max-w-xl w-full bg-card border border-amber-200 rounded-3xl p-10 text-center shadow-xl">
           <div className="text-5xl mb-4">🔒</div>
-          <h1 className="text-2xl font-bold text-foreground mb-3">1-on-1 Mentor Consultations are Full-only</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground mb-3">1-on-1 Mentor Consultations are Full-only</h1>
           <p className="text-muted-foreground mb-6">
             Upgrade to the Full plan ($101) to unlock the free mentor session, paid 1:1 consultations, advanced lessons (13–17), and 400 extra credits.
           </p>
@@ -720,7 +720,7 @@ function ConsultationPageInner() {
         </div>
       )}
       <div className="mb-8">
-        <h1 className="text-2xl font-display font-bold text-foreground">小安老師一對一預約</h1>
+        <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">小安老師一對一預約</h1>
         <OptionalServiceNotice />
         <p className="text-sm font-medium text-muted-foreground mt-1">
           預約 Andy 小安老師的一對一諮詢服務。所有內容都可以詢問，包括：定位釐清、網站問題、商業診斷、營運方式、企業轉型、企業補助、行銷廣告、品牌經營、IP 打造
@@ -910,7 +910,7 @@ function ConsultationPageInner() {
                 </li>
                 <li className="flex items-start gap-2">
                   <Check className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
-                  <span>需要老師幫 convention 幫你做更深入的檢測，例如 SEO 專項檢測、網站體檢等</span>
+                  <span>需要老師幫你做更深入的檢測，例如 SEO 專項檢測、網站體檢等</span>
                 </li>
               </ul>
             </div>

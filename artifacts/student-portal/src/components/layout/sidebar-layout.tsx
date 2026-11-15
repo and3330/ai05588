@@ -46,7 +46,7 @@ const MOBILE_TABS = [
   { href: "/settings", match: ["/settings", "/credit-history"], label: "我的", icon: User },
 ];
 
-function MobileBottomTabs() {
+function MobileBottomTabs({ free = false }: { free?: boolean }) {
   const [location] = useLocation();
 
   // Special active state handling since /dashboard redirects to /my-courses.
@@ -60,7 +60,8 @@ function MobileBottomTabs() {
   return (
     <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-lg border-t border-border/60 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_20px_-10px_rgba(0,0,0,0.05)]">
       <nav className="flex items-center justify-between px-2 h-[60px]" aria-label="底部導覽">
-        {MOBILE_TABS.map((tab) => {
+        {MOBILE_TABS.map((base) => {
+          const tab = free && base.href === "/downloads" ? { ...base, href: "/announcements" } : base;
           const active = isMatch(tab.match);
           return (
             <Link 
@@ -85,7 +86,9 @@ function MobileBottomTabs() {
 function UnreadAnnouncementsBanner() {
   const [location] = useLocation();
   const [unreadCount, setUnreadCount] = React.useState(0);
-  const [dismissed, setDismissed] = React.useState(false);
+  const [dismissed, setDismissed] = React.useState(() => {
+    try { return sessionStorage.getItem("unread-bar-closed") === "1"; } catch { return false; }
+  });
   const [unreadTypes, setUnreadTypes] = React.useState<{ announcements: number; articles: number }>({ announcements: 0, articles: 0 });
 
   React.useEffect(() => {
@@ -125,11 +128,11 @@ function UnreadAnnouncementsBanner() {
 
   let message = "";
   if (unreadTypes.announcements > 0 && unreadTypes.articles > 0) {
-    message = `你有 ${unreadTypes.announcements} 則新公告和 ${unreadTypes.articles} 篇新知識文章，記得去看看！`;
+    message = `${unreadTypes.announcements} 則新公告、${unreadTypes.articles} 篇新文章`;
   } else if (unreadTypes.announcements > 0) {
-    message = `你有 ${unreadTypes.announcements} 則新公告，記得去看看！`;
+    message = `你有 ${unreadTypes.announcements} 則新公告`;
   } else {
-    message = `你有 ${unreadTypes.articles} 篇新知識文章，記得去看看！`;
+    message = `你有 ${unreadTypes.articles} 篇新知識文章`;
   }
 
   return (
@@ -142,14 +145,15 @@ function UnreadAnnouncementsBanner() {
       >
         <div className="bg-gradient-to-r from-violet-500 to-blue-500 text-white px-4 py-2.5 flex items-center justify-between gap-3">
           <Link href="/announcements">
-            <span className="flex items-center gap-2 cursor-pointer hover:underline underline-offset-2 text-sm font-medium">
-              <Bell className="w-4 h-4 animate-bounce" />
-              {message}
+            <span className="flex min-w-0 items-center gap-2 cursor-pointer hover:underline underline-offset-2 text-sm font-medium">
+              <Bell className="w-4 h-4 shrink-0" />
+              <span className="truncate">{message}</span>
             </span>
           </Link>
           <button
-            onClick={() => setDismissed(true)}
-            className="text-white/80 hover:text-white transition-colors shrink-0"
+            onClick={() => { setDismissed(true); try { sessionStorage.setItem("unread-bar-closed", "1"); } catch { /* storage unavailable */ } }}
+            aria-label="關閉提醒"
+            className="-m-2 p-2 text-white/80 hover:text-white transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -244,13 +248,40 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
   const isStarterTier = user.courseTier === "starter";
 
-  // No course purchased yet -> minimal portal that guides them to buy.
+  // No course purchased yet: everything a free account can use, and nothing it cannot.
+  // Paid downloads and the AI tools stay out; the API refuses them for free accounts anyway.
   const noCourseGroups: NavGroup[] = [
     {
       title: "開始使用",
       emoji: "🚀",
       items: [
-        { href: "/my-courses", label: "我的課程", icon: BookOpen },
+        { href: "/my-courses?tab=all", label: "課程總覽", icon: BookOpen },
+        { href: "/my-cohorts", label: "選課與報名", icon: CalendarDays },
+      ],
+    },
+    {
+      title: "免費資源",
+      emoji: "📚",
+      items: [
+        { href: "/announcements", label: "公告 & 知識文章", icon: Megaphone },
+        { href: "/forum", label: "社群討論區", icon: MessageCircle },
+        { href: "/showcase", label: "夥伴網頁", icon: Globe },
+        { href: "/software", label: "軟體推薦", icon: Download },
+      ],
+    },
+    {
+      title: "AI 工具",
+      emoji: "🤖",
+      items: [
+        { href: "/ai-tools", label: "AI 創作工具", icon: Wand2 },
+        { href: "/topup", label: "積分充值", icon: Coins },
+      ],
+    },
+    {
+      title: "我的帳號",
+      emoji: "👤",
+      items: [
+        { href: "/referral", label: "推薦分潤", icon: Gift },
         { href: "/faq", label: "常見問答", icon: HelpCircle },
         { href: "/settings", label: "個人設定", icon: Settings },
       ],
@@ -424,6 +455,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
             key={group.title}
             group={group}
             location={location}
+            startOpen={isStudentRole}
             onNavigate={() => setIsMobileMenuOpen(false)}
           />
         ))}
@@ -595,7 +627,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         </main>
       </div>
       
-      <MobileBottomTabs />
+      <MobileBottomTabs free={isStudentRole && coursesLoaded && !hasAnyCourse} />
     </div>
   );
 }
@@ -603,14 +635,17 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 function NavGroupSection({
   group,
   location,
+  startOpen = false,
   onNavigate,
 }: {
   group: NavGroup;
   location: string;
+  /** Students have a short menu, so its groups start open; the long admin menu stays folded. */
+  startOpen?: boolean;
   onNavigate: () => void;
 }) {
   const hasActive = group.items.some((item) => itemActive(item, location));
-  const [isOpen, setIsOpen] = React.useState(hasActive);
+  const [isOpen, setIsOpen] = React.useState(hasActive || startOpen);
 
   return (
     <div className="mb-1">

@@ -95,7 +95,7 @@ export default function AiTools() {
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-lg shadow-primary/30">
               <Wand2 className="w-6 h-6 text-white" />
             </div>
-            <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">
               AI 工具區
             </h1>
           </div>

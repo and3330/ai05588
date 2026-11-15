@@ -28,12 +28,29 @@ export async function readDualCourseOffer(tx: Tx | typeof db = db) {
   const [row] = await tx.select().from(commerceSettingsTable).where(eq(commerceSettingsTable.key, "dual_course_offer"));
   return row?.value ?? { enabled: true, discountTwd: 0 };
 }
+/**
+ * A cart has no business limit on how many courses it holds; this is only a guard against
+ * absurd requests. AI 超級主理人 packages keep their own, stricter rule.
+ */
+export const MAX_ORDER_COURSES = 20;
+/**
+ * What buying several courses in one order takes off, by how many courses it holds:
+ * discountTwd for two, tripleDiscountTwd for three, quadDiscountTwd for four or more
+ * (the full set). A tier the owner has not set uses the one below it.
+ */
+export function multiCourseDiscountTwd(offer: { discountTwd: number; tripleDiscountTwd?: unknown; quadDiscountTwd?: unknown }, courseCount: number): number {
+  if (courseCount < 2) return 0;
+  const amount = (value: unknown, fallback: number) => (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback);
+  const three = amount(offer.tripleDiscountTwd, offer.discountTwd);
+  if (courseCount === 2) return offer.discountTwd;
+  return courseCount === 3 ? three : amount(offer.quadDiscountTwd, three);
+}
 export async function getBundleIntentByReference(gateway: string, reference: string) {
   const [row] = await db.select().from(bundles).where(and(eq(bundles.gateway, gateway as CohortGateway), eq(bundles.reference, reference)));
   return row ?? null;
 }
 export function validateBundleInput(input: BundleInput) {
-  if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 2) throw new CohortCheckoutError("請選擇一至兩個課程方案");
+  if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > MAX_ORDER_COURSES) throw new CohortCheckoutError(`請選擇課程方案，一張訂單最多 ${MAX_ORDER_COURSES} 門課`);
   for (const item of input.items) {
     if (!item || typeof item.planCode !== "string" || !item.planCode || item.planCode.length > 150 ||
       (item.cohortId !== undefined && (!Number.isSafeInteger(item.cohortId) || item.cohortId <= 0))) throw new CohortCheckoutError("課程方案或班次無效");
@@ -43,7 +60,7 @@ export function validateBundleInput(input: BundleInput) {
   if (!["stripe", "ecpay", "newebpay", "airwallex", "pay4u"].includes(input.gateway)) throw new CohortCheckoutError("付款方式無效");
   if (!["v1.0", "v1.1", "v1.2"].includes(input.contractVersion)) throw new CohortCheckoutError("請同意有效的購課合約");
   if ([input.coupon,input.couponCode,input.discountCode].some(code=>code?.trim())) throw new CohortCheckoutError("請使用優惠碼欄位，不可併用多種折扣");
-  if (input.items.length === 2 && !input.bundleOfferCode &&
+  if (input.items.length >= 2 && !input.bundleOfferCode &&
     !input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(c=>c===i.planCode)) && input.partnerCode?.trim()) throw new CohortCheckoutError("雙課優惠不可與優惠碼併用");
   const method = (input.paymentMethod ?? "").toLowerCase().replace(/[_ -]/g, "");
   if (input.installment !== undefined && (!Number.isSafeInteger(input.installment) || input.installment <= 0)) throw new CohortCheckoutError("分期期數無效");
@@ -61,7 +78,8 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   if (!includesStaffGift && input.items.some(i => i.planCode === MONTHLY_LIVE_PLAN)) {
     throw new CohortCheckoutError("每月直播為學員贈品，目前不開放單獨購買", 409);
   }
-  if (includesStaffGift && input.items.length === 1) {
+  // The year of monthly live sessions comes with the package, whatever else is in the order.
+  if (includesStaffGift && !input.items.some(i => i.planCode === MONTHLY_LIVE_PLAN)) {
     input = { ...input, items: [...input.items, { planCode: MONTHLY_LIVE_PLAN }] };
   }
   input = { ...input, items: [...input.items].sort((a,b) =>
@@ -113,9 +131,10 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     const monthlyLive = plan.code === MONTHLY_LIVE_PLAN;
     const staffPackage = !!plan.seatDeliveryMode && plan.grantsCourseCodes.includes("ai-staff-gorkbot");
     const staffOffer = staffPackage || monthlyLive;
-    if (staffOffer && (input.items.some(i => !plans.some(p => p.code === i.planCode &&
-      (p.code === MONTHLY_LIVE_PLAN || (p.seatDeliveryMode && p.grantsCourseCodes.includes("ai-staff-gorkbot"))))) ||
-      plans.filter(p => !!p.seatDeliveryMode).length > 1 ||
+    // A package may share a cart with other courses. What still holds: one package per
+    // order, no plan twice, no service add-ons on the package itself.
+    // Other courses may sell class vouchers of their own; only the package itself is limited to one.
+    if (staffOffer && (plans.filter(p => !!p.seatDeliveryMode && p.grantsCourseCodes.includes("ai-staff-gorkbot")).length > 1 ||
       new Set(input.items.map(i => i.planCode)).size !== input.items.length ||
       (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("請選擇一種超級主理人套裝，可另加購每月直播年費，不適用其他優惠");
     if (monthlyLive && (selected.cohortId || plan.includesPhysicalClass || !Number.isSafeInteger(plan.price) || plan.price <= 0 ||
@@ -172,14 +191,20 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   }
   const offer = await readDualCourseOffer(tx);
   const staffOrder = items.some(i => i.contentAccessKind);
-  if (items.length === 2 && !staffOrder && !offer.enabled) throw new CohortCheckoutError("雙課合購目前未開放", 409);
+  // A package bought together with other courses is a multi-course order like any other.
+  // The gift line is not a course; the package counts as one.
+  const otherCourses = items.filter(i => !i.contentAccessKind).length;
+  const mixedOrder = staffOrder && otherCourses > 0;
+  const courseCount = staffOrder ? (mixedOrder ? otherCourses + 1 : 1) : items.length;
+  if (courseCount >= 2 && !offer.enabled) throw new CohortCheckoutError("多門課合購目前未開放", 409);
+  if (mixedOrder && input.partnerCode?.trim()) throw new CohortCheckoutError("一次買多門課不可與優惠碼併用");
   if (input.partnerCode?.trim() && !staffBundle && items.some(i=>i.contentAccessKind === "recordings" && i.isAlumni) &&
     !pricing.discounts.allowAlumniCouponStack) throw new CohortCheckoutError("已套用舊生價，不可再併用優惠碼");
-  const partner = items.length === 1 || staffOrder
+  const partner = items.length === 1 || (staffOrder && !mixedOrder)
     ? await reserveDiscount(tx, input.partnerCode, items[0].onlineAmountTwd, staffBundle?.code ?? items[0].planCode) : null;
   if (partner) items[0].onlineAmountTwd = partner.finalPrice;
   const subtotal = items.reduce((n,i) => n+i.onlineAmountTwd+i.physicalAmountTwd+i.addonAmountTwd, 0);
-  const discountTwd = items.length === 2 && !staffOrder ? Math.min(offer.discountTwd, items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;
+  const discountTwd = courseCount >= 2 ? Math.min(multiCourseDiscountTwd(offer, courseCount), items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;
   const amountTwd = subtotal-discountTwd;
   if (!items.every(i => [i.onlineAmountTwd,i.physicalAmountTwd,i.addonAmountTwd].every(n => Number.isSafeInteger(n) && n >= 0)) ||
     !Number.isSafeInteger(amountTwd) || amountTwd <= 0 || amountTwd > 20_000_000) throw new CohortCheckoutError("付款金額無效");

@@ -234,7 +234,7 @@ export default function AiToolDetail() {
               </span>
             )}
           </div>
-          <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground mb-3">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground mb-3">
             {tool.name}
           </h1>
           <p className="text-lg text-muted-foreground max-w-3xl">{tool.description}</p>

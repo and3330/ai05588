@@ -23,6 +23,7 @@ interface Announcement {
   contentFormat?: ContentFormat;
   category: CategoryValue;
   slug?: string | null;
+  coverImageUrl?: string | null;
   shareable?: boolean;
   pinned: boolean;
   published: boolean;
@@ -52,6 +53,9 @@ export default function AdminAnnouncements() {
   const [formPublished, setFormPublished] = React.useState(true);
   const [formSlug, setFormSlug] = React.useState("");
   const [formShareable, setFormShareable] = React.useState(false);
+  const [formCover, setFormCover] = React.useState("");
+  const [coverBusy, setCoverBusy] = React.useState(false);
+  const [coverError, setCoverError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [editorMode, setEditorMode] = React.useState<EditorMode>("text");
   const [editorKey, setEditorKey] = React.useState(0);
@@ -119,6 +123,8 @@ export default function AdminAnnouncements() {
     setFormPublished(true);
     setFormSlug("");
     setFormShareable(false);
+    setFormCover("");
+    setCoverError(null);
     setEditorMode("text");
     setPreviewHtml(null);
   };
@@ -132,10 +138,31 @@ export default function AdminAnnouncements() {
     setFormPublished(a.published);
     setFormSlug(a.slug || "");
     setFormShareable(a.shareable ?? false);
+    setFormCover(a.coverImageUrl || "");
+    setCoverError(null);
     setEditorMode(a.contentFormat === "html" ? "rich" : "text");
     setEditorKey((k) => k + 1);
     setPreviewHtml(null);
     setShowForm(true);
+  };
+
+  // Cover upload goes through the same admin image endpoint the editor uses for pictures in the text.
+  const uploadCover = async (file: File | undefined) => {
+    if (!file) return;
+    setCoverError(null);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setCoverError("請選擇 JPG、PNG 或 WebP 圖片。"); return; }
+    if (file.size > 5 * 1024 * 1024) { setCoverError("圖片請小於 5MB。"); return; }
+    setCoverBusy(true);
+    try {
+      const res = await fetch("/api/admin/announcements/images", { method: "POST", headers: { "Content-Type": file.type }, credentials: "include", body: file });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.message || "上傳失敗");
+      setFormCover(data.url);
+    } catch (e) {
+      setCoverError(e instanceof Error ? e.message : "上傳失敗");
+    } finally {
+      setCoverBusy(false);
+    }
   };
 
   const handleSave = async () => {
@@ -149,7 +176,7 @@ export default function AdminAnnouncements() {
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: formTitle, content: formContent, contentFormat: formFormat, category: formCategory, pinned: formPinned, published: formPublished, slug: formSlug || null, shareable: formShareable }),
+        body: JSON.stringify({ title: formTitle, content: formContent, contentFormat: formFormat, category: formCategory, pinned: formPinned, published: formPublished, slug: formSlug || null, shareable: formShareable, coverImageUrl: formCover.trim() || null }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -320,6 +347,28 @@ export default function AdminAnnouncements() {
                 )}
               </div>
             )}
+          </div>
+          <div>
+            <label htmlFor="article-cover" className="block text-sm font-medium text-foreground mb-1">封面圖</label>
+            <div className="flex items-center gap-2">
+              {formCover && <img src={formCover} alt="" className="h-12 w-20 shrink-0 rounded-lg border border-border object-cover" />}
+              <input
+                id="article-cover"
+                type="url"
+                value={formCover}
+                onChange={(e) => setFormCover(e.target.value)}
+                className="min-w-0 flex-1 px-4 py-2.5 rounded-xl border border-border bg-background text-foreground text-sm"
+                placeholder="上傳圖片，或貼上 https 圖片網址"
+                data-testid="input-article-cover"
+              />
+              <label className={`shrink-0 cursor-pointer rounded-xl border border-border px-3 py-2.5 text-sm font-medium hover:bg-muted ${coverBusy ? "pointer-events-none opacity-60" : ""}`} data-testid="button-upload-article-cover">
+                {coverBusy ? "上傳中…" : "上傳"}
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { void uploadCover(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              {formCover && <button type="button" onClick={() => setFormCover("")} className="shrink-0 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted">移除</button>}
+            </div>
+            {coverError && <p role="alert" className="mt-1 text-xs text-red-600">{coverError}</p>}
+            <p className="text-xs text-muted-foreground mt-1">會顯示在網站首頁「最新知識」的文章卡片上，建議 16:9 橫圖。沒放的話，會用內文第一張圖。</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-foreground mb-1">

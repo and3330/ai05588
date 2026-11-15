@@ -12,6 +12,7 @@ import { MenuGroups, MenuGroup } from "../components/settings/menu-groups";
 import { AccountSettings } from "../components/settings/account-settings";
 import { CommunityDialog } from "../components/community-dialog";
 import { useLocation } from "wouter";
+import { useMembership } from "@/hooks/use-membership";
 
 // Fetch courses
 function useCourses() {
@@ -64,6 +65,7 @@ function useReferralMy() {
 
 export default function Settings() {
   const { data: user, isLoading: userLoading } = useGetMe();
+  const { isFree } = useMembership();
   const { data: courses = [], isLoading: coursesLoading, isError: coursesError, refetch: refetchCourses } = useCourses();
   const { data: referral } = useReferralMy();
   const [view, setView] = React.useState<"main" | "account">("main");
@@ -116,7 +118,7 @@ export default function Settings() {
         { icon: BookOpen, label: "我的課程", href: "/my-courses", iconColor: "text-blue-500", iconBg: "bg-blue-500/10", value: `${activeCourses.length}` },
         { icon: Megaphone, label: "公告與知識文章", href: "/announcements", iconColor: "text-orange-500", iconBg: "bg-orange-500/10" },
         { icon: Wand2, label: "AI 課程工具", href: "/tools", iconColor: "text-violet-500", iconBg: "bg-violet-500/10" },
-        { icon: FileDown, label: "資源下載", href: "/downloads", iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" },
+        ...(isFree ? [] : [{ icon: FileDown, label: "資源下載", href: "/downloads", iconColor: "text-emerald-500", iconBg: "bg-emerald-500/10" }]),
       ]
     },
     {

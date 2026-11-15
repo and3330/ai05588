@@ -179,6 +179,7 @@ const ROUTE_META: RouteMeta[] = [
 ];
 
 const NOINDEX_ROUTES: string[] = [
+  "/academy", // 學院首頁草稿，定案前不給搜尋引擎收錄
   "/physical-classes/thanks",
   "/physical-classes/checkout",
   "/vsl", // 重播銷售頁保留 noindex
@@ -307,6 +308,27 @@ function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
 const rawPort = process.env.PORT || "3000";
 const port = Number(rawPort);
 const basePath = process.env.BASE_PATH || "/";
+// Local preview only. DEV_API_PROXY sends /api to another server:
+// - a real site (e.g. https://noncodingai.com) is read-only: anything that is not a GET is
+//   refused, so a local preview can never write to it;
+// - an API server on this machine (http://127.0.0.1:<port>) takes every method. It is told the
+//   request came over https, because it only issues its session cookie on a secure connection.
+// DEV_PORTAL_PROXY serves /student-portal from the portal's own dev server, so the public site
+// and the portal share one origin locally the way they do when deployed.
+const devApiProxy = process.env.DEV_API_PROXY;
+const devPortalProxy = process.env.DEV_PORTAL_PROXY;
+const devApiIsLocal = !!devApiProxy && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/.test(devApiProxy);
+const devProxy = {
+  ...(devApiProxy
+    ? {
+        "/api": devApiIsLocal
+          ? // Host is left as the browser sent it: the API compares it with Origin to refuse cross-site writes.
+            { target: devApiProxy, changeOrigin: false, headers: { "x-forwarded-proto": "https" } }
+          : { target: devApiProxy, changeOrigin: true, bypass: (req: { method?: string }) => (req.method === "GET" ? undefined : false) },
+      }
+    : {}),
+  ...(devPortalProxy ? { "/student-portal": { target: devPortalProxy, changeOrigin: true, ws: true } } : {}),
+};
 
 export default defineConfig({
   base: basePath,
@@ -345,6 +367,7 @@ export default defineConfig({
     port,
     host: "0.0.0.0",
     allowedHosts: true,
+    proxy: Object.keys(devProxy).length ? devProxy : undefined,
     fs: {
       strict: true,
       deny: ["**/.*"],

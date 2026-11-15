@@ -306,6 +306,7 @@ function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab:
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === "basic" && (
           <div className="space-y-6">
+            <CourseSetupChecklist course={course} onTab={onTab} />
             <CourseBasicForm course={course} onSaved={onSaved} />
             <CourseAccessLevelsManager course={course} />
           </div>
@@ -420,7 +421,7 @@ function BasicFields({ form, setForm, isNew }: { form: BasicForm; setForm: (f: B
       <Field id="course-title" label="標題"><input id="course-title" data-testid="input-course-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={inp} /></Field>
       <Field id="course-subtitle" label="副標題"><input id="course-subtitle" value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} className={inp} /></Field>
       <div className="sm:col-span-2"><Field id="course-desc" label="說明"><textarea id="course-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inp} /></Field></div>
-      <Field id="course-cover" label="封面圖 URL"><input id="course-cover" value={form.coverImageUrl} placeholder="https://..." onChange={(e) => setForm({ ...form, coverImageUrl: e.target.value })} className={inp} /></Field>
+      <CoverField value={form.coverImageUrl} onChange={(url) => setForm({ ...form, coverImageUrl: url })} inputClass={inp} />
       <Field id="course-landing" label="未購買時導向 URL (landing)"><input id="course-landing" value={form.landingUrl} placeholder="/course/vibecoding 或完整 URL" onChange={(e) => setForm({ ...form, landingUrl: e.target.value })} className={inp} /></Field>
       <Field id="course-sort" label="排序"><input id="course-sort" type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) })} className={inp} /></Field>
       <div className="space-y-2 sm:pt-6">
@@ -431,6 +432,84 @@ function BasicFields({ form, setForm, isNew }: { form: BasicForm; setForm: (f: B
         <div className="sm:col-span-2"><Field id="course-cs-msg" label="準備中提示文字"><input id="course-cs-msg" value={form.comingSoonMessage} placeholder="課程內容準備中，敬請期待。" onChange={(e) => setForm({ ...form, comingSoonMessage: e.target.value })} className={inp} /></Field></div>
       )}
     </div>
+  );
+}
+
+/**
+ * Cover image: pick a file and it is uploaded, or paste an address. Uploading reuses the
+ * admin image endpoint the articles editor already uses.
+ */
+function CoverField({ value, onChange, inputClass }: { value: string; onChange: (url: string) => void; inputClass: string }) {
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState<string | null>(null);
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setErr(null);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setErr("請選擇 JPG、PNG 或 WebP 圖片。"); return; }
+    if (file.size > 5 * 1024 * 1024) { setErr("圖片請小於 5MB。"); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/announcements/images", { method: "POST", headers: { "Content-Type": file.type }, credentials: "include", body: file });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.url) throw new Error(d.message || "上傳失敗");
+      onChange(d.url);
+    } catch (e) { setErr(e instanceof Error ? e.message : "上傳失敗"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div>
+      <label htmlFor="course-cover" className="block text-sm font-medium mb-1">封面圖</label>
+      <div className="flex items-center gap-2">
+        {value && <img src={value} alt="" className="h-10 w-16 shrink-0 rounded-lg border border-border object-cover" />}
+        <input id="course-cover" value={value} placeholder="上傳圖片，或貼上圖片網址" onChange={(e) => onChange(e.target.value)} className={inputClass + " min-w-0"} />
+        <label className={"shrink-0 cursor-pointer rounded-xl border border-border px-3 py-2 text-sm font-medium hover:bg-muted" + (busy ? " pointer-events-none opacity-60" : "")} data-testid="button-upload-cover">
+          {busy ? "上傳中…" : "上傳"}
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+      </div>
+      {err && <p role="alert" className="mt-1 text-xs text-red-600">{err}</p>}
+    </div>
+  );
+}
+
+/**
+ * What is still missing before a course is ready to sell. Shown until the parts this page
+ * can check are done; the sale plans live on another page, so that step is a link only.
+ */
+function CourseSetupChecklist({ course, onTab }: { course: Course; onTab: (t: CourseTab) => void }) {
+  const [lessonCount, setLessonCount] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    let alive = true;
+    fetch("/api/admin/lessons", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (alive) setLessonCount((Array.isArray(d) ? d : []).filter((l: CourseLessonOption) => l.courseId === course.id).length); })
+      .catch(() => { if (alive) setLessonCount(null); });
+    return () => { alive = false; };
+  }, [course.id]);
+  if (lessonCount === null) return null;
+  const steps: Array<{ label: string; note: string; done: boolean | null; tab: CourseTab }> = [
+    { label: "放上封面圖", note: "課程列表和課程卡片會用到", done: Boolean(course.coverImageUrl), tab: "basic" },
+    { label: "新增課程單元", note: lessonCount > 0 ? `目前 ${lessonCount} 堂` : "還沒有任何單元", done: lessonCount > 0, tab: "lessons" },
+    { label: "設定銷售方案與價格", note: "系統不會自動建立方案，請到銷售方案確認", done: null, tab: "sales" },
+    { label: "取消「課程準備中」", note: "取消後學員才看得到課程內容", done: !course.comingSoon, tab: "basic" },
+  ];
+  if (steps.every((step) => step.done !== false)) return null;
+  return (
+    <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5" aria-labelledby="setup-h" data-testid="course-setup-checklist">
+      <h2 id="setup-h" className="text-base font-display font-bold">{course.comingSoon || lessonCount === 0 ? "這門課還沒準備好，接下來要做這幾件事" : "這門課還有地方可以補上"}</h2>
+      <ol className="mt-3 space-y-2">
+        {steps.map((step, i) => (
+          <li key={step.label} className="flex items-start gap-3 text-sm">
+            <span className={"mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold " + (step.done ? "bg-emerald-500 text-white" : "bg-white text-muted-foreground border border-border")}>{step.done ? "✓" : i + 1}</span>
+            <span className="min-w-0 flex-1">
+              <span className={"font-bold " + (step.done ? "text-muted-foreground line-through" : "text-foreground")}>{step.label}</span>
+              <span className="ml-2 text-xs text-muted-foreground">{step.note}</span>
+            </span>
+            {!step.done && <button type="button" onClick={() => onTab(step.tab)} className="shrink-0 text-xs font-bold text-primary hover:underline">{step.tab === "basic" ? "在下方設定" : "前往"}</button>}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -549,7 +628,7 @@ function CourseFormDialog({ onClose, onSaved }: { onClose: () => void; onSaved: 
           <button type="button" onClick={onClose} className="p-1 hover:bg-muted rounded" aria-label="關閉"><X className="w-5 h-5" /></button>
         </div>
         <BasicFields form={form} setForm={setForm} isNew />
-        <p className="text-xs text-muted-foreground">建立後可在工作區新增單元、方案與梯次；系統不會自動建立任何方案或價格。</p>
+        <p className="text-xs text-muted-foreground">建立後會進入這門課的工作區，上面會列出接下來要做的事（單元、方案、開放）。系統不會自動建立任何方案或價格。</p>
         {err && <div role="alert" className="text-sm text-red-600 bg-red-50 rounded-xl px-3 py-2">{err}</div>}
         <div className="flex gap-3 pt-2">
           <button type="button" onClick={onClose} className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted/50">取消</button>

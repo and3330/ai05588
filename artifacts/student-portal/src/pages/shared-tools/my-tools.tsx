@@ -198,7 +198,7 @@ export default function MySharedTools() {
           </span>
         </Link>
         <div className="flex-1">
-          <h1 className="text-2xl font-display font-bold text-foreground">我的共享助手</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">我的共享助手</h1>
           <p className="text-sm text-muted-foreground mt-1">建立和管理您的 AI 助手</p>
         </div>
         <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 border border-green-200">

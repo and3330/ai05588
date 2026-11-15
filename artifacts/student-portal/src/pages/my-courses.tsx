@@ -20,6 +20,7 @@ import {
 
 const LINE_URL = "https://lin.ee/xTi1XBz";
 import { useGetMe } from "@workspace/api-client-react";
+import { FreeMemberGuide } from "@/components/free-member-guide";
 
 export interface CourseCard {
   id: number;
@@ -216,23 +217,17 @@ export default function MyCourses() {
       || (course.upsellEligible === undefined && course.enrolled),
   );
 
+  // The course to drop back into: the first one held that still has lessons left, else the first held.
+  const heldCourses = courses.filter((course) => course.enrolled && !course.comingSoon);
+  const resumeCourse = heldCourses.find((course) => course.completedLessons < course.totalLessons) ?? heldCourses[0] ?? null;
+
   const handleLockedClick = (course: CourseCard) => {
     setUpsellCourse(course);
   };
 
   return (
     <>
-      <div className="mx-4 my-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 md:mx-0">
-        <p className="text-sm text-muted-foreground">已付款？課程權益會自動同步，也可手動重新確認，無須再次購買。</p>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void loadCourses().catch(() => {})}
-          className="rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
-        >
-          {loading ? "確認中…" : "重新確認課程"}
-        </button>
-      </div>
+      {!loading && !hasAnyEnrollment && user?.role === "student" && <div className="hidden md:block"><FreeMemberGuide name={user?.name} /></div>}
       {err && <p role="alert" className="mx-4 mb-3 text-sm text-red-700 md:mx-0">無法更新課程權益：{err}。請重新確認，勿重複付款。</p>}
       {upsellAccessConfirmed && (
         <motion.div
@@ -302,21 +297,29 @@ export default function MyCourses() {
       />
 
       <div className="hidden md:block space-y-8">
-        <motion.div
+        {(loading || hasAnyEnrollment || user?.role !== "student") && (
+      <motion.div
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         className="glass-panel p-8 sm:p-10 rounded-[2rem] relative overflow-hidden"
       >
         <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-primary/20 to-secondary/20 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none" />
         <div className="relative z-10">
-          <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">
             歡迎回來，<span className="text-gradient">{user?.name}</span>
           </h1>
           <p className="mt-4 text-lg text-muted-foreground max-w-2xl">
             選擇您要學習的課程開始今天的進度，或瀏覽尚未購買的課程加入學習。
           </p>
+          {resumeCourse && (
+            <Link href={`/courses/${resumeCourse.slug}`} className="mt-6 inline-flex max-w-full items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90" data-testid="resume-course">
+              <PlayCircle className="h-4 w-4 shrink-0" />
+              <span className="truncate">繼續上課：{resumeCourse.title}</span>
+            </Link>
+          )}
         </div>
       </motion.div>
+      )}
 
       <motion.div
         initial={{ opacity: 0, y: -10 }}
@@ -458,6 +461,17 @@ export default function MyCourses() {
         )}
       </AnimatePresence>
       </div>
+      <div className="mx-4 mb-24 mt-6 md:mb-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 md:mx-0">
+        <p className="text-sm text-muted-foreground">已付款？課程權益會自動同步，也可手動重新確認，無須再次購買。</p>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void loadCourses().catch(() => {})}
+          className="rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+        >
+          {loading ? "確認中…" : "重新確認課程"}
+        </button>
+      </div>
     </>
   );
 }
@@ -598,7 +612,7 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
           </div>
         )}
         {course.comingSoon && !course.enrolled && (
-          <div className="absolute top-1.5 left-1.5 bg-amber-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-sm">
+          <div className="absolute top-1.5 left-1.5 bg-amber-500 text-white text-xs font-bold px-1.5 py-0.5 rounded shadow-sm">
             準備中
           </div>
         )}
@@ -619,32 +633,32 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
           <div className="flex items-center gap-1.5 mb-1.5">
             {course.enrolled ? (
               progressPct === 100 ? (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-green-100 text-green-700">已完成</span>
+                <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-green-100 text-green-700">已完成</span>
               ) : progressPct > 0 ? (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">學習中</span>
+                <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">學習中</span>
               ) : (
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">未開始</span>
+                <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">未開始</span>
               )
             ) : (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">
+              <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700">
                 未購買
               </span>
             )}
             {course.accessLevel && (
-              <span className="max-w-[92px] truncate text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary" title={course.accessLevel.title}>
+              <span className="max-w-[92px] truncate text-xs font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary" title={course.accessLevel.title}>
                 {course.accessLevel.title}
               </span>
             )}
             
             {course.totalLessons > 0 && (
-              <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+              <span className="text-xs text-muted-foreground flex items-center gap-0.5">
                 <Clock className="w-3 h-3" /> {course.totalLessons} 堂
               </span>
             )}
           </div>
           <h3 className="font-bold text-sm text-foreground leading-snug line-clamp-2">{course.title}</h3>
           {course.subtitle && (
-            <p className="text-[11px] text-muted-foreground truncate mt-0.5">{course.subtitle}</p>
+            <p className="text-xs text-muted-foreground truncate mt-0.5">{course.subtitle}</p>
           )}
         </div>
         
@@ -657,7 +671,7 @@ function MobileCourseCard({ course, onLockedClick }: { course: CourseCard; onLoc
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
-                <span className="text-[10px] font-bold text-muted-foreground shrink-0">
+                <span className="text-xs font-bold text-muted-foreground shrink-0">
                   {course.accessLevel ? `${completedLessons}/${availableLessons}` : `${progressPct}%`}
                 </span>
             </div>
@@ -1169,7 +1183,7 @@ export function UpsellModal({
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-bold text-foreground">{plan.title}</span>
-                            {plan.badge && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">{plan.badge}</span>}
+                            {plan.badge && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">{plan.badge}</span>}
                           </div>
                           {plan.description && <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>}
                         </div>

@@ -1,6 +1,7 @@
 import { Switch, Route, Router as WouterRouter, Redirect, useParams } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Login from "./pages/login";
+import Register from "./pages/register";
 import Dashboard from "./pages/dashboard";
 import MyCourses from "./pages/my-courses";
 import CourseDetail from "./pages/course-detail";
@@ -130,9 +131,7 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/forgot-password" component={ForgotPassword} />
       <Route path="/reset-password" component={ResetPassword} />
-      <Route path="/register">
-        <Redirect to="/login" />
-      </Route>
+      <Route path="/register" component={Register} />
       
       <Route path="/dashboard">
         <ProtectedRoute component={Dashboard} />

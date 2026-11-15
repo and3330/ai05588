@@ -48,7 +48,7 @@ export default function CreditHistory() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-display font-bold text-foreground">積分紀錄</h1>
+        <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">積分紀錄</h1>
         <p className="text-muted-foreground mt-1">查看您的積分使用與充值歷史</p>
       </div>
 

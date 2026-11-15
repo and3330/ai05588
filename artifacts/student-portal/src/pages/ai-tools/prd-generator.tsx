@@ -157,7 +157,7 @@ export default function PrdGeneratorPage() {
           </span>
         </Link>
         <div className="flex-1">
-          <h1 className="text-2xl font-display font-bold text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-foreground">
             {tool.name}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
