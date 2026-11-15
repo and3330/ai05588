@@ -11,7 +11,7 @@ export function CourseNav({ basePath, mobile = false, onNavigate }: {
 }) {
   return <NavDropdown label="AI 課程專區" highlight mobile={mobile} onNavigate={onNavigate} items={[
     { label: "AI大學幼幼班｜全齡學AI的入門必修課", href: `${basePath}/course/ai-starter` },
-    { label: "AI創業家｜打造你的第一個賺錢系統", href: `${basePath}/` },
+    { label: "AI創業家｜打造你的第一個賺錢系統", href: `${basePath}/course/vibecoding` },
     { label: "AI超級主理人｜讓AI員工持續為你創造收入", href: `${basePath}/physical-classes` },
     { label: "AI商業影音課｜讓AI做出會成交的商業影片", href: `${basePath}/course/ai-video` },
   ]} />;
