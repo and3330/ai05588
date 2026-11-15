@@ -62,3 +62,4 @@
 - [Course order after-sales](course-order-after-sales.md) — separate ID spaces; preserve invoice linkage and retain claims when gateway results are uncertain.
 - [Academy homepage direction](academy-home-direction.md) — owner chose the academy overview as homepage; retain the founder course sales and checkout flows.
 - [Payment wallet opt-in](gateway-wallet-opt-in.md) — generic NewebPay checkout must not request unverified wallet services; an inactive wallet can block ordinary card checkout.
+- [Cart add-on reminder](cart-addon-reminder.md) — 24-hour countdown is reminder-only; expiry must not change discounts or block checkout.

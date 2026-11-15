@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CartAddonReminder } from "../components/CartAddonReminder";
 import { CohortSelector, CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation, canSelectPhysical, dispatchCohortPayment, newStudentPrice, isBookable, type Gateway } from "../lib/cohorts";
 import { Link, useLocation, useRoute } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
@@ -269,7 +270,6 @@ export default function CourseCheckout() {
     for (const slug of named) if (addable.some((course) => course.slug === slug) && !readCart().some((item) => item.course === slug)) addToCart({ course: slug });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dualEligible, productSlug]);
-  const linkNamedMore = (params.get("course") || "").includes(",") || params.get("mode") === "dual";
   // What buying several courses takes off, and whether it is allowed at all; set in the admin.
   const [pairOffer, setPairOffer] = useState<{ enabled: boolean; discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number } | null>(null);
   useEffect(() => {
@@ -1143,6 +1143,7 @@ export default function CourseCheckout() {
           animate={{ opacity: 1, y: 0 }}
           className="md:col-span-3 min-w-0 space-y-5"
         >
+          {canPair && pairOffer && <CartAddonReminder offer={pairOffer} />}
           <section className={STEP_CARD} data-testid="step-cart">
           <StepHead n={1} title="購物車" note={plans.length > 1 ? "選一個方案，右邊會算好總金額。" : "確認你要買的課程。"} />
 
@@ -1243,13 +1244,14 @@ export default function CourseCheckout() {
             </ul>
           )}
           {canPair && (
+            <div id="checkout-add-courses" className="scroll-mt-20">
             <AddCoursesPanel
               courses={addable.filter((course) => !firstGrants.includes(course.slug))}
               plans={coursePlans}
               added={extras}
               cartCount={courseCount}
               offer={pairOffer}
-              startOpen={linkNamedMore}
+              startOpen={true}
               onAdd={(added) => {
                 addToCart({ course: added.slug, plan: added.plan.code, ...(added.cohort ? { cohortId: added.cohort.id, cohortName: added.cohort.name, cohortPlace: added.cohort.place } : {}) });
                 // An order of several courses takes no partner code, so one typed earlier is dropped.
@@ -1258,6 +1260,7 @@ export default function CourseCheckout() {
               }}
               onRemove={(slug) => { removeFromCart(slug); setError(""); setShowPaymentModal(false); }}
             />
+            </div>
           )}
           </section>
 
