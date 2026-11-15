@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { useGetMe, getGetMeQueryKey, useGenerateArkImage, useGenerateArkVideo, useGetArkVideoStatus } from "@workspace/api-client-react";
 import type { ArkImageRequestToolType, ArkImageRequestSize } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Coins,
@@ -161,10 +161,45 @@ export default function ToolPage({ toolId }: { toolId: string }) {
   } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
+  // Images sent through 創意工坊 finish a minute or more later; until then this is the job being waited on.
+  const [imageJobId, setImageJobId] = React.useState<number | null>(null);
+  const { data: imageConfig } = useQuery({
+    queryKey: ["arkImageConfig"],
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<{ creditsPerImage: number }> => {
+      const res = await fetch("/api/ark/images/config", { credentials: "include" });
+      if (!res.ok) throw new Error("config");
+      return res.json();
+    },
+  });
+  const { data: imageJob } = useQuery({
+    queryKey: ["arkImageJob", imageJobId],
+    enabled: imageJobId !== null,
+    refetchInterval: imageJobId !== null ? 4000 : false,
+    queryFn: async (): Promise<{ status: "processing" | "completed" | "failed"; images: string[]; errorMessage: string | null }> => {
+      const res = await fetch(`/api/ark/images/${imageJobId}`, { credentials: "include" });
+      if (!res.ok) throw new Error("status");
+      return res.json();
+    },
+  });
+  React.useEffect(() => {
+    if (!imageJob || imageJob.status === "processing") return;
+    if (imageJob.status === "completed") {
+      setGeneratedImages(imageJob.images);
+      setError(null);
+    } else {
+      setError(imageJob.errorMessage ? `${imageJob.errorMessage}（積分已退回）` : "生成失敗，積分已退回");
+    }
+    setImageJobId(null);
+    queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+  }, [imageJob, queryClient]);
+
   const imageMutation = useGenerateArkImage({
     mutation: {
       onSuccess: (data) => {
-        setGeneratedImages(data.images);
+        const pending = (data as { status?: string }).status === "processing";
+        if (pending) setImageJobId(data.generationId);
+        else setGeneratedImages(data.images);
         queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
         setError(null);
       },
@@ -249,7 +284,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
       return Math.ceil(8 * durationSeconds * 10) / 10;
     }
     const count = config.showImageCount ? imageCount : 1;
-    return count * 3;
+    return count * (imageConfig?.creditsPerImage ?? 3);
   };
 
   const handleGenerate = () => {
@@ -296,7 +331,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
     }
   };
 
-  const isLoading = imageMutation.isPending || videoMutation.isPending;
+  const isLoading = imageMutation.isPending || videoMutation.isPending || imageJobId !== null;
   const cost = calculateCost();
   const hasEnoughCredits = (user?.credits ?? 0) >= cost;
 
@@ -572,6 +607,14 @@ export default function ToolPage({ toolId }: { toolId: string }) {
         <div>
           <h2 className="text-lg font-bold text-foreground mb-4">生成結果</h2>
 
+          {imageJobId !== null && (
+            <div className="flex flex-col items-center justify-center py-16 rounded-2xl border border-border bg-white" data-testid="image-waiting">
+              <Loader2 className="w-12 h-12 text-primary animate-spin mb-4" />
+              <p className="text-muted-foreground font-medium">圖片生成中，大約需要 1 到 3 分鐘</p>
+              <p className="text-xs text-muted-foreground mt-2">可以先離開這一頁，完成後會出現在生成紀錄；失敗會自動退回積分</p>
+            </div>
+          )}
+
           {videoTaskId && (
             <motion.div
               initial={{ opacity: 0 }}
@@ -661,7 +704,7 @@ export default function ToolPage({ toolId }: { toolId: string }) {
             </motion.div>
           )}
 
-          {!videoTaskId && !finalVideoResult && generatedImages.length === 0 && (
+          {!videoTaskId && !finalVideoResult && imageJobId === null && generatedImages.length === 0 && (
             <div className="flex flex-col items-center justify-center py-20 rounded-2xl border-2 border-dashed border-border/60 bg-muted/20">
               <ImageIcon className="w-16 h-16 text-muted-foreground/30 mb-4" />
               <p className="text-muted-foreground text-sm">

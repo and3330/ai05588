@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { generationHistoryTable } from "@workspace/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, like, lt } from "drizzle-orm";
+import { settleImageGeneration } from "../lib/cmaiImageJobs";
 
 const router: IRouter = Router();
 
@@ -13,6 +14,20 @@ router.get("/generations", async (req, res) => {
   }
 
   try {
+    // Image jobs sent to 創意工坊 are normally closed by the page or the server watcher.
+    // After a restart neither may be running, so opening the history closes the stragglers.
+    const waiting = await db
+      .select()
+      .from(generationHistoryTable)
+      .where(and(
+        eq(generationHistoryTable.userId, userId),
+        eq(generationHistoryTable.status, "processing"),
+        like(generationHistoryTable.arkTaskId, "cmai:%"),
+        lt(generationHistoryTable.createdAt, new Date(Date.now() - 30_000)),
+      ))
+      .limit(5);
+    await Promise.allSettled(waiting.map(settleImageGeneration));
+
     const records = await db
       .select({
         id: generationHistoryTable.id,

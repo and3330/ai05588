@@ -59,3 +59,12 @@ pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAP
 - 金流、發票、點數扣款都有冪等與簽章驗證，改之前先讀 `replit.md` 對應段落與 `docs/` 裡的合約文件。
 - 型別檢查一律從根目錄跑 `pnpm run typecheck`。
 - `.agents/memory/` 有 60 多份過去的經驗筆記，檔名就是主題，碰到相關功能先看。
+
+## AI 圖片工具的出圖來源
+
+學員後台的五個圖片工具（`routes/ark-images.ts`）有兩條路，由 Replit Secret `IMAGE_PROVIDER` 決定：
+
+- `cmai`：交給公司自己的 AI 創意工坊（對外 API，`lib/cmaiPartner.ts`）。每張 5 積分。送出後回 `202`，頁面再查 `GET /api/ark/images/:generationId`；結案與退款只在 `lib/cmaiImageJobs.ts` 的 `close()` 發生一次。需要 `CMAI_PARTNER_URL`、`CMAI_PARTNER_TOKEN`；`CMAI_IMAGE_WATERMARK=true` 會加浮水印。
+- 其他值或未設定：維持原本直接呼叫 BytePlus 的做法，每張 3 積分。
+
+影片工具（`routes/ark-videos.ts`）沒有改，仍走原本的路。價格由 `GET /api/ark/images/config` 提供給頁面，頁面不自己寫死。

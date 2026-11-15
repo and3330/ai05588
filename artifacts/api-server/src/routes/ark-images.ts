@@ -4,11 +4,16 @@ import { usersTable, creditTransactionsTable, generationHistoryTable } from "@wo
 import { eq, sql, and, gte } from "drizzle-orm";
 import { GenerateArkImageBody } from "@workspace/api-zod";
 import { archiveResultUrls } from "../lib/generationArchive";
+import { createImageJob, ownerRefFor, useCmaiForImages, PartnerError } from "../lib/cmaiPartner";
+import { cmaiTaskId, failImageGeneration, settleImageGeneration, watchImageGeneration } from "../lib/cmaiImageJobs";
 
 const ARK_IMAGE_API_URL =
   "https://ark.ap-southeast.bytepluses.com/api/v3/images/generations";
 const ARK_IMAGE_MODEL = "ep-20260309013817-zbhwl";
-const CREDITS_PER_IMAGE = 3;
+/** The old direct path keeps its old price; through 創意工坊 an image costs what it costs there. */
+const CREDITS_PER_IMAGE_DIRECT = 3;
+const CREDITS_PER_IMAGE_CMAI = 5;
+const creditsPerImage = () => (useCmaiForImages() ? CREDITS_PER_IMAGE_CMAI : CREDITS_PER_IMAGE_DIRECT);
 
 const TOOLS_REQUIRING_REFS = new Set([
   "ref-image-to-image",
@@ -49,6 +54,44 @@ async function refundCredits(
 
 const router: IRouter = Router();
 
+/** What an image costs right now, so the pages do not carry their own copy of the price. */
+router.get("/ark/images/config", (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  res.json({ creditsPerImage: creditsPerImage(), provider: useCmaiForImages() ? "cmai" : "direct" });
+});
+
+/** Progress of one image generation that is finishing in the background. */
+router.get("/ark/images/:generationId", async (req, res) => {
+  const userId = req.session.userId;
+  if (!userId) {
+    res.status(401).json({ message: "未登入" });
+    return;
+  }
+  const id = Number(req.params.generationId);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ message: "請求參數錯誤" });
+    return;
+  }
+  try {
+    const [gen] = await db
+      .select()
+      .from(generationHistoryTable)
+      .where(and(eq(generationHistoryTable.id, id), eq(generationHistoryTable.userId, userId)))
+      .limit(1);
+    if (!gen) {
+      res.status(404).json({ message: "找不到此任務" });
+      return;
+    }
+    res.json(await settleImageGeneration(gen));
+  } catch (err) {
+    console.error("Get image generation error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.post("/ark/images", async (req, res) => {
   const userId = req.session.userId;
   if (!userId) {
@@ -80,10 +123,12 @@ router.post("/ark/images", async (req, res) => {
       numImages = Math.min(Math.max(imageCount ?? 1, 1), 4);
     }
 
-    const creditsNeeded = numImages * CREDITS_PER_IMAGE;
+    const viaCmai = useCmaiForImages();
+    const pricePerImage = creditsPerImage();
+    const creditsNeeded = numImages * pricePerImage;
 
     const arkApiKey = process.env.ARK_API_KEY;
-    if (!arkApiKey) {
+    if (!viaCmai && !arkApiKey) {
       res.status(500).json({ message: "AI 圖片服務尚未設定" });
       return;
     }
@@ -112,7 +157,7 @@ router.post("/ark/images", async (req, res) => {
           userId,
           toolType: toolType as "text-to-image" | "text-to-multi-image" | "ref-image-to-image" | "image-expand-multi" | "multi-image-fusion",
           prompt,
-          params: { imageCount: numImages, referenceImages: referenceImages?.length ?? 0 },
+          params: { imageCount: numImages, referenceImages: referenceImages?.length ?? 0, pricePerImage },
           status: "pending",
           creditsUsed: creditsNeeded,
         })
@@ -134,6 +179,43 @@ router.post("/ark/images", async (req, res) => {
     }
 
     const generationId = result.generation.id;
+
+    if (viaCmai) {
+      // Handed to 創意工坊, which finishes in a minute or more; the page then polls
+      // GET /ark/images/:generationId. From here on the row is "processing", and closing
+      // it (lib/cmaiImageJobs) is the only place a refund is paid.
+      const [processing] = await db
+        .update(generationHistoryTable)
+        .set({ status: "processing", updatedAt: new Date() })
+        .where(eq(generationHistoryTable.id, generationId))
+        .returning();
+      try {
+        const jobId = await createImageJob({
+          prompt,
+          size: size || "2048x2048",
+          referenceImages: referenceImages ?? [],
+          count: numImages,
+          ownerRef: ownerRefFor(userId),
+          idempotencyKey: `aiu-gen-${generationId}`,
+        });
+        await db
+          .update(generationHistoryTable)
+          .set({ arkTaskId: cmaiTaskId(jobId), updatedAt: new Date() })
+          .where(eq(generationHistoryTable.id, generationId));
+        watchImageGeneration(generationId);
+        res.status(202).json({ generationId, status: "processing", images: [], creditsUsed: creditsNeeded });
+      } catch (err) {
+        // 402 here means the company's own service account at 創意工坊 is out of credits:
+        // not the student's problem, so it is logged loudly and the student is refunded.
+        console.error("cmai image job could not be created:", err);
+        await failImageGeneration(processing, "無法送出生成任務");
+        const badInput = err instanceof PartnerError && [400, 413, 415, 422].includes(err.status);
+        res.status(badInput ? 400 : 503).json({
+          message: badInput ? err.message : "AI 圖片服務暫時無法使用，積分已退回，請稍後再試",
+        });
+      }
+      return;
+    }
 
     try {
       const imageSize = size || "2048x2048";
