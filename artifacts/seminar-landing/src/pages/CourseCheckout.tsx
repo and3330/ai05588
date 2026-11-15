@@ -173,7 +173,9 @@ export default function CourseCheckout() {
       setShowPaymentModal(false); setLoading(true); setError("");
       try {
         if (gateway === "ecpay" && orderTotalTwd < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
-        if (includesPhysicalClass && (!cohortState.selected || !isBookable(cohortState.selected))) throw new Error("請先選擇開放報名的梯次");
+        // Voucher packages choose their date after payment, including in a cart.
+        // Use the same date requirement as form validation, not the included-seat flag.
+        if (requiredCohortMissing) throw new Error("請先選擇開放報名的梯次");
         if (attendanceMissing) throw new Error("請先勾選 AI 超級主理人的參加條款");
         const res = await fetch("/api/course-bundles/checkout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
