@@ -448,7 +448,7 @@ export default function CourseCheckout() {
   const physicalAllowed = canSelectPhysical(selectedPlan);
   const includesPhysicalClass = selectedPlan?.includesPhysicalClass === true;
   const seatVoucherPlan = (selectedPlan?.seatDeliveryMode === "physical" || selectedPlan?.seatDeliveryMode === "live");
-  const cohortState = useCohorts(selectedPlan && physicalAllowed && !seatVoucherPlan
+  const cohortState = useCohorts(selectedPlan && includesPhysicalClass && !seatVoucherPlan
     ? selectedPlan.grantsCourseCodes ?? [productSlug || "ai-video"]
     : [], "", String(includesPhysicalClass));
   const requiredCohortMissing = includesPhysicalClass && !seatVoucherPlan && (
@@ -1214,9 +1214,9 @@ export default function CourseCheckout() {
 
           {seatVoucherPlan
             ? <p className="my-4 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="text-seat-voucher-plan">此方案含一張{selectedPlan?.seatDeliveryMode === "live" ? "直播課" : "實體課"}選課券。付款後到學員後台「選課與報名」自行選擇日期，不另收費；選課券效期一年。</p>
-            : physicalAllowed
+            : includesPhysicalClass
             ? <CohortSelector state={cohortState} onlineTotal={basketTotal / 100} includedInPlan={includesPhysicalClass} />
-            : <p className="my-4 text-sm text-muted-foreground" data-testid="physical-addon-disabled">此方案不開放加購實體課。</p>}
+            : null}
           <CohortPaymentConfirmation state={physicalPayment} onError={setError} validate={validateForm} />
           {requiredCohortMissing && (
             <div className="mb-4 text-sm" role="status">

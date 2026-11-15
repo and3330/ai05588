@@ -19,7 +19,7 @@ const extra = {
   features: [], allowedServiceIds: [], grantsCourseCodes: ["ai-video"],
 };
 
-async function open({ delivery = "physical", voucher = true, extras = true } = {}) {
+async function open({ delivery = "physical", voucher = true, extras = true, includedSeat = true } = {}) {
   const page = await browser.newPage();
   const calls = [];
   const unexpected = [];
@@ -44,7 +44,7 @@ async function open({ delivery = "physical", voucher = true, extras = true } = {
       if (product) return json({
         product: { slug: product, title: "測試課程", currency: "TWD", originalPrice: 30000, deadline: "2099-01-01" },
         plans: product === "ai-staff-packages"
-          ? [{ ...primary, seatDeliveryMode: voucher ? delivery : null }]
+          ? [{ ...primary, includesPhysicalClass: includedSeat, seatDeliveryMode: voucher ? delivery : null }]
           : product === "ai-video" ? [extra] : [],
       });
       if (url.pathname === "/api/staff-packages") return json({
@@ -123,6 +123,14 @@ try {
     console.log("PASS date-specific included class without an open date stays blocked");
     passed++;
   } finally { await page.close(); }
+  const optional = await open({ voucher: false, includedSeat: false });
+  try {
+    assert.equal(await optional.page.$('[data-testid="cohort-selector"]'), null);
+    assert.equal(await optional.page.evaluate(() => document.body.textContent.includes("加購上課梯次")), false);
+    assert.equal(optional.calls.length, 0);
+    console.log("PASS online checkout omits optional class-date upsell");
+    passed++;
+  } finally { await optional.page.close(); }
   console.log(`${passed} passed; all APIs mocked; no database or payment-provider writes`);
 } finally {
   await browser.close();
