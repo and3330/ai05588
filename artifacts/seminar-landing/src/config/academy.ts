@@ -102,8 +102,8 @@ export const CATALOG: CatalogCourse[] = [
     length: "14 支短影片",
     href: "/course/ai-starter",
     image: "/images/ai-starter-cover.svg",
-    // Not on sale in the system yet, so the card only leads to the introduction page.
-    price: { kind: "see", label: "看課程介紹" },
+    // Until its plans are switched on in the admin, the card shows the introduction link only.
+    price: { kind: "product", slug: "ai-starter" },
   },
   {
     id: "vibecoding",

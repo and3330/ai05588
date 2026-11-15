@@ -1,12 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, ChevronDown, Film, Gift, Image as ImageIcon, MessageCircle, MessageSquareText, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 
 /**
  * AI 大學幼幼班 (/course/ai-starter): the first of the three stages — 會用 → 做出來 → 交出去.
- * An introduction page only. Nothing is sold here yet: the course has no product or price
- * in the system, so the calls to action are "ask on LINE" and "register for free".
+ * While its plans are off sale the calls to action are "ask on LINE" and "register for free";
+ * once a plan is switched on in the admin, the page shows the plans and links to the shared checkout.
  */
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -66,7 +66,35 @@ function Head({ eyebrow, title, note }: { eyebrow: string; title: string; note?:
   );
 }
 
-function Actions({ className = "" }: { className?: string }) {
+type Plan = { code: string; title: string; description: string | null; price: number; features: string[] };
+
+/** Plans on sale, read from the same endpoint the checkout uses; empty while the course is not on sale. */
+function usePlans(): Plan[] {
+  const [plans, setPlans] = useState<Plan[]>([]);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/products/ai-starter")
+      .then(response => (response.ok ? response.json() : { plans: [] }))
+      .then(data => { if (alive) setPlans(Array.isArray(data.plans) ? data.plans.filter((plan: Plan) => plan.price > 0) : []); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  return plans;
+}
+
+const checkoutHref = (code?: string) => `${base}/checkout?course=ai-starter${code ? `&plan=${encodeURIComponent(code)}` : ""}`;
+const twd = (value: number) => `NT$${value.toLocaleString("zh-TW")}`;
+
+function Actions({ className = "", plans = [] }: { className?: string; plans?: Plan[] }) {
+  if (plans.length > 0) {
+    const from = Math.min(...plans.map(plan => plan.price));
+    return (
+      <div className={`flex flex-col gap-3 sm:flex-row ${className}`}>
+        <a href={checkoutHref()} className={primary} data-testid="starter-buy">立即報名 {twd(from)}<ArrowRight className="h-4 w-4" /></a>
+        <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={secondary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />先問問題</a>
+      </div>
+    );
+  }
   return (
     <div className={`flex flex-col gap-3 sm:flex-row ${className}`}>
       <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={primary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問開課時間</a>
@@ -78,6 +106,7 @@ function Actions({ className = "" }: { className?: string }) {
 export default function AiStarter() {
   useEffect(() => { document.title = "AI大學幼幼班｜全齡學AI的入門必修課｜AI大學|AI University"; }, []);
   const box = "container mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8";
+  const plans = usePlans();
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30">
@@ -100,7 +129,7 @@ export default function AiStarter() {
               <ul className="mt-5 flex flex-wrap gap-2 text-sm font-bold">
                 {["14 支短影片", "4 個工具", "5 個實作", "不用電腦"].map(item => <li key={item} className="rounded-full bg-primary/10 px-3.5 py-1.5 text-primary">{item}</li>)}
               </ul>
-              <Actions className="mt-7" />
+              <Actions className="mt-7" plans={plans} />
             </div>
             <img src={COVER} alt="AI 大學幼幼班：全齡學 AI 的入門必修課" className="aspect-[16/9] w-full rounded-3xl border border-border object-cover shadow-2xl shadow-primary/15" />
           </div>
@@ -218,6 +247,27 @@ export default function AiStarter() {
           </div>
         </section>
 
+        {plans.length > 0 && (
+          <section className="py-12 sm:py-16" data-testid="starter-plans">
+            <div className={box}>
+              <Head eyebrow="Plans" title="選一種上課方式" note="線上或實體都是同一個價格，選你方便的就好。" />
+              <div className="grid gap-4 md:grid-cols-2">
+                {plans.map(plan => (
+                  <article key={plan.code} className="flex flex-col rounded-3xl border border-border bg-card p-6 sm:p-8">
+                    <h3 className="text-xl font-black">{plan.title}</h3>
+                    {plan.description && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{plan.description}</p>}
+                    <p className="mt-4 text-4xl font-black">{twd(plan.price)}</p>
+                    <ul className="mt-4 flex-1 space-y-2 text-sm leading-relaxed text-muted-foreground">
+                      {(plan.features ?? []).map(feature => <li key={feature} className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />{feature}</li>)}
+                    </ul>
+                    <a href={checkoutHref(plan.code)} className={`${primary} mt-6`} data-testid={`starter-buy-${plan.code}`}>報名這個方案<ArrowRight className="h-4 w-4" /></a>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         <section className="py-12 sm:py-16">
           <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
             <Head eyebrow="FAQ" title="常見問題" />
@@ -239,8 +289,8 @@ export default function AiStarter() {
           <div className={box}>
             <div className="rounded-3xl bg-gradient-to-br from-[#1a1147] via-[#3b1d9a] to-[#0b6fa8] p-8 text-center text-white sm:p-12">
               <h2 className="text-2xl font-black sm:text-4xl">先會用，後面的路才走得下去</h2>
-              <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-white/80">開課時間與報名方式，加 LINE 問我們最快。也可以先免費註冊，試看課程、讀教學文章。</p>
-              <Actions className="mt-7 justify-center" />
+              <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-white/80">{plans.length > 0 ? "線上或實體都可以，選好方案就能報名。有問題先加 LINE 問我們。" : "開課時間與報名方式，加 LINE 問我們最快。也可以先免費註冊，試看課程、讀教學文章。"}</p>
+              <Actions className="mt-7 justify-center" plans={plans} />
             </div>
           </div>
         </section>

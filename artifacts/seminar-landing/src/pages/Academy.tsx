@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   GraduationCap,
   LayoutGrid,
   LogIn,
+  ShoppingCart,
   Mic,
   Search,
   Sparkles,
@@ -17,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { Navbar } from "../components/Navbar";
+import { addToCart, removeFromCart, useCart } from "../lib/cart";
 import { Footer } from "../components/Footer";
 import { mediaItems } from "../lib/mediaCoverage";
 import {
@@ -57,18 +60,20 @@ type Offer = { plans: PlanRow[]; buyHref: string | null };
 function useOffers() {
   const vibe = useQuery({ queryKey: ["academy", "product", "vibecoding"], queryFn: () => getJson<ProductResponse>("/api/products/vibecoding"), ...quiet });
   const video = useQuery({ queryKey: ["academy", "product", "ai-video"], queryFn: () => getJson<ProductResponse>("/api/products/ai-video"), ...quiet });
+  const starter = useQuery({ queryKey: ["academy", "product", "ai-starter"], queryFn: () => getJson<ProductResponse>("/api/products/ai-starter"), ...quiet });
   const staff = useQuery({ queryKey: ["academy", "staff"], queryFn: () => getJson<StaffResponse>("/api/staff-packages"), ...quiet });
   return (source: PriceSource): Offer => {
     if (source.kind === "product") {
-      const data = source.slug === "vibecoding" ? vibe.data : source.slug === "ai-video" ? video.data : undefined;
-      const checkout = `/course/${source.slug}/checkout`;
+      const data = source.slug === "vibecoding" ? vibe.data : source.slug === "ai-video" ? video.data : source.slug === "ai-starter" ? starter.data : undefined;
+      const checkout = `/checkout?course=${source.slug}`;
       const plans = (data?.plans ?? []).filter(plan => plan.price > 0)
-        .map(plan => ({ key: plan.code, title: plan.title, price: plan.price, href: `${checkout}?plan=${encodeURIComponent(plan.code)}` }));
-      return { plans, buyHref: checkout };
+        .map(plan => ({ key: plan.code, title: plan.title, price: plan.price, href: `${checkout}&plan=${encodeURIComponent(plan.code)}` }));
+      // A course with nothing on sale yet shows no buy button.
+      return { plans, buyHref: data && plans.length === 0 ? null : checkout };
     }
     if (source.kind === "staff") {
       // The plan is chosen on that checkout page; it does not take one from the link.
-      const checkout = "/physical-classes/checkout";
+      const checkout = "/checkout?course=ai-staff-gorkbot";
       const plans = (staff.data?.packages ?? []).filter(pack => pack.isActive)
         .map(pack => ({ key: pack.planCode, title: pack.title, price: pack.newStudentPriceTwd, href: checkout }));
       return { plans, buyHref: checkout };
@@ -118,6 +123,10 @@ function CourseCard({ course, offer, students }: { course: CatalogCourse; offer:
   const from = offer.plans.length ? Math.min(...offer.plans.map(plan => plan.price)) : null;
   const dept = DEPARTMENTS.find(item => item.id === course.department)!;
   const intro = link(course.href);
+  // Any course with a plan on sale can go in the cart.
+  const cart = useCart();
+  const cartable = offer.plans.length === 0 ? null : course.price.kind === "product" ? course.price.slug : course.price.kind === "staff" ? "ai-staff-gorkbot" : null;
+  const inCart = cartable ? cart.has(cartable) : false;
   const primary = "inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-primary to-accent px-2 text-xs font-bold sm:min-h-11 sm:px-4 sm:text-sm text-white shadow-md shadow-primary/25 hover:opacity-95";
   const secondary = "inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-border bg-card px-2 text-xs font-bold sm:min-h-11 sm:px-4 sm:text-sm text-foreground hover:border-primary/50 hover:text-primary";
   return (
@@ -160,7 +169,18 @@ function CourseCard({ course, offer, students }: { course: CatalogCourse; offer:
           ) : (
             <>
               <a href={intro} className={secondary}>看課程介紹</a>
-              {offer.buyHref && <a href={link(offer.buyHref)} className={primary} data-testid={`academy-buy-${course.id}`}>購買課程<ArrowRight className="h-4 w-4" /></a>}
+              {/* Buy, with the cart as a small square beside it. */}
+              <div className="flex flex-1 gap-2">
+                {offer.buyHref && <a href={link(offer.buyHref)} className={primary} data-testid={`academy-buy-${course.id}`}>購買課程<ArrowRight className="h-4 w-4" /></a>}
+                {cartable && (
+                  <button type="button" aria-pressed={inCart} aria-label={inCart ? "已在購物車，點一下移除" : "加入購物車"} title={inCart ? "已在購物車，點一下移除" : "加入購物車"}
+                    onClick={() => (inCart ? removeFromCart(cartable) : addToCart({ course: cartable }))} data-testid={`academy-cart-${course.id}`}
+                    className={`relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border sm:h-11 sm:w-11 ${inCart ? "border-primary bg-primary text-white" : "border-border bg-card text-foreground hover:border-primary/50 hover:text-primary"}`}>
+                    <ShoppingCart className="h-4 w-4 sm:h-5 sm:w-5" />
+                    {inCart && <Check className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-emerald-500 p-0.5 text-white" aria-hidden="true" />}
+                  </button>
+                )}
+              </div>
             </>
           )}
         </div>

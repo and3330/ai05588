@@ -89,7 +89,7 @@ type ServicePurchase = {
   updatedAt: string;
 };
 
-type DualCourseOffer = { enabled: boolean; discountTwd: number };
+type DualCourseOffer = { enabled: boolean; discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number };
 
 function parseDualCourseOffer(data: unknown): DualCourseOffer {
   const offer = data as Partial<DualCourseOffer> | null;
@@ -97,7 +97,9 @@ function parseDualCourseOffer(data: unknown): DualCourseOffer {
     || !Number.isSafeInteger(offer.discountTwd) || offer.discountTwd < 0) {
     throw new Error("雙課優惠設定格式不正確：啟用狀態須為布林值，折扣須為 0 以上的 TWD 整數。");
   }
-  return { enabled: offer.enabled, discountTwd: offer.discountTwd };
+  const tier = (value: unknown, fallback: number) => (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback);
+  const tripleDiscountTwd = tier(offer.tripleDiscountTwd, offer.discountTwd);
+  return { enabled: offer.enabled, discountTwd: offer.discountTwd, tripleDiscountTwd, quadDiscountTwd: tier(offer.quadDiscountTwd, tripleDiscountTwd) };
 }
 
 const FULFILMENT_STATUSES: Array<{ value: ServicePurchase["status"]; label: string }> = [
@@ -146,6 +148,8 @@ export default function AdminProducts() {
   const [dualCourseOffer, setDualCourseOffer] = useState<DualCourseOffer | null>(null);
   const [dualCourseEnabled, setDualCourseEnabled] = useState(false);
   const [dualCourseDiscount, setDualCourseDiscount] = useState("");
+  const [tripleCourseDiscount, setTripleCourseDiscount] = useState("");
+  const [quadCourseDiscount, setQuadCourseDiscount] = useState("");
   const [dualCourseLoading, setDualCourseLoading] = useState(true);
   const [dualCourseSaving, setDualCourseSaving] = useState(false);
   const [dualCourseError, setDualCourseError] = useState("");
@@ -207,6 +211,8 @@ export default function AdminProducts() {
       setDualCourseOffer(offer);
       setDualCourseEnabled(offer.enabled);
       setDualCourseDiscount(String(offer.discountTwd));
+      setTripleCourseDiscount(String(offer.tripleDiscountTwd));
+      setQuadCourseDiscount(String(offer.quadDiscountTwd));
     } catch (e) {
       setDualCourseError(e instanceof Error ? e.message : "讀取雙課優惠失敗");
     } finally {
@@ -222,6 +228,16 @@ export default function AdminProducts() {
       setDualCourseError("請輸入 0 以上的 TWD 整數折扣金額，不可留白或輸入小數。");
       return;
     }
+    const tripleDiscountTwd = Number(tripleCourseDiscount);
+    if (!tripleCourseDiscount.trim() || !Number.isSafeInteger(tripleDiscountTwd) || tripleDiscountTwd < 0) {
+      setDualCourseError("三門課的折扣也請輸入 0 以上的 TWD 整數。");
+      return;
+    }
+    const quadDiscountTwd = Number(quadCourseDiscount);
+    if (!quadCourseDiscount.trim() || !Number.isSafeInteger(quadDiscountTwd) || quadDiscountTwd < 0) {
+      setDualCourseError("四門以上的折扣也請輸入 0 以上的 TWD 整數。");
+      return;
+    }
     setDualCourseSaving(true);
     setDualCourseError("");
     try {
@@ -229,7 +245,7 @@ export default function AdminProducts() {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: dualCourseEnabled, discountTwd }),
+        body: JSON.stringify({ enabled: dualCourseEnabled, discountTwd, tripleDiscountTwd, quadDiscountTwd }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.message || `儲存雙課優惠失敗（HTTP ${response.status}）`);
@@ -237,6 +253,8 @@ export default function AdminProducts() {
       setDualCourseOffer(offer);
       setDualCourseEnabled(offer.enabled);
       setDualCourseDiscount(String(offer.discountTwd));
+      setTripleCourseDiscount(String(offer.tripleDiscountTwd));
+      setQuadCourseDiscount(String(offer.quadDiscountTwd));
       setDualCourseSaved(true);
     } catch (e) {
       setDualCourseError(e instanceof Error ? e.message : "儲存雙課優惠失敗");
@@ -532,10 +550,10 @@ export default function AdminProducts() {
         {(<>
         <Card data-testid="dual-course-offer-section">
           <CardHeader>
-            <CardTitle className="text-lg">舊雙課合購優惠（AI創業家 vibecoding ＋ AI 影音班 ai-video）</CardTitle>
+            <CardTitle className="text-lg">多門課合購優惠（結帳頁購物車）</CardTitle>
             <p id="dual-course-offer-help" className="mt-1 text-sm text-muted-foreground">
-              此為既有的 AI創業家（vibecoding）＋ AI 影音班（ai-video）雙課折扣，<b>不是</b>AI 超級主理人合購（主理人合購請在上方統一價格管理設定）。同一筆訂單同時購買兩門課時，整筆訂單只折抵一次，不按課程或品項重複折抵，且不可與合作夥伴優惠碼疊加。
-              線上課與包含實體課的售價仍由各自方案管理；此設定只調整合購折扣，不會改動產品或方案價格。
+              學員在購物車一次買兩門以上的課時，整筆訂單折抵的金額。<b>不含</b> AI 超級主理人，主理人的套裝與合購在上方統一價格管理設定。
+              各門課的售價仍由各自的方案管理；這裡只設定合購折多少，不會改動方案價格。合購不能再併用合作折扣碼。
             </p>
           </CardHeader>
           <CardContent className="space-y-4" aria-busy={dualCourseLoading || dualCourseSaving}>
@@ -556,10 +574,10 @@ export default function AdminProducts() {
                     onChange={(event) => { setDualCourseEnabled(event.target.checked); setDualCourseError(""); setDualCourseSaved(false); }}
                     data-testid="checkbox-dual-course-offer-enabled"
                   />
-                  <Label htmlFor="dual-course-offer-enabled">啟用雙課合購優惠</Label>
+                  <Label htmlFor="dual-course-offer-enabled">開放一次買多門課</Label>
                 </div>
                 <div className="max-w-sm space-y-2">
-                  <Label htmlFor="dual-course-offer-discount">每筆訂單折扣金額（TWD 元）</Label>
+                  <Label htmlFor="dual-course-offer-discount">買兩門課，整筆折（TWD 元）</Label>
                   <Input
                     id="dual-course-offer-discount"
                     type="number"
@@ -574,6 +592,36 @@ export default function AdminProducts() {
                     data-testid="input-dual-course-offer-discount"
                   />
                   <p className="text-xs text-muted-foreground">以新台幣整數元輸入，須大於或等於 0，不轉換為分。停用時仍保留此金額。</p>
+                </div>
+                <div className="max-w-sm space-y-2">
+                  <Label htmlFor="triple-course-offer-discount">買三門課，整筆折（TWD 元）</Label>
+                  <Input
+                    id="triple-course-offer-discount"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    value={tripleCourseDiscount}
+                    disabled={dualCourseSaving}
+                    onChange={(event) => { setTripleCourseDiscount(event.target.value); setDualCourseError(""); setDualCourseSaved(false); }}
+                    data-testid="input-triple-course-offer-discount"
+                  />
+                  <p className="text-xs text-muted-foreground">這是三門課整筆的折扣，不是在兩門的折扣上再加。</p>
+                </div>
+                <div className="max-w-sm space-y-2">
+                  <Label htmlFor="quad-course-offer-discount">買四門以上（全套），整筆折（TWD 元）</Label>
+                  <Input
+                    id="quad-course-offer-discount"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    value={quadCourseDiscount}
+                    disabled={dualCourseSaving}
+                    onChange={(event) => { setQuadCourseDiscount(event.target.value); setDualCourseError(""); setDualCourseSaved(false); }}
+                    data-testid="input-quad-course-offer-discount"
+                  />
+                  <p className="text-xs text-muted-foreground">想讓全套賣某個價錢，這裡填「四門課各自售價加起來，減掉全套要賣的價錢」。例如四門加起來 25,944、全套要賣 19,800，就填 6144。之後改了任何一門的售價，這個數字要跟著重算。</p>
                 </div>
                 <Button type="submit" disabled={dualCourseSaving} data-testid="button-save-dual-course-offer">{dualCourseSaving ? "儲存中…" : "儲存雙課優惠"}</Button>
                 {dualCourseSaved && <p role="status" className="text-sm text-muted-foreground" data-testid="dual-course-offer-saved">雙課優惠已儲存。</p>}
