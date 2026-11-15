@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation } from "wouter";
+import { Link, Redirect, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -366,6 +366,10 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
   const isAdmin = user.role === "admin";
   const isSubAdmin = user.role === "sub_admin";
+
+  // Students who type an admin address go back to their dashboard instead of
+  // seeing an empty admin page (the API refuses them either way).
+  if (isStudentRole && location.startsWith("/admin")) return <Redirect to="/dashboard" />;
 
   const adminGroups: NavGroup[] = adminNavForRole(user.role).map((g) => ({
     title: g.title,

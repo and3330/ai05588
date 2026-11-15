@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { db } from "@workspace/db";
+import { revokeUserSessions } from "../lib/revoke-sessions";
 import { usersTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { generateUniqueReferralCode } from "./referral";
@@ -222,6 +223,8 @@ router.post("/auth/change-password", async (req, res) => {
       .update(usersTable)
       .set({ passwordHash: newHash })
       .where(eq(usersTable.id, userId));
+    // Other devices are signed out; this one stays logged in.
+    await revokeUserSessions(userId, req.sessionID);
 
     res.json({ message: "密碼已更新成功" });
   } catch (err) {
@@ -345,6 +348,7 @@ router.post("/auth/reset-password", async (req, res) => {
       .update(usersTable)
       .set({ passwordHash: newHash, resetToken: null, resetTokenExpiresAt: null })
       .where(eq(usersTable.id, user.id));
+    await revokeUserSessions(user.id);
 
     res.json({ message: "密碼已成功重設，請使用新密碼登入。" });
   } catch (err) {
