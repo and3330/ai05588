@@ -448,7 +448,8 @@ test("five gateway checkout adapters reuse persisted refs, numeric TWD and safe 
     assert.equal(params.get("MerchantOrderNo"), reference);
     assert.equal(params.has("ExpireDate"), ["atm", "cvs"].includes(method));
   }
-  for (const method of ["card", "credit_or_atm"]) {
+  // The generic checkout button must not opt the merchant into unconfigured wallets.
+  for (const method of [undefined, "card", "credit_or_atm"]) {
     const result = await module.exports.createCohortGatewayCheckout({
       ...input, gateway: "newebpay", paymentMethod: method, expiresAt: new Date(Date.now() + 72 * 3600000),
     });
@@ -456,11 +457,14 @@ test("five gateway checkout adapters reuse persisted refs, numeric TWD and safe 
     const plain = Buffer.concat([decipher.update(Buffer.from(result.fields.TradeInfo, "hex")), decipher.final()]).toString();
     const params = new URLSearchParams(plain);
     assert.equal(params.get("CREDIT"), "1");
-    assert.equal(params.get("VACC"), method === "credit_or_atm" ? "1" : "0");
-    assert.equal(params.has("ExpireDate"), method === "credit_or_atm");
+    assert.equal(params.get("VACC"), method !== "card" ? "1" : "0");
+    assert.equal(params.has("ExpireDate"), method !== "card");
+    for (const wallet of ["APPLEPAY", "GOOGLEPAY", "LINEPAY", "TAIWANPAY"]) {
+      assert.equal(params.get(wallet), "0", `generic ${method ?? "default"} must not enable ${wallet}`);
+    }
   }
   // Staff card packages hold for one hour: no stale offline date may be sent.
-  for (const method of ["credit", "card", "linepay", "applepay", "googlepay"]) {
+  for (const method of [undefined, "credit", "card", "linepay", "applepay", "googlepay"]) {
     const result = await module.exports.createCohortGatewayCheckout({
       ...input, gateway: "newebpay", paymentMethod: method, expiresAt: new Date(Date.now() + 3600000),
     });

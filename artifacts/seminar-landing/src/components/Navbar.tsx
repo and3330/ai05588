@@ -35,7 +35,7 @@ export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: React
         }`}
       >
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-          <a href={basePath + "/academy"} className="flex items-center gap-2 whitespace-nowrap">
+          <a href={basePath + "/"} className="flex items-center gap-2 whitespace-nowrap">
             <img src={basePath + "/logo-nobg.png"} alt="AI大學|AI University" className="w-9 h-9 object-contain" />
             <span className="text-xl font-black tracking-tight"><span className="text-primary">AI</span>大學<span className={shortBrandOnPhone ? "hidden sm:inline" : undefined}>|AI University</span></span>
           </a>
@@ -44,7 +44,7 @@ export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: React
             <CourseNav basePath={basePath} />
             <GuideNav basePath={basePath} />
             <a href={`${basePath}/showcase`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員作品</a>
-            <a href={`${basePath}/academy#faq`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">常見問題</a>
+            <a href={`${basePath}/#faq`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">常見問題</a>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -86,7 +86,7 @@ export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: React
               <CourseNav basePath={basePath} mobile onNavigate={() => setMobileOpen(false)} />
               <GuideNav basePath={basePath} mobile onNavigate={() => setMobileOpen(false)} />
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/showcase`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員作品</a>
-              <a onClick={() => setMobileOpen(false)} href={`${basePath}/academy#faq`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">常見問題</a>
+              <a onClick={() => setMobileOpen(false)} href={`${basePath}/#faq`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">常見問題</a>
             </nav>
           </motion.div>
         </div>

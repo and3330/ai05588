@@ -26,6 +26,11 @@ const ORGANIZATION = {
 
 const ROUTE_META: RouteMeta[] = [
   {
+    path: "/course/vibecoding",
+    title: "AI 創業家｜Vibe Coding 無代碼寫程式 — AI大學|AI University",
+    description: "AI 創業家課程：用 Vibe Coding 無代碼寫程式，從零打造網站、自動收款、LINE Bot 與 AI 客服。了解課程內容並報名免費說明會。",
+  },
+  {
     path: "/physical-classes",
     title: "AI 超級主理人｜打造你的第一支 AI 數位軍團 — AI大學|AI University",
     description:
@@ -179,7 +184,7 @@ const ROUTE_META: RouteMeta[] = [
 ];
 
 const NOINDEX_ROUTES: string[] = [
-  "/academy", // 學院首頁草稿，定案前不給搜尋引擎收錄
+  "/academy", // 舊學院入口轉回首頁，避免重複收錄
   "/physical-classes/thanks",
   "/physical-classes/checkout",
   "/vsl", // 重播銷售頁保留 noindex
@@ -280,7 +285,21 @@ function injectNoindex(html: string): string {
 function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
   return {
     name: "prerender-route-meta",
-    apply: "build",
+    // Both development and production use the academy's metadata as the shared shell.
+    transformIndexHtml(html) {
+      return injectMeta(html, {
+        path: "/",
+        title: "AI 大學｜全齡華人的 AI 商業教育學院",
+        description: "探索 AI 創業家、AI 超級主理人、AI 商業影音與 AI 入門課程，瀏覽學員作品與最新 AI 知識，找到適合自己的學習路線。",
+        schema: {
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "AI 大學｜全齡華人的 AI 商業教育學院",
+          url: SITE_URL,
+          publisher: ORGANIZATION,
+        },
+      });
+    },
     closeBundle() {
       const indexPath = path.join(outDirAbs, "index.html");
       if (!fs.existsSync(indexPath)) return;

@@ -56,7 +56,8 @@ function Router() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Switch>
-        <Route path="/" component={Home} />
+        <Route path="/" component={Academy} />
+        <Route path="/course/vibecoding" component={Home} />
         <Route path="/globalmysg" component={Malaysia} />
         <Route path="/malaysia">{() => <Redirect to="/globalmysg" />}</Route>
         <Route path="/buy" component={Buy} />
@@ -84,7 +85,12 @@ function Router() {
         <Route path="/vsl" component={Vsl} />
         <Route path="/seminar" component={SeminarAd} />
         <Route path="/index2" component={Index2} />
-        <Route path="/academy" component={Academy} />
+        <Route path="/academy">
+          {() => <Redirect to={`/${window.location.search}${window.location.hash}`} replace />}
+        </Route>
+        <Route path="/academy/">
+          {() => <Redirect to={`/${window.location.search}${window.location.hash}`} replace />}
+        </Route>
         <Route path="/thank-you" component={ThankYou} />
         <Route path="/services" component={Services} />
         <Route path="/showcase" component={Showcase} />
@@ -109,7 +115,7 @@ function Router() {
 
 function ConditionalRegistrationBar() {
   const [location] = useLocation();
-  return location === "/" ? <StickyCtaBar /> : null;
+  return location === "/course/vibecoding" ? <StickyCtaBar /> : null;
 }
 
 function ReferralCapture() {
