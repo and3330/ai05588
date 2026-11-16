@@ -1,7 +1,7 @@
 import { PHYSICAL_CLASSES_BANNER } from "./physicalClassesBanner";
 
 /**
- * Content of the academy home (/academy). Prices and student counts are never
+ * Content of the academy home (/). Prices and student counts are never
  * written here: the page reads them from the public API so they cannot go stale.
  */
 
@@ -32,7 +32,7 @@ export const DEPARTMENTS: Department[] = [
     tagline: "打造你的第一個賺錢系統",
     forWho: "想把想法變成產品的創業者、接案者、個人品牌",
     outcomes: ["商業模式設計", "無代碼建站與金流", "AI 自動成交流程"],
-    href: "/",
+    href: "/course/vibecoding",
     image: "https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B49%E6%9C%8816%E6%97%A5%20%E4%B8%8A%E5%8D%8802_05_01.png",
     courseSlug: "vibecoding",
   },
@@ -112,7 +112,7 @@ export const CATALOG: CatalogCourse[] = [
     summary: "從商業模式、無代碼建站、金流到 AI 自動成交，一條龍做出能營運的事業。",
     format: "online",
     length: "17 堂課",
-    href: "/",
+    href: "/course/vibecoding",
     image: founder.image,
     price: { kind: "product", slug: "vibecoding" },
     statsSlug: "vibecoding",

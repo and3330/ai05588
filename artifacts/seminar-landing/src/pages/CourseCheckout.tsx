@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CartAddonReminder } from "../components/CartAddonReminder";
 import { CohortSelector, CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation, canSelectPhysical, dispatchCohortPayment, newStudentPrice, isBookable, type Gateway } from "../lib/cohorts";
 import { Link, useLocation, useRoute } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
@@ -175,7 +176,9 @@ export default function CourseCheckout() {
       setShowPaymentModal(false); setLoading(true); setError("");
       try {
         if (gateway === "ecpay" && orderTotalTwd < 5000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
-        if (includesPhysicalClass && (!cohortState.selected || !isBookable(cohortState.selected))) throw new Error("請先選擇開放報名的梯次");
+        // Voucher packages choose their date after payment, including in a cart.
+        // Use the same date requirement as form validation, not the included-seat flag.
+        if (requiredCohortMissing) throw new Error("請先選擇開放報名的梯次");
         if (attendanceMissing) throw new Error("請先勾選 AI 超級主理人的參加條款");
         const res = await fetch("/api/course-bundles/checkout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -271,7 +274,6 @@ export default function CourseCheckout() {
     for (const slug of named) if (addable.some((course) => course.slug === slug) && !readCart().some((item) => item.course === slug)) addToCart({ course: slug });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dualEligible, productSlug]);
-  const linkNamedMore = (params.get("course") || "").includes(",") || params.get("mode") === "dual";
   // What buying several courses takes off, and whether it is allowed at all; set in the admin.
   const [pairOffer, setPairOffer] = useState<{ enabled: boolean; discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number } | null>(null);
   useEffect(() => {
@@ -460,7 +462,7 @@ export default function CourseCheckout() {
     setCompanions(companionRows.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
     setError("");
   };
-  const cohortState = useCohorts(selectedPlan && physicalAllowed && !seatVoucherPlan
+  const cohortState = useCohorts(selectedPlan && includesPhysicalClass && !seatVoucherPlan
     ? selectedPlan.grantsCourseCodes ?? [productSlug || "ai-video"]
     : [], "", String(includesPhysicalClass));
   const requiredCohortMissing = includesPhysicalClass && !seatVoucherPlan && (
@@ -1160,6 +1162,7 @@ export default function CourseCheckout() {
           animate={{ opacity: 1, y: 0 }}
           className="md:col-span-3 min-w-0 space-y-5"
         >
+          {canPair && pairOffer && <CartAddonReminder />}
           <section className={STEP_CARD} data-testid="step-cart">
           <StepHead n={1} title="購物車" note={plans.length > 1 ? "選一個方案，右邊會算好總金額。" : "確認你要買的課程。"} />
 
@@ -1233,9 +1236,9 @@ export default function CourseCheckout() {
 
           {seatVoucherPlan
             ? <p className="my-4 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm" data-testid="text-seat-voucher-plan">此方案含一張{selectedPlan?.seatDeliveryMode === "live" ? "直播課" : "實體課"}選課券。付款後到學員後台「選課與報名」自行選擇日期，不另收費；選課券效期一年。</p>
-            : physicalAllowed
+            : includesPhysicalClass
             ? <CohortSelector state={cohortState} onlineTotal={basketTotal / 100} includedInPlan={includesPhysicalClass} />
-            : <p className="my-4 text-sm text-muted-foreground" data-testid="physical-addon-disabled">此方案不開放加購實體課。</p>}
+            : null}
           <CohortPaymentConfirmation state={physicalPayment} onError={setError} validate={validateForm} />
           {requiredCohortMissing && (
             <div className="mb-4 text-sm" role="status">
@@ -1262,13 +1265,14 @@ export default function CourseCheckout() {
             </ul>
           )}
           {canPair && (
+            <div id="checkout-add-courses" className="scroll-mt-20">
             <AddCoursesPanel
               courses={addable.filter((course) => !firstGrants.includes(course.slug))}
               plans={coursePlans}
               added={extras}
               cartCount={courseCount}
               offer={pairOffer}
-              startOpen={linkNamedMore}
+              startOpen={true}
               onAdd={(added) => {
                 addToCart({ course: added.slug, plan: added.plan.code, ...(added.cohort ? { cohortId: added.cohort.id, cohortName: added.cohort.name, cohortPlace: added.cohort.place } : {}) });
                 // An order of several courses takes no partner code, so one typed earlier is dropped.
@@ -1277,6 +1281,7 @@ export default function CourseCheckout() {
               }}
               onRemove={(slug) => { removeFromCart(slug); setError(""); setShowPaymentModal(false); }}
             />
+            </div>
           )}
           </section>
 

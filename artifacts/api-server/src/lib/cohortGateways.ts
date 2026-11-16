@@ -96,7 +96,10 @@ export async function createCohortGatewayCheckout(input: CohortGatewayCheckoutIn
     };
     if (method) fields[method] = "1";
     else {
-      fields.CREDIT = fields.LINEPAY = fields.APPLEPAY = fields.GOOGLEPAY = "1";
+      // Match the legacy credit/ATM/CVS checkout. Enabling an unconfigured
+      // wallet (notably Apple Pay) can cause MPG to reject the entire order.
+      // Wallets are opt-in only through an explicitly requested method above.
+      fields.CREDIT = "1";
       if (deadline.getTime() > Date.now()) fields.VACC = fields.CVS = "1";
     }
     // MPG validates ExpireDate even for card-only checkout. A short card hold
