@@ -5,6 +5,7 @@ import { isBookable, taipeiDate, useCohorts } from "../lib/cohorts";
 export type AddablePlan = {
   code: string; title: string; description?: string | null; price: number;
   includesPhysicalClass?: boolean; seatDeliveryMode?: "physical" | "live" | null; grantsCourseCodes?: string[];
+  partySize?: number;
 };
 export type AddableCourse = { slug: string; label: string; tagline: string; image: string; /** Shown on the card, e.g. how its class date is chosen. */ note?: string; noteHref?: string; noteLink?: string };
 export type AddedCourse = { slug: string; label: string; plan: AddablePlan; cohort: { id: number; name: string; place: string } | null };
@@ -22,7 +23,8 @@ export const VOUCHER_COURSE = "ai-staff-gorkbot";
  */
 export function sellableAlone(plan: AddablePlan, slug: string) {
   const grants = plan.grantsCourseCodes ?? [slug];
-  return plan.price > 0 && grants.length === 1 && grants[0] === slug;
+  // A party plan (三人同行) is checked out on its own, never added to another order.
+  return plan.price > 0 && grants.length === 1 && grants[0] === slug && (plan.partySize ?? 1) <= 1;
 }
 
 /** One course as a small card: banner on top, its plans and prices under it, add in place. */

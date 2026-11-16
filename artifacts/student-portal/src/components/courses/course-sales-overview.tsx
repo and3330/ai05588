@@ -173,6 +173,7 @@ export function CourseSalesOverview({ courseSlug, courseTitle }: { courseSlug: s
                     <div className="mt-1 flex flex-wrap gap-1 text-[11px]">
                       {plan.seatDeliveryMode && <span className="rounded bg-sky-100 px-1.5 py-0.5 text-sky-900">含{plan.seatDeliveryMode === "live" ? "直播" : "實體"}選課券（一年）</span>}
                       {!plan.seatDeliveryMode && plan.includesPhysicalClass && <span className="rounded bg-sky-100 px-1.5 py-0.5 text-sky-900">含實體課</span>}
+                      {(plan.partySize ?? 1) > 1 && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">{plan.partySize} 人同行</span>}
                       {plan.courseAccessLevels?.length ? <span className="rounded bg-muted px-1.5 py-0.5">指定觀看等級</span> : <span className="rounded bg-muted px-1.5 py-0.5">整門課程</span>}
                       {plan.dependencies?.rightsLocked && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">權益已鎖定</span>}
                       {managed && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">舊版固定套裝</span>}

@@ -337,7 +337,13 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
   return true;
 }
 export async function finalizeCohortPayment(input: CohortPaymentInput): Promise<boolean> {
-  return db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input));
+  const done = await db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input));
+  // Party orders email their companions once the payment has committed; never fails the notice.
+  if (done && input.state === "paid") {
+    await (await import("./courseBundleCommerce")).sendPartyInvites(input.gateway, input.reference)
+      .catch(() => console.error("Party invites could not be sent"));
+  }
+  return done;
 }
 export async function attachCohortCheckoutInTransaction(tx: Tx, id: string, checkout: {
   type: string; providerId?: string; [key: string]: unknown;

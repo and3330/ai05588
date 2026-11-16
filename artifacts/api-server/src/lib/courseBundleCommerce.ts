@@ -5,6 +5,7 @@ import {
   courseBundlesTable as bundles, commerceSettingsTable, cohortRegistrationsTable as registrations,
   productPlansTable, productsTable, coursesTable, usersTable, servicesTable, productPlanServicesTable,
   ordersTable, orderLinesTable, purchaseAgreementsTable, servicePurchasesTable, courseEnrollmentsTable, courseSeatEntitlementsTable, type CourseBundleItem,
+  type PartyMember,
 } from "@workspace/db/schema";
 import { CohortCheckoutError, lockCohort, lockCohortBuyer, sessionsOverlap, expireCohortHolds, occupied, snapshotPlan, reserveDiscount,
   type CohortGateway, type CohortPaymentInput } from "./cohortCommerce";
@@ -19,7 +20,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Bundle = typeof bundles.$inferSelect;
 export type BundleInput = AttendanceConsentInput & {
   bundleOfferCode?: string;
-  items: { planCode: string; cohortId?: number; addonIds?: number[] }[];
+  items: { planCode: string; cohortId?: number; addonIds?: number[]; companions?: { name: string; email: string }[] }[];
   userId: number; gateway: CohortGateway; installment?: number; paymentMethod?: string;
   contractVersion: string; source?: string; referralCode?: string; partnerCode?: string; coupon?: string; couponCode?: string; discountCode?: string;
   statusTokenHash: string; ipAddress?: string | null;
@@ -49,6 +50,13 @@ export async function getBundleIntentByReference(gateway: string, reference: str
   const [row] = await db.select().from(bundles).where(and(eq(bundles.gateway, gateway as CohortGateway), eq(bundles.reference, reference)));
   return row ?? null;
 }
+/** The most people one party plan may cover. */
+export const MAX_PARTY_SIZE = 10;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Companions as stored: trimmed names, lower-case emails, in a stable order. */
+export function normalizeCompanions(list: { name: string; email: string }[] | undefined) {
+  return (list ?? []).map(c => ({ name: c.name.trim(), email: c.email.trim().toLowerCase() })).sort((a, b) => a.email.localeCompare(b.email));
+}
 export function validateBundleInput(input: BundleInput) {
   if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > MAX_ORDER_COURSES) throw new CohortCheckoutError(`請選擇課程方案，一張訂單最多 ${MAX_ORDER_COURSES} 門課`);
   for (const item of input.items) {
@@ -56,6 +64,12 @@ export function validateBundleInput(input: BundleInput) {
       (item.cohortId !== undefined && (!Number.isSafeInteger(item.cohortId) || item.cohortId <= 0))) throw new CohortCheckoutError("課程方案或班次無效");
     const ids = item.addonIds === undefined ? [] : item.addonIds;
     if (!Array.isArray(ids) || ids.length > 20 || ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length) throw new CohortCheckoutError("加購服務選項無效");
+    if (item.companions !== undefined) {
+      if (!Array.isArray(item.companions) || item.companions.length > MAX_PARTY_SIZE - 1 || item.companions.some(c => !c || typeof c.name !== "string" ||
+        !c.name.trim() || c.name.length > 100 || typeof c.email !== "string" || c.email.length > 200 || !EMAIL.test(c.email.trim()))) {
+        throw new CohortCheckoutError("請填寫每位同行者的姓名與有效 Email");
+      }
+    }
   }
   if (!["stripe", "ecpay", "newebpay", "airwallex", "pay4u"].includes(input.gateway)) throw new CohortCheckoutError("付款方式無效");
   if (!["v1.0", "v1.1", "v1.2"].includes(input.contractVersion)) throw new CohortCheckoutError("請同意有效的購課合約");
@@ -98,7 +112,8 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     pricingVersion: pricing.version,
     ...(needsAttendanceConsent ? { attendancePolicyVersion: input.attendancePolicyVersion } : {}),
     ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
-    items: input.items.map(i => ({ planCode: i.planCode, cohortId: i.cohortId ?? null, addonIds: [...(i.addonIds ?? [])].sort((a,b) => a-b) })).sort((a,b) => a.planCode.localeCompare(b.planCode)),
+    items: input.items.map(i => ({ planCode: i.planCode, cohortId: i.cohortId ?? null, addonIds: [...(i.addonIds ?? [])].sort((a,b) => a-b),
+      ...(i.companions?.length ? { companions: normalizeCompanions(i.companions) } : {}) })).sort((a,b) => a.planCode.localeCompare(b.planCode)),
     gateway: input.gateway, installment: input.installment ?? null, paymentMethod: input.paymentMethod ?? null,
     contractVersion: input.contractVersion, partnerCode: input.partnerCode ?? null,
   })).digest("hex");
@@ -154,6 +169,20 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     if (!course) throw new CohortCheckoutError("課程不存在");
     if (plan.includesPhysicalClass && !selected.cohortId && !plan.seatDeliveryMode) throw new CohortCheckoutError("此方案包含實體班，請選擇班次");
     if (selected.cohortId && !plan.includesPhysicalClass && !plan.allowPhysicalAddon) throw new CohortCheckoutError("此方案不開放加購實體班");
+    // A party plan: one payment covers the buyer and the companions they name, each of whom
+    // gets the course (and a class voucher) when the order is paid. It is bought on its own,
+    // with no other discount, and never with a class date picked now.
+    const partySize = plan.partySize ?? 1;
+    const companions = normalizeCompanions(selected.companions);
+    if (partySize > 1) {
+      if (staffOffer || input.items.length !== 1 || selected.cohortId || (plan.includesPhysicalClass && !plan.seatDeliveryMode) || slugs.length !== 1) {
+        throw new CohortCheckoutError("同行方案請單獨結帳，不可與其他課程或梯次一起購買");
+      }
+      if (input.partnerCode?.trim()) throw new CohortCheckoutError("同行方案已含優惠，不可再併用優惠碼");
+      if (companions.length !== partySize - 1) throw new CohortCheckoutError(`此方案為 ${partySize} 人同行，請填寫另外 ${partySize - 1} 位同行者`);
+      const emails = companions.map(c => c.email);
+      if (new Set(emails).size !== emails.length || emails.includes(user.email.trim().toLowerCase())) throw new CohortCheckoutError("同行者 Email 不可重複，也不可與購買人相同");
+    } else if (companions.length) throw new CohortCheckoutError("此方案不是同行方案");
     const cohort = selected.cohortId ? locked.get(selected.cohortId)! : null;
     const [enrollment] = (cohort || staffPackage) ? await tx.select({ id: courseEnrollmentsTable.id }).from(courseEnrollmentsTable).where(and(
       eq(courseEnrollmentsTable.userId, user.id), staffPackage ? undefined : eq(courseEnrollmentsTable.courseId, course.id),
@@ -181,6 +210,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     items.push({ planId: plan.id, planCode: plan.code, planTitle: monthlyGift ? "超級主理人贈品｜每月直播一年" : staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,
       ...(staffOffer ? { contentAccessKind: monthlyLive ? "monthly_live" as const : "recordings" as const, contentValidityMonths: 12 } : {}),
       ...(plan.seatDeliveryMode ? { seatDeliveryMode: plan.seatDeliveryMode, seatValidityMonths: 12 as const, isAlumni } : {}),
+      ...(partySize > 1 ? { partySize, companions } : {}),
       onlineAmountTwd, physicalAmountTwd: cohort && !plan.includesPhysicalClass ? (isAlumni ? cohort.alumniPriceTwd : cohort.newStudentPriceTwd) : 0,
       addonAmountTwd: addons.reduce((sum,a) => sum + a.amountMinor / 100, 0), addons: addons.map(a => ({ ...a, currency: "TWD" })),
       includesPhysicalClass: plan.includesPhysicalClass, cohortId: cohort?.id ?? null, registrationId: cohort ? crypto.randomUUID() : null,
@@ -310,7 +340,25 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
       deliveryMode: item.seatDeliveryMode!, registrationId: item.registrationId,
       redeemedAt: item.registrationId ? now : null,
       expiresAt: item.seatValidityMonths === 12 ? nextAccessYear(now) : null,
-    }).onConflictDoNothing({ target: [courseSeatEntitlementsTable.bundleId, courseSeatEntitlementsTable.planCode] });
+    }).onConflictDoNothing({ target: [courseSeatEntitlementsTable.bundleId, courseSeatEntitlementsTable.planCode, courseSeatEntitlementsTable.userId] });
+  }
+  // Party plans: each companion gets the same course and, for a voucher plan, a class voucher of
+  // their own, in this same transaction. Their accounts are found by email or created.
+  const partyMembers: PartyMember[] = [];
+  for (const item of row.items.filter(i => (i.companions?.length ?? 0) > 0)) {
+    const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, item.courseSlug));
+    if (!course) throw new CohortCheckoutError("同行方案課程不存在", 409);
+    for (const companion of item.companions!) {
+      const member = await partyMemberAccount(tx, companion);
+      if (member.id === row.userId) throw new CohortCheckoutError("同行者不可與購買人相同", 409);
+      await grantCoursesFromSnapshot(member.id, item.grant as CourseGrantSnapshot, `${row.gateway}:bundle:${row.reference}:party`, null, tx);
+      if (item.seatDeliveryMode) await tx.insert(courseSeatEntitlementsTable).values({
+        id: crypto.randomUUID(), bundleId: row.id, planCode: item.planCode, userId: member.id,
+        courseId: course.id, courseSlug: item.courseSlug, courseTitle: item.courseTitle, deliveryMode: item.seatDeliveryMode,
+        registrationId: null, redeemedAt: null, expiresAt: item.seatValidityMonths === 12 ? nextAccessYear(now) : null,
+      }).onConflictDoNothing({ target: [courseSeatEntitlementsTable.bundleId, courseSeatEntitlementsTable.planCode, courseSeatEntitlementsTable.userId] });
+      partyMembers.push({ name: companion.name, email: companion.email, userId: member.id, created: member.created, planCode: item.planCode, invitedAt: null });
+    }
   }
   if (serviceLines.length) await tx.insert(servicePurchasesTable).values(serviceLines.map(l => ({
     orderId:row.orderId,orderLineId:l.id,userId:row.userId,serviceId:l.serviceId,serviceNameSnapshot:l.titleSnapshot,status:"paid" as const,
@@ -326,7 +374,8 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
     needsReview,reviewReason:needsReview ? "付款已收到，但名額保留已失效或班次異動；需人工確認全部座位，尚未退款" : null,
     paidAt:now,updatedAt:now };
   if (seatIds.length) await tx.update(registrations).set(changes).where(inArray(registrations.id,seatIds));
-  await tx.update(bundles).set({...changes,providerPaymentId:input.providerPaymentId,providerId:row.providerId ?? input.providerPaymentId}).where(eq(bundles.id,row.id));
+  await tx.update(bundles).set({...changes,providerPaymentId:input.providerPaymentId,providerId:row.providerId ?? input.providerPaymentId,
+    ...(partyMembers.length ? { checkoutData: { ...row.checkoutData, partyMembers } } : {})}).where(eq(bundles.id,row.id));
   await tx.update(ordersTable).set({status:"paid",updatedAt:now}).where(eq(ordersTable.id,row.orderId));
   await tx.update(usersTable).set({isActive:true,lifecycleStage:"paid"}).where(eq(usersTable.id,row.userId));
   return true;
@@ -375,4 +424,145 @@ export async function refreshBundle(tx: Tx,found:Bundle) {
     return expired;
   }
   return row;
+}
+/**
+ * A companion's account: the existing one for that email (activated, since the course is now
+ * paid for), or a new one with an unusable random password, set by the invitation email.
+ * Uses the same per-email lock as checkout's account creation.
+ */
+async function partyMemberAccount(tx: Tx, companion: { name: string; email: string }) {
+  const email = companion.email.trim().toLowerCase();
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${email},0))`);
+  const [existing] = await tx.select().from(usersTable).where(sql`lower(${usersTable.email}) = ${email}`);
+  if (existing) {
+    if (!existing.isActive) await tx.update(usersTable).set({ isActive: true, lifecycleStage: "paid" }).where(eq(usersTable.id, existing.id));
+    return { id: existing.id, created: false };
+  }
+  const bcrypt = await import("bcryptjs");
+  const { generateUniqueReferralCode } = await import("../routes/referral");
+  const [user] = await tx.insert(usersTable).values({ email, name: companion.name.trim(), phone: null,
+    passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10),
+    referralCode: await generateUniqueReferralCode(), isActive: true, lifecycleStage: "paid" }).returning();
+  return { id: user.id, created: true };
+}
+
+/** How long the link that lets a new companion set a password stays valid. */
+export const PARTY_INVITE_DAYS = 14;
+/**
+ * After a party order's payment commits: email each companion once. A new account gets a
+ * link to set a password; an existing one is told the course was added. Each member is
+ * claimed before sending, so retried payment notices never send twice; a failed send is
+ * logged and the member can still use 忘記密碼.
+ */
+export async function sendPartyInvites(gateway: string, reference: string) {
+  const claimed = await db.transaction(tx => claimPartyInvites(tx, gateway, reference));
+  if (!claimed) return;
+  await mailPartyInvites(claimed);
+}
+/** Marks a paid party order's not-yet-emailed companions as invited and gives new accounts a password link. */
+export async function claimPartyInvites(tx: Tx, gateway: string, reference: string) {
+  {
+    const [found] = await tx.select().from(bundles).where(and(eq(bundles.gateway, gateway as CohortGateway), eq(bundles.reference, reference)));
+    if (!found || found.paymentStatus !== "paid") return null;
+    await tx.execute(sql`SELECT id FROM course_bundles WHERE id = ${found.id} FOR UPDATE`);
+    const [row] = await tx.select().from(bundles).where(eq(bundles.id, found.id));
+    const members = (row.checkoutData.partyMembers ?? []) as PartyMember[];
+    const pending = members.filter(m => !m.invitedAt);
+    if (!pending.length) return null;
+    const at = new Date().toISOString();
+    const tokens = new Map<number, string>();
+    for (const member of pending.filter(m => m.created)) {
+      const token = crypto.randomBytes(32).toString("hex");
+      tokens.set(member.userId, token);
+      await tx.update(usersTable).set({ resetToken: crypto.createHash("sha256").update(token).digest("hex"),
+        resetTokenExpiresAt: new Date(Date.now() + PARTY_INVITE_DAYS * 24 * 3600_000) }).where(eq(usersTable.id, member.userId));
+    }
+    await tx.update(bundles).set({ checkoutData: { ...row.checkoutData, partyMembers: members.map(m => m.invitedAt ? m : { ...m, invitedAt: at }) },
+      updatedAt: new Date() }).where(eq(bundles.id, row.id));
+    return { row, pending, tokens };
+  }
+}
+async function mailPartyInvites(claimed: NonNullable<Awaited<ReturnType<typeof claimPartyInvites>>>) {
+  const { sendRawEmail } = await import("./email");
+  const { getBaseUrl } = await import("./base-url");
+  const base = getBaseUrl();
+  for (const member of claimed.pending) {
+    const item = claimed.row.items.find(i => i.planCode === member.planCode);
+    const course = item?.courseTitle ?? "課程";
+    const token = claimed.tokens.get(member.userId);
+    const action = token
+      ? `<p>我們已經用這個 Email 幫你建立 AI 大學帳號。請先設定密碼（連結 ${PARTY_INVITE_DAYS} 天內有效）：</p><p><a href="${base}/student-portal/reset-password?token=${token}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">設定密碼並登入</a></p>`
+      : `<p>課程已加到你原本的帳號，用這個 Email 登入就看得到：</p><p><a href="${base}/student-portal/login" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">登入學員後台</a></p>`;
+    const voucher = item?.seatDeliveryMode ? "<p>你也有一張自己的選課券，登入後在學員後台選上課日期即可。</p>" : "";
+    const html = `<div style="font-family:'Microsoft JhengHei','PingFang TC',sans-serif;max-width:600px;margin:0 auto;padding:32px 20px;color:#374151;line-height:1.8">
+<h1 style="color:#7c3aed;font-size:20px">AI大學｜AI University</h1>
+<p>嗨 ${escapeHtml(member.name)}，</p>
+<p>${escapeHtml(claimed.row.name)} 幫你報名了「${escapeHtml(course)}」（同行方案），費用已付清。</p>
+${action}${voucher}
+<p style="color:#6b7280;font-size:13px">如果你不認識這位報名人，或不想參加，回覆這封信告訴我們即可。</p></div>`;
+    await sendRawEmail({ to: member.email, subject: `你已加入「${course}」｜AI 大學`, html })
+      .catch(() => console.error("Party invite email failed"));
+  }
+}
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Who a party order covered and where each person's class voucher stands, for the admin order view. */
+export async function partyOrderSummary(orderId: number) {
+  const [row] = await db.select().from(bundles).where(eq(bundles.orderId, orderId));
+  const members = (row?.checkoutData.partyMembers ?? []) as PartyMember[];
+  if (!row || !row.items.some(i => (i.partySize ?? 1) > 1)) return null;
+  const seatRows = await db.select().from(courseSeatEntitlementsTable).where(eq(courseSeatEntitlementsTable.bundleId, row.id));
+  const seatOf = (userId: number) => {
+    const seat = seatRows.find(s => s.userId === userId);
+    return !seat ? "none" : seat.revokedAt ? "revoked" : seat.registrationId ? "redeemed" : "available";
+  };
+  const named = row.items.flatMap(i => i.companions ?? []);
+  return {
+    bundleId: row.id, paymentStatus: row.paymentStatus, revokedAt: (row.checkoutData.partyRevokedAt as string | undefined) ?? null,
+    buyer: { name: row.name, email: row.email, userId: row.userId, seat: seatOf(row.userId) },
+    // Before payment only the names exist; after it, the accounts they were given.
+    companions: members.length
+      ? members.map(m => ({ name: m.name, email: m.email, userId: m.userId, created: m.created, invitedAt: m.invitedAt ?? null, seat: seatOf(m.userId) }))
+      : named.map(c => ({ name: c.name, email: c.email, userId: null, created: false, invitedAt: null, seat: "none" })),
+  };
+}
+
+/**
+ * When a party order is refunded: take the course and unused class vouchers back from the buyer
+ * and every companion. A voucher already used for a class is left alone and counted, since
+ * that booking is handled in the class roster. Payment and order status are not touched.
+ */
+export async function revokePartyOrder(actorId: number, orderId: number, reason: string) {
+  if (!reason.trim() || reason.length > 500) throw new CohortCheckoutError("請填寫收回原因");
+  const [actor] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, actorId));
+  if (actor?.role !== "admin") throw new CohortCheckoutError("需要管理員權限", 403);
+  const result = await db.transaction(tx => revokePartySeats(tx, actorId, orderId, reason));
+  const { revokeCoursesFromUser } = await import("./courseAccess");
+  for (const userId of result.people) await revokeCoursesFromUser(userId, result.slugs, "party_order_revoke", actorId);
+  return { people: result.people.length, revokedSeats: result.revokedSeats, redeemedSeats: result.redeemedSeats };
+}
+/** The seat side of revoking a party order: unused vouchers of everyone it covered, in one transaction. */
+export async function revokePartySeats(tx: Tx, actorId: number, orderId: number, reason: string) {
+  {
+    const [found] = await tx.select().from(bundles).where(eq(bundles.orderId, orderId));
+    if (!found) throw new CohortCheckoutError("找不到此訂單的課程資料", 404);
+    await tx.execute(sql`SELECT id FROM course_bundles WHERE id = ${found.id} FOR UPDATE`);
+    const [row] = await tx.select().from(bundles).where(eq(bundles.id, found.id));
+    const members = (row.checkoutData.partyMembers ?? []) as PartyMember[];
+    if (!members.length) throw new CohortCheckoutError("這張訂單不是已付款的同行方案", 409);
+    const people = [row.userId, ...members.map(m => m.userId)];
+    const seatRows = await tx.select().from(courseSeatEntitlementsTable).where(eq(courseSeatEntitlementsTable.bundleId, row.id));
+    let revokedSeats = 0, redeemedSeats = 0;
+    for (const seat of seatRows.filter(s => people.includes(s.userId) && !s.revokedAt)) {
+      await tx.execute(sql`SELECT id FROM course_seat_entitlements WHERE id = ${seat.id} FOR UPDATE`);
+      if (seat.registrationId) { redeemedSeats++; continue; }
+      await tx.update(courseSeatEntitlementsTable).set({ revokedAt: new Date(), revokedByActorId: actorId, revokeReason: reason.trim() })
+        .where(eq(courseSeatEntitlementsTable.id, seat.id));
+      revokedSeats++;
+    }
+    await tx.update(bundles).set({ checkoutData: { ...row.checkoutData, partyRevokedAt: new Date().toISOString(), partyRevokeReason: reason.trim() },
+      updatedAt: new Date() }).where(eq(bundles.id, row.id));
+    const slugs = [...new Set(row.items.filter(i => (i.partySize ?? 1) > 1).map(i => i.courseSlug))];
+    return { people, slugs, revokedSeats, redeemedSeats };
+  }
 }
