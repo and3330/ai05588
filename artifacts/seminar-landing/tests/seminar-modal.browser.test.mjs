@@ -6,7 +6,7 @@ const origin = `https://${process.env.REPLIT_DEV_DOMAIN}`;
 const webinarId = "53d161f6-68b7-4876-b2f3-ebba3f61d752";
 const browser = await puppeteer.launch({ headless: true, executablePath: "/repl/tools/bin/chromium", args: ["--no-sandbox"] });
 try {
-  for (const width of [390, 1280]) {
+  for (const [width, path] of [[390, "/course/vibecoding"], [390, "/course/vibecoding/"], [1280, "/course/vibecoding/"]]) {
     const page = await browser.newPage();
     await page.setViewport({ width, height: 900 });
     let resultRequests = 0;
@@ -30,7 +30,21 @@ try {
       if (url.origin !== origin) return request.abort();
       request.continue();
     });
-    await page.goto(`${origin}/course/vibecoding?utm_source=modal-test&email=private`, { waitUntil: "networkidle0" });
+    await page.goto(`${origin}${path}?utm_source=modal-test&email=private`, { waitUntil: "networkidle0" });
+    const floating = await page.$('[data-testid="entrepreneur-floating-nav"]');
+    assert.ok(floating);
+    assert.equal(await floating.isVisible(), width < 1024);
+    if (width < 1024) {
+      const bounds = await floating.boundingBox();
+      assert.ok(Math.abs(bounds.y + bounds.height - 900) < 2);
+      await page.focus('[data-testid="entrepreneur-floating-register"]');
+      await page.keyboard.press("Enter");
+      await page.waitForSelector('[role="dialog"] iframe');
+      await page.keyboard.press("Escape");
+      await page.waitForSelector('[role="dialog"]', { hidden: true });
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      assert.equal(await floating.isVisible(), true);
+    }
     const buttons = await page.$$("button");
     const targets = [];
     for (const button of buttons) {
@@ -45,7 +59,7 @@ try {
       assert.equal(src.pathname, `/embed/register/${webinarId}`);
       assert.equal(src.searchParams.get("utm_source"), "modal-test");
       assert.equal(src.searchParams.has("email"), false);
-      assert.equal(new URL(page.url()).pathname, "/course/vibecoding");
+      assert.equal(new URL(page.url()).pathname, path);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       // A forged message from the top window cannot complete registration.
       await page.evaluate(() => window.postMessage({ type: "ai-university:handoff-ready" }, location.origin));
@@ -53,7 +67,7 @@ try {
       await page.waitForSelector('[role="dialog"]', { hidden: true });
       assert.equal(resultRequests, 0);
     }
-    console.log(`PASS ${width}px: CTA opens form-only dialog, no navigation, safe UTM, Escape closes, forged completion rejected`);
+    console.log(`PASS ${width}px ${path}: responsive bottom nav, keyboard registration, safe UTM, Escape closes, forged completion rejected`);
     await page.close();
   }
 } finally { await browser.close(); }
