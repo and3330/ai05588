@@ -76,6 +76,30 @@ async function listCohorts(adminView: boolean, courseSlug?: string) {
     });
   });
 }
+/**
+ * The public class calendar on the home page: every open or closed class of an active course
+ * whose sessions run from a month ago onwards. Read-only and lock-free, unlike /cohorts, because
+ * every home page visit asks for it; seats left count confirmed and still-held bookings.
+ */
+router.get("/public/class-calendar", run(async (_req, res) => {
+  const rows = await db.select({ cohort: cohorts, courseSlug: coursesTable.slug, courseTitle: coursesTable.title })
+    .from(cohorts).innerJoin(coursesTable, eq(cohorts.courseId, coursesTable.id))
+    .where(and(inArray(cohorts.status, ["open", "closed"]), eq(coursesTable.isActive, true)));
+  const since = Date.now() - 31 * 24 * 3600 * 1000;
+  const shown = rows.filter(({ cohort }) => cohort.sessions.some((session) => Date.parse(session.endsAt) >= since));
+  const ids = shown.map(({ cohort }) => cohort.id);
+  const taken = ids.length ? await db.select({
+    cohortId: registrations.cohortId,
+    count: sql<number>`count(*) filter (where ${registrations.status} = 'confirmed' or (${registrations.status} = 'held' and ${registrations.expiresAt} > now()))::int`,
+  }).from(registrations).where(inArray(registrations.cohortId, ids)).groupBy(registrations.cohortId) : [];
+  const takenBy = new Map(taken.map((row) => [row.cohortId, row.count]));
+  res.set("Cache-Control", "public, max-age=60");
+  res.json({ classes: shown.map(({ cohort, courseSlug, courseTitle }) => ({
+    id: cohort.id, courseSlug, courseTitle, name: cohort.name, location: cohort.location, deliveryMode: cohort.deliveryMode,
+    status: cohort.status, signupDeadline: cohort.signupDeadline, sessions: cohort.sessions,
+    remainingSeats: Math.max(0, cohort.capacity - (takenBy.get(cohort.id) ?? 0)),
+  })) });
+}));
 router.get("/cohorts", run(async (req, res) => {
   const slug = req.query.courseSlug;
   if (slug !== undefined && (typeof slug !== "string" || !slug || slug.length > 200)) throw new CohortInputError("課程代碼無效");
