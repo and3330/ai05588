@@ -34,6 +34,8 @@ export const productPlansTable = pgTable("product_plans", {
   seatDeliveryMode: text("seat_delivery_mode", { enum: ["physical", "live"] }),
   alumniPriceTwd: integer("alumni_price_twd"),
   allowPhysicalAddon: boolean("allow_physical_addon").notNull().default(true),
+  /** How many people one purchase covers (e.g. 3 for 三人同行). The buyer names the others at checkout. */
+  partySize: integer("party_size").notNull().default(1),
   welcomeEmailTemplateCode: text("welcome_email_template_code"),
   sortOrder: integer("sort_order").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),

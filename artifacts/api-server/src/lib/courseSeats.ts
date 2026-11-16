@@ -27,7 +27,10 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
     throw new CohortCheckoutError("本課程已暫停選課券兌換，券仍保留，請聯繫客服或稍後再試。",409);
   }
   if (seat.expiresAt && seat.expiresAt <= new Date()) throw new CohortCheckoutError("選課券已到期，請聯繫客服", 409);
-  const [bundle] = seat.bundleId ? await tx.select().from(bundles).where(and(eq(bundles.id, seat.bundleId), eq(bundles.userId, userId))) : [];
+  // The order's buyer, or a companion it named (a party plan), may redeem its seat.
+  const [ordered] = seat.bundleId ? await tx.select().from(bundles).where(eq(bundles.id, seat.bundleId)) : [];
+  const bundle = ordered && (ordered.userId === userId ||
+    ((ordered.checkoutData.partyMembers ?? []) as { userId: number }[]).some(member => member.userId === userId)) ? ordered : undefined;
   const item = bundle?.items.find(i => i.planCode === seat.planCode && i.seatDeliveryMode === seat.deliveryMode && i.courseSlug === seat.courseSlug);
   if (seat.source === "upsell") {
     if (seat.bundleId || !seat.requestKey || seat.courseSlug !== "ai-staff-gorkbot" ||

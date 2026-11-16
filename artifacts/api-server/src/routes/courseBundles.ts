@@ -4,7 +4,7 @@ import { db } from "@workspace/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { usersTable, courseBundlesTable as bundles, commerceSettingsTable } from "@workspace/db/schema";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
-import { reserveCourseBundle, validateBundleInput, readDualCourseOffer, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
+import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
 import { createCohortGatewayCheckout } from "../lib/cohortGateways";
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { getBaseUrl } from "../lib/base-url";
@@ -122,5 +122,17 @@ router.get("/course-bundles/:id/status",run(async (req,res) => {
   const current = await db.transaction(tx => refreshBundle(tx,row));
   res.setHeader("Cache-Control","no-store");
   res.json({bundle:serialize(current),...(current.status === "held" && current.paymentStatus === "pending" && current.expiresAt > new Date() && current.checkoutData.checkout ? {checkout:current.checkoutData.checkout} : {})});
+}));
+router.get("/admin/orders/:orderId/party",admin,run(async (req,res) => {
+  const orderId = Number(req.params.orderId);
+  if (!Number.isSafeInteger(orderId) || orderId <= 0) throw new CohortCheckoutError("訂單編號無效");
+  res.setHeader("Cache-Control","no-store");
+  res.json({party: await partyOrderSummary(orderId)});
+}));
+router.post("/admin/orders/:orderId/party/revoke",requireSameOrigin,admin,run(async (req,res) => {
+  const orderId = Number(req.params.orderId);
+  if (!Number.isSafeInteger(orderId) || orderId <= 0) throw new CohortCheckoutError("訂單編號無效");
+  if (typeof req.body?.reason !== "string") throw new CohortCheckoutError("請填寫收回原因");
+  res.json(await revokePartyOrder(req.session.userId!, orderId, req.body.reason));
 }));
 export default router;

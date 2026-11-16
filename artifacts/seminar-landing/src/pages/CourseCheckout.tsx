@@ -99,6 +99,8 @@ type Plan = {
   allowPhysicalAddon?: boolean;
   grantsCourseCodes?: string[];
   seatDeliveryMode?: "physical" | "live" | null;
+  /** How many people one purchase covers (三人同行 = 3); the buyer names the others. */
+  partySize?: number;
 };
 
 type Campaign = {
@@ -198,15 +200,16 @@ export default function CourseCheckout() {
       return true;
     }
     const starterSnapshotCheckout = selectedPlan?.code === "vibecoding-starter-six";
-    if (!cohortState.selectedId && !includesPhysicalClass && !seatVoucherPlan && !starterSnapshotCheckout) return false;
+    if (!cohortState.selectedId && !includesPhysicalClass && !seatVoucherPlan && !starterSnapshotCheckout && !partyPlan) return false;
     setShowPaymentModal(false); setLoading(true); setError("");
-    if (seatVoucherPlan || starterSnapshotCheckout) {
-      // Voucher plans: sell the package now, learner picks a date later in the portal.
+    if (seatVoucherPlan || starterSnapshotCheckout || partyPlan) {
+      // Voucher plans: sell the package now, learner picks a date later in the portal. Party plans
+      // go this way too, carrying the companions.
       try {
         if (gateway === "ecpay" && payableTotal < 500000) throw new Error("綠界信用卡分期最低金額為 TWD 5,000，請選擇其他付款方式");
         // Re-validate the partner code right now for this exact plan; never trust stale state.
         let partnerCode: string | undefined;
-        if (hasPartnerCode && partnerCodeInput.trim()) {
+        if (hasPartnerCode && partnerCodeInput.trim() && !partyPlan) {
           const { applied, message } = await runPartnerValidation(partnerCodeInput);
           if (!applied) throw new Error(`合作碼無效：${message}。尚未建立訂單。`);
           if (!partnerApplied || applied.code !== partnerApplied.code || applied.finalPrice !== partnerApplied.finalPrice) {
@@ -216,7 +219,8 @@ export default function CourseCheckout() {
           partnerCode = applied.code;
         }
         const res = await fetch("/api/course-bundles/checkout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: [{ planCode: selectedPlan!.code, addonIds: selectedEligibleAddonIds }], gateway, installment, partnerCode,
+          body: JSON.stringify({ items: [{ planCode: selectedPlan!.code, addonIds: selectedEligibleAddonIds,
+              ...(partyPlan ? { companions: companionRows.map((row) => ({ name: row.name.trim(), email: row.email.trim() })) } : {}) }], gateway, installment, partnerCode: partyPlan ? undefined : partnerCode,
             ...(packageInCart && attendancePolicy ? { attendanceConsent: true, attendancePolicyVersion: attendancePolicy.version } : {}),
             name: name.trim(), email: email.trim(), phone: fullPhone(), password, contractVersion: CONTRACT_VERSION,
             referralCode: effectiveReferralCode(), source: checkoutSource }) });
@@ -322,6 +326,8 @@ export default function CourseCheckout() {
   }, [dualEligible, productSlug]);
 
   const [name, setName] = useState("");
+  // Party plans: the other people the buyer is paying for.
+  const [companions, setCompanions] = useState<{ name: string; email: string }[]>([]);
   const [email, setEmail] = useState("");
   const [countryCode, setCountryCode] = useState("+886");
   const [phone, setPhone] = useState("");
@@ -446,6 +452,14 @@ export default function CourseCheckout() {
   const physicalAllowed = canSelectPhysical(selectedPlan);
   const includesPhysicalClass = selectedPlan?.includesPhysicalClass === true;
   const seatVoucherPlan = (selectedPlan?.seatDeliveryMode === "physical" || selectedPlan?.seatDeliveryMode === "live");
+  // A party plan is bought on its own: no other courses, no partner code; each companion gets the course too.
+  const partySize = Math.max(1, selectedPlan?.partySize ?? 1);
+  const partyPlan = partySize > 1;
+  const companionRows = Array.from({ length: partySize - 1 }, (_, index) => companions[index] ?? { name: "", email: "" });
+  const setCompanion = (index: number, field: "name" | "email", value: string) => {
+    setCompanions(companionRows.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+    setError("");
+  };
   const cohortState = useCohorts(selectedPlan && physicalAllowed && !seatVoucherPlan
     ? selectedPlan.grantsCourseCodes ?? [productSlug || "ai-video"]
     : [], "", String(includesPhysicalClass));
@@ -485,7 +499,7 @@ export default function CourseCheckout() {
   // Other courses can join the order when this plan sells exactly one course and holds no
   // seat voucher, and multi-course orders are switched on. The order endpoint applies the same rules.
   const firstGrants = selectedPlan?.grantsCourseCodes ?? (productSlug ? [productSlug] : []);
-  const canPair = dualEligible && pairOffer?.enabled === true && !!selectedPlan && firstGrants.length === 1;
+  const canPair = dualEligible && pairOffer?.enabled === true && !!selectedPlan && firstGrants.length === 1 && !partyPlan;
   const extras: AddedCourse[] = canPair ? cart.items.flatMap((item) => {
     const course = addable.find((entry) => entry.slug === item.course);
     const list = coursePlans[item.course];
@@ -537,6 +551,11 @@ export default function CourseCheckout() {
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "請填寫有效的 Email";
     if (password.length < 6) return "密碼至少需要 6 個字元";
+    if (partyPlan) {
+      const emails = companionRows.map((row) => row.email.trim().toLowerCase());
+      if (companionRows.some((row) => !row.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email.trim()))) return `請填寫另外 ${partySize - 1} 位同行者的姓名與 Email`;
+      if (new Set(emails).size !== emails.length || emails.includes(email.trim().toLowerCase())) return "同行者的 Email 不可重複，也不能跟你自己的相同";
+    }
     if (!agreed) return "請先勾選同意服務條款";
     if (!agreedToContract) return "請先閱讀並同意購課合約書";
     return null;
@@ -1171,6 +1190,7 @@ export default function CourseCheckout() {
                         <div className="flex items-center gap-2 flex-wrap mb-1">
                           <span className="font-black text-base">{p.title}</span>
                           {p.includesPhysicalClass && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">{p.seatDeliveryMode === "live" ? "含直播選課券" : p.seatDeliveryMode === "physical" ? "含實體選課券" : "含實體課"}</span>}
+                          {(p.partySize ?? 1) > 1 && <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900" data-testid="party-badge">{p.partySize} 人同行</span>}
                           {p.badge && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500">
                               {p.badge}
@@ -1186,6 +1206,7 @@ export default function CourseCheckout() {
                           <div className="text-xs text-muted-foreground line-through">{formatPlanMoney(originalPrice)}</div>
                         )}
                         <div className="text-xl font-black text-primary">{formatPlanMoney(priceOf(p))}</div>
+                        {(p.partySize ?? 1) > 1 && <div className="text-[11px] font-bold text-muted-foreground">{p.partySize} 人合計，每人約 {formatPlanMoney(Math.round(priceOf(p) / (p.partySize ?? 1)))}</div>}
                         {savings > 0 && (
                           <div className="text-[10px] text-red-500 font-bold">省 {formatPlanMoney(savings)}</div>
                         )}
@@ -1334,6 +1355,24 @@ export default function CourseCheckout() {
               </div>
               <p className="text-xs text-muted-foreground mt-1">之後用這組 Email 和密碼登入上課。付款後會寄開課通知給你。</p>
             </div>
+            {partyPlan && (
+              <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 space-y-3" data-testid="party-companions">
+                <div>
+                  <p className="text-sm font-black">同行者資料（另外 {partySize - 1} 位）</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">付款後每個人都會收到通知信，用自己的 Email 登入上課{seatVoucherPlan ? "，也各有一張選課券可以自己選日期" : ""}。還沒有帳號的人，信裡會有設定密碼的連結。</p>
+                </div>
+                {companionRows.map((row, index) => (
+                  <div key={index} className="grid gap-2 sm:grid-cols-2">
+                    <input type="text" placeholder={`同行者 ${index + 1} 姓名`} value={row.name} autoComplete="off"
+                      onChange={(e) => setCompanion(index, "name", e.target.value)} data-testid={`party-name-${index}`}
+                      className="w-full min-w-0 px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm" required />
+                    <input type="email" placeholder={`同行者 ${index + 1} Email`} value={row.email} autoComplete="off"
+                      onChange={(e) => setCompanion(index, "email", e.target.value)} data-testid={`party-email-${index}`}
+                      className="w-full min-w-0 px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm" required />
+                  </div>
+                ))}
+              </div>
+            )}
             </section>
 
             <section className={`${STEP_CARD} space-y-4`} data-testid="step-confirm">
@@ -1379,8 +1418,8 @@ export default function CourseCheckout() {
             </div>
 
             {/* Partner / coupon code */}
-            {extras.length > 0 && <p className="rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground" data-testid="partner-code-off">一次買多門課時不能再用合作折扣碼。</p>}
-            <div className={`rounded-xl border border-border bg-muted/30 p-3 ${extras.length > 0 ? "hidden" : ""}`}>
+            {(extras.length > 0 || partyPlan) && <p className="rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground" data-testid="partner-code-off">{partyPlan ? "同行方案已經是優惠價，不能再用合作折扣碼。" : "一次買多門課時不能再用合作折扣碼。"}</p>}
+            <div className={`rounded-xl border border-border bg-muted/30 p-3 ${extras.length > 0 || partyPlan ? "hidden" : ""}`}>
               <label className="flex items-start gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"

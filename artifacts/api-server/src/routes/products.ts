@@ -219,6 +219,7 @@ router.get("/products/:slug", async (req, res) => {
         price: p.price,
         includesPhysicalClass: p.includesPhysicalClass,
         seatDeliveryMode: p.seatDeliveryMode,
+        partySize: p.partySize,
         allowPhysicalAddon: p.allowPhysicalAddon,
         grantsCourseCodes: p.grantsCourseCodes,
         originalPrice: p.originalPrice ?? null,
@@ -434,6 +435,9 @@ router.post("/admin/products/:id/plans", requireAdmin, guardCourseManagedCatalog
     if (b.includesPhysicalClass === true && product.currency.toUpperCase() !== "TWD") {
       res.status(400).json({ message: "包含實體課的方案僅支援 TWD" }); return;
     }
+    const partyError = partySizeError(b.partySize ?? 1, { includesPhysicalClass: b.includesPhysicalClass ?? false, seatDeliveryMode: b.seatDeliveryMode ?? null,
+      grantsCourseCodes: Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : [], currency: product.currency });
+    if (partyError) { res.status(400).json({ message: partyError }); return; }
     const mappings = await validatePlanAccessLevelMappings(b.courseAccessLevels, Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : []);
     const [exists] = await db.select({ id: productPlansTable.id }).from(productPlansTable).where(eq(productPlansTable.code, b.code)).limit(1);
     if (exists) { res.status(409).json({ message: "方案代碼已存在" }); return; }
@@ -450,6 +454,7 @@ router.post("/admin/products/:id/plans", requireAdmin, guardCourseManagedCatalog
       includesPhysicalClass: b.includesPhysicalClass ?? false,
       seatDeliveryMode: b.seatDeliveryMode ?? null,
       allowPhysicalAddon: b.allowPhysicalAddon ?? true,
+      partySize: b.partySize ?? 1,
       welcomeEmailTemplateCode: typeof b.welcomeEmailTemplateCode === "string" && b.welcomeEmailTemplateCode.trim() ? b.welcomeEmailTemplateCode : null,
       sortOrder: typeof b.sortOrder === "number" ? b.sortOrder : 0,
       isActive: b.isActive !== false,
@@ -461,6 +466,18 @@ router.post("/admin/products/:id/plans", requireAdmin, guardCourseManagedCatalog
     res.status(500).json({ message: "建立方案失敗" });
   }
 });
+
+/**
+ * Why a plan cannot cover this many people, or null. A party plan sells one course in TWD;
+ * if it includes a class, each person gets a class voucher rather than a date picked now.
+ */
+function partySizeError(size: unknown, plan: { includesPhysicalClass: boolean; seatDeliveryMode: string | null; grantsCourseCodes: string[]; currency: string }) {
+  if (!Number.isSafeInteger(size) || (size as number) < 1 || (size as number) > 10) return "同行人數須為 1 到 10 的整數";
+  if (size === 1) return null;
+  if (plan.grantsCourseCodes.length !== 1 || plan.currency.toUpperCase() !== "TWD") return "同行方案須為 TWD，且只對應一門課";
+  if (plan.includesPhysicalClass && !plan.seatDeliveryMode) return "含實體課的同行方案須用選課券（每人一張，付款後各自選日期）";
+  return null;
+}
 
 router.put("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), async (req, res) => {
   const id = Number(req.params.id);
@@ -482,6 +499,7 @@ router.put("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), 
   if (b.seatDeliveryMode !== undefined) patch.seatDeliveryMode = b.seatDeliveryMode;
   if (typeof b.includesPhysicalClass === "boolean") patch.includesPhysicalClass = b.includesPhysicalClass;
   if (typeof b.allowPhysicalAddon === "boolean") patch.allowPhysicalAddon = b.allowPhysicalAddon;
+  if (b.partySize !== undefined) patch.partySize = b.partySize;
   if (typeof b.title === "string" && b.title.trim()) patch.title = b.title;
   if (b.description !== undefined) patch.description = b.description;
   if (typeof b.price === "number" && b.price >= 0) patch.price = b.price;
@@ -510,6 +528,13 @@ router.put("/admin/plans/:id", requireAdmin, guardCourseManagedCatalog("plan"), 
       !Array.isArray(b.grantsCourseCodes ?? existing.grantsCourseCodes) ||
       (b.grantsCourseCodes ?? existing.grantsCourseCodes).length !== 1)) {
       res.status(400).json({ message: "選課券須包含上課資格，並對應單一課程及授課方式" }); return;
+    }
+    {
+      const [product] = await db.select().from(productsTable).where(eq(productsTable.id, patch.productId ?? existing.productId)).limit(1);
+      const partyError = partySizeError(b.partySize ?? existing.partySize, {
+        includesPhysicalClass: b.includesPhysicalClass ?? existing.includesPhysicalClass, seatDeliveryMode: mode ?? null,
+        grantsCourseCodes: Array.isArray(b.grantsCourseCodes) ? b.grantsCourseCodes : existing.grantsCourseCodes, currency: product?.currency ?? "" });
+      if (partyError) { res.status(400).json({ message: partyError }); return; }
     }
     const dependencies = (await getPlanDependencies(db, [id])).get(id);
     const currentMappings = (await getPlanAccessLevelMappings([id])).get(id) ?? [];

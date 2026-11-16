@@ -15,7 +15,12 @@ export type CourseBundleItem = {
   contentAccessKind?: "recordings" | "monthly_live";
   contentValidityMonths?: number;
   addons: { id: number; name: string; amountMinor: number; currency: string }[];
+  /** Party plans only: how many people the price covers, and the others the buyer named. */
+  partySize?: number;
+  companions?: { name: string; email: string }[];
 };
+/** Who a party order covered besides the buyer, written when the payment is fulfilled. */
+export type PartyMember = { name: string; email: string; userId: number; created: boolean; planCode: string; invitedAt?: string | null };
 export const courseBundlesTable = pgTable("course_bundles", {
   id: text("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "restrict" }),

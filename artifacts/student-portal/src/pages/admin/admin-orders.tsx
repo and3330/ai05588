@@ -446,6 +446,72 @@ function ManualOrderModal({
   );
 }
 
+type PartySummary = {
+  paymentStatus: string; revokedAt: string | null;
+  buyer: { name: string; email: string; seat: string };
+  companions: { name: string; email: string; userId: number | null; created: boolean; invitedAt: string | null; seat: string }[];
+};
+const SEAT_LABEL: Record<string, string> = { available: "券未使用", redeemed: "已選日期", revoked: "已收回", none: "無券" };
+
+/**
+ * A party order (三人同行): who it covered, whether they were emailed, where each class voucher
+ * stands, and, for a refund, one button that takes the course and unused vouchers back from all.
+ */
+function PartyPanel({ orderId }: { orderId: number }) {
+  const [party, setParty] = React.useState<PartySummary | null>(null);
+  const [reason, setReason] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [message, setMessage] = React.useState("");
+  const load = React.useCallback(() => {
+    fetch(`/api/admin/orders/${orderId}/party`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : { party: null }))
+      .then((data) => setParty(data.party ?? null))
+      .catch(() => setParty(null));
+  }, [orderId]);
+  React.useEffect(load, [load]);
+  if (!party) return null;
+  const paid = party.paymentStatus === "paid";
+  const revoke = async () => {
+    if (!reason.trim()) { setMessage("請先填收回原因"); return; }
+    if (!window.confirm(`確定收回購買人和 ${party.companions.length} 位同行者的課程與未使用的選課券？已選日期的券不會動，需到梯次名單處理。此動作不會退款。`)) return;
+    setBusy(true); setMessage("");
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/party/revoke`, { method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: reason.trim() }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "收回失敗");
+      setMessage(`已收回 ${data.people} 人的課程、${data.revokedSeats} 張選課券${data.redeemedSeats ? `；${data.redeemedSeats} 張已選日期，請到梯次名單處理` : ""}。`);
+      load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "收回失敗"); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm space-y-2" data-testid="party-panel">
+      <p className="font-bold text-amber-950">同行方案（{party.companions.length + 1} 人）</p>
+      <ul className="space-y-1 text-xs text-amber-950">
+        <li>購買人：{party.buyer.name}（{party.buyer.email}）・{SEAT_LABEL[party.buyer.seat] ?? party.buyer.seat}</li>
+        {party.companions.map((member) => (
+          <li key={member.email}>
+            同行者：{member.name}（{member.email}）
+            {paid ? `・${member.created ? "新帳號" : "既有帳號"}・${member.invitedAt ? "已寄通知" : "通知未寄"}・${SEAT_LABEL[member.seat] ?? member.seat}` : "・尚未付款"}
+          </li>
+        ))}
+      </ul>
+      {party.revokedAt && <p className="text-xs font-bold text-red-700">已於 {new Date(party.revokedAt).toLocaleString("zh-TW")} 收回</p>}
+      {paid && !party.revokedAt && (
+        <div className="space-y-1.5 border-t border-amber-200 pt-2">
+          <p className="text-xs text-amber-900">退款時用：收回三人的課程和未使用的選課券（不會自動退款，也不會改訂單狀態）。</p>
+          <div className="flex gap-2">
+            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="收回原因，例：全額退款" className="min-w-0 flex-1 rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-xs" />
+            <button type="button" disabled={busy} onClick={revoke} className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50" data-testid="party-revoke">收回全部</button>
+          </div>
+        </div>
+      )}
+      {message && <p className="text-xs text-amber-950">{message}</p>}
+    </div>
+  );
+}
+
 function EditOrderModal({
   order,
   onClose,
@@ -584,6 +650,7 @@ function EditOrderModal({
         <div className="text-sm text-muted-foreground">
           {order.userName} · {order.userEmail}
         </div>
+        {!isPurchase && <PartyPanel orderId={order.id} />}
 
         {isPurchase && (
           <div>

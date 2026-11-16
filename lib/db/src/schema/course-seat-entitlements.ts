@@ -26,7 +26,8 @@ export const courseSeatEntitlementsTable = pgTable("course_seat_entitlements", {
   revokedByActorId: integer("revoked_by_actor_id").references(() => usersTable.id, { onDelete: "restrict" }),
   revokeReason: text("revoke_reason"),
 }, t => ({
-  purchaseUnique: uniqueIndex("course_seat_purchase_uniq").on(t.bundleId, t.planCode),
+  // One seat per person per plan of an order; a party plan gives the buyer and each companion one.
+  purchaseUnique: uniqueIndex("course_seat_purchase_uniq").on(t.bundleId, t.planCode, t.userId),
   registrationUnique: uniqueIndex("course_seat_registration_uniq").on(t.registrationId),
   userIdx: index("course_seat_user_idx").on(t.userId),
   requestUnique: uniqueIndex("course_seat_request_uniq").on(t.issuedByActorId, t.requestKey),

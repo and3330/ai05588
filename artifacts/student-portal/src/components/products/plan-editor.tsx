@@ -18,6 +18,8 @@ export type Plan = {
   price: number; originalPrice: number | null; badge: string | null; features: string[];
   grantsCourseCodes: string[]; welcomeEmailTemplateCode: string | null; sortOrder: number;
   isActive: boolean; includesPhysicalClass: boolean; seatDeliveryMode?: "physical" | "live" | null;
+  /** How many people one purchase covers (三人同行 = 3). */
+  partySize?: number;
   allowPhysicalAddon: boolean; paidCount: number; courseAccessLevels?: CourseAccessLevelMapping[];
   allowedServiceIds?: number[]; dependencies?: PlanDependencies;
 };
@@ -52,7 +54,7 @@ export function suggestPlanCode(productSlug: string, grants: string[], seat: Sea
 type Draft = {
   code: string; codeTouched: boolean; title: string; description: string; price: string; originalPrice: string;
   badge: string; featuresText: string; sortOrder: string; isActive: boolean; includesPhysicalClass: boolean;
-  allowPhysicalAddon: boolean; seatDeliveryMode: SeatMode; grants: string[]; mappings: CourseAccessLevelMapping[];
+  allowPhysicalAddon: boolean; seatDeliveryMode: SeatMode; partySize: string; grants: string[]; mappings: CourseAccessLevelMapping[];
   levelMode: Record<number, boolean>; accessLevelsTouched: boolean; allowedServiceIds: number[]; welcomeEmailTemplateCode: string;
 };
 
@@ -64,6 +66,7 @@ function toDraft(plan: Plan | null, scope: string): Draft {
     badge: plan?.badge || "", featuresText: (plan?.features || []).join("\n"), sortOrder: String(plan?.sortOrder ?? 100),
     isActive: plan ? plan.isActive : true, includesPhysicalClass: plan?.includesPhysicalClass ?? false,
     allowPhysicalAddon: plan?.allowPhysicalAddon ?? true, seatDeliveryMode: plan?.seatDeliveryMode ?? null,
+    partySize: String(plan?.partySize ?? 1),
     grants: plan ? [...(plan.grantsCourseCodes || [])] : scope ? [scope] : [],
     mappings: [...mappings], levelMode: Object.fromEntries(mappings.map((m) => [m.courseId, true])),
     accessLevelsTouched: false, allowedServiceIds: [...(plan?.allowedServiceIds || [])],
@@ -205,6 +208,15 @@ export function PlanEditorDialog({ mode, product, plan, scopeCourseSlug, courses
         : grantsCourseCodes.length !== 1 ? `選課券方案必須剛好授課一個課程（目前 ${grantsCourseCodes.length} 個）。跨課程套裝不可發選課券，請移除多餘課程或改為「選課券：無」。` : null;
       if (seatError) { setPhysicalErr(seatError); focusError(); return; }
     }
+    const partySize = Number(d.partySize);
+    {
+      const partyError = !Number.isSafeInteger(partySize) || partySize < 1 || partySize > 10 ? "同行人數請填 1 到 10 的整數（1 代表一般方案）。"
+        : partySize === 1 ? null
+        : !isTwd ? "同行方案僅支援 TWD 幣別。"
+        : grantsCourseCodes.length !== 1 ? "同行方案只能包含一門課程。"
+        : d.includesPhysicalClass && !d.seatDeliveryMode ? "含實體課的同行方案要用選課券（每人一張，付款後各自選日期），請把「選課券」設為實體或直播。" : null;
+      if (partyError) { setPhysicalErr(partyError); focusError(); return; }
+    }
     const missingPick = knownSelected.filter((c) => d.levelMode[c.id] && !d.mappings.some((m) => m.courseId === c.id));
     if (missingPick.length) {
       setAccessErr(`「${missingPick.map((c) => c.title).join("」「")}」選了「只開放指定等級」，但還沒選等級。請選一個等級，或改回「整門課程」。`);
@@ -235,6 +247,7 @@ export function PlanEditorDialog({ mode, product, plan, scopeCourseSlug, courses
       sortOrder: Number(d.sortOrder) || 0, isActive: d.isActive,
       includesPhysicalClass: d.includesPhysicalClass,
       allowPhysicalAddon: d.allowPhysicalAddon,
+      partySize,
     };
     if (!rightsLocked) body.seatDeliveryMode = d.seatDeliveryMode ?? null;
     if (d.mappings.length > 0 || d.accessLevelsTouched) body.courseAccessLevels = d.mappings;
@@ -285,6 +298,7 @@ export function PlanEditorDialog({ mode, product, plan, scopeCourseSlug, courses
       lines.push("觀看期限：此方案本身不設定期限，依各課程現行權限規則。");
     }
     if (d.seatDeliveryMode) lines.push(`另含一張${d.seatDeliveryMode === "live" ? "直播" : "實體"}選課券，付款後效期一年，由學員到後台自選梯次。`);
+    if (Number(d.partySize) > 1) lines.push(`${d.partySize} 人同行：售價是 ${d.partySize} 人的總價，由一人付款並在結帳時填其他 ${Number(d.partySize) - 1} 位的姓名和 Email；付款後每人都開通課程${d.seatDeliveryMode ? "、各一張選課券" : ""}。單獨結帳，不能加購其他課、不能用合作碼。`);
     else if (d.includesPhysicalClass) lines.push("售價已含實體課，學員結帳時選梯次，不另收費。");
     else if (d.allowPhysicalAddon && isTwd) lines.push("結帳時可另外加購實體課（依梯次價格）。");
     else lines.push("不含實體課，也不開放加購實體課。");
@@ -464,6 +478,16 @@ export function PlanEditorDialog({ mode, product, plan, scopeCourseSlug, courses
                 : d.seatDeliveryMode
                   ? `付款後發一張${d.seatDeliveryMode === "live" ? "直播" : "實體"}選課券（效期一年）。限 TWD、只能包含一門課程。${multiCourse ? `目前包含 ${d.grants.length} 門課程，跨課程套裝不可發選課券。` : ""}`
                   : `不發選課券：依上方設定在結帳時選梯次或加購。${!isTwd ? "選課券僅支援 TWD。" : multiCourse ? "跨課程套裝不可發選課券。" : ""}`}
+            </p>
+            <div className="grid gap-1 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-3">
+              <Label htmlFor="plan-party-size">同行人數</Label>
+              <Input id="plan-party-size" type="number" min="1" max="10" step="1" inputMode="numeric" value={d.partySize} className="h-9 w-24"
+                onChange={(e) => { setPhysicalErr(""); set({ partySize: e.target.value }); }} data-testid="input-plan-party-size" />
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground" data-testid="text-plan-party-size-help">
+              {Number(d.partySize) > 1
+                ? `${d.partySize} 人同行：售價填 ${d.partySize} 人的總價（例如三人同行一人免費，就填兩人份）。結帳時付款人要填另外 ${Number(d.partySize) - 1} 位的姓名和 Email，付款後每個人都開通課程${d.seatDeliveryMode ? "並各拿一張選課券" : ""}，系統會寄信通知他們。`
+                : "一般方案填 1。要做「三人同行一人免費」，填 3，售價填兩人份。"}
             </p>
             <div className="flex items-center gap-2">
               <input id="plan-allow-physical-addon" type="checkbox" checked={d.allowPhysicalAddon}
