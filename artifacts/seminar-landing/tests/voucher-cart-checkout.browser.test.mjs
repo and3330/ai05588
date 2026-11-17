@@ -113,6 +113,25 @@ try {
       } finally { await page.close(); }
     }
   }
+  for (const delivery of ["physical", "live"]) {
+    const { page, calls, unexpected } = await open({ delivery, extras: false });
+    try {
+      await page.evaluate(() => document.querySelector("form").requestSubmit());
+      await page.waitForSelector('[data-testid="pay-pay4u"]');
+      assert.match(await page.$eval('[data-testid="pay-pay4u"]', element => element.textContent), /無卡分期 3 期/);
+      await page.click('[data-testid="pay-pay4u"]');
+      await page.waitForFunction(() => document.body.textContent.includes("MOCK_CHECKOUT_REACHED"));
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].path, "/api/course-bundles/checkout");
+      assert.equal(calls[0].body.gateway, "pay4u");
+      assert.equal(calls[0].body.items.length, 1);
+      assert.equal(calls[0].body.items[0].planCode, primary.code);
+      assert.equal(calls[0].body.items[0].cohortId, undefined);
+      assert.deepEqual(unexpected, []);
+      console.log(`PASS standalone ${delivery} voucher → Pay4U cashless installments`);
+      passed++;
+    } finally { await page.close(); }
+  }
   const { page, calls } = await open({ voucher: false });
   try {
     // A true date-specific plan must remain blocked, unlike a voucher.

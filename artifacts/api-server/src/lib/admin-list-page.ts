@@ -1,4 +1,5 @@
 import { pool } from "@workspace/db";
+import { orderArchiveView } from "./adminOrderArchives";
 
 /** Optional pagination preserves existing array consumers; admin screens always opt in. */
 export function listPage(query: Record<string, unknown>) {
@@ -27,6 +28,8 @@ export async function selectAdminPage(kind: "users" | "orders", query: Record<st
     if (query.status === "inactive") filters.push("is_active=false");
     if (query.lifecycle && query.lifecycle !== "all") filters.push(`lifecycle=${param(query.lifecycle)}`);
   } else {
+    const archive = orderArchiveView(query.archive);
+    if (archive !== "all") filters.push(`${archive === "active" ? "NOT " : ""}EXISTS (SELECT 1 FROM admin_order_archives a WHERE a.source=rows.source AND a.record_id=rows.id)`);
     base = `SELECT *, CASE
       WHEN plan_code LIKE 'ai-staff%' THEN 'ai-staff-gorkbot'
       WHEN plan_code LIKE 'ai-video%' THEN 'ai-video'

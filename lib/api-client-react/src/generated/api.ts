@@ -22,6 +22,9 @@ import type {
   AdminLesson,
   AdminLessonDetail,
   AdminLessonInput,
+  AdminOrderArchiveInput,
+  AdminOrderArchiveResult,
+  AdminVoucherBookingInput,
   AfterSalesInvoiceInput,
   AfterSalesInvoiceResult,
   AfterSalesResult,
@@ -37,6 +40,7 @@ import type {
   CheckoutRequest,
   CheckoutResponse,
   CheckoutSessionStatus,
+  CohortScheduleInput,
   CompleteLesson200,
   ConfirmMcpDraft200,
   ConnectSellcase200,
@@ -90,6 +94,7 @@ import type {
   SelectPublicSellcase200,
   SellcaseVerifiedRegistration,
   SendOpenaiMessageBody,
+  VoucherBookingResult,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -100,6 +105,267 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+ */
+export const getSetAdminOrderArchiveUrl = (id: number) => {
+  return `/api/admin/orders/${id}/archive`;
+};
+
+export const setAdminOrderArchive = async (
+  id: number,
+  adminOrderArchiveInput: AdminOrderArchiveInput,
+  options?: RequestInit,
+): Promise<AdminOrderArchiveResult> => {
+  return customFetch<AdminOrderArchiveResult>(getSetAdminOrderArchiveUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminOrderArchiveInput),
+  });
+};
+
+export const getSetAdminOrderArchiveMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAdminOrderArchive>>,
+    TError,
+    { id: number; data: BodyType<AdminOrderArchiveInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setAdminOrderArchive>>,
+  TError,
+  { id: number; data: BodyType<AdminOrderArchiveInput> },
+  TContext
+> => {
+  const mutationKey = ["setAdminOrderArchive"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setAdminOrderArchive>>,
+    { id: number; data: BodyType<AdminOrderArchiveInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return setAdminOrderArchive(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetAdminOrderArchiveMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setAdminOrderArchive>>
+>;
+export type SetAdminOrderArchiveMutationBody = BodyType<AdminOrderArchiveInput>;
+export type SetAdminOrderArchiveMutationError = ErrorType<void>;
+
+/**
+ * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+ */
+export const useSetAdminOrderArchive = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAdminOrderArchive>>,
+    TError,
+    { id: number; data: BodyType<AdminOrderArchiveInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setAdminOrderArchive>>,
+  TError,
+  { id: number; data: BodyType<AdminOrderArchiveInput> },
+  TContext
+> => {
+  return useMutation(getSetAdminOrderArchiveMutationOptions(options));
+};
+
+/**
+ * @summary 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用
+ */
+export const getCreateAdminCohortUrl = () => {
+  return `/api/admin/cohorts`;
+};
+
+export const createAdminCohort = async (
+  cohortScheduleInput: CohortScheduleInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getCreateAdminCohortUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(cohortScheduleInput),
+  });
+};
+
+export const getCreateAdminCohortMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminCohort>>,
+    TError,
+    { data: BodyType<CohortScheduleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAdminCohort>>,
+  TError,
+  { data: BodyType<CohortScheduleInput> },
+  TContext
+> => {
+  const mutationKey = ["createAdminCohort"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAdminCohort>>,
+    { data: BodyType<CohortScheduleInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAdminCohort(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAdminCohortMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAdminCohort>>
+>;
+export type CreateAdminCohortMutationBody = BodyType<CohortScheduleInput>;
+export type CreateAdminCohortMutationError = ErrorType<void>;
+
+/**
+ * @summary 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用
+ */
+export const useCreateAdminCohort = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminCohort>>,
+    TError,
+    { data: BodyType<CohortScheduleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAdminCohort>>,
+  TError,
+  { data: BodyType<CohortScheduleInput> },
+  TContext
+> => {
+  return useMutation(getCreateAdminCohortMutationOptions(options));
+};
+
+/**
+ * @summary 管理員使用學員既有選課券代選實體班，不建立付款訂單
+ */
+export const getAdminRedeemCourseVoucherUrl = (id: string) => {
+  return `/api/admin/course-vouchers/${id}/redeem`;
+};
+
+export const adminRedeemCourseVoucher = async (
+  id: string,
+  adminVoucherBookingInput: AdminVoucherBookingInput,
+  options?: RequestInit,
+): Promise<VoucherBookingResult> => {
+  return customFetch<VoucherBookingResult>(getAdminRedeemCourseVoucherUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminVoucherBookingInput),
+  });
+};
+
+export const getAdminRedeemCourseVoucherMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+    TError,
+    { id: string; data: BodyType<AdminVoucherBookingInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+  TError,
+  { id: string; data: BodyType<AdminVoucherBookingInput> },
+  TContext
+> => {
+  const mutationKey = ["adminRedeemCourseVoucher"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+    { id: string; data: BodyType<AdminVoucherBookingInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return adminRedeemCourseVoucher(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminRedeemCourseVoucherMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminRedeemCourseVoucher>>
+>;
+export type AdminRedeemCourseVoucherMutationBody =
+  BodyType<AdminVoucherBookingInput>;
+export type AdminRedeemCourseVoucherMutationError = ErrorType<void>;
+
+/**
+ * @summary 管理員使用學員既有選課券代選實體班，不建立付款訂單
+ */
+export const useAdminRedeemCourseVoucher = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+    TError,
+    { id: string; data: BodyType<AdminVoucherBookingInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+  TError,
+  { id: string; data: BodyType<AdminVoucherBookingInput> },
+  TContext
+> => {
+  return useMutation(getAdminRedeemCourseVoucherMutationOptions(options));
+};
 
 /**
  * @summary 補寄已付款課程套裝或梯次訂單歡迎信

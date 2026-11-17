@@ -31,6 +31,70 @@ tags:
   - name: stripe
     description: Payment and checkout operations
 paths:
+  /admin/orders/{id}/archive:
+    patch:
+      tags: [admin]
+      operationId: setAdminOrderArchive
+      summary: 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminOrderArchiveInput" }
+      responses:
+        "200":
+          description: 顯示狀態已更新
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOrderArchiveResult" }
+        "400": { description: 訂單來源或參數錯誤 }
+        "401": { description: 未登入 }
+        "403": { description: 非管理員或子管理員，或跨站請求 }
+        "404": { description: 找不到此來源的訂單 }
+  /admin/cohorts:
+    post:
+      tags: [admin]
+      operationId: createAdminCohort
+      summary: 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CohortScheduleInput" }
+      responses:
+        "201": { description: 梯次已建立 }
+        "400": { description: 梯次或複製來源格式錯誤 }
+        "401": { description: 未登入 }
+        "403": { description: 無教務權限或子管理員嘗試改價 }
+        "404": { description: 找不到課程或複製來源梯次 }
+  /admin/course-vouchers/{id}/redeem:
+    post:
+      tags: [admin]
+      operationId: adminRedeemCourseVoucher
+      summary: 管理員使用學員既有選課券代選實體班，不建立付款訂單
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminVoucherBookingInput" }
+      responses:
+        "200":
+          description: 選課成功；重送同一張券與梯次不重複佔位
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VoucherBookingResult" }
+        "400": { description: 輸入或課程、授課方式不符 }
+        "401": { description: 未登入 }
+        "403": { description: 非管理員或子管理員 }
+        "404": { description: 找不到選課券或梯次 }
+        "409": { description: 券失效、暫停兌換、已使用、梯次截止、額滿或時間衝突 }
   /admin/orders/{id}/resend-welcome:
     post:
       operationId: resendCourseOrderWelcome
@@ -1399,6 +1463,62 @@ components:
         enum: [staff, entrepreneur]
         default: staff
   schemas:
+    AdminOrderArchiveInput:
+      type: object
+      additionalProperties: false
+      required: [source, archived]
+      properties:
+        source: { type: string, enum: [order, purchase] }
+        archived: { type: boolean }
+    AdminOrderArchiveResult:
+      type: object
+      required: [success, id, source, archived, archivedAt]
+      properties:
+        success: { type: boolean }
+        id: { type: integer }
+        source: { type: string, enum: [order, purchase] }
+        archived: { type: boolean }
+        archivedAt: { type: ["string", "null"], format: date-time }
+    CohortScheduleInput:
+      type: object
+      required: [courseId, name, location, capacity, signupDeadline, sessions, status]
+      properties:
+        courseId: { type: integer, minimum: 1 }
+        name: { type: string }
+        location: { type: string }
+        deliveryMode: { type: string, enum: [physical, live] }
+        newStudentPriceTwd: { type: integer, minimum: 0 }
+        alumniPriceTwd: { type: integer, minimum: 0 }
+        priceTwd: { type: integer, minimum: 0 }
+        capacity: { type: integer, minimum: 1 }
+        signupDeadline: { type: string, format: date-time }
+        sessions:
+          type: array
+          items: { $ref: "#/components/schemas/CohortScheduleSession" }
+        status: { type: string, enum: [draft, open, closed, cancelled] }
+        notes: { type: ["string", "null"] }
+        templateCohortId:
+          type: integer
+          minimum: 1
+          description: 子管理員建立新梯次時必填，價格、課程與授課方式取自此梯次
+    CohortScheduleSession:
+      type: object
+      required: [startsAt, endsAt]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+    AdminVoucherBookingInput:
+      type: object
+      additionalProperties: false
+      required: [cohortId, reason]
+      properties:
+        cohortId: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    VoucherBookingResult:
+      type: object
+      required: [registrationId]
+      properties:
+        registrationId: { type: string }
     FinanceForeignCurrency:
       type: object
       required: [count, total, totalTWD]

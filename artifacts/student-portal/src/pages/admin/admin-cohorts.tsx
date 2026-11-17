@@ -24,12 +24,12 @@ type Pending = { cohort: Cohort; action: "open" | "closed" | "cancelled" | "dele
 export default function AdminCohorts() {
   const { data: me, isLoading: meLoading } = useGetMe();
   if (meLoading) return <div className="h-40 rounded-2xl bg-muted animate-pulse" />;
-  if ((me as any)?.role !== "admin") {
+  if (!["admin", "sub_admin"].includes((me as any)?.role)) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">
         <ShieldAlert className="w-10 h-10 text-muted-foreground" />
         <h1 className="text-xl font-display font-bold">沒有權限</h1>
-        <p className="text-sm text-muted-foreground">梯次與報名管理僅限管理員使用。</p>
+        <p className="text-sm text-muted-foreground">梯次與報名管理僅限管理員或子管理員使用。</p>
       </div>
     );
   }
@@ -37,7 +37,9 @@ export default function AdminCohorts() {
 }
 
 /** Cross-course calendar/roster. When scopeCourseId is given (course workspace), the list is locked to that course. */
-export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCourseId?: number; embedded?: boolean } = {}) {
+export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion = 0 }: { scopeCourseId?: number; embedded?: boolean; refreshVersion?: number } = {}) {
+  const { data: me } = useGetMe();
+  const readOnlyPricing = me?.role !== "admin";
   const search = useSearch();
   const [, setLocation] = useLocation();
   const urlCourseId = React.useMemo(() => {
@@ -87,7 +89,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
       if (sequence === loadSequence.current) setRefreshing(false);
     }
   }, []);
-  React.useEffect(() => { void load(); }, [load]);
+  React.useEffect(() => { void load(); }, [load, refreshVersion]);
 
   const handleConflict = (e: unknown) => {
     if (e instanceof ApiError && e.status === 409) {
@@ -104,7 +106,10 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
       if (editing?.mode === "edit") {
         await apiJson(`/api/admin/cohorts/${editing.cohort.id}`, { method: "PATCH", body: JSON.stringify(formToInput(v, editing.cohort.version)) });
       } else {
-        await apiJson("/api/admin/cohorts", { method: "POST", body: JSON.stringify(formToInput(editing?.mode === "copy" ? { ...v, status: "draft" } : v)) });
+        await apiJson("/api/admin/cohorts", { method: "POST", body: JSON.stringify({
+          ...formToInput(editing?.mode === "copy" ? { ...v, status: "draft" } : v),
+          ...(readOnlyPricing && editing?.mode === "copy" ? { templateCohortId: editing.cohort.id } : {}),
+        }) });
       }
       setEditing(null); setNotice("已儲存梯次。");
       void load();
@@ -160,7 +165,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
         </div>
         <div className="flex gap-2">
           <button onClick={() => void load()} disabled={refreshing || saving} aria-busy={refreshing} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm hover:bg-muted disabled:opacity-50"><RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />{refreshing ? "更新中…" : "重新整理"}</button>
-          <button onClick={() => { setFormErr(null); setEditing({ mode: "new" }); }} data-testid="button-new-cohort" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90"><Plus className="w-4 h-4" />新增梯次</button>
+          {!readOnlyPricing && <button onClick={() => { setFormErr(null); setEditing({ mode: "new" }); }} data-testid="button-new-cohort" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90"><Plus className="w-4 h-4" />新增梯次</button>}
         </div>
       </div>
 
@@ -175,7 +180,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
         </div>
       )}
 
-      {filterCourse?.slug === STAFF_COURSE_SLUG && (
+      {!readOnlyPricing && filterCourse?.slug === STAFF_COURSE_SLUG && (
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm" data-testid="note-staff-pricing">
           AI 超級主理人的套裝價格、內容範圍與每月直播年度加購，由課程的
           <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-staff-sales">銷售方案</Link>
@@ -261,6 +266,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
         })}
       </div>
 
+      {readOnlyPricing && <p className="text-xs text-muted-foreground">子管理員可編輯排程、名額與報名，或複製既有梯次建立新草稿；價格、課程與授課方式固定沿用，不能改價。首個梯次請由管理員建立。</p>}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{editing?.mode === "edit" ? "編輯梯次" : editing?.mode === "copy" ? "複製梯次為新草稿" : "新增梯次"}</DialogTitle></DialogHeader>
@@ -270,6 +276,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
               key={editing.mode !== "new" ? `${editing.mode}${editing.cohort.id}-${editing.cohort.version}` : "new"}
               initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : editing.mode === "copy" ? { ...cohortToForm(editing.cohort), name: `${editing.cohort.name.slice(0, 194)}（副本）`, status: "draft" } : newForm()}
               isNew={editing.mode !== "edit"}
+              readOnlyPricing={readOnlyPricing}
               draftOnly={editing.mode === "copy"}
               hasBookings={editing.mode === "edit" && (editing.cohort.registrationCount ?? (editing.cohort.confirmedCount + editing.cohort.heldCount)) > 0}
               courses={courses} saving={saving} serverError={formErr}

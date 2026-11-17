@@ -8,6 +8,88 @@
 import * as zod from "zod";
 
 /**
+ * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+ */
+
+export const SetAdminOrderArchiveParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const SetAdminOrderArchiveBody = zod.object({
+  source: zod.enum(["order", "purchase"]),
+  archived: zod.boolean(),
+});
+
+export const SetAdminOrderArchiveResponse = zod.object({
+  success: zod.boolean(),
+  id: zod.number(),
+  source: zod.enum(["order", "purchase"]),
+  archived: zod.boolean(),
+  archivedAt: zod.date().nullable(),
+});
+
+/**
+ * @summary 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用
+ */
+
+export const createAdminCohortBodyNewStudentPriceTwdMin = 0;
+
+export const createAdminCohortBodyAlumniPriceTwdMin = 0;
+
+export const createAdminCohortBodyPriceTwdMin = 0;
+
+export const CreateAdminCohortBody = zod.object({
+  courseId: zod.number().min(1),
+  name: zod.string(),
+  location: zod.string(),
+  deliveryMode: zod.enum(["physical", "live"]).optional(),
+  newStudentPriceTwd: zod
+    .number()
+    .min(createAdminCohortBodyNewStudentPriceTwdMin)
+    .optional(),
+  alumniPriceTwd: zod
+    .number()
+    .min(createAdminCohortBodyAlumniPriceTwdMin)
+    .optional(),
+  priceTwd: zod.number().min(createAdminCohortBodyPriceTwdMin).optional(),
+  capacity: zod.number().min(1),
+  signupDeadline: zod.date(),
+  sessions: zod.array(
+    zod.object({
+      startsAt: zod.date(),
+      endsAt: zod.date(),
+    }),
+  ),
+  status: zod.enum(["draft", "open", "closed", "cancelled"]),
+  notes: zod.string().nullish(),
+  templateCohortId: zod
+    .number()
+    .min(1)
+    .optional()
+    .describe("子管理員建立新梯次時必填，價格、課程與授課方式取自此梯次"),
+});
+
+/**
+ * @summary 管理員使用學員既有選課券代選實體班，不建立付款訂單
+ */
+export const adminRedeemCourseVoucherPathIdMax = 128;
+
+export const AdminRedeemCourseVoucherParams = zod.object({
+  id: zod.coerce.string().min(1).max(adminRedeemCourseVoucherPathIdMax),
+});
+
+export const adminRedeemCourseVoucherBodyReasonMax = 500;
+
+export const AdminRedeemCourseVoucherBody = zod.object({
+  cohortId: zod.number().min(1),
+  reason: zod.string().min(1).max(adminRedeemCourseVoucherBodyReasonMax),
+});
+
+export const AdminRedeemCourseVoucherResponse = zod.object({
+  registrationId: zod.string(),
+});
+
+/**
  * @summary 補寄已付款課程套裝或梯次訂單歡迎信
  */
 

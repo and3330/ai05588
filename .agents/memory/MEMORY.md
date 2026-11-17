@@ -1,6 +1,8 @@
 - [Public knowledge policy](public-knowledge-policy.md) — explicitly public knowledge articles join AI 知識庫; exclude announcements and never bulk-publish learner-only content.
 - [SellCase handoff contract](sellcase-handoff-contract.md) — one-time ten-minute credentials, no retry after ambiguous consumption; iframe redirect requires verified parent handoff.
 - [Voucher pause policy](voucher-redemption-toggle.md) — disabling pauses all unused vouchers, including issued ones; never cancels existing bookings.
+- [後台代選實體課](admin-voucher-booking-policy.md) — 僅使用學員現有有效選課券，不開放無券入班，也不捏造付款。
+- [子管理員教務權限](sub-admin-teaching-policy.md) — 開放梯次、報名、學員權益及發券；課程單元與定價維持管理員專屬。
 - [Admin pagination boundaries](admin-list-pagination.md) — search all records before paging; page-local selections and financial summaries must be explicit.
 - [Production CHECK synchronization](production-check-constraint-sync.md) — publishing alone does not prove voucher constraints migrated; verify production definitions before declaring fixed.
 - [SellCase conversion evidence](sellcase-pixel-boundary.md) — parent origin and thank-you settings affect completion messages; iframe loading never proves registration.
