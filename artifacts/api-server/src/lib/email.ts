@@ -99,10 +99,42 @@ export async function sendRawEmail(options: {
   html: string;
   replyTo?: string;
 }): Promise<boolean> {
+  // Explicit test/custom-send endpoints retain synchronous provider validation.
+  return sendDirectEmail(options);
+}
+
+/** Durable custom transactional mail. Explicit template-test endpoints use sendRawEmail instead. */
+export async function queueRawEmail(options: {
+  to: string; subject: string; html: string; replyTo?: string;
+}): Promise<boolean> {
   return sendEmail(options);
 }
 
 async function sendEmail(options: {
+  to: string;
+  subject: string;
+  html: string;
+  replyTo?: string;
+}): Promise<boolean> {
+  // Normal transactional templates are durable. True means queued, not delivered.
+  try {
+    const { db } = await import("@workspace/db");
+    const { enqueueNotification } = await import("./notificationOutbox");
+    const { randomUUID } = await import("node:crypto");
+    await db.transaction(tx => enqueueNotification(tx, {
+      eventKey: `transactional:${randomUUID()}`, kind: "transactional",
+      payload: { ...options, from: FROM_EMAIL, replyTo: options.replyTo || REPLY_TO,
+        headers: { "List-Unsubscribe": `<${UNSUBSCRIBE_URL}>`, "X-Mailer": "Nocoding-AI-University" } },
+    }));
+    return true;
+  } catch (error) {
+    // Do not log SQL, message bodies, recipients or encrypted credentials.
+    console.error("Transactional email could not be queued", error instanceof Error ? error.name : "UnknownError");
+    return false;
+  }
+}
+
+async function sendDirectEmail(options: {
   to: string;
   subject: string;
   html: string;
@@ -781,7 +813,8 @@ export async function sendPasswordResetEmail(options: {
         </div>
   `;
 
-  const result = await sendEmail({
+  // Reset links expire quickly: retain the existing synchronous delivery path.
+  const result = await sendDirectEmail({
     to: options.to,
     subject: "AI大學|AI University — 密碼重設 | Password Reset",
     html: htmlBody,
@@ -877,7 +910,8 @@ export async function sendPendingPaymentReminderEmail(options: {
         </div>
   `;
 
-  const result = await sendEmail({
+  // A queued reminder could arrive after the customer has already paid.
+  const result = await sendDirectEmail({
     to: options.to,
     subject: `${options.name}，你的課程報名還差最後一步 | Just One Step Left to Complete Your Registration`,
     html: htmlBody,

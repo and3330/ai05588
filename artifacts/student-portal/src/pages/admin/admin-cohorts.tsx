@@ -8,7 +8,7 @@ import { STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref } from "@/lib/
 import { CohortRoster } from "@/components/cohorts/cohort-roster";
 import {
   type Cohort, type CohortFormValues, type CohortStatus, ApiError, COHORT_STATUS_LABEL, apiJson,
-  cohortToForm, emptyCohortForm, formToInput, formatSession, formatTaipeiDateTime, formatTwd, validateCohortForm,
+  cohortToForm, emptyCohortForm, newPhysicalCohortForm, formToInput, formatSession, formatTaipeiDateTime, formatTwd, validateCohortForm,
 } from "@/lib/cohorts";
 
 const STATUS_STYLE: Record<CohortStatus, string> = {
@@ -60,6 +60,7 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
   const [notice, setNotice] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<CohortStatus | "all">("all");
   const [editing, setEditing] = React.useState<Editing>(null);
+  const [newTemplateId, setNewTemplateId] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [formErr, setFormErr] = React.useState<string | null>(null);
   const [roster, setRoster] = React.useState<Cohort | null>(null);
@@ -67,6 +68,9 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
   const [actionErr, setActionErr] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
   const loadSequence = React.useRef(0);
+  const physicalTemplates = (cohorts ?? []).filter(c =>
+    (c.deliveryMode ?? "physical") === "physical" && (courseFilter == null || c.courseId === courseFilter));
+  const newTemplate = physicalTemplates.find(c => String(c.id) === newTemplateId);
 
   const load = React.useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -106,10 +110,13 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
       if (editing?.mode === "edit") {
         await apiJson(`/api/admin/cohorts/${editing.cohort.id}`, { method: "PATCH", body: JSON.stringify(formToInput(v, editing.cohort.version)) });
       } else {
+        const template = editing?.mode === "copy" ? editing.cohort : newTemplate;
+        if (readOnlyPricing && !template) throw new Error("請先選擇管理員已設定價格的實體梯次");
         await apiJson("/api/admin/cohorts", { method: "POST", body: JSON.stringify({
-          ...formToInput(editing?.mode === "copy" ? { ...v, status: "draft" } : v),
-          ...(readOnlyPricing && editing?.mode === "copy" ? { templateCohortId: editing.cohort.id } : {}),
+          ...formToInput(editing?.mode === "copy" || readOnlyPricing ? { ...v, status: "draft" } : v),
+          ...(readOnlyPricing && template ? { templateCohortId: template.id } : {}),
         }) });
+        setFilter(editing?.mode === "copy" || readOnlyPricing ? "draft" : v.status);
       }
       setEditing(null); setNotice("已儲存梯次。");
       void load();
@@ -165,7 +172,7 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
         </div>
         <div className="flex gap-2">
           <button onClick={() => void load()} disabled={refreshing || saving} aria-busy={refreshing} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm hover:bg-muted disabled:opacity-50"><RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />{refreshing ? "更新中…" : "重新整理"}</button>
-          {!readOnlyPricing && <button onClick={() => { setFormErr(null); setEditing({ mode: "new" }); }} data-testid="button-new-cohort" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90"><Plus className="w-4 h-4" />新增梯次</button>}
+          <button onClick={() => { setFormErr(null); setNewTemplateId(""); setEditing({ mode: "new" }); }} disabled={saving || refreshing} data-testid="button-new-cohort" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-50"><Plus className="w-4 h-4" />{readOnlyPricing ? "新增實體梯次" : "新增梯次"}</button>
         </div>
       </div>
 
@@ -269,15 +276,32 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
       {readOnlyPricing && <p className="text-xs text-muted-foreground">子管理員可編輯排程、名額與報名，或複製既有梯次建立新草稿；價格、課程與授課方式固定沿用，不能改價。首個梯次請由管理員建立。</p>}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editing?.mode === "edit" ? "編輯梯次" : editing?.mode === "copy" ? "複製梯次為新草稿" : "新增梯次"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.mode === "edit" ? "編輯梯次" : editing?.mode === "copy" ? "複製梯次為新草稿" : readOnlyPricing ? "新增實體梯次" : "新增梯次"}</DialogTitle></DialogHeader>
           {editing?.mode === "copy" && <p className="text-sm text-muted-foreground">已帶入原梯次設定，請確認名稱、上課日期與截止時間。只會建立新草稿，不會複製學員、訂單或付款紀錄。</p>}
-          {editing && (
+          {editing?.mode === "new" && readOnlyPricing && (
+            <div className="space-y-2">
+              <label htmlFor="cohort-new-template" className="text-sm font-medium">課程與價格依據</label>
+              <select id="cohort-new-template" data-testid="select-new-cohort-template" aria-describedby="cohort-template-help"
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                value={newTemplateId} onChange={e => { setNewTemplateId(e.target.value); setFormErr(null); }} disabled={saving}>
+                <option value="">請選擇既有的實體課設定</option>
+                {physicalTemplates.map(c => <option key={c.id} value={c.id}>
+                  {c.courseTitle}・{c.name}（新生 {formatTwd(c.newStudentPriceTwd)}／舊生 {formatTwd(c.alumniPriceTwd)}）
+                </option>)}
+              </select>
+              <p id="cohort-template-help" className="text-sm text-muted-foreground">
+                {physicalTemplates.length ? "沿用管理員設定的課程與售價；請填寫新的名稱、日期與截止時間。先存為草稿，再開放報名。不複製學員、訂單或付款紀錄。"
+                  : "目前沒有可沿用價格的實體梯次，請先由管理員建立第一個實體梯次及售價。"}
+              </p>
+            </div>
+          )}
+          {editing && (!readOnlyPricing || editing.mode !== "new" || newTemplate) && (
             <CohortForm
-              key={editing.mode !== "new" ? `${editing.mode}${editing.cohort.id}-${editing.cohort.version}` : "new"}
-              initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : editing.mode === "copy" ? { ...cohortToForm(editing.cohort), name: `${editing.cohort.name.slice(0, 194)}（副本）`, status: "draft" } : newForm()}
+              key={editing.mode !== "new" ? `${editing.mode}${editing.cohort.id}-${editing.cohort.version}` : `new-${readOnlyPricing ? newTemplate?.id : "admin"}`}
+              initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : editing.mode === "copy" ? { ...cohortToForm(editing.cohort), name: `${editing.cohort.name.slice(0, 194)}（副本）`, status: "draft" } : readOnlyPricing && newTemplate ? newPhysicalCohortForm(newTemplate) : newForm()}
               isNew={editing.mode !== "edit"}
               readOnlyPricing={readOnlyPricing}
-              draftOnly={editing.mode === "copy"}
+              draftOnly={editing.mode === "copy" || (readOnlyPricing && editing.mode === "new")}
               hasBookings={editing.mode === "edit" && (editing.cohort.registrationCount ?? (editing.cohort.confirmedCount + editing.cohort.heldCount)) > 0}
               courses={courses} saving={saving} serverError={formErr}
               onSubmit={save} onCancel={() => setEditing(null)}

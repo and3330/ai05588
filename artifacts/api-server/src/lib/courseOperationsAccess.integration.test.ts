@@ -90,6 +90,28 @@ test("HTTP role boundaries: teaching operations allowed, catalog/units/prices de
         assert.equal((await call(sub.id, path)).status, 200, path);
       }
     });
+    await t.test("sub_admin creates a new physical draft then opens it, without defining prices or copying learners", async () => {
+      const created = await call(sub.id, "/admin/cohorts", "POST", { ...body,
+        templateCohortId: source.id, name: "子管理員新建實體梯次", location: "新的教室", capacity: 12,
+        signupDeadline: "2098-03-01T00:00:00Z",
+        sessions: [{ startsAt: "2098-04-01T01:00:00Z", endsAt: "2098-04-01T08:00:00Z" }],
+      });
+      assert.equal(created.status, 201, JSON.stringify(created.data));
+      const cohort = created.data.cohort;
+      assert.notEqual(cohort.id, source.id);
+      assert.equal(cohort.name, "子管理員新建實體梯次");
+      assert.equal(cohort.deliveryMode, "physical");
+      assert.equal(cohort.newStudentPriceTwd, 12800);
+      assert.equal(cohort.alumniPriceTwd, 8800);
+      assert.equal(cohort.registrationCount, 0);
+      assert.equal(cohort.status, "draft");
+      const opened = await call(sub.id, `/admin/cohorts/${cohort.id}`, "PATCH", { version: cohort.version, status: "open" });
+      assert.equal(opened.status, 200, JSON.stringify(opened.data));
+      assert.equal(opened.data.cohort.status, "open");
+      const [original] = await db.select().from(s.physicalCohortsTable).where(eq(s.physicalCohortsTable.id, source.id));
+      assert.equal(original.name, body.name);
+      assert.equal(original.status, "draft");
+    });
     await t.test("sub_admin copies a draft at original pricing, including when prices are omitted", async () => {
       const { newStudentPriceTwd: _n, alumniPriceTwd: _a, ...withoutPrices } = body;
       const created = await call(sub.id, "/admin/cohorts", "POST", { ...withoutPrices, templateCohortId: source.id });

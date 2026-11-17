@@ -1381,3 +1381,60 @@ export const GetAdminFinanceAdRoasResponse = zod.object({
   roas: zod.number(),
   roi: zod.number(),
 });
+
+/**
+ * @summary Admin or sub-admin transactional notification log (no message bodies).
+ */
+export const listNotificationEmailsQueryPageDefault = 1;
+export const listNotificationEmailsQueryPageMax = 100000;
+
+export const ListNotificationEmailsQueryParams = zod.object({
+  page: zod.coerce
+    .number()
+    .min(1)
+    .max(listNotificationEmailsQueryPageMax)
+    .default(listNotificationEmailsQueryPageDefault),
+  status: zod
+    .enum(["pending", "processing", "retry", "sent", "failed", "needs_review"])
+    .optional(),
+});
+
+export const ListNotificationEmailsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.string(),
+      reference: zod.string().nullable(),
+      recipient: zod.string(),
+      subject: zod.string(),
+      status: zod.enum([
+        "pending",
+        "processing",
+        "retry",
+        "sent",
+        "failed",
+        "needs_review",
+      ]),
+      attempts: zod.number(),
+      errorCode: zod.string().nullable(),
+      createdAt: zod.string(),
+      nextAttemptAt: zod.string(),
+      sentAt: zod.string().nullable(),
+    }),
+  ),
+  total: zod.number(),
+  page: zod.number(),
+  pageSize: zod.number(),
+  deliveryEnabled: zod.boolean(),
+});
+
+/**
+ * @summary Retry a failed notification without changing its recipient, content or idempotency key.
+ */
+export const RetryNotificationEmailParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const RetryNotificationEmailResponse = zod.object({
+  message: zod.string(),
+});

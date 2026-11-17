@@ -253,6 +253,14 @@ export function emptyCohortForm(): CohortFormValues {
   return { courseId: "", name: "", location: "", newStudentPriceTwd: "10000", alumniPriceTwd: "8000", capacity: "", signupDeadline: "", status: "draft", sessions: [{ startsAt: "", endsAt: "" }], notes: "" };
 }
 
+/** New teaching-operations draft: inherit approved pricing, never old dates or identity. */
+export function newPhysicalCohortForm(template: Cohort): CohortFormValues {
+  if ((template.deliveryMode ?? "physical") !== "physical") throw new Error("請選擇實體課的價格設定");
+  const empty = emptyCohortForm();
+  return { ...cohortToForm(template), name: "", status: "draft",
+    signupDeadline: empty.signupDeadline, sessions: empty.sessions };
+}
+
 /** Student-facing registration state classification. */
 export type BookingState = "confirmed" | "pending" | "expired" | "review" | "cancelled";
 export function classifyBooking(r: MyRegistration, now = Date.now()): BookingState {

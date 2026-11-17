@@ -22,10 +22,9 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
 import { VIDEO_COURSE_TOOLS, getVideoToolById } from "../video-course-tools-config";
-import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail, sendHkInvoiceEmail, sendRawEmail } from "../lib/email";
+import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail, sendHkInvoiceEmail, queueRawEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { loadPaidCourseOrder, orderInvoiceKey } from "../lib/orderAfterSales";
-import { deliverOrderWelcome } from "../lib/orderWelcome";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyAdminManualPurchase, lineNotifyCoursePurchase } from "../lib/line";
@@ -1826,7 +1825,7 @@ router.post("/admin/purchases/:id/resend-welcome", requireAdminOrSubAdmin, async
     }
 
     console.log(`Admin resent welcome email to ${user.email} for purchase ${id} (plan=${purchase.planCode ?? "none"})`);
-    res.json({ message: "歡迎信已補發成功" });
+    res.json({ message: "歡迎信已加入寄送佇列，可至通知信紀錄查看狀態" });
   } catch (err) {
     console.error("Admin resend welcome email error:", err);
     res.status(500).json({ message: "補發歡迎信失敗" });
@@ -1843,8 +1842,11 @@ router.post("/admin/orders/:id/resend-welcome", requireAdminOrSubAdmin, async (r
     const [user] = await db.select({ name: usersTable.name, email: usersTable.email }).from(usersTable)
       .where(eq(usersTable.id, data.order.userId));
     if (!user) { res.status(404).json({ message: "找不到學員" }); return; }
-    await deliverOrderWelcome(data, user, getBaseUrl(), sendRawEmail);
-    res.json({ message: "歡迎信已交由郵件服務寄送" });
+    await db.transaction(async tx => {
+      const { queuePaidOrderNotice } = await import("../lib/learnerNotifications");
+      await queuePaidOrderNotice(tx, id, true);
+    });
+    res.json({ message: "歡迎信已加入寄送佇列，可至通知信紀錄查看狀態" });
   } catch {
     res.status(502).json({ message: "郵件未確認寄送成功，請確認寄送紀錄後再試" });
   }
@@ -5318,7 +5320,7 @@ router.put("/admin/consultations/:id", requireAdminOrSubAdmin, requireSameOrigin
         const formattedTime = confirmedScheduleStart.toLocaleString("zh-TW", { timeZone: tz, dateStyle: "full", timeStyle: "short" });
         const escName = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-        await sendRawEmail({
+        await queueRawEmail({
           to: bookingUser.email,
           subject: "[AI大學|AI University] 您的諮詢時間已確認",
           html: `

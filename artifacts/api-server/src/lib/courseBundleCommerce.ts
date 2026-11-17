@@ -378,6 +378,8 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
     ...(partyMembers.length ? { checkoutData: { ...row.checkoutData, partyMembers } } : {})}).where(eq(bundles.id,row.id));
   await tx.update(ordersTable).set({status:"paid",updatedAt:now}).where(eq(ordersTable.id,row.orderId));
   await tx.update(usersTable).set({isActive:true,lifecycleStage:"paid"}).where(eq(usersTable.id,row.userId));
+  await (await import("./learnerNotifications")).queuePaidOrderNotice(tx, row.orderId);
+  await claimPartyInvites(tx, input.gateway, input.reference);
   return true;
 }
 export async function attachBundleCheckout(tx: Tx,id:string,checkout:{type:string;providerId?:string;[key:string]:unknown}) {
@@ -449,25 +451,26 @@ async function partyMemberAccount(tx: Tx, companion: { name: string; email: stri
 /** How long the link that lets a new companion set a password stays valid. */
 export const PARTY_INVITE_DAYS = 14;
 /**
- * After a party order's payment commits: email each companion once. A new account gets a
- * link to set a password; an existing one is told the course was added. Each member is
- * claimed before sending, so retried payment notices never send twice; a failed send is
- * logged and the member can still use 忘記密碼.
+ * Compatibility entry point. Delivery is durable, never a fire-and-forget send.
+ * Normal payment fulfillment queues invitations in its own transaction.
  */
 export async function sendPartyInvites(gateway: string, reference: string) {
-  const claimed = await db.transaction(tx => claimPartyInvites(tx, gateway, reference));
-  if (!claimed) return;
-  await mailPartyInvites(claimed);
+  return db.transaction(tx => claimPartyInvites(tx, gateway, reference));
 }
-/** Marks a paid party order's not-yet-emailed companions as invited and gives new accounts a password link. */
+/** Queues each companion once. invitedAt is set by the worker only after provider acceptance. */
 export async function claimPartyInvites(tx: Tx, gateway: string, reference: string) {
   {
     const [found] = await tx.select().from(bundles).where(and(eq(bundles.gateway, gateway as CohortGateway), eq(bundles.reference, reference)));
     if (!found || found.paymentStatus !== "paid") return null;
     await tx.execute(sql`SELECT id FROM course_bundles WHERE id = ${found.id} FOR UPDATE`);
     const [row] = await tx.select().from(bundles).where(eq(bundles.id, found.id));
-    const members = (row.checkoutData.partyMembers ?? []) as PartyMember[];
-    const pending = members.filter(m => !m.invitedAt);
+    const members = (row.checkoutData.partyMembers ?? []) as (PartyMember & { inviteQueuedAt?: string })[];
+    const people = new Map<number, PartyMember>();
+    for (const m of members.filter(m => !m.invitedAt && !m.inviteQueuedAt)) {
+      const old = people.get(m.userId);
+      people.set(m.userId, { ...m, created: m.created || old?.created || false });
+    }
+    const pending = [...people.values()];
     if (!pending.length) return null;
     const at = new Date().toISOString();
     const tokens = new Map<number, string>();
@@ -477,31 +480,40 @@ export async function claimPartyInvites(tx: Tx, gateway: string, reference: stri
       await tx.update(usersTable).set({ resetToken: crypto.createHash("sha256").update(token).digest("hex"),
         resetTokenExpiresAt: new Date(Date.now() + PARTY_INVITE_DAYS * 24 * 3600_000) }).where(eq(usersTable.id, member.userId));
     }
-    await tx.update(bundles).set({ checkoutData: { ...row.checkoutData, partyMembers: members.map(m => m.invitedAt ? m : { ...m, invitedAt: at }) },
+    await mailPartyInvites(tx, { row, pending, tokens });
+    await tx.update(bundles).set({ checkoutData: { ...row.checkoutData, partyMembers: members.map(m => m.invitedAt || m.inviteQueuedAt ? m : { ...m, inviteQueuedAt: at }) },
       updatedAt: new Date() }).where(eq(bundles.id, row.id));
     return { row, pending, tokens };
   }
 }
-async function mailPartyInvites(claimed: NonNullable<Awaited<ReturnType<typeof claimPartyInvites>>>) {
-  const { sendRawEmail } = await import("./email");
+async function mailPartyInvites(tx: Tx, claimed: {
+  row: typeof bundles.$inferSelect; pending: PartyMember[]; tokens: Map<number, string>;
+}) {
+  const { enqueueNotification } = await import("./notificationOutbox");
+  const { mailEnvelope } = await import("./learnerNotifications");
   const { getBaseUrl } = await import("./base-url");
   const base = getBaseUrl();
   for (const member of claimed.pending) {
-    const item = claimed.row.items.find(i => i.planCode === member.planCode);
-    const course = item?.courseTitle ?? "課程";
+    const planCodes = new Set(((claimed.row.checkoutData.partyMembers ?? []) as PartyMember[])
+      .filter(m => m.userId === member.userId).map(m => m.planCode));
+    const items = claimed.row.items.filter(i => planCodes.has(i.planCode));
+    const course = [...new Set(items.map(i => i.courseTitle))].join("、") || "課程";
     const token = claimed.tokens.get(member.userId);
     const action = token
       ? `<p>我們已經用這個 Email 幫你建立 AI 大學帳號。請先設定密碼（連結 ${PARTY_INVITE_DAYS} 天內有效）：</p><p><a href="${base}/student-portal/reset-password?token=${token}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">設定密碼並登入</a></p>`
       : `<p>課程已加到你原本的帳號，用這個 Email 登入就看得到：</p><p><a href="${base}/student-portal/login" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">登入學員後台</a></p>`;
-    const voucher = item?.seatDeliveryMode ? "<p>你也有一張自己的選課券，登入後在學員後台選上課日期即可。</p>" : "";
+    const voucher = items.some(i => i.seatDeliveryMode) ? "<p>方案所含的選課券已發到你的帳號，登入後在學員後台選上課日期即可；完成選課前不保留座位。</p>" : "";
     const html = `<div style="font-family:'Microsoft JhengHei','PingFang TC',sans-serif;max-width:600px;margin:0 auto;padding:32px 20px;color:#374151;line-height:1.8">
 <h1 style="color:#7c3aed;font-size:20px">AI大學｜AI University</h1>
 <p>嗨 ${escapeHtml(member.name)}，</p>
 <p>${escapeHtml(claimed.row.name)} 幫你報名了「${escapeHtml(course)}」（同行方案），費用已付清。</p>
 ${action}${voucher}
 <p style="color:#6b7280;font-size:13px">如果你不認識這位報名人，或不想參加，回覆這封信告訴我們即可。</p></div>`;
-    await sendRawEmail({ to: member.email, subject: `你已加入「${course}」｜AI 大學`, html })
-      .catch(() => console.error("Party invite email failed"));
+    await enqueueNotification(tx, {
+      eventKey: `party-invite:${claimed.row.id}:${member.userId}`, kind: "party_invite",
+      reference: claimed.row.id, userId: member.userId,
+      payload: mailEnvelope(member.email, `你已加入「${course}」｜AI 大學`, html),
+    });
   }
 }
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

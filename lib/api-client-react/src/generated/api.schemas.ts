@@ -5,6 +5,47 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type NotificationEmailStatus =
+  (typeof NotificationEmailStatus)[keyof typeof NotificationEmailStatus];
+
+export const NotificationEmailStatus = {
+  pending: "pending",
+  processing: "processing",
+  retry: "retry",
+  sent: "sent",
+  failed: "failed",
+  needs_review: "needs_review",
+} as const;
+
+export interface NotificationEmail {
+  id: string;
+  kind: string;
+  /** @nullable */
+  reference: string | null;
+  recipient: string;
+  subject: string;
+  status: NotificationEmailStatus;
+  attempts: number;
+  /** @nullable */
+  errorCode: string | null;
+  createdAt: string;
+  nextAttemptAt: string;
+  /** @nullable */
+  sentAt: string | null;
+}
+
+export interface NotificationEmailPage {
+  items: NotificationEmail[];
+  total: number;
+  page: number;
+  pageSize: number;
+  deliveryEnabled: boolean;
+}
+
+export interface NotificationEmailRetryResult {
+  message: string;
+}
+
 export type AdminOrderArchiveInputSource =
   (typeof AdminOrderArchiveInputSource)[keyof typeof AdminOrderArchiveInputSource];
 
@@ -1203,3 +1244,24 @@ export type GetAdminFinanceAdRoasParams = {
    */
   days?: number;
 };
+
+export type ListNotificationEmailsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
+  page?: number;
+  status?: ListNotificationEmailsStatus;
+};
+
+export type ListNotificationEmailsStatus =
+  (typeof ListNotificationEmailsStatus)[keyof typeof ListNotificationEmailsStatus];
+
+export const ListNotificationEmailsStatus = {
+  pending: "pending",
+  processing: "processing",
+  retry: "retry",
+  sent: "sent",
+  failed: "failed",
+  needs_review: "needs_review",
+} as const;
