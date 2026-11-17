@@ -22,6 +22,8 @@ import type {
   AdminLesson,
   AdminLessonDetail,
   AdminLessonInput,
+  AdminOrderArchiveInput,
+  AdminOrderArchiveResult,
   AdminVoucherBookingInput,
   AfterSalesInvoiceInput,
   AfterSalesInvoiceResult,
@@ -103,6 +105,93 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+ */
+export const getSetAdminOrderArchiveUrl = (id: number) => {
+  return `/api/admin/orders/${id}/archive`;
+};
+
+export const setAdminOrderArchive = async (
+  id: number,
+  adminOrderArchiveInput: AdminOrderArchiveInput,
+  options?: RequestInit,
+): Promise<AdminOrderArchiveResult> => {
+  return customFetch<AdminOrderArchiveResult>(getSetAdminOrderArchiveUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminOrderArchiveInput),
+  });
+};
+
+export const getSetAdminOrderArchiveMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAdminOrderArchive>>,
+    TError,
+    { id: number; data: BodyType<AdminOrderArchiveInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setAdminOrderArchive>>,
+  TError,
+  { id: number; data: BodyType<AdminOrderArchiveInput> },
+  TContext
+> => {
+  const mutationKey = ["setAdminOrderArchive"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setAdminOrderArchive>>,
+    { id: number; data: BodyType<AdminOrderArchiveInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return setAdminOrderArchive(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetAdminOrderArchiveMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setAdminOrderArchive>>
+>;
+export type SetAdminOrderArchiveMutationBody = BodyType<AdminOrderArchiveInput>;
+export type SetAdminOrderArchiveMutationError = ErrorType<void>;
+
+/**
+ * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+ */
+export const useSetAdminOrderArchive = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAdminOrderArchive>>,
+    TError,
+    { id: number; data: BodyType<AdminOrderArchiveInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setAdminOrderArchive>>,
+  TError,
+  { id: number; data: BodyType<AdminOrderArchiveInput> },
+  TContext
+> => {
+  return useMutation(getSetAdminOrderArchiveMutationOptions(options));
+};
 
 /**
  * @summary 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用

@@ -8,6 +8,27 @@
 import * as zod from "zod";
 
 /**
+ * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+ */
+
+export const SetAdminOrderArchiveParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const SetAdminOrderArchiveBody = zod.object({
+  source: zod.enum(["order", "purchase"]),
+  archived: zod.boolean(),
+});
+
+export const SetAdminOrderArchiveResponse = zod.object({
+  success: zod.boolean(),
+  id: zod.number(),
+  source: zod.enum(["order", "purchase"]),
+  archived: zod.boolean(),
+  archivedAt: zod.date().nullable(),
+});
+
+/**
  * @summary 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用
  */
 

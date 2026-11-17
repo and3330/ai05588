@@ -31,6 +31,28 @@ tags:
   - name: stripe
     description: Payment and checkout operations
 paths:
+  /admin/orders/{id}/archive:
+    patch:
+      tags: [admin]
+      operationId: setAdminOrderArchive
+      summary: 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminOrderArchiveInput" }
+      responses:
+        "200":
+          description: 顯示狀態已更新
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOrderArchiveResult" }
+        "400": { description: 訂單來源或參數錯誤 }
+        "401": { description: 未登入 }
+        "403": { description: 非管理員或子管理員，或跨站請求 }
+        "404": { description: 找不到此來源的訂單 }
   /admin/cohorts:
     post:
       tags: [admin]
@@ -1441,6 +1463,22 @@ components:
         enum: [staff, entrepreneur]
         default: staff
   schemas:
+    AdminOrderArchiveInput:
+      type: object
+      additionalProperties: false
+      required: [source, archived]
+      properties:
+        source: { type: string, enum: [order, purchase] }
+        archived: { type: boolean }
+    AdminOrderArchiveResult:
+      type: object
+      required: [success, id, source, archived, archivedAt]
+      properties:
+        success: { type: boolean }
+        id: { type: integer }
+        source: { type: string, enum: [order, purchase] }
+        archived: { type: boolean }
+        archivedAt: { type: ["string", "null"], format: date-time }
     CohortScheduleInput:
       type: object
       required: [courseId, name, location, capacity, signupDeadline, sessions, status]

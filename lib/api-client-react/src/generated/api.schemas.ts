@@ -5,6 +5,36 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AdminOrderArchiveInputSource =
+  (typeof AdminOrderArchiveInputSource)[keyof typeof AdminOrderArchiveInputSource];
+
+export const AdminOrderArchiveInputSource = {
+  order: "order",
+  purchase: "purchase",
+} as const;
+
+export interface AdminOrderArchiveInput {
+  source: AdminOrderArchiveInputSource;
+  archived: boolean;
+}
+
+export type AdminOrderArchiveResultSource =
+  (typeof AdminOrderArchiveResultSource)[keyof typeof AdminOrderArchiveResultSource];
+
+export const AdminOrderArchiveResultSource = {
+  order: "order",
+  purchase: "purchase",
+} as const;
+
+export interface AdminOrderArchiveResult {
+  success: boolean;
+  id: number;
+  source: AdminOrderArchiveResultSource;
+  archived: boolean;
+  /** @nullable */
+  archivedAt: string | null;
+}
+
 export type CohortScheduleInputDeliveryMode =
   (typeof CohortScheduleInputDeliveryMode)[keyof typeof CohortScheduleInputDeliveryMode];
 

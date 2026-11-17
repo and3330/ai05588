@@ -1,10 +1,11 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin, FileDown, Check } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Archive, ArchiveRestore, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin, FileDown, Check } from "lucide-react";
 import { HkInvoice } from "./hk-invoice";
 
 interface Order {
+  archivedAt?: string | null;
   id: number;
   orderNumber: string;
   gatewayTradeNo?: string | null;
@@ -1035,7 +1036,7 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
   }, []);
 
   async function handleClean() {
-    if (!window.confirm(`確定要清除 ${totalRemovable} 筆重複訂單？\n只會刪除「待付款 / 失敗」的重複紀錄，已付款訂單不受影響。此操作不可復原。`)) return;
+    if (!window.confirm(`確定要封存 ${totalRemovable} 筆未付款重複訂單？\n只會從一般列表隱藏，可至「已封存」還原。付款、發票、報名及學員權益全部保留，不會退款或取消報名。`)) return;
     setCleaning(true);
     setResult(null);
     try {
@@ -1045,15 +1046,15 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setResult({ ok: false, text: data.message || `清除失敗 (${r.status})` });
+        setResult({ ok: false, text: data.message || `封存失敗 (${r.status})` });
       } else {
-        setResult({ ok: true, text: data.message || "已清除" });
+        setResult({ ok: true, text: data.message || "已封存" });
         setGroups([]);
         setTotalRemovable(0);
         onCleaned();
       }
     } catch (e) {
-      setResult({ ok: false, text: e instanceof Error ? e.message : "清除失敗" });
+      setResult({ ok: false, text: e instanceof Error ? e.message : "封存失敗" });
     } finally {
       setCleaning(false);
     }
@@ -1063,9 +1064,9 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="px-6 pt-6 pb-3">
-          <h3 className="text-lg font-bold text-foreground">清除重複訂單</h3>
+          <h3 className="text-lg font-bold text-foreground">封存重複訂單</h3>
           <p className="text-sm text-muted-foreground mt-1">
-            同一位學員 + 同一方案有多筆紀錄時視為重複。有已付款就保留已付款那筆，否則保留最新一筆待付款；只刪除多餘的「待付款 / 失敗」紀錄。
+            同一位學員 + 同一方案有多筆紀錄時視為重複。有已付款就保留已付款那筆，否則保留最新一筆待付款；只封存多餘的「待付款 / 失敗」紀錄，不刪除資料，可至「已封存」還原。
           </p>
         </div>
         <div className="flex-1 overflow-y-auto px-6 pb-3">
@@ -1092,7 +1093,7 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
                   </div>
                   {g.remove.map((r) => (
                     <div key={`${r.source}-${r.id}`} className="text-xs bg-red-50 text-red-600 rounded-lg px-3 py-2 mb-1.5">
-                      刪除：#{r.id}（{dupStatusLabel(r.status)}・NT$ {(r.amount / 100).toLocaleString()}・{r.createdAt ? new Date(r.createdAt).toLocaleString("zh-TW") : "—"}）
+                      封存：#{r.id}（{dupStatusLabel(r.status)}・NT$ {(r.amount / 100).toLocaleString()}・{r.createdAt ? new Date(r.createdAt).toLocaleString("zh-TW") : "—"}）
                     </div>
                   ))}
                 </div>
@@ -1116,11 +1117,11 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
             <button
               onClick={handleClean}
               disabled={cleaning || !isAdmin}
-              title={isAdmin ? undefined : "僅主管理員可執行清除"}
+              title={isAdmin ? undefined : "僅主管理員可執行批次封存"}
               className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {cleaning ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              確認清除 {totalRemovable} 筆
+              確認封存 {totalRemovable} 筆
             </button>
           )}
         </div>
@@ -1473,6 +1474,9 @@ export default function AdminOrders() {
   const [courseFilter, setCourseFilter] = React.useState<"all" | Exclude<ResolvedCourse, null> | "unknown">("all");
   const [sourceFilter, setSourceFilter] = React.useState("all");
   const [invoiceFilter, setInvoiceFilter] = React.useState("all");
+  const [archiveFilter, setArchiveFilter] = React.useState("active");
+  const [archiveNotice, setArchiveNotice] = React.useState("");
+  const [archiveError, setArchiveError] = React.useState("");
   const [editOrder, setEditOrder] = React.useState<Order | null>(null);
   const [invoiceOrder, setInvoiceOrder] = React.useState<Order | null>(null);
   const [ecpayInvoiceOrder, setEcpayInvoiceOrder] = React.useState<Order | null>(null);
@@ -1604,7 +1608,7 @@ export default function AdminOrders() {
     const request=++requestId.current;
     try {
       setLoading(true);setLoadError(null);
-      const params=new URLSearchParams({page:String(page),search,status:statusFilter,course:courseFilter,source:sourceFilter,invoice:invoiceFilter});
+      const params=new URLSearchParams({page:String(page),search,status:statusFilter,course:courseFilter,source:sourceFilter,invoice:invoiceFilter,archive:archiveFilter});
       const res = await fetch(`/api/admin/orders?${params}`, { credentials: "include" });
       if(!res.ok)throw new Error(`訂單載入失敗（${res.status}）`);
       {
@@ -1622,9 +1626,9 @@ export default function AdminOrders() {
     } finally {
       if(request===requestId.current)setLoading(false);
     }
-  }, [page,search,statusFilter,courseFilter,sourceFilter,invoiceFilter]);
+  }, [page,search,statusFilter,courseFilter,sourceFilter,invoiceFilter,archiveFilter]);
 
-  React.useEffect(()=>{setPage(1);setSelectedIds(new Set());},[search,statusFilter,courseFilter,sourceFilter,invoiceFilter]);
+  React.useEffect(()=>{setPage(1);setSelectedIds(new Set());},[search,statusFilter,courseFilter,sourceFilter,invoiceFilter,archiveFilter]);
   React.useEffect(()=>{setSelectedIds(new Set());},[page]);
 
   const fetchRegionStats = React.useCallback(async () => {
@@ -1677,27 +1681,35 @@ export default function AdminOrders() {
   const manualOrders = filteredOrders.filter((o) => o.source === "order" && (o.status === "completed" || o.status === "paid"));
   const totalManualAmount = manualOrders.reduce((s, o) => s + o.amount, 0);
 
-  const [deletingId, setDeletingId] = React.useState<number | null>(null);
+  const [deletingId, setDeletingId] = React.useState<string | null>(null);
+  const archiveBusy = React.useRef(false);
 
   const handleDelete = async (order: Order) => {
-    if (!window.confirm(`確定要刪除訂單 ${order.orderNumber}？\n此操作不可復原，但不會影響學員資格。`)) return;
-    setDeletingId(order.id);
+    if (archiveBusy.current) return;
+    const archived = !order.archivedAt;
+    if (!window.confirm(archived
+      ? `確定封存訂單 ${order.orderNumber}？\n一般列表將隱藏，可至「已封存」還原。付款、發票、合約、報名與學員權益均保留；不退款、不取消報名。`
+      : `將訂單 ${order.orderNumber} 還原至一般列表？\n此操作不會重新收款、寄信或發課。`)) return;
+    archiveBusy.current = true;
+    setArchiveNotice(""); setArchiveError("");
+    setDeletingId(`${order.source}:${order.id}`);
     try {
       const source = order.source === "purchase" ? "purchase" : "order";
-      const res = await fetch(`/api/admin/orders/${order.id}?source=${source}`, {
-        method: "DELETE",
+      const res = await fetch(`/api/admin/orders/${order.id}/archive`, {
+        method: "PATCH",
         credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source, archived }),
       });
-      if (res.ok) {
-        setOrders((prev) => prev.filter((o) => !(o.id === order.id && o.source === order.source)));
-      } else {
-        const data = await res.json();
-        alert(data.message || "刪除失敗");
-      }
-    } catch {
-      alert("刪除失敗");
-    }
-    setDeletingId(null);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || `封存狀態更新失敗（${res.status}）`);
+      if (data.id !== order.id || data.source !== source || data.archived !== archived) throw new Error("伺服器回應不符，請重新整理確認訂單狀態");
+      setSelectedIds(new Set());
+      setArchiveNotice(archived ? "訂單已封存，所有付款與學員權益紀錄均保留。" : "訂單已還原至一般列表。");
+      await fetchOrders();
+    } catch (error) {
+      setArchiveError(error instanceof Error ? error.message : "封存狀態更新失敗");
+    } finally { archiveBusy.current = false; setDeletingId(null); }
   };
 
   const handleExportCsv = () => {
@@ -1925,10 +1937,10 @@ export default function AdminOrders() {
           <button
             onClick={() => setDupOpen(true)}
             className="px-3 py-2 rounded-xl border border-red-200 bg-white text-sm font-medium text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2"
-            title="找出並清除同一學員同一方案的重複訂單"
+            title="找出並封存同一學員同一方案的重複訂單"
           >
             <Trash2 className="w-4 h-4" />
-            清除重複訂單
+            封存重複訂單
           </button>
           <button
             onClick={handleExportCsv}
@@ -2138,6 +2150,12 @@ export default function AdminOrders() {
             <option value="yes">要開發票</option>
             <option value="no">不開發票</option>
           </select>
+          <select aria-label="訂單封存狀態" data-testid="select-order-archive" value={archiveFilter} onChange={e => setArchiveFilter(e.target.value)}
+            className="px-3 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            <option value="active">未封存</option>
+            <option value="archived">已封存</option>
+            <option value="all">全部含封存</option>
+          </select>
           <ColumnToggleDropdown
             visibleColumns={visibleColumns}
             onToggle={toggleColumn}
@@ -2145,6 +2163,10 @@ export default function AdminOrders() {
           />
         </div>
       </div>
+
+      {archiveNotice && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{archiveNotice}</p>}
+      {archiveError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{archiveError}</p>}
+      <p className="mb-4 text-xs text-muted-foreground">封存僅隱藏訂單，可篩選「已封存」還原；付款、發票、合約、報名及學員權益均保留。財務報表仍計入原紀錄。</p>
 
       {selectedIds.size > 0 && (
         <div className="flex items-center gap-3 mb-4 px-4 py-3 bg-purple-50 border border-purple-200 rounded-xl">
@@ -2552,15 +2574,16 @@ export default function AdminOrders() {
                         )}
                         <button
                           onClick={() => handleDelete(order)}
-                          disabled={deletingId === order.id}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
+                          disabled={deletingId !== null}
+                          data-testid={`button-archive-${order.source}-${order.id}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary"
                         >
-                          {deletingId === order.id ? (
+                          {deletingId === `${order.source}:${order.id}` ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
                           ) : (
-                            <Trash2 className="w-3 h-3" />
+                            order.archivedAt ? <ArchiveRestore className="w-3 h-3" /> : <Archive className="w-3 h-3" />
                           )}
-                          刪除
+                          {order.archivedAt ? "還原" : "封存"}
                         </button>
                       </div>
                     </td>
