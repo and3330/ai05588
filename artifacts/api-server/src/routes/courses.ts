@@ -15,10 +15,11 @@ import { getCourseStudentRoster } from "../lib/courseStudentRoster";
 import { levelHasOrderDependencies, RETIREMENT_MESSAGE } from "../lib/catalogRetirement";
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { voucherRedemptionEnabled, setVoucherRedemption } from "../lib/voucher-redemption-policy";
+import { requireCourseOperations } from "../lib/courseOperationsAccess";
 
 const router: IRouter = Router();
 
-router.get("/admin/courses/:id/voucher-redemption",requireAdmin,async(req,res,next)=>{
+router.get("/admin/courses/:id/voucher-redemption",requireCourseOperations,async(req,res,next)=>{
   try{
     const id=Number(req.params.id);
     if(!Number.isSafeInteger(id)||id<1){res.status(400).json({message:"課程編號錯誤"});return;}
@@ -27,7 +28,7 @@ router.get("/admin/courses/:id/voucher-redemption",requireAdmin,async(req,res,ne
     res.json({enabled:await voucherRedemptionEnabled(id)});
   }catch(error){next(error);}
 });
-router.put("/admin/courses/:id/voucher-redemption",requireAdmin,requireSameOrigin,async(req,res,next)=>{
+router.put("/admin/courses/:id/voucher-redemption",requireCourseOperations,requireSameOrigin,async(req,res,next)=>{
   try{
     const id=Number(req.params.id);
     if(!Number.isSafeInteger(id)||id<1||typeof req.body?.enabled!=="boolean"){
@@ -70,7 +71,7 @@ function requireAdmin(req: any, res: any, next: any) {
     .catch(() => res.status(500).json({ message: "伺服器錯誤" }));
 }
 
-router.get("/admin/courses/:courseId/students", requireAdmin, async (req, res, next): Promise<void> => {
+router.get("/admin/courses/:courseId/students", requireCourseOperations, async (req, res, next): Promise<void> => {
   const params = GetAdminCourseStudentsParams.safeParse(req.params);
   const query = GetAdminCourseStudentsQueryParams.safeParse(req.query);
   if (!params.success || !query.success || !Number.isSafeInteger(params.data.courseId)
@@ -211,7 +212,7 @@ router.get("/admin/courses/:courseId/access-levels", requireAccessLevelAdmin, as
   res.json(rows);
 });
 
-router.post("/admin/courses/:courseId/access-levels", requireAccessLevelAdmin, async (req, res) => {
+router.post("/admin/courses/:courseId/access-levels", requireAdmin, async (req, res) => {
   const courseId = Number(req.params.courseId);
   const b = req.body as { code?: string; title?: string; description?: string | null; lessonIds?: unknown; isActive?: boolean };
   if (!Number.isInteger(courseId) || !b.code || !/^[a-z0-9-]+$/.test(b.code) || !b.title?.trim() || !validLessonIds(b.lessonIds)) {
@@ -232,7 +233,7 @@ router.post("/admin/courses/:courseId/access-levels", requireAccessLevelAdmin, a
   }
 });
 
-router.put("/admin/courses/:courseId/access-levels/:levelId", requireAccessLevelAdmin, async (req, res) => {
+router.put("/admin/courses/:courseId/access-levels/:levelId", requireAdmin, async (req, res) => {
   const courseId = Number(req.params.courseId), levelId = Number(req.params.levelId);
   const b = req.body as { code?: string; title?: string; description?: string | null; lessonIds?: unknown; isActive?: boolean };
   if (!Number.isInteger(courseId) || !Number.isInteger(levelId)) { res.status(400).json({ message: "無效 ID" }); return; }
@@ -263,7 +264,7 @@ router.put("/admin/courses/:courseId/access-levels/:levelId", requireAccessLevel
   res.json(row);
 });
 
-router.post("/admin/courses/:courseId/access-levels/:levelId/archive", requireAccessLevelAdmin, async (req, res) => {
+router.post("/admin/courses/:courseId/access-levels/:levelId/archive", requireAdmin, async (req, res) => {
   const courseId = Number(req.params.courseId), levelId = Number(req.params.levelId);
   if (!Number.isInteger(courseId) || !Number.isInteger(levelId)) { res.status(400).json({ message: "無效 ID" }); return; }
   if (await levelHasOrderDependencies(levelId)) {
@@ -321,7 +322,7 @@ router.get("/courses/:slug", async (req, res) => {
 
 // ---------- Admin CRUD ----------
 
-router.get("/admin/courses", requireAdmin, async (_req, res) => {
+router.get("/admin/courses", requireCourseOperations, async (_req, res) => {
   try {
     const rows = await db
       .select()

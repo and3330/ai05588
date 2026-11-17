@@ -29,6 +29,10 @@ export const COURSE_TABS: Array<{ id: CourseTab; label: string }> = [
   { id: "cohorts", label: "梯次與報名" },
   { id: "students", label: "學員與權益" },
 ];
+export function courseTabsForRole(role: string | null | undefined) {
+  return role === "admin" ? COURSE_TABS
+    : role === "sub_admin" ? COURSE_TABS.filter(t => t.id === "cohorts" || t.id === "students") : [];
+}
 
 export function courseWorkspaceHref(courseSlug: string, tab: CourseTab = "basic") {
   return `/admin/courses?course=${encodeURIComponent(courseSlug)}&tab=${tab}`;

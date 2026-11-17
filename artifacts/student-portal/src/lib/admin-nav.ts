@@ -43,14 +43,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         id: "courses", label: "課程中心", icon: "book",
         carry: ["courseId"],
         children: [
-          { href: "/admin/courses", label: "課程中心", roles: A },
+          { href: "/admin/courses", label: "課程中心", roles: AS },
           { href: "/admin/lessons", label: "單元總表（跨課程）", roles: A },
         ],
       },
       {
         id: "cohorts", label: "全課程排程", icon: "calendar",
         note: "跨課程檢視：所有課程的梯次與報名。單一課程請從課程中心的「梯次與報名」分頁管理。",
-        children: [{ href: "/admin/cohorts", label: "全課程排程（跨課程）", roles: A }],
+        children: [{ href: "/admin/cohorts", label: "全課程排程（跨課程）", roles: AS }],
       },
       {
         id: "learning", label: "學習管理", icon: "check",

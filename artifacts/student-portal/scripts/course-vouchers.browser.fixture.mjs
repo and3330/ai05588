@@ -2,6 +2,7 @@
 // Every /api/* request is intercepted; no backend, DB or real-data writes.
 // Run: node scripts/course-vouchers.browser.fixture.mjs  (portal served at 127.0.0.1:80/student-portal)
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
 import puppeteer from "puppeteer";
 
 const baseUrl = (process.env.STUDENT_PORTAL_E2E_URL || "http://127.0.0.1:80/student-portal").replace(/\/+$/, "");
@@ -20,6 +21,7 @@ const st = {
     seat({ id: "s-exp", expiresAt: "2025-05-20T15:59:59.000Z", status: "expired" }),
   ],
   redeems: [], issues: [], issueFailOnce: true, vouchers: [], puts: [],
+  adminBookings: [], adminBookFailOnce: true, adminCohortReads: 0, noAdminCohorts: false,
 };
 st.vouchers = st.seats.map((s) => ({ ...s, name: "林育萱", email: "yuhsuan@example.tw", issuedByActorId: s.source === "admin" ? 3 : null, reason: s.source === "admin" ? "停電補發" : null }));
 const products = [{ id: 10, slug: "fx", title: "Fixture", subtitle: null, brandColor: "violet", targetCount: 1, baseCount: 0, deadline: "2099-12-31T00:00:00.000Z", originalPrice: 0, currency: "TWD", isActive: true, realCount: 0, currentCount: 0, plans: [
@@ -45,6 +47,23 @@ function handler(req) {
     });
   }
   if (p === "/api/cohorts") return json({ cohorts: [cohort(1), cohort(2, 0), {...cohort(3),deliveryMode:"live"}, {...cohort(4),courseSlug:"other-course"}] });
+  if (p === "/api/admin/cohorts") {
+    st.adminCohortReads++;
+    return json({ cohorts: st.noAdminCohorts ? [] : [
+      cohort(1), cohort(2, 0), { ...cohort(3), deliveryMode: "live" },
+      { ...cohort(4), courseId: 31 }, { ...cohort(5), status: "closed" },
+      { ...cohort(6), signupDeadline: "2000-01-01T00:00:00Z" },
+    ] });
+  }
+  const adminBooking = p.match(/^\/api\/admin\/course-vouchers\/([^/]+)\/redeem$/);
+  if (adminBooking && m === "POST") {
+    st.adminBookings.push({ id: decodeURIComponent(adminBooking[1]), ...body });
+    if (st.adminBookFailOnce) { st.adminBookFailOnce = false; return json({ message: "梯次已額滿，請選擇其他日期" }, 409); }
+    return new Promise(resolve => setTimeout(resolve, 400)).then(() => {
+      st.vouchers = st.vouchers.map(v => v.id === adminBooking[1] ? { ...v, status: "redeemed", registrationId: "admin-booking-fixture" } : v);
+      return json({ registrationId: "admin-booking-fixture" });
+    });
+  }
   if (p === "/api/admin/course-vouchers/s-new/revoke" && m === "POST") {
     assert.equal(body.reason,"誤發收回");
     st.vouchers = st.vouchers.map(v=>v.id==="s-new"?{...v,status:"revoked",revokeReason:body.reason,revokedByActorId:1,revokedAt:new Date().toISOString()}:v);
@@ -183,6 +202,74 @@ try {
     await pg.waitForSelector('[data-testid="text-vouchers-empty"]');
     assert.deepEqual(pg.errors, []);
     results.push("admin exact email search empty state: PASS");
+    await pg.close();
+  }
+
+  // ---- Admin booking: physical only, confirmation, error refresh, keyboard and single POST ----
+  for (const width of [390, 1280]) {
+    st.vouchers = st.vouchers.map(v => v.id === "s-avail" ? { ...v, status: "available", registrationId: null } : v);
+    const pg = await open("/admin/courses?course=fx-course&tab=cohorts");
+    await pg.setViewport({ width, height: 1000 });
+    await pg.waitForSelector('[data-testid="button-book-s-avail"]');
+    assert.equal(await pg.$('[data-testid="button-book-s-legacy"]'), null, "live-only voucher has no physical booking button");
+    assert.equal(await pg.$('[data-testid="button-book-s-exp"]'), null);
+    assert.equal(await pg.$('[data-testid="button-book-s-new"]'), null, "revoked voucher cannot be booked");
+    await pg.click('[data-testid="button-book-s-avail"]');
+    await pg.waitForSelector('[data-testid="select-admin-voucher-cohort"]:not([disabled])');
+    assert.equal(await pg.evaluate(() => document.activeElement.id), "admin-voucher-booking-title");
+    const values = await pg.$$eval('[data-testid="select-admin-voucher-cohort"] option', els => els.map(e => e.value));
+    assert.deepEqual(values, ["", "1"], "only same-course open physical class with capacity before deadline");
+    const confirm = '[data-testid="button-confirm-admin-voucher-booking"]';
+    assert.equal(await pg.$eval(confirm, el => el.disabled), true);
+    await pg.select('[data-testid="select-admin-voucher-cohort"]', "1");
+    assert.match(await text(pg, '[data-testid="admin-voucher-cohort-summary"]'), /台北.*2099/s);
+    await pg.type('[data-testid="input-admin-voucher-booking-reason"]', "學員委託客服代選");
+    if (process.env.VOUCHER_SCREENSHOT_DIR) {
+      await mkdir(process.env.VOUCHER_SCREENSHOT_DIR, { recursive: true });
+      await pg.$eval('[data-testid="form-admin-voucher-booking"]', el => el.scrollIntoView({ block: "center" }));
+      await pg.screenshot({ path: `${process.env.VOUCHER_SCREENSHOT_DIR}/admin-voucher-booking-${width}.png` });
+    }
+    const before = st.adminBookings.length;
+    if (width === 390) {
+      await pg.focus(confirm); await pg.keyboard.press("Enter");
+      await pg.waitForFunction(() => document.querySelector('[data-testid="form-admin-voucher-booking"] [role="alert"]')?.textContent.includes("額滿"));
+      await pg.waitForSelector('[data-testid="select-admin-voucher-cohort"]:not([disabled])');
+      assert.equal(st.adminBookings.length, before + 1);
+      assert.equal(await pg.$eval('[data-testid="input-admin-voucher-booking-reason"]', el => el.value), "學員委託客服代選");
+      await pg.select('[data-testid="select-admin-voucher-cohort"]', "1");
+    }
+    const reads = st.adminCohortReads, requests = st.adminBookings.length;
+    const refreshed = pg.waitForResponse(response => new URL(response.url()).pathname === "/api/admin/cohorts");
+    await pg.focus(confirm); await pg.keyboard.press("Enter");
+    await pg.keyboard.press("Enter");
+    await pg.waitForFunction(() => document.querySelector('[role="status"]')?.textContent.includes("名額已扣除"));
+    await pg.waitForFunction(() => !document.querySelector('[data-testid="button-book-s-avail"]'));
+    assert.equal(st.adminBookings.length, requests + 1, "duplicate submit blocked");
+    assert.deepEqual(st.adminBookings.at(-1), { id: "s-avail", cohortId: 1, reason: "學員委託客服代選" });
+    await refreshed;
+    assert.ok(st.adminCohortReads > reads, "sibling class counts refreshed");
+    assert.match(await text(pg, '[data-testid="row-voucher-s-avail"]'), /已使用/);
+    await pg.reload({ waitUntil: "networkidle0" });
+    await pg.waitForSelector('[data-testid="row-voucher-s-avail"]');
+    assert.equal(await pg.$('[data-testid="button-book-s-avail"]'), null, "reload keeps used state");
+    assert.deepEqual(pg.errors, []);
+    results.push(`admin physical booking filters, confirmation, keyboard, refresh, reload ${width}px: PASS`);
+    await pg.close();
+  }
+  {
+    st.noAdminCohorts = true;
+    st.vouchers = st.vouchers.map(v => v.id === "s-avail" ? { ...v, status: "available", registrationId: null } : v);
+    const pg = await open("/admin/courses?course=fx-course&tab=cohorts");
+    await pg.waitForSelector('[data-testid="button-book-s-avail"]');
+    await pg.click('[data-testid="button-book-s-avail"]');
+    await pg.waitForFunction(() => document.querySelector('[data-testid="form-admin-voucher-booking"]')?.textContent.includes("目前沒有開放報名"));
+    assert.equal(await pg.$eval('[data-testid="button-confirm-admin-voucher-booking"]', el => el.disabled), true);
+    const before = st.adminBookings.length;
+    await pg.evaluate(() => [...document.querySelectorAll('[data-testid="form-admin-voucher-booking"] button')].find(e => e.textContent === "取消").click());
+    assert.equal(await pg.$('[data-testid="form-admin-voucher-booking"]'), null);
+    assert.equal(st.adminBookings.length, before);
+    st.noAdminCohorts = false;
+    results.push("admin empty class list and cancel never consume voucher: PASS");
     await pg.close();
   }
 

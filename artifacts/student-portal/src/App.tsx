@@ -1,4 +1,6 @@
-import { Switch, Route, Router as WouterRouter, Redirect, useParams } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useParams, useLocation } from "wouter";
+import { useGetMe } from "@workspace/api-client-react";
+import { findAdminChild } from "./lib/admin-nav";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Login from "./pages/login";
 import Register from "./pages/register";
@@ -104,9 +106,16 @@ function NotFound() {
 }
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  const { data: me, isLoading } = useGetMe();
+  const [location] = useLocation();
+  const hit = findAdminChild(location);
+  const isStaff = me?.role === "admin" || me?.role === "sub_admin";
+  const forbidden = location.startsWith("/admin") && me && (!isStaff ||
+    (hit && !hit.child.roles.includes(me.role as "admin" | "sub_admin")));
   return (
     <SidebarLayout>
-      <Component />
+      {isLoading ? <p role="status">讀取權限中…</p> : forbidden ?
+        <div role="alert" className="rounded-xl border p-6"><h1 className="text-xl font-bold">沒有權限</h1><p>此功能僅開放給管理員。</p></div> : <Component />}
     </SidebarLayout>
   );
 }
