@@ -115,7 +115,7 @@ function Router() {
 
 function ConditionalRegistrationBar() {
   const [location] = useLocation();
-  return location === "/course/vibecoding" ? <StickyCtaBar /> : null;
+  return location.replace(/\/+$/, "") === "/course/vibecoding" ? <StickyCtaBar /> : null;
 }
 
 function ReferralCapture() {
