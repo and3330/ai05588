@@ -26,10 +26,16 @@ cure (persist pending orders to a DB table + fallback read in the callback) was
 **deferred by the user**. Until then, genuinely-paid installment buyers can show
 "處理中" and need manual activation.
 
-## Resend free tier = 2 requests/second, no retry
-Production logs show recurring `rate_limit_exceeded` (HTTP 429) from Resend during
+## Resend throttling must not silently discard notifications
+Historical production logs showed recurring `rate_limit_exceeded` (HTTP 429) from Resend during
 purchase email bursts (welcome + agreement + admin notification fire near-
-simultaneously). Sends are fire-and-forget so failures are silent. The from-domain
-is verified in prod (external sends succeed), so 429 — not sender config — is the
-drop cause. Fix options if revisited: throttle/queue to <=2 req/s, retry on 429
-with backoff, or upgrade the Resend plan.
+simultaneously). Fire-and-forget delivery silently lost these notifications.
+The sender domain was verified, so a valid sender does not rule out rate limits.
+
+**Why:** Sending several purchase notifications at once exceeded the account's
+two-requests-per-second limit; changing the sender domain would not fix this.
+
+**How to apply:** Preserve durable, throttled retries for queued business
+notifications. Do not treat successful enqueue or provider acceptance as delivery
+to an inbox. Follow [notification delivery policy](notification-delivery-policy.md)
+for historical messages, retry boundaries and time-sensitive exceptions.

@@ -17,12 +17,13 @@ export async function grantStaffUpsellVoucher(userId:number, source:string, exec
     if (!course) throw new Error("Staff upsell course missing");
     await grantCourse({userId,courseSlug:course.slug,source,strictTarget:true},tx);
     const now = new Date();
-    await tx.insert(seats).values({
+    const [voucher] = await tx.insert(seats).values({
       id:`staff-upsell:${userId}`,source:"upsell",userId,courseId:course.id,
       courseSlug:course.slug,courseTitle:course.title,planCode:`cross-course-upsell:${course.slug}`,
       deliveryMode:"any",createdAt:now,expiresAt:nextAccessYear(now),requestKey:source,
       reason:"主理人跨課程加購附贈一張同課程通用選課券",
-    }).onConflictDoNothing({target:seats.id});
+    }).onConflictDoNothing({target:seats.id}).returning();
+    if (voucher) await (await import("./learnerNotifications")).queueVoucherNotice(tx, voucher);
   };
   if (executor) await grant(executor);
   else await db.transaction(grant);

@@ -334,16 +334,13 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
     paidAt: now, updatedAt: now,
   }).where(eq(registrations.id, row.id));
   if (row.orderId) await tx.update(ordersTable).set({ status: "paid", updatedAt: now }).where(eq(ordersTable.id, row.orderId));
+  const notices = await import("./learnerNotifications");
+  if (row.orderId) await notices.queuePaidOrderNotice(tx, row.orderId);
+  else await notices.queueBookingNotice(tx, row.id, true);
   return true;
 }
 export async function finalizeCohortPayment(input: CohortPaymentInput): Promise<boolean> {
-  const done = await db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input));
-  // Party orders email their companions once the payment has committed; never fails the notice.
-  if (done && input.state === "paid") {
-    await (await import("./courseBundleCommerce")).sendPartyInvites(input.gateway, input.reference)
-      .catch(() => console.error("Party invites could not be sent"));
-  }
-  return done;
+  return db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input));
 }
 export async function attachCohortCheckoutInTransaction(tx: Tx, id: string, checkout: {
   type: string; providerId?: string; [key: string]: unknown;

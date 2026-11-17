@@ -47,5 +47,6 @@ export async function issueCourseVoucher(tx: Tx, actorId: number, input: {
     deliveryMode: input.deliveryMode, createdAt: now, expiresAt: nextAccessYear(now),
     issuedByActorId: actorId, reason: input.reason.trim(), requestKey: input.requestKey,
   }).returning();
+  await (await import("./learnerNotifications")).queueVoucherNotice(tx, voucher);
   return voucher;
 }

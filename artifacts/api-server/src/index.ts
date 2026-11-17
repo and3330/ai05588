@@ -176,5 +176,6 @@ startup().then(() => {
       setInterval(confirmPendingCommissions, 60 * 60 * 1000);
     });
     import("./lib/newsletterSend").then(({ startNewsletterScheduler }) => startNewsletterScheduler());
+    import("./lib/notificationWorker").then(({ startNotificationWorker }) => startNotificationWorker());
   });
 });

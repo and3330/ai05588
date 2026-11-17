@@ -103,10 +103,10 @@ router.post("/admin/cohorts", admin, requireSameOrigin, run(async (req, res) => 
   const result = await db.transaction(async (tx) => {
     let body = req.body;
     if (res.locals.courseOperatorRole === "sub_admin") {
-      const templateId = positiveInteger(req.body?.templateCohortId, "原梯次 ID");
+      const templateId = positiveInteger(req.body?.templateCohortId, "價格參考梯次 ID");
       const template = await lockCohort(tx, templateId);
       assertUnchangedCohortPricing(req.body, template);
-      if (req.body.status !== "draft") throw new CohortCheckoutError("子管理員複製梯次須先儲存為草稿", 403);
+      if (req.body.status !== "draft") throw new CohortCheckoutError("子管理員新增或複製梯次須先儲存為草稿", 403);
       body = { ...req.body, courseId: template.courseId, deliveryMode: template.deliveryMode,
         newStudentPriceTwd: template.newStudentPriceTwd, alumniPriceTwd: template.alumniPriceTwd };
     }

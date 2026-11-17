@@ -5,24 +5,27 @@ import { and, eq, sql, or, inArray } from "drizzle-orm";
 export const orderInvoiceKey = (id: number) => `order-invoice:${id}`;
 
 /** Only verified paid course commerce; never reinterpret a credit top-up as a course. */
-export async function loadPaidCourseOrder(id: number) {
-  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, id));
+export async function loadPaidCourseOrder(id: number, reader: Pick<typeof db, "select"> = db,
+  options: { allowNeedsReview?: boolean; allowZeroAmount?: boolean } = {}) {
+  const { allowNeedsReview = false, allowZeroAmount = false } = options;
+  const [order] = await reader.select().from(ordersTable).where(eq(ordersTable.id, id));
   if (!order) throw new Error("找不到訂單");
-  const [bundle] = await db.select().from(courseBundlesTable).where(eq(courseBundlesTable.orderId, id));
-  const seats = bundle ? await db.select().from(courseSeatEntitlementsTable).where(eq(courseSeatEntitlementsTable.bundleId, bundle.id)) : [];
+  const [bundle] = await reader.select().from(courseBundlesTable).where(eq(courseBundlesTable.orderId, id));
+  const seats = bundle ? await reader.select().from(courseSeatEntitlementsTable).where(eq(courseSeatEntitlementsTable.bundleId, bundle.id)) : [];
   const registrationIds = seats.flatMap(s => s.registrationId ? [s.registrationId] : []);
-  const registrations = await db.select().from(cohortRegistrationsTable).where(or(eq(cohortRegistrationsTable.orderId, id),
+  const registrations = await reader.select().from(cohortRegistrationsTable).where(or(eq(cohortRegistrationsTable.orderId, id),
     ...(registrationIds.length ? [inArray(cohortRegistrationsTable.id, registrationIds)] : [])));
   if (!bundle && !registrations.length) throw new Error("此訂單不是課程套裝或梯次訂單");
   if (order.status !== "paid" || (bundle
-    ? bundle.status !== "confirmed" || bundle.paymentStatus !== "paid" || bundle.needsReview
-    : registrations.some(r => r.status !== "confirmed" || r.paymentStatus !== "paid"))) {
+    ? !(allowNeedsReview ? ["confirmed", "needs_review"].includes(bundle.status) : bundle.status === "confirmed") ||
+      bundle.paymentStatus !== "paid" || (!allowNeedsReview && bundle.needsReview)
+    : registrations.some(r => !(allowNeedsReview ? ["confirmed", "needs_review"].includes(r.status) : r.status === "confirmed") || r.paymentStatus !== "paid"))) {
     throw new Error("訂單尚未付款確認，或需要人工核對");
   }
   const amount = bundle?.amountTwd ?? registrations.reduce((sum, r) => sum + r.amountTwd, 0);
-  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("訂單金額必須大於 0");
+  if (!Number.isSafeInteger(amount) || amount < 0 || (amount === 0 && !allowZeroAmount)) throw new Error("訂單金額必須大於 0");
   const slug = bundle?.items[0]?.courseSlug ?? registrations[0]?.snapshot.courseSlug;
-  const [course] = slug ? await db.select({ coverImageUrl: coursesTable.coverImageUrl }).from(coursesTable).where(eq(coursesTable.slug, slug)) : [];
+  const [course] = slug ? await reader.select({ coverImageUrl: coursesTable.coverImageUrl }).from(coursesTable).where(eq(coursesTable.slug, slug)) : [];
   return { order, bundle, registrations, amount, coverImageUrl: course?.coverImageUrl ?? null };
 }
 

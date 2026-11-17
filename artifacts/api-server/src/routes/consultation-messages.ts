@@ -6,7 +6,7 @@ import {
   usersTable,
 } from "@workspace/db/schema";
 import { and, eq, ne } from "drizzle-orm";
-import { sendRawEmail } from "../lib/email";
+import { queueRawEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { requireSameOrigin } from "../lib/require-same-origin";
 
@@ -197,7 +197,7 @@ router.post("/consultation/:id/messages", requireSameOrigin, async (req, res) =>
     const adminLink = `${baseUrl}/student-portal/admin/consultations`;
     const preview = shortPreview(trimmedBody);
 
-    sendRawEmail({
+    await queueRawEmail({
       to: adminEmail,
       subject: `[諮詢收信夾] 新學員訊息 — 預約 #${bookingId}`,
       html: buildEmailWrapper(
@@ -379,7 +379,7 @@ router.post("/admin/consultations/:id/messages", requireSameOrigin, async (req, 
       const studentLink = `${baseUrl}/student-portal/consultation`;
       const preview = shortPreview(trimmedBody);
 
-      await sendRawEmail({
+      await queueRawEmail({
         to: bookingUser.email,
         subject: `[AI大學|AI University] 顧問回覆了您的訊息`,
         html: buildEmailWrapper(

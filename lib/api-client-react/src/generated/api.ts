@@ -79,8 +79,11 @@ import type {
   InitializeSellcaseHandoffParams,
   LessonDetail,
   LessonSummary,
+  ListNotificationEmailsParams,
   LoginRequest,
   MessageResponse,
+  NotificationEmailPage,
+  NotificationEmailRetryResult,
   OpenaiConversation,
   OpenaiConversationWithMessages,
   OpenaiMessage,
@@ -5673,3 +5676,196 @@ export function useGetAdminFinanceAdRoas<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Admin or sub-admin transactional notification log (no message bodies).
+ */
+export const getListNotificationEmailsUrl = (
+  params?: ListNotificationEmailsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/notification-emails?${stringifiedParams}`
+    : `/api/admin/notification-emails`;
+};
+
+export const listNotificationEmails = async (
+  params?: ListNotificationEmailsParams,
+  options?: RequestInit,
+): Promise<NotificationEmailPage> => {
+  return customFetch<NotificationEmailPage>(
+    getListNotificationEmailsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListNotificationEmailsQueryKey = (
+  params?: ListNotificationEmailsParams,
+) => {
+  return [
+    `/api/admin/notification-emails`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListNotificationEmailsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listNotificationEmails>>,
+  TError = ErrorType<void>,
+>(
+  params?: ListNotificationEmailsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listNotificationEmails>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListNotificationEmailsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listNotificationEmails>>
+  > = ({ signal }) =>
+    listNotificationEmails(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listNotificationEmails>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListNotificationEmailsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listNotificationEmails>>
+>;
+export type ListNotificationEmailsQueryError = ErrorType<void>;
+
+/**
+ * @summary Admin or sub-admin transactional notification log (no message bodies).
+ */
+
+export function useListNotificationEmails<
+  TData = Awaited<ReturnType<typeof listNotificationEmails>>,
+  TError = ErrorType<void>,
+>(
+  params?: ListNotificationEmailsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listNotificationEmails>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListNotificationEmailsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Retry a failed notification without changing its recipient, content or idempotency key.
+ */
+export const getRetryNotificationEmailUrl = (id: string) => {
+  return `/api/admin/notification-emails/${id}/retry`;
+};
+
+export const retryNotificationEmail = async (
+  id: string,
+  options?: RequestInit,
+): Promise<NotificationEmailRetryResult> => {
+  return customFetch<NotificationEmailRetryResult>(
+    getRetryNotificationEmailUrl(id),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getRetryNotificationEmailMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof retryNotificationEmail>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof retryNotificationEmail>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["retryNotificationEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof retryNotificationEmail>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return retryNotificationEmail(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RetryNotificationEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof retryNotificationEmail>>
+>;
+
+export type RetryNotificationEmailMutationError = ErrorType<void>;
+
+/**
+ * @summary Retry a failed notification without changing its recipient, content or idempotency key.
+ */
+export const useRetryNotificationEmail = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof retryNotificationEmail>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof retryNotificationEmail>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getRetryNotificationEmailMutationOptions(options));
+};
