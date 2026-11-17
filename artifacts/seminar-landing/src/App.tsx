@@ -29,6 +29,7 @@ const AiTeam = lazy(() => import("./pages/AiTeam"));
 const ReplitCredits = lazy(() => import("./pages/ReplitCredits"));
 const AiVideoCourse = lazy(() => import("./pages/AiVideoCourse"));
 const AiStarter = lazy(() => import("./pages/AiStarter"));
+const AiLiteracyInstructor = lazy(() => import("./pages/AiLiteracyInstructor"));
 const CourseCheckout = lazy(() => import("./pages/CourseCheckout"));
 const SharedCheckout = lazy(() => import("./pages/SharedCheckout"));
 const Global = lazy(() => import("./pages/Global"));
@@ -102,6 +103,7 @@ function Router() {
         <Route path="/articles/:slug" component={Article} />
         <Route path="/replit-credits" component={ReplitCredits} />
         <Route path="/course/ai-starter" component={AiStarter} />
+        <Route path="/course/ai-literacy-instructor" component={AiLiteracyInstructor} />
         <Route path="/course/ai-video/checkout" component={CourseCheckout} />
         <Route path="/course/:productSlug/checkout" component={CourseCheckout} />
         <Route path="/course/ai-video" component={AiVideoCourse} />
