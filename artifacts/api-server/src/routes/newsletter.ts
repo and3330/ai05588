@@ -11,6 +11,10 @@ import {
 } from "@workspace/db/schema";
 import { eq, and, desc, sql, inArray, like, or } from "drizzle-orm";
 import { campaignAudience, cronSecretMatches, driveCampaign, getResend, runNewsletterTick } from "../lib/newsletterSend";
+import {
+  enrollSubscribers, escapeHtml, renderSequenceHtml, renderSequenceSubject, resendSender,
+  unsubscribeTokenMatches, unsubscribeUrl, type EnrollTarget,
+} from "../lib/newsletterSequence";
 
 const router: IRouter = Router();
 
@@ -566,7 +570,10 @@ router.get("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
       currentStep: newsletterSequenceEnrollmentsTable.currentStep,
       status: newsletterSequenceEnrollmentsTable.status,
       nextSendAt: newsletterSequenceEnrollmentsTable.nextSendAt,
+      attempts: newsletterSequenceEnrollmentsTable.attempts,
+      lastError: newsletterSequenceEnrollmentsTable.lastError,
       startedAt: newsletterSequenceEnrollmentsTable.startedAt,
+      completedAt: newsletterSequenceEnrollmentsTable.completedAt,
       email: newsletterSubscribersTable.email,
       name: newsletterSubscribersTable.name,
     })
@@ -575,7 +582,20 @@ router.get("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
       .where(eq(newsletterSequenceEnrollmentsTable.sequenceId, id))
       .orderBy(desc(newsletterSequenceEnrollmentsTable.startedAt));
 
-    res.json({ ...sequence, steps, enrollments });
+    const stepIds = steps.map(s => s.id);
+    const sentRows = stepIds.length ? await db.select({
+      stepId: newsletterSendLogsTable.sequenceStepId,
+      sent: sql<number>`count(*) filter (where ${newsletterSendLogsTable.status} = 'sent')`,
+      failed: sql<number>`count(*) filter (where ${newsletterSendLogsTable.status} = 'failed')`,
+    }).from(newsletterSendLogsTable).where(inArray(newsletterSendLogsTable.sequenceStepId, stepIds))
+      .groupBy(newsletterSendLogsTable.sequenceStepId) : [];
+    const counts = new Map(sentRows.map(r => [r.stepId, r]));
+
+    res.json({
+      ...sequence,
+      steps: steps.map(s => ({ ...s, sent: Number(counts.get(s.id)?.sent ?? 0), failed: Number(counts.get(s.id)?.failed ?? 0) })),
+      enrollments,
+    });
   } catch (err) {
     console.error("Get sequence error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -601,9 +621,21 @@ router.patch("/newsletter/sequences/:id", requireAdmin, async (req, res) => {
     const updates: any = { updatedAt: new Date() };
     if (name !== undefined) updates.name = name;
     if (description !== undefined) updates.description = description;
-    if (isActive !== undefined) updates.isActive = isActive;
-    if (autoEnroll !== undefined) updates.autoEnroll = autoEnroll;
-    if (autoEnrollTags !== undefined) updates.autoEnrollTags = autoEnrollTags;
+    if (isActive !== undefined) updates.isActive = Boolean(isActive);
+    if (autoEnrollTags !== undefined) {
+      if (!Array.isArray(autoEnrollTags) || autoEnrollTags.some((t: unknown) => typeof t !== "string")) {
+        res.status(400).json({ message: "標籤格式錯誤" }); return;
+      }
+      updates.autoEnrollTags = autoEnrollTags.map((t: string) => t.trim()).filter(Boolean);
+    }
+    if (autoEnroll !== undefined) {
+      const [current] = await db.select({ autoEnroll: newsletterSequencesTable.autoEnroll })
+        .from(newsletterSequencesTable).where(eq(newsletterSequencesTable.id, id));
+      if (!current) { res.status(404).json({ message: "找不到序列" }); return; }
+      updates.autoEnroll = Boolean(autoEnroll);
+      // Only people who subscribe from now on are picked up; the clock restarts each time it is switched on.
+      if (updates.autoEnroll && !current.autoEnroll) updates.autoEnrollSince = sql`now()`;
+    }
 
     const [updated] = await db.update(newsletterSequencesTable)
       .set(updates).where(eq(newsletterSequencesTable.id, id)).returning();
@@ -630,11 +662,12 @@ router.post("/newsletter/sequences/:id/steps", requireAdmin, async (req, res) =>
     const sequenceId = parseInt(String(req.params.id));
     const { stepOrder, delayDays, subject, htmlContent } = req.body;
     if (!subject) { res.status(400).json({ message: "主旨為必填" }); return; }
+    if (delayDays !== undefined && !validDelay(delayDays)) { res.status(400).json({ message: "延遲天數須為 0 到 365 的整數" }); return; }
 
     const [step] = await db.insert(newsletterSequenceStepsTable).values({
       sequenceId,
       stepOrder: stepOrder || 1,
-      delayDays: delayDays || 1,
+      delayDays: delayDays ?? 1,
       subject,
       htmlContent: htmlContent || "",
     }).returning();
@@ -651,7 +684,10 @@ router.patch("/newsletter/sequences/steps/:id", requireAdmin, async (req, res) =
     const { stepOrder, delayDays, subject, htmlContent } = req.body;
     const updates: any = { updatedAt: new Date() };
     if (stepOrder !== undefined) updates.stepOrder = stepOrder;
-    if (delayDays !== undefined) updates.delayDays = delayDays;
+    if (delayDays !== undefined) {
+      if (!validDelay(delayDays)) { res.status(400).json({ message: "延遲天數須為 0 到 365 的整數" }); return; }
+      updates.delayDays = delayDays;
+    }
     if (subject !== undefined) updates.subject = subject;
     if (htmlContent !== undefined) updates.htmlContent = htmlContent;
 
@@ -672,6 +708,114 @@ router.delete("/newsletter/sequences/steps/:id", requireAdmin, async (req, res) 
   } catch (err) {
     console.error("Delete step error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+function validDelay(value: unknown) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 365;
+}
+
+/** Add existing subscribers to a sequence: by id, by tag, or everyone (which has to be asked for explicitly). */
+router.post("/newsletter/sequences/:id/enroll", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(String(req.params.id));
+    const { subscriberIds, tags, all } = req.body ?? {};
+    let target: EnrollTarget;
+    if (Array.isArray(subscriberIds) && subscriberIds.length && subscriberIds.every((n: unknown) => Number.isInteger(n))) target = { subscriberIds };
+    else if (Array.isArray(tags) && tags.length && tags.every((t: unknown) => typeof t === "string")) target = { tags };
+    else if (all === true) target = { all: true };
+    else { res.status(400).json({ message: "請指定訂閱者、標籤，或選擇全部訂閱者" }); return; }
+
+    const [sequence] = await db.select({ id: newsletterSequencesTable.id }).from(newsletterSequencesTable).where(eq(newsletterSequencesTable.id, id));
+    if (!sequence) { res.status(404).json({ message: "找不到序列" }); return; }
+    const [step] = await db.select({ id: newsletterSequenceStepsTable.id }).from(newsletterSequenceStepsTable)
+      .where(eq(newsletterSequenceStepsTable.sequenceId, id)).limit(1);
+    if (!step) { res.status(400).json({ message: "請先新增至少一個步驟" }); return; }
+    res.json(await enrollSubscribers(id, target));
+  } catch (err) {
+    console.error("Enroll in sequence error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+/** Pause, resume or take one person out of a sequence. Resuming retries the current step at the next pass. */
+router.patch("/newsletter/sequences/enrollments/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(String(req.params.id));
+    const status = req.body?.status;
+    if (!["active", "paused", "cancelled"].includes(status)) { res.status(400).json({ message: "狀態錯誤" }); return; }
+    const [current] = await db.select().from(newsletterSequenceEnrollmentsTable).where(eq(newsletterSequenceEnrollmentsTable.id, id));
+    if (!current) { res.status(404).json({ message: "找不到入列記錄" }); return; }
+    if (current.status === "completed") { res.status(400).json({ message: "已完成的記錄不能更改" }); return; }
+    const updates: Record<string, unknown> = { status };
+    if (status === "active") { updates.attempts = 0; updates.lastError = null; updates.nextSendAt = sql`(now() AT TIME ZONE 'UTC')`; }
+    else updates.nextSendAt = null;
+    const [updated] = await db.update(newsletterSequenceEnrollmentsTable).set(updates)
+      .where(eq(newsletterSequenceEnrollmentsTable.id, id)).returning();
+    res.json(updated);
+  } catch (err) {
+    console.error("Update enrollment error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+/** Send one step to a single address, exactly as a subscriber would get it, without enrolling anyone. */
+router.post("/newsletter/sequences/steps/:id/test", requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(String(req.params.id));
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { res.status(400).json({ message: "請輸入有效的 Email" }); return; }
+    if (!getResend()) { res.status(500).json({ message: "郵件服務未設定" }); return; }
+    const [step] = await db.select().from(newsletterSequenceStepsTable).where(eq(newsletterSequenceStepsTable.id, id));
+    if (!step) { res.status(404).json({ message: "找不到步驟" }); return; }
+    const person = { name: "測試收件人", email };
+    // The link in a test mail belongs to nobody, so it cannot unsubscribe anyone.
+    const link = unsubscribeUrl(0);
+    try {
+      await resendSender({ to: email, subject: `[測試] ${renderSequenceSubject(step.subject, person)}`, html: renderSequenceHtml(step.htmlContent, person, link), unsubscribeUrl: link });
+    } catch (err: any) {
+      res.status(502).json({ message: `寄送失敗：${err?.message || "未知錯誤"}` }); return;
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Test sequence step error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+function unsubscribePage(title: string, body: string) {
+  return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>${escapeHtml(title)}</title></head>
+<body style="margin:0;font-family:system-ui,-apple-system,'Noto Sans TC',sans-serif;background:#f9fafb;color:#111827;">
+<main style="max-width:420px;margin:12vh auto;padding:32px 24px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;text-align:center;">
+<h1 style="font-size:20px;margin:0 0 12px;">${escapeHtml(title)}</h1>${body}</main></body></html>`;
+}
+const INVALID_LINK = `<p style="color:#6b7280;">這個取消訂閱連結無效。</p>`;
+
+/** The link in every sequence mail. Opening it only shows a confirm button, so mail scanners cannot unsubscribe people. */
+router.get("/newsletter/unsubscribe", (req, res) => {
+  const id = parseInt(String(req.query.s));
+  const token = String(req.query.t ?? "");
+  res.setHeader("Cache-Control", "no-store");
+  if (!unsubscribeTokenMatches(id, token)) { res.status(400).type("html").send(unsubscribePage("連結無效", INVALID_LINK)); return; }
+  res.type("html").send(unsubscribePage("取消訂閱電子報", `<p style="color:#6b7280;">確定不再收到 AI大學 的電子報嗎？</p>
+<form method="post" action="/api/newsletter/unsubscribe?s=${id}&amp;t=${encodeURIComponent(token)}">
+<button type="submit" style="margin-top:12px;padding:12px 24px;border:0;border-radius:10px;background:#7c3aed;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">確認取消訂閱</button></form>`));
+});
+
+/** The confirm button, and the one-click unsubscribe that mail clients post to. */
+router.post("/newsletter/unsubscribe", async (req, res) => {
+  try {
+    const id = parseInt(String(req.query.s));
+    if (!unsubscribeTokenMatches(id, String(req.query.t ?? ""))) { res.status(400).type("html").send(unsubscribePage("連結無效", INVALID_LINK)); return; }
+    await db.update(newsletterSubscribersTable).set({ status: "unsubscribed", unsubscribedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(newsletterSubscribersTable.id, id), eq(newsletterSubscribersTable.status, "subscribed")));
+    await db.update(newsletterSequenceEnrollmentsTable).set({ status: "cancelled", nextSendAt: null })
+      .where(and(eq(newsletterSequenceEnrollmentsTable.subscriberId, id), inArray(newsletterSequenceEnrollmentsTable.status, ["active", "paused"])));
+    res.type("html").send(unsubscribePage("已取消訂閱", `<p style="color:#6b7280;">你不會再收到 AI大學 的電子報。</p>`));
+  } catch (err) {
+    console.error("Unsubscribe error:", err);
+    res.status(500).type("html").send(unsubscribePage("發生錯誤", `<p style="color:#6b7280;">請稍後再試。</p>`));
   }
 });
 

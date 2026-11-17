@@ -1,6 +1,7 @@
 import app from "./app";
 import { migrateCohortDelivery } from "./lib/migrateCohortDelivery";
 import { migrateNewsletterApproval } from "./lib/newsletterSend";
+import { migrateNewsletterSequences } from "./lib/newsletterSequence";
 import { db, pool } from "@workspace/db";
 import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
@@ -141,6 +142,7 @@ async function startup() {
   if (process.env.NODE_ENV !== "production") {
     await migrateCohortDelivery();
     await migrateNewsletterApproval();
+    await migrateNewsletterSequences();
   }
   await ensureAdmin();
   await seedTestAccounts();

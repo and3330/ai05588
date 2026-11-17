@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, boolean, jsonb, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const newsletterSubscribersTable = pgTable("newsletter_subscribers", {
   id: serial("id").primaryKey(),
@@ -60,6 +60,8 @@ export const newsletterSequencesTable = pgTable("newsletter_sequences", {
   isActive: boolean("is_active").notNull().default(false),
   autoEnroll: boolean("auto_enroll").notNull().default(false),
   autoEnrollTags: text("auto_enroll_tags").array().default([]),
+  // Auto-enrolment only takes subscribers created after it was switched on; earlier ones are added by hand.
+  autoEnrollSince: timestamp("auto_enroll_since"),
   totalEnrolled: integer("total_enrolled").default(0),
   totalCompleted: integer("total_completed").default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -84,7 +86,13 @@ export const newsletterSequenceEnrollmentsTable = pgTable("newsletter_sequence_e
   currentStep: integer("current_step").notNull().default(0),
   status: text("status", { enum: ["active", "completed", "paused", "cancelled"] }).notNull().default("active"),
   nextSendAt: timestamp("next_send_at"),
+  // Failed tries of the current step; the enrolment is paused after three.
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
   startedAt: timestamp("started_at").defaultNow().notNull(),
   completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => ({
+  // Nobody is put through the same sequence twice.
+  onePerSubscriber: uniqueIndex("newsletter_sequence_enrollment_uniq").on(t.sequenceId, t.subscriberId),
+}));

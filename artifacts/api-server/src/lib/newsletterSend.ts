@@ -153,7 +153,10 @@ export async function runNewsletterTick(budgetMs: number) {
     if (Date.now() >= deadline) break;
     results.push({ id: row.id, outcome: await driveCampaign(row.id, deadline) });
   }
-  return { started: started.rows.map(r => r.id as number), results };
+  // Sequences take whatever time the campaigns left over.
+  const { runSequenceTick } = await import("./newsletterSequence");
+  const sequences = await runSequenceTick(deadline).catch(err => { console.error("Newsletter sequence error:", err); return null; });
+  return { started: started.rows.map(r => r.id as number), results, sequences };
 }
 
 let ticking = false;
