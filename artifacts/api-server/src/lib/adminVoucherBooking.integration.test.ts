@@ -70,9 +70,18 @@ test("admin voucher booking preserves learner rules, owner, audit and exactly-on
         assert.equal(registration.userId, user.id);
         assert.equal(registration.amountTwd, 0);
         assert.equal((registration.checkoutData as any).adminVoucherBooking.actorId, operator.id);
+        const notice = await tx.select().from(s.notificationEmailsTable).where(eq(
+          s.notificationEmailsTable.eventKey, `booking-confirmed:${result.registrationId}`));
+        assert.equal(notice.length, 1, "admin booking queues the learner's confirmation, even for a zero-dollar voucher");
+        assert.equal(notice[0].recipient, user.email);
+        assert.equal(notice[0].status, "pending");
+        const issuedNotice = await tx.select().from(s.notificationEmailsTable).where(eq(
+          s.notificationEmailsTable.eventKey, `voucher-issued:${seat.id}`));
+        assert.equal(issuedNotice.length, 1);
       });
       await t.test("existing voucher books its owner, consumes one seat, records admin and creates no order", async () => {
-        const before = (await tx.select({ count: sql<number>`count(*)::int` }).from(s.ordersTable))[0].count;
+        const before = (await tx.select({ count: sql<number>`count(*)::int` }).from(s.ordersTable)
+          .where(eq(s.ordersTable.userId, user.id)))[0].count;
         const result = await adminBookVoucher(tx, admin.id, firstVoucher.id, firstCohort.id, " 學員委託 ");
         bookingId = result.registrationId;
         const [registration] = await tx.select().from(s.cohortRegistrationsTable).where(eq(s.cohortRegistrationsTable.id, bookingId));
@@ -86,7 +95,8 @@ test("admin voucher booking preserves learner rules, owner, audit and exactly-on
         const [used] = await tx.select().from(s.courseSeatEntitlementsTable).where(eq(s.courseSeatEntitlementsTable.id, firstVoucher.id));
         assert.equal(used.registrationId, bookingId);
         assert.ok(used.redeemedAt);
-        assert.equal((await tx.select({ count: sql<number>`count(*)::int` }).from(s.ordersTable))[0].count, before);
+        assert.equal((await tx.select({ count: sql<number>`count(*)::int` }).from(s.ordersTable)
+          .where(eq(s.ordersTable.userId, user.id)))[0].count, before);
       });
       await t.test("retry and student retry are idempotent; original admin audit preserved", async () => {
         assert.equal((await adminBookVoucher(tx, admin.id, firstVoucher.id, firstCohort.id, "重送")).registrationId, bookingId);

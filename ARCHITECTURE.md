@@ -26,6 +26,10 @@ pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAP
 
 ## 二、功能模組
 
+自動通知信：`lib/notificationOutbox.ts`、`lib/notificationWorker.ts`、`lib/learnerNotifications.ts`；
+管理 API `routes/notification-emails.ts`，資料表 `notification_emails`，訂單中心入口「通知信紀錄」。
+開發不自動寄出、只處理新事件；重試與發布規則見 `docs/transactional-notifications.md`。
+
 後端檔案都在 `artifacts/api-server/src/` 底下（`routes/` 是 API，`lib/` 是商業邏輯）；資料表在 `lib/db/src/schema/`。
 
 | 模組 | 後端 routes | 後端 lib | 資料表 | 前端 |

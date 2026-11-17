@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
 import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Archive, ArchiveRestore, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin, FileDown, Check } from "lucide-react";
 import { HkInvoice } from "./hk-invoice";
+import { NotificationEmailDialog } from "@/components/notification-email-dialog";
 
 interface Order {
   archivedAt?: string | null;
@@ -1923,6 +1924,7 @@ export default function AdminOrders() {
         )}
         <div className="flex-1">
           <h1 className="text-2xl font-display font-bold text-foreground">訂單管理</h1>
+          <NotificationEmailDialog />
           <p className="text-sm text-muted-foreground mt-1">查看並管理所有學員訂單</p>
         </div>
         <div className="flex items-center gap-3">

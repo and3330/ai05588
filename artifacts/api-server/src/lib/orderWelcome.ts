@@ -22,7 +22,9 @@ export function renderOrderWelcome(data: Awaited<ReturnType<typeof loadPaidCours
   // Current registration snapshots take precedence over purchase-time cohort details:
   // a learner may have moved to another cohort since paying.
   const sessions = data.registrations.filter(r => r.status === "confirmed").map(r => r.snapshot);
-  const timing = sessions.length ? sessions.map(s => `<section><h3>${escape(s.cohortName)}</h3>
+  const needsReview = data.bundle?.needsReview || data.registrations.some(r => r.status === "needs_review");
+  const timing = needsReview ? `<p><strong>付款已收到，但場次名額需要教務人工確認，目前尚未保證座位。</strong>請等待教務通知或回覆此信詢問；不需要再次付款。</p>`
+    : sessions.length ? sessions.map(s => `<section><h3>${escape(s.cohortName)}</h3>
     <p>${s.deliveryMode === "live" ? "線上直播" : "實體課"}${s.location ? ` · ${escape(s.location)}` : ""}</p>
     ${s.sessions.map(t => `<p>${escape(new Date(t.startsAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }))} ～ ${escape(new Date(t.endsAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }))}（台北時間）</p>`).join("")}
     <p>出席資訊與課前通知請至學員中心「我的選課」查看；若已改期，以學員中心目前的場次為準。</p></section>`).join("")
@@ -37,7 +39,7 @@ export function renderOrderWelcome(data: Awaited<ReturnType<typeof loadPaidCours
       <p>${escape(name)} 您好：</p><p>您的訂單 <strong>${escape(data.order.orderNumber)}</strong> 已確認付款。</p>
       <h2>您購買的方案</h2><ul>${plans.map(p => `<li>${escape(p)}</li>`).join("")}</ul>
       <p>實付金額：NT$${data.amount.toLocaleString()}</p>
-      <h2>開始上課</h2><p>請使用原本的購買帳號登入，這封補寄信不會重設密碼或重複發課。</p>
+      <h2>開始上課</h2><p>請使用購買時填寫的 Email 登入；這封通知不會重設密碼或重複發課。首次登入或忘記密碼，請使用登入頁的「忘記密碼」設定密碼。</p>
       <p><a href="${link("/student-portal/my-courses")}">前往我的課程</a> · <a href="${link("/student-portal/my-cohorts")}">我的選課與場次資訊</a></p>
       <h2>場次與上課注意事項</h2>${timing}
       ${staff ? '<h2>課前準備：GROKBOT</h2><p>請先前往 <a href="https://x.ai/bot">GROKBOT 官方網站</a>，依官方提供的方式下載或註冊，並確認能正常登入。請準備筆電與穩定網路，方便上課實作。</p>' : ""}
