@@ -5,6 +5,99 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AdminOrderArchiveInputSource =
+  (typeof AdminOrderArchiveInputSource)[keyof typeof AdminOrderArchiveInputSource];
+
+export const AdminOrderArchiveInputSource = {
+  order: "order",
+  purchase: "purchase",
+} as const;
+
+export interface AdminOrderArchiveInput {
+  source: AdminOrderArchiveInputSource;
+  archived: boolean;
+}
+
+export type AdminOrderArchiveResultSource =
+  (typeof AdminOrderArchiveResultSource)[keyof typeof AdminOrderArchiveResultSource];
+
+export const AdminOrderArchiveResultSource = {
+  order: "order",
+  purchase: "purchase",
+} as const;
+
+export interface AdminOrderArchiveResult {
+  success: boolean;
+  id: number;
+  source: AdminOrderArchiveResultSource;
+  archived: boolean;
+  /** @nullable */
+  archivedAt: string | null;
+}
+
+export type CohortScheduleInputDeliveryMode =
+  (typeof CohortScheduleInputDeliveryMode)[keyof typeof CohortScheduleInputDeliveryMode];
+
+export const CohortScheduleInputDeliveryMode = {
+  physical: "physical",
+  live: "live",
+} as const;
+
+export type CohortScheduleInputStatus =
+  (typeof CohortScheduleInputStatus)[keyof typeof CohortScheduleInputStatus];
+
+export const CohortScheduleInputStatus = {
+  draft: "draft",
+  open: "open",
+  closed: "closed",
+  cancelled: "cancelled",
+} as const;
+
+export interface CohortScheduleSession {
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface CohortScheduleInput {
+  /** @minimum 1 */
+  courseId: number;
+  name: string;
+  location: string;
+  deliveryMode?: CohortScheduleInputDeliveryMode;
+  /** @minimum 0 */
+  newStudentPriceTwd?: number;
+  /** @minimum 0 */
+  alumniPriceTwd?: number;
+  /** @minimum 0 */
+  priceTwd?: number;
+  /** @minimum 1 */
+  capacity: number;
+  signupDeadline: string;
+  sessions: CohortScheduleSession[];
+  status: CohortScheduleInputStatus;
+  /** @nullable */
+  notes?: string | null;
+  /**
+   * 子管理員建立新梯次時必填，價格、課程與授課方式取自此梯次
+   * @minimum 1
+   */
+  templateCohortId?: number;
+}
+
+export interface AdminVoucherBookingInput {
+  /** @minimum 1 */
+  cohortId: number;
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  reason: string;
+}
+
+export interface VoucherBookingResult {
+  registrationId: string;
+}
+
 export interface FinanceForeignCurrency {
   count: number;
   total: number;

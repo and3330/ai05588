@@ -43,7 +43,8 @@ async function open(role, path, viewport = { width: 1280, height: 1000 }) {
   return pg;
 }
 async function expandAll(pg) {
-  for (const b of await pg.$$("nav button[aria-expanded='false']")) await b.click();
+  // Expanding a group rerenders the sidebar; do not retain stale element handles.
+  await pg.$$eval("nav button[aria-expanded='false']", buttons => buttons.forEach(button => button.click()));
   await new Promise((r) => setTimeout(r, 400));
 }
 const sidebarHrefs = async (pg) => (await expandAll(pg), pg.$$eval("a[data-testid^='sidebar-admin-']", (as) => [...new Set(as.map((a) => new URL(a.href).pathname.replace(/^\/student-portal/, "")))]));
@@ -130,9 +131,9 @@ try {
     await pg.close();
   }
 
-  // sub_admin: exactly the original five pages, no extra links via hubs.
+  // sub_admin: teaching operations added; catalog, units and pricing remain hidden.
   {
-    const allowed = ["/admin/orders", "/admin/finance", "/admin/users", "/admin/subsidy", "/admin/consultations", "/admin/integrations"];
+    const allowed = ["/admin/orders", "/admin/finance", "/admin/users", "/admin/subsidy", "/admin/consultations", "/admin/integrations", "/admin/courses", "/admin/cohorts"];
     for (const path of ["/admin/orders", "/admin/consultations", "/admin/users"]) {
       const pg = await open("sub_admin", path);
       const links = await pg.$$eval("a[href*='/admin/']", (as) => [...new Set(as.map((a) => new URL(a.href).pathname.replace(/^\/student-portal/, "")))]);

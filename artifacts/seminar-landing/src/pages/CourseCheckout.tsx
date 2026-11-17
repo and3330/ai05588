@@ -1994,10 +1994,10 @@ export default function CourseCheckout() {
                       </button>
                     )}
 
-                    {(includesPhysicalClass || cohortState.selected) && (
+                    {(includesPhysicalClass || cohortState.selected || seatVoucherPlan || partyPlan || extras.length > 0) && (
                       <button type="button" onClick={() => void payPhysical("pay4u")} data-testid="pay-pay4u" className="w-full p-4 rounded-2xl border-2 border-border text-left">
                         <p className="text-base font-bold">Pay4U 付款</p>
-                        <p className="text-xs text-muted-foreground">前往 Pay4U 完成付款</p>
+                        <p className="text-xs text-muted-foreground">無卡分期 3 期，免信用卡；審核通過並完成付款後開通課程</p>
                       </button>
                     )}
 

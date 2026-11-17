@@ -81,6 +81,7 @@ export function CourseStudentsPanel({ courseId }: { courseId: number; courseSlug
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">唯讀名單：列出有這門課權益紀錄（含已到期）或梯次報名的人。調整名額與報名請到梯次管理。</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href="/admin/users" className="rounded-xl border px-3 py-2 text-sm font-bold text-primary focus-visible:ring-2 focus-visible:ring-ring">管理學員權益</Link>
           <button type="button" onClick={() => void refetch()} disabled={isFetching} data-testid="button-refresh-students"
             className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />{isFetching ? "更新中" : "重新整理"}

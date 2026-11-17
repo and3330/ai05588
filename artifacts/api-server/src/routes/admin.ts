@@ -6,6 +6,8 @@ import userTimedRightsRouter from "./userTimedRights";
 import { validatedArticleHtml, articleContentRemoved } from "../lib/articleHtml";
 export { requireAdmin };
 import { selectAdminPage } from "../lib/admin-list-page";
+import { OrderArchiveError, orderArchiveView, orderArchivePredicate, archivedOrderDate, setOrderArchived } from "../lib/adminOrderArchives";
+import { SetAdminOrderArchiveBody, SetAdminOrderArchiveParams, SetAdminOrderArchiveResponse } from "@workspace/api-zod";
 import { timedCourseAccessTable } from "@workspace/db/schema";
 import { db, pool } from "@workspace/db";
 import { revokeUserSessions } from "../lib/revoke-sessions";
@@ -519,6 +521,7 @@ router.put("/admin/lessons/:id/contents/reorder", requireAdmin, async (req, res)
 
 router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
   try {
+    const archiveView = orderArchiveView(_req.query.archive);
     const pagination = await selectAdminPage("orders", _req.query);
     if (pagination) {
       res.setHeader("X-Total-Count", pagination.total);
@@ -528,6 +531,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       db
         .select({
           id: ordersTable.id,
+          archivedAt: archivedOrderDate("order", ordersTable.id),
           orderNumber: ordersTable.orderNumber,
           productName: ordersTable.productName,
           amount: ordersTable.amount,
@@ -547,11 +551,12 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         })
         .from(ordersTable)
         .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
-        .where(pagination ? inArray(ordersTable.id, pagination.rows.filter(r=>r.source==="order").map(r=>r.id)) : undefined)
+        .where(pagination ? inArray(ordersTable.id, pagination.rows.filter(r=>r.source==="order").map(r=>r.id)) : orderArchivePredicate("order", ordersTable.id, archiveView))
         .orderBy(desc(ordersTable.createdAt)),
       db
         .select({
           id: purchasesTable.id,
+          archivedAt: archivedOrderDate("purchase", purchasesTable.id),
           stripeCheckoutSessionId: purchasesTable.stripeCheckoutSessionId,
           airwallexPaymentIntentId: purchasesTable.airwallexPaymentIntentId,
           gatewayTradeNo: purchasesTable.gatewayTradeNo,
@@ -584,7 +589,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         })
         .from(purchasesTable)
         .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
-        .where(pagination ? inArray(purchasesTable.id, pagination.rows.filter(r=>r.source==="purchase").map(r=>r.id)) : undefined)
+        .where(pagination ? inArray(purchasesTable.id, pagination.rows.filter(r=>r.source==="purchase").map(r=>r.id)) : orderArchivePredicate("purchase", purchasesTable.id, archiveView))
         .orderBy(desc(purchasesTable.createdAt)),
     ]);
 
@@ -690,6 +695,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       return {
         id: p.id,
         orderNumber: `PUR-${String(p.id).padStart(6, "0")}`,
+        archivedAt: p.archivedAt,
         gatewayTradeNo: p.gatewayTradeNo || null,
         productName: p.productName,
         amount: originalAmount,
@@ -743,6 +749,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
 
     res.json(pagination ? pagination.rows.map(r=>combined.find(o=>o.id===r.id && o.source===r.source)) : combined);
   } catch (err) {
+    if (err instanceof OrderArchiveError) { res.status(err.status).json({ message: err.message }); return; }
     console.error("Admin get orders error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
@@ -909,7 +916,8 @@ async function computeDuplicateGroups(): Promise<Array<{
         userEmail: usersTable.email,
       })
       .from(purchasesTable)
-      .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id)),
+      .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
+      .where(orderArchivePredicate("purchase", purchasesTable.id)),
     db
       .select({
         id: ordersTable.id,
@@ -923,7 +931,8 @@ async function computeDuplicateGroups(): Promise<Array<{
         userEmail: usersTable.email,
       })
       .from(ordersTable)
-      .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id)),
+      .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
+      .where(orderArchivePredicate("order", ordersTable.id)),
   ]);
 
   const rows: DupRow[] = [
@@ -993,9 +1002,9 @@ router.get("/admin/orders/duplicates", requireAdminOrSubAdmin, async (_req, res)
   }
 });
 
-router.post("/admin/orders/duplicates/clean", requireAdmin, async (_req, res) => {
+router.post("/admin/orders/duplicates/clean", requireAdmin, requireSameOrigin, async (_req, res) => {
   try {
-    // Recompute server-side at deletion time — never trust client-provided ids.
+    // Recompute server-side; archive only unpaid duplicates, never delete records.
     const groups = await computeDuplicateGroups();
     const purchaseIds: number[] = [];
     const orderIds: number[] = [];
@@ -1008,36 +1017,12 @@ router.post("/admin/orders/duplicates/clean", requireAdmin, async (_req, res) =>
 
     let deletedPurchases = 0;
     let deletedOrders = 0;
-    if (purchaseIds.length) {
-      const deleted = await db
-        .delete(purchasesTable)
-        .where(
-          and(
-            inArray(purchasesTable.id, purchaseIds),
-            inArray(purchasesTable.status, ["pending", "failed"] as const),
-          ),
-        )
-        .returning({ id: purchasesTable.id });
-      deletedPurchases = deleted.length;
-    }
-    if (orderIds.length) {
-      const deleted = await db
-        .delete(ordersTable)
-        .where(
-          and(
-            inArray(ordersTable.id, orderIds),
-            inArray(ordersTable.status, ["pending", "failed"] as const),
-          ),
-        )
-        .returning({ id: ordersTable.id });
-      deletedOrders = deleted.length;
-    }
-
-    console.log(
-      `Admin duplicate cleanup: deleted ${deletedPurchases} purchases + ${deletedOrders} orders across ${groups.length} groups`,
-    );
+    await db.transaction(async tx => {
+      for (const id of purchaseIds) if (await setOrderArchived(tx, "purchase", id, true, _req.session.userId!, true)) deletedPurchases++;
+      for (const id of orderIds) if (await setOrderArchived(tx, "order", id, true, _req.session.userId!, true)) deletedOrders++;
+    });
     res.json({
-      message: `已清除 ${deletedPurchases + deletedOrders} 筆重複訂單（保留 ${groups.length} 筆）`,
+      message: `已封存 ${deletedPurchases + deletedOrders} 筆未付款重複訂單；付款、發票、報名及權益紀錄均保留`,
       deletedPurchases,
       deletedOrders,
       groupCount: groups.length,
@@ -1170,33 +1155,30 @@ router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
   }
 });
 
-router.delete("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
+router.patch("/admin/orders/:id/archive", requireAdminOrSubAdmin, requireSameOrigin, async (req, res, next) => {
+  const params = SetAdminOrderArchiveParams.safeParse(req.params);
+  const input = SetAdminOrderArchiveBody.strict().safeParse(req.body);
+  if (!params.success || !Number.isSafeInteger(params.data.id) || !input.success) {
+    res.status(400).json({ message: "請提供有效訂單編號、來源及封存狀態" }); return;
+  }
   try {
-    const id = parseInt(req.params.id as string, 10);
-    const { source } = req.query as { source?: string };
+    const result = await db.transaction(tx => setOrderArchived(tx, input.data.source, params.data.id, input.data.archived, req.session.userId!));
+    res.json(SetAdminOrderArchiveResponse.parse(result));
+  } catch (error) {
+    if (error instanceof OrderArchiveError) { res.status(error.status).json({ message: error.message }); return; }
+    next(error);
+  }
+});
 
-    if (source === "purchase") {
-      const [deleted] = await db
-        .delete(purchasesTable)
-        .where(eq(purchasesTable.id, id))
-        .returning();
-      if (!deleted) {
-        res.status(404).json({ message: "找不到此訂單" });
-        return;
-      }
-    } else {
-      const [deleted] = await db
-        .delete(ordersTable)
-        .where(eq(ordersTable.id, id))
-        .returning();
-      if (!deleted) {
-        res.status(404).json({ message: "找不到此訂單" });
-        return;
-      }
-    }
-
-    res.json({ success: true });
+// Compatibility for older open browser tabs: DELETE now only archives.
+router.delete("/admin/orders/:id", requireAdminOrSubAdmin, requireSameOrigin, async (req, res) => {
+  try {
+    const source = req.query.source ?? "order";
+    if (source !== "order" && source !== "purchase") throw new OrderArchiveError("訂單來源錯誤");
+    const result = await db.transaction(tx => setOrderArchived(tx, source, Number(req.params.id), true, req.session.userId!));
+    res.json(SetAdminOrderArchiveResponse.parse(result));
   } catch (err) {
+    if (err instanceof OrderArchiveError) { res.status(err.status).json({ message: err.message }); return; }
     console.error("Admin delete order error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
