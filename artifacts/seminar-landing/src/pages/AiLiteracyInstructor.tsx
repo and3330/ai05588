@@ -6,7 +6,7 @@ import {
 import { tracking } from "../lib/tracking";
 
 /**
- * 國際 AI 素養講師班 (/course/ai-literacy-instructor): a stand-alone recruiting page with its own header and footer.
+ * 華人 AI 國際講師培訓班 (/course/ai-literacy-instructor): a stand-alone recruiting page with its own header and footer.
  * The only call to action is the free briefing, booked on LINE until its own sign-up form exists.
  * Prices, training dates and the certificate issuer are not on the page: they are not settled yet.
  */
@@ -116,7 +116,7 @@ function Cta({ source, className = "", label = CTA_LABEL }: { source: string; cl
 }
 
 export default function AiLiteracyInstructor() {
-  useEffect(() => { document.title = "國際 AI 素養講師班｜拿 AI 大學的教材，開你的第一堂 AI 課｜AI大學|AI University"; }, []);
+  useEffect(() => { document.title = "華人 AI 國際講師培訓班｜拿 AI 大學的教材，開你的第一堂 AI 課｜AI大學|AI University"; }, []);
 
   return (
     <div className="min-h-screen bg-[#0a0a0c] pb-24 text-white selection:bg-[#e3c27a]/30">
@@ -144,7 +144,7 @@ export default function AiLiteracyInstructor() {
               <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />AI 大學認證講師・第一期只收 20 人
             </p>
             <h1 className="mt-6 text-balance text-4xl font-black leading-[1.12] tracking-tight sm:text-6xl">
-              國際 AI 素養<span className="bg-gradient-to-r from-[#f1d79a] to-[#c79a45] bg-clip-text text-transparent">講師班</span>
+              華人 AI 國際<span className="bg-gradient-to-r from-[#f1d79a] to-[#c79a45] bg-clip-text text-transparent">講師培訓班</span>
             </h1>
             <p className={`mt-3 text-xs font-bold uppercase tracking-[0.3em] ${muted}`}>AI Literacy × Gamified Teaching × Instructor</p>
             <p className="mx-auto mt-6 max-w-2xl text-balance text-xl font-black leading-snug sm:text-2xl">不用自己寫課，拿 AI 大學的教材，開你的第一堂 AI 課</p>
@@ -346,7 +346,7 @@ export default function AiLiteracyInstructor() {
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e3c27a]/30 bg-[#0a0a0c]/95 backdrop-blur">
         <div className={`${box} flex items-center justify-between gap-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]`}>
           <div className="min-w-0">
-            <p className="truncate text-sm font-black">國際 AI 素養講師班</p>
+            <p className="truncate text-sm font-black">華人 AI 國際講師培訓班</p>
             <p className={`truncate text-xs ${muted}`}>免費線上說明會・40 分鐘・第一期限 20 人</p>
           </div>
           <Cta source="sticky" label="報名說明會" className="shrink-0 !min-h-11 !px-5 !text-sm" />
