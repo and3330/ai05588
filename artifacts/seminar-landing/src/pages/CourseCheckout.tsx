@@ -2181,6 +2181,34 @@ export default function CourseCheckout() {
       </AnimatePresence>
 
       </>
+      <section aria-labelledby="checkout-contact-heading" className="mx-auto max-w-5xl px-4 pb-10">
+        <div className="rounded-2xl border border-border bg-card p-5 text-center sm:p-7">
+          <h2 id="checkout-contact-heading" className="text-lg font-bold">訂購有問題？聯絡官方客服</h2>
+          <p className="mt-2 text-sm text-muted-foreground">課程、方案或付款問題，都可以透過以下方式詢問。</p>
+          <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
+            <a
+              href="https://lin.ee/xTi1XBz"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#087C3C] px-6 py-3 font-bold text-white hover:bg-[#066332] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            >
+              <MessageCircle aria-hidden="true" className="h-5 w-5" />
+              官方 LINE
+              <span className="sr-only">（另開新視窗）</span>
+            </a>
+            <a
+              href="https://wa.me/85251648207"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#075E54] px-6 py-3 font-bold text-white hover:bg-[#064C44] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            >
+              <MessageCircle aria-hidden="true" className="h-5 w-5" />
+              WhatsApp 客服
+              <span className="sr-only">（另開新視窗）</span>
+            </a>
+          </div>
+        </div>
+      </section>
       <Footer />
     </div>
   );
