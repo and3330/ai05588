@@ -37,7 +37,7 @@ const mimeTypes = {
 
 function startStaticServer() {
   const server = createServer((req, res) => {
-    const requestPath = new URL(req.url || "/", "http://127.0.0.1").pathname;
+    const requestPath = decodeURIComponent(new URL(req.url || "/", "http://127.0.0.1").pathname);
     const relative = requestPath === "/" ? "index.html" : normalize(requestPath).replace(/^[/\\]+/, "");
     const candidate = join(publicDir, relative);
     const file = existsSync(candidate) && statSync(candidate).isFile()
@@ -57,6 +57,11 @@ async function attachFixtures(page, captured) {
   await page.setRequestInterception(true);
   page.on("request", async (request) => {
     const url = new URL(request.url());
+    const primaryFixture = captured.primaryProducts?.[url.pathname.replace("/api/products/", "")];
+    if (url.pathname.startsWith("/api/products/") && primaryFixture) {
+      await request.respond({ contentType: "application/json", body: JSON.stringify(primaryFixture) });
+      return;
+    }
     if (url.pathname === "/api/cohort-registrations/900/status") {
       captured.statusAttempts = (captured.statusAttempts || 0) + 1;
       captured.statusToken = url.searchParams.get("token");
@@ -211,6 +216,64 @@ const browser = await puppeteer.launch({
 try {
   const captured = {};
 
+  // Change/remove the preselected main line without losing buyer details or
+  // silently retaining the previous course as a paid add-on.
+  const primaryCaptured = { primaryProducts: Object.fromEntries([
+    ["vibecoding", "創業家測試", 8800],
+    ["ai-video", "影音測試", 6888],
+    ["ai-staff-packages", "主理人測試", 12800],
+    ["ai-starter", "入門測試", 1000],
+  ].map(([slug, title, price]) => [slug, {
+    product: { ...product, slug, title },
+    plans: [{ ...plans[0], code: `${slug}-primary`, title: `${title}方案`, price, grantsCourseCodes: [slug] }],
+  }])) };
+  const primaryPage = await browser.newPage();
+  primaryPage.on("pageerror", error => console.error("primary checkout browser error:", error.message));
+  await attachFixtures(primaryPage, primaryCaptured);
+  await primaryPage.goto(`${origin}/checkout?course=ai-staff-gorkbot&plan=ai-staff-packages-primary&src=primary-test`, { waitUntil: "domcontentloaded" });
+  await primaryPage.waitForSelector('[data-testid="change-primary-course"]');
+  await primaryPage.type('input[placeholder="例：王小明"]', "保留姓名");
+  await primaryPage.type('input[placeholder="例：you@email.com"]', "retained@example.com");
+  await primaryPage.click('[data-testid="change-primary-course"]');
+  await primaryPage.waitForSelector('[data-testid="primary-course-picker"]');
+  await primaryPage.click('[data-testid="choose-primary-ai-video"]');
+  await primaryPage.waitForFunction(() => document.querySelector('[data-testid="step-cart"]')?.textContent.includes("影音測試方案"));
+  assert.equal(new URL(primaryPage.url()).searchParams.get("plan"), null);
+  assert.equal(new URL(primaryPage.url()).searchParams.get("src"), "primary-test");
+  assert.equal(await primaryPage.$eval('input[placeholder="例：王小明"]', el => el.value), "保留姓名");
+  assert.equal(await primaryPage.$eval('input[placeholder="例：you@email.com"]', el => el.value), "retained@example.com");
+  assert.ok((await primaryPage.$eval('[data-testid="step-cart"]', el => el.textContent)).includes("6,888"));
+  assert.equal(await primaryPage.evaluate(() => JSON.parse(localStorage.getItem("aiu-cart-v1") || "[]").some(item => item.course === "ai-staff-gorkbot")), false);
+  await primaryPage.click('[data-testid="change-primary-course"]');
+  await primaryPage.click('button:not([data-testid])'); // Cancel keeps the selected course.
+  await primaryPage.waitForSelector('[data-testid="remove-primary-course"]');
+  await primaryPage.click('[data-testid="remove-primary-course"]');
+  await primaryPage.waitForSelector('[data-testid="primary-course-picker"]');
+  assert.equal(await primaryPage.$('button[type="submit"]'), null);
+  assert.equal(await primaryPage.evaluate(() => JSON.parse(localStorage.getItem("aiu-cart-v1") || "[]").some(item => item.course === "ai-video")), false);
+  await primaryPage.reload({ waitUntil: "domcontentloaded" });
+  await primaryPage.waitForSelector('[data-testid="primary-course-picker"]');
+  assert.equal(await primaryPage.$('button[type="submit"]'), null);
+  for (const [slug, expected] of [["vibecoding", "創業家測試方案"], ["ai-starter", "入門測試方案"], ["ai-staff-gorkbot", "主理人測試方案"]]) {
+    await primaryPage.click(`[data-testid="choose-primary-${slug}"]`);
+    await primaryPage.waitForFunction(text => document.querySelector('[data-testid="step-cart"]')?.textContent.includes(text), {}, expected);
+    await primaryPage.click('[data-testid="change-primary-course"]');
+    await primaryPage.waitForSelector('[data-testid="primary-course-picker"]');
+  }
+  await primaryPage.click('[data-testid="choose-primary-vibecoding"]');
+  await primaryPage.waitForSelector('[data-testid="change-primary-course"]');
+  await completeRequiredForm(primaryPage);
+  await primaryPage.waitForSelector('[data-testid="plain-stripe-pay"]');
+  await primaryPage.click('[data-testid="plain-stripe-pay"]');
+  await primaryPage.waitForFunction(() => window.location.pathname === "/plain-payment");
+  assert.equal(primaryCaptured.plain?.plan, "vibecoding-primary");
+  assert.equal(primaryCaptured.plain?.source, "primary-test");
+  assert.equal(primaryCaptured.cohort, undefined);
+  assert.equal(primaryCaptured.basket, undefined);
+  await primaryPage.close();
+  console.log("primary course change/remove, cancel, all four courses, details, prices, reload and mocked checkout payload passed");
+
+  if (!process.argv.includes("--primary-only")) {
   // The upper-case route loads all active plans. Skipping add-ons must retain
   // the established plain Stripe gateway and the customer-selected plan code.
   const plainPage = await openCheckout(browser, origin, captured);
@@ -795,6 +858,7 @@ try {
   await failedCommercePage.close();
 
   console.log("course checkout browser fixtures passed");
+  }
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));
