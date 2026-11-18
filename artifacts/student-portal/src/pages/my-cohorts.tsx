@@ -2,7 +2,8 @@ import React from "react";
 import { Link } from "wouter";
 import { SeatEntitlements } from "@/components/cohorts/seat-entitlements";
 import { CourseAccessRights, MONTHLY_LIVE_HREF } from "@/components/cohorts/course-access-rights";
-import { CalendarDays, MapPin, Clock, CheckCircle2, AlertTriangle, XCircle, Hourglass, ArrowRight, RefreshCw } from "lucide-react";
+import { CalendarDays, MapPin, Clock, CheckCircle2, AlertTriangle, XCircle, Hourglass, ArrowRight, RefreshCw, ChevronDown } from "lucide-react";
+import { type RegionId, REGION_LABEL, REGION_ORDER, regionOf } from "@/lib/cohort-regions";
 import {
   type BookingState, type Cohort, type MyRegistration, apiJson, classifyBooking, formatSession,
   formatTaipeiDateTime, formatTwd, physicalClassHref, physicalClassStatusHref,
@@ -145,6 +146,16 @@ function RegularCourseCohorts({ course, highlight }: { course: OwnedCourse; high
       .catch((e: Error) => setErr(e.message));
   }, [course.id, course.slug, course.enrolled, course.canBookAsAlumni]);
   React.useEffect(load, [load]);
+  const [region, setRegion] = React.useState<RegionId | "all">("all");
+  // Ones that can still be booked first, each part in date order.
+  const bookableFirst = React.useMemo(() => {
+    const now = Date.now();
+    const start = (k: Cohort) => Date.parse(k.sessions[0]?.startsAt ?? "") || Number.POSITIVE_INFINITY;
+    const shut = (k: Cohort) => (k.remainingSeats <= 0 || Date.parse(k.signupDeadline) < now ? 1 : 0);
+    return [...(cohorts ?? [])].sort((a, b) => shut(a) - shut(b) || start(a) - start(b));
+  }, [cohorts]);
+  const regionsPresent = REGION_ORDER.filter((id) => bookableFirst.some((k) => regionOf(k) === id));
+  const shown = bookableFirst.filter((k) => region === "all" || regionOf(k) === region);
 
   return (
     <div className={`rounded-2xl border p-5 ${highlight ? "border-primary/40 bg-primary/5" : "border-border bg-card"}`}>
@@ -152,23 +163,52 @@ function RegularCourseCohorts({ course, highlight }: { course: OwnedCourse; high
       {err && <p className="mt-2 text-sm text-red-700">{err} <button onClick={load} className="font-bold underline">重試</button></p>}
       {!cohorts && !err && <div className="mt-3 h-14 rounded-xl bg-muted animate-pulse" />}
       {cohorts && cohorts.length === 0 && <p className="mt-2 text-sm text-muted-foreground">目前沒有開放報名的梯次，新梯次公布後會顯示在這裡。</p>}
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        {cohorts?.map((k) => {
+      {regionsPresent.length > 1 && (
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="上課地區" data-testid={`cohort-region-filter-${course.slug}`}>
+          {(["all", ...regionsPresent] as const).map((id) => (
+            <button key={id} type="button" onClick={() => setRegion(id)} aria-pressed={region === id}
+              className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${region === id ? "border-primary bg-primary text-white" : "border-border text-muted-foreground hover:bg-muted"}`}>
+              {id === "all" ? "全部" : REGION_LABEL[id]}
+              <span className="ml-1 opacity-70">{id === "all" ? bookableFirst.length : bookableFirst.filter((k) => regionOf(k) === id).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 space-y-2">
+        {shown.map((k) => {
           const full = k.remainingSeats <= 0;
           const closed = Date.parse(k.signupDeadline) < Date.now();
           const validPrice = Number.isSafeInteger(k.alumniPriceTwd) && k.alumniPriceTwd > 0;
+          const first = k.sessions[0];
           return (
-            <div key={k.id} data-testid={`card-cohort-${k.id}`} className="rounded-xl border border-border bg-background p-4 flex flex-col gap-2">
-              <div className="flex justify-between gap-2"><b>{k.name}</b><span data-testid={`text-cohort-alumni-price-${k.id}`} className="text-sm font-bold">{validPrice ? `舊生 ${formatTwd(k.alumniPriceTwd)}` : "舊生價格無法讀取"}</span></div>
-              <p className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="w-3 h-3" />{k.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{k.location}</p>
-              {k.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{formatSession(s)}</p>)}
-              <p className="text-xs text-muted-foreground">剩餘 {Math.max(0, k.remainingSeats)} 位 ・ 截止 {formatTaipeiDateTime(k.signupDeadline)}</p>
-              {full || closed || !validPrice ? (
-                <span className="mt-1 text-center text-xs font-bold rounded-lg bg-muted py-2 text-muted-foreground">{full ? "已額滿" : closed ? "已截止" : "暫無法報名，請重新整理或聯繫客服"}</span>
-              ) : (
-                <a data-testid={`link-cohort-book-${k.id}`} href={physicalClassHref(course.slug, k.id)} className="mt-1 text-center text-sm font-bold rounded-lg bg-primary text-white py-2 hover:bg-primary/90">報名此梯次</a>
-              )}
-            </div>
+            <details key={k.id} data-testid={`card-cohort-${k.id}`} className={`group rounded-xl border border-border bg-background ${full || closed ? "opacity-70" : ""}`}>
+              <summary className="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <b className="text-sm">{k.name}</b>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{REGION_LABEL[regionOf(k)]}</span>
+                  </p>
+                  <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                    {first ? formatSession(first) : "日期待公布"}{k.sessions.length > 1 && ` 起・共 ${k.sessions.length} 堂`}
+                  </p>
+                </div>
+                <span className={`shrink-0 text-xs font-bold ${full || closed ? "text-muted-foreground" : k.remainingSeats <= 5 ? "text-amber-600" : "text-emerald-600"}`}>
+                  {full ? "已額滿" : closed ? "已截止" : `剩 ${k.remainingSeats} 位`}
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="flex flex-col gap-2 border-t border-border/70 px-3 pb-3 pt-2">
+                <div className="flex justify-between gap-2"><span className="text-xs text-muted-foreground">舊生價</span><span data-testid={`text-cohort-alumni-price-${k.id}`} className="text-sm font-bold">{validPrice ? `舊生 ${formatTwd(k.alumniPriceTwd)}` : "舊生價格無法讀取"}</span></div>
+                <p className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="w-3 h-3" />{k.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{k.location}</p>
+                {k.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{formatSession(s)}</p>)}
+                <p className="text-xs text-muted-foreground">剩餘 {Math.max(0, k.remainingSeats)} 位 ・ 截止 {formatTaipeiDateTime(k.signupDeadline)}</p>
+                {full || closed || !validPrice ? (
+                  <span className="mt-1 text-center text-xs font-bold rounded-lg bg-muted py-2 text-muted-foreground">{full ? "已額滿" : closed ? "已截止" : "暫無法報名，請重新整理或聯繫客服"}</span>
+                ) : (
+                  <a data-testid={`link-cohort-book-${k.id}`} href={physicalClassHref(course.slug, k.id)} className="mt-1 text-center text-sm font-bold rounded-lg bg-primary text-white py-2 hover:bg-primary/90">報名此梯次</a>
+                )}
+              </div>
+            </details>
           );
         })}
       </div>
