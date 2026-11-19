@@ -50,13 +50,6 @@ const STEPS = [
   { title: "存檔、分享", note: "存進手機相簿，傳到班級 LINE 群組，也可以傳給家人看。" },
 ];
 
-const GRADES = [
-  { grade: "一年級", name: "AI 幼幼班：帶你認識 AI", learn: "三大 AI、常用名詞、提示詞", make: "自己的 AI 人物三視圖", story: "做出你自己的 AI 人物", href: null },
-  { grade: "二年級", name: "AI 商業影音實戰班", learn: "更深入地用 AI 製作影音", make: "用 AI 做出的影片", story: "讓這個人物動起來、開口說話", href: "/course/ai-video" },
-  { grade: "三年級", name: "AI 創業家", learn: "用 Replit 做網站，學串接與安裝", make: "可以實際使用的商業品牌網站", story: "讓他當你品牌網站的代言人", href: "/course/vibecoding" },
-  { grade: "四年級", name: "AI 超級主理人", learn: "用 Grok bot 打造 AI 員工", make: "自己的 AI 員工，落地一人公司", story: "讓他變成幫你工作的 AI 員工", href: "/physical-classes" },
-];
-
 const FAQS = [
   { q: "我完全不會 AI，年紀也不小了，學得來嗎？", a: "學得來。這堂課就是為 AI 零基礎、特別是 50 歲以上的朋友設計的。每個操作老師先示範一次，全班做完、助教確認後才進下一步，每 4 位學員就有 1 位助教在旁邊。" },
   { q: "要帶什麼？一定要有電腦嗎？", a: "不用電腦，帶手機就好。拍照、做圖都在手機上完成。現場有充電線（iPhone 與 Type-C）。" },
@@ -273,26 +266,6 @@ export default function AiStarter() {
                 </ul>
               </article>
             </div>
-          </div>
-        </section>
-
-        <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
-          <div className={box}>
-            <Head eyebrow="Course map" title="一到四年級，讓你的 AI 人物越來越厲害" note="今天做出的 AI 人物，就是你往上學的主角。" />
-            <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {GRADES.map(item => (
-                <li key={item.grade} className={`flex flex-col rounded-2xl border p-5 ${item.href ? "border-border bg-card" : "border-primary/50 bg-primary/5"}`}>
-                  <p className="text-xs font-bold text-primary">{item.grade}</p>
-                  <h3 className="mt-1 text-lg font-black">{item.name}</h3>
-                  <p className="mt-2 text-sm font-bold">{item.story}</p>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">學：{item.learn}</p>
-                  <p className="mt-1 flex-1 text-sm leading-relaxed text-muted-foreground">做出：{item.make}</p>
-                  {item.href
-                    ? <a href={`${base}${item.href}`} className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-primary hover:underline">看課程介紹<ArrowRight className="h-4 w-4" /></a>
-                    : <p className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-foreground">你現在看的這門課</p>}
-                </li>
-              ))}
-            </ol>
           </div>
         </section>
 
