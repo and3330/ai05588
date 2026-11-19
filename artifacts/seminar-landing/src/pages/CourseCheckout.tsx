@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CartAddonReminder } from "../components/CartAddonReminder";
+import { CheckoutCoursePicker } from "../components/CheckoutCoursePicker";
 import { CohortSelector, CohortPaymentConfirmation, useCohorts, useCohortPaymentConfirmation, canSelectPhysical, dispatchCohortPayment, newStudentPrice, isBookable, type Gateway } from "../lib/cohorts";
 import { Link, useLocation, useRoute } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
@@ -260,6 +261,8 @@ export default function CourseCheckout() {
   const [selectedCode, setSelectedCode] = useState<string>("");
   const [loadingCampaign, setLoadingCampaign] = useState(true);
   const [catalogueReload, setCatalogueReload] = useState(0);
+  const [choosingPrimary, setChoosingPrimary] = useState(entryParams.get("choose") === "1");
+  const [primaryRemoved, setPrimaryRemoved] = useState(entryParams.get("choose") === "1");
   const staffPrimary = productSlug === STAFF_PRODUCT;
   const thisCourse = staffPrimary ? STAFF_ADDABLE : COMBINABLE.find((course) => course.slug === productSlug);
   const addable = thisCourse ? [...COMBINABLE.filter((course) => course.slug !== productSlug), ...(staffPrimary ? [] : [STAFF_ADDABLE])] : [];
@@ -528,7 +531,7 @@ export default function CourseCheckout() {
     : formatPlanMoney(payableTotal / 100);
   // The course this page opened on is a line of the cart as well.
   useEffect(() => {
-    if (thisCourse && selectedCode && firstGrants.length === 1) addToCart({ course: thisCourse.slug, plan: selectedCode });
+    if (!primaryRemoved && thisCourse && selectedCode && firstGrants.length === 1) addToCart({ course: thisCourse.slug, plan: selectedCode });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thisCourse?.slug, selectedCode]);
   const selectedEligibleAddonIds = selectedAddons.map((service) => service.id);
@@ -1081,6 +1084,52 @@ export default function CourseCheckout() {
     window.open(LINE_URL, "_blank", "noopener,noreferrer");
   }
 
+  function resetPrimarySelection() {
+    if (thisCourse) removeFromCart(thisCourse.slug);
+    setSelectedCode("");
+    setSelectedAddonIds([]);
+    cohortState.setSelectedId("");
+    setCompanions([]);
+    setHasPartnerCode(false);
+    setPartnerCodeInput("");
+    setPartnerApplied(null);
+    setPartnerError("");
+    setAgreed(false);
+    setAgreedToContract(false);
+    setAttendanceAgreed(false);
+    setShowPaymentModal(false);
+    setShowAddonModal(false);
+    setShowContractModal(false);
+    setShowPay4uTutorial(false);
+    setError("");
+  }
+
+  if (choosingPrimary) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <CheckoutCoursePicker
+          removed={primaryRemoved}
+          onCancel={() => setChoosingPrimary(false)}
+          onChoose={(slug) => {
+            resetPrimarySelection();
+            const nextParams = new URLSearchParams(window.location.search);
+            // Old plan/date/dual-link preselections must not leak into the new course.
+            for (const key of ["plan", "mode", "cart", "cohortId", "cohort", "choose"]) nextParams.delete(key);
+            nextParams.set("course", slug);
+            setLoadingCampaign(true);
+            setCampaign(null);
+            setCatalogueReload((value) => value + 1);
+            navigate(`/checkout?${nextParams.toString()}`);
+            setPrimaryRemoved(false);
+            setChoosingPrimary(false);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+        <Footer />
+      </div>
+    );
+  }
+
   if (loadingCampaign) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -1095,6 +1144,9 @@ export default function CourseCheckout() {
         <div>
           <p className="text-lg font-bold mb-2">{error || "找不到課程方案"}</p>
           <div className="flex items-center justify-center gap-4">
+            <button type="button" onClick={() => setChoosingPrimary(true)} className="min-h-11 text-primary underline">
+              改選其他課程
+            </button>
             <button
               type="button"
               onClick={() => setCatalogueReload((value) => value + 1)}
@@ -1168,7 +1220,21 @@ export default function CourseCheckout() {
 
           {/* Plan picker */}
           <div className="space-y-2.5 mb-6">
-            <p className="text-sm font-bold">{isGenericCheckout ? productTitle : "AI 商業影音課"}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold">{isGenericCheckout ? productTitle : "AI 商業影音課"}</p>
+              <div className="flex gap-2">
+                <button type="button" disabled={loading || partnerValidating} data-testid="change-primary-course" onClick={() => setChoosingPrimary(true)} className="min-h-11 rounded-lg border border-border px-3 text-sm font-bold text-primary hover:bg-muted focus-visible:outline disabled:opacity-50">更換主課程</button>
+                <button type="button" disabled={loading || partnerValidating} data-testid="remove-primary-course" onClick={() => {
+                  resetPrimarySelection();
+                  setPrimaryRemoved(true);
+                  setChoosingPrimary(true);
+                  const nextParams = new URLSearchParams(window.location.search);
+                  for (const key of ["course", "plan", "mode", "cart", "cohortId", "cohort"]) nextParams.delete(key);
+                  nextParams.set("choose", "1");
+                  navigate(`/checkout?${nextParams.toString()}`);
+                }} className="min-h-11 rounded-lg border border-border px-3 text-sm text-destructive hover:bg-muted focus-visible:outline disabled:opacity-50">移除</button>
+              </div>
+            </div>
             {plans.map((p) => {
               const selected = p.code === selectedCode;
               // A package shows the price this buyer pays, with no struck-through figure beside it.
@@ -2181,6 +2247,34 @@ export default function CourseCheckout() {
       </AnimatePresence>
 
       </>
+      <section aria-labelledby="checkout-contact-heading" className="mx-auto max-w-5xl px-4 pb-10">
+        <div className="rounded-2xl border border-border bg-card p-5 text-center sm:p-7">
+          <h2 id="checkout-contact-heading" className="text-lg font-bold">訂購有問題？聯絡官方客服</h2>
+          <p className="mt-2 text-sm text-muted-foreground">課程、方案或付款問題，都可以透過以下方式詢問。</p>
+          <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
+            <a
+              href="https://lin.ee/xTi1XBz"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#087C3C] px-6 py-3 font-bold text-white hover:bg-[#066332] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            >
+              <MessageCircle aria-hidden="true" className="h-5 w-5" />
+              官方 LINE
+              <span className="sr-only">（另開新視窗）</span>
+            </a>
+            <a
+              href="https://wa.me/85251648207"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#075E54] px-6 py-3 font-bold text-white hover:bg-[#064C44] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            >
+              <MessageCircle aria-hidden="true" className="h-5 w-5" />
+              WhatsApp 客服
+              <span className="sr-only">（另開新視窗）</span>
+            </a>
+          </div>
+        </div>
+      </section>
       <Footer />
     </div>
   );
