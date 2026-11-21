@@ -38,6 +38,7 @@ const Showcase = lazy(() => import("./pages/Showcase"));
 const SeminarAd = lazy(() => import("./pages/SeminarAd"));
 const Index2 = lazy(() => import("./pages/Index2"));
 const Academy = lazy(() => import("./pages/Academy"));
+const AiEmployeePack = lazy(() => import("./pages/AiEmployeePack"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -102,6 +103,7 @@ function Router() {
         <Route path="/capture" component={ScreenCapture} />
         <Route path="/articles/:slug" component={Article} />
         <Route path="/replit-credits" component={ReplitCredits} />
+        <Route path="/ai-employee-pack" component={AiEmployeePack} />
         <Route path="/course/ai-starter" component={AiStarter} />
         <Route path="/course/ai-literacy-instructor" component={AiLiteracyInstructor} />
         <Route path="/course/ai-video/checkout" component={CourseCheckout} />
