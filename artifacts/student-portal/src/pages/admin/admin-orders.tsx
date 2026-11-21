@@ -43,6 +43,55 @@ interface Order {
     | { state: "granted"; grantedAt: string; revokedAt: string | null; courseSlugs: string[] }
     | { state: "revoked"; revokedAt: string; courseSlugs: string[] }
     | { state: "none" };
+  /** Course orders: whether the course, 500 credits, welcome letter and class vouchers were delivered. */
+  fulfillment?: {
+    coursesOpened: boolean;
+    bonusCredits: boolean;
+    welcomeEmail: string | null;
+    vouchers: { issued: number; redeemed: number; available: number; expired: number; revoked: number };
+  } | null;
+  /** Single purchases by existing members: the queued welcome letter's status. */
+  welcomeEmail?: string | null;
+}
+
+const AUTO_INVOICE_GATEWAYS = ["ecpay", "newebpay"];
+const WELCOME_LABELS: Record<string, { label: string; cls: string }> = {
+  sent: { label: "歡迎信已寄", cls: "bg-emerald-100 text-emerald-700" },
+  pending: { label: "歡迎信待寄", cls: "bg-amber-100 text-amber-700" },
+  processing: { label: "歡迎信寄送中", cls: "bg-amber-100 text-amber-700" },
+  retry: { label: "歡迎信重試中", cls: "bg-amber-100 text-amber-700" },
+  failed: { label: "歡迎信失敗", cls: "bg-rose-100 text-rose-700" },
+  needs_review: { label: "歡迎信待確認", cls: "bg-rose-100 text-rose-700" },
+};
+
+function WelcomeBadge({ status }: { status: string | null | undefined }) {
+  if (!status) return null;
+  const w = WELCOME_LABELS[status] ?? { label: `歡迎信：${status}`, cls: "bg-gray-100 text-gray-600" };
+  return <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${w.cls}`}>{w.label}</span>;
+}
+
+/** 組合／班級訂單：課程是否開通、選課券發了幾張用了幾張、積分與歡迎信。 */
+function OrderFulfillmentCell({ fulfillment }: { fulfillment: NonNullable<Order["fulfillment"]> }) {
+  const v = fulfillment.vouchers;
+  return (
+    <div className="flex flex-col items-center gap-1" data-testid="order-fulfillment">
+      <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${fulfillment.coursesOpened ? "bg-violet-100 text-violet-700" : "bg-rose-100 text-rose-700"}`}>
+        {fulfillment.coursesOpened ? "課程已開通" : "課程未開通"}
+      </span>
+      {v.issued > 0 ? (
+        <span
+          className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${v.available > 0 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}
+          title={`已發 ${v.issued}｜已選課 ${v.redeemed}｜未使用 ${v.available}${v.expired ? `｜過期 ${v.expired}` : ""}${v.revoked ? `｜已收回 ${v.revoked}` : ""}`}
+        >
+          選課券 發{v.issued}／用{v.redeemed}／剩{v.available}
+        </span>
+      ) : (
+        <span className="text-[11px] text-muted-foreground">無選課券</span>
+      )}
+      {fulfillment.bonusCredits && <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-sky-100 text-sky-700">500 積分已送</span>}
+      <WelcomeBadge status={fulfillment.welcomeEmail} />
+    </div>
+  );
 }
 
 function GrantStatusBadge({ grantStatus }: { grantStatus: Order["grantStatus"] }) {
@@ -2425,10 +2474,16 @@ export default function AdminOrders() {
                             <Receipt className="w-3.5 h-3.5 text-amber-600" />
                             <span className="text-[10px] text-red-600 font-medium">-{order.taxAmount?.toLocaleString()}</span>
                           </div>
+                        ) : order.status === "paid" && AUTO_INVOICE_GATEWAYS.includes(order.paymentGateway || "") ? (
+                          <span className="text-xs font-medium text-rose-600">發票未開</span>
                         ) : (
                           <span className="text-xs text-muted-foreground">否</span>
                         )
-                      ) : courseOrder ? <span className="text-xs text-muted-foreground">尚未開票</span> : null}
+                      ) : courseOrder ? (
+                        order.status === "paid" && AUTO_INVOICE_GATEWAYS.includes(order.paymentGateway || "")
+                          ? <span className="text-xs font-medium text-rose-600">發票未開</span>
+                          : <span className="text-xs text-muted-foreground">尚未開票</span>
+                      ) : null}
                     </td>
                     )}
                     {col("net") && (
@@ -2457,7 +2512,10 @@ export default function AdminOrders() {
                           title={enrollmentsOpenId === order.id ? "收合" : "查看發課明細"}
                         >
                           <GrantStatusBadge grantStatus={order.grantStatus} />
+                          {order.welcomeEmail && <WelcomeBadge status={order.welcomeEmail} />}
                         </button>
+                      ) : order.fulfillment ? (
+                        <OrderFulfillmentCell fulfillment={order.fulfillment} />
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}

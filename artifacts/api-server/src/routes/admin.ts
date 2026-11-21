@@ -733,14 +733,25 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
 
     const orderInvoices = orders.length ? await db.select().from(invoicesTable)
       .where(inArray(invoicesTable.note, orders.map(o => orderInvoiceKey(o.id)))) : [];
-    const orderRows = orders.map((o) => ({
-      ...o,
-      currency: "TWD",
-      source: "order" as const,
-      ecpayInvoiceNo: orderInvoices.find(i => i.note === orderInvoiceKey(o.id))?.invoiceNo ?? null,
-      ecpayInvoiceDate: orderInvoices.find(i => i.note === orderInvoiceKey(o.id))?.invoiceDate ?? null,
-      grantStatus: { state: "none" as const },
-    }));
+    const { orderFulfillmentFor, purchaseWelcomeStatus } = await import("../lib/orderFulfillmentStatus");
+    const [fulfillment, purchaseWelcome] = await Promise.all([
+      orderFulfillmentFor(orders.map(o => ({ id: o.id, orderNumber: o.orderNumber, userId: o.userId }))),
+      purchaseWelcomeStatus(purchases.map(p => p.id)),
+    ]);
+    for (const row of purchaseRows) (row as typeof row & { welcomeEmail?: string | null }).welcomeEmail = purchaseWelcome.get(row.id) ?? null;
+    const orderRows = orders.map((o) => {
+      // An "ISSUING-…" placeholder means issuing is in progress or awaits reconciliation, not an invoice.
+      const invoice = orderInvoices.find(i => i.note === orderInvoiceKey(o.id));
+      return {
+        ...o,
+        currency: "TWD",
+        source: "order" as const,
+        ecpayInvoiceNo: invoice?.invoiceNo ?? null,
+        ecpayInvoiceDate: invoice?.invoiceDate ?? null,
+        grantStatus: { state: "none" as const },
+        fulfillment: fulfillment.get(o.id) ?? null,
+      };
+    });
 
     const combined = [...orderRows, ...purchaseRows].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -750,6 +761,18 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
   } catch (err) {
     if (err instanceof OrderArchiveError) { res.status(err.status).json({ message: err.message }); return; }
     console.error("Admin get orders error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/users/:id/vouchers", requireAdminOrSubAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ message: "學員編號無效" }); return; }
+  try {
+    const { vouchersForUser } = await import("../lib/orderFulfillmentStatus");
+    res.json(await vouchersForUser(id));
+  } catch (err) {
+    console.error("Admin user vouchers error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
@@ -1384,6 +1407,20 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
     }
 
     if (updated && status === "completed" && purchase.status === "pending") {
+      // Confirming a pending payment also opens the course, like every payment gateway does.
+      try {
+        const { grantCoursesByPlanCode, grantCoursesToUser } = await import("../lib/courseAccess");
+        const planCode = updated.planCode ?? purchase.planCode;
+        const grantedByPlan = planCode
+          ? await grantCoursesByPlanCode(purchase.userId, planCode, `admin_manual:purchase:${purchase.id}`)
+          : false;
+        const productName = updated.productName ?? purchase.productName ?? "";
+        if (!grantedByPlan && productName.includes("創業家")) {
+          await grantCoursesToUser(purchase.userId, ["vibecoding"], `admin_manual:purchase:${purchase.id}`);
+        }
+      } catch (err) {
+        console.error(`Admin confirmation: course grant failed for purchase ${purchase.id}`, err);
+      }
       try {
         const [user] = await db
           .select({ name: usersTable.name, email: usersTable.email })

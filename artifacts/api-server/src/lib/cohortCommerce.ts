@@ -337,10 +337,20 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
   const notices = await import("./learnerNotifications");
   if (row.orderId) await notices.queuePaidOrderNotice(tx, row.orderId);
   else await notices.queueBookingNotice(tx, row.id, true);
+  if (row.orderId) await (await import("./entrepreneurFulfillment")).fulfillEntrepreneurOrderSafely(tx, row.orderId);
   return true;
 }
 export async function finalizeCohortPayment(input: CohortPaymentInput): Promise<boolean> {
-  return db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input));
+  const handled = await db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input));
+  if (handled && input.state === "paid") {
+    const fulfillment = await import("./entrepreneurFulfillment");
+    if (fulfillment.AUTO_INVOICE_GATEWAYS.has(input.gateway)) {
+      void fulfillment.orderIdForCohortReference(input.gateway, input.reference)
+        .then(orderId => orderId ? fulfillment.autoIssueInvoice(input.gateway, { orderId }) : undefined)
+        .catch(err => console.error("Auto invoice lookup failed:", err));
+    }
+  }
+  return handled;
 }
 export async function attachCohortCheckoutInTransaction(tx: Tx, id: string, checkout: {
   type: string; providerId?: string; [key: string]: unknown;

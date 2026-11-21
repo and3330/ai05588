@@ -193,7 +193,7 @@ const FOOTER_BILINGUAL = `
           </p>
 `;
 
-export async function sendWelcomeEmail(options: {
+export type WelcomeEmailOptions = {
   to: string;
   name: string;
   loginUrl: string;
@@ -201,7 +201,17 @@ export async function sendWelcomeEmail(options: {
   userSetPassword?: boolean;
   planCode?: string | null;
   courseSlugs?: string[];
-}): Promise<boolean> {
+};
+
+export async function sendWelcomeEmail(options: WelcomeEmailOptions): Promise<boolean> {
+  const mail = await buildWelcomeEmail(options);
+  const ok = await sendEmail({ to: options.to, subject: mail.subject, html: mail.html });
+  if (ok) console.log(`Welcome email sent (template=${mail.templateCode ?? "legacy"}, plan=${options.planCode ?? "none"}) to:`, options.to);
+  return ok;
+}
+
+/** Renders the welcome letter: the plan's template, else "default-welcome", else the built-in letter. */
+export async function buildWelcomeEmail(options: WelcomeEmailOptions): Promise<{ subject: string; html: string; templateCode: string | null }> {
   const credentialsBlock = options.userSetPassword
     ? `
             <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
@@ -284,18 +294,7 @@ export async function sendWelcomeEmail(options: {
       };
       const renderedHtml = renderTemplate(templateHtml, vars);
       const renderedSubject = renderTemplate(templateSubject, vars);
-      const ok = await sendEmail({
-        to: options.to,
-        subject: renderedSubject,
-        html: renderedHtml,
-      });
-      if (ok) {
-        console.log(
-          `Welcome email sent (template=${templateCode}, plan=${options.planCode ?? "none"}) to:`,
-          options.to,
-        );
-      }
-      return ok;
+      return { subject: renderedSubject, html: renderedHtml, templateCode };
     }
   } catch (err) {
     console.error(
@@ -442,16 +441,11 @@ export async function sendWelcomeEmail(options: {
         </div>
   `;
 
-  const result = await sendEmail({
-    to: options.to,
+  return {
     subject: "歡迎加入 AI大學|AI University — 你的課程已開通 | Welcome — Your Course Is Now Active",
     html: htmlBody,
-  });
-
-  if (result) {
-    console.log("Welcome email sent to:", options.to);
-  }
-  return result;
+    templateCode: null,
+  };
 }
 
 export async function sendAdminPurchaseNotification(options: {
