@@ -4,6 +4,7 @@ import { db } from "@workspace/db";
 import { usersTable, purchasesTable, expensesTable, incomeRecordsTable, productPlansTable, productsTable } from "@workspace/db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { detectCountryFromPhone } from "./phone-country";
+import { loadFinanceSales } from "./financeSales";
 
 export const FX_RATES_TO_TWD: Record<string, number> = {
   TWD: 1,
@@ -62,6 +63,7 @@ export const SHARED_PROJECT = "shared";
 // 即使 products 沒有 vibecoding 主課的紀錄，也要把它列為一個專案，
 // 否則 232 筆「AI 創業家」訂單（plan_code 為空）會全部跑去未分類。
 export const BUILTIN_PROJECTS: Array<{ code: string; label: string }> = [
+  { code: "course-bundle", label: "課程組合包（整單，不重複分攤）" },
   { code: "vibecoding", label: "AI 創業家｜Vibecoding" },
   { code: "ai-video", label: "AI 影音實戰" },
 ];
@@ -135,6 +137,7 @@ export function resolveProject(
   planToProject: Map<string, string>,
   productName?: string | null,
 ): string {
+  if (planCode === "course-bundle") return "course-bundle";
   if (planCode) {
     const hit = planToProject.get(planCode);
     if (hit) return hit;
@@ -152,17 +155,7 @@ export async function computeProjectPnl({ hasRange, inRange, allocateShared }: {
   projectLabels.set(UNKNOWN_PROJECT, "未分類 (無 plan code)");
 
   const [allPurchases, allExpenses] = await Promise.all([
-    db
-      .select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        status: purchasesTable.status,
-        createdAt: purchasesTable.createdAt,
-        planCode: purchasesTable.planCode,
-        productName: purchasesTable.productName,
-      })
-      .from(purchasesTable)
-      .where(eq(purchasesTable.status, "completed")),
+    loadFinanceSales().then(({ sales }) => sales.filter(p => p.status === "completed")),
     db.select().from(expensesTable),
   ]);
 
@@ -291,13 +284,7 @@ export async function computeAdRoas({ startStr: rangeStart, endStr: rangeEnd, ha
   }
 
   const [allPurchases, allExpenses, manualIncome] = await Promise.all([
-    db.select({
-      amount: purchasesTable.amount,
-      currency: purchasesTable.currency,
-      status: purchasesTable.status,
-      createdAt: purchasesTable.createdAt,
-      userId: purchasesTable.userId,
-    }).from(purchasesTable).where(eq(purchasesTable.status, "completed")),
+    loadFinanceSales().then(({ sales }) => sales.filter(p => p.status === "completed")),
     db.select({
       amount: expensesTable.amount,
       category: expensesTable.category,
@@ -307,6 +294,7 @@ export async function computeAdRoas({ startStr: rangeStart, endStr: rangeEnd, ha
       amount: incomeRecordsTable.amount,
       date: incomeRecordsTable.date,
       purchaseId: incomeRecordsTable.purchaseId,
+      orderId: incomeRecordsTable.orderId,
     }).from(incomeRecordsTable),
   ]);
 
@@ -361,7 +349,7 @@ export async function computeAdRoas({ startStr: rangeStart, endStr: rangeEnd, ha
     manualIncome.filter(i => i.purchaseId !== null).map(i => i.purchaseId)
   );
   for (const inc of manualIncome) {
-    if (inc.purchaseId !== null) continue;
+    if (inc.purchaseId !== null || inc.orderId !== null) continue;
     const key = toTaipeiDate(inc.date);
     const entry = dailyMap.get(key);
     if (entry) {

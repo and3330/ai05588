@@ -279,8 +279,8 @@ export interface CohortPaymentInput {
   gateway: string; reference: string; amountTwd: number; currency: string;
   providerPaymentId?: string; state: "paid" | "pending" | "failed"; providerExpiresAt?: Date | string;
 }
-export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPaymentInput): Promise<boolean> {
-  if (await (await import("./courseBundleCommerce")).finalizeBundlePaymentInTransaction(tx, input)) return true;
+export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPaymentInput, settledOrderIds?: Set<number>): Promise<boolean> {
+  if (await (await import("./courseBundleCommerce")).finalizeBundlePaymentInTransaction(tx, input, settledOrderIds)) return true;
   const [found] = await tx.select().from(registrations).where(and(
     eq(registrations.gateway, input.gateway as CohortGateway), eq(registrations.reference, input.reference),
   ));
@@ -338,10 +338,16 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
   if (row.orderId) await notices.queuePaidOrderNotice(tx, row.orderId);
   else await notices.queueBookingNotice(tx, row.id, true);
   if (row.orderId) await (await import("./entrepreneurFulfillment")).fulfillEntrepreneurOrderSafely(tx, row.orderId);
+  if (row.orderId) settledOrderIds?.add(row.orderId);
   return true;
 }
 export async function finalizeCohortPayment(input: CohortPaymentInput): Promise<boolean> {
-  const handled = await db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input));
+  // Per-transaction collection: only a new paid transition may emit, after commit.
+  const settledOrderIds = new Set<number>();
+  const handled = await db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input, settledOrderIds));
+  for (const orderId of settledOrderIds) {
+    await (await import("./coursePurchaseSlack")).notifyPaidCourseOrder(orderId);
+  }
   if (handled && input.state === "paid") {
     const fulfillment = await import("./entrepreneurFulfillment");
     if (fulfillment.AUTO_INVOICE_GATEWAYS.has(input.gateway)) {

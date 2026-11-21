@@ -285,7 +285,7 @@ async function lockBundle(tx: Tx, found: Bundle) {
   const [row] = await tx.select().from(bundles).where(eq(bundles.id, found.id));
   return { row, cohorts };
 }
-export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPaymentInput): Promise<boolean> {
+export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPaymentInput, settledOrderIds?: Set<number>): Promise<boolean> {
   const [found] = await tx.select().from(bundles).where(and(eq(bundles.gateway, input.gateway as CohortGateway), eq(bundles.reference, input.reference)));
   if (!found) return false;
   const { row, cohorts } = await lockBundle(tx, found);
@@ -381,6 +381,7 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
   await (await import("./learnerNotifications")).queuePaidOrderNotice(tx, row.orderId);
   await (await import("./entrepreneurFulfillment")).fulfillEntrepreneurOrderSafely(tx, row.orderId);
   await claimPartyInvites(tx, input.gateway, input.reference);
+  settledOrderIds?.add(row.orderId);
   return true;
 }
 export async function attachBundleCheckout(tx: Tx,id:string,checkout:{type:string;providerId?:string;[key:string]:unknown}) {

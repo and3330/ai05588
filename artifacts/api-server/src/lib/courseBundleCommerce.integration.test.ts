@@ -65,8 +65,12 @@ test("all four baskets × five gateways: immutable lines, zero surcharge, atomic
         await assert.rejects(finalizeBundlePaymentInTransaction(tx,{...payment,providerPaymentId:undefined}),/交易編號/);
         if (gateway === "stripe" || gateway === "airwallex") await assert.rejects(finalizeBundlePaymentInTransaction(tx,{...payment,providerPaymentId:"wrong"}),/交易編號/);
         // Unified callback dispatcher, not a bespoke untested fulfillment path.
-        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment),true);
-        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment),true);
+        const firstNotices = new Set<number>();
+        const replayNotices = new Set<number>();
+        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment,firstNotices),true);
+        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment,replayNotices),true);
+        assert.deepEqual([...firstNotices], [row.orderId], "only newly paid orders request a post-commit Slack notice");
+        assert.equal(replayNotices.size, 0, "paid callback replays must not notify Slack again");
         await finalizeCohortPaymentInTransaction(tx,{...payment,state:"failed"});
         await assert.rejects(attachBundleCheckout(tx,row.id,{type:"redirect",providerId:"wrong-provider",url:"https://example.invalid/wrong"}),/交易不符/);
         if (row.items.some(i=>i.cohort)) {

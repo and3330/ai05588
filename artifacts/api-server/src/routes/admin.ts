@@ -3,6 +3,7 @@ import { sendChecked } from "../lib/send-checked";
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { randomUUID } from "node:crypto";
 import userTimedRightsRouter from "./userTimedRights";
+import { loadFinanceSales } from "../lib/financeSales";
 import { validatedArticleHtml, articleContentRemoved } from "../lib/articleHtml";
 export { requireAdmin };
 import { selectAdminPage } from "../lib/admin-list-page";
@@ -3639,22 +3640,10 @@ router.delete("/admin/finance/income/:id", requireAdmin, async (req, res) => {
 router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { hasRange, inRange } = parseFinanceRange(req);
-    const [allExpenses, allIncome, allPurchases, allOrders] = await Promise.all([
+    const [allExpenses, allIncome, { sales: allPurchases, creditOrders: allOrders }] = await Promise.all([
       db.select().from(expensesTable),
       db.select().from(incomeRecordsTable),
-      db.select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        status: purchasesTable.status,
-        createdAt: purchasesTable.createdAt,
-        invoiceRequired: purchasesTable.invoiceRequired,
-        taxAmount: purchasesTable.taxAmount,
-      }).from(purchasesTable),
-      db.select({
-        amount: ordersTable.amount,
-        status: ordersTable.status,
-        createdAt: ordersTable.createdAt,
-      }).from(ordersTable),
+      loadFinanceSales(),
     ]);
 
     // 「總計」區塊套用自訂日期範圍（台北時區）；未帶範圍時即為全部（維持原行為）。
@@ -3798,19 +3787,7 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (req, res) =>
 router.get("/admin/finance/channel-pnl", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { hasRange, inRange } = parseFinanceRange(req);
-    const purchases = await db
-      .select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        status: purchasesTable.status,
-        createdAt: purchasesTable.createdAt,
-        paymentGateway: purchasesTable.paymentGateway,
-        paymentChannel: purchasesTable.paymentChannel,
-        channelFeeAmount: purchasesTable.channelFeeAmount,
-        taxAmount: purchasesTable.taxAmount,
-        invoiceRequired: purchasesTable.invoiceRequired,
-      })
-      .from(purchasesTable);
+    const { sales: purchases } = await loadFinanceSales();
 
     const TAX_RATE = 0.05;
     const completed = purchases.filter(
@@ -3920,17 +3897,8 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (req, re
     for (const p of projects) projectLabels.set(p.code, p.label);
     projectLabels.set(UNKNOWN_PROJECT, "未分類 (無 plan code)");
 
-    const allPurchases = await db
-      .select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        status: purchasesTable.status,
-        createdAt: purchasesTable.createdAt,
-        planCode: purchasesTable.planCode,
-        productName: purchasesTable.productName,
-      })
-      .from(purchasesTable)
-      .where(eq(purchasesTable.status, "completed"));
+    const { sales } = await loadFinanceSales();
+    const allPurchases = sales.filter(p => p.status === "completed");
     // 主要數據（訂單數 / 營收 / 累計）依自訂日期範圍過濾；
     // 近 7 天 / 近 30 天欄位仍以「相對今日」計算。
     const purchases = hasRange ? allPurchases.filter((p) => inRange(p.createdAt)) : allPurchases;
@@ -4007,15 +3975,8 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (req, re
 router.get("/admin/finance/source-stats", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { hasRange, inRange } = parseFinanceRange(req);
-    const all = await db
-      .select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        createdAt: purchasesTable.createdAt,
-        source: purchasesTable.source,
-      })
-      .from(purchasesTable)
-      .where(eq(purchasesTable.status, "completed"));
+    const { sales } = await loadFinanceSales();
+    const all = sales.filter(p => p.status === "completed");
     const purchases = hasRange ? all.filter((p) => inRange(p.createdAt)) : all;
 
     const buckets = new Map<string, { source: string; orderCount: number; revenue: number }>();
@@ -4072,18 +4033,8 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
       startStr = start.toISOString().split("T")[0];
     }
 
-    const [purchases, orders, manualIncome] = await Promise.all([
-      db.select({
-        amount: purchasesTable.amount,
-        status: purchasesTable.status,
-        currency: purchasesTable.currency,
-        createdAt: purchasesTable.createdAt,
-      }).from(purchasesTable),
-      db.select({
-        amount: ordersTable.amount,
-        status: ordersTable.status,
-        createdAt: ordersTable.createdAt,
-      }).from(ordersTable),
+    const [{ sales: purchases, creditOrders: orders }, manualIncome] = await Promise.all([
+      loadFinanceSales(),
       db.select({
         amount: incomeRecordsTable.amount,
         date: incomeRecordsTable.date,
@@ -4203,28 +4154,10 @@ router.get("/admin/finance/transactions", requireAdminOrSubAdmin, async (req: Re
 
     const [purchases, orders, manualIncome] = await Promise.all([
       wantType("purchase")
-        ? db.select({
-            id: purchasesTable.id,
-            amount: purchasesTable.amount,
-            currency: purchasesTable.currency,
-            createdAt: purchasesTable.createdAt,
-            planCode: purchasesTable.planCode,
-            productName: purchasesTable.productName,
-            paymentChannel: purchasesTable.paymentChannel,
-            paymentGateway: purchasesTable.paymentGateway,
-            userId: purchasesTable.userId,
-          }).from(purchasesTable).where(eq(purchasesTable.status, "completed"))
+        ? loadFinanceSales().then(({ sales }) => sales.filter(p => p.status === "completed"))
         : Promise.resolve([] as any[]),
       wantType("order")
-        ? db.select({
-            id: ordersTable.id,
-            amount: ordersTable.amount,
-            createdAt: ordersTable.createdAt,
-            planCode: ordersTable.planCode,
-            productName: ordersTable.productName,
-            paymentGateway: ordersTable.paymentGateway,
-            userId: ordersTable.userId,
-          }).from(ordersTable).where(eq(ordersTable.status, "paid"))
+        ? loadFinanceSales().then(({ creditOrders }) => creditOrders.filter(o => o.status === "paid"))
         : Promise.resolve([] as any[]),
       wantType("manual")
         ? db.select({
@@ -4293,7 +4226,7 @@ router.get("/admin/finance/transactions", requireAdminOrSubAdmin, async (req: Re
       const amountTWD = isTwd ? amount : toTWD(amount, currency);
       const user = userMap.get(p.userId);
       rows.push({
-        id: `purchase-${p.id}`,
+        id: p.financeId,
         type: "purchase",
         date: new Date(p.createdAt).toISOString(),
         customerName: user?.name || "",
