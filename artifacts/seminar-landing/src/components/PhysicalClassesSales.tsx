@@ -48,9 +48,9 @@ export function PhysicalClassesHero() {
     <div className="pc-rise pc-panel-head min-w-0">
       <Pill icon={Sparkles}>AI大學 直播實作課 · {CFG.toolName}</Pill>
       <h1 className="mt-3 text-[2rem] font-black leading-[1.15] sm:text-4xl md:text-5xl">
-        AI 超級主理人<span className="block mt-2 text-[0.65em] bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">｜打造你的第一支 AI 數位軍團</span>
+        AI 超級主理人<span className="block mt-2 text-[0.65em] bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">｜部署你的 24 小時全自動 AI 商業變現團隊</span>
       </h1>
-      <p className="mt-3 text-lg font-black leading-snug sm:text-xl">一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！</p>
+      <p className="mt-3 text-lg font-black leading-snug sm:text-xl">一人指揮行銷、客服與營運智能體，讓 AI 自動化幫你事業翻倍</p>
       <p className={`mt-3 text-sm leading-relaxed sm:text-base ${MUTED}`}>網站做好了，事情還是全靠自己？用 {CFG.toolName} 建立有職務、有工作說明書的 AI 員工，由你指揮、由你把關。</p>
       {videoUrl && <div className={`mt-5 overflow-hidden rounded-2xl border-[6px] border-[#142b56] bg-[#142b56] shadow-lg ${isVideoFile ? "mx-auto aspect-[9/16] w-full max-w-[320px]" : "aspect-video"}`}>
         {isVideoFile ? <video src={videoUrl} controls playsInline preload="metadata" autoPlay={false}
