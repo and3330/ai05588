@@ -1,5 +1,24 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { MotionConfig } from "framer-motion";
 import { PACK, ROLE_CARDS, SKILL_COUNT, visibleSkillGroups } from "@/config/aiEmployeePack";
+import { TextAnimate } from "@/components/magicui/text-animate";
+import { BlurFade } from "@/components/magicui/blur-fade";
+import { MagicCard, MAGIC_CARD_CSS } from "@/components/magicui/magic-card";
+import { FlickeringGrid } from "@/components/magicui/flickering-grid";
+
+/** 區塊標題：捲到時由模糊淡入（Magic UI Blur Fade）。 */
+function H2({ children, className }: { children: ReactNode; className?: string }) {
+  return <BlurFade><h2 className={className}>{children}</h2></BlurFade>;
+}
+
+/** 低調科技感背景：暖胡桃色閃爍格點，四周淡出（Magic UI Flickering Grid）。 */
+function TechBackdrop({ opacity = 0.22 }: { opacity?: number }) {
+  return (
+    <div className="aep-backdrop" aria-hidden="true">
+      <FlickeringGrid squareSize={3} gridGap={7} flickerChance={0.12} color="#8B6B4A" maxOpacity={opacity} />
+    </div>
+  );
+}
 
 // 一頁式銷售頁：「一包帶走的 AI 員工」(US$29)。規格見 src/config/aiEmployeePack.ts 開頭說明。
 // 追蹤沿用全站已載入的 Meta Pixel 與 GA4；不帶任何客戶資料。
@@ -203,8 +222,9 @@ export default function AiEmployeePack() {
   const aiWrote = PACK.showAiWrote;
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="aep">
-      <style>{CSS}</style>
+      <style>{CSS + MAGIC_CARD_CSS}</style>
       {PACK.preview && <div className="aep-preview-bar">預覽版：黃底【待確認】是還沒定的內容，灰色框是待補的圖。老闆核准前不上正式網址、不開金流。</div>}
 
       <header className="aep-nav">
@@ -215,21 +235,25 @@ export default function AiEmployeePack() {
       <main>
         {/* 1 Hero */}
         <section id="hero" className="aep-sec aep-hero">
+          <TechBackdrop />
           <div className="aep-wide aep-hero-grid">
             <div>
+              <BlurFade delay={0.05}><span className="aep-eyebrow">AI 員工上班手冊｜{SKILL_COUNT} 個技能＋20 張角色卡</span></BlurFade>
               {aiWrote ? (
                 <>
-                  <h1>這一頁銷售文案，不是我寫的。<br />是我的 AI 行銷副總，凌晨兩點寫的。</h1>
-                  <p className="aep-lead">我公司的行銷、腳本、分鏡、客服，每天都是 AI 員工在做。我把它們的 {SKILL_COUNT} 份「上班手冊」整理成一包，你可以直接交給你的 AI。</p>
+                  <TextAnimate as="h1" by="character" duration={1.2} startOnView={false}>{"這一頁銷售文案，不是我寫的。\n是我的 AI 行銷副總，凌晨兩點寫的。"}</TextAnimate>
+                  <BlurFade delay={0.9}><p className="aep-lead">我公司的行銷、腳本、分鏡、客服，每天都是 AI 員工在做。我把它們的 {SKILL_COUNT} 份「上班手冊」整理成一包，你可以直接交給你的 AI。</p></BlurFade>
                 </>
               ) : (
                 <>
-                  <h1>我的公司，行銷、寫腳本、拆分鏡、回客服，每天都是 AI 員工在做。</h1>
-                  <p className="aep-lead">今天，我把它們的「上班手冊」交給你。</p>
+                  <TextAnimate as="h1" by="character" duration={1.2} startOnView={false}>我的公司，行銷、寫腳本、拆分鏡、回客服，每天都是 AI 員工在做。</TextAnimate>
+                  <BlurFade delay={0.9}><p className="aep-lead">今天，我把它們的「上班手冊」交給你。</p></BlurFade>
                 </>
               )}
-              <p className="aep-small">這不是給你上的課，是給你的 AI 上的課。｜AI員工的起源</p>
-              <ScrollLink to="day">看看我的 AI 員工怎麼上班 ↓</ScrollLink>
+              <BlurFade delay={1.1}>
+                <p className="aep-small">這不是給你上的課，是給你的 AI 上的課。｜AI員工的起源</p>
+                <ScrollLink to="day">看看我的 AI 員工怎麼上班 ↓</ScrollLink>
+              </BlurFade>
             </div>
             <div className="aep-desk" role="img" aria-label="深夜暖燈下的木書桌，筆電上一份文件正在自己寫出來，椅子是空的">
               {PACK.preview && <span className="aep-chip">示意插畫｜正式主視覺另做（AI 生成要標註）</span>}
@@ -246,7 +270,7 @@ export default function AiEmployeePack() {
         {/* 2 我公司的一天 */}
         <section id="day" className="aep-sec">
           <div className="aep-inner">
-            <h2>不是概念，是我公司每天真的在發生的事。</h2>
+            <H2>不是概念，是我公司每天真的在發生的事。</H2>
             <ol className="aep-timeline">
               {[
                 ["我", "老闆", "我丟一句：「這週要推說明會。」"],
@@ -254,10 +278,12 @@ export default function AiEmployeePack() {
                 ["平台寫手", "平台寫手", "寫手 AI 寫好社群文，先自己查證、自己審一遍，才送到我面前。"],
                 ["腳本", "腳本＋分鏡", "腳本 AI 寫好短影音口播，分鏡 AI 拆成一格一格的畫面。"],
                 ["私訊管家", "私訊管家", "有人在留言打關鍵字，系統先公開回覆，再私訊把資料送過去。"],
-              ].map(([badge, who, text]) => (
+              ].map(([badge, who, text], i) => (
                 <li key={text}>
-                  <span className="aep-who"><span className="aep-avatar">{badge}</span><span className="aep-who-name">{who}</span></span>
-                  <span className="aep-step">{text}</span>
+                  <BlurFade className="aep-tl-row" delay={i * 0.08} direction="left">
+                    <span className="aep-who"><span className="aep-avatar">{badge}</span><span className="aep-who-name">{who}</span></span>
+                    <MagicCard className="aep-step">{text}</MagicCard>
+                  </BlurFade>
                 </li>
               ))}
               <li className="aep-timeline-last">
@@ -271,15 +297,19 @@ export default function AiEmployeePack() {
         {/* 3 痛點 */}
         <section id="pain" className="aep-sec aep-alt">
           <div className="aep-inner">
-            <h2>你的 AI 很聰明，但它不知道在你公司要怎麼做事。</h2>
+            <H2>你的 AI 很聰明，但它不知道在你公司要怎麼做事。</H2>
             <Placeholder label="同一張書桌：冷色調、桌面凌亂、家人的椅子空著（與第 1 屏暖色對比）" className="aep-cold" />
             <ul className="aep-cards">
-              <li>每開一個新對話，就要重講一次：我的品牌是什麼、口氣怎樣、哪些話不能說。</li>
-              <li>叫它寫文案，寫出來一股 AI 味，還會自己編數字。</li>
-              <li>短影音、懶人包、銷講稿，每一樣都要自己從頭想。</li>
-              <li>一天到晚回訊息、改稿、追進度，晚上回到家，孩子已經睡了。</li>
+              {[
+                "每開一個新對話，就要重講一次：我的品牌是什麼、口氣怎樣、哪些話不能說。",
+                "叫它寫文案，寫出來一股 AI 味，還會自己編數字。",
+                "短影音、懶人包、銷講稿，每一樣都要自己從頭想。",
+                "一天到晚回訊息、改稿、追進度，晚上回到家，孩子已經睡了。",
+              ].map(t => <MagicCard as="li" key={t}>{t}</MagicCard>)}
             </ul>
-            <p className="aep-big aep-center">問題不是 AI 不夠強。<br /><span className="aep-underline">是從來沒有人給它上過課。</span></p>
+            <BlurFade>
+              <p className="aep-big aep-center">問題不是 AI 不夠強。<br /><span className="aep-underline">是從來沒有人給它上過課。</span></p>
+            </BlurFade>
             <p className="aep-center"><ScrollLink to="story">那要怎麼教它？↓</ScrollLink></p>
           </div>
         </section>
@@ -289,7 +319,7 @@ export default function AiEmployeePack() {
           <div className="aep-wide aep-story-grid">
             <Placeholder label="小安老師本人照片｜溫和、自然光" className="aep-portrait" />
             <div>
-              <h2>我花了超過 US$20,000，才想通一件事。</h2>
+              <H2>我花了超過 US$20,000，才想通一件事。</H2>
               <p>我是小安老師。</p>
               <p>這幾年我自己做了大約 50 個 Replit 專案，花在 AI 系統上的錢超過 US$20,000。</p>
               <p>一開始我也是一個指令、一個指令下。<br />每換一個對話，就重講一次。</p>
@@ -312,7 +342,7 @@ export default function AiEmployeePack() {
         <section id="what" className="aep-sec aep-alt">
           <div className="aep-wide aep-what-grid">
             <div>
-              <h2>「{PACK.name}」是什麼？</h2>
+              <H2>「{PACK.name}」是什麼？</H2>
               <p>它不是影片課，也不是一本電子書。</p>
               <p><strong>它是一包給 AI 讀的工作流程，我們叫它「技能」。</strong><br />每個技能是一個資料夾，裡面有一份說明文件，寫清楚：什麼時候用、需要什麼資料、步驟、怎麼檢查、要交出什麼、哪些事要先問你。</p>
               <p>你把它交給你的 AI，再把裡面標【】的地方換成你自己的生意，它就會照著你的規矩做事。</p>
@@ -335,7 +365,7 @@ export default function AiEmployeePack() {
         {/* 6 裡面有什麼 */}
         <section id="inside" className="aep-sec">
           <div className="aep-inner">
-            <h2>{SKILL_COUNT} 個技能，{groups.length + 1} 組工作，一位一位 AI 員工裝起來。</h2>
+            <H2>{SKILL_COUNT} 個技能，{groups.length + 1} 組工作，一位一位 AI 員工裝起來。</H2>
             <Accordion
               defaultOpen={0}
               onOpen={(i) => track(null, { name: "select_content", params: { content_type: "skill_group", item_id: String(i + 1) } })}
@@ -377,12 +407,14 @@ export default function AiEmployeePack() {
         {/* 7 換成你的公司 */}
         <section id="yours" className="aep-sec aep-alt">
           <div className="aep-inner">
-            <h2>第 2 屏那一天，換成你的生意也可以。</h2>
+            <H2>第 2 屏那一天，換成你的生意也可以。</H2>
             <p>你不用先有一個團隊。</p>
             <ol className="aep-hire">
-              <li><span className="aep-num">1</span>先裝一位：讓它開工前先查你的資料，不再亂猜。</li>
-              <li><span className="aep-num">2</span>再裝一位：讓它用你的口氣寫社群文，寫完先自己審。</li>
-              <li><span className="aep-num">3</span>再裝一位：讓它把你的一句想法，寫成 60 秒的口播稿。</li>
+              {[
+                "先裝一位：讓它開工前先查你的資料，不再亂猜。",
+                "再裝一位：讓它用你的口氣寫社群文，寫完先自己審。",
+                "再裝一位：讓它把你的一句想法，寫成 60 秒的口播稿。",
+              ].map((t, i) => <MagicCard as="li" key={t}><span className="aep-hire-row"><span className="aep-num">{i + 1}</span>{t}</span></MagicCard>)}
             </ol>
             <p>一位一位加，加到有一天你發現：<br />你做的事，只剩下判斷和按確認。</p>
             <p>會碰到發布、排程、私訊的技能，都寫好了：<strong>要先問你，你核准才做。</strong></p>
@@ -393,14 +425,14 @@ export default function AiEmployeePack() {
         {/* 8 怎麼開始用 */}
         <section id="howto" className="aep-sec">
           <div className="aep-wide">
-            <h2 className="aep-center">裝一個、試一個，三步就能上手。</h2>
+            <H2 className="aep-center">裝一個、試一個，三步就能上手。</H2>
             <ol className="aep-steps">
-              <li><span className="aep-step-no">1</span>打開你要的技能資料夾，把說明文件整份複製。</li>
-              <li>
+              <MagicCard as="li"><span className="aep-step-no">1</span>打開你要的技能資料夾，把說明文件整份複製。</MagicCard>
+              <MagicCard as="li">
                 <span className="aep-step-no">2</span>貼給你的 AI，說：
                 <CopyQuote text="請把這份存成技能。我的生意是【一句話】，請把標【】的地方改成我的版本，不確定的先問我。" />
-              </li>
-              <li><span className="aep-step-no">3</span>給它一個小任務試跑一次，順了再裝下一個。</li>
+              </MagicCard>
+              <MagicCard as="li"><span className="aep-step-no">3</span>給它一個小任務試跑一次，順了再裝下一個。</MagicCard>
             </ol>
             <p className="aep-center">新手建議從「知識庫先查後寫回」開始，照附的「建議先裝的 5 個」一個一個來。</p>
             <p className="aep-center aep-small">檔案裡寫好、也實際示範過的是 Grok Bot。<Todo>其他 AI 工具是否實測</Todo></p>
@@ -410,7 +442,7 @@ export default function AiEmployeePack() {
         {/* 9 比較 */}
         <section id="compare" className="aep-sec aep-alt">
           <div className="aep-inner">
-            <h2 className="aep-center">你可以自己摸，也可以直接帶走我們摸好的。</h2>
+            <H2 className="aep-center">你可以自己摸，也可以直接帶走我們摸好的。</H2>
             <div className="aep-table-wrap">
               <table className="aep-table">
                 <thead>
@@ -434,9 +466,9 @@ export default function AiEmployeePack() {
         {/* 10 適合誰 */}
         <section id="fit" className="aep-sec">
           <div className="aep-inner">
-            <h2 className="aep-center">這包是給想自己當老闆的人。</h2>
+            <H2 className="aep-center">這包是給想自己當老闆的人。</H2>
             <div className="aep-fit">
-              <div className="aep-fit-yes">
+              <MagicCard className="aep-fit-yes">
                 <h3>適合你，如果你：</h3>
                 <ul className="aep-checks">
                   <li>正在做或想做一人公司、小團隊，什麼事都自己扛</li>
@@ -444,7 +476,7 @@ export default function AiEmployeePack() {
                   <li>想把時間花在判斷和創作上，而不是一直重複交代</li>
                   <li>願意花一點時間，把【】換成你自己的內容</li>
                 </ul>
-              </div>
+              </MagicCard>
               <div className="aep-fit-no">
                 <h3>可能不適合你，如果你：</h3>
                 <ul className="aep-circles">
@@ -460,11 +492,13 @@ export default function AiEmployeePack() {
         {/* 11 信任 */}
         <section id="proof" className="aep-sec aep-alt">
           <div className="aep-inner">
-            <h2 className="aep-center">我們自己用，也教了很多人用。</h2>
+            <H2 className="aep-center">我們自己用，也教了很多人用。</H2>
             <ul className="aep-wood">
-              <li><span>《AI 創業家》累積</span><strong>1,000+ 學員</strong></li>
-              <li><span>自己開發約</span><strong>50 個 Replit 專案</strong></li>
-              <li><span>AI 系統累計花費</span><strong>超過 US$20,000</strong></li>
+              {[["《AI 創業家》累積", "1,000+ 學員"], ["自己開發約", "50 個 Replit 專案"], ["AI 系統累計花費", "超過 US$20,000"]].map(([a, b]) => (
+                <MagicCard as="li" key={b} background="#d6bf9c" gradientColor="rgba(255,244,222,.55)" gradientFrom="#F2E3C8" gradientTo="#8B6B4A">
+                  <span className="aep-wood-row"><span>{a}</span><strong>{b}</strong></span>
+                </MagicCard>
+              ))}
             </ul>
             {PACK.preview && <p className="aep-center"><Todo>學員見證、廣告成效、認證履歷都先隱藏，真實佐證＋本人同意到位才開</Todo></p>}
           </div>
@@ -473,8 +507,8 @@ export default function AiEmployeePack() {
         {/* 12 價格 */}
         <section id="price" className="aep-sec">
           <div className="aep-inner">
-            <h2 className="aep-center">把我每天在用的流程，用 US${PACK.price} 帶回家。</h2>
-            <div className="aep-price-card">
+            <H2 className="aep-center">把我每天在用的流程，用 US${PACK.price} 帶回家。</H2>
+            <MagicCard className="aep-price-card" gradientSize={320} background="#d6bf9c" gradientColor="rgba(255,244,222,.5)" gradientFrom="#F2E3C8" gradientTo="#8B6B4A">
               <p className="aep-price-name">{PACK.name}</p>
               <p className="aep-price">US${PACK.price}</p>
               <p className="aep-price-note">一次付費</p>
@@ -489,7 +523,7 @@ export default function AiEmployeePack() {
               <p className="aep-small aep-center">付款方式：<Todo>金流平台</Todo>｜交付方式：<Todo>交付方式</Todo></p>
               <BuyButton position="section12" label={`立即帶走｜US$${PACK.price} →`} />
               <p className="aep-small aep-center">付款後<Todo>多久、用什麼方式</Todo>收到檔案</p>
-            </div>
+            </MagicCard>
           </div>
         </section>
 
@@ -509,7 +543,7 @@ export default function AiEmployeePack() {
         {/* 14 FAQ */}
         <section id="faq" className="aep-sec">
           <div className="aep-inner">
-            <h2 className="aep-center">常見問題</h2>
+            <H2 className="aep-center">常見問題</H2>
             <Accordion
               variant="lines"
               onOpen={(i) => track(null, { name: "select_content", params: { content_type: "faq", item_id: `Q${i + 1}` } })}
@@ -537,7 +571,7 @@ export default function AiEmployeePack() {
             <div className="aep-next-card">
               <Placeholder label="課堂照（學員臉打碼或取得同意）" className="aep-class" />
               <div>
-                <h2>想要我帶著你一起建？</h2>
+                <H2>想要我帶著你一起建？</H2>
                 <p>這一包是工具。<br />如果你想要我現場示範，帶你從零把一整個 AI 團隊建起來、串起來、驗收，可以先來聽一場免費線上說明會，再看看《AI 超級主理人》實戰班適不適合你。</p>
                 {PACK.preview && <p><Todo>課名（《AI 超級主理人》vs「GrokBOT AI 員工實戰班」）；買過這包報名有無折抵</Todo></p>}
                 <SeminarLink variant="button" label="報名免費線上說明會 →" />
@@ -548,9 +582,10 @@ export default function AiEmployeePack() {
 
         {/* 16 最後 CTA */}
         <section id="final" className="aep-sec aep-final">
+          <TechBackdrop opacity={0.18} />
           <div className="aep-wide aep-final-grid">
             <div>
-              <h2>把我每天在用的方法，帶回去教你的 AI。</h2>
+              <H2>把我每天在用的方法，帶回去教你的 AI。</H2>
               {aiWrote
                 ? <p>你剛剛讀完的這一頁，是我的 AI 員工寫的。<br />我只做了一件事：看過，按確認。</p>
                 : <p>這一頁的每一個流程，都是我公司每天在跑的。<br />我做的事，只有看過、按確認。</p>}
@@ -579,6 +614,7 @@ export default function AiEmployeePack() {
           : <button type="button" className="aep-btn aep-btn-primary aep-btn-sm" disabled tabIndex={-1}>尚未開放</button>}
       </div>
     </div>
+    </MotionConfig>
   );
 }
 
@@ -609,8 +645,16 @@ const CSS = `
 .aep-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .aep-preview-bar{background:var(--todo);color:#6b5200;font-size:14px;text-align:center;padding:6px 16px}
 .aep-nav{position:sticky;top:0;z-index:20;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px;background:rgba(247,243,236,.88);backdrop-filter:blur(6px);border-bottom:1px solid rgba(139,107,74,.15)}
-.aep-sec{padding:72px 16px}
+.aep-sec{padding:72px 16px;position:relative}
 .aep-alt{background:var(--alt)}
+/* Magic UI 動態背景：閃爍格點，四周用遮罩淡出，內容疊在上面 */
+.aep-backdrop{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;-webkit-mask-image:radial-gradient(ellipse 75% 70% at 50% 40%,#000 25%,transparent 80%);mask-image:radial-gradient(ellipse 75% 70% at 50% 40%,#000 25%,transparent 80%)}
+.aep-hero>.aep-wide,.aep-final>.aep-wide{position:relative;z-index:1}
+.aep-hero{background:radial-gradient(ellipse 60% 50% at 20% 20%,rgba(216,195,165,.35),transparent 70%),var(--bg)}
+.aep-eyebrow{display:inline-block;margin-bottom:18px;padding:4px 14px;border:1px solid rgba(139,107,74,.35);border-radius:999px;font-size:13px;letter-spacing:.08em;color:var(--walnut);background:rgba(251,248,243,.7);backdrop-filter:blur(4px)}
+.aep-tl-row{display:flex;gap:14px;align-items:center;width:100%}
+.aep-hire-row{display:flex;gap:12px;align-items:center}
+.aep-wood-row{display:flex;flex-direction:column}
 .aep-inner{max-width:680px;margin:0 auto}
 .aep-wide{max-width:1040px;margin:0 auto}
 .aep-lead{font-size:17px}
@@ -694,7 +738,7 @@ const CSS = `
 .aep-text-link{display:inline-block;margin-top:14px;font-weight:700}
 /* 換成你的 */
 .aep-hire{list-style:none;padding:0;margin:0 0 20px;display:grid;gap:10px}
-.aep-hire li{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow);font-size:16px}
+.aep-hire li{background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow);font-size:16px}
 .aep-num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
 /* 三步 */
 .aep-steps{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px}
@@ -727,7 +771,7 @@ const CSS = `
 .aep-fit h3{font-size:16px}
 /* 信任 */
 .aep-wood{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:12px}
-.aep-wood li{background:linear-gradient(180deg,#dcc7a8,#cfb690);border-radius:12px;padding:18px 16px;text-align:center;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.aep-wood li{background:linear-gradient(180deg,#dcc7a8,#cfb690);border-radius:12px;padding:18px 16px;text-align:center;box-shadow:var(--shadow)}
 .aep-wood span{font-size:13px;color:#5d4630}
 .aep-wood strong{font-size:26px;line-height:1.4}
 /* 價格 */
