@@ -19,6 +19,7 @@ import { FreeSeminarCard } from "../components/FreeSeminarCard";
 import { tracking } from "../lib/tracking";
 
 const IndustryTestimonialsSection = lazy(() => import("../components/IndustryTestimonialsSection").then((m) => ({ default: m.IndustryTestimonialsSection })));
+const StudentVideoTestimonials = lazy(() => import("../components/StudentVideoTestimonials").then((m) => ({ default: m.StudentVideoTestimonials })));
 const StudentShowcaseSection = lazy(() => import("../components/StudentShowcaseSection").then((m) => ({ default: m.StudentShowcaseSection })));
 const CoursePreviewSection = lazy(() => import("../components/CoursePreviewSection").then((m) => ({ default: m.CoursePreviewSection })));
 const InstructorSection = lazy(() => import("../components/InstructorSection").then((m) => ({ default: m.InstructorSection })));
@@ -231,6 +232,7 @@ export default function Home() {
                 {/* ===== Remaining sections, kept inside the left column so the sidebar stays beside them ===== */}
                 <div className="-mx-3 sm:-mx-6 lg:mx-0 [&_section]:!py-10 sm:[&_section]:!py-14 [&_section]:!min-h-0">
                   <Suspense fallback={<div className="min-h-[40vh]" />}>
+                    <StudentVideoTestimonials />
                     <IndustryTestimonialsSection />
                     <StudentShowcaseSection />
                     <CoursePreviewSection />
