@@ -394,6 +394,10 @@ async function handlePay4uApproved(storeApplyNo: string, orderAmount: number, cu
       });
     }
   }
+  await (await import("./lib/entrepreneurFulfillment")).afterLandingPurchase({
+    gateway: "pay4u", sessionId: storeApplyNo, userId, email, name: customerName,
+    isNewUser, planCode: welcomePlanCode, courseSlugs: welcomeCourseSlugs,
+  });
 
   try {
     const [agreement] = await db

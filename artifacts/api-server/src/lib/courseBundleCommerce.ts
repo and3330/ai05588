@@ -379,6 +379,7 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
   await tx.update(ordersTable).set({status:"paid",updatedAt:now}).where(eq(ordersTable.id,row.orderId));
   await tx.update(usersTable).set({isActive:true,lifecycleStage:"paid"}).where(eq(usersTable.id,row.userId));
   await (await import("./learnerNotifications")).queuePaidOrderNotice(tx, row.orderId);
+  await (await import("./entrepreneurFulfillment")).fulfillEntrepreneurOrderSafely(tx, row.orderId);
   await claimPartyInvites(tx, input.gateway, input.reference);
   return true;
 }

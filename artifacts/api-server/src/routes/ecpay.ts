@@ -820,6 +820,10 @@ async function handleEcpayInstallmentSuccess(
       });
     }
   }
+  await (await import("../lib/entrepreneurFulfillment")).afterLandingPurchase({
+    gateway: "ecpay", sessionId: merchantTradeNo, userId, email, name: customerName, isNewUser,
+    planCode: welcomePlanCode ?? cfPlanCode, courseSlugs: welcomeCourseSlugs,
+  });
 
   try {
     const [agreement] = await db

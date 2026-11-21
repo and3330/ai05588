@@ -540,6 +540,10 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   } else {
     console.log(`User already exists (${customerEmail}), purchase recorded. No password email needed.`);
   }
+  if (!isGlobal) await (await import("./lib/entrepreneurFulfillment")).afterLandingPurchase({
+    gateway: "stripe", sessionId: session.id, userId, email: customerEmail, name: customerName,
+    isNewUser, planCode: welcomePlanCode, courseSlugs: welcomeCourseSlugs,
+  });
 
   if (isGlobal) {
     // Skip TW-specific agreement email + LINE/ManyChat for global purchases.

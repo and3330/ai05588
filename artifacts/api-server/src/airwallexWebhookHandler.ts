@@ -435,6 +435,10 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       });
     }
   }
+  if (!isGlobal) await (await import("./lib/entrepreneurFulfillment")).afterLandingPurchase({
+    gateway: "airwallex", airwallexIntentId: intent.id, userId, email: customerEmail, name: customerName,
+    isNewUser, planCode: welcomePlanCode, courseSlugs: welcomeCourseSlugs,
+  });
 
   if (isGlobal) {
     // Skip TW-specific agreement email + LINE/ManyChat for global purchases.
