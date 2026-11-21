@@ -10,7 +10,7 @@ const videoFiles = [
   "testimonial-ruirui-v2",
 ];
 
-export function StudentVideoTestimonials() {
+export function StudentVideoTestimonials({ layout = "course" }: { layout?: "course" | "physical" }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [failedVideos, setFailedVideos] = useState<string[]>([]);
 
@@ -25,8 +25,8 @@ export function StudentVideoTestimonials() {
   };
 
   return (
-    <section className="relative bg-background py-24" aria-labelledby="student-video-testimonials-title">
-      <div className="container mx-auto min-w-0 px-4 sm:px-6 lg:px-8">
+    <section className={layout === "physical" ? "pc-panel min-w-0" : "relative bg-background py-24"} aria-labelledby="student-video-testimonials-title">
+      <div className={layout === "physical" ? "min-w-0" : "container mx-auto min-w-0 px-4 sm:px-6 lg:px-8"}>
         <div className="mb-8 text-center">
           <h2 id="student-video-testimonials-title" className="mb-4 text-3xl font-bold leading-tight text-foreground md:text-4xl">
             學員見證
@@ -60,7 +60,9 @@ export function StudentVideoTestimonials() {
             const title = `學員見證 ${String(index + 1).padStart(2, "0")}`;
             const url = `https://gork.b-cdn.net/videos/class-testimonials/${file}.mp4`;
             return (
-              <div key={file} data-testid="student-testimonial-video" className="w-[70%] min-w-0 shrink-0 snap-start sm:w-[calc((100%-2rem)/3)]">
+              <div key={file} data-testid="student-testimonial-video" className={layout === "physical"
+                ? "w-[70%] max-w-[240px] min-w-0 shrink-0 snap-start sm:w-[220px]"
+                : "w-[70%] min-w-0 shrink-0 snap-start sm:w-[calc((100%-2rem)/3)]"}>
                 <div className="overflow-hidden rounded-xl border border-border bg-black">
                   <video
                     src={`${url}#t=0.1`}

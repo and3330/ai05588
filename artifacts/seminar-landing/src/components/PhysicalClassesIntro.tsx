@@ -1,6 +1,7 @@
 // Concise intro for /physical-classes (before #team): videos → pain hook → four themes → workflow examples.
 import { ArrowRight, Bot, FileText, UserCheck, Target, ShieldCheck } from "lucide-react";
 import { PhysicalClassesMarketingVideos } from "./PhysicalClassesMarketingVideos";
+import { StudentVideoTestimonials } from "./StudentVideoTestimonials";
 
 const MUTED = "text-[hsl(240_10%_32%)]";
 const CARD = "rounded-2xl border-2 border-border bg-card";
@@ -28,6 +29,7 @@ const FLOWS = [
 
 export function PhysicalClassesIntro() {
   return <>
+    <StudentVideoTestimonials layout="physical" />
     <PhysicalClassesMarketingVideos />
 
     <section id="confirm" className="pc-panel" aria-labelledby="confirm-h">
