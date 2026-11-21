@@ -8,7 +8,7 @@ declare module "express-session" {
   }
 }
 const router = Router();
-const scopes = ["courses:read", "cohorts:read", "cohorts:draft", "orders:read", "forum:read", "forum:draft"];
+const scopes = ["courses:read", "cohorts:read", "cohorts:draft", "orders:read", "forum:read", "forum:draft", "finance:read", "finance:write"];
 export const roleScopes = (role: string) => role === "admin" ? scopes : ["orders:read"];
 const resource = () => `${origin()}/mcp`;
 
@@ -92,7 +92,7 @@ router.get("/oauth/authorize", route(async (req, res) => {
   req.session.mcpConsent = { userId: user.id, clientId: client.id, redirectUri: q.redirect_uri, challenge: q.code_challenge,
     state: q.state, scope: [...new Set(requested)].join(" "), nonce: hash(nonce), expires: Date.now() + 600000 };
   await new Promise<void>((resolve, reject) => req.session.save(e => e ? reject(e) : resolve()));
-  const labels: Record<string, string> = { "courses:read": "查閱課程", "cohorts:read": "查閱梯次與遮罩報名資料", "cohorts:draft": "建立／編輯草稿梯次（不可上架）", "orders:read": "查閱訂單與購買（不可修改金流）", "forum:read": "查閱留言", "forum:draft": "擬定回覆草稿（需管理員確認）" };
+  const labels: Record<string, string> = { "courses:read": "查閱課程", "cohorts:read": "查閱梯次與遮罩報名資料", "cohorts:draft": "建立／編輯草稿梯次（不可上架）", "orders:read": "查閱訂單與購買（不可修改金流）", "forum:read": "查閱留言", "forum:draft": "擬定回覆草稿（需管理員確認）", "finance:read": "查閱支出記錄、按課程損益與廣告 ROAS", "finance:write": "新增支出記錄（如每日廣告費；不能修改或刪除）" };
   res.type("html").send(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>授權應用｜AI大學</title>
     <style>body{font:16px system-ui;background:#f7f5fc;color:#211f30;margin:0;padding:24px}main{max-width:560px;margin:6vh auto;background:white;padding:32px;border-radius:20px}li{margin:14px 0}button{padding:14px 24px;margin:8px;border:1px solid #6740ba;border-radius:8px;cursor:pointer}button:focus-visible{outline:3px solid #4930aa}button[value=allow]{background:#6035b1;color:white}</style>
     <main><h1>授權應用程式</h1><h2>${escapeHtml(client.name)}</h2><p>這是第三方應用，請確認你信任此應用。授權不包含退款、刪除、金流修改或直接發文。</p>

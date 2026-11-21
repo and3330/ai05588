@@ -33,7 +33,7 @@ const fmt = (s: string | null | undefined) => {
   const d = new Date(s);
   return isNaN(d.getTime()) ? "—" : d.toLocaleString("zh-TW", { dateStyle: "medium", timeStyle: "short" });
 };
-const SCOPE_LABEL: Record<string, string> = { "forum:read": "讀取論壇", "forum:draft": "撰寫論壇回覆草稿", "courses:read": "讀取課程資訊" };
+const SCOPE_LABEL: Record<string, string> = { "forum:read": "讀取論壇", "forum:draft": "撰寫論壇回覆草稿", "courses:read": "讀取課程資訊", "finance:read": "讀取支出、課程損益與 ROAS", "finance:write": "新增支出記錄" };
 const scopeText = (s: string) => s.split(/[\s,]+/).filter(Boolean).map((x) => SCOPE_LABEL[x] || x).join("、");
 const STATUS_LABEL: Record<string, string> = { pending: "待確認", confirmed: "已發布", published: "已發布", rejected: "已拒絕", connected: "已連線", active: "已連線", error: "連線異常", expired: "授權已過期", disconnected: "已中斷" };
 
