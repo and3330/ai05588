@@ -85,11 +85,11 @@ function ScrollLink({ to, children }: { to: string; children: ReactNode }) {
   );
 }
 
-function Accordion({ items, defaultOpen = -1, onOpen }: { items: { title: ReactNode; body: ReactNode }[]; defaultOpen?: number; onOpen?: (i: number) => void }) {
+function Accordion({ items, defaultOpen = -1, onOpen, variant = "cards" }: { items: { title: ReactNode; body: ReactNode }[]; defaultOpen?: number; onOpen?: (i: number) => void; variant?: "cards" | "lines" }) {
   const [open, setOpen] = useState(defaultOpen);
   const base = useId();
   return (
-    <div className="aep-acc">
+    <div className={`aep-acc ${variant === "lines" ? "aep-acc-lines" : ""}`}>
       {items.map((it, i) => {
         const isOpen = open === i;
         return (
@@ -111,8 +111,9 @@ function Accordion({ items, defaultOpen = -1, onOpen }: { items: { title: ReactN
   );
 }
 
-function Photo({ label, className = "" }: { label: string; className?: string }) {
-  return <div className={`aep-photo ${className}`} role="img" aria-label={label}>{PACK.preview && <span className="aep-todo">【待補圖：{label}】</span>}</div>;
+/** 待補的圖：預覽版顯示灰框與說明，正式版只留灰框。 */
+function Placeholder({ label, className = "" }: { label: string; className?: string }) {
+  return <div className={`aep-ph ${className}`} role="img" aria-label={label}>{PACK.preview ? label : null}</div>;
 }
 
 const SECTION_IDS = ["hero", "day", "pain", "story", "what", "inside", "yours", "howto", "compare", "fit", "proof", "price", "refund", "faq", "next", "final"];
@@ -204,76 +205,89 @@ export default function AiEmployeePack() {
   return (
     <div className="aep">
       <style>{CSS}</style>
-      {PACK.preview && <div className="aep-preview-bar">預覽版：黃底【待確認】是還沒定的內容，老闆核准前不上正式網址、不開金流。</div>}
+      {PACK.preview && <div className="aep-preview-bar">預覽版：黃底【待確認】是還沒定的內容，灰色框是待補的圖。老闆核准前不上正式網址、不開金流。</div>}
 
       <header className="aep-nav">
-        <span className="aep-brand">小安老師｜AI員工的起源</span><Todo>品牌名與 logo</Todo>
+        <span className="aep-brand">小安老師｜AI員工的起源</span>
+        <Todo>品牌名與 logo</Todo>
       </header>
 
       <main>
         {/* 1 Hero */}
         <section id="hero" className="aep-sec aep-hero">
-          <div className="aep-inner">
-            {aiWrote ? (
-              <>
-                <h1>這一頁銷售文案，不是我寫的。<br />是我的 AI 行銷副總，凌晨兩點寫的。</h1>
-                <p className="aep-lead">我公司的行銷、腳本、分鏡、客服，每天都是 AI 員工在做。<br />我把它們的 {SKILL_COUNT} 份「上班手冊」整理成一包，你可以直接交給你的 AI。</p>
-              </>
-            ) : (
-              <>
-                <h1>我的公司，行銷、寫腳本、拆分鏡、回客服，每天都是 AI 員工在做。</h1>
-                <p className="aep-lead">今天，我把它們的「上班手冊」交給你。</p>
-              </>
-            )}
+          <div className="aep-wide aep-hero-grid">
+            <div>
+              {aiWrote ? (
+                <>
+                  <h1>這一頁銷售文案，不是我寫的。<br />是我的 AI 行銷副總，凌晨兩點寫的。</h1>
+                  <p className="aep-lead">我公司的行銷、腳本、分鏡、客服，每天都是 AI 員工在做。我把它們的 {SKILL_COUNT} 份「上班手冊」整理成一包，你可以直接交給你的 AI。</p>
+                </>
+              ) : (
+                <>
+                  <h1>我的公司，行銷、寫腳本、拆分鏡、回客服，每天都是 AI 員工在做。</h1>
+                  <p className="aep-lead">今天，我把它們的「上班手冊」交給你。</p>
+                </>
+              )}
+              <p className="aep-small">這不是給你上的課，是給你的 AI 上的課。｜AI員工的起源</p>
+              <ScrollLink to="day">看看我的 AI 員工怎麼上班 ↓</ScrollLink>
+            </div>
             <div className="aep-desk" role="img" aria-label="深夜暖燈下的木書桌，筆電上一份文件正在自己寫出來，椅子是空的">
-              <div className="aep-screen"><span className="aep-typing">這週要推說明會，先查知識庫……</span><span className="aep-caret" aria-hidden="true" /></div>
+              {PACK.preview && <span className="aep-chip">示意插畫｜正式主視覺另做（AI 生成要標註）</span>}
+              <div className="aep-laptop" aria-hidden="true">
+                <div className="aep-screen">
+                  <span className="aep-line aep-line-1" /><span className="aep-line aep-line-2" /><span className="aep-line aep-line-3" /><span className="aep-line aep-line-4" />
+                </div>
+              </div>
               <div className="aep-chair" aria-hidden="true" />
             </div>
-            <p className="aep-small">這不是給你上的課，是給你的 AI 上的課。｜AI員工的起源</p>
-            <ScrollLink to="day">看看我的 AI 員工怎麼上班 ↓</ScrollLink>
           </div>
         </section>
 
         {/* 2 我公司的一天 */}
-        <section id="day" className="aep-sec aep-alt">
+        <section id="day" className="aep-sec">
           <div className="aep-inner">
             <h2>不是概念，是我公司每天真的在發生的事。</h2>
             <ol className="aep-timeline">
               {[
-                ["點子王", "我丟一句：「這週要推說明會。」"],
-                ["總經理", "AI 員工先查公司的知識庫，開好需求單，分給寫手和設計。"],
-                ["平台寫手", "寫手 AI 寫好社群文，先自己查證、自己審一遍，才送到我面前。"],
-                ["分鏡導演", "腳本 AI 寫好短影音口播，分鏡 AI 拆成一格一格的畫面。"],
-                ["私訊管家", "有人在留言打關鍵字，系統先公開回覆，再私訊把資料送過去。"],
-              ].map(([who, text]) => (
-                <li key={text}><span className="aep-avatar" aria-label={who}>{who.slice(0, 2)}</span><span>{text}</span></li>
+                ["我", "老闆", "我丟一句：「這週要推說明會。」"],
+                ["點子王", "點子王", "AI 員工先查公司的知識庫，開好需求單，分給寫手和設計。"],
+                ["平台寫手", "平台寫手", "寫手 AI 寫好社群文，先自己查證、自己審一遍，才送到我面前。"],
+                ["腳本", "腳本＋分鏡", "腳本 AI 寫好短影音口播，分鏡 AI 拆成一格一格的畫面。"],
+                ["私訊管家", "私訊管家", "有人在留言打關鍵字，系統先公開回覆，再私訊把資料送過去。"],
+              ].map(([badge, who, text]) => (
+                <li key={text}>
+                  <span className="aep-who"><span className="aep-avatar">{badge}</span><span className="aep-who-name">{who}</span></span>
+                  <span className="aep-step">{text}</span>
+                </li>
               ))}
-              <li><span className="aep-avatar aep-avatar-you" aria-label="老闆">確認</span><span>我做的事只有兩件：<strong>看一眼，按確認。</strong></span></li>
+              <li className="aep-timeline-last">
+                <Placeholder label="老闆按下「確認」的手部特寫（真實照片）" className="aep-hand" />
+                <span className="aep-step">我做的事只有兩件：<strong>看一眼，按確認。</strong><br />花錢、發布、寄信，沒有我按確認，它們一件都不會做。</span>
+              </li>
             </ol>
-            <p className="aep-note">花錢、發布、寄信，沒有我按確認，它們一件都不會做。</p>
-            <ScrollLink to="pain">↓</ScrollLink>
           </div>
         </section>
 
         {/* 3 痛點 */}
-        <section id="pain" className="aep-sec">
+        <section id="pain" className="aep-sec aep-alt">
           <div className="aep-inner">
             <h2>你的 AI 很聰明，但它不知道在你公司要怎麼做事。</h2>
+            <Placeholder label="同一張書桌：冷色調、桌面凌亂、家人的椅子空著（與第 1 屏暖色對比）" className="aep-cold" />
             <ul className="aep-cards">
               <li>每開一個新對話，就要重講一次：我的品牌是什麼、口氣怎樣、哪些話不能說。</li>
               <li>叫它寫文案，寫出來一股 AI 味，還會自己編數字。</li>
               <li>短影音、懶人包、銷講稿，每一樣都要自己從頭想。</li>
               <li>一天到晚回訊息、改稿、追進度，晚上回到家，孩子已經睡了。</li>
             </ul>
-            <p className="aep-big">問題不是 AI 不夠強。<br />是<strong>從來沒有人給它上過課。</strong></p>
-            <ScrollLink to="story">那要怎麼教它？↓</ScrollLink>
+            <p className="aep-big aep-center">問題不是 AI 不夠強。<br /><span className="aep-underline">是從來沒有人給它上過課。</span></p>
+            <p className="aep-center"><ScrollLink to="story">那要怎麼教它？↓</ScrollLink></p>
           </div>
         </section>
 
         {/* 4 轉折 */}
-        <section id="story" className="aep-sec aep-alt">
-          <div className="aep-inner aep-two">
-            <Photo label="小安老師本人照片（自然光）" className="aep-portrait" />
+        <section id="story" className="aep-sec">
+          <div className="aep-wide aep-story-grid">
+            <Placeholder label="小安老師本人照片｜溫和、自然光" className="aep-portrait" />
             <div>
               <h2>我花了超過 US$20,000，才想通一件事。</h2>
               <p>我是小安老師。</p>
@@ -284,37 +298,44 @@ export default function AiEmployeePack() {
               <p>慢慢地，我的 AI 員工開始自己接需求、自己交件。<br />省下來的時間，我拿去陪家人。</p>
             </div>
           </div>
-          <div className="aep-inner">
+          <div className="aep-wide">
             <p className="aep-motto">做生意，上游是注意力，再來是判斷力，最後是原創。<br />注意力要你自己去爭取；判斷和原創，我把它寫成了流程。</p>
-            <ul className="aep-stats">
-              <li><strong>約 50 個</strong>Replit 專案</li>
-              <li><strong>US$20,000+</strong>AI 系統花費</li>
-              <li><strong>1,000+</strong>《AI 創業家》學員</li>
+            <ul className="aep-statline">
+              <li><strong>約 50 個</strong><span>Replit 專案</span></li>
+              <li><strong>US$20,000+</strong><span>AI 系統花費</span></li>
+              <li><strong>1,000+</strong><span>《AI 創業家》學員</span></li>
             </ul>
           </div>
         </section>
 
         {/* 5 這是什麼 */}
-        <section id="what" className="aep-sec">
-          <div className="aep-inner">
-            <h2>「{PACK.name}」是什麼？</h2>
-            <p>它不是影片課，也不是一本電子書。</p>
-            <p>它是一包<strong>給 AI 讀的工作流程</strong>，我們叫它「技能」。<br />每個技能是一個資料夾，裡面有一份說明文件，寫清楚：<br />什麼時候用、需要什麼資料、步驟、怎麼檢查、要交出什麼、哪些事要先問你。</p>
-            <p>你把它交給你的 AI，再把裡面標【】的地方換成你自己的生意，<br />它就會照著你的規矩做事。</p>
-            <ul className="aep-checks">
-              <li>{SKILL_COUNT} 個技能（每個一個資料夾，部分附參考檔）</li>
-              <li>20 張角色底層邏輯卡（文字卡＋圖卡）</li>
-              <li>一份目錄、一份「建議先裝的 5 個」新手順序</li>
-              {PACK.preview && <li><Todo>教學影片，確認要附才顯示這一行</Todo></li>}
-            </ul>
+        <section id="what" className="aep-sec aep-alt">
+          <div className="aep-wide aep-what-grid">
+            <div>
+              <h2>「{PACK.name}」是什麼？</h2>
+              <p>它不是影片課，也不是一本電子書。</p>
+              <p><strong>它是一包給 AI 讀的工作流程，我們叫它「技能」。</strong><br />每個技能是一個資料夾，裡面有一份說明文件，寫清楚：什麼時候用、需要什麼資料、步驟、怎麼檢查、要交出什麼、哪些事要先問你。</p>
+              <p>你把它交給你的 AI，再把裡面標【】的地方換成你自己的生意，它就會照著你的規矩做事。</p>
+              <ul className="aep-checks">
+                <li>{SKILL_COUNT} 個技能（每個一個資料夾，部分附參考檔）</li>
+                <li>20 張角色底層邏輯卡（文字卡＋圖卡）</li>
+                <li>一份目錄、一份「建議先裝的 5 個」新手順序</li>
+              </ul>
+              <Todo>教學影片，確認要附才顯示這一行</Todo>
+            </div>
+            <div className="aep-folder" role="img" aria-label="攤開的牛皮紙資料夾，露出技能卡片的邊角">
+              <span className="aep-folder-card aep-fc-1">短影音口播腳本</span>
+              <span className="aep-folder-card aep-fc-2">社群寫手通用流程</span>
+              <span className="aep-folder-card aep-fc-3">知識庫先查後寫回</span>
+              <span className="aep-folder-body" />
+            </div>
           </div>
         </section>
 
         {/* 6 裡面有什麼 */}
-        <section id="inside" className="aep-sec aep-alt">
+        <section id="inside" className="aep-sec">
           <div className="aep-inner">
             <h2>{SKILL_COUNT} 個技能，{groups.length + 1} 組工作，一位一位 AI 員工裝起來。</h2>
-            {PACK.preview && !PACK.includeUnconfirmedSkills && <p className="aep-small"><Todo>「學術專欄改寫」「角色聖經產生器」來源確認前先不列，所以目前是 {SKILL_COUNT} 個</Todo></p>}
             <Accordion
               defaultOpen={0}
               onOpen={(i) => track(null, { name: "select_content", params: { content_type: "skill_group", item_id: String(i + 1) } })}
@@ -322,91 +343,100 @@ export default function AiEmployeePack() {
                 ...groups.map(g => ({
                   title: g.title,
                   body: (
-                    <ul className="aep-skills">
-                      {g.skills.map(s => <li key={s.name}><strong>{s.name}</strong><span>{s.what}</span></li>)}
-                    </ul>
+                    <dl className="aep-skills">
+                      {g.skills.map(s => (
+                        <div key={s.name}>
+                          <dt>{s.name}</dt>
+                          <dd>{s.what}{s.unconfirmed && <> <Todo>來源授權</Todo></>}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   ),
                 })),
-                {
-                  title: `${["①", "②", "③", "④", "⑤"][groups.length] ?? "＋"} 加碼：20 張角色底層邏輯卡`,
-                  body: (
-                    <>
-                      <ul className="aep-roles">{ROLE_CARDS.map(r => <li key={r}>{r}</li>)}</ul>
-                      <p>每張卡寫好：一句話定位、向誰報告、唯一的工作、輸入、產出、流程、鐵則、交接給誰。<br />貼給你的 AI，它就知道自己是哪一位員工。</p>
-                      {PACK.preview && <p className="aep-small"><Todo>20 張圖卡縮圖牆（原尺寸逐張檢查後放上）；圖卡是否 AI 生成</Todo></p>}
-                    </>
-                  ),
-                },
               ]}
             />
+            <div className="aep-roles-box">
+              <h3>{["①", "②", "③", "④", "⑤"][groups.length] ?? "＋"} 加碼：20 張角色底層邏輯卡</h3>
+              <p>每張卡寫好：一句話定位、向誰報告、唯一的工作、輸入、產出、流程、鐵則、交接給誰。<br />貼給你的 AI，它就知道自己是哪一位員工。</p>
+              <ul className="aep-wall">
+                {ROLE_CARDS.map(r => (
+                  <li key={r}><span className="aep-card-img" aria-hidden="true">圖卡</span><span>{r}</span></li>
+                ))}
+              </ul>
+              {PACK.preview && (
+                <p className="aep-small">縮圖位置換成「角色底層邏輯卡／圖卡」真實檔案，上線前原尺寸逐張檢查。<Todo>圖卡是否 AI 生成（是就在牆右下角標「圖卡為 AI 生成」）</Todo></p>
+              )}
+            </div>
             <div className="aep-cta-block">
               <BuyButton position="section6" label={`我要這 ${SKILL_COUNT} 個技能｜US$${PACK.price}`} />
-              <p className="aep-small">數位檔案｜交付方式：<Todo>付款後寄下載連結或會員頁下載</Todo></p>
+              <p className="aep-small">數位檔案｜交付方式：<Todo>交付方式</Todo></p>
             </div>
           </div>
         </section>
 
         {/* 7 換成你的公司 */}
-        <section id="yours" className="aep-sec">
+        <section id="yours" className="aep-sec aep-alt">
           <div className="aep-inner">
             <h2>第 2 屏那一天，換成你的生意也可以。</h2>
             <p>你不用先有一個團隊。</p>
             <ol className="aep-hire">
-              <li>先裝一位：讓它開工前先查你的資料，不再亂猜。</li>
-              <li>再裝一位：讓它用你的口氣寫社群文，寫完先自己審。</li>
-              <li>再裝一位：讓它把你的一句想法，寫成 60 秒的口播稿。</li>
+              <li><span className="aep-num">1</span>先裝一位：讓它開工前先查你的資料，不再亂猜。</li>
+              <li><span className="aep-num">2</span>再裝一位：讓它用你的口氣寫社群文，寫完先自己審。</li>
+              <li><span className="aep-num">3</span>再裝一位：讓它把你的一句想法，寫成 60 秒的口播稿。</li>
             </ol>
             <p>一位一位加，加到有一天你發現：<br />你做的事，只剩下判斷和按確認。</p>
-            <p className="aep-note">會碰到發布、排程、私訊的技能，都寫好了：<strong>要先問你，你核准才做。</strong></p>
+            <p>會碰到發布、排程、私訊的技能，都寫好了：<strong>要先問你，你核准才做。</strong></p>
+            <Placeholder label="插畫：老闆和家人在餐桌旁（建議插畫；用真實照片要家人同意）" className="aep-family" />
           </div>
         </section>
 
         {/* 8 怎麼開始用 */}
-        <section id="howto" className="aep-sec aep-alt">
-          <div className="aep-inner">
-            <h2>裝一個、試一個，三步就能上手。</h2>
+        <section id="howto" className="aep-sec">
+          <div className="aep-wide">
+            <h2 className="aep-center">裝一個、試一個，三步就能上手。</h2>
             <ol className="aep-steps">
-              <li>打開你要的技能資料夾，把說明文件整份複製。</li>
+              <li><span className="aep-step-no">1</span>打開你要的技能資料夾，把說明文件整份複製。</li>
               <li>
-                貼給你的 AI，說：
+                <span className="aep-step-no">2</span>貼給你的 AI，說：
                 <CopyQuote text="請把這份存成技能。我的生意是【一句話】，請把標【】的地方改成我的版本，不確定的先問我。" />
               </li>
-              <li>給它一個小任務試跑一次，順了再裝下一個。</li>
+              <li><span className="aep-step-no">3</span>給它一個小任務試跑一次，順了再裝下一個。</li>
             </ol>
-            <p>新手建議從「知識庫先查後寫回」開始，照附的「建議先裝的 5 個」一個一個來。</p>
-            <p className="aep-small">檔案裡寫好、也實際示範過的是 Grok Bot。<Todo>其他 AI 工具是否實測</Todo></p>
+            <p className="aep-center">新手建議從「知識庫先查後寫回」開始，照附的「建議先裝的 5 個」一個一個來。</p>
+            <p className="aep-center aep-small">檔案裡寫好、也實際示範過的是 Grok Bot。<Todo>其他 AI 工具是否實測</Todo></p>
           </div>
         </section>
 
         {/* 9 比較 */}
-        <section id="compare" className="aep-sec">
+        <section id="compare" className="aep-sec aep-alt">
           <div className="aep-inner">
-            <h2>你可以自己摸，也可以直接帶走我們摸好的。</h2>
-            <div className="aep-compare">
-              {[
-                { t: "自己從零寫", rows: ["你", "一堆零散的指令", "試錯", "要自己想"] },
-                { t: "買一般 AI 課", rows: ["你", "影片和筆記", "講師示範", "看課程"] },
-                { t: PACK.name, rows: ["你的 AI", `${SKILL_COUNT} 個技能＋20 張角色卡`, "公司每天在跑的流程", "會碰到發布、私訊的技能都寫好「要先問你」"], ours: true },
-              ].map(col => (
-                <div key={col.t} className={`aep-col ${col.ours ? "aep-col-ours" : ""}`}>
-                  <h3>{col.t}</h3>
-                  <dl>
-                    {["誰要學", "拿到什麼", "來源", "安全規則"].map((k, i) => (
-                      <div key={k}><dt>{k}</dt><dd>{col.ours && "✓ "}{col.rows[i]}</dd></div>
-                    ))}
-                  </dl>
-                </div>
-              ))}
+            <h2 className="aep-center">你可以自己摸，也可以直接帶走我們摸好的。</h2>
+            <div className="aep-table-wrap">
+              <table className="aep-table">
+                <thead>
+                  <tr><th scope="col"><span className="aep-sr">項目</span></th><th scope="col">自己從零寫</th><th scope="col">買一般 AI 課</th><th scope="col" className="aep-ours">{PACK.name}</th></tr>
+                </thead>
+                <tbody>
+                  {[
+                    ["誰要學", "你", "你", "你的 AI"],
+                    ["拿到什麼", "一堆零散的指令", "影片和筆記", `${SKILL_COUNT} 個技能＋20 張角色卡`],
+                    ["來源", "試錯", "講師示範", "公司每天在跑的流程"],
+                    ["安全規則", "要自己想", "看課程", "會碰到發布、私訊的技能都寫好「要先問你」"],
+                  ].map(([k, a, b, c]) => (
+                    <tr key={k}><th scope="row">{k}</th><td data-label="自己從零寫">{a}</td><td data-label="買一般 AI 課">{b}</td><td data-label={PACK.name} className="aep-ours">✓ {c}</td></tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
 
         {/* 10 適合誰 */}
-        <section id="fit" className="aep-sec aep-alt">
+        <section id="fit" className="aep-sec">
           <div className="aep-inner">
-            <h2>這包是給想自己當老闆的人。</h2>
+            <h2 className="aep-center">這包是給想自己當老闆的人。</h2>
             <div className="aep-fit">
-              <div>
+              <div className="aep-fit-yes">
                 <h3>適合你，如果你：</h3>
                 <ul className="aep-checks">
                   <li>正在做或想做一人公司、小團隊，什麼事都自己扛</li>
@@ -415,7 +445,7 @@ export default function AiEmployeePack() {
                   <li>願意花一點時間，把【】換成你自己的內容</li>
                 </ul>
               </div>
-              <div>
+              <div className="aep-fit-no">
                 <h3>可能不適合你，如果你：</h3>
                 <ul className="aep-circles">
                   <li>期待買了就自動賺錢（這包不會自己跑，也不保證收入）</li>
@@ -428,56 +458,60 @@ export default function AiEmployeePack() {
         </section>
 
         {/* 11 信任 */}
-        <section id="proof" className="aep-sec">
+        <section id="proof" className="aep-sec aep-alt">
           <div className="aep-inner">
-            <h2>我們自己用，也教了很多人用。</h2>
-            <ul className="aep-stats aep-wood">
-              <li><strong>1,000+</strong>《AI 創業家》累積學員</li>
-              <li><strong>約 50 個</strong>自己開發的 Replit 專案</li>
-              <li><strong>US$20,000+</strong>AI 系統累計花費</li>
+            <h2 className="aep-center">我們自己用，也教了很多人用。</h2>
+            <ul className="aep-wood">
+              <li><span>《AI 創業家》累積</span><strong>1,000+ 學員</strong></li>
+              <li><span>自己開發約</span><strong>50 個 Replit 專案</strong></li>
+              <li><span>AI 系統累計花費</span><strong>超過 US$20,000</strong></li>
             </ul>
-            {PACK.preview && (
-              <p className="aep-small"><Todo>廣告數字（佐證到位前不顯示）、學員見證（真實截圖＋本人同意）、認證履歷——目前整塊隱藏</Todo></p>
-            )}
+            {PACK.preview && <p className="aep-center"><Todo>學員見證、廣告成效、認證履歷都先隱藏，真實佐證＋本人同意到位才開</Todo></p>}
           </div>
         </section>
 
         {/* 12 價格 */}
-        <section id="price" className="aep-sec aep-alt">
+        <section id="price" className="aep-sec">
           <div className="aep-inner">
-            <h2>把我每天在用的流程，用 US${PACK.price} 帶回家。</h2>
+            <h2 className="aep-center">把我每天在用的流程，用 US${PACK.price} 帶回家。</h2>
             <div className="aep-price-card">
               <p className="aep-price-name">{PACK.name}</p>
-              <p className="aep-price">US${PACK.price}<span>一次付費</span></p>
-              {PACK.preview && <p className="aep-small"><Todo>要不要同時標新台幣參考價</Todo></p>}
-              <ul className="aep-checks">
-                <li>{SKILL_COUNT} 個技能</li>
-                <li>20 張角色底層邏輯卡（文字卡＋圖卡）</li>
-                <li>目錄＋「建議先裝的 5 個」新手順序</li>
+              <p className="aep-price">US${PACK.price}</p>
+              <p className="aep-price-note">一次付費</p>
+              {PACK.preview && <p className="aep-center"><Todo>要不要同時標新台幣參考價</Todo></p>}
+              <ul className="aep-price-list">
+                <li>✓ {SKILL_COUNT} 個技能</li>
+                <li>✓ 20 張角色底層邏輯卡（文字卡＋圖卡）</li>
+                <li>✓ 目錄＋「建議先裝的 5 個」新手順序</li>
                 {PACK.preview && <li><Todo>教學影片</Todo></li>}
                 {PACK.preview && <li><Todo>贈品；沒有就整行拿掉</Todo></li>}
               </ul>
-              <p className="aep-small">付款方式：<Todo>金流平台</Todo>｜交付方式：<Todo>交付方式</Todo></p>
+              <p className="aep-small aep-center">付款方式：<Todo>金流平台</Todo>｜交付方式：<Todo>交付方式</Todo></p>
               <BuyButton position="section12" label={`立即帶走｜US$${PACK.price} →`} />
-              <p className="aep-small">付款後<Todo>多久、用什麼方式</Todo>收到檔案</p>
+              <p className="aep-small aep-center">付款後<Todo>多久、用什麼方式</Todo>收到檔案</p>
             </div>
           </div>
         </section>
 
         {/* 13 退款 */}
-        <section id="refund" className="aep-sec">
+        <section id="refund" className="aep-sec aep-alt aep-center">
           <div className="aep-inner">
-            {PACK.preview
-              ? <p>退款與更新政策：<Todo>退款規則、更新政策、標題與一句親筆的話</Todo></p>
-              : null}
+            {PACK.preview && (
+              <>
+                <p><Todo>退款與保證標題</Todo></p>
+                <p>退款與更新政策：<Todo>老闆確認前不寫任何承諾</Todo></p>
+                <Placeholder label="老闆手寫簽名＋一句親筆的話（待確認）" className="aep-sign-box" />
+              </>
+            )}
           </div>
         </section>
 
         {/* 14 FAQ */}
-        <section id="faq" className="aep-sec aep-alt">
+        <section id="faq" className="aep-sec">
           <div className="aep-inner">
-            <h2>常見問題</h2>
+            <h2 className="aep-center">常見問題</h2>
             <Accordion
+              variant="lines"
               onOpen={(i) => track(null, { name: "select_content", params: { content_type: "faq", item_id: `Q${i + 1}` } })}
               items={[
                 { title: "Q1：我不會寫程式，可以用嗎？", body: <p>可以。技能是用中文寫的工作說明，你要做的是複製、貼上，再把【】換成你的生意。有幾個技能需要你的 AI 能生圖，或能接社群工具，技能裡都有寫清楚。</p> },
@@ -498,18 +532,23 @@ export default function AiEmployeePack() {
         </section>
 
         {/* 15 實戰班 */}
-        <section id="next" className="aep-sec">
-          <div className="aep-inner aep-next">
-            <h2>想要我帶著你一起建？</h2>
-            <p>這一包是工具。<br />如果你想要我現場示範，帶你從零把一整個 AI 團隊建起來、串起來、驗收，<br />可以先來聽一場免費線上說明會，再看看《AI 超級主理人》實戰班適不適合你。</p>
-            {PACK.preview && <p className="aep-small"><Todo>實戰班正式名稱；買過這一包的人報名有沒有折抵</Todo></p>}
-            <SeminarLink variant="button" label="報名免費線上說明會 →" />
+        <section id="next" className="aep-sec aep-alt">
+          <div className="aep-inner">
+            <div className="aep-next-card">
+              <Placeholder label="課堂照（學員臉打碼或取得同意）" className="aep-class" />
+              <div>
+                <h2>想要我帶著你一起建？</h2>
+                <p>這一包是工具。<br />如果你想要我現場示範，帶你從零把一整個 AI 團隊建起來、串起來、驗收，可以先來聽一場免費線上說明會，再看看《AI 超級主理人》實戰班適不適合你。</p>
+                {PACK.preview && <p><Todo>課名（《AI 超級主理人》vs「GrokBOT AI 員工實戰班」）；買過這包報名有無折抵</Todo></p>}
+                <SeminarLink variant="button" label="報名免費線上說明會 →" />
+              </div>
+            </div>
           </div>
         </section>
 
         {/* 16 最後 CTA */}
         <section id="final" className="aep-sec aep-final">
-          <div className="aep-inner aep-two">
+          <div className="aep-wide aep-final-grid">
             <div>
               <h2>把我每天在用的方法，帶回去教你的 AI。</h2>
               {aiWrote
@@ -520,17 +559,16 @@ export default function AiEmployeePack() {
               <BuyButton position="section16" label={`一包帶走 AI 員工｜US$${PACK.price} →`} />
               <SeminarLink variant="text" label="還想多了解？報名免費線上說明會 →" />
             </div>
-            <Photo label="小安老師微笑半身照" className="aep-portrait" />
+            <Placeholder label="小安老師微笑半身照" className="aep-portrait aep-portrait-final" />
           </div>
         </section>
       </main>
 
       <footer className="aep-footer">
         <p>
-          <a href="/terms">服務條款</a>｜<a href="/privacy">隱私權政策</a>
-          <Todo>授權條款、退款政策、客服聯絡方式、公司名稱／統編</Todo>
+          <a href="/terms">服務條款</a> <Todo>授權條款</Todo>　退款政策 <Todo>退款政策</Todo>　<a href="/privacy">隱私權政策（含 Cookie 告知）</a> <Todo>公司既有版本</Todo>　聯絡方式 <Todo>客服 Email 或表單</Todo>
         </p>
-        <p className="aep-small">本頁使用 Cookie 與分析工具（Meta Pixel、Google Analytics）改善內容，詳見隱私權政策。</p>
+        <p>本頁使用 Cookie 與分析工具（Meta Pixel、Google Analytics）。頁面部分圖片為 AI 生成（有用 AI 圖才放）｜公司名稱／統編 <Todo>要不要顯示</Todo></p>
       </footer>
 
       <div className={`aep-sticky ${showSticky ? "aep-sticky-on" : ""}`} aria-hidden={!showSticky}>
@@ -551,109 +589,191 @@ function CopyQuote({ text }: { text: string }) {
       <q>{text}</q>
       <button type="button" onClick={() => {
         navigator.clipboard?.writeText(text).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }).catch(() => {});
-      }}>{copied ? "已複製" : "一鍵複製"}</button>
+      }}>{copied ? "已複製" : "一鍵複製這句話"}</button>
     </span>
   );
 }
 
 const CSS = `
-.aep{--bg:#F7F3EC;--alt:#EDE6DA;--oak:#D8C3A5;--walnut:#8B6B4A;--ink:#2E2A26;--green:#3F5A4A;--green-h:#344B3D;--todo:#FFF3C4;
+.aep{--bg:#F7F3EC;--alt:#EDE6DA;--oak:#D8C3A5;--walnut:#8B6B4A;--ink:#2E2A26;--green:#3F5A4A;--green-h:#344B3D;--todo:#FFF3C4;--card:#FBF8F3;--shadow:0 4px 16px rgba(46,42,38,.08);
   background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;font-size:17px;line-height:1.8;min-height:100vh;padding-bottom:80px}
-.aep h1,.aep h2,.aep h3,.aep-price,.aep-motto,.aep-stats strong{font-family:"Noto Serif TC",serif;font-weight:600}
-.aep h1{font-size:32px;line-height:1.35;margin:0 0 16px}
-.aep h2{font-size:25px;line-height:1.4;margin:0 0 20px}
-.aep h3{font-size:18px;line-height:1.5;margin:0 0 8px}
+.aep h1,.aep h2,.aep h3,.aep-price,.aep-motto,.aep-statline strong,.aep-wood strong,.aep-big,.aep-brand,.aep-step-no{font-family:"Noto Serif TC",serif;font-weight:600}
+.aep h1{font-size:32px;line-height:1.35;margin:0 0 20px}
+.aep h2{font-size:25px;line-height:1.4;margin:0 0 24px}
+.aep h3{font-size:18px;line-height:1.5;margin:0 0 10px}
 .aep p{margin:0 0 16px}
 .aep a{color:var(--green)}
+.aep-center{text-align:center}
 .aep-small{font-size:14px;line-height:1.6;color:var(--walnut)}
-.aep-todo{background:var(--todo);color:#6b5200;padding:1px 6px;border-radius:4px;font-size:14px}
+.aep-todo{display:inline;background:var(--todo);color:#6b5200;padding:1px 6px;border-radius:4px;font-size:13px;line-height:1.9;border:1px solid #f1dc8a}
+.aep-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .aep-preview-bar{background:var(--todo);color:#6b5200;font-size:14px;text-align:center;padding:6px 16px}
-.aep-nav{position:sticky;top:0;z-index:20;height:56px;display:flex;align-items:center;gap:8px;padding:0 16px;background:rgba(247,243,236,.85);backdrop-filter:blur(6px);border-bottom:1px solid rgba(139,107,74,.15)}
-.aep-brand{font-family:"Noto Serif TC",serif;font-weight:600}
-.aep-sec{padding:72px 16px;opacity:1}
+.aep-nav{position:sticky;top:0;z-index:20;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px;background:rgba(247,243,236,.88);backdrop-filter:blur(6px);border-bottom:1px solid rgba(139,107,74,.15)}
+.aep-sec{padding:72px 16px}
 .aep-alt{background:var(--alt)}
 .aep-inner{max-width:680px;margin:0 auto}
-.aep-lead{font-size:18px}
-.aep-scroll{display:inline-block;margin-top:8px;color:var(--walnut);text-decoration:none;font-weight:700}
-.aep-desk{position:relative;height:220px;border-radius:12px;margin:24px 0;background:radial-gradient(circle at 80% 10%,rgba(255,214,150,.55),transparent 55%),linear-gradient(180deg,#3a2f26 0%,#4a3a2c 62%,#8B6B4A 62%,#7a5c3f 100%);overflow:hidden}
-.aep-screen{position:absolute;left:12%;right:30%;top:18%;height:45%;background:#f7f3ec;border-radius:8px;padding:12px;font-size:13px;line-height:1.6;color:#2E2A26;box-shadow:0 0 40px rgba(255,214,150,.45)}
-.aep-typing{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;max-width:100%;animation:aep-type 3s steps(18) infinite}
-.aep-caret{display:inline-block;width:2px;height:1em;background:#2E2A26;vertical-align:middle;animation:aep-blink .8s step-end infinite}
-.aep-chair{position:absolute;right:8%;bottom:0;width:20%;height:58%;border-radius:10px 10px 0 0;background:#5a4636;opacity:.8}
-@keyframes aep-type{0%{width:0}70%,100%{width:100%}}
-@keyframes aep-blink{50%{opacity:0}}
-.aep-timeline{list-style:none;padding:0;margin:0 0 20px}
-.aep-timeline li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid rgba(139,107,74,.2)}
-.aep-avatar{flex:none;width:44px;height:44px;border-radius:50%;background:var(--oak);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
-.aep-avatar-you{background:var(--green);color:#fff}
-.aep-note{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 4px 16px rgba(46,42,38,.08)}
-.aep-cards{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px}
-.aep-cards li{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 4px 16px rgba(46,42,38,.08);border-left:4px solid #8A97A0}
-.aep-big{font-family:"Noto Serif TC",serif;font-size:22px;line-height:1.5}
-.aep-two{display:grid;gap:24px}
-.aep-photo{position:relative;background:linear-gradient(135deg,var(--oak),#c9b08c);border-radius:12px;min-height:260px;display:flex;align-items:flex-end;padding:12px}
-.aep-motto{font-size:22px;line-height:1.6;text-align:center;margin:32px 0}
-.aep-stats{list-style:none;padding:0;margin:0;display:grid;gap:12px}
-.aep-stats li{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 4px 16px rgba(46,42,38,.08);font-size:15px}
-.aep-stats strong{display:block;font-size:26px;color:var(--green)}
-.aep-wood li{background:linear-gradient(180deg,#e6d6bd,var(--oak))}
+.aep-wide{max-width:1040px;margin:0 auto}
+.aep-lead{font-size:17px}
+.aep-scroll{display:inline-block;margin-top:8px;color:var(--green);text-decoration:none;font-weight:700}
+.aep-hero-grid,.aep-story-grid,.aep-what-grid,.aep-final-grid{display:grid;gap:32px;align-items:center}
+/* Hero 示意插畫 */
+.aep-desk{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 18%,rgba(255,214,150,.6),transparent 55%),linear-gradient(180deg,#3d322a 0%,#4b3d31 68%,#b08d64 68%,#a4825b 100%)}
+.aep-chip{position:absolute;top:12px;left:12px;z-index:2;background:rgba(46,42,38,.75);color:#f2e7d6;font-size:12px;padding:3px 10px;border-radius:999px}
+.aep-laptop{position:absolute;left:24%;width:52%;bottom:30%;aspect-ratio:16/10;background:#26221f;border-radius:8px 8px 0 0;padding:4%;box-sizing:border-box}
+.aep-laptop::after{content:"";position:absolute;left:-12%;right:-12%;bottom:-8%;height:8%;background:#26221f;border-radius:0 0 6px 6px}
+.aep-screen{height:100%;background:#f7f3ec;border-radius:3px;padding:8% 7%;box-sizing:border-box;display:flex;flex-direction:column;gap:7%}
+.aep-line{display:block;height:6%;min-height:4px;border-radius:2px;background:#d2bfa4}
+.aep-line-1{width:55%;background:#a7825e}.aep-line-2{width:85%}.aep-line-3{width:75%}
+.aep-line-4{width:0;background:#a7825e;animation:aep-type 3s steps(12) infinite}
+.aep-chair{position:absolute;right:8%;bottom:0;width:18%;height:34%;border:5px solid #6b4f36;border-bottom:0;border-radius:6px 6px 0 0;box-sizing:border-box}
+@keyframes aep-type{0%{width:0}70%,100%{width:40%}}
+/* Placeholder */
+.aep-ph{display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;border-radius:12px;background:#ddd2c1;color:#6c5a46;font-size:13px;line-height:1.6;min-height:140px;box-sizing:border-box}
+.aep-cold{background:#aab2ba;color:#3d454c;min-height:150px;margin-bottom:20px}
+.aep-portrait{min-height:300px}
+.aep-family{min-height:180px;margin-top:24px}
+.aep-hand{min-height:96px;width:120px;flex:none;font-size:12px}
+.aep-class{min-height:170px}
+.aep-sign-box{max-width:280px;min-height:90px;margin:8px auto 0}
+/* 一天 */
+.aep-timeline{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.aep-timeline li{display:flex;gap:14px;align-items:center}
+.aep-who{flex:none;width:60px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.aep-avatar{width:40px;height:40px;border-radius:50%;background:var(--oak);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;text-align:center;line-height:1.1}
+.aep-who-name{font-size:11px;color:var(--walnut);white-space:nowrap}
+.aep-step{flex:1;background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow);font-size:16px}
+.aep-timeline-last{background:var(--card);border-radius:12px;padding:12px;box-shadow:var(--shadow)}
+.aep-timeline-last .aep-step{box-shadow:none;padding:0;background:none}
+/* 痛點 */
+.aep-cards{list-style:none;padding:0;margin:0 0 32px;display:grid;gap:12px}
+.aep-cards li{background:var(--card);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);font-size:16px}
+.aep-big{font-size:22px;line-height:1.6}
+.aep-underline{border-bottom:2px solid var(--oak)}
+/* 轉折 */
+.aep-motto{font-size:21px;line-height:1.7;text-align:center;margin:48px 0 24px}
+.aep-statline{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid rgba(139,107,74,.3);border-bottom:1px solid rgba(139,107,74,.3)}
+.aep-statline li{padding:16px 4px;text-align:center;display:flex;flex-direction:column}
+.aep-statline strong{font-size:20px}
+.aep-statline span{font-size:12px;color:var(--walnut)}
+/* 是什麼 */
 .aep-checks,.aep-circles{list-style:none;padding:0;margin:0 0 16px}
 .aep-checks li,.aep-circles li{position:relative;padding-left:28px;margin-bottom:8px}
 .aep-checks li::before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:700}
 .aep-circles li::before{content:"○";position:absolute;left:0;color:#9a948c}
+.aep-folder{position:relative;height:230px;max-width:340px;margin:0 auto;width:100%}
+.aep-folder-body{position:absolute;left:10%;right:10%;bottom:0;height:52%;background:#c9a679;border-radius:10px;box-shadow:var(--shadow)}
+.aep-folder-card{position:absolute;width:56%;height:46%;background:#fff;border:1px solid #e2d6c3;border-radius:6px;padding:10px;font-size:13px;box-shadow:var(--shadow);box-sizing:border-box}
+.aep-fc-1{left:14%;top:6%;transform:rotate(-6deg)}
+.aep-fc-2{left:22%;top:14%;transform:rotate(-2deg)}
+.aep-fc-3{left:30%;top:22%;transform:rotate(3deg)}
+/* 裡面有什麼 */
 .aep-acc{display:grid;gap:10px}
-.aep-acc-item{background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(46,42,38,.08)}
-.aep-acc-head{width:100%;min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:none;border:0;font:inherit;font-weight:700;font-size:17px;text-align:left;color:var(--ink);cursor:pointer}
+.aep-acc-item{background:var(--card);border-radius:12px;box-shadow:var(--shadow)}
+.aep-acc-head{width:100%;min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:none;border:0;font:inherit;font-weight:700;font-size:16px;text-align:left;color:var(--ink);cursor:pointer}
 .aep-acc-head:focus-visible{outline:3px solid var(--green);outline-offset:2px;border-radius:12px}
 .aep-acc-body{padding:0 16px 16px}
-.aep-skills{list-style:none;padding:0;margin:0;display:grid;gap:12px}
-.aep-skills li{display:flex;flex-direction:column;border-top:1px solid rgba(139,107,74,.15);padding-top:10px}
-.aep-roles{list-style:none;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px}
-.aep-roles li{background:var(--bg);border:1px solid var(--oak);border-radius:12px;padding:2px 10px;font-size:14px}
-.aep-cta-block{margin-top:28px}
-.aep-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:0 20px;border-radius:12px;font-weight:700;font-size:17px;text-decoration:none;cursor:pointer;border:2px solid var(--green);box-sizing:border-box}
+.aep-acc-lines{gap:0}
+.aep-acc-lines .aep-acc-item{background:none;box-shadow:none;border-radius:0;border-bottom:1px solid rgba(139,107,74,.25)}
+.aep-skills{margin:0;display:grid}
+.aep-skills div{display:grid;gap:2px;border-top:1px solid rgba(139,107,74,.15);padding:10px 0}
+.aep-skills dt{font-weight:700;font-size:15px}
+.aep-skills dd{margin:0;font-size:15px}
+.aep-roles-box{margin-top:12px;background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:16px}
+.aep-roles-box p{font-size:15px}
+.aep-wall{list-style:none;margin:0 0 12px;padding:12px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;background:#c9a679;border-radius:10px}
+.aep-wall li{background:#f7f3ec;border-radius:8px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;text-align:center;box-shadow:0 2px 6px rgba(46,42,38,.12)}
+.aep-card-img{width:100%;aspect-ratio:3/4;max-height:120px;background:#e6dccd;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#9a8a74}
+.aep-cta-block{margin-top:28px;text-align:center}
+.aep-btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:0 28px;border-radius:12px;font-weight:700;font-size:17px;text-decoration:none;cursor:pointer;border:2px solid var(--green);box-sizing:border-box}
 .aep-btn-primary{background:var(--green);color:#fff !important}
 .aep-btn-primary:hover{background:var(--green-h)}
 .aep-btn-primary:disabled{opacity:.55;cursor:not-allowed}
 .aep-btn-secondary{background:transparent;color:var(--green) !important}
-.aep-btn-sm{width:auto;min-height:44px;font-size:16px}
-.aep-buy-wrap{display:grid;gap:6px}
+.aep-btn-sm{width:auto;min-height:44px;font-size:16px;padding:0 18px}
+.aep-buy-wrap{display:grid;gap:6px;justify-items:center}
 .aep-text-link{display:inline-block;margin-top:14px;font-weight:700}
-.aep-hire,.aep-steps{padding-left:22px}
-.aep-hire li,.aep-steps li{margin-bottom:10px}
-.aep-quote{display:block;margin-top:8px;background:#fff;border-left:4px solid var(--oak);border-radius:8px;padding:12px 14px}
-.aep-quote q{display:block;margin-bottom:8px}
-.aep-quote button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--green);background:transparent;color:var(--green);font:inherit;font-weight:700;cursor:pointer}
-.aep-compare{display:grid;gap:12px}
-.aep-col{background:#fff;border-radius:12px;padding:16px;box-shadow:0 4px 16px rgba(46,42,38,.08)}
-.aep-col-ours{background:#f0e6d6;border:2px solid var(--green)}
-.aep-col dl{margin:0}.aep-col dl div{padding:6px 0;border-top:1px solid rgba(139,107,74,.15)}
-.aep-col dt{font-size:14px;color:var(--walnut)}.aep-col dd{margin:0}
-.aep-fit{display:grid;gap:24px}
-.aep-price-card{background:linear-gradient(180deg,#efe3cf,var(--oak));border-radius:12px;padding:24px 20px;box-shadow:0 4px 16px rgba(46,42,38,.08)}
-.aep-price-name{font-weight:700;margin:0}
-.aep-price{font-size:44px;line-height:1.2;margin:4px 0 16px !important;color:var(--ink)}
-.aep-price span{font-family:"Noto Sans TC",sans-serif;font-size:15px;font-weight:400;margin-left:8px;color:var(--walnut)}
-.aep-final{background:linear-gradient(180deg,#e8d7bc,var(--oak))}
-.aep-sign{font-family:"Noto Serif TC",serif;text-align:right}
-.aep-footer{padding:32px 16px;text-align:center;font-size:14px;color:var(--walnut);border-top:1px solid rgba(139,107,74,.2)}
+/* 換成你的 */
+.aep-hire{list-style:none;padding:0;margin:0 0 20px;display:grid;gap:10px}
+.aep-hire li{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow);font-size:16px}
+.aep-num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+/* 三步 */
+.aep-steps{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px}
+.aep-steps li{background:var(--card);border-radius:12px;padding:20px;box-shadow:var(--shadow);font-size:16px}
+.aep-step-no{display:block;font-size:28px;color:var(--walnut);line-height:1;margin-bottom:12px}
+.aep-quote{display:block;margin-top:10px;background:var(--alt);border-radius:8px;padding:12px 14px}
+.aep-quote q{display:block;margin-bottom:10px;font-size:15px}
+.aep-quote button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--walnut);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+/* 比較表 */
+.aep-table-wrap{overflow-x:auto}
+.aep-table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.6;min-width:520px}
+.aep-table th,.aep-table td{padding:12px 10px;text-align:left;border-bottom:1px solid rgba(139,107,74,.2);vertical-align:top}
+.aep-table thead th{font-weight:700}
+.aep-table tbody th{font-weight:700;white-space:nowrap}
+.aep-table .aep-ours{background:#e4d2b6;font-weight:700}
+@media (max-width:767px){
+  .aep-table{min-width:0}
+  .aep-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .aep-table tr{display:block;background:var(--card);border-radius:12px;box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden}
+  .aep-table th,.aep-table td{display:block;border:0;padding:6px 14px}
+  .aep-table tbody th{padding-top:12px;font-size:15px}
+  .aep-table td::before{content:attr(data-label)"：";color:var(--walnut);font-weight:400}
+  .aep-table td.aep-ours{padding-bottom:12px}
+}
+/* 適合誰 */
+.aep-fit{display:grid;gap:16px}
+.aep-fit-yes,.aep-fit-no{border-radius:12px;padding:20px;font-size:16px}
+.aep-fit-yes{background:var(--card);box-shadow:var(--shadow)}
+.aep-fit-no{background:#ece7df;color:#5e574f}
+.aep-fit h3{font-size:16px}
+/* 信任 */
+.aep-wood{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:12px}
+.aep-wood li{background:linear-gradient(180deg,#dcc7a8,#cfb690);border-radius:12px;padding:18px 16px;text-align:center;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.aep-wood span{font-size:13px;color:#5d4630}
+.aep-wood strong{font-size:26px;line-height:1.4}
+/* 價格 */
+.aep-price-card{background:linear-gradient(180deg,#dcc7a8,#cfb690);border-radius:12px;padding:28px 20px;box-shadow:var(--shadow)}
+.aep-price-name{text-align:center;font-weight:700;margin:0 !important}
+.aep-price{font-size:44px;line-height:1.2;margin:4px 0 0 !important;text-align:center}
+.aep-price-note{text-align:center;font-size:14px;color:#5d4630}
+.aep-price-list{list-style:none;margin:0 0 16px;padding:16px;background:var(--card);border-radius:10px;display:grid;gap:6px;font-size:15px}
+/* FAQ、實戰班、最後 */
+.aep-next-card{display:grid;gap:20px;background:var(--card);border-radius:12px;padding:20px;box-shadow:var(--shadow)}
+.aep-next-card h2{font-size:22px;margin-bottom:12px}
+.aep-final{background:linear-gradient(180deg,#d9c3a2,var(--oak))}
+.aep-sign{font-family:"Noto Serif TC",serif}
+.aep-final-grid .aep-buy-wrap{justify-items:start}
+.aep-portrait-final{min-height:280px;background:#e8dcc9}
+.aep-footer{background:#2E2A26;color:#d9cfc2;padding:28px 16px;font-size:13px;line-height:2}
+.aep-footer a{color:#f2e7d6}
+.aep-footer p{max-width:1040px;margin:0 auto 6px}
 .aep-sticky{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:rgba(247,243,236,.94);border-top:1px solid rgba(139,107,74,.25);font-weight:700;font-size:15px;transform:translateY(110%);transition:transform .25s ease}
 .aep-sticky-on{transform:none}
-.aep main .aep-sec .aep-inner{transition:opacity .5s ease,transform .5s ease}
 @media (min-width:768px){
-  .aep{font-size:18px}
-  .aep h1{font-size:52px}.aep h2{font-size:36px}.aep h3{font-size:21px}
-  .aep-sec{padding:120px 24px}
-  .aep-desk{height:320px}
-  .aep-two{max-width:1040px;grid-template-columns:1fr 1fr;align-items:center}
-  .aep-stats{grid-template-columns:repeat(3,1fr)}
-  .aep-compare{grid-template-columns:repeat(3,1fr)}
+  .aep{font-size:18px;padding-bottom:0}
+  .aep h1{font-size:50px}.aep h2{font-size:32px}.aep h3{font-size:20px}
+  .aep-sec{padding:112px 32px}
+  .aep-hero-grid{grid-template-columns:1.05fr 1fr}
+  .aep-story-grid{grid-template-columns:300px 1fr;align-items:start}
+  .aep-what-grid{grid-template-columns:1.4fr 1fr}
+  .aep-final-grid{grid-template-columns:1.3fr 1fr}
+  .aep-cards{grid-template-columns:1fr 1fr}
+  .aep-statline strong{font-size:28px}
+  .aep-statline span{font-size:13px}
+  .aep-skills div{grid-template-columns:170px 1fr;gap:16px}
+  .aep-wall{grid-template-columns:repeat(5,1fr)}
+  .aep-steps{grid-template-columns:repeat(3,1fr)}
   .aep-fit{grid-template-columns:1fr 1fr}
+  .aep-wood{grid-template-columns:repeat(3,1fr)}
+  .aep-price-card{max-width:440px;margin:0 auto}
   .aep-price{font-size:56px}
+  .aep-next-card{grid-template-columns:200px 1fr;align-items:center;padding:28px}
+  .aep-btn{width:auto}
+  .aep-cta-block .aep-btn,.aep-price-card .aep-btn{min-width:280px}
+  .aep-price-card .aep-btn{width:100%}
   .aep-sticky{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   .aep *{animation:none !important;transition:none !important}
-  .aep-typing{width:auto}
+  .aep-line-4{width:40%}
 }
 `;

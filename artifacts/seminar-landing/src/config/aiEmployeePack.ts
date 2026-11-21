@@ -17,8 +17,9 @@ export const PACK = {
   preview: env.VITE_AI_EMPLOYEE_PACK_PREVIEW !== "false",
   /** 待確認 #1：是否公開「這一頁是 AI 寫的」。false 會改用備用 Hero 與最後 CTA 文案。 */
   showAiWrote: env.VITE_AI_EMPLOYEE_PACK_AI_WROTE !== "false",
-  /** 待確認 #16（風險 R2）：學術專欄改寫、角色聖經產生器的來源。未確認前不列，技能數自動變 14。 */
-  includeUnconfirmedSkills: env.VITE_AI_EMPLOYEE_PACK_INCLUDE_UNCONFIRMED === "true",
+  /** 待確認 #16（風險 R2）：學術專欄改寫、角色聖經產生器的來源。設計稿（2026-11-21 PDF）列 16 個，預設列出；
+   *  確認不能賣就設 VITE_AI_EMPLOYEE_PACK_INCLUDE_UNCONFIRMED=false，技能數自動變 14。 */
+  includeUnconfirmedSkills: env.VITE_AI_EMPLOYEE_PACK_INCLUDE_UNCONFIRMED !== "false",
   /** 待確認 #7、#8：廣告數字與學員見證。沒有佐證前一律隱藏。 */
   showAdProof: false,
   showTestimonials: false,
