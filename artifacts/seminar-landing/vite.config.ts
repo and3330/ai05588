@@ -34,7 +34,7 @@ const ROUTE_META: RouteMeta[] = [
     path: "/physical-classes",
     title: "AI 超級主理人｜打造你的第一支 AI 數位軍團 — AI大學|AI University",
     description:
-      "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！參加 30 分鐘限時免費體驗課，認識 Grok Bot AI 員工。正式課程可選線上直播或實體到場，小安老師親自陪跑，帶你建立 AI 員工工作流。",
+      "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！參加 50 分鐘限時免費體驗課，認識 Grok Bot AI 員工。正式課程可選線上直播或實體到場，小安老師親自陪跑，帶你建立 AI 員工工作流。",
     ogImage: PHYSICAL_CLASSES_BANNER.src,
   },
   {
@@ -54,14 +54,14 @@ const ROUTE_META: RouteMeta[] = [
     path: "/seminar",
     title: "免費說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統",
     description:
-      "不用寫程式，以前要花上百萬的系統，現在用 AI 就能自己做出來。30 分鐘免費線上說明會，帶你看懂形象網站、自動收款、LINE Bot、AI 客服怎麼用 AI 打造。",
+      "不用寫程式，以前要花上百萬的系統，現在用 AI 就能自己做出來。50 分鐘免費線上說明會，帶你看懂形象網站、自動收款、LINE Bot、AI 客服怎麼用 AI 打造。",
     ogImage: `${SITE_URL}/og-image.jpg`,
     schema: {
       "@context": "https://schema.org",
       "@type": "Event",
       name: "AI 創業家免費線上說明會",
       description:
-        "30 分鐘免費線上直播說明會：不用寫程式，用 AI 打造你的第一個賺錢系統。",
+        "50 分鐘免費線上直播說明會：不用寫程式，用 AI 打造你的第一個賺錢系統。",
       eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
       organizer: ORGANIZATION,
       inLanguage: "zh-TW",

@@ -153,7 +153,7 @@ export default function AiLiteracyInstructor() {
             </p>
             <div className="mt-8 flex flex-col items-center gap-3">
               <Cta source="hero" />
-              <p className={`text-sm ${muted}`}>40 分鐘線上說明會，先聽完再決定。</p>
+              <p className={`text-sm ${muted}`}>50 分鐘線上說明會，先聽完再決定。</p>
             </div>
             <ul className="mx-auto mt-10 grid max-w-3xl grid-cols-2 gap-3 text-left sm:grid-cols-4">
               {[["現成教材", "簡報、講稿、作業"], ["試教考核", "20 分鐘，通過才發證"], ["實習開課", "總部幫你開一場"], ["1,300+", "AI 大學學員的教學經驗"]].map(([big, small]) => (
@@ -326,7 +326,7 @@ export default function AiLiteracyInstructor() {
           <div className={`${box} text-center`}>
             <p className={`text-xs font-bold uppercase tracking-[0.28em] ${GOLD}`}>Free briefing</p>
             <h2 className="mt-2 text-3xl font-black sm:text-5xl">第一期只收 20 人</h2>
-            <p className={`mx-auto mt-4 max-w-xl text-base leading-relaxed ${muted}`}>免費報名 40 分鐘線上說明會，先聽完再決定。加入 LINE 後，我們會傳說明會場次與連結給你。</p>
+            <p className={`mx-auto mt-4 max-w-xl text-base leading-relaxed ${muted}`}>免費報名 50 分鐘線上說明會，先聽完再決定。加入 LINE 後，我們會傳說明會場次與連結給你。</p>
             <div className="mt-8"><Cta source="final" /></div>
           </div>
         </section>
@@ -347,7 +347,7 @@ export default function AiLiteracyInstructor() {
         <div className={`${box} flex items-center justify-between gap-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]`}>
           <div className="min-w-0">
             <p className="truncate text-sm font-black">華人 AI 國際講師培訓班</p>
-            <p className={`truncate text-xs ${muted}`}>免費線上說明會・40 分鐘・第一期限 20 人</p>
+            <p className={`truncate text-xs ${muted}`}>免費線上說明會・50 分鐘・第一期限 20 人</p>
           </div>
           <Cta source="sticky" label="報名說明會" className="shrink-0 !min-h-11 !px-5 !text-sm" />
         </div>
