@@ -1,9 +1,14 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
+import { MotionConfig } from "framer-motion";
 import {
   BookOpenCheck, Check, ChevronDown, Gamepad2, GraduationCap, Megaphone, MessageCircle,
   Presentation, ShieldCheck, Sparkles, Users, Wand2, X,
 } from "lucide-react";
 import { tracking } from "../lib/tracking";
+import { TextAnimate } from "@/components/magicui/text-animate";
+import { BlurFade } from "@/components/magicui/blur-fade";
+import { MagicCard, MAGIC_CARD_CSS } from "@/components/magicui/magic-card";
+import { FlickeringGrid } from "@/components/magicui/flickering-grid";
 
 /**
  * 華人 AI 國際講師培訓班 (/course/ai-literacy-instructor): a stand-alone recruiting page with its own header and footer.
@@ -96,13 +101,35 @@ const box = "mx-auto w-full max-w-[1100px] px-4 sm:px-6 lg:px-8";
 const card = "rounded-2xl border border-white/10 bg-white/[0.04]";
 const muted = "text-white/65";
 
+// Motion (Magic UI, adapted to framer-motion): headings blur in on scroll, cards follow the pointer with a gold
+// spotlight, and a faint flickering gold grid sits behind the hero and the final call to action.
+const DARK_CARD = { background: "#141417", border: "rgba(255,255,255,.10)", gradientFrom: "#f1d79a", gradientTo: "#c79a45", gradientColor: "rgba(227,194,122,.13)" };
+const GOLD_CARD = { ...DARK_CARD, background: "#1a1813", border: "rgba(227,194,122,.30)", gradientColor: "rgba(227,194,122,.18)" };
+
+function Card({ children, className = "", gold = false, as = "div" }: { children: ReactNode; className?: string; gold?: boolean; as?: "div" | "li" }) {
+  return <MagicCard as={as} className={`rounded-2xl ${className}`} {...(gold ? GOLD_CARD : DARK_CARD)}>{children}</MagicCard>;
+}
+
+function TechBackdrop({ opacity = 0.2 }: { opacity?: number }) {
+  return (
+    <div className="ali-backdrop" aria-hidden="true">
+      <FlickeringGrid squareSize={3} gridGap={8} flickerChance={0.12} color="#e3c27a" maxOpacity={opacity} />
+    </div>
+  );
+}
+
+const PAGE_CSS = `
+.ali-backdrop{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;-webkit-mask-image:radial-gradient(ellipse 70% 65% at 50% 40%,#000 20%,transparent 78%);mask-image:radial-gradient(ellipse 70% 65% at 50% 40%,#000 20%,transparent 78%)}
+.ali .mc:hover{box-shadow:0 16px 38px rgba(0,0,0,.5),0 0 28px rgba(227,194,122,.08)}
+`;
+
 function Head({ eyebrow, title, note, center = false }: { eyebrow: string; title: string; note?: string; center?: boolean }) {
   return (
-    <div className={`mb-7 sm:mb-10 ${center ? "text-center" : ""}`}>
+    <BlurFade className={`mb-7 sm:mb-10 ${center ? "text-center" : ""}`}>
       <p className={`mb-2 text-xs font-bold uppercase tracking-[0.28em] ${GOLD}`}>{eyebrow}</p>
       <h2 className="text-balance text-2xl font-black leading-tight text-white sm:text-4xl">{title}</h2>
       {note && <p className={`mt-3 max-w-2xl text-sm leading-relaxed sm:text-base ${muted} ${center ? "mx-auto" : ""}`}>{note}</p>}
-    </div>
+    </BlurFade>
   );
 }
 
@@ -119,7 +146,9 @@ export default function AiLiteracyInstructor() {
   useEffect(() => { document.title = "華人 AI 國際講師培訓班｜拿 AI 大學的教材，開你的第一堂 AI 課｜AI大學|AI University"; }, []);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0c] pb-24 text-white selection:bg-[#e3c27a]/30">
+    <MotionConfig reducedMotion="user">
+    <div className="ali min-h-screen bg-[#0a0a0c] pb-24 text-white selection:bg-[#e3c27a]/30">
+      <style>{PAGE_CSS + MAGIC_CARD_CSS}</style>
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0a0a0c]/85 backdrop-blur">
         <div className={`${box} flex h-14 items-center justify-between gap-3`}>
           <a href={`${base}/`} className="flex min-w-0 items-center gap-2" aria-label="AI 大學首頁">
@@ -139,28 +168,37 @@ export default function AiLiteracyInstructor() {
       <main>
         <section className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(227,194,122,0.18),transparent_60%)]" />
+          <TechBackdrop />
           <div className={`${box} relative py-16 text-center sm:py-24`}>
-            <p className={`inline-flex items-center gap-1.5 rounded-full border border-[#e3c27a]/40 bg-[#e3c27a]/10 px-4 py-1.5 text-xs font-bold tracking-wide ${GOLD}`}>
-              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />AI 大學認證講師・第一期只收 20 人
-            </p>
+            <BlurFade>
+              <p className={`inline-flex items-center gap-1.5 rounded-full border border-[#e3c27a]/40 bg-[#e3c27a]/10 px-4 py-1.5 text-xs font-bold tracking-wide ${GOLD}`}>
+                <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />AI 大學認證講師・第一期只收 20 人
+              </p>
+            </BlurFade>
             <h1 className="mt-6 text-balance text-4xl font-black leading-[1.12] tracking-tight sm:text-6xl">
-              華人 AI 國際<span className="bg-gradient-to-r from-[#f1d79a] to-[#c79a45] bg-clip-text text-transparent">講師培訓班</span>
+              <TextAnimate as="span" startOnView={false} delay={0.15} duration={0.6} className="whitespace-nowrap">華人 AI 國際</TextAnimate>
+              <BlurFade delay={0.6} duration={0.7} className="inline-block whitespace-nowrap">
+                <span className="bg-gradient-to-r from-[#f1d79a] to-[#c79a45] bg-clip-text text-transparent">講師培訓班</span>
+              </BlurFade>
             </h1>
             <p className={`mt-3 text-xs font-bold uppercase tracking-[0.3em] ${muted}`}>AI Literacy × Gamified Teaching × Instructor</p>
-            <p className="mx-auto mt-6 max-w-2xl text-balance text-xl font-black leading-snug sm:text-2xl">不用自己寫課，拿 AI 大學的教材，開你的第一堂 AI 課</p>
-            <p className={`mx-auto mt-3 max-w-xl text-base leading-relaxed sm:text-lg ${muted}`}>
-              用遊戲化教學教 AI 素養。上完就能教兒童 AI 素養班，也能教全齡大人的 AI 幼幼班。
-            </p>
-            <div className="mt-8 flex flex-col items-center gap-3">
-              <Cta source="hero" />
-              <p className={`text-sm ${muted}`}>40 分鐘線上說明會，先聽完再決定。</p>
-            </div>
+            <TextAnimate as="p" by="character" startOnView={false} delay={1.0} duration={1.1}
+              className="mx-auto mt-6 max-w-2xl text-balance text-xl font-black leading-snug sm:text-2xl">不用自己寫課，拿 AI 大學的教材，開你的第一堂 AI 課</TextAnimate>
+            <BlurFade delay={1.5}>
+              <p className={`mx-auto mt-3 max-w-xl text-base leading-relaxed sm:text-lg ${muted}`}>
+                用遊戲化教學教 AI 素養。上完就能教兒童 AI 素養班，也能教全齡大人的 AI 幼幼班。
+              </p>
+              <div className="mt-8 flex flex-col items-center gap-3">
+                <Cta source="hero" />
+                <p className={`text-sm ${muted}`}>40 分鐘線上說明會，先聽完再決定。</p>
+              </div>
+            </BlurFade>
             <ul className="mx-auto mt-10 grid max-w-3xl grid-cols-2 gap-3 text-left sm:grid-cols-4">
               {[["現成教材", "簡報、講稿、作業"], ["試教考核", "20 分鐘，通過才發證"], ["實習開課", "總部幫你開一場"], ["1,300+", "AI 大學學員的教學經驗"]].map(([big, small]) => (
-                <li key={big} className={`${card} p-4`}>
+                <Card as="li" key={big} className="p-4">
                   <p className={`text-lg font-black ${GOLD}`}>{big}</p>
                   <p className={`mt-0.5 text-xs leading-relaxed ${muted}`}>{small}</p>
-                </li>
+                </Card>
               ))}
             </ul>
           </div>
@@ -172,11 +210,11 @@ export default function AiLiteracyInstructor() {
               note="大人想學 AI，卻找不到聽得懂的老師。而你想開 AI 課，卻卡在三件事。" />
             <div className="grid gap-4 sm:grid-cols-3">
               {BLOCKERS.map((item, index) => (
-                <article key={item.title} className={`${card} p-5 sm:p-6`}>
+                <Card key={item.title} className="p-5 sm:p-6">
                   <p className={`text-xs font-bold tracking-[0.2em] ${muted}`}>卡關 0{index + 1}</p>
                   <h3 className="mt-1 text-xl font-black">{item.title}</h3>
                   <p className={`mt-2 text-sm leading-relaxed sm:text-base ${muted}`}>{item.note}</p>
-                </article>
+                </Card>
               ))}
             </div>
           </div>
@@ -188,20 +226,20 @@ export default function AiLiteracyInstructor() {
               note="多數講師班給的是一張證書，拿到後要自己寫課、自己找學生。這裡給你的是一門現成可以開的課、一套招生系統，以及通過考核後的第一場實習開課。" />
             <div className="grid gap-4 sm:grid-cols-3">
               {ANSWERS.map(item => (
-                <article key={item.title} className="rounded-2xl border border-[#e3c27a]/30 bg-[#e3c27a]/[0.07] p-5 sm:p-6">
+                <Card gold key={item.title} className="p-5 sm:p-6">
                   <item.icon className={`mb-3 h-7 w-7 ${GOLD}`} aria-hidden="true" />
                   <h3 className="text-xl font-black">{item.title}</h3>
                   <p className={`mt-2 text-sm leading-relaxed sm:text-base ${muted}`}>{item.note}</p>
-                </article>
+                </Card>
               ))}
             </div>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               {CLASSES.map(item => (
-                <article key={item.title} className={`${card} p-5 sm:p-6`}>
+                <Card key={item.title} className="p-5 sm:p-6">
                   <p className={`text-xs font-bold ${GOLD}`}>通過考核後可以開的班・{item.who}</p>
                   <h3 className="mt-1 text-xl font-black">{item.title}</h3>
                   <p className={`mt-1 text-sm leading-relaxed sm:text-base ${muted}`}>{item.note}</p>
-                </article>
+                </Card>
               ))}
             </div>
           </div>
@@ -212,7 +250,8 @@ export default function AiLiteracyInstructor() {
             <Head eyebrow="Six modules" title="六大模組，你會學到" note="前兩個模組來自過去的遊戲化素養講師訓練，後四個是 AI 版的新內容。" />
             <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {MODULES.map((item, index) => (
-                <li key={item.title} className={`${card} flex flex-col p-5 sm:p-6`}>
+                <Card as="li" key={item.title} className="p-5 sm:p-6">
+                  <div className="flex h-full flex-col">
                   <div className="flex items-center justify-between">
                     <item.icon className={`h-6 w-6 ${GOLD}`} aria-hidden="true" />
                     <p className="text-3xl font-black text-white/15">0{index + 1}</p>
@@ -220,15 +259,16 @@ export default function AiLiteracyInstructor() {
                   <h3 className="mt-3 text-lg font-black">{item.title}</h3>
                   <p className={`mt-1 flex-1 text-sm leading-relaxed ${muted}`}>{item.covers}</p>
                   <p className="mt-4 flex gap-2 border-t border-white/10 pt-3 text-sm font-bold"><Check className={`mt-0.5 h-4 w-4 shrink-0 ${GOLD}`} aria-hidden="true" />{item.outcome}</p>
-                </li>
+                  </div>
+                </Card>
               ))}
             </ol>
             <div className="mt-6 grid gap-4 sm:grid-cols-3">
               {FORMATS.map(item => (
-                <article key={item.title} className="rounded-2xl border border-white/10 p-5">
+                <Card key={item.title} className="p-5">
                   <h3 className={`text-base font-black ${GOLD}`}>{item.title}</h3>
                   <p className={`mt-1 text-sm leading-relaxed ${muted}`}>{item.note}</p>
-                </article>
+                </Card>
               ))}
             </div>
           </div>
@@ -239,11 +279,11 @@ export default function AiLiteracyInstructor() {
             <Head center eyebrow="Practice → Makes → Perfect" title="三步驟成為認證講師" note="不是上完就發證。試教通過、實際開過一場班，才算完成。" />
             <ol className="grid gap-4 lg:grid-cols-3">
               {STEPS.map((step, index) => (
-                <li key={step.tag} className={`${card} p-6`}>
+                <Card as="li" key={step.tag} className="p-6">
                   <p className={`text-xs font-bold tracking-[0.24em] ${GOLD}`}>STEP 0{index + 1}・{step.tag.toUpperCase()}</p>
                   <h3 className="mt-2 text-2xl font-black">{step.title}</h3>
                   <p className={`mt-2 text-sm leading-relaxed sm:text-base ${muted}`}>{step.note}</p>
-                </li>
+                </Card>
               ))}
             </ol>
             <div className="mt-10 text-center"><Cta source="steps" /></div>
@@ -255,10 +295,10 @@ export default function AiLiteracyInstructor() {
             <Head eyebrow="Who it's for" title="適合你，如果你是" />
             <div className="grid gap-4 sm:grid-cols-2">
               {AUDIENCE.map(item => (
-                <article key={item.title} className={`${card} p-5 sm:p-6`}>
+                <Card key={item.title} className="p-5 sm:p-6">
                   <h3 className="text-lg font-black">{item.title}</h3>
                   <p className={`mt-1 text-sm leading-relaxed sm:text-base ${muted}`}>{item.note}</p>
-                </article>
+                </Card>
               ))}
             </div>
             <div className="mt-6 rounded-2xl border border-white/10 p-5">
@@ -289,7 +329,7 @@ export default function AiLiteracyInstructor() {
 
         <section className="border-t border-white/10 py-14 sm:py-20">
           <div className={box}>
-            <div className="rounded-3xl border border-[#e3c27a]/30 bg-[#e3c27a]/[0.06] p-6 sm:p-10">
+            <BlurFade className="rounded-3xl border border-[#e3c27a]/30 bg-[#e3c27a]/[0.06] p-6 sm:p-10">
               <ShieldCheck className={`mb-3 h-8 w-8 ${GOLD}`} aria-hidden="true" />
               <h2 className="text-2xl font-black sm:text-3xl">教兒童班的講師，都要簽這份守則</h2>
               <p className={`mt-2 max-w-2xl text-sm leading-relaxed sm:text-base ${muted}`}>孩子的安全排在教學前面。這也是你對家長最好的一句話：「我簽過兒童 AI 安全守則。」</p>
@@ -301,7 +341,7 @@ export default function AiLiteracyInstructor() {
                   </li>
                 ))}
               </ol>
-            </div>
+            </BlurFade>
           </div>
         </section>
 
@@ -322,10 +362,11 @@ export default function AiLiteracyInstructor() {
           </div>
         </section>
 
-        <section className="border-t border-white/10 py-16 sm:py-24">
-          <div className={`${box} text-center`}>
+        <section className="relative overflow-hidden border-t border-white/10 py-16 sm:py-24">
+          <TechBackdrop opacity={0.16} />
+          <div className={`${box} relative text-center`}>
             <p className={`text-xs font-bold uppercase tracking-[0.28em] ${GOLD}`}>Free briefing</p>
-            <h2 className="mt-2 text-3xl font-black sm:text-5xl">第一期只收 20 人</h2>
+            <TextAnimate as="h2" by="character" duration={0.6} className="mt-2 text-3xl font-black sm:text-5xl">第一期只收 20 人</TextAnimate>
             <p className={`mx-auto mt-4 max-w-xl text-base leading-relaxed ${muted}`}>免費報名 40 分鐘線上說明會，先聽完再決定。加入 LINE 後，我們會傳說明會場次與連結給你。</p>
             <div className="mt-8"><Cta source="final" /></div>
           </div>
@@ -353,5 +394,6 @@ export default function AiLiteracyInstructor() {
         </div>
       </div>
     </div>
+    </MotionConfig>
   );
 }
