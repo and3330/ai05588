@@ -19,7 +19,7 @@ test("主理人分享 HTML 不需執行 JavaScript 即有正確圖片與體驗�
   assert.equal(meta(html, "name", "twitter:image"), banner);
   assert.match(meta(html, "property", "og:title"), /AI 超級主理人/);
   const description = meta(html, "property", "og:description");
-  assert.match(description, /30 分鐘限時免費體驗課/);
+  assert.match(description, /50 分鐘限時免費體驗課/);
   assert.match(description, /線上直播或實體到場/);
   assert.doesNotMatch(description, /Zoom 中文直播/);
   assert.equal(meta(html, "name", "description"), description);

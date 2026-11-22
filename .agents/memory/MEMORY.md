@@ -57,6 +57,7 @@
 - [Course level legacy preservation](course-level-legacy-preservation.md) — new levels are opt-in; never reclassify old learners or reduce their rights when introducing new offers.
 - [Commerce snapshot completeness](commerce-snapshot-completeness.md) — delayed payment callbacks must fulfill purchased rights, not current catalog rules; commit only when all lines succeed.
 - [Seminar count display](seminar-count-display.md) — checkout offset and always-full progress are intentional; existing enrollment statistics are not an audited paid-buyer count.
+- [說明會時長](seminar-duration-policy.md) — 所有說明會文案統一 50 分鐘；不連帶改動付費課程時數、諮詢時間或外部場次設定。
 - [Physical cohort policy](physical-cohort-policy.md) — confirmed dates, all-gateway seat reservations, late-payment review, and separate USD/TWD checkout boundaries.
 - [Course catalog direction](course-catalog-direction.md) — four current offerings; simplify course administration without conflating free livestreams and paid monthly live.
 - [Drizzle correlated selects](drizzle-correlated-selects.md) — explicitly qualify nested projection SQL; interpolated columns can lose prefixes and bind to the wrong table.
