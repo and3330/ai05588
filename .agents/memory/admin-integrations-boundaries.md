@@ -29,6 +29,12 @@ Owner approved a separate fixed administrator key for Grok Bot; OAuth remains fo
 
 **How to apply:** keep draft-only tools and `admin-key` audit attribution; key rotation takes effect only after the serving processes load the new Secret.
 
+OAuth consent CSP must permit the verified callback origin (or native callback scheme), in addition to the same-origin form POST. Never add arbitrary destinations or remove exact registered redirect validation.
+
+**Why:** Chromium enforces `form-action` on a form submission's redirects. A self-only policy allowed grant creation but blocked the redirect to Cursor, leaving unused authorization codes and no tokens; this was reproduced with a local browser.
+
+**How to apply:** derive the policy only after validating the exact registered redirect URI. Do not copy callback path/query data into CSP; preserve PKCE, state, session nonce, expiry and token checks.
+
 Owner reports OAuth/MCP published on 2026-10-29, but public discovery and MCP probes still returned HTML; treat its response contract as provisional until live acceptance.
 
 **Why:** no verified upstream contract exists yet. Guessing provider fields or falling back to an unrelated webinar/checkout would mislead learners.

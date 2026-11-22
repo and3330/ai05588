@@ -72,6 +72,8 @@ test("OAuth PKCE, MCP scopes, revocation, encryption and unavailable SellCase", 
     assert.equal((await call("/oauth/authorize?" + query, undefined, { "x-test-user": String(users[2]) })).status, 403);
     const consent = await call("/oauth/authorize?" + query, undefined, { "x-test-user": String(users[0]) });
     assert.equal(consent.status, 200);
+    assert.equal(consent.headers.get("content-security-policy"),
+      "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://client.example; frame-ancestors 'none'; base-uri 'none'");
     const cookie = consent.headers.get("set-cookie")!.split(";")[0];
     const html = await consent.text();
     const nonce = html.match(/name="nonce" value="([^"]+)"/)![1];
