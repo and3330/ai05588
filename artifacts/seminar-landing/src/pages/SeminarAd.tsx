@@ -32,7 +32,7 @@ function SignupCard({ compact = false }: { compact?: boolean }) {
         <span className="text-lg text-muted-foreground line-through mb-1">NT$500</span>
       </div>
       <p className="text-sm text-muted-foreground mb-6">
-        30 分鐘線上直播・報名後透過 Email / LINE 提供上課連結
+        50 分鐘線上直播・報名後透過 Email / LINE 提供上課連結
       </p>
       <button
         onClick={() => openSeminarRegistration("seminar-ad")}
@@ -143,7 +143,7 @@ function StudentShowcaseSection() {
 export default function SeminarAd() {
   useEffect(() => {
     document.title = "免費說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統";
-    // 30 分鐘線上直播，與首頁報名同一場 SellCase 說明會
+    // 50 分鐘線上直播，與首頁報名同一場 SellCase 說明會
     tracking.viewContent("seminar-ad");
     window.scrollTo(0, 0);
   }, []);
@@ -189,7 +189,7 @@ export default function SeminarAd() {
             電商網站 × 課程網站 × CRM 系統 × LINE BOT 串接 × 課程報名頁 × AI 夥伴
           </p>
           <p className="text-sm md:text-base text-muted-foreground">
-            AI 創業家｜免費線上說明會，30 分鐘帶你看懂怎麼做
+            AI 創業家｜免費線上說明會，50 分鐘帶你看懂怎麼做
           </p>
         </motion.div>
 

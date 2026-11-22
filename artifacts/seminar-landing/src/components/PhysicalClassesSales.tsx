@@ -124,9 +124,9 @@ export function PhysicalClassesStory() {
     </section>
 
     <section id="free-webinar" aria-labelledby="final-h" className="overflow-hidden rounded-3xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 via-card to-blue-50 p-6 sm:p-8">
-      <p className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary"><Clock aria-hidden className="h-4 w-4" />30 分鐘 · 限時免費體驗課</p>
+      <p className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary"><Clock aria-hidden className="h-4 w-4" />50 分鐘 · 限時免費體驗課</p>
       <h2 id="final-h" className="mt-5 text-2xl font-black leading-tight sm:text-3xl">一人指揮 AI 大軍，<span className="mt-1 block text-primary">從埋頭苦幹到帶隊開賺！</span></h2>
-      <p className={`mt-4 text-base leading-relaxed ${MUTED}`}>先用 30 分鐘，了解怎麼讓 AI 從聊天工具，變成能接手工作的員工。從你的生活與工作開始，找到第一個可以交給 AI 的任務。</p>
+      <p className={`mt-4 text-base leading-relaxed ${MUTED}`}>先用 50 分鐘，了解怎麼讓 AI 從聊天工具，變成能接手工作的員工。從你的生活與工作開始，找到第一個可以交給 AI 的任務。</p>
       <div className="mt-6 flex items-start gap-3 rounded-2xl border border-primary/20 bg-card p-5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Gift aria-hidden className="h-5 w-5" /></span>
         <div>
@@ -135,7 +135,7 @@ export function PhysicalClassesStory() {
           <p className={`mt-2 text-sm leading-relaxed ${MUTED}`}>不只聽懂 AI，更帶走一份可以開始設定的輔助包。</p>
         </div>
       </div>
-      <StaffWebinarButton id="experience-register" testId="final-register" label="報名 30 分鐘限時免費體驗課" className="pc-cta mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 py-4 text-sm font-black text-white shadow-lg shadow-primary/15 transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:text-base" />
+      <StaffWebinarButton id="experience-register" testId="final-register" label="報名 50 分鐘限時免費體驗課" className="pc-cta mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 py-4 text-sm font-black text-white shadow-lg shadow-primary/15 transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:text-base" />
     </section>
 
     <section id="faq" className="pc-panel" aria-labelledby="faq-h">
@@ -218,7 +218,7 @@ function InstructorMedia() {
 /** Free webinar information (right column, sticky on desktop). */
 export function PhysicalClassesRegisterCard() {
   const rows = [
-    { icon: Clock, t: "時間：30 分鐘" },
+    { icon: Clock, t: "時間：50 分鐘" },
     { icon: Monitor, t: "方式：線上直播，中文講解" },
     { icon: Bot, t: `主題：認識 ${CFG.toolName}，讓 AI 接手工作` },
   ];
@@ -236,7 +236,7 @@ export function PhysicalClassesRegisterCard() {
     </div>
     <div className="space-y-4 p-5">
       <div className="pc-inset p-4">
-        <p className="flex items-center gap-2 text-sm font-black"><Video aria-hidden className="h-4 w-4 text-primary" />30 分鐘，了解你的 AI 員工怎麼開始</p>
+        <p className="flex items-center gap-2 text-sm font-black"><Video aria-hidden className="h-4 w-4 text-primary" />50 分鐘，了解你的 AI 員工怎麼開始</p>
         <ul className="mt-3 space-y-2.5">
           {rows.map(r => <li key={r.t} className={`flex gap-2.5 text-[13px] leading-snug ${MUTED}`}><r.icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{r.t}</span></li>)}
         </ul>

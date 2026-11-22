@@ -97,11 +97,11 @@ function Index2Sidebar() {
       title: "先聽免費說明會",
       price: "免費",
       badge: "說明會限定隱藏優惠",
-      description: "30 分鐘線上直播，現場示範系統搭建，會後拿最低價",
+      description: "50 分鐘線上直播，現場示範系統搭建，會後拿最低價",
       cta: "先免費聽說明會",
       href: "/#register",
       features: [
-        "30 分鐘線上直播",
+        "50 分鐘線上直播",
         "AI 創業家完整藍圖",
         "現場示範系統搭建",
         "說明會獨享隱藏優惠價",

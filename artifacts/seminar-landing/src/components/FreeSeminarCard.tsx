@@ -71,7 +71,7 @@ export function FreeSeminarCard() {
             </div>
             <div className="flex items-start gap-2">
               <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>時間：約 30～50 分鐘</span>
+              <span>時間：50 分鐘</span>
             </div>
             <div className="flex items-start gap-2">
               <MonitorPlay className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
