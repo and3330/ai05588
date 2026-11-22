@@ -1,5 +1,6 @@
 import { Router, type Request } from "express";
 import { pool } from "@workspace/db";
+import { authorizationPageCsp } from "../lib/integrations/oauth-consent-policy";
 import { actor, audit, challenge, equal, escapeHtml, hash, httpsUrl, IntegrationError, limit, origin, random, route } from "../lib/integrations/security";
 
 declare module "express-session" {
@@ -81,6 +82,8 @@ router.get("/oauth/authorize", route(async (req, res) => {
       typeof q.code_challenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(q.code_challenge) ||
       typeof q.state !== "string" || !q.state.length || q.state.length > 500 ||
       q.resource !== resource()) throw new IntegrationError(400, "需要授權碼、S256 PKCE、state 與正確的 resource");
+  // Permit the verified callback redirect after the same-origin consent POST.
+  res.set("Content-Security-Policy", authorizationPageCsp(q.redirect_uri));
   if (!req.session.userId) {
     res.redirect(`/student-portal/login?returnTo=${encodeURIComponent(req.originalUrl)}`); return;
   }
