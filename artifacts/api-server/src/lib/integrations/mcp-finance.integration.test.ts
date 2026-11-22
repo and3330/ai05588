@@ -6,9 +6,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer, type McpActor } from "./mcp-tools";
 import { expenseEntry } from "./mcp-finance";
+import {
+  computeChannelPnl, computeCourseStats, computeDailyOrders, computeFinanceSummary, computeSourceStats, financeRange, listIncomeRecords,
+} from "../financeReports";
 
 after(() => pool.end());
-const FINANCE_TOOLS = ["get_ad_roas", "get_course_pnl", "list_cost_projects", "list_expenses", "record_expenses"];
+const FINANCE_TOOLS = ["get_ad_roas", "get_channel_pnl", "get_course_pnl", "get_course_stats", "get_daily_orders", "get_finance_summary",
+  "get_source_stats", "list_cost_projects", "list_expenses", "list_income", "record_expenses"].sort();
 
 async function connect(actor: McpActor) {
   const server = createMcpServer(actor);
@@ -85,6 +89,24 @@ test("finance tools: admin only with finance scopes; record once, then P&L and R
     const vibeAfter = pnlAfter.data.projects.find((p: { project: string }) => p.project === "vibecoding").adSpend;
     assert.equal(vibeAfter - vibeBefore, 1500, "course P&L sees the ad spend on its course");
     assert.equal(pnlAfter.data.sharedAdSpend - pnlBefore.data.sharedAdSpend, 320, "unassigned spend is shared");
+
+    // Each dashboard tab tool returns exactly what the back office computes for the same dates.
+    const range = { startDate: "2026-11-01", endDate: day };
+    const r = financeRange(range.startDate, range.endDate);
+    const same = async (tool: string, args: Record<string, unknown>, expected: unknown) => {
+      const got = await call(client, tool, args);
+      assert.equal(got.error, false, `${tool}: ${got.text}`);
+      assert.deepEqual(got.data, JSON.parse(JSON.stringify(expected)), tool);
+    };
+    await same("get_finance_summary", range, { ...(await computeFinanceSummary(r)), currency: "TWD" });
+    assert.equal((await call(client, "get_finance_summary", range)).data.totalExpenses >= 1820, true, "summary sees the new expenses");
+    await same("get_channel_pnl", range, { ...(await computeChannelPnl(r)), currency: "TWD" });
+    await same("get_course_stats", range, { ...(await computeCourseStats(r)), currency: "TWD" });
+    await same("get_source_stats", range, { ...(await computeSourceStats(r)), currency: "TWD" });
+    await same("get_daily_orders", { ...range, days: 30 }, { daily: await computeDailyOrders({ ...r, days: 30 }), currency: "TWD" });
+    const income = await call(client, "list_income", { ...range, limit: 5 });
+    assert.equal(income.data.total, (await listIncomeRecords(r)).length);
+    assert.ok(income.data.income.length <= 5);
 
     const { rows: audits } = await pool.query("SELECT outcome FROM integration_audit WHERE client_id='test-finance' AND action='record_expenses'");
     assert.ok(audits.some(a => a.outcome === "success") && audits.some(a => a.outcome === "failed"));

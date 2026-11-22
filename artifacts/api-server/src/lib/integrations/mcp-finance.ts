@@ -1,4 +1,4 @@
-// MCP 財務工具：讓 AI agent 記每日廣告費等支出，並讀「按課程損益」「廣告 ROAS」。
+// MCP 財務工具：讓 AI agent 記每日廣告費等支出，並讀後台「損益管理」各分頁（總覽、收款管道、課程統計、來源統計、每日訂單、收入記錄、按課程損益、廣告 ROAS）。
 // 計算沿用 lib/financeReports（與後台損益管理頁同一套），只開給 admin。
 // 只能新增支出、不能改或刪（記錯請到後台修改）；同日同類別同說明同歸屬的支出視為重複，不再新增。
 import { z } from "zod";
@@ -7,7 +7,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { McpActor } from "./mcp-tools";
 import { audit, IntegrationError } from "./security";
 import {
-  buildPlanToProjectMap, computeAdRoas, computeProjectPnl, financeRange, FX_RATES_TO_TWD, SHARED_PROJECT, toTWD,
+  buildPlanToProjectMap, computeAdRoas, computeChannelPnl, computeCourseStats, computeDailyOrders, computeFinanceSummary,
+  computeProjectPnl, computeSourceStats, financeRange, FX_RATES_TO_TWD, listIncomeRecords, SHARED_PROJECT, toTaipeiDate, toTWD,
 } from "../financeReports";
 
 export const EXPENSE_CATEGORIES = ["ad_spend", "tool_cost", "service_fee", "salary", "other"] as const;
@@ -33,6 +34,10 @@ export const listExpensesSchema = z.object({
 }).strict();
 export const pnlSchema = z.object({ ...rangeSchema, allocateShared: z.boolean().default(true) }).strict();
 export const roasSchema = z.object({ ...rangeSchema, days: z.number().int().min(1).max(366).default(30) }).strict();
+export const rangeOnlySchema = z.object(rangeSchema).strict();
+export const listIncomeSchema = z.object({
+  ...rangeSchema, limit: z.number().int().min(1).max(200).default(50), offset: z.number().int().min(0).max(100000).default(0),
+}).strict();
 
 type Entry = z.infer<typeof expenseEntry>;
 export type RecordResult = { index: number; status: "created" | "duplicate"; id: number; amountTwd: number };
@@ -119,6 +124,34 @@ export function registerFinanceTools(server: McpServer, user: McpActor) {
   register("get_ad_roas", "finance:read",
     "每日廣告 ROAS（與後台「廣告 ROAS」相同算法）：每日營收、廣告費、總 ROAS 與 ROI；沒給日期就看最近 days 天", roasSchema, false,
     async a => ({ ...(await computeAdRoas({ ...financeRange(a.startDate, a.endDate), days: a.days })), currency: "TWD" }));
+  // 以下各對應後台「損益管理」一個分頁，算法相同；日期為台北時區，省略＝全部。
+  register("get_finance_summary", "finance:read",
+    "損益總覽（與後台「總覽」相同算法）：總收入（手動＋自動）、手續費、發票稅、淨收入、支出、淨利，外幣明細與匯率；本月區塊固定看當月", rangeOnlySchema, false,
+    async a => ({ ...(await computeFinanceSummary(financeRange(a.startDate, a.endDate))), currency: "TWD" }));
+  register("get_channel_pnl", "finance:read",
+    "收款管道損益（與後台「收款管道」相同算法）：每個管道的筆數、營收、手續費（feeEstimated＝依費率估算）、稅金、毛利", rangeOnlySchema, false,
+    async a => ({ ...(await computeChannelPnl(financeRange(a.startDate, a.endDate))), currency: "TWD" }));
+  register("get_course_stats", "finance:read",
+    "課程營收統計（與後台課程統計相同算法）：每個課程／專案的訂單數、營收、客單價；近 7／30 天欄位固定以今天回推", rangeOnlySchema, false,
+    async a => ({ ...(await computeCourseStats(financeRange(a.startDate, a.endDate))), currency: "TWD" }));
+  register("get_source_stats", "finance:read",
+    "訂單來源統計（與後台來源統計相同算法）：每個來源標記的訂單數與營收", rangeOnlySchema, false,
+    async a => ({ ...(await computeSourceStats(financeRange(a.startDate, a.endDate))), currency: "TWD" }));
+  register("get_daily_orders", "finance:read",
+    "每日訂單（與後台「每日訂單」相同算法）：每個台北日期的課程購買、點數訂單、手動收入筆數與金額；沒給日期就看最近 days 天", roasSchema, false,
+    async a => ({ daily: await computeDailyOrders({ ...financeRange(a.startDate, a.endDate), days: a.days }), currency: "TWD" }));
+  register("list_income", "finance:read",
+    "收入記錄（與後台「收入記錄」相同）：手動登錄的收入，依日期新到舊分頁", listIncomeSchema, false,
+    async a => {
+      const all = await listIncomeRecords(financeRange(a.startDate, a.endDate));
+      return {
+        income: all.slice(a.offset, a.offset + a.limit).map(i => ({
+          id: i.id, category: i.category, description: i.description, amount: i.amount, currency: i.currency,
+          feeRate: i.feeRate, day: toTaipeiDate(i.date), orderId: i.orderId, purchaseId: i.purchaseId, note: i.note,
+        })),
+        total: all.length, nextOffset: a.offset + a.limit < all.length ? a.offset + a.limit : null,
+      };
+    });
   register("record_expenses", "finance:write",
     "記一筆或一批支出（預設類別 ad_spend＝廣告費），一次最多 100 筆。外幣自動換算新台幣。同台北日期＋類別＋說明＋歸屬已存在就回報 duplicate、不重複新增。只能新增，改或刪請到後台",
     recordExpensesSchema, true, a => recordExpenses(user, a.entries).then(results => ({
