@@ -119,7 +119,7 @@ router.post("/oauth/authorize", route(async (req, res) => {
   try {
     await conn.query("BEGIN");
     await conn.query("INSERT INTO mcp_grants(id,client_id,user_id,scope) VALUES($1,$2,$3,$4)", [id, p.clientId, user.id, p.scope]);
-    await conn.query("INSERT INTO mcp_codes(hash,grant_id,redirect_uri,challenge,resource,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '2 minutes')",
+    await conn.query("INSERT INTO mcp_codes(hash,grant_id,redirect_uri,challenge,resource,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '10 minutes')",
       [hash(code), id, p.redirectUri, p.challenge, resource()]);
     await conn.query("INSERT INTO integration_audit(user_id,client_id,action,outcome) VALUES($1,$2,'oauth.authorize','success')", [user.id, p.clientId]);
     await conn.query("COMMIT");
