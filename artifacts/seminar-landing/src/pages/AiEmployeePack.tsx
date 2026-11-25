@@ -135,6 +135,11 @@ function Placeholder({ label, className = "" }: { label: string; className?: str
   return <div className={`aep-ph ${className}`} role="img" aria-label={label}>{PACK.preview ? label : null}</div>;
 }
 
+/** AI 生成的情境圖（頁尾已標註「部分圖片為 AI 生成」）。 */
+function AiPhoto({ file, alt, className = "" }: { file: string; alt: string; className?: string }) {
+  return <img className={`aep-photo ${className}`} src={`${import.meta.env.BASE_URL}images/ai-employee-pack/${file}`} alt={alt} loading="lazy" decoding="async" />;
+}
+
 const SECTION_IDS = ["hero", "day", "pain", "story", "what", "inside", "yours", "howto", "compare", "fit", "proof", "price", "refund", "faq", "next", "final"];
 
 export default function AiEmployeePack() {
@@ -256,13 +261,8 @@ export default function AiEmployeePack() {
               </BlurFade>
             </div>
             <div className="aep-desk" role="img" aria-label="深夜暖燈下的木書桌，筆電上一份文件正在自己寫出來，椅子是空的">
-              {PACK.preview && <span className="aep-chip">示意插畫｜正式主視覺另做（AI 生成要標註）</span>}
-              <div className="aep-laptop" aria-hidden="true">
-                <div className="aep-screen">
-                  <span className="aep-line aep-line-1" /><span className="aep-line aep-line-2" /><span className="aep-line aep-line-3" /><span className="aep-line aep-line-4" />
-                </div>
-              </div>
-              <div className="aep-chair" aria-hidden="true" />
+              <img className="aep-desk-photo" src={`${import.meta.env.BASE_URL}images/ai-employee-pack/hero-desk.jpg`} alt="" decoding="async" fetchPriority="high" />
+              {PACK.preview && <span className="aep-chip">AI 生成主視覺（預覽）</span>}
             </div>
           </div>
         </section>
@@ -298,7 +298,7 @@ export default function AiEmployeePack() {
         <section id="pain" className="aep-sec aep-alt">
           <div className="aep-inner">
             <H2>你的 AI 很聰明，但它不知道在你公司要怎麼做事。</H2>
-            <Placeholder label="同一張書桌：冷色調、桌面凌亂、家人的椅子空著（與第 1 屏暖色對比）" className="aep-cold" />
+            <AiPhoto file="pain-desk.jpg" alt="深夜冷色調的書桌，桌面凌亂堆滿文件和咖啡杯，後方餐桌的椅子空著" className="aep-cold" />
             <ul className="aep-cards">
               {[
                 "每開一個新對話，就要重講一次：我的品牌是什麼、口氣怎樣、哪些話不能說。",
@@ -418,7 +418,7 @@ export default function AiEmployeePack() {
             </ol>
             <p>一位一位加，加到有一天你發現：<br />你做的事，只剩下判斷和按確認。</p>
             <p>會碰到發布、排程、私訊的技能，都寫好了：<strong>要先問你，你核准才做。</strong></p>
-            <Placeholder label="插畫：老闆和家人在餐桌旁（建議插畫；用真實照片要家人同意）" className="aep-family" />
+            <AiPhoto file="family-dinner.jpg" alt="插畫：老闆和家人在餐桌旁吃晚餐，筆電闔上放在一旁" className="aep-family" />
           </div>
         </section>
 
@@ -663,14 +663,6 @@ const CSS = `
 /* Hero 示意插畫 */
 .aep-desk{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 18%,rgba(255,214,150,.6),transparent 55%),linear-gradient(180deg,#3d322a 0%,#4b3d31 68%,#b08d64 68%,#a4825b 100%)}
 .aep-chip{position:absolute;top:12px;left:12px;z-index:2;background:rgba(46,42,38,.75);color:#f2e7d6;font-size:12px;padding:3px 10px;border-radius:999px}
-.aep-laptop{position:absolute;left:24%;width:52%;bottom:30%;aspect-ratio:16/10;background:#26221f;border-radius:8px 8px 0 0;padding:4%;box-sizing:border-box}
-.aep-laptop::after{content:"";position:absolute;left:-12%;right:-12%;bottom:-8%;height:8%;background:#26221f;border-radius:0 0 6px 6px}
-.aep-screen{height:100%;background:#f7f3ec;border-radius:3px;padding:8% 7%;box-sizing:border-box;display:flex;flex-direction:column;gap:7%}
-.aep-line{display:block;height:6%;min-height:4px;border-radius:2px;background:#d2bfa4}
-.aep-line-1{width:55%;background:#a7825e}.aep-line-2{width:85%}.aep-line-3{width:75%}
-.aep-line-4{width:0;background:#a7825e;animation:aep-type 3s steps(12) infinite}
-.aep-chair{position:absolute;right:8%;bottom:0;width:18%;height:34%;border:5px solid #6b4f36;border-bottom:0;border-radius:6px 6px 0 0;box-sizing:border-box}
-@keyframes aep-type{0%{width:0}70%,100%{width:40%}}
 /* Placeholder */
 .aep-ph{display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;border-radius:12px;background:#ddd2c1;color:#6c5a46;font-size:13px;line-height:1.6;min-height:140px;box-sizing:border-box}
 .aep-cold{background:#aab2ba;color:#3d454c;min-height:150px;margin-bottom:20px}
@@ -678,6 +670,8 @@ const CSS = `
 .aep-family{min-height:180px;margin-top:24px}
 .aep-hand{min-height:96px;width:120px;flex:none;font-size:12px}
 .aep-class{min-height:170px}
+.aep-photo{display:block;width:100%;height:auto;border-radius:12px;box-shadow:var(--shadow);min-height:0;padding:0;background:none}
+.aep-desk-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .aep-sign-box{max-width:280px;min-height:90px;margin:8px auto 0}
 /* 一天 */
 .aep-timeline{list-style:none;padding:0;margin:0;display:grid;gap:12px}
@@ -818,6 +812,5 @@ const CSS = `
 }
 @media (prefers-reduced-motion:reduce){
   .aep *{animation:none !important;transition:none !important}
-  .aep-line-4{width:40%}
 }
 `;
