@@ -4,6 +4,9 @@ import { Router, type Request, type Response, type NextFunction, type IRouter } 
 import { randomUUID } from "node:crypto";
 import userTimedRightsRouter from "./userTimedRights";
 import { loadFinanceSales } from "../lib/financeSales";
+import { courseBundlesTable } from "@workspace/db/schema";
+import { cohortRegistrationsTable } from "@workspace/db/schema";
+import { collectionChannel, collectionChannelLabel } from "../lib/collectionChannel";
 import { validatedArticleHtml, articleContentRemoved } from "../lib/articleHtml";
 export { requireAdmin };
 import { selectAdminPage } from "../lib/admin-list-page";
@@ -489,6 +492,8 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
           status: ordersTable.status,
           paymentMethod: ordersTable.paymentMethod,
           paymentGateway: ordersTable.paymentGateway,
+          stripeCheckoutSessionId: ordersTable.stripeCheckoutSessionId,
+          airwallexPaymentIntentId: ordersTable.airwallexPaymentIntentId,
           planCode: ordersTable.planCode,
           note: ordersTable.note,
           createdAt: ordersTable.createdAt,
@@ -543,20 +548,6 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         .where(pagination ? inArray(purchasesTable.id, pagination.rows.filter(r=>r.source==="purchase").map(r=>r.id)) : orderArchivePredicate("purchase", purchasesTable.id, archiveView))
         .orderBy(desc(purchasesTable.createdAt)),
     ]);
-
-    const channelLabels: Record<string, string> = {
-      stripe: "Stripe",
-      airwallex: "Airwallex",
-      lwallet: "Airwallex",
-      pay4u: "無卡分期",
-      zhongzu: "中租分期",
-      credit_installment: "信用卡分期",
-      wechat: "微信支付",
-      alipay: "支付寶",
-      bank_transfer: "銀行轉帳",
-      newebpay_credit: "藍新信用卡",
-      newebpay_cvs: "藍新超商繳費",
-    };
 
     // Compute grant status per purchase: look up enrollment_events whose
     // grant_reason contains this purchase's gateway id (Stripe session or
@@ -656,10 +647,11 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         region: p.region ?? null,
         userCourseTier: p.userCourseTier ?? null,
         status: p.status === "completed" ? "paid" : p.status,
-        paymentMethod: p.paymentGateway === "airwallex" ? "Airwallex" : "Stripe",
-        paymentGateway: p.paymentGateway || "stripe",
+        paymentMethod: collectionChannelLabel(p.paymentGateway || "unknown"),
+        paymentGateway: p.paymentGateway || null,
         paymentChannel: p.paymentChannel || null,
-        paymentChannelLabel: p.paymentChannel ? (channelLabels[p.paymentChannel] || p.paymentChannel) : null,
+        // 收款管道：以 payment_channel 為準，沒有才退回 payment_gateway。
+        paymentChannelLabel: collectionChannel(p.paymentGateway, p.paymentChannel).label,
         channelFeeRate: p.channelFeeRate || null,
         channelFeeAmount: p.channelFeeAmount ? p.channelFeeAmount / 100 : 0,
         invoiceRequired: p.invoiceRequired || false,
@@ -691,6 +683,16 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       purchaseWelcomeStatus(purchases.map(p => p.id)),
     ]);
     for (const row of purchaseRows) (row as typeof row & { welcomeEmail?: string | null }).welcomeEmail = purchaseWelcome.get(row.id) ?? null;
+    // 新式訂單（梯次、組合包）的金流交易序號存在各自的報名表，不在 orders。
+    const orderIds = orders.map(o => o.id);
+    const [regTrades, bundleTrades] = orderIds.length ? await Promise.all([
+      db.select({ orderId: cohortRegistrationsTable.orderId, providerId: cohortRegistrationsTable.providerId })
+        .from(cohortRegistrationsTable).where(inArray(cohortRegistrationsTable.orderId, orderIds)),
+      db.select({ orderId: courseBundlesTable.orderId, providerId: courseBundlesTable.providerId })
+        .from(courseBundlesTable).where(inArray(courseBundlesTable.orderId, orderIds)),
+    ]) : [[], []];
+    const orderTradeNo = new Map<number, string>();
+    for (const t of [...regTrades, ...bundleTrades]) if (t.orderId && t.providerId) orderTradeNo.set(t.orderId, t.providerId);
     const orderRows = orders.map((o) => {
       // An "ISSUING-…" placeholder means issuing is in progress or awaits reconciliation, not an invoice.
       const invoice = orderInvoices.find(i => i.note === orderInvoiceKey(o.id));
@@ -698,6 +700,9 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         ...o,
         currency: "TWD",
         source: "order" as const,
+        paymentChannel: null as string | null,
+        paymentChannelLabel: collectionChannel(o.paymentGateway, null).label,
+        gatewayTradeNo: orderTradeNo.get(o.id) ?? o.airwallexPaymentIntentId ?? o.stripeCheckoutSessionId ?? null,
         ecpayInvoiceNo: invoice?.invoiceNo ?? null,
         ecpayInvoiceDate: invoice?.invoiceDate ?? null,
         grantStatus: { state: "none" as const },
@@ -1527,6 +1532,10 @@ router.post("/admin/purchases/manual", requireAdminOrSubAdmin, async (req: Reque
 
     if (paymentChannel && !VALID_PAYMENT_CHANNELS.includes(paymentChannel)) {
       res.status(400).json({ message: "無效的付款通路" });
+      return;
+    }
+    if (amt > 0 && !paymentChannel) {
+      res.status(400).json({ message: "有收款的訂單請選擇付款通路" });
       return;
     }
 
@@ -2519,6 +2528,10 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
     res.status(400).json({ message: "無效的付款通路" });
     return;
   }
+  if (purchaseAmount && purchaseAmount > 0 && !paymentChannel) {
+    res.status(400).json({ message: "有收款的訂單請選擇付款通路" });
+    return;
+  }
 
   try {
     const [existing] = await db
@@ -2593,6 +2606,7 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
       amount: realAmount,
       currency: "twd",
       status: "completed",
+      paymentGateway: "manual",
       paymentChannel: paymentChannel || null,
       channelFeeRate: settlement.feeRate || null,
       channelFeeAmount: settlement.feeAmount,
