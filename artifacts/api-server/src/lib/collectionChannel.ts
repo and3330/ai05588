@@ -1,4 +1,4 @@
-import { channelLabel } from "./financeReports";
+import { channelLabel } from "./paymentChannelLabels";
 
 /**
  * 收款管道（給後台訂單管理與 ERP 用的單一判斷）。
