@@ -290,7 +290,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - **入帳**：Airwallex 與 Stripe 的 webhook 都在簽章驗證之後、原本邏輯之前，以 `metadata.kind = digital_product` 分流到 `lib/digitalProductGateway.ts`；入帳前會向該金流查證已付款、金額、幣別與訂單編號，並以資料列鎖確保只入帳一次、只排一封信。付款結果頁輪詢時也會做同樣的查證，所以開發環境收不到 webhook 也能完成。
 - **購買信**：走通知 outbox（`notification_emails`，kind `digital_product`），reply-to 是 `service@cms-edu.com`，信裡只放會員後台「我的下載」連結。可用變數多一個 `{{edition}}`（由商品代碼結尾 `-basic`／`-advanced` 對應「初階版／進階版」「Basic／Advanced」，其他商品取名稱最後一段）。開發環境不會自動寄出，可在訂單中心 →「通知信紀錄」看到排隊中的信。
 - **訂單與財務**：付款入帳的同一個交易裡，另寫一筆到 `purchases`（只在 `lib/digitalProductFinance.ts`）：`status=completed`、`currency=usd`、金額為美分、`plan_code=digital-products`、`payment_gateway`／`payment_channel` 為 stripe 或 airwallex、`gateway_trade_no` 為金流端的付款編號、`source=digital_product:<代碼>`。所以會出現在訂單中心（PUR- 編號，商品名以「數位商品｜」開頭並附 DGP 訂單編號）與財務報表，專案分類是獨立的「數位商品／電子書」（`financeReports.ts` 的 `BUILTIN_PROJECTS`），不併入任何課程。這一筆只是帳：不開通課程、不送積分、不算推薦分潤、不自動開發票、不發 Slack／LINE／ManyChat 通知。重複付款（`duplicate`）不記帳。「標記已退款」會把同一筆改成 `refunded`；退款本身仍是人工到金流後台處理。
-- **發票**：不自動開。訂單中心的「開發票」（綠界）對美金的數位商品訂單會直接拒絕，因為那個按鈕把金額當新台幣（US$29 會開成 NT$29）；換算方式待老闆決定。
+- **發票**：數位商品不開發票（老闆 2026-11-27 決定）。`lib/ecpayInvoice.ts` 的 `issueEcpayInvoice`（後台按鈕與綠界／藍新付款後的自動開票都走這裡）遇到 `plan_code=digital-products` 一律回 400「數位商品不開發票」，不分幣別，不會送到綠界。訂單中心對這些訂單不顯示「開發票」按鈕，改顯示「不開發票（數位商品）」（判斷在 `student-portal/src/lib/adminOrderInvoice.ts`）。
 - **資料表**：開發環境執行 `lib/db/drizzle/0046_digital_products.sql`（只新增五張表；第二輪沒有新增或修改資料表）。啟動時 `seedDigitalProducts()` 會建立兩個草稿商品 `ai-employee-pack-basic`（AI Agent 員工包｜初階版，US$29）、`ai-employee-pack-advanced`（進階版，US$69）。已存在的商品只更新「仍是舊預設值」的欄位（舊名稱「Grok Bot 員工包…」、標了【待老闆確認】的舊預設信），後台改過的不動，可重複執行。
 - **測試**：`pnpm --filter @workspace/api-server run test:digital-products`（沒有資料庫時自動略過整合測試）。
 

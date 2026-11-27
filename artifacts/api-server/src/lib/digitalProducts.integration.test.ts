@@ -155,13 +155,15 @@ test("digital products on the development database", async (t) => {
     assert.deepEqual([buyer.referredBy, buyer.credits, buyer.courseTier], [null, 0, "none"]);
     assert.equal((await db.select().from(emails).where(eq(emails.userId, buyer.id))).length, 1, "the purchase mail is the only notification");
 
-    // The Taiwan e-invoice button must refuse a US-dollar digital sale. The invoice provider is
-    // never contacted: any network call during this check fails the test.
+    // Digital products are not invoiced: the issuing function refuses the sale. The invoice
+    // provider is never contacted: any network call during this check fails the test.
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async () => { throw new Error("The invoice provider must not be called in tests"); }) as typeof fetch;
     try {
       const invoice = await issueEcpayInvoice({ purchaseId: line.id });
       assert.ok(invoice.status === 400 || invoice.status === 503, `refused without calling the provider (got ${invoice.status})`);
+      // 503 only when this environment has no ECPay settings at all; otherwise the digital refusal.
+      if (invoice.status === 400) assert.equal(invoice.body.message, "數位商品不開發票");
     } finally {
       globalThis.fetch = realFetch;
     }

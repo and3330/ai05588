@@ -118,19 +118,19 @@ export async function issueEcpayInvoice(input: EcpayInvoiceInput): Promise<{ sta
     return { status: 404, body: { message: "找不到此訂單" } };
   }
 
+  // Digital products are not invoiced. Only those sales stop here, before anything is claimed
+  // or sent to ECPay; course purchases and orders go on exactly as before.
+  const digitalBlock = legacyPurchase ? digitalSaleInvoiceBlock(legacyPurchase) : null;
+  if (digitalBlock) {
+    return { status: 400, body: { message: digitalBlock, code: "DIGITAL_NO_INVOICE" } };
+  }
+
   if (purchase.ecpayInvoiceNo) {
     return { status: 400, body: { message: `此訂單已開過發票: ${purchase.ecpayInvoiceNo}` } };
   }
 
   if (purchase.status !== "completed") {
     return { status: 400, body: { message: "訂單尚未付款完成，無法開立發票" } };
-  }
-
-  // Digital products are charged in US dollars; the amount below is read as New Taiwan dollars.
-  // Only those sales are stopped here. Course purchases and orders go on exactly as before.
-  const digitalBlock = legacyPurchase ? digitalSaleInvoiceBlock(legacyPurchase) : null;
-  if (digitalBlock) {
-    return { status: 400, body: { message: digitalBlock } };
   }
 
   const amountInTWD = Math.round(purchase.amount / 100);

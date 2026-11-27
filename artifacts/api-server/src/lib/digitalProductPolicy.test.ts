@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
   airwallexMode, attachmentDisposition, checkDigitalFile, checkDigitalImportUrl, DEFAULT_DIGITAL_EMAIL, DIGITAL_EMAIL_VARIABLES,
-  DIGITAL_FINANCE_PLAN_CODE, DIGITAL_MAX_FILE_BYTES, DIGITAL_SEED_PRODUCTS, DIGITAL_TERMS, digitalGatewayModes, digitalSaleInvoiceBlock,
+  DIGITAL_FINANCE_PLAN_CODE, DIGITAL_MAX_FILE_BYTES, DIGITAL_NO_INVOICE_MESSAGE, DIGITAL_SEED_PRODUCTS, DIGITAL_TERMS, digitalGatewayModes, digitalSaleInvoiceBlock,
   editionFor, enabledLangs, financeSaleRow, formatUsd, gatewayAmountMatches, importFileName, isDevelopmentWorkspace, isDigitalFinanceSale,
   isDigitalOrderNo, isDigitalStoragePath, isIssuedDigitalStoragePath, isValidSlug, LEGACY_DIGITAL_EMAIL, LEGACY_SEED_PRODUCTS,
   liveGatewayBlockedInDev, matchesFileSignature, newDigitalOrderNo, newDigitalStoragePath, parseAttribution, parsePriceUsdToCents,
@@ -310,14 +310,32 @@ test("finance classification: the plan code is no course's plan, and no course r
   }
 });
 
-test("invoice button: a US-dollar digital sale is refused; everything else is untouched", () => {
-  assert.ok(digitalSaleInvoiceBlock({ planCode: "digital-products", currency: "usd" }));
-  assert.ok(digitalSaleInvoiceBlock({ planCode: "digital-products", currency: "USD" }));
-  assert.equal(digitalSaleInvoiceBlock({ planCode: "digital-products", currency: "twd" }), null);
-  for (const planCode of ["seminar", "ai-video-full", "global-full", "course-bundle", null, undefined, ""]) {
-    assert.equal(digitalSaleInvoiceBlock({ planCode, currency: "usd" }), null, String(planCode));
-    assert.equal(digitalSaleInvoiceBlock({ planCode, currency: "twd" }), null, String(planCode));
+test("invoices: a digital sale is never invoiced, in any currency; everything else is untouched", () => {
+  for (const currency of ["usd", "USD", "twd", "TWD", null, undefined]) {
+    assert.equal(digitalSaleInvoiceBlock({ planCode: "digital-products", currency } as { planCode: string }), "數位商品不開發票", String(currency));
   }
+  assert.equal(DIGITAL_NO_INVOICE_MESSAGE, "數位商品不開發票");
+  for (const planCode of ["seminar", "ai-video-full", "global-full", "course-bundle", "digital-products-x", "DIGITAL-PRODUCTS", null, undefined, ""]) {
+    assert.equal(digitalSaleInvoiceBlock({ planCode }), null, String(planCode));
+  }
+});
+
+test("invoices: the issuing function refuses a digital sale before it claims the order or builds a request", () => {
+  const text = fs.readFileSync(new URL("ecpayInvoice.ts", import.meta.url), "utf8");
+  const block = text.indexOf("digitalSaleInvoiceBlock(legacyPurchase)");
+  assert.ok(block > 0);
+  // Every way of issuing (the admin button and the automatic issue after ECPay/NewebPay
+  // payments) goes through this one function, and the refusal comes before the claim.
+  for (const later of ["const claimToken", "claimOrderInvoice(", "ecpayAesEncrypt(", "fetch("]) {
+    const at = text.indexOf(later, text.indexOf("export async function issueEcpayInvoice"));
+    assert.ok(at > block, `${later} comes after the digital refusal`);
+  }
+  assert.match(text.slice(block, block + 300), /status: 400/);
+  const auto = fs.readFileSync(new URL("entrepreneurFulfillment.ts", import.meta.url), "utf8");
+  assert.match(auto, /await issueEcpayInvoice\(\{ \.\.\.target, carrierType: "1" \}\)/, "automatic issuing still goes through issueEcpayInvoice");
+  // Automatic issuing is limited to ECPay/NewebPay payments; digital products are paid by Stripe or Airwallex.
+  assert.match(auto, /AUTO_INVOICE_GATEWAYS = new Set\(\["ecpay", "newebpay"\]\)/);
+  assert.match(auto, /if \(!AUTO_INVOICE_GATEWAYS\.has\(gateway\)\) return;/);
 });
 
 test("the ledger file writes one line and calls nothing that opens a course, invoices, pays commission or notifies", () => {

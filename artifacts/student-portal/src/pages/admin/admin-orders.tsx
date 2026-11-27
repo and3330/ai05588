@@ -147,6 +147,7 @@ function isTWD(currency?: string): boolean {
 }
 
 import { inferCourse, isCourseOrder, type ResolvedCourse } from "../../lib/adminOrderCourse";
+import { canIssueInvoice, NO_INVOICE_LABEL } from "@/lib/adminOrderInvoice";
 
 import { ListPagination } from "../../components/admin/list-pagination";
 
@@ -2475,7 +2476,9 @@ export default function AdminOrders() {
                     <td className="px-3 py-3 text-center">
                       {order.ecpayInvoiceNo ? <span className="text-xs text-primary">
                         {order.ecpayInvoiceNo.startsWith("ISSUING-") ? "開票結果待確認" : order.ecpayInvoiceNo}
-                      </span> : isPurchase ? (
+                      </span> : !canIssueInvoice(order) ? (
+                        <span className="text-xs text-muted-foreground">{NO_INVOICE_LABEL}</span>
+                      ) : isPurchase ? (
                         order.invoiceRequired ? (
                           <div className="flex flex-col items-center">
                             <Receipt className="w-3.5 h-3.5 text-amber-600" />
@@ -2575,7 +2578,13 @@ export default function AdminOrders() {
                                 </>
                               )}
                             </button>}
-                            {(isPurchase || courseOrder) && (
+                            {!canIssueInvoice(order) && (
+                              <span title="數位商品不開發票" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted text-muted-foreground">
+                                <Receipt className="w-3 h-3" />
+                                {NO_INVOICE_LABEL}
+                              </span>
+                            )}
+                            {(isPurchase || courseOrder) && canIssueInvoice(order) && (
                               <>
                                 <button
                                   onClick={() => setEcpayInvoiceOrder(order)}
@@ -2827,7 +2836,7 @@ export default function AdminOrders() {
         />
       )}
 
-      {ecpayInvoiceOrder && (
+      {ecpayInvoiceOrder && canIssueInvoice(ecpayInvoiceOrder) && (
         <EcpayInvoiceModal
           order={ecpayInvoiceOrder}
           onClose={() => setEcpayInvoiceOrder(null)}

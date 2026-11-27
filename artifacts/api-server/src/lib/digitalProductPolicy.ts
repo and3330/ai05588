@@ -405,14 +405,15 @@ export function financeSaleRow(sale: {
   };
 }
 
+/** What the invoice button and the issuing API say for a digital product sale. */
+export const DIGITAL_NO_INVOICE_MESSAGE = "數位商品不開發票";
+
 /**
- * The Taiwan e-invoice button treats `purchases.amount` as New Taiwan dollars. A digital
- * product is charged in US dollars, so issuing from it would produce an invoice for NT$29
- * instead of US$29. Refuse until the owner decides how these are invoiced.
+ * Digital products are not invoiced (owner's decision, 2026-11-27). Every sale booked by this
+ * module is refused, whatever its currency; nothing else in `purchases` is affected.
  */
-export function digitalSaleInvoiceBlock(purchase: { planCode?: string | null; currency?: string | null }): string | null {
-  if (!isDigitalFinanceSale(purchase) || (purchase.currency || "TWD").toUpperCase() === "TWD") return null;
-  return "這是美金收款的數位商品訂單。這個按鈕會把金額直接當成新台幣開立，金額會錯，所以先不能在這裡開票；請等老闆決定換算方式後再處理。";
+export function digitalSaleInvoiceBlock(purchase: { planCode?: string | null }): string | null {
+  return isDigitalFinanceSale(purchase) ? DIGITAL_NO_INVOICE_MESSAGE : null;
 }
 
 // ---------- Importing a file that is already on the company CDN ----------
