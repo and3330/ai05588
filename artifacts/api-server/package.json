@@ -14,7 +14,8 @@
     "test:api-contract": "node --import tsx --test src/lib/send-checked.test.ts",
     "test:newsletter-mcp": "node --import tsx --test src/lib/integrations/mcp-newsletter.test.ts",
     "test:service-commerce": "node --import tsx --test src/lib/serviceCommercePolicy.test.ts src/lib/serviceCommerce.integration.test.ts",
-    "test:digital-products": "node --import tsx --test src/lib/digitalProductPolicy.test.ts src/lib/digitalProductCore.test.ts src/lib/digitalProductWebhook.test.ts src/lib/digitalProductStripeWebhook.test.ts src/lib/digitalProductImport.test.ts src/lib/digitalProducts.integration.test.ts"
+    "test:digital-products": "node --import tsx --test src/lib/digitalProductPolicy.test.ts src/lib/digitalProductCore.test.ts src/lib/digitalProductWebhook.test.ts src/lib/digitalProductStripeWebhook.test.ts src/lib/digitalProductImport.test.ts src/lib/digitalProducts.integration.test.ts",
+    "test:referral-commission": "node --import tsx --test src/lib/referralCommission.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.82.0",
