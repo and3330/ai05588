@@ -6,6 +6,7 @@ import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@
 import { eq, and, sql } from "drizzle-orm";
 import { seedLessons } from "./seed-lessons";
 import { seedProducts } from "./seed-products";
+import { seedDigitalProducts } from "./seed-digital-products";
 import { applyConfirmedCatalog } from "./lib/applyConfirmedCatalog";
 import { seedCourses } from "./seed-courses";
 import bcrypt from "bcryptjs";
@@ -147,6 +148,7 @@ async function startup() {
   await seedLessons();
   await seedCourses();
   await seedProducts();
+  await seedDigitalProducts();
   await migrateEmbeddingDimension();
   await migrateCourseAccessLevels();
   await applyConfirmedCatalog();
