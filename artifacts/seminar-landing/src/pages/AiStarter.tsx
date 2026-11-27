@@ -127,8 +127,8 @@ function FloatingBar({ plans }: { plans: Plan[] }) {
             <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />加入 LINE 詢問
           </a>
           <a href={buyHref} data-testid="starter-floating-buy"
-            className="flex min-h-14 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-primary to-accent px-2 text-lg font-black text-white shadow-lg shadow-primary/25 hover:opacity-95">
-            直接購買{first && <span className="tabular-nums">{twd(first.price)}</span>}
+            className="flex min-h-14 flex-col items-center justify-center rounded-xl bg-gradient-to-r from-primary to-accent px-2 py-1 text-lg font-black leading-tight text-white shadow-lg shadow-primary/25 hover:opacity-95">
+            直接購買{first && <span className="text-sm font-bold tabular-nums text-white/90">{twd(first.price)}</span>}
           </a>
         </div>
       </nav>
