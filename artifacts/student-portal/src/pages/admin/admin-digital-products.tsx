@@ -1,6 +1,6 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowDown, ArrowLeft, ArrowUp, Download, FileDown, Loader2, Mail, Pencil, Plus, Send, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CloudDownload, Download, FileDown, Loader2, Mail, Pencil, Plus, Send, Trash2, Upload } from "lucide-react";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 
 /**
@@ -24,10 +24,12 @@ interface Detail {
   defaultEmails: Record<Lang, { subject: string; body: string }>;
   downloadUrl: string;
   checkoutUrls: Partial<Record<Lang, string>>;
+  importHost?: string;
 }
+interface GatewayMode { stripe: "test" | "live" | "missing"; airwallex: "demo" | "prod" | "missing"; environment: "development" | "production" }
 interface PurchaseRow {
   id: number; orderNo: string; lang: Lang; status: "paid" | "refunded" | "duplicate"; priceUsdCents: number;
-  buyerName: string; buyerEmail: string; accountExisting: boolean | null; paidAt: string | null;
+  buyerName: string; buyerEmail: string; accountExisting: boolean | null; paidAt: string | null; gateway?: "airwallex" | "stripe";
   emailStatus: string | null; emailSentAt: string | null;
 }
 
@@ -60,6 +62,42 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
 }
 
 const emptyForm = { name: "", nameEn: "", slug: "", priceUsd: "", langZhEnabled: true, langEnEnabled: false };
+
+const STRIPE_MODE: Record<GatewayMode["stripe"], string> = { test: "測試金鑰", live: "正式金鑰（會扣真錢）", missing: "未設定" };
+const AIRWALLEX_MODE: Record<GatewayMode["airwallex"], string> = { demo: "測試環境（demo）", prod: "正式環境（會扣真錢）", missing: "未設定" };
+
+/**
+ * 頁面最上方：目前兩個金流是測試還是正式。伺服器只回「test／live／demo／prod／missing」
+ * 這幾個字，不含任何金鑰內容。開發環境接到正式金流時，數位商品結帳會被擋下，這裡說明要改什麼。
+ */
+function GatewayModeBanner() {
+  const [mode, setMode] = React.useState<GatewayMode | null>(null);
+  React.useEffect(() => {
+    api<GatewayMode>("/api/admin/digital-products/gateway-mode").then(setMode).catch(() => setMode(null));
+  }, []);
+  if (!mode) return null;
+  const dev = mode.environment === "development";
+  const stripeBlocked = dev && mode.stripe === "live";
+  const airwallexBlocked = dev && mode.airwallex === "prod";
+  const warn = stripeBlocked || airwallexBlocked;
+  return (
+    <div role="status" className={`rounded-xl border px-4 py-3 text-sm ${warn ? "border-amber-300 bg-amber-50 text-amber-900" : "border-border bg-muted/30 text-foreground"}`}>
+      <div className="flex flex-wrap gap-x-6 gap-y-1">
+        <span>這個環境：<strong>{dev ? "開發（測試用）" : "正式站"}</strong></span>
+        <span>Stripe：<strong>{STRIPE_MODE[mode.stripe]}</strong></span>
+        <span>Airwallex：<strong>{AIRWALLEX_MODE[mode.airwallex]}</strong></span>
+      </div>
+      {warn && (
+        <div className="mt-2 space-y-1">
+          <p>開發環境接的是正式金流，測試付款會扣到真錢，所以數位商品的結帳已先擋下（買家會看到無法付款的說明）。要測試請先在 Replit 的 Secrets（開發環境）改成測試設定，改完重新啟動：</p>
+          {stripeBlocked && <p>・Stripe：把 <code>STRIPE_SECRET_KEY</code> 換成 <code>sk_test_</code> 開頭的測試金鑰，<code>STRIPE_PUBLISHABLE_KEY</code> 換成 <code>pk_test_</code> 開頭，<code>STRIPE_WEBHOOK_SECRET</code> 換成測試模式的 webhook 密鑰。</p>}
+          {airwallexBlocked && <p>・Airwallex：把 <code>AIRWALLEX_ENV</code> 改成 <code>demo</code>，<code>AIRWALLEX_CLIENT_ID</code>、<code>AIRWALLEX_API_KEY</code>、<code>AIRWALLEX_WEBHOOK_SECRET</code> 換成 demo 帳號的那一組。</p>}
+          <p>改好後這一列會顯示「測試金鑰」「測試環境」。正式站不受這個保護影響。</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AdminDigitalProducts() {
   const { data: user } = useGetMe();
@@ -99,6 +137,8 @@ export default function AdminDigitalProducts() {
           <Plus className="w-4 h-4" />新增數位商品
         </BeautifulButton>
       </div>
+
+      <GatewayModeBanner />
 
       {listError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">{listError}</div>}
 
@@ -224,7 +264,7 @@ function Editor({ id, maxFileBytes, onCreated, onBack }: {
         <h2 className="text-lg font-bold text-foreground">基本資料</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <label className="block text-sm font-medium text-foreground">商品名稱
-            <input className={`${INPUT} mt-1`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="例如：Grok Bot 員工包｜初階版" />
+            <input className={`${INPUT} mt-1`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="例如：AI Agent 員工包｜初階版" />
           </label>
           <label className="block text-sm font-medium text-foreground">英文名稱（選填，英文版的信和頁面會用）
             <input className={`${INPUT} mt-1`} value={form.nameEn} onChange={(e) => setForm({ ...form, nameEn: e.target.value })} />
@@ -271,7 +311,7 @@ function Editor({ id, maxFileBytes, onCreated, onBack }: {
                       <td className="py-2 pr-4"><div>{p.buyerName}</div><div className="text-xs text-muted-foreground">{p.buyerEmail}</div><div className="text-xs text-muted-foreground font-mono">{p.orderNo}</div></td>
                       <td className="py-2 pr-4">{LANG_LABEL[p.lang]}</td>
                       <td className="py-2 pr-4">{usd(p.priceUsdCents)}</td>
-                      <td className="py-2 pr-4">{PURCHASE_LABEL[p.status]}</td>
+                      <td className="py-2 pr-4">{PURCHASE_LABEL[p.status]}{p.gateway && <div className="text-xs text-muted-foreground">{p.gateway === "stripe" ? "Stripe" : "Airwallex"}</div>}</td>
                       <td className="py-2 pr-4">{p.emailStatus ? `${MAIL_LABEL[p.emailStatus] || p.emailStatus}${p.emailSentAt ? `（${dateTime(p.emailSentAt)}）` : ""}` : "—"}</td>
                       <td className="py-2 text-right">
                         {p.status !== "refunded" && (
@@ -288,6 +328,7 @@ function Editor({ id, maxFileBytes, onCreated, onBack }: {
             </div>
           )}
           <p className="text-xs text-muted-foreground">「重複付款」表示買家已經有這個版本卻又付了一次，需要到金流後台退款，再回來按「標記已退款」。</p>
+          <p className="text-xs text-muted-foreground">已付款的訂單會同時出現在訂單中心和財務報表（分類「數位商品／電子書」，美金）；按「標記已退款」後，那一筆也會改成已退款。退款本身要到 Stripe 或 Airwallex 後台處理。</p>
         </section>
       )}
     </div>
@@ -304,6 +345,9 @@ function LangBlock({ lang, detail, maxFileBytes, busy, run }: {
   const [body, setBody] = React.useState(saved?.body ?? "");
   const [preview, setPreview] = React.useState<{ subject: string; html: string; usedDefault: boolean } | null>(null);
   const [uploading, setUploading] = React.useState("");
+  const [importUrl, setImportUrl] = React.useState("");
+  const [importName, setImportName] = React.useState("");
+  const importHost = detail.importHost || "gork.b-cdn.net";
   const templateBase = `/api/admin/digital-products/${productId}/email-templates/${lang}`;
 
   const upload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -365,6 +409,22 @@ function LangBlock({ lang, detail, maxFileBytes, busy, run }: {
           <Upload className="w-4 h-4" />{uploading || "上傳檔案"}
           <input type="file" className="hidden" accept=".pdf,.zip,application/pdf,application/zip" onChange={upload} disabled={busy} />
         </label>
+
+        <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-2">
+          <div className="text-sm font-medium text-foreground flex items-center gap-2"><CloudDownload className="w-4 h-4" />從公司 CDN 匯入（檔案已經放在 Bunny 時用）</div>
+          <p className="text-xs text-muted-foreground">貼上 https://{importHost}/ 開頭、結尾是 .pdf 或 .zip 的網址。伺服器會把檔案複製一份到私有儲存，之後買家下載的是這一份；原本的網址不會被儲存，也不會出現在任何頁面或信件裡。CDN 上的原檔不會被動到。</p>
+          <input className={`${INPUT} text-sm font-mono`} value={importUrl} onChange={(e) => setImportUrl(e.target.value)} placeholder={`https://${importHost}/…/檔名.pdf`} autoComplete="off" />
+          <input className={`${INPUT} text-sm`} value={importName} onChange={(e) => setImportName(e.target.value)} placeholder="顯示名稱（買家看到的檔名，可留空用原檔名）" />
+          <BeautifulButton variant="outline" size="sm" disabled={busy || !importUrl.trim()} onClick={() => run(async () => {
+            setUploading("匯入中，大檔案需要一點時間…");
+            try {
+              const file = await api<{ displayName: string; sizeBytes: number }>("/api/admin/digital-products/import-from-cdn", "POST",
+                { url: importUrl.trim(), slug: detail.product.slug, lang, displayName: importName.trim() });
+              setImportUrl(""); setImportName("");
+              return `已匯入 ${file.displayName}（${fileSize(file.sizeBytes)}）`;
+            } finally { setUploading(""); }
+          })}>匯入到{LANG_LABEL[lang]}</BeautifulButton>
+        </div>
       </div>
 
       <div className="space-y-3">

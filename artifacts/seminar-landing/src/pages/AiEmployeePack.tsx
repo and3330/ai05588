@@ -5,7 +5,7 @@ import { BlurFade } from "@/components/magicui/blur-fade";
 import { MagicCard, MAGIC_CARD_CSS } from "@/components/magicui/magic-card";
 import { FlickeringGrid } from "@/components/magicui/flickering-grid";
 
-// 一頁式銷售頁：「Grok Bot 員工包」初階 US$29／進階 US$69（v3：創辦人精華＋工具→改變→商機）。
+// 一頁式銷售頁：「AI Agent 員工包」初階 US$29／進階 US$69（v3：創辦人精華＋工具→改變→商機）。
 // 設定與結帳網址見 src/config/aiEmployeePack.ts。追蹤沿用全站已載入的 Meta Pixel 與 GA4，不新增套件、不帶客戶資料。
 
 type Analytics = { fbq?: (...a: unknown[]) => void; gtag?: (...a: unknown[]) => void };
@@ -639,7 +639,7 @@ export default function AiEmployeePack() {
           <TechBackdrop />
           <div className="aep-wide aep-hero-grid">
             <div>
-              <BlurFade delay={0.05}><span className="aep-eyebrow">AI大學｜Grok Bot 員工包</span></BlurFade>
+              <BlurFade delay={0.05}><span className="aep-eyebrow">AI大學｜AI Agent 員工包</span></BlurFade>
               <BlurFade delay={0.15}>
                 <h1>我花了 US$20,000 試錯的 AI 公司，<br />整套放進來，送給你。</h1>
               </BlurFade>
@@ -915,7 +915,7 @@ export default function AiEmployeePack() {
             <div className="aep-table-wrap">
               <table className="aep-table aep-stack aep-compare">
                 <thead>
-                  <tr><th scope="col"><span className="aep-sr">項目</span></th><th scope="col">自己從零摸索</th><th scope="col">請人或上課</th><th scope="col" className="aep-ours">Grok Bot 員工包</th></tr>
+                  <tr><th scope="col"><span className="aep-sr">項目</span></th><th scope="col">自己從零摸索</th><th scope="col">請人或上課</th><th scope="col" className="aep-ours">AI Agent 員工包</th></tr>
                 </thead>
                 <tbody>
                   {COMPARE.map(([k, a, b, c]) => (
@@ -923,7 +923,7 @@ export default function AiEmployeePack() {
                       <th scope="row">{k}</th>
                       <td data-label="自己從零摸索">{a}</td>
                       <td data-label="請人或上課">{b}</td>
-                      <td data-label="Grok Bot 員工包" className="aep-ours">✓ {c}</td>
+                      <td data-label="AI Agent 員工包" className="aep-ours">✓ {c}</td>
                     </tr>
                   ))}
                 </tbody>

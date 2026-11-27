@@ -1,4 +1,4 @@
-// 「Grok Bot 員工包」一頁式銷售頁（/ai-employee-pack）的設定。
+// 「AI Agent 員工包」一頁式銷售頁（/ai-employee-pack）的設定。
 // 規格：市場開發部〈CC-PROMPT-ai-employee-pack-v3〉(2026-11-27)：創辦人精華＋工具→改變→商機。
 // 兩個方案：初階 US$29、進階 US$69。結帳連到數位商品結帳頁（/digital/<商品代碼>/checkout）。
 // 商品在後台「數位商品／電子書」管理，代碼要跟下面 PLANS.*.productId 一致；商品上架前結帳頁會顯示「目前沒有販售」。
@@ -40,7 +40,7 @@ export const PLANS = {
 };
 
 export const PACK = {
-  name: "Grok Bot 員工包",
+  name: "AI Agent 員工包",
   brand: "AI大學",
   currency: "USD",
   /** 免費線上說明會報名連結（未定）。沒設定時按鈕不連出去，旁邊顯示【待確認】。 */

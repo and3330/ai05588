@@ -10,7 +10,8 @@ import { CheckCircle, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
  * 買到的是檔案下載權，付款後到會員後台「我的下載」下載。
  */
 type Lang = "zh" | "en";
-interface ProductInfo { slug: string; name: string; nameEn: string | null; priceUsdCents: number; currency: string; langs: Lang[] }
+type Gateway = "airwallex" | "stripe";
+interface ProductInfo { slug: string; name: string; nameEn: string | null; priceUsdCents: number; currency: string; langs: Lang[]; gateways?: Gateway[] }
 interface OrderInfo { status: "pending" | "paid" | "refunded" | "duplicate"; orderNo: string; productName: string; lang: Lang; priceUsdCents: number; accountExisting: boolean | null }
 
 const SUPPORT_EMAIL = "service@cms-edu.com";
@@ -25,7 +26,8 @@ const T = {
     title: "結帳", edition: "語言版本", zh: "中文版", en: "英文版", name: "姓名", email: "Email", password: "設定密碼（至少 6 碼）",
     passwordHint: "付款後用這組 Email 和密碼登入會員後台下載。",
     memberHint: "如果這個 Email 已經是會員，會直接放進您原本的帳號，請用原本的密碼登入；這裡填的密碼不會取代原本的密碼。",
-    pay: "前往付款", paying: "正在前往付款頁…", secure: "由 Airwallex 安全處理付款，以美金計價。",
+    pay: "前往付款", paying: "正在前往付款頁…", secure: "付款由 Airwallex 或 Stripe 安全處理，以美金計價。",
+    method: "付款方式", airwallex: "信用卡（Airwallex）", stripe: "信用卡（Stripe）", noMethod: "付款功能目前未啟用，請稍後再試或來信客服。",
     delivery: "付款完成後，到會員後台的「我的下載」下載檔案，同時會寄一封確認信給您。",
     refund: "數位商品一經售出，恕不退款。", license: "本技能包僅授權購買者本人或其公司內部使用，不得轉售。", help: "客服信箱",
     notFound: "找不到這個商品，或目前沒有販售。", loadError: "讀取失敗，請重新整理頁面。", networkError: "連線失敗，請再試一次。",
@@ -41,7 +43,8 @@ const T = {
     title: "Checkout", edition: "Edition", zh: "Chinese edition", en: "English edition", name: "Name", email: "Email", password: "Create a password (min. 6 characters)",
     passwordHint: "After payment, sign in to the member area with this email and password to download.",
     memberHint: "If this email is already a member, the product is added to your existing account. Sign in with your current password; the password typed here will not replace it.",
-    pay: "Continue to payment", paying: "Opening the payment page…", secure: "Payments are handled securely by Airwallex, in US dollars.",
+    pay: "Continue to payment", paying: "Opening the payment page…", secure: "Payments are handled securely by Airwallex or Stripe, in US dollars.",
+    method: "Payment method", airwallex: "Card (Airwallex)", stripe: "Card (Stripe)", noMethod: "Payment is not available right now. Please try again later or email support.",
     delivery: "After payment, download your files from \"My Downloads\" in the member area. A confirmation email will also be sent to you.",
     refund: "Digital product. All sales are final; no refunds.",
     license: "Licensed for the buyer's personal use or internal use within the buyer's own company only. Resale is not permitted.", help: "Support",
@@ -83,6 +86,7 @@ export default function DigitalCheckout() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [gateway, setGateway] = useState<Gateway>("airwallex");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -99,6 +103,9 @@ export default function DigitalCheckout() {
         setProduct(data);
         // Fall back to an edition that exists when the link asks for one that does not.
         setLang((current) => (data.langs.includes(current) ? current : data.langs[0] ?? "zh"));
+        // Offer only the payment methods the server has set up; Airwallex first when both are.
+        const offered = data.gateways ?? ["airwallex"];
+        setGateway((current) => (offered.includes(current) ? current : offered[0] ?? "airwallex"));
         setLoadState("ready");
       })
       .catch(() => { if (!cancelled) setLoadState("error"); });
@@ -118,7 +125,7 @@ export default function DigitalCheckout() {
       // No price is sent: the server charges the price stored for this product.
       const res = await fetch(`${apiBase()}/digital-products/${encodeURIComponent(slug)}/checkout`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang, name: name.trim(), email: email.trim(), password, attribution }),
+        body: JSON.stringify({ lang, name: name.trim(), email: email.trim(), password, gateway, attribution }),
       });
       const data = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
       if (!res.ok || !data.url) { setError(data.message || t.networkError); setSubmitting(false); return; }
@@ -132,6 +139,7 @@ export default function DigitalCheckout() {
   }
 
   const productName = lang === "en" && product.nameEn ? product.nameEn : product.name;
+  const gateways: Gateway[] = product.gateways ?? ["airwallex"];
   const input = "mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500";
   return (
     <Shell>
@@ -171,9 +179,24 @@ export default function DigitalCheckout() {
         <p className="text-xs text-slate-500">{t.passwordHint}</p>
         <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">{t.memberHint}</p>
 
+        {gateways.length > 1 && (
+          <fieldset>
+            <legend className="text-sm font-medium text-slate-800">{t.method}</legend>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {gateways.map((option) => (
+                <label key={option} className={`cursor-pointer rounded-xl border px-4 py-3 text-sm text-center ${gateway === option ? "border-violet-600 bg-violet-50 text-violet-800 font-semibold" : "border-slate-300 text-slate-700"}`}>
+                  <input type="radio" name="gateway" className="sr-only" checked={gateway === option} onChange={() => setGateway(option)} />
+                  {t[option]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {gateways.length === 0 && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{t.noMethod}</p>}
+
         {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
 
-        <button type="submit" disabled={submitting} className="w-full rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white font-semibold py-3.5 flex items-center justify-center gap-2">
+        <button type="submit" disabled={submitting || gateways.length === 0} className="w-full rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white font-semibold py-3.5 flex items-center justify-center gap-2">
           {submitting ? <><Loader2 className="w-5 h-5 animate-spin" />{t.paying}</> : `${t.pay} · ${usd(product.priceUsdCents)}`}
         </button>
         <p className="text-xs text-slate-500 flex items-center justify-center gap-1"><ShieldCheck className="w-4 h-4" />{t.secure}</p>
