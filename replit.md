@@ -284,14 +284,17 @@ React + Vite student learning portal for "Nocoding AI 大學".
 
 - **後台**：招生與銷售 → 數位商品／電子書（`/student-portal/admin/digital-products`，僅 admin）。每個語言版本（中文／英文）各有下載檔與購買後的信；信可預覽，「寄測試信給我自己」只會寄到登入者自己的信箱。
 - **檔案**：PDF／ZIP，每個最大 200MB，放在 `PRIVATE_OBJECT_DIR/digital-products/`（私有，不經 Bunny CDN）。共用的 `/api/storage/objects/*` 拒絕這個資料夾，只能經 `/api/digital-downloads/files/:fileId` 下載（要登入且擁有該語言版本的已付款訂單），每次下載記入 `digital_download_logs`。
-- **結帳**：`/digital/<代碼>/checkout?lang=zh|en`，Airwallex 美金。價格只讀 `digital_products.price_usd_cents`；草稿與已下架商品回 404。Email 已是會員則綁原帳號、不改密碼。
-- **入帳**：Airwallex webhook 以 `metadata.kind = digital_product` 分流到 `lib/digitalProductGateway.ts`；入帳前會向 Airwallex 查證金額、幣別與訂單編號，並以資料列鎖確保只入帳一次、只排一封信。付款結果頁輪詢時也會做同樣的查證，所以開發環境收不到 webhook 也能完成。
-- **購買信**：走通知 outbox（`notification_emails`，kind `digital_product`），信裡只放會員後台「我的下載」連結。開發環境不會自動寄出，可在訂單中心 →「通知信紀錄」看到排隊中的信。
-- **訂單與財務**：目前只記在 `digital_purchases`，不寫 `orders`／`purchases`，所以不會出現在訂單中心、財務報表與發票（待老闆決定是否納入）。退款是人工：到 Airwallex 退款後，在商品的銷售紀錄按「標記已退款」，買家即不能再下載。
-- **資料表**：開發環境執行 `lib/db/drizzle/0046_digital_products.sql`（只新增五張表）。啟動時 `seedDigitalProducts()` 會建立兩個草稿商品 `ai-employee-pack-basic`（US$29）、`ai-employee-pack-advanced`（US$69），已存在就不動。
+- **從 CDN 匯入檔案**：後台每個語言版本有「從公司 CDN 匯入」，或 `POST /api/admin/digital-products/import-from-cdn`（`url`、`slug`、`lang`、`displayName`，僅 admin）。只收 `https://gork.b-cdn.net/` 開頭、結尾 `.pdf`／`.zip` 的網址；伺服器下載後存進私有儲存並登記成該語言的檔案。轉址每一跳都重新檢查，內容開頭必須真的是 PDF／ZIP，上限 200MB。原始網址不儲存、不回傳、不寫進 log；不會改動 CDN 上的檔案，也不需要任何 Bunny 金鑰。
+- **結帳**：`/digital/<代碼>/checkout?lang=zh|en`，美金，買家可選 Airwallex 或 Stripe（兩者都沿用現有串接；只列出這台伺服器有設定的）。價格只讀 `digital_products.price_usd_cents`；草稿與已下架商品回 404。Email 已是會員則綁原帳號、不改密碼。
+- **開發環境防呆**：開發環境（`NODE_ENV=development` 且不是已發布的部署）若 `STRIPE_SECRET_KEY` 不是 `sk_test_` 開頭，或 `AIRWALLEX_ENV=prod`，該金流的數位商品結帳一律回 503 `LIVE_GATEWAY_IN_DEV`，不建立付款。只影響數位商品；課程結帳與正式站不受影響。後台數位商品頁頂端顯示目前模式（來源 `GET /api/admin/digital-products/gateway-mode`，只回 `test／live／missing`、`demo／prod／missing`，不含金鑰）；啟動 log 也有一行 `Digital products payment mode: …`。要測試就把開發環境的 Secrets 換成測試那一組：Stripe 是 `STRIPE_SECRET_KEY`（`sk_test_…`）、`STRIPE_PUBLISHABLE_KEY`（`pk_test_…`）、`STRIPE_WEBHOOK_SECRET`（測試模式的）；Airwallex 是 `AIRWALLEX_ENV=demo` 加 demo 帳號的 `AIRWALLEX_CLIENT_ID`、`AIRWALLEX_API_KEY`、`AIRWALLEX_WEBHOOK_SECRET`。
+- **入帳**：Airwallex 與 Stripe 的 webhook 都在簽章驗證之後、原本邏輯之前，以 `metadata.kind = digital_product` 分流到 `lib/digitalProductGateway.ts`；入帳前會向該金流查證已付款、金額、幣別與訂單編號，並以資料列鎖確保只入帳一次、只排一封信。付款結果頁輪詢時也會做同樣的查證，所以開發環境收不到 webhook 也能完成。
+- **購買信**：走通知 outbox（`notification_emails`，kind `digital_product`），reply-to 是 `service@cms-edu.com`，信裡只放會員後台「我的下載」連結。可用變數多一個 `{{edition}}`（由商品代碼結尾 `-basic`／`-advanced` 對應「初階版／進階版」「Basic／Advanced」，其他商品取名稱最後一段）。開發環境不會自動寄出，可在訂單中心 →「通知信紀錄」看到排隊中的信。
+- **訂單與財務**：付款入帳的同一個交易裡，另寫一筆到 `purchases`（只在 `lib/digitalProductFinance.ts`）：`status=completed`、`currency=usd`、金額為美分、`plan_code=digital-products`、`payment_gateway`／`payment_channel` 為 stripe 或 airwallex、`gateway_trade_no` 為金流端的付款編號、`source=digital_product:<代碼>`。所以會出現在訂單中心（PUR- 編號，商品名以「數位商品｜」開頭並附 DGP 訂單編號）與財務報表，專案分類是獨立的「數位商品／電子書」（`financeReports.ts` 的 `BUILTIN_PROJECTS`），不併入任何課程。這一筆只是帳：不開通課程、不送積分、不算推薦分潤、不自動開發票、不發 Slack／LINE／ManyChat 通知。重複付款（`duplicate`）不記帳。「標記已退款」會把同一筆改成 `refunded`；退款本身仍是人工到金流後台處理。
+- **發票**：不自動開。訂單中心的「開發票」（綠界）對美金的數位商品訂單會直接拒絕，因為那個按鈕把金額當新台幣（US$29 會開成 NT$29）；換算方式待老闆決定。
+- **資料表**：開發環境執行 `lib/db/drizzle/0046_digital_products.sql`（只新增五張表；第二輪沒有新增或修改資料表）。啟動時 `seedDigitalProducts()` 會建立兩個草稿商品 `ai-employee-pack-basic`（AI Agent 員工包｜初階版，US$29）、`ai-employee-pack-advanced`（進階版，US$69）。已存在的商品只更新「仍是舊預設值」的欄位（舊名稱「Grok Bot 員工包…」、標了【待老闆確認】的舊預設信），後台改過的不動，可重複執行。
 - **測試**：`pnpm --filter @workspace/api-server run test:digital-products`（沒有資料庫時自動略過整合測試）。
 
-開發環境測試步驟：1) 執行上面的 SQL；2) 重啟 API（或 `pnpm --filter @workspace/api-server exec tsx src/run-seed-digital-products.ts`）；3) 以 admin 登入後台，替商品的中文版上傳一個測試 PDF，按「寄測試信給我自己」，再按「上架」；4) 開 `/digital/ai-employee-pack-basic/checkout?lang=zh`，用 Airwallex 測試卡付款；5) 付款結果頁顯示成功後，登入會員後台，選單出現「我的下載」，下載檔案；6) 到訂單中心 →「通知信紀錄」確認有一封 `digital_product` 的信排隊中；7) 回歸：照常跑一筆課程結帳，確認課程開通不受影響。
+開發環境測試步驟：1) 先看後台數位商品頁頂端，Stripe 與 Airwallex 都要是測試模式；2) 執行上面的 SQL（已執行過可略）；3) 重啟 API（或 `pnpm --filter @workspace/api-server exec tsx src/run-seed-digital-products.ts`），兩個商品名稱會變成「AI Agent 員工包｜…」；4) 以 admin 登入後台，用「從公司 CDN 匯入」或「上傳檔案」放進檔案，按「寄測試信給我自己」，再按「上架」；5) 開 `/digital/ai-employee-pack-basic/checkout?lang=zh`，分別用 Airwallex 和 Stripe 的測試卡各買一筆；6) 付款結果頁顯示成功後，登入會員後台，選單出現「我的下載」，下載檔案；7) 到訂單中心確認兩筆「數位商品｜…」訂單，財務報表的專案損益有「數位商品／電子書」；「通知信紀錄」有 `digital_product` 的信排隊中；8) 回歸：Stripe、Airwallex 各照常跑一筆課程結帳，確認課程開通不受影響。
 
 ## PAY4U 無卡分期 (和潤 Installment Payment)
 
