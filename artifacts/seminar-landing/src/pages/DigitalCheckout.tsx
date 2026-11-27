@@ -1,0 +1,275 @@
+import { useEffect, useRef, useState } from "react";
+import { useParams } from "wouter";
+import { CheckCircle, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
+
+/**
+ * 數位商品（電子書、技能包）的結帳頁與付款結果頁。
+ *   /digital/:slug/checkout?lang=zh|en
+ *   /digital/:slug/success?order=...&lang=zh|en
+ * 價格只顯示伺服器回傳的金額；送出時不傳價格，實際收多少由伺服器決定。
+ * 買到的是檔案下載權，付款後到會員後台「我的下載」下載。
+ */
+type Lang = "zh" | "en";
+interface ProductInfo { slug: string; name: string; nameEn: string | null; priceUsdCents: number; currency: string; langs: Lang[] }
+interface OrderInfo { status: "pending" | "paid" | "refunded" | "duplicate"; orderNo: string; productName: string; lang: Lang; priceUsdCents: number; accountExisting: boolean | null }
+
+const SUPPORT_EMAIL = "service@cms-edu.com";
+const DOWNLOADS_URL = "/student-portal/my-downloads";
+const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content"] as const;
+const apiBase = () => import.meta.env.VITE_API_BASE_URL || "/api";
+const usd = (cents: number) => `US$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
+const langFromUrl = (): Lang => (new URLSearchParams(window.location.search).get("lang") === "en" ? "en" : "zh");
+
+const T = {
+  zh: {
+    title: "結帳", edition: "語言版本", zh: "中文版", en: "英文版", name: "姓名", email: "Email", password: "設定密碼（至少 6 碼）",
+    passwordHint: "付款後用這組 Email 和密碼登入會員後台下載。",
+    memberHint: "如果這個 Email 已經是會員，會直接放進您原本的帳號，請用原本的密碼登入；這裡填的密碼不會取代原本的密碼。",
+    pay: "前往付款", paying: "正在前往付款頁…", secure: "由 Airwallex 安全處理付款，以美金計價。",
+    delivery: "付款完成後，到會員後台的「我的下載」下載檔案，同時會寄一封確認信給您。",
+    refund: "數位商品一經售出，恕不退款。", license: "本技能包僅授權購買者本人或其公司內部使用，不得轉售。", help: "客服信箱",
+    notFound: "找不到這個商品，或目前沒有販售。", loadError: "讀取失敗，請重新整理頁面。", networkError: "連線失敗，請再試一次。",
+    confirming: "付款確認中…", confirmingHint: "正在向付款機構確認，通常只要幾秒鐘，請不要關閉這個頁面。",
+    slow: "還沒有收到付款確認。如果您已經完成付款，請過幾分鐘後重新整理這個頁面；款項不會重複扣。有問題請來信並附上訂單編號。",
+    paid: "付款成功，謝謝您！", order: "訂單編號", goDownload: "前往我的下載",
+    loginNew: "請用剛才填寫的 Email 和密碼登入會員後台，到「我的下載」下載檔案。確認信也已經寄出。",
+    loginExisting: "這個 Email 原本就是會員，商品已放進您原本的帳號。請用原本的密碼登入，到「我的下載」下載檔案。",
+    duplicate: "我們收到了這筆付款，但您的帳號已經擁有這個版本。客服會為這筆重複的付款辦理退款，如需協助請來信並附上訂單編號。",
+    refunded: "這筆訂單已退款。", noOrder: "找不到這筆訂單。", back: "回到結帳頁",
+  },
+  en: {
+    title: "Checkout", edition: "Edition", zh: "Chinese edition", en: "English edition", name: "Name", email: "Email", password: "Create a password (min. 6 characters)",
+    passwordHint: "After payment, sign in to the member area with this email and password to download.",
+    memberHint: "If this email is already a member, the product is added to your existing account. Sign in with your current password; the password typed here will not replace it.",
+    pay: "Continue to payment", paying: "Opening the payment page…", secure: "Payments are handled securely by Airwallex, in US dollars.",
+    delivery: "After payment, download your files from \"My Downloads\" in the member area. A confirmation email will also be sent to you.",
+    refund: "Digital product. All sales are final; no refunds.",
+    license: "Licensed for the buyer's personal use or internal use within the buyer's own company only. Resale is not permitted.", help: "Support",
+    notFound: "This product was not found or is not on sale.", loadError: "Could not load. Please refresh the page.", networkError: "Connection failed. Please try again.",
+    confirming: "Confirming your payment…", confirmingHint: "We are confirming with the payment provider. This usually takes a few seconds; please keep this page open.",
+    slow: "We have not received the payment confirmation yet. If you completed the payment, refresh this page in a few minutes; you will not be charged twice. For help, email us with your order number.",
+    paid: "Payment successful. Thank you!", order: "Order no.", goDownload: "Go to My Downloads",
+    loginNew: "Sign in to the member area with the email and password you just entered, then open \"My Downloads\". A confirmation email is on its way.",
+    loginExisting: "This email was already a member, so the product was added to your existing account. Sign in with your current password and open \"My Downloads\".",
+    duplicate: "We received this payment, but your account already owns this edition. Our team will refund the duplicate payment. For help, email us with your order number.",
+    refunded: "This order has been refunded.", noOrder: "This order was not found.", back: "Back to checkout",
+  },
+} as const;
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-slate-50 py-10 px-4">
+      <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">{children}</div>
+    </div>
+  );
+}
+
+function Terms({ lang }: { lang: Lang }) {
+  const t = T[lang];
+  return (
+    <div className="mt-6 pt-4 border-t border-slate-200 text-xs text-slate-500 space-y-1">
+      <p>{t.refund}</p>
+      <p>{t.license}</p>
+      <p>{t.help}：<a className="text-violet-700 hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+    </div>
+  );
+}
+
+export default function DigitalCheckout() {
+  const { slug = "" } = useParams<{ slug: string }>();
+  const [lang, setLang] = useState<Lang>(langFromUrl);
+  const [product, setProduct] = useState<ProductInfo | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const t = T[lang];
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${apiBase()}/digital-products/${encodeURIComponent(slug)}`)
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.status === 404) { setLoadState("missing"); return; }
+        if (!res.ok) { setLoadState("error"); return; }
+        const data = (await res.json()) as ProductInfo;
+        setProduct(data);
+        // Fall back to an edition that exists when the link asks for one that does not.
+        setLang((current) => (data.langs.includes(current) ? current : data.langs[0] ?? "zh"));
+        setLoadState("ready");
+      })
+      .catch(() => { if (!cancelled) setLoadState("error"); });
+    return () => { cancelled = true; };
+  }, [slug]);
+
+  useEffect(() => { document.title = product ? `${lang === "en" && product.nameEn ? product.nameEn : product.name}｜${t.title}` : t.title; }, [product, lang, t.title]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (submitting) return;
+    setError(""); setSubmitting(true);
+    try {
+      const query = new URLSearchParams(window.location.search);
+      const attribution: Record<string, string> = {};
+      for (const key of UTM_KEYS) { const value = query.get(key); if (value) attribution[key] = value.slice(0, 200); }
+      // No price is sent: the server charges the price stored for this product.
+      const res = await fetch(`${apiBase()}/digital-products/${encodeURIComponent(slug)}/checkout`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lang, name: name.trim(), email: email.trim(), password, attribution }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
+      if (!res.ok || !data.url) { setError(data.message || t.networkError); setSubmitting(false); return; }
+      window.location.href = data.url;
+    } catch { setError(t.networkError); setSubmitting(false); }
+  }
+
+  if (loadState === "loading") return <Shell><div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div></Shell>;
+  if (loadState !== "ready" || !product) {
+    return <Shell><p role="alert" className="text-center text-slate-700 py-10">{loadState === "missing" ? t.notFound : t.loadError}</p><Terms lang={lang} /></Shell>;
+  }
+
+  const productName = lang === "en" && product.nameEn ? product.nameEn : product.name;
+  const input = "mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500";
+  return (
+    <Shell>
+      <p className="text-sm text-violet-700 font-medium">{t.title}</p>
+      <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">{productName}</h1>
+      <p className="text-3xl font-bold text-slate-900 mt-3">{usd(product.priceUsdCents)}</p>
+      <p className="text-sm text-slate-600 mt-3">{t.delivery}</p>
+
+      <form onSubmit={submit} className="mt-6 space-y-4">
+        {product.langs.length > 1 && (
+          <fieldset>
+            <legend className="text-sm font-medium text-slate-800">{t.edition}</legend>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {product.langs.map((option) => (
+                <label key={option} className={`cursor-pointer rounded-xl border px-4 py-3 text-sm text-center ${lang === option ? "border-violet-600 bg-violet-50 text-violet-800 font-semibold" : "border-slate-300 text-slate-700"}`}>
+                  <input type="radio" name="lang" className="sr-only" checked={lang === option} onChange={() => setLang(option)} />
+                  {T[lang][option]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <label className="block text-sm font-medium text-slate-800">{t.name}
+          <input className={input} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoComplete="name" />
+        </label>
+        <label className="block text-sm font-medium text-slate-800">{t.email}
+          <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        </label>
+        <label className="block text-sm font-medium text-slate-800">{t.password}
+          <span className="relative block">
+            <input className={`${input} pr-12`} type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
+            <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 mt-0.5 text-slate-500" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"}>
+              {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            </button>
+          </span>
+        </label>
+        <p className="text-xs text-slate-500">{t.passwordHint}</p>
+        <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">{t.memberHint}</p>
+
+        {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
+
+        <button type="submit" disabled={submitting} className="w-full rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white font-semibold py-3.5 flex items-center justify-center gap-2">
+          {submitting ? <><Loader2 className="w-5 h-5 animate-spin" />{t.paying}</> : `${t.pay} · ${usd(product.priceUsdCents)}`}
+        </button>
+        <p className="text-xs text-slate-500 flex items-center justify-center gap-1"><ShieldCheck className="w-4 h-4" />{t.secure}</p>
+      </form>
+      <Terms lang={lang} />
+    </Shell>
+  );
+}
+
+/** Shows success only when the server has recorded the payment, never because of the redirect itself. */
+export function DigitalCheckoutSuccess() {
+  const { slug = "" } = useParams<{ slug: string }>();
+  const orderNo = new URLSearchParams(window.location.search).get("order") || "";
+  const [lang, setLang] = useState<Lang>(langFromUrl);
+  const [order, setOrder] = useState<OrderInfo | null>(null);
+  const [state, setState] = useState<"checking" | "slow" | "missing">("checking");
+  const tracked = useRef(false);
+  const t = T[lang];
+
+  useEffect(() => {
+    let stopped = false;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      if (stopped) return;
+      attempts += 1;
+      try {
+        const res = await fetch(`${apiBase()}/digital-products/orders/${encodeURIComponent(orderNo)}`, { cache: "no-store" });
+        if (res.status === 404) { setState("missing"); return; }
+        if (res.ok) {
+          const data = (await res.json()) as OrderInfo;
+          if (stopped) return;
+          setOrder(data); setLang(data.lang);
+          if (data.status !== "pending") return;
+        }
+      } catch { /* keep trying */ }
+      if (attempts >= 40) { setState("slow"); return; }
+      timer = setTimeout(check, 5000);
+    };
+    check();
+    return () => { stopped = true; if (timer) clearTimeout(timer); };
+  }, [orderNo]);
+
+  useEffect(() => {
+    // Conversion events fire once, and only for a recorded payment.
+    if (order?.status !== "paid" || tracked.current) return;
+    tracked.current = true;
+    const key = `digital-purchase-tracked:${order.orderNo}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch { /* storage unavailable: still track once per page load */ }
+    const value = order.priceUsdCents / 100;
+    const w = window as unknown as { fbq?: (...args: unknown[]) => void; gtag?: (...args: unknown[]) => void };
+    try { w.fbq?.("track", "Purchase", { value, currency: "USD", content_ids: [slug], content_type: "product" }); } catch { /* tracking must not break the page */ }
+    try { w.gtag?.("event", "purchase", { transaction_id: order.orderNo, value, currency: "USD", items: [{ item_id: slug, item_name: order.productName, price: value }] }); } catch { /* same */ }
+  }, [order, slug]);
+
+  const checkoutHref = `/digital/${encodeURIComponent(slug)}/checkout?lang=${lang}`;
+  if (state === "missing") {
+    return <Shell><p role="alert" className="text-center text-slate-700 py-10">{t.noOrder}</p><p className="text-center"><a className="text-violet-700 hover:underline" href={checkoutHref}>{t.back}</a></p><Terms lang={lang} /></Shell>;
+  }
+  if (!order || order.status === "pending") {
+    return (
+      <Shell>
+        <div className="text-center py-8" role="status">
+          {state === "slow" ? <p className="text-slate-700">{t.slow}</p> : (
+            <>
+              <Loader2 className="w-10 h-10 animate-spin text-violet-600 mx-auto" />
+              <h1 className="text-xl font-bold text-slate-900 mt-4">{t.confirming}</h1>
+              <p className="text-sm text-slate-600 mt-2">{t.confirmingHint}</p>
+            </>
+          )}
+          {orderNo && <p className="text-xs text-slate-500 mt-4">{t.order} <span className="font-mono">{orderNo}</span></p>}
+        </div>
+        <Terms lang={lang} />
+      </Shell>
+    );
+  }
+  return (
+    <Shell>
+      <div className="text-center py-4">
+        {order.status === "paid" ? (
+          <>
+            <CheckCircle className="w-14 h-14 text-emerald-500 mx-auto" />
+            <h1 className="text-2xl font-bold text-slate-900 mt-4">{t.paid}</h1>
+            <p className="text-slate-800 font-medium mt-2">{order.productName}</p>
+            <p className="text-sm text-slate-700 mt-4 text-left bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">{order.accountExisting ? t.loginExisting : t.loginNew}</p>
+            <a href={DOWNLOADS_URL} className="mt-6 inline-flex items-center justify-center w-full rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold py-3.5">{t.goDownload}</a>
+          </>
+        ) : (
+          <p className="text-slate-700 py-6">{order.status === "duplicate" ? t.duplicate : t.refunded}</p>
+        )}
+        <p className="text-xs text-slate-500 mt-4">{t.order} <span className="font-mono">{order.orderNo}</span></p>
+      </div>
+      <Terms lang={lang} />
+    </Shell>
+  );
+}

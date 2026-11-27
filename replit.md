@@ -278,6 +278,21 @@ React + Vite student learning portal for "Nocoding AI 大學".
 - Modal presents "信用卡（Stripe）" and "國際付款（Airwallex）" options
 - When Airwallex is not configured, flows default to Stripe with no modal
 
+## 數位商品／電子書 (Digital Products)
+
+賣的是「檔案下載權」，不是課程。建立或購買數位商品不會寫入 `courses`、`products`、`product_plans`、課程等級或開通紀錄；買家不會因此變成已購課學員。
+
+- **後台**：招生與銷售 → 數位商品／電子書（`/student-portal/admin/digital-products`，僅 admin）。每個語言版本（中文／英文）各有下載檔與購買後的信；信可預覽，「寄測試信給我自己」只會寄到登入者自己的信箱。
+- **檔案**：PDF／ZIP，每個最大 200MB，放在 `PRIVATE_OBJECT_DIR/digital-products/`（私有，不經 Bunny CDN）。共用的 `/api/storage/objects/*` 拒絕這個資料夾，只能經 `/api/digital-downloads/files/:fileId` 下載（要登入且擁有該語言版本的已付款訂單），每次下載記入 `digital_download_logs`。
+- **結帳**：`/digital/<代碼>/checkout?lang=zh|en`，Airwallex 美金。價格只讀 `digital_products.price_usd_cents`；草稿與已下架商品回 404。Email 已是會員則綁原帳號、不改密碼。
+- **入帳**：Airwallex webhook 以 `metadata.kind = digital_product` 分流到 `lib/digitalProductGateway.ts`；入帳前會向 Airwallex 查證金額、幣別與訂單編號，並以資料列鎖確保只入帳一次、只排一封信。付款結果頁輪詢時也會做同樣的查證，所以開發環境收不到 webhook 也能完成。
+- **購買信**：走通知 outbox（`notification_emails`，kind `digital_product`），信裡只放會員後台「我的下載」連結。開發環境不會自動寄出，可在訂單中心 →「通知信紀錄」看到排隊中的信。
+- **訂單與財務**：目前只記在 `digital_purchases`，不寫 `orders`／`purchases`，所以不會出現在訂單中心、財務報表與發票（待老闆決定是否納入）。退款是人工：到 Airwallex 退款後，在商品的銷售紀錄按「標記已退款」，買家即不能再下載。
+- **資料表**：開發環境執行 `lib/db/drizzle/0046_digital_products.sql`（只新增五張表）。啟動時 `seedDigitalProducts()` 會建立兩個草稿商品 `ai-employee-pack-basic`（US$29）、`ai-employee-pack-advanced`（US$69），已存在就不動。
+- **測試**：`pnpm --filter @workspace/api-server run test:digital-products`（沒有資料庫時自動略過整合測試）。
+
+開發環境測試步驟：1) 執行上面的 SQL；2) 重啟 API（或 `pnpm --filter @workspace/api-server exec tsx src/run-seed-digital-products.ts`）；3) 以 admin 登入後台，替商品的中文版上傳一個測試 PDF，按「寄測試信給我自己」，再按「上架」；4) 開 `/digital/ai-employee-pack-basic/checkout?lang=zh`，用 Airwallex 測試卡付款；5) 付款結果頁顯示成功後，登入會員後台，選單出現「我的下載」，下載檔案；6) 到訂單中心 →「通知信紀錄」確認有一封 `digital_product` 的信排隊中；7) 回歸：照常跑一筆課程結帳，確認課程開通不受影響。
+
 ## PAY4U 無卡分期 (和潤 Installment Payment)
 
 - **Provider**: 和潤商品無卡分期 (PAY4U) — 3-installment zero-interest plan

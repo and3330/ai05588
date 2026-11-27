@@ -39,6 +39,8 @@ const SeminarAd = lazy(() => import("./pages/SeminarAd"));
 const Index2 = lazy(() => import("./pages/Index2"));
 const Academy = lazy(() => import("./pages/Academy"));
 const AiEmployeePack = lazy(() => import("./pages/AiEmployeePack"));
+const DigitalCheckout = lazy(() => import("./pages/DigitalCheckout"));
+const DigitalCheckoutSuccess = lazy(() => import("./pages/DigitalCheckout").then((m) => ({ default: m.DigitalCheckoutSuccess })));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient();
@@ -104,6 +106,8 @@ function Router() {
         <Route path="/articles/:slug" component={Article} />
         <Route path="/replit-credits" component={ReplitCredits} />
         <Route path="/ai-employee-pack" component={AiEmployeePack} />
+        <Route path="/digital/:slug/checkout" component={DigitalCheckout} />
+        <Route path="/digital/:slug/success" component={DigitalCheckoutSuccess} />
         <Route path="/course/ai-starter" component={AiStarter} />
         <Route path="/course/ai-literacy-instructor" component={AiLiteracyInstructor} />
         <Route path="/course/ai-video/checkout" component={CourseCheckout} />

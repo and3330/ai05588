@@ -6,7 +6,7 @@ import { MagicCard, MAGIC_CARD_CSS } from "@/components/magicui/magic-card";
 import { FlickeringGrid } from "@/components/magicui/flickering-grid";
 
 // 一頁式銷售頁：「Grok Bot 員工包」初階 US$29／進階 US$69（v3：創辦人精華＋工具→改變→商機）。
-// 設定與結帳佔位網址見 src/config/aiEmployeePack.ts。追蹤沿用全站已載入的 Meta Pixel 與 GA4，不新增套件、不帶客戶資料。
+// 設定與結帳網址見 src/config/aiEmployeePack.ts。追蹤沿用全站已載入的 Meta Pixel 與 GA4，不新增套件、不帶客戶資料。
 
 type Analytics = { fbq?: (...a: unknown[]) => void; gtag?: (...a: unknown[]) => void };
 const w = () => window as unknown as Analytics;
@@ -16,7 +16,7 @@ function track(fb: { name: string; custom?: boolean; params?: Record<string, unk
   try { if (ga) w().gtag?.("event", ga.name, ga.params ?? {}); } catch { /* 追蹤不能影響頁面 */ }
 }
 
-/** 結帳網址：常數本身＋目前網址上的 utm 參數（用 & 接在 course= 後面），沒有就不加。 */
+/** 結帳網址：常數本身＋目前網址上的 utm 參數（用 & 接在網址原有的參數後面），沒有就不加。 */
 function checkoutHref(plan: PlanKey): string {
   const base = PLANS[plan].checkout;
   if (typeof window === "undefined") return base;
@@ -623,8 +623,8 @@ export default function AiEmployeePack() {
       <style>{CSS + MAGIC_CARD_CSS}</style>
       {PACK.preview && (
         <div className="aep-preview-bar">
-          預覽版：黃底是還沒定的內容，灰色框是待補的圖。購買按鈕目前連到佔位網址
-          <Todo>【待確認：兩個課程代碼由老闆在 AI 大學後台建好後提供】</Todo>
+          預覽版：黃底是還沒定的內容，灰色框是待補的圖。購買按鈕連到數位商品結帳頁
+          <Todo>【待確認：老闆在後台「數位商品／電子書」上傳檔案並上架後才買得到】</Todo>
         </div>
       )}
 
