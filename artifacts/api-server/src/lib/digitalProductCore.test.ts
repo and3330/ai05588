@@ -4,10 +4,11 @@ import express from "express";
 import { Readable } from "node:stream";
 import {
   authorizeDigitalDownload, settleDigitalPayment, startDigitalCheckout,
-  type CoreFile, type CoreProduct, type CorePurchase, type CoreUser, type DigitalGateway, type DigitalStore, type DigitalTx,
+  type CoreFile, type CoreProduct, type CorePurchase, type CoreUser, type DigitalGateway, type DigitalGateways, type DigitalStore,
+  type DigitalTx, type FinanceSale,
 } from "./digitalProductCore";
 import { createDigitalPublicRouter } from "./digitalProductPublicRoutes";
-import { DIGITAL_PAYMENT_KIND, type DigitalLang } from "./digitalProductPolicy";
+import { DIGITAL_PAYMENT_KIND, type DigitalGatewayName, type DigitalLang } from "./digitalProductPolicy";
 
 /**
  * The real checkout, settlement and download code against an in-memory store and a fake
@@ -24,8 +25,10 @@ function world() {
     products: [] as CoreProduct[], users: [] as StoredUser[], purchases: [] as CorePurchase[],
     files: [] as CoreFile[], templates: [] as Array<{ productId: number; lang: DigitalLang; subject: string; body: string }>,
     mails: [] as Mail[], downloads: [] as Array<{ userId: number; purchaseId: number; fileId: number; fileName: string }>,
-    intents: new Map<string, { id: string; status: string; amount: number; currency: string; merchantOrderId: string | null; metadata: Record<string, string> }>(),
+    intents: new Map<string, { id: string; provider: DigitalGatewayName; status: string; amount: number; currency: string; merchantOrderId: string | null; metadata: Record<string, string> }>(),
     providerReads: 0,
+    // What the order centre and the finance reports would see.
+    sales: [] as FinanceSale[],
   };
   let nextId = 1;
   let queue: Promise<unknown> = Promise.resolve();
@@ -59,15 +62,16 @@ function world() {
       return `mail:${input.eventKey}`;
     },
     setEmailQueued: async () => {},
+    recordFinanceSale: async sale => { state.sales.push({ ...sale }); },
   };
 
   const store: DigitalStore = {
     // One transaction at a time (the row lock), rolled back as a whole when it throws.
     transaction: fn => {
       const run = queue.then(async () => {
-        const snapshot = structuredClone({ users: state.users, purchases: state.purchases, mails: state.mails });
+        const snapshot = structuredClone({ users: state.users, purchases: state.purchases, mails: state.mails, sales: state.sales });
         try { return await fn(tx); } catch (err) {
-          state.users = snapshot.users; state.purchases = snapshot.purchases; state.mails = snapshot.mails;
+          state.users = snapshot.users; state.purchases = snapshot.purchases; state.mails = snapshot.mails; state.sales = snapshot.sales;
           throw err;
         }
       });
@@ -91,22 +95,25 @@ function world() {
   };
 
   let intentSeq = 0;
-  const gateway: DigitalGateway & { configured: boolean } = {
+  // A stand-in provider. Each one only knows the payments it opened itself.
+  const fakeGateway = (provider: DigitalGatewayName, prefix: string): DigitalGateway & { configured: boolean } => ({
     configured: true,
     isConfigured() { return this.configured; },
-    createIntent: async input => {
-      const id = `int_fixture_${++intentSeq}`;
-      state.intents.set(id, { id, status: "REQUIRES_PAYMENT_METHOD", amount: input.amountUsd, currency: "USD", merchantOrderId: input.orderNo, metadata: input.metadata });
-      return { id, clientSecret: "fixture-only" };
+    createPayment: async input => {
+      const id = `${prefix}_fixture_${++intentSeq}`;
+      state.intents.set(id, { id, provider, status: "REQUIRES_PAYMENT_METHOD", amount: input.amountUsdCents / 100, currency: "USD", merchantOrderId: input.orderNo, metadata: input.metadata });
+      return { id, url: `https://${provider}.example.invalid/?payment=${id}&success=${encodeURIComponent(input.successUrl)}` };
     },
-    checkoutUrl: input => `https://pay.example.invalid/?intent=${input.intentId}&success=${encodeURIComponent(input.successUrl)}`,
-    retrieveIntent: async id => {
+    retrievePayment: async id => {
       state.providerReads++;
       const intent = state.intents.get(id);
-      if (!intent) throw new Error("Unknown intent");
-      return { id: intent.id, status: intent.status, amount: intent.amount, currency: intent.currency, merchantOrderId: intent.merchantOrderId };
+      if (!intent || intent.provider !== provider) throw new Error("Unknown payment");
+      return { id: intent.id, paid: intent.status === "SUCCEEDED", amountCents: Math.round(intent.amount * 100), currency: intent.currency, orderNo: intent.merchantOrderId };
     },
-  };
+  });
+  const gateway = fakeGateway("airwallex", "int");
+  const stripe = fakeGateway("stripe", "cs");
+  const gateways: DigitalGateways = { airwallex: gateway, stripe };
 
   const addProduct = (overrides: Partial<CoreProduct> = {}) => {
     const product: CoreProduct = {
@@ -126,12 +133,15 @@ function world() {
     state.files.push(file);
     return file;
   };
-  const deps = { store, gateway, hashPassword: async (password: string) => `hashed(${password})`, baseUrl: BASE };
+  const deps = { store, gateways, hashPassword: async (password: string) => `hashed(${password})`, baseUrl: BASE };
   const checkout = (input: Record<string, unknown> = {}) => startDigitalCheckout(deps, {
     slug: "ai-employee-pack-basic", lang: "zh", name: "新買家", email: "buyer@example.invalid", password: "secret1", ...input,
   });
   const pay = (intentId: string) => { state.intents.get(intentId)!.status = "SUCCEEDED"; };
-  const settle = (gatewayPaymentId: string) => settleDigitalPayment({ store, gateway, baseUrl: BASE }, { gateway: "airwallex", gatewayPaymentId });
+  /** Settles through the gateway the order was opened with, unless the test names another. */
+  const settle = (gatewayPaymentId: string, via?: DigitalGatewayName) => settleDigitalPayment({ store, gateways, baseUrl: BASE }, {
+    gateway: via ?? state.purchases.find(p => p.gatewayPaymentId === gatewayPaymentId)?.gateway ?? "airwallex", gatewayPaymentId,
+  });
   /** Checkout then pay; returns the pending purchase's payment id. */
   const buy = async (input: Record<string, unknown> = {}) => {
     const result = await checkout(input);
@@ -140,7 +150,7 @@ function world() {
     pay(purchase.gatewayPaymentId!);
     return purchase.gatewayPaymentId!;
   };
-  return { state, store, gateway, deps, addProduct, addUser, addFile, checkout, pay, settle, buy };
+  return { state, store, gateway, stripe, gateways, deps, addProduct, addUser, addFile, checkout, pay, settle, buy };
 }
 
 test("draft and archived products cannot be bought, and look exactly like missing ones", async () => {
@@ -364,6 +374,7 @@ test("over HTTP: download answers 401 / 403 / file, logs each download, and the 
   const enFile = w.addFile(product, "en", "pack-en.pdf");
   const stranger = w.addUser({ email: "stranger@example.invalid" });
   const opened: string[] = [];
+  const blocked = new Set<DigitalGatewayName>();
   let checkoutAllowed = true;
 
   const app = express();
@@ -375,8 +386,9 @@ test("over HTTP: download answers 401 / 403 / file, logs each download, and the 
     next();
   });
   app.use("/api", createDigitalPublicRouter({
-    store: w.store, gateway: w.gateway, hashPassword: w.deps.hashPassword, baseUrl: () => BASE,
-    settle: w.settle,
+    store: w.store, gateways: w.gateways, hashPassword: w.deps.hashPassword, baseUrl: () => BASE,
+    settle: (gateway, gatewayPaymentId) => w.settle(gatewayPaymentId, gateway),
+    blockedInDev: gateway => blocked.has(gateway),
     listMyDownloads: async userId => w.state.purchases.filter(p => p.userId === userId && p.status === "paid"),
     countMyDownloads: async userId => w.state.purchases.filter(p => p.userId === userId && p.status === "paid").length,
     openFile: storagePath => { opened.push(storagePath); return Readable.from([Buffer.from("PDF-BYTES")]); },
@@ -392,7 +404,16 @@ test("over HTTP: download answers 401 / 403 / file, logs each download, and the 
     // Public product info.
     const info = await get("/digital-products/ai-employee-pack-basic");
     assert.equal(info.status, 200);
-    assert.deepEqual(await info.json(), { slug: "ai-employee-pack-basic", name: "員工包初階", nameEn: "Employee Pack Basic", priceUsdCents: 2900, currency: "USD", langs: ["zh", "en"] });
+    assert.deepEqual(await info.json(), { slug: "ai-employee-pack-basic", name: "員工包初階", nameEn: "Employee Pack Basic", priceUsdCents: 2900, currency: "USD", langs: ["zh", "en"], gateways: ["airwallex", "stripe"] });
+
+    // The development brake answers 503 with its own code and opens nothing.
+    blocked.add("stripe");
+    const braked = await post("/digital-products/ai-employee-pack-basic/checkout", { lang: "zh", name: "買家", email: "owner@example.invalid", password: "secret1", gateway: "stripe" });
+    assert.equal(braked.status, 503);
+    assert.equal(((await braked.json()) as { code: string }).code, "LIVE_GATEWAY_IN_DEV");
+    assert.equal(w.state.purchases.length, 0);
+    assert.equal(w.state.intents.size, 0);
+    blocked.clear();
     product.status = "draft";
     assert.equal((await get("/digital-products/ai-employee-pack-basic")).status, 404);
     assert.equal((await post("/digital-products/ai-employee-pack-basic/checkout", { lang: "zh", name: "買家", email: "owner@example.invalid", password: "secret1" })).status, 404);
@@ -454,5 +475,146 @@ test("over HTTP: download answers 401 / 403 / file, logs each download, and the 
     assert.equal(((await (await get("/digital-downloads", stranger.id)).json()) as { items: unknown[] }).items.length, 0);
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
+
+// ---------- Second round: Stripe alongside Airwallex, the development brake, the finance ledger ----------
+
+test("Stripe: the buyer's choice opens a Stripe payment only, and it settles only through Stripe", async () => {
+  const w = world();
+  w.addProduct({ priceUsdCents: 6900 });
+  const result = await w.checkout({ gateway: "stripe" });
+  assert.equal(result.ok, true);
+  assert.ok(result.ok && result.url.startsWith("https://stripe.example.invalid/"));
+  const [purchase] = w.state.purchases;
+  assert.equal(purchase.gateway, "stripe");
+  const [payment] = [...w.state.intents.values()];
+  assert.deepEqual([payment.provider, payment.amount, payment.currency, payment.merchantOrderId], ["stripe", 69, "USD", purchase.orderNo]);
+  assert.equal(payment.metadata.kind, DIGITAL_PAYMENT_KIND);
+
+  w.pay(purchase.gatewayPaymentId!);
+  // The same id arriving on the Airwallex side finds no order: an order belongs to one gateway.
+  assert.equal((await w.settle(purchase.gatewayPaymentId!, "airwallex")).outcome, "unknown");
+  assert.equal(w.state.purchases[0].status, "pending");
+
+  const together = await Promise.all([w.settle(purchase.gatewayPaymentId!, "stripe"), w.settle(purchase.gatewayPaymentId!, "stripe")]);
+  assert.deepEqual(together.map(r => r.outcome).sort(), ["already", "paid"]);
+  assert.equal(w.state.purchases[0].status, "paid");
+  assert.equal(w.state.mails.length, 1);
+  assert.equal(w.state.sales.length, 1);
+  assert.equal(w.state.sales[0].gateway, "stripe");
+});
+
+test("Stripe: unpaid, underpaid, wrong currency or another order's session records nothing", async () => {
+  const w = world();
+  w.addProduct();
+  await w.checkout({ gateway: "stripe" });
+  const purchase = w.state.purchases[0];
+  const payment = w.state.intents.get(purchase.gatewayPaymentId!)!;
+  assert.equal((await w.settle(payment.id)).outcome, "not_paid");
+  payment.status = "SUCCEEDED"; payment.amount = 0.29;
+  assert.equal((await w.settle(payment.id)).outcome, "mismatch");
+  payment.amount = 29; payment.currency = "twd";
+  assert.equal((await w.settle(payment.id)).outcome, "mismatch");
+  payment.currency = "usd"; payment.merchantOrderId = null;
+  assert.equal((await w.settle(payment.id)).outcome, "mismatch");
+  assert.deepEqual([w.state.purchases[0].status, w.state.users.length, w.state.mails.length, w.state.sales.length], ["pending", 0, 0, 0]);
+  payment.merchantOrderId = purchase.orderNo;
+  assert.equal((await w.settle(payment.id)).outcome, "paid", "Stripe reports the currency in lower case");
+});
+
+test("payment method: Airwallex when unspecified, unknown names refused, an unconfigured gateway is unavailable", async () => {
+  const w = world();
+  w.addProduct();
+  assert.equal((await w.checkout()).ok, true);
+  assert.equal(w.state.purchases[0].gateway, "airwallex");
+  for (const gateway of ["paypal", "Stripe", 5, {}]) {
+    const refused = await w.checkout({ gateway, email: "other@example.invalid" });
+    assert.deepEqual([refused.ok, !refused.ok && refused.status, !refused.ok && refused.code], [false, 400, "GATEWAY_INVALID"], String(gateway));
+  }
+  w.stripe.configured = false;
+  const off = await w.checkout({ gateway: "stripe", email: "other@example.invalid" });
+  assert.deepEqual([off.ok, !off.ok && off.status, !off.ok && off.code], [false, 503, "GATEWAY_UNAVAILABLE"]);
+  assert.equal((await w.checkout({ gateway: "airwallex", email: "other@example.invalid" })).ok, true, "the other gateway keeps working");
+  assert.equal(w.state.purchases.length, 2);
+});
+
+test("development brake: a live gateway opens no payment and stores nothing; the other gateway is unaffected", async () => {
+  const w = world();
+  w.addProduct();
+  const deps = { ...w.deps, blockedInDev: (gateway: DigitalGatewayName) => gateway === "stripe" };
+  const input = { slug: "ai-employee-pack-basic", lang: "zh", name: "買家", email: "buyer@example.invalid", password: "secret1" };
+  const refused = await startDigitalCheckout(deps, { ...input, gateway: "stripe" });
+  assert.deepEqual([refused.ok, !refused.ok && refused.status, !refused.ok && refused.code], [false, 503, "LIVE_GATEWAY_IN_DEV"]);
+  assert.ok(!refused.ok && refused.message.includes("sk_test_"), "the message says what to change");
+  assert.equal(w.state.purchases.length, 0);
+  assert.equal(w.state.intents.size, 0);
+  assert.equal((await startDigitalCheckout(deps, { ...input, gateway: "airwallex" })).ok, true);
+
+  const both = { ...w.deps, blockedInDev: () => true };
+  const airwallex = await startDigitalCheckout(both, { ...input, email: "second@example.invalid" });
+  assert.equal(!airwallex.ok && airwallex.code, "LIVE_GATEWAY_IN_DEV");
+  assert.ok(!airwallex.ok && airwallex.message.includes("AIRWALLEX_ENV"));
+  // A draft still answers 404 first: the brake never reveals or changes what is on sale.
+  w.state.products[0].status = "draft";
+  const draft = await startDigitalCheckout(both, input);
+  assert.equal(!draft.ok && draft.status, 404);
+});
+
+test("finance: a paid order is booked exactly once, in the same step as the payment; nothing else is", async () => {
+  const w = world();
+  w.addProduct({ priceUsdCents: 6900, slug: "ai-employee-pack-advanced", name: "AI Agent 員工包｜進階版", nameEn: "AI Agent Employee Pack - Advanced" });
+  const input = { slug: "ai-employee-pack-advanced", lang: "en" };
+  // Two tabs, both paid: the first is the sale, the second is flagged for refund and is not income.
+  await w.checkout(input); await w.checkout(input);
+  const [a, b] = w.state.purchases;
+  assert.equal((await w.settle(a.gatewayPaymentId!)).outcome, "not_paid");
+  assert.equal(w.state.sales.length, 0, "nothing is booked before the provider confirms");
+  w.pay(a.gatewayPaymentId!); w.pay(b.gatewayPaymentId!);
+  await Promise.all([w.settle(a.gatewayPaymentId!), w.settle(a.gatewayPaymentId!), w.settle(a.gatewayPaymentId!)]);
+  assert.equal((await w.settle(b.gatewayPaymentId!)).outcome, "duplicate");
+  for (let i = 0; i < 3; i++) await w.settle(a.gatewayPaymentId!);
+
+  assert.equal(w.state.sales.length, 1);
+  const [sale] = w.state.sales;
+  const buyer = w.state.users[0];
+  assert.deepEqual(
+    { userId: sale.userId, orderNo: sale.orderNo, productName: sale.productName, productSlug: sale.productSlug, lang: sale.lang,
+      priceUsdCents: sale.priceUsdCents, gateway: sale.gateway, gatewayPaymentId: sale.gatewayPaymentId },
+    { userId: buyer.id, orderNo: a.orderNo, productName: "AI Agent Employee Pack - Advanced", productSlug: "ai-employee-pack-advanced", lang: "en",
+      priceUsdCents: 6900, gateway: "airwallex", gatewayPaymentId: a.gatewayPaymentId },
+  );
+});
+
+test("finance: when recording fails the sale is rolled back with the payment, and the retry books it once", async () => {
+  const w = world();
+  w.addProduct();
+  const paymentId = await w.buy();
+  const realTransaction = w.store.transaction;
+  let failOnce = true;
+  w.store.transaction = (<T>(fn: (tx: DigitalTx) => Promise<T>) => realTransaction(async tx => {
+    const result = await fn(tx);
+    if (failOnce) { failOnce = false; throw new Error("database went away"); }
+    return result;
+  })) as DigitalStore["transaction"];
+  await assert.rejects(w.settle(paymentId));
+  assert.deepEqual([w.state.purchases[0].status, w.state.sales.length], ["pending", 0]);
+  assert.equal((await w.settle(paymentId)).outcome, "paid");
+  assert.equal(w.state.sales.length, 1);
+});
+
+test("mail: the built-in text names the edition from the product, in the bought language", async () => {
+  for (const [lang, slug, subject, line] of [
+    ["zh", "ai-employee-pack-basic", "你的 AI Agent 員工包｜初階版 已經準備好了", "謝謝你購買 AI Agent 員工包｜初階版！"],
+    ["en", "ai-employee-pack-advanced", "Your AI Agent Employee Pack - Advanced is ready", "Thanks for buying the AI Agent Employee Pack - Advanced!"],
+  ] as const) {
+    const w = world();
+    w.addProduct({ slug, name: "AI Agent 員工包", nameEn: "AI Agent Employee Pack" });
+    assert.equal((await w.settle(await w.buy({ slug, lang, name: "Amy" }))).outcome, "paid");
+    const [mail] = w.state.mails;
+    assert.equal(mail.subject, subject);
+    assert.ok(mail.html.includes(line), mail.html);
+    assert.ok(mail.html.includes(w.state.purchases[0].orderNo));
+    assert.equal(/\{\{|待老闆確認|Pending owner approval/.test(mail.subject + mail.html), false);
   }
 });

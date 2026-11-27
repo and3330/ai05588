@@ -20,6 +20,7 @@ export const DIGITAL_MAX_PRICE_CENTS = 500_000;
 export const DIGITAL_EMAIL_VARIABLES = [
   { key: "name", desc: "買家姓名" },
   { key: "product_name", desc: "商品名稱" },
+  { key: "edition", desc: "版本（初階版／進階版；英文信是 Basic／Advanced）" },
   { key: "download_url", desc: "會員後台「我的下載」網址（要登入）" },
   { key: "order_id", desc: "訂單編號" },
 ] as const;
@@ -124,10 +125,57 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
-export type DigitalEmailVars = { name: string; productName: string; downloadUrl: string; orderId: string };
+export type DigitalEmailVars = { name: string; productName: string; downloadUrl: string; orderId: string; edition: string };
 
-/** Built-in mail used when the admin left a language's template empty. 【待老闆確認】 */
+/**
+ * Which edition a product is, for the `{{edition}}` mail variable. Taken from the product
+ * itself, so there is nothing extra to fill in: a slug ending in -basic / -advanced decides;
+ * otherwise the part of the name after the last "｜" (Chinese) or " - " (English) is used.
+ */
+export function editionFor(product: { slug: string; name: string; nameEn?: string | null }, lang: DigitalLang): string {
+  if (/-basic$/.test(product.slug)) return lang === "en" ? "Basic" : "初階版";
+  if (/-advanced$/.test(product.slug)) return lang === "en" ? "Advanced" : "進階版";
+  const name = productNameFor(product, lang);
+  for (const separator of ["｜", "|", " - "]) {
+    const at = name.lastIndexOf(separator);
+    if (at > 0) return name.slice(at + separator.length).trim();
+  }
+  return "";
+}
+
+/** Built-in mail used when the admin left a language's template empty. Text given by the owner on 2026-11-27. */
 export const DEFAULT_DIGITAL_EMAIL: Record<DigitalLang, { subject: string; body: string }> = {
+  zh: {
+    subject: "你的 AI Agent 員工包｜{{edition}} 已經準備好了",
+    body: [
+      "{{name}} 你好，",
+      "謝謝你購買 AI Agent 員工包｜{{edition}}！你的訂單編號是 {{order_id}}。",
+      "點這裡下載：{{download_url}}",
+      "之後登入 noncodingai.com，在「我的下載」也可以隨時下載。",
+      "開始之前提醒你：使用這套員工包需要 Grok Bot 方案。建議從 PDF 的第 00 步開始，一步一步照著做。",
+      "有任何問題，直接回覆這封信就可以了。",
+      "——安廷｜AI 大學創辦人",
+    ].join("\n"),
+  },
+  en: {
+    subject: "Your AI Agent Employee Pack - {{edition}} is ready",
+    body: [
+      "Hi {{name}},",
+      "Thanks for buying the AI Agent Employee Pack - {{edition}}! Your order number is {{order_id}}.",
+      "Download it here: {{download_url}}",
+      "You can also download it anytime from \"My Downloads\" after logging in at noncodingai.com.",
+      "Before you start: you'll need a Grok Bot plan. We recommend starting at Step 00 in the PDF and following it step by step.",
+      "Questions? Just reply to this email.",
+      "— Andy, Founder of AI University",
+    ].join("\n"),
+  },
+};
+
+/**
+ * The first round's placeholder mail. Kept only so the seed can recognise a template that
+ * nobody has edited yet and replace it with the text above.
+ */
+export const LEGACY_DIGITAL_EMAIL: Record<DigitalLang, { subject: string; body: string }> = {
   zh: {
     subject: "【待老闆確認】您購買的《{{product_name}}》可以下載了",
     body: [
@@ -156,10 +204,10 @@ export const DEFAULT_DIGITAL_EMAIL: Record<DigitalLang, { subject: string; body:
   },
 };
 
-const VAR_PATTERN = /\{\{\s*(name|product_name|download_url|order_id)\s*\}\}/g;
+const VAR_PATTERN = /\{\{\s*(name|product_name|edition|download_url|order_id)\s*\}\}/g;
 
 function valueOf(key: string, vars: DigitalEmailVars): string {
-  return key === "name" ? vars.name : key === "product_name" ? vars.productName
+  return key === "name" ? vars.name : key === "product_name" ? vars.productName : key === "edition" ? vars.edition
     : key === "download_url" ? vars.downloadUrl : vars.orderId;
 }
 
@@ -209,4 +257,195 @@ export function parseAttribution(input: unknown): string | null {
     if (typeof value === "string" && value.trim()) out[key] = value.trim().slice(0, 200);
   }
   return Object.keys(out).length ? JSON.stringify(out) : null;
+}
+
+// ---------- The two products sold from /ai-employee-pack, and how the seed keeps them current ----------
+
+export type SeedProduct = { slug: string; name: string; nameEn: string; priceUsdCents: number; sortOrder: number };
+
+export const DIGITAL_SEED_PRODUCTS: SeedProduct[] = [
+  { slug: "ai-employee-pack-basic", name: "AI Agent 員工包｜初階版", nameEn: "AI Agent Employee Pack - Basic", priceUsdCents: 2900, sortOrder: 1 },
+  { slug: "ai-employee-pack-advanced", name: "AI Agent 員工包｜進階版", nameEn: "AI Agent Employee Pack - Advanced", priceUsdCents: 6900, sortOrder: 2 },
+];
+
+/** What the first round's seed wrote. A value still equal to one of these was never edited by an admin. */
+export const LEGACY_SEED_PRODUCTS: Record<string, { name: string; nameEn: string; priceUsdCents: number }> = {
+  "ai-employee-pack-basic": { name: "Grok Bot 員工包｜初階版", nameEn: "Grok Bot Employee Pack - Basic", priceUsdCents: 2900 },
+  "ai-employee-pack-advanced": { name: "Grok Bot 員工包｜進階版", nameEn: "Grok Bot Employee Pack - Advanced", priceUsdCents: 6900 },
+};
+
+/**
+ * Fields of an existing seeded product to bring up to date. Only a field that still holds
+ * the old seeded value is changed; anything an admin has edited is left alone. Returns an
+ * empty object when there is nothing to do, so running the seed again changes nothing.
+ */
+export function seedProductUpdates(
+  current: { slug: string; name: string; nameEn: string | null; priceUsdCents: number },
+): Partial<{ name: string; nameEn: string; priceUsdCents: number }> {
+  const target = DIGITAL_SEED_PRODUCTS.find(p => p.slug === current.slug);
+  const legacy = LEGACY_SEED_PRODUCTS[current.slug];
+  if (!target || !legacy) return {};
+  const updates: Partial<{ name: string; nameEn: string; priceUsdCents: number }> = {};
+  if (current.name === legacy.name && target.name !== legacy.name) updates.name = target.name;
+  if (current.nameEn === legacy.nameEn && target.nameEn !== legacy.nameEn) updates.nameEn = target.nameEn;
+  if (current.priceUsdCents === legacy.priceUsdCents && target.priceUsdCents !== legacy.priceUsdCents) updates.priceUsdCents = target.priceUsdCents;
+  return updates;
+}
+
+/** Same rule for a mail template: subject and body are each replaced only while still the old placeholder. */
+export function seedTemplateUpdates(lang: DigitalLang, current: { subject: string; body: string }): Partial<{ subject: string; body: string }> {
+  const same = (a: string, b: string) => a.replace(/\r\n/g, "\n").trim() === b.trim();
+  const updates: Partial<{ subject: string; body: string }> = {};
+  if (same(current.subject, LEGACY_DIGITAL_EMAIL[lang].subject)) updates.subject = DEFAULT_DIGITAL_EMAIL[lang].subject;
+  if (same(current.body, LEGACY_DIGITAL_EMAIL[lang].body)) updates.body = DEFAULT_DIGITAL_EMAIL[lang].body;
+  return updates;
+}
+
+// ---------- Payment gateways, and the brake against real charges in development ----------
+
+export const DIGITAL_GATEWAYS = ["airwallex", "stripe"] as const;
+export type DigitalGatewayName = (typeof DIGITAL_GATEWAYS)[number];
+
+export function isDigitalGatewayName(value: unknown): value is DigitalGatewayName {
+  return value === "airwallex" || value === "stripe";
+}
+
+type Env = Record<string, string | undefined>;
+
+/** Reads only the key's prefix. Anything that is not clearly a test key counts as live. */
+export function stripeKeyMode(secretKey: string | undefined): "test" | "live" | "missing" {
+  const key = (secretKey ?? "").trim();
+  if (!key) return "missing";
+  return /^(sk|rk)_test_/.test(key) ? "test" : "live";
+}
+
+/** Same rule as airwallexClient.ts: only AIRWALLEX_ENV=prod is the real environment. */
+export function airwallexMode(env: Env): "demo" | "prod" | "missing" {
+  if (!env.AIRWALLEX_CLIENT_ID || !env.AIRWALLEX_API_KEY) return "missing";
+  return env.AIRWALLEX_ENV === "prod" ? "prod" : "demo";
+}
+
+/**
+ * True only for the development workspace: started with NODE_ENV=development and not a
+ * published deployment. This is the test index.ts already uses for development-only work.
+ */
+export function isDevelopmentWorkspace(env: Env): boolean {
+  return env.NODE_ENV === "development" && env.REPLIT_DEPLOYMENT !== "1";
+}
+
+export type DigitalGatewayModes = {
+  stripe: "test" | "live" | "missing"; airwallex: "demo" | "prod" | "missing"; environment: "development" | "production";
+};
+
+/** Safe to show to an admin and to log: never contains any part of a key. */
+export function digitalGatewayModes(env: Env): DigitalGatewayModes {
+  return {
+    stripe: stripeKeyMode(env.STRIPE_SECRET_KEY), airwallex: airwallexMode(env),
+    environment: isDevelopmentWorkspace(env) ? "development" : "production",
+  };
+}
+
+/**
+ * In the development workspace a gateway pointed at real money must not open a digital
+ * product payment. A published deployment is never blocked.
+ */
+export function liveGatewayBlockedInDev(gateway: DigitalGatewayName, env: Env): boolean {
+  if (!isDevelopmentWorkspace(env)) return false;
+  return gateway === "stripe" ? stripeKeyMode(env.STRIPE_SECRET_KEY) === "live" : airwallexMode(env) === "prod";
+}
+
+// ---------- Finance ledger ----------
+
+/** `purchases.plan_code` of every digital product sale, and its own project in the finance reports. */
+export const DIGITAL_FINANCE_PLAN_CODE = "digital-products";
+export const DIGITAL_FINANCE_PROJECT_LABEL = "數位商品／電子書";
+
+/** A sale booked by this module. Anything else in `purchases` is not ours to change. */
+export function isDigitalFinanceSale(purchase: { planCode?: string | null }): boolean {
+  return purchase.planCode === DIGITAL_FINANCE_PLAN_CODE;
+}
+
+/** How the sale reads in the order centre: searchable by product, edition and our order number. */
+export function financeSaleName(input: { productName: string; lang: DigitalLang; orderNo: string }): string {
+  return `數位商品｜${input.productName}（${input.lang === "en" ? "英文版" : "中文版"}）${input.orderNo}`;
+}
+
+/**
+ * The ledger line for one paid sale, in the shape USD course payments already use:
+ * integer cents, currency "usd", status "completed", the gateway as the payment channel and
+ * the same estimated fee the course flows record (Stripe 6%, Airwallex international 3.6%).
+ * No invoice is asked for, and the plan code is not a selling plan, so nothing can grant a
+ * course from it.
+ */
+export function financeSaleRow(sale: {
+  userId: number; orderNo: string; productName: string; productSlug: string | null; lang: DigitalLang;
+  priceUsdCents: number; gateway: DigitalGatewayName; gatewayPaymentId: string; paidAt: Date;
+}) {
+  const feeRate = sale.gateway === "stripe" ? 0.06 : 0.036;
+  const channelFeeAmount = Math.round(sale.priceUsdCents * feeRate);
+  return {
+    userId: sale.userId,
+    productName: financeSaleName(sale),
+    amount: sale.priceUsdCents,
+    currency: "usd",
+    status: "completed" as const,
+    paymentGateway: sale.gateway,
+    paymentChannel: sale.gateway,
+    channelFeeRate: sale.gateway === "stripe" ? "6%" : "3.6%",
+    channelFeeAmount,
+    invoiceRequired: false,
+    taxAmount: 0,
+    netAmount: sale.priceUsdCents - channelFeeAmount,
+    // The provider's own id for the payment, which is what the books are reconciled against.
+    gatewayTradeNo: sale.gatewayPaymentId,
+    planCode: DIGITAL_FINANCE_PLAN_CODE,
+    source: `digital_product:${sale.productSlug ?? "unknown"}`,
+    createdAt: sale.paidAt,
+    updatedAt: sale.paidAt,
+  };
+}
+
+/**
+ * The Taiwan e-invoice button treats `purchases.amount` as New Taiwan dollars. A digital
+ * product is charged in US dollars, so issuing from it would produce an invoice for NT$29
+ * instead of US$29. Refuse until the owner decides how these are invoiced.
+ */
+export function digitalSaleInvoiceBlock(purchase: { planCode?: string | null; currency?: string | null }): string | null {
+  if (!isDigitalFinanceSale(purchase) || (purchase.currency || "TWD").toUpperCase() === "TWD") return null;
+  return "這是美金收款的數位商品訂單。這個按鈕會把金額直接當成新台幣開立，金額會錯，所以先不能在這裡開票；請等老闆決定換算方式後再處理。";
+}
+
+// ---------- Importing a file that is already on the company CDN ----------
+
+export const DIGITAL_IMPORT_HOST = "gork.b-cdn.net";
+export const DIGITAL_IMPORT_MAX_REDIRECTS = 3;
+
+/**
+ * The only address the server will download from: https on the one CDN host, default port,
+ * no credentials. Checked for the first request and again for every redirect.
+ */
+export function checkDigitalImportUrl(raw: unknown): { ok: true; url: URL } | { ok: false; message: string } {
+  const refused = { ok: false as const, message: `只能匯入 https://${DIGITAL_IMPORT_HOST}/ 開頭的網址` };
+  if (typeof raw !== "string" || raw.length > 2000 || /[\s\\]/.test(raw.trim())) return refused;
+  // The address must be written out as https://<the host>/...; the parser's own repairs are not accepted.
+  if (!raw.trim().toLowerCase().startsWith(`https://${DIGITAL_IMPORT_HOST}/`)) return refused;
+  let url: URL;
+  try { url = new URL(raw.trim()); } catch { return refused; }
+  if (url.protocol !== "https:" || url.hostname.toLowerCase() !== DIGITAL_IMPORT_HOST) return refused;
+  if (url.port || url.username || url.password) return refused;
+  return { ok: true, url };
+}
+
+/** File name for an imported file: the last path segment of the address, never the query. */
+export function importFileName(url: URL): string {
+  const last = url.pathname.split("/").filter(Boolean).pop() ?? "";
+  try { return decodeURIComponent(last); } catch { return last; }
+}
+
+/** PDF and ZIP both announce themselves in their first bytes; anything else is refused. */
+export function matchesFileSignature(extension: string, head: Uint8Array): boolean {
+  const starts = (bytes: number[]) => head.length >= bytes.length && bytes.every((b, i) => head[i] === b);
+  if (extension === "pdf") return starts([0x25, 0x50, 0x44, 0x46]); // %PDF
+  if (extension === "zip") return starts([0x50, 0x4b, 0x03, 0x04]) || starts([0x50, 0x4b, 0x05, 0x06]); // PK
+  return false;
 }

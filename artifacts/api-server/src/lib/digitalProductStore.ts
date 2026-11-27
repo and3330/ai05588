@@ -7,11 +7,13 @@ import {
 } from "@workspace/db/schema";
 import { enqueueNotification } from "./notificationOutbox";
 import type { CoreUser, DigitalStore, DigitalTx } from "./digitalProductCore";
+import { recordDigitalFinanceSale, refundDigitalFinanceSale } from "./digitalProductFinance";
 import { DIGITAL_SUPPORT_EMAIL, enabledLangs, type DigitalLang } from "./digitalProductPolicy";
 
 /**
  * Database side of digital products. Reads and writes only the digital_* tables, plus
- * `users` (to bind or create the buyer's account) and the notification outbox.
+ * `users` (to bind or create the buyer's account) and the notification outbox. The one
+ * line a paid sale adds to the shared sales ledger goes through digitalProductFinance.ts.
  * It never writes courses, products, product_plans, access levels or enrollments.
  */
 type Executor = Pick<typeof db, "select" | "insert" | "update" | "delete">;
@@ -89,6 +91,7 @@ export const digitalStore: DigitalStore = {
       async setEmailQueued(id, notificationId, at) {
         await tx.update(purchases).set({ emailNotificationId: notificationId, emailQueuedAt: at }).where(eq(purchases.id, id));
       },
+      recordFinanceSale: sale => recordDigitalFinanceSale(tx, sale),
     };
     return fn(scoped);
   }),
@@ -270,12 +273,20 @@ export async function adminListPurchases(productId: number) {
     .orderBy(desc(purchases.paidAt)).limit(500);
 }
 
-/** Bookkeeping only: marks the order refunded and ends the download right. It moves no money. */
+/**
+ * Bookkeeping only: marks the order refunded, ends the download right and flips the sale's
+ * line in the ledger so the finance reports stop counting it. It moves no money.
+ */
 export async function adminMarkRefunded(purchaseId: number) {
   const now = new Date();
-  const [row] = await db.update(purchases).set({ status: "refunded", refundedAt: now, updatedAt: now })
-    .where(and(eq(purchases.id, purchaseId), inArray(purchases.status, ["paid", "duplicate"]))).returning({ id: purchases.id });
-  return Boolean(row);
+  return db.transaction(async tx => {
+    const [row] = await tx.update(purchases).set({ status: "refunded", refundedAt: now, updatedAt: now })
+      .where(and(eq(purchases.id, purchaseId), inArray(purchases.status, ["paid", "duplicate"])))
+      .returning({ id: purchases.id, gateway: purchases.gateway, gatewayPaymentId: purchases.gatewayPaymentId });
+    if (!row) return false;
+    if (row.gatewayPaymentId) await refundDigitalFinanceSale(tx, { gateway: row.gateway, gatewayPaymentId: row.gatewayPaymentId, at: now });
+    return true;
+  });
 }
 
 export async function findAdminEmail(userId: number) {

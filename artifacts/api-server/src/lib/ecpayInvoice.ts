@@ -3,6 +3,7 @@ import { purchasesTable, usersTable, invoicesTable } from "@workspace/db/schema"
 import { eq, and, isNull } from "drizzle-orm";
 import crypto from "crypto";
 import { loadPaidCourseOrder, claimOrderInvoice, releaseOrderInvoice, orderInvoiceKey } from "./orderAfterSales";
+import { digitalSaleInvoiceBlock } from "./digitalProductPolicy";
 
 export function getEcpayConfig() {
   const merchantId = process.env.ECPAY_MERCHANT_ID || "";
@@ -123,6 +124,13 @@ export async function issueEcpayInvoice(input: EcpayInvoiceInput): Promise<{ sta
 
   if (purchase.status !== "completed") {
     return { status: 400, body: { message: "訂單尚未付款完成，無法開立發票" } };
+  }
+
+  // Digital products are charged in US dollars; the amount below is read as New Taiwan dollars.
+  // Only those sales are stopped here. Course purchases and orders go on exactly as before.
+  const digitalBlock = legacyPurchase ? digitalSaleInvoiceBlock(legacyPurchase) : null;
+  if (digitalBlock) {
+    return { status: 400, body: { message: digitalBlock } };
   }
 
   const amountInTWD = Math.round(purchase.amount / 100);

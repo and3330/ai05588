@@ -1,4 +1,4 @@
-import type { Readable } from "node:stream";
+import type { Readable, Writable } from "node:stream";
 import { ObjectStorageService } from "./objectStorage";
 import { isIssuedDigitalStoragePath } from "./digitalProductPolicy";
 
@@ -31,6 +31,11 @@ export async function statDigitalObject(storagePath: string): Promise<{ sizeByte
 
 export function openDigitalObject(storagePath: string): Readable {
   return fileFor(storagePath).createReadStream();
+}
+
+/** Server-side write of a file the server itself fetched (import from the company CDN). */
+export function writeDigitalObject(storagePath: string, contentType: string): Writable {
+  return fileFor(storagePath).createWriteStream({ resumable: false, contentType });
 }
 
 export async function deleteDigitalObject(storagePath: string): Promise<void> {

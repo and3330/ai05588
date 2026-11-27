@@ -1,9 +1,11 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import type { Readable } from "node:stream";
 import {
-  authorizeDigitalDownload, startDigitalCheckout, type DigitalGateway, type DigitalStore, type SettleOutcome,
+  authorizeDigitalDownload, startDigitalCheckout, type DigitalGateways, type DigitalStore, type SettleOutcome,
 } from "./digitalProductCore";
-import { attachmentDisposition, enabledLangs, isDigitalOrderNo, isValidSlug } from "./digitalProductPolicy";
+import {
+  attachmentDisposition, DIGITAL_GATEWAYS, enabledLangs, isDigitalOrderNo, isValidSlug, type DigitalGatewayName,
+} from "./digitalProductPolicy";
 
 /**
  * Buyer-facing routes: product info, checkout, order status, "My Downloads" and the file
@@ -12,11 +14,13 @@ import { attachmentDisposition, enabledLangs, isDigitalOrderNo, isValidSlug } fr
  */
 export type DigitalPublicDeps = {
   store: DigitalStore;
-  gateway: DigitalGateway;
+  gateways: DigitalGateways;
+  /** True when this gateway would charge real money in the development workspace. */
+  blockedInDev?: (gateway: DigitalGatewayName) => boolean;
   hashPassword: (password: string) => Promise<string>;
   baseUrl: () => string;
   /** Confirms a payment with the provider and records it once. */
-  settle: (gatewayPaymentId: string) => Promise<{ outcome: SettleOutcome }>;
+  settle: (gateway: DigitalGatewayName, gatewayPaymentId: string) => Promise<{ outcome: SettleOutcome }>;
   listMyDownloads: (userId: number) => Promise<unknown[]>;
   countMyDownloads: (userId: number) => Promise<number>;
   openFile: (storagePath: string) => Readable;
@@ -40,6 +44,8 @@ export function createDigitalPublicRouter(deps: DigitalPublicDeps): IRouter {
       res.json({
         slug: product.slug, name: product.name, nameEn: product.nameEn,
         priceUsdCents: product.priceUsdCents, currency: "USD", langs: enabledLangs(product),
+        // Payment methods the page may offer: the ones that are set up on this server.
+        gateways: DIGITAL_GATEWAYS.filter(name => deps.gateways[name].isConfigured()),
       });
     } catch (err) {
       console.error("Digital product info error:", err instanceof Error ? err.message : "unknown");
@@ -56,8 +62,11 @@ export function createDigitalPublicRouter(deps: DigitalPublicDeps): IRouter {
       const body = (req.body ?? {}) as Record<string, unknown>;
       // Only these fields are read. Any price or amount the browser sends is ignored.
       const result = await startDigitalCheckout(
-        { store: deps.store, gateway: deps.gateway, hashPassword: deps.hashPassword, baseUrl: deps.baseUrl() },
-        { slug: req.params.slug, lang: body.lang, name: body.name, email: body.email, password: body.password, attribution: body.attribution },
+        { store: deps.store, gateways: deps.gateways, hashPassword: deps.hashPassword, baseUrl: deps.baseUrl(), blockedInDev: deps.blockedInDev },
+        {
+          slug: req.params.slug, lang: body.lang, name: body.name, email: body.email, password: body.password,
+          gateway: body.gateway, attribution: body.attribution,
+        },
       );
       if (!result.ok) { res.status(result.status).json({ message: result.message, code: result.code }); return; }
       res.json({ url: result.url, orderNo: result.orderNo });
@@ -80,7 +89,7 @@ export function createDigitalPublicRouter(deps: DigitalPublicDeps): IRouter {
           lastSettleAttempt.set(orderNo, now);
           try {
             // The webhook may be late or (in development) not reach us at all.
-            await deps.settle(purchase.gatewayPaymentId);
+            await deps.settle(purchase.gateway, purchase.gatewayPaymentId);
             purchase = (await deps.store.findPurchaseByOrderNo(orderNo)) ?? purchase;
           } catch (err) {
             console.error("Digital order confirmation error:", err instanceof Error ? err.message : "unknown");

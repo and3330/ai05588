@@ -37,7 +37,11 @@ test("digital products on the development database", async (t) => {
     digitalProductsTable: products, digitalProductFilesTable: files, digitalPurchasesTable: purchases,
     digitalDownloadLogsTable: downloadLogs, notificationEmailsTable: emails, usersTable,
     coursesTable, productsTable, productPlansTable, courseEnrollmentsTable, courseAccessLevelsTable, courseAccessEntitlementsTable,
+    purchasesTable: ledger, ordersTable, creditTransactionsTable, invoicesTable,
   } = schema;
+  const { buildPlanToProjectMap, resolveProject } = await import("./financeReports");
+  const { loadFinanceSales } = await import("./financeSales");
+  const { issueEcpayInvoice } = await import("./ecpayInvoice");
 
   const token = crypto.randomUUID().slice(0, 8);
   const slug = `it-digital-${token}`;
@@ -46,22 +50,23 @@ test("digital products on the development database", async (t) => {
   const BASE = "https://example.invalid";
 
   const intents = new Map<string, { id: string; status: string; amount: number; currency: string; merchantOrderId: string | null }>();
-  const gateway: Gateway = {
+  const fakeGateway = (prefix: string): Gateway => ({
     isConfigured: () => true,
-    createIntent: async input => {
-      const id = `int_it_${crypto.randomUUID()}`;
-      intents.set(id, { id, status: "REQUIRES_PAYMENT_METHOD", amount: input.amountUsd, currency: "USD", merchantOrderId: input.orderNo });
-      return { id, clientSecret: "fixture-only" };
+    createPayment: async input => {
+      const id = `${prefix}_it_${crypto.randomUUID()}`;
+      intents.set(id, { id, status: "REQUIRES_PAYMENT_METHOD", amount: input.amountUsdCents / 100, currency: "USD", merchantOrderId: input.orderNo });
+      return { id, url: `https://pay.example.invalid/?payment=${id}` };
     },
-    checkoutUrl: input => `https://pay.example.invalid/?intent=${input.intentId}`,
-    retrieveIntent: async id => {
+    retrievePayment: async id => {
       const intent = intents.get(id);
-      if (!intent) throw new Error("Unknown intent");
-      return intent;
+      if (!intent) throw new Error("Unknown payment");
+      return { id: intent.id, paid: intent.status === "SUCCEEDED", amountCents: Math.round(intent.amount * 100), currency: intent.currency, orderNo: intent.merchantOrderId };
     },
-  };
-  const deps = { store: digitalStore, gateway, hashPassword: async (password: string) => `fixture-hash(${password})`, baseUrl: BASE };
-  const settle = (gatewayPaymentId: string) => settleDigitalPayment({ store: digitalStore, gateway, baseUrl: BASE }, { gateway: "airwallex", gatewayPaymentId });
+  });
+  const gateways = { airwallex: fakeGateway("int"), stripe: fakeGateway("cs") };
+  const deps = { store: digitalStore, gateways, hashPassword: async (password: string) => `fixture-hash(${password})`, baseUrl: BASE };
+  const settle = (gatewayPaymentId: string, gateway: "airwallex" | "stripe" = "airwallex") =>
+    settleDigitalPayment({ store: digitalStore, gateways, baseUrl: BASE }, { gateway, gatewayPaymentId });
   const courseSideCounts = async () => Promise.all(
     [coursesTable, productsTable, productPlansTable, courseEnrollmentsTable, courseAccessLevelsTable, courseAccessEntitlementsTable]
       .map(async table => (await db.select({ count: sql<number>`count(*)::int` }).from(table))[0].count));
@@ -129,16 +134,57 @@ test("digital products on the development database", async (t) => {
     assert.deepEqual(await courseSideCounts(), before);
     assert.equal(await isPaidMember(buyer.id), false, "buying a digital product does not make someone a course student");
 
+    // 3b. The sale is in the shared ledger exactly once (four concurrent settlements above),
+    // as its own finance project, and brought none of the course side effects with it.
+    const buyerLedger = await db.select().from(ledger).where(eq(ledger.userId, buyer.id));
+    assert.equal(buyerLedger.length, 1);
+    const [line] = buyerLedger;
+    assert.deepEqual(
+      [line.status, line.amount, line.currency, line.planCode, line.paymentGateway, line.paymentChannel, line.gatewayTradeNo, line.invoiceRequired, line.tier],
+      ["completed", 2900, "usd", "digital-products", "airwallex", "airwallex", pending.gatewayPaymentId, false, null]);
+    assert.ok(line.productName.includes("整合測試商品") && line.productName.includes(paid.orderNo));
+    assert.deepEqual([line.stripeCheckoutSessionId, line.airwallexPaymentIntentId, line.ecpayInvoiceNo], [null, null, null]);
+    const { planToProject, projects } = await buildPlanToProjectMap();
+    assert.equal(resolveProject(line.planCode, planToProject, line.productName), "digital-products");
+    assert.ok(projects.some(p => p.code === "digital-products" && p.label.includes("數位商品")));
+    const { sales } = await loadFinanceSales();
+    assert.equal(sales.filter(sale => sale.financeId === `purchase-${line.id}`).length, 1, "the finance reports read it once");
+    assert.equal((await db.select().from(ordersTable).where(eq(ordersTable.userId, buyer.id))).length, 0);
+    assert.equal((await db.select().from(creditTransactionsTable).where(eq(creditTransactionsTable.userId, buyer.id))).length, 0, "no bonus credits");
+    assert.equal((await db.select().from(invoicesTable).where(eq(invoicesTable.purchaseId, line.id))).length, 0, "no invoice was issued");
+    assert.deepEqual([buyer.referredBy, buyer.credits, buyer.courseTier], [null, 0, "none"]);
+    assert.equal((await db.select().from(emails).where(eq(emails.userId, buyer.id))).length, 1, "the purchase mail is the only notification");
+
+    // The Taiwan e-invoice button must refuse a US-dollar digital sale. The invoice provider is
+    // never contacted: any network call during this check fails the test.
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => { throw new Error("The invoice provider must not be called in tests"); }) as typeof fetch;
+    try {
+      const invoice = await issueEcpayInvoice({ purchaseId: line.id });
+      assert.ok(invoice.status === 400 || invoice.status === 503, `refused without calling the provider (got ${invoice.status})`);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.equal((await db.select().from(ledger).where(eq(ledger.id, line.id)))[0].ecpayInvoiceNo, null);
+
     // 4. Existing member (address typed in another case, English edition): bound, password kept.
     const [member] = await db.insert(usersTable).values({
       name: "舊會員", email: memberEmail, passwordHash: "original-hash", role: "student", isActive: true,
     }).returning();
-    const memberStart = await startDigitalCheckout(deps, { slug, lang: "en", name: "Member", email: memberEmail.toUpperCase(), password: "another-password" });
+    // This one pays by Stripe.
+    const memberStart = await startDigitalCheckout(deps, { slug, lang: "en", name: "Member", email: memberEmail.toUpperCase(), password: "another-password", gateway: "stripe" });
     assert.equal(memberStart.ok, true);
     const [memberPending] = await db.select().from(purchases).where(and(eq(purchases.productId, productId), eq(purchases.lang, "en")));
     assert.equal(memberPending.buyerPasswordHash, null);
+    assert.equal(memberPending.gateway, "stripe");
     intents.get(memberPending.gatewayPaymentId!)!.status = "SUCCEEDED";
-    assert.equal((await settle(memberPending.gatewayPaymentId!)).outcome, "paid");
+    assert.equal((await settle(memberPending.gatewayPaymentId!, "airwallex")).outcome, "unknown", "a Stripe order is not settled by an Airwallex callback");
+    assert.equal((await settle(memberPending.gatewayPaymentId!, "stripe")).outcome, "paid");
+    assert.equal((await settle(memberPending.gatewayPaymentId!, "stripe")).outcome, "already");
+    const memberLedger = await db.select().from(ledger).where(eq(ledger.userId, member.id));
+    assert.equal(memberLedger.length, 1);
+    assert.deepEqual([memberLedger[0].paymentGateway, memberLedger[0].channelFeeRate, memberLedger[0].planCode, memberLedger[0].status], ["stripe", "6%", "digital-products", "completed"]);
+    assert.equal(await isPaidMember(member.id), false);
     const [memberAfter] = await db.select().from(usersTable).where(eq(usersTable.id, member.id));
     assert.equal(memberAfter.passwordHash, "original-hash");
     const [memberPaid] = await db.select().from(purchases).where(eq(purchases.id, memberPending.id));
@@ -178,6 +224,9 @@ test("digital products on the development database", async (t) => {
     assert.deepEqual([listed.soldCount, listed.fileCounts.zh, listed.fileCounts.en], [2, 1, 1]);
     assert.equal(await adminMarkRefunded(paid.id), true);
     assert.equal(await adminMarkRefunded(paid.id), false);
+    // The refund flips that order's ledger line and nobody else's.
+    assert.equal((await db.select().from(ledger).where(eq(ledger.id, line.id)))[0].status, "refunded");
+    assert.equal((await db.select().from(ledger).where(eq(ledger.userId, member.id)))[0].status, "completed");
     assert.equal(await allow(buyer.id, zhFile.id), 403);
     assert.equal(await countMyDownloads(buyer.id), 0);
     assert.deepEqual(await courseSideCounts(), before);
@@ -189,6 +238,7 @@ test("digital products on the development database", async (t) => {
     if (userIds.length) {
       await db.delete(downloadLogs).where(inArray(downloadLogs.userId, userIds));
       await db.delete(emails).where(inArray(emails.userId, userIds));
+      await db.delete(ledger).where(and(inArray(ledger.userId, userIds), eq(ledger.planCode, "digital-products")));
     }
     if (productId) {
       await db.delete(purchases).where(eq(purchases.productId, productId));

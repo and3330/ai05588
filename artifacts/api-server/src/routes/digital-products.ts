@@ -7,17 +7,19 @@ import { sendRawEmail } from "../lib/email";
 import { SignupLimiter } from "../lib/signupLimit";
 import { createDigitalPublicRouter, streamDigitalFile } from "../lib/digitalProductPublicRoutes";
 import { digitalDownloadsUrl } from "../lib/digitalProductCore";
-import { airwallexDigitalGateway, settleAirwallexDigitalPayment } from "../lib/digitalProductGateway";
+import { digitalGatewayBlockedInDev, digitalGateways, settleDigitalGatewayPayment } from "../lib/digitalProductGateway";
+import { importDigitalFileFromCdn } from "../lib/digitalProductImport";
+import { assertPublicUrl } from "../lib/seoCheck";
 import {
   adminAddFile, adminCreateProduct, adminDeleteFile, adminFindFile, adminGetProduct, adminListProducts,
   adminListPurchases, adminMarkRefunded, adminReorderFiles, adminSaveTemplate, adminSetStatus, adminUpdateProduct,
   countMyDownloads, digitalStore, findAdminEmail, langsMissingFiles, listMyDownloads, type ProductInput,
 } from "../lib/digitalProductStore";
-import { deleteDigitalObject, openDigitalObject, signDigitalUpload, statDigitalObject } from "../lib/digitalProductStorage";
+import { deleteDigitalObject, openDigitalObject, signDigitalUpload, statDigitalObject, writeDigitalObject } from "../lib/digitalProductStorage";
 import {
-  checkDigitalFile, DEFAULT_DIGITAL_EMAIL, DIGITAL_EMAIL_VARIABLES, DIGITAL_MAX_FILE_BYTES, DIGITAL_SUPPORT_EMAIL,
-  enabledLangs, isDigitalLang, isIssuedDigitalStoragePath, isValidSlug, newDigitalStoragePath, parsePriceUsdToCents,
-  productNameFor, renderDigitalEmail,
+  checkDigitalFile, DEFAULT_DIGITAL_EMAIL, DIGITAL_EMAIL_VARIABLES, DIGITAL_IMPORT_HOST, DIGITAL_MAX_FILE_BYTES, DIGITAL_SUPPORT_EMAIL,
+  digitalGatewayModes, editionFor, enabledLangs, isDigitalLang, isIssuedDigitalStoragePath, isValidSlug, newDigitalStoragePath,
+  parsePriceUsdToCents, productNameFor, renderDigitalEmail,
 } from "../lib/digitalProductPolicy";
 
 /**
@@ -33,10 +35,11 @@ const checkoutLimiter = new SignupLimiter(20, 60 * 60_000);
 
 router.use(createDigitalPublicRouter({
   store: digitalStore,
-  gateway: airwallexDigitalGateway,
+  gateways: digitalGateways,
+  blockedInDev: digitalGatewayBlockedInDev,
   hashPassword: password => bcrypt.hash(password, 10),
   baseUrl: getBaseUrl,
-  settle: settleAirwallexDigitalPayment,
+  settle: settleDigitalGatewayPayment,
   listMyDownloads,
   countMyDownloads,
   openFile: openDigitalObject,
@@ -77,6 +80,53 @@ router.get("/admin/digital-products", requireAdmin, async (_req: Request, res: R
   } catch (err) { fail(res, "Admin list digital products error", err); }
 });
 
+/**
+ * Which mode each payment gateway is in, so an admin can tell before testing whether a
+ * payment would be real. It answers with these words only and never with any part of a key.
+ */
+router.get("/admin/digital-products/gateway-mode", requireAdmin, (_req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(digitalGatewayModes(process.env));
+});
+
+/**
+ * Copies a file that is already on the company CDN into private storage and registers it
+ * as a download of one product and language. The address is used once to fetch the bytes;
+ * it is not stored, returned or logged.
+ */
+router.post("/admin/digital-products/import-from-cdn", requireAdmin, requireSameOrigin, async (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  if (!isValidSlug(body.slug) || !isDigitalLang(body.lang)) { res.status(400).json({ message: "請指定商品代碼和語言版本" }); return; }
+  try {
+    const product = await digitalStore.findProductBySlug(body.slug);
+    if (!product) { res.status(404).json({ message: "找不到這個商品" }); return; }
+    const imported = await importDigitalFileFromCdn({
+      fetch: (url, init) => fetch(url, init),
+      resolvesToPublicAddress: async url => (await assertPublicUrl(url)).ok,
+      newStoragePath: newDigitalStoragePath,
+      openWrite: writeDigitalObject,
+      remove: deleteDigitalObject,
+    }, body.url);
+    if (!imported.ok) { res.status(imported.status).json({ message: imported.message }); return; }
+    const { file } = imported;
+    const displayName = typeof body.displayName === "string" && body.displayName.trim()
+      ? body.displayName.trim().slice(0, 200) : file.fileName;
+    try {
+      const row = await adminAddFile({ productId: product.id, lang: body.lang, displayName, ...file });
+      // The log names the file, never where it came from.
+      console.log(`Digital import: stored ${file.fileName} (${file.sizeBytes} bytes) for ${product.slug}/${body.lang}`);
+      res.status(201).json({ id: row.id, lang: row.lang, displayName: row.displayName, fileName: row.fileName, sizeBytes: row.sizeBytes });
+    } catch (err) {
+      await deleteDigitalObject(file.storagePath).catch(() => {});
+      throw err;
+    }
+  } catch (err) {
+    // Fetch errors can carry the address in their message, so only the error's kind is logged.
+    console.error("Admin digital import error:", err instanceof Error ? err.name : "unknown");
+    res.status(502).json({ message: "匯入失敗，請確認網址可以開啟後再試一次" });
+  }
+});
+
 router.post("/admin/digital-products", requireAdmin, requireSameOrigin, async (req: Request, res: Response) => {
   const input = readProductInput((req.body ?? {}) as Record<string, unknown>);
   if (!input.ok) { res.status(400).json({ message: input.message }); return; }
@@ -98,6 +148,7 @@ router.get("/admin/digital-products/:id", requireAdmin, async (req: Request, res
     res.json({
       ...detail,
       emailVariables: DIGITAL_EMAIL_VARIABLES,
+      importHost: DIGITAL_IMPORT_HOST,
       defaultEmails: DEFAULT_DIGITAL_EMAIL,
       downloadUrl: digitalDownloadsUrl(getBaseUrl()),
       checkoutUrls: Object.fromEntries(enabledLangs(detail.product).map(lang =>
@@ -180,7 +231,7 @@ async function renderForAdmin(req: Request, res: Response) {
   const mail = renderDigitalEmail({
     lang, template: readTemplate(req),
     vars: {
-      name: admin.name, productName: productNameFor(detail.product, lang),
+      name: admin.name, productName: productNameFor(detail.product, lang), edition: editionFor(detail.product, lang),
       downloadUrl: digitalDownloadsUrl(getBaseUrl()), orderId: "DGP-SAMPLE000000000000000000",
     },
   });
@@ -313,5 +364,11 @@ router.post("/admin/digital-purchases/:id/mark-refunded", requireAdmin, requireS
     res.json({ ok: true });
   } catch (err) { fail(res, "Admin mark digital purchase refunded error", err); }
 });
+
+// One line at startup so the mode can be checked in the log. Words only, never a key.
+{
+  const mode = digitalGatewayModes(process.env);
+  console.log(`Digital products payment mode: stripe=${mode.stripe} airwallex=${mode.airwallex} (${mode.environment})`);
+}
 
 export default router;

@@ -53,6 +53,14 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   }
 
   try {
+    // Digital products (e-books, skill packs) are settled by their own flow and go no further.
+    // Every other payment continues below exactly as before.
+    if ((event.data?.object as { metadata?: Record<string, string> | null } | undefined)?.metadata?.kind === "digital_product") {
+      const { handleDigitalProductStripeEvent } = await import("./lib/digitalProductGateway");
+      await handleDigitalProductStripeEvent(event);
+      res.status(200).json({ received: true });
+      return;
+    }
     if (event.type.startsWith("checkout.session.")) {
       const session = event.data.object as Stripe.Checkout.Session;
       const reference = session.metadata?.cohortReference || session.client_reference_id || "";

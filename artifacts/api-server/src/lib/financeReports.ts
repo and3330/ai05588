@@ -5,6 +5,7 @@ import { usersTable, purchasesTable, expensesTable, incomeRecordsTable, productP
 import { desc, eq, inArray } from "drizzle-orm";
 import { detectCountryFromPhone } from "./phone-country";
 import { loadFinanceSales } from "./financeSales";
+import { DIGITAL_FINANCE_PLAN_CODE, DIGITAL_FINANCE_PROJECT_LABEL } from "./digitalProductPolicy";
 
 export const FX_RATES_TO_TWD: Record<string, number> = {
   TWD: 1,
@@ -66,6 +67,8 @@ export const BUILTIN_PROJECTS: Array<{ code: string; label: string }> = [
   { code: "course-bundle", label: "課程組合包（整單，不重複分攤）" },
   { code: "vibecoding", label: "AI 創業家｜Vibecoding" },
   { code: "ai-video", label: "AI 影音實戰" },
+  // Digital products (e-books, skill packs) are their own project, never part of a course's revenue.
+  { code: DIGITAL_FINANCE_PLAN_CODE, label: DIGITAL_FINANCE_PROJECT_LABEL },
 ];
 
 export async function buildPlanToProjectMap(): Promise<{

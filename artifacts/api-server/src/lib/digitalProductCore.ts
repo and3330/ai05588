@@ -1,12 +1,12 @@
 import {
-  DIGITAL_PAYMENT_KIND, enabledLangs, gatewayAmountMatches, isDigitalLang, isValidEmail, isValidSlug,
-  newDigitalOrderNo, parseAttribution, productNameFor, renderDigitalEmail, type DigitalLang,
+  DIGITAL_PAYMENT_KIND, editionFor, enabledLangs, isDigitalGatewayName, isDigitalLang, isValidEmail, isValidSlug,
+  newDigitalOrderNo, parseAttribution, productNameFor, renderDigitalEmail, type DigitalGatewayName, type DigitalLang,
 } from "./digitalProductPolicy";
 
 /**
  * Checkout, payment settlement and download authorization for digital products.
  *
- * This file holds the decisions and takes its database and payment gateway as arguments
+ * This file holds the decisions and takes its database and payment gateways as arguments
  * (`DigitalStore`, `DigitalGateway`), so it never imports the database itself. Production
  * wiring is in digitalProductStore.ts; digitalProductCore.test.ts runs the same code
  * against an in-memory store.
@@ -20,11 +20,17 @@ export type CoreProduct = {
 export type CoreUser = { id: number; name: string; email: string; isActive: boolean };
 export type CorePurchase = {
   id: number; orderNo: string; userId: number | null; productId: number; lang: DigitalLang;
-  productName: string; priceUsdCents: number; gateway: "airwallex" | "stripe"; gatewayPaymentId: string | null;
+  productName: string; priceUsdCents: number; gateway: DigitalGatewayName; gatewayPaymentId: string | null;
   status: "pending" | "paid" | "refunded" | "duplicate";
   buyerName: string; buyerEmail: string; buyerPasswordHash: string | null; accountExisting: boolean | null;
 };
 export type CoreFile = { id: number; productId: number; lang: DigitalLang; fileName: string; storagePath: string; contentType: string; sizeBytes: number };
+
+/** One paid sale as the order centre and the finance reports will see it. */
+export type FinanceSale = {
+  userId: number; orderNo: string; productName: string; productSlug: string | null; lang: DigitalLang;
+  priceUsdCents: number; gateway: DigitalGatewayName; gatewayPaymentId: string; paidAt: Date;
+};
 
 /** Operations that must run inside one database transaction. */
 export interface DigitalTx {
@@ -42,6 +48,11 @@ export interface DigitalTx {
   /** Durable outbox insert, unique per eventKey. Returns the notification id. */
   enqueueEmail(input: { eventKey: string; reference: string; userId: number; to: string; subject: string; html: string }): Promise<string>;
   setEmailQueued(id: number, notificationId: string, at: Date): Promise<void>;
+  /**
+   * Books the sale so it shows in the order centre and the finance reports. A ledger line
+   * only: it must not open a course, issue an invoice or pay a referral commission.
+   */
+  recordFinanceSale(sale: FinanceSale): Promise<void>;
 }
 
 export interface DigitalStore {
@@ -51,24 +62,31 @@ export interface DigitalStore {
   hasPaidPurchase(userId: number, productId: number, lang: DigitalLang): Promise<boolean>;
   createPendingPurchase(input: {
     orderNo: string; productId: number; lang: DigitalLang; productName: string; priceUsdCents: number;
-    gateway: "airwallex"; buyerName: string; buyerEmail: string; buyerPasswordHash: string | null; attribution: string | null;
+    gateway: DigitalGatewayName; buyerName: string; buyerEmail: string; buyerPasswordHash: string | null; attribution: string | null;
   }): Promise<CorePurchase>;
   attachGatewayPayment(purchaseId: number, gatewayPaymentId: string): Promise<void>;
-  findPurchaseByGatewayPayment(gateway: "airwallex" | "stripe", gatewayPaymentId: string): Promise<CorePurchase | null>;
+  findPurchaseByGatewayPayment(gateway: DigitalGatewayName, gatewayPaymentId: string): Promise<CorePurchase | null>;
   findPurchaseByOrderNo(orderNo: string): Promise<CorePurchase | null>;
   findFile(fileId: number): Promise<CoreFile | null>;
   findPaidPurchase(userId: number, productId: number, lang: DigitalLang): Promise<CorePurchase | null>;
   logDownload(input: { userId: number; purchaseId: number; fileId: number; fileName: string; ipAddress: string | null }): Promise<void>;
 }
 
-export type GatewayIntent = { id: string; status: string; amount: number; currency: string; merchantOrderId: string | null };
+/** What the provider itself says about one payment. Amounts are integer US cents. */
+export type GatewayPayment = { id: string; paid: boolean; amountCents: number | null; currency: string; orderNo: string | null };
+
+/** One payment provider. Airwallex and Stripe each implement this in digitalProductGateway.ts. */
 export interface DigitalGateway {
   isConfigured(): boolean;
-  createIntent(input: { amountUsd: number; orderNo: string; metadata: Record<string, string> }): Promise<{ id: string; clientSecret: string }>;
-  checkoutUrl(input: { intentId: string; clientSecret: string; successUrl: string; failUrl: string; customerEmail: string; customerName: string }): string;
+  /** Opens a one-off USD payment and returns the provider's id for it and the page the buyer pays on. */
+  createPayment(input: {
+    amountUsdCents: number; orderNo: string; productName: string; metadata: Record<string, string>;
+    successUrl: string; failUrl: string; customerEmail: string; customerName: string;
+  }): Promise<{ id: string; url: string }>;
   /** Authoritative read from the provider. Settlement trusts only this. */
-  retrieveIntent(id: string): Promise<GatewayIntent>;
+  retrievePayment(id: string): Promise<GatewayPayment>;
 }
+export type DigitalGateways = Record<DigitalGatewayName, DigitalGateway>;
 
 export type CheckoutResult =
   | { ok: true; url: string; orderNo: string }
@@ -77,8 +95,10 @@ export type CheckoutResult =
 const say = (lang: DigitalLang | null, zh: string, en: string) => (lang === "en" ? en : zh);
 
 export async function startDigitalCheckout(deps: {
-  store: DigitalStore; gateway: DigitalGateway; hashPassword: (password: string) => Promise<string>; baseUrl: string;
-}, input: { slug: unknown; lang: unknown; name: unknown; email: unknown; password: unknown; attribution?: unknown }): Promise<CheckoutResult> {
+  store: DigitalStore; gateways: DigitalGateways; hashPassword: (password: string) => Promise<string>; baseUrl: string;
+  /** True when this gateway would charge real money in the development workspace. */
+  blockedInDev?: (gateway: DigitalGatewayName) => boolean;
+}, input: { slug: unknown; lang: unknown; name: unknown; email: unknown; password: unknown; gateway?: unknown; attribution?: unknown }): Promise<CheckoutResult> {
   const lang = isDigitalLang(input.lang) ? input.lang : null;
   if (!isValidSlug(input.slug)) return { ok: false, status: 404, code: "NOT_FOUND", message: say(lang, "找不到這個商品", "Product not found") };
   if (!lang) return { ok: false, status: 400, code: "LANG_INVALID", message: "請選擇語言版本 / Please choose a language edition" };
@@ -90,6 +110,11 @@ export async function startDigitalCheckout(deps: {
   if (password.length < 6 || password.length > 200) {
     return { ok: false, status: 400, code: "PASSWORD_TOO_SHORT", message: say(lang, "密碼至少需要 6 個字元", "Password must be at least 6 characters") };
   }
+  // Airwallex when the page does not say, as before Stripe was added.
+  const gatewayName = input.gateway === undefined || input.gateway === null || input.gateway === "" ? "airwallex" : input.gateway;
+  if (!isDigitalGatewayName(gatewayName)) {
+    return { ok: false, status: 400, code: "GATEWAY_INVALID", message: say(lang, "請選擇付款方式", "Please choose a payment method") };
+  }
 
   // The product, its price and whether it is on sale all come from the database. Nothing
   // about price is read from the request. Drafts and archived products answer like missing ones.
@@ -100,8 +125,18 @@ export async function startDigitalCheckout(deps: {
   if (!enabledLangs(product).includes(lang)) {
     return { ok: false, status: 400, code: "LANG_UNAVAILABLE", message: say(lang, "這個商品沒有這個語言版本", "This edition is not available") };
   }
-  if (!deps.gateway.isConfigured()) {
+  const gateway = deps.gateways[gatewayName];
+  if (!gateway.isConfigured()) {
     return { ok: false, status: 503, code: "GATEWAY_UNAVAILABLE", message: say(lang, "付款功能目前未啟用", "Payment is not available right now") };
+  }
+  // Development must never charge a real card. Checked before anything is stored or opened.
+  if (deps.blockedInDev?.(gatewayName)) {
+    return {
+      ok: false, status: 503, code: "LIVE_GATEWAY_IN_DEV",
+      message: gatewayName === "stripe"
+        ? "開發環境目前接的是 Stripe 正式金鑰，付款會扣到真錢，所以先擋下。請把開發環境的 STRIPE_SECRET_KEY 換成 sk_test_ 開頭的測試金鑰後再測。"
+        : "開發環境目前接的是 Airwallex 正式環境，付款會扣到真錢，所以先擋下。請把開發環境的 AIRWALLEX_ENV 改成 demo，並換成 demo 帳號的金鑰後再測。",
+    };
   }
 
   const existing = await deps.store.findUserByEmail(email);
@@ -113,27 +148,24 @@ export async function startDigitalCheckout(deps: {
   // An existing member keeps their password: the one typed here is discarded, never stored.
   const buyerPasswordHash = existing ? null : await deps.hashPassword(password);
   const orderNo = newDigitalOrderNo();
+  const productName = productNameFor(product, lang);
   const purchase = await deps.store.createPendingPurchase({
-    orderNo, productId: product.id, lang, productName: productNameFor(product, lang),
-    priceUsdCents: product.priceUsdCents, gateway: "airwallex",
+    orderNo, productId: product.id, lang, productName,
+    priceUsdCents: product.priceUsdCents, gateway: gatewayName,
     buyerName: name, buyerEmail: email, buyerPasswordHash, attribution: parseAttribution(input.attribution),
   });
 
-  const intent = await deps.gateway.createIntent({
-    amountUsd: product.priceUsdCents / 100, orderNo,
-    metadata: { kind: DIGITAL_PAYMENT_KIND, type: DIGITAL_PAYMENT_KIND, orderNo, productSlug: product.slug, lang },
-  });
-  // Link the order to the payment before the buyer can pay, so a callback can always find it.
-  await deps.store.attachGatewayPayment(purchase.id, intent.id);
-
   const slug = encodeURIComponent(product.slug);
-  const url = deps.gateway.checkoutUrl({
-    intentId: intent.id, clientSecret: intent.clientSecret,
+  const payment = await gateway.createPayment({
+    amountUsdCents: product.priceUsdCents, orderNo, productName,
+    metadata: { kind: DIGITAL_PAYMENT_KIND, type: DIGITAL_PAYMENT_KIND, orderNo, productSlug: product.slug, lang },
     successUrl: `${deps.baseUrl}/digital/${slug}/success?order=${orderNo}&lang=${lang}`,
     failUrl: `${deps.baseUrl}/digital/${slug}/checkout?lang=${lang}`,
     customerEmail: email, customerName: name,
   });
-  return { ok: true, url, orderNo };
+  // Link the order to the payment before the buyer is sent to pay, so a callback can always find it.
+  await deps.store.attachGatewayPayment(purchase.id, payment.id);
+  return { ok: true, url: payment.url, orderNo };
 }
 
 export type SettleOutcome =
@@ -149,18 +181,19 @@ export type SettleOutcome =
  * success page at the same time, and safe to call again when the webhook is re-sent.
  */
 export async function settleDigitalPayment(deps: {
-  store: DigitalStore; gateway: DigitalGateway; baseUrl: string; now?: () => Date;
+  store: DigitalStore; gateways: DigitalGateways; baseUrl: string; now?: () => Date;
   log?: (message: string) => void;
-}, input: { gateway: "airwallex"; gatewayPaymentId: string }): Promise<{ outcome: SettleOutcome; purchaseId?: number }> {
+}, input: { gateway: DigitalGatewayName; gatewayPaymentId: string }): Promise<{ outcome: SettleOutcome; purchaseId?: number }> {
   const log = deps.log ?? (() => {});
   const found = await deps.store.findPurchaseByGatewayPayment(input.gateway, input.gatewayPaymentId);
   if (!found) return { outcome: "unknown" };
   if (found.status !== "pending") return { outcome: "already", purchaseId: found.id };
 
   // Never trust the caller for the result: ask the provider what happened to this payment.
-  const intent = await deps.gateway.retrieveIntent(input.gatewayPaymentId);
-  if (intent.id !== input.gatewayPaymentId || intent.status !== "SUCCEEDED") return { outcome: "not_paid", purchaseId: found.id };
-  if (!gatewayAmountMatches(intent.amount, intent.currency, found.priceUsdCents) || intent.merchantOrderId !== found.orderNo) {
+  const payment = await deps.gateways[input.gateway].retrievePayment(input.gatewayPaymentId);
+  if (payment.id !== input.gatewayPaymentId || !payment.paid) return { outcome: "not_paid", purchaseId: found.id };
+  const amountOk = String(payment.currency || "").toUpperCase() === "USD" && payment.amountCents === found.priceUsdCents;
+  if (!amountOk || payment.orderNo !== found.orderNo) {
     log(`Digital purchase ${found.id}: provider amount, currency or order number does not match the order; not fulfilled`);
     return { outcome: "mismatch", purchaseId: found.id };
   }
@@ -190,12 +223,20 @@ export async function settleDigitalPayment(deps: {
     await tx.markPaid(purchase.id, { userId: user.id, accountExisting, paidAt: now });
 
     const product = await tx.getProduct(purchase.productId);
+    // Same transaction as the payment record: the sale is in the books exactly when the order is paid.
+    await tx.recordFinanceSale({
+      userId: user.id, orderNo: purchase.orderNo, productName: purchase.productName, productSlug: product?.slug ?? null,
+      lang: purchase.lang, priceUsdCents: purchase.priceUsdCents, gateway: purchase.gateway,
+      gatewayPaymentId: input.gatewayPaymentId, paidAt: now,
+    });
+
     const mail = renderDigitalEmail({
       lang: purchase.lang,
       template: await tx.getEmailTemplate(purchase.productId, purchase.lang),
       vars: {
         name: purchase.buyerName, orderId: purchase.orderNo, downloadUrl: digitalDownloadsUrl(deps.baseUrl),
         productName: product ? productNameFor(product, purchase.lang) : purchase.productName,
+        edition: product ? editionFor(product, purchase.lang) : "",
       },
     });
     // Same transaction as the payment record: one order can only ever queue one mail.
