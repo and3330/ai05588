@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, ChevronDown, MessageCircle } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
+import { ClassCalendar } from "../components/ClassCalendar";
 
 /**
  * AI 大學幼幼班 (/course/ai-starter): 一年級「帶你認識 AI」, a 3-hour in-person class for
@@ -82,14 +83,20 @@ function orderPlans(plans: Plan[]): Plan[] {
   return [...plans].sort((a, b) => Number(solo(b)) - Number(solo(a)) || Number(!!b.includesPhysicalClass) - Number(!!a.includesPhysicalClass) || a.price - b.price);
 }
 
+/** What the buttons say: the one-person class is "直接購買", a three-person plan is "三人同行，一人免費". */
+function planLabel(plan: Plan, isFirst: boolean): string {
+  if ((plan.partySize ?? 1) >= 3) return `三人同行，一人免費 ${twd(plan.price)}`;
+  return isFirst ? `直接購買 ${twd(plan.price)}` : `${plan.title} ${twd(plan.price)}`;
+}
+
 function Actions({ className = "", plans = [] }: { className?: string; plans?: Plan[] }) {
   if (plans.length > 0) {
     const [first, second] = orderPlans(plans);
     return (
       <div className={className}>
         <div className="flex flex-col gap-3 sm:flex-row">
-          <a href={checkoutHref(first.code)} className={primary} data-testid="starter-buy">立即報名 {twd(first.price)}<ArrowRight className="h-5 w-5" /></a>
-          {second && <a href={checkoutHref(second.code)} className={secondary} data-testid="starter-buy-second">{second.title} {twd(second.price)}<ArrowRight className="h-5 w-5" /></a>}
+          <a href={checkoutHref(first.code)} className={primary} data-testid="starter-buy">{planLabel(first, true)}<ArrowRight className="h-5 w-5" /></a>
+          {second && <a href={checkoutHref(second.code)} className={secondary} data-testid="starter-buy-second">{planLabel(second, false)}<ArrowRight className="h-5 w-5" /></a>}
         </div>
         <p className="mt-3 text-base text-muted-foreground">付款後到學員後台選上課梯次。還有問題？<a href={LINE_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-primary underline" data-testid="starter-line">加 LINE 問我們</a></p>
       </div>
@@ -100,6 +107,32 @@ function Actions({ className = "", plans = [] }: { className?: string; plans?: P
       <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={primary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問開課時間</a>
       <a href="/student-portal/register" className={secondary} data-testid="starter-register">先免費註冊<ArrowRight className="h-5 w-5" /></a>
     </div>
+  );
+}
+
+/**
+ * Always at the bottom of the screen: ask on LINE, or buy the one-person class. Before the
+ * plans load (or while none is on sale) "直接購買" opens the checkout for the course.
+ */
+function FloatingBar({ plans }: { plans: Plan[] }) {
+  const first = plans.length > 0 ? orderPlans(plans)[0] : null;
+  const buyHref = first ? checkoutHref(first.code) : `${base}/checkout?course=ai-starter`;
+  return (
+    <>
+      <div aria-hidden="true" className="h-[calc(5.5rem+env(safe-area-inset-bottom))]" />
+      <nav aria-label="幼幼班報名" data-testid="starter-floating-bar" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 shadow-[0_-4px_24px_rgba(109,40,217,0.18)] backdrop-blur">
+        <div className="mx-auto grid max-w-xl grid-cols-2 gap-2.5 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+          <a href={LINE_URL} target="_blank" rel="noopener noreferrer" data-testid="starter-floating-line"
+            className="flex min-h-14 items-center justify-center gap-1.5 rounded-xl bg-[#06C755] px-2 text-lg font-black text-white hover:opacity-95">
+            <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />加入 LINE 詢問
+          </a>
+          <a href={buyHref} data-testid="starter-floating-buy"
+            className="flex min-h-14 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-primary to-accent px-2 text-lg font-black text-white shadow-lg shadow-primary/25 hover:opacity-95">
+            直接購買{first && <span className="tabular-nums">{twd(first.price)}</span>}
+          </a>
+        </div>
+      </nav>
+    </>
   );
 }
 
@@ -128,6 +161,13 @@ export default function AiStarter() {
               <img key={panel.name} src={img(panel.name)} alt={panel.alt} width={1254} height={1254} loading={index === 0 ? "eager" : "lazy"} decoding="async" className="mb-5 w-full rounded-3xl border border-border shadow-lg shadow-primary/10 sm:mb-6" data-testid={`starter-panel-${index + 1}`} />
             ))}
             <Actions plans={plans} />
+          </div>
+        </section>
+
+        <section id="schedule" className="scroll-mt-24 border-t border-border/60 py-12 sm:py-16" data-testid="starter-schedule">
+          <div className={box}>
+            <Head eyebrow="Schedule" title="開課時間" note="北、中、南都有班，也有夜間班。點有課的日期，就能看當天的課、剩幾個位子，直接報名。" />
+            <ClassCalendar courseSlug="ai-starter" />
           </div>
         </section>
 
@@ -170,6 +210,7 @@ export default function AiStarter() {
         </section>
       </main>
       <Footer />
+      <FloatingBar plans={plans} />
     </div>
   );
 }
