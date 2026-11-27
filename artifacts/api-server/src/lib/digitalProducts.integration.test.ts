@@ -38,6 +38,7 @@ test("digital products on the development database", async (t) => {
     digitalDownloadLogsTable: downloadLogs, notificationEmailsTable: emails, usersTable,
     coursesTable, productsTable, productPlansTable, courseEnrollmentsTable, courseAccessLevelsTable, courseAccessEntitlementsTable,
     purchasesTable: ledger, ordersTable, creditTransactionsTable, invoicesTable,
+    referralCommissionsTable: commissions, referralTrackingTable: tracking, referralRewardsTable,
   } = schema;
   const { buildPlanToProjectMap, resolveProject } = await import("./financeReports");
   const { loadFinanceSales } = await import("./financeSales");
@@ -47,6 +48,15 @@ test("digital products on the development database", async (t) => {
   const slug = `it-digital-${token}`;
   const buyerEmail = `Buyer.${token}@example.invalid`;
   const memberEmail = `member.${token}@example.invalid`;
+  // Referral fixtures (section 8).
+  const referrerEmail = `referrer.${token}@example.invalid`;
+  const friendEmail = `friend.${token}@example.invalid`;
+  const trackedEmail = `tracked.${token}@example.invalid`;
+  const selfEmail = `self.${token}@example.invalid`;
+  const strangerEmail = `stranger.${token}@example.invalid`;
+  const fixtureEmails = [buyerEmail, memberEmail, referrerEmail, friendEmail, trackedEmail, selfEmail, strangerEmail].map(e => e.toLowerCase());
+  const referrerCode = `IT${token.toUpperCase()}`;
+  const selfCode = `SF${token.toUpperCase()}`;
   const BASE = "https://example.invalid";
 
   const intents = new Map<string, { id: string; status: string; amount: number; currency: string; merchantOrderId: string | null }>();
@@ -224,20 +234,119 @@ test("digital products on the development database", async (t) => {
     // 7. Admin list counts paid sales; marking a refund ends the download right.
     const listed = (await adminListProducts()).find(p => p.id === productId)!;
     assert.deepEqual([listed.soldCount, listed.fileCounts.zh, listed.fileCounts.en], [2, 1, 1]);
-    assert.equal(await adminMarkRefunded(paid.id), true);
-    assert.equal(await adminMarkRefunded(paid.id), false);
+    // No referrer was involved in this sale, so the refund has no commission to cancel.
+    assert.deepEqual(await adminMarkRefunded(paid.id), {
+      refunded: true, orderNo: paid.orderNo,
+      commission: { cancelledCount: 0, cancelledAmount: 0, confirmedCount: 0, confirmedAmount: 0, confirmedIds: [] },
+    });
+    assert.deepEqual(await adminMarkRefunded(paid.id), { refunded: false });
     // The refund flips that order's ledger line and nobody else's.
     assert.equal((await db.select().from(ledger).where(eq(ledger.id, line.id)))[0].status, "refunded");
     assert.equal((await db.select().from(ledger).where(eq(ledger.userId, member.id)))[0].status, "completed");
     assert.equal(await allow(buyer.id, zhFile.id), 403);
     assert.equal(await countMyDownloads(buyer.id), 0);
     assert.deepEqual(await courseSideCounts(), before);
+
+    // 8. Referral commission: booked with the payment, once, in New Taiwan dollars at the fixed rate.
+    const commissionsOf = (purchaseId: number) => db.select().from(commissions)
+      .where(and(eq(commissions.orderType, "digital_product"), eq(commissions.orderId, purchaseId)));
+    const userByEmail = async (email: string) =>
+      (await db.select().from(usersTable).where(sql`lower(${usersTable.email}) = ${email.toLowerCase()}`))[0];
+    const openOrder = async (input: { email: string; referralCode?: string; gateway?: string; attribution?: Record<string, string> }) => {
+      const result = await startDigitalCheckout(deps, { slug, lang: "zh", name: "朋友", password: "secret1", ...input });
+      assert.equal(result.ok, true, JSON.stringify(result));
+      const [row] = await db.select().from(purchases).where(eq(purchases.orderNo, result.ok ? result.orderNo : ""));
+      intents.get(row.gatewayPaymentId!)!.status = "SUCCEEDED";
+      return row;
+    };
+    // The two sales above had no referrer: nothing was booked for them.
+    assert.equal((await commissionsOf(paid.id)).length, 0);
+    assert.equal((await commissionsOf(memberPaid.id)).length, 0);
+
+    const [referrer] = await db.insert(usersTable).values({
+      name: "推薦人", email: referrerEmail, passwordHash: "original-hash", role: "student", isActive: true, referralCode: referrerCode,
+    }).returning();
+    const referrerBefore = { credits: referrer.credits, balance: referrer.referralBalance ?? 0 };
+
+    // 8a. A new buyer with the friend's code (typed in lower case). The payment is reported six
+    // times at once, twice through the wrong gateway: real row lock, exactly one commission.
+    const friendOrder = await openOrder({ email: friendEmail, referralCode: referrerCode.toLowerCase(), attribution: { utm_source: "it" } });
+    assert.deepEqual(JSON.parse(friendOrder.attribution!), { utm_source: "it", referral_code: referrerCode });
+    assert.equal((await commissionsOf(friendOrder.id)).length, 0, "nothing before the payment is recorded");
+    const reported = await Promise.all([
+      settle(friendOrder.gatewayPaymentId!), settle(friendOrder.gatewayPaymentId!, "stripe"), settle(friendOrder.gatewayPaymentId!),
+      settle(friendOrder.gatewayPaymentId!), settle(friendOrder.gatewayPaymentId!, "stripe"), settle(friendOrder.gatewayPaymentId!),
+    ]);
+    assert.deepEqual(reported.map(r => r.outcome).sort(), ["already", "already", "already", "paid", "unknown", "unknown"]);
+    assert.equal((await settle(friendOrder.gatewayPaymentId!)).outcome, "already");
+    const friend = await userByEmail(friendEmail);
+    const friendLines = await commissionsOf(friendOrder.id);
+    assert.equal(friendLines.length, 1, "one commission however often the payment is reported");
+    assert.deepEqual(
+      [friendLines[0].referrerId, friendLines[0].refereeId, friendLines[0].orderAmount, friendLines[0].commissionAmount, friendLines[0].status, friendLines[0].confirmedAt],
+      [referrer.id, friend.id, 928, 92, "pending", null]);
+    assert.ok(friendLines[0].description!.includes("US$29 (~NT$928)") && friendLines[0].description!.includes(friendOrder.orderNo));
+    assert.equal(friend.referredBy, referrer.id, "the buyer is bound to the referrer");
+    // Only the commission line: no sign-up reward points, no balance yet (that comes after 7 days).
+    assert.equal(friend.credits, 0);
+    assert.equal((await db.select().from(referralRewardsTable).where(eq(referralRewardsTable.refereeId, friend.id))).length, 0);
+    const referrerAfterSale = await userByEmail(referrerEmail);
+    assert.deepEqual([referrerAfterSale.credits, referrerAfterSale.referralBalance ?? 0], [referrerBefore.credits, referrerBefore.balance]);
+
+    // 8b. No code from the page: the one remembered for this email is used. Paid by Stripe.
+    await db.insert(tracking).values({ email: trackedEmail.toLowerCase(), referralCode: referrerCode, source: "integration-test" });
+    const trackedOrder = await openOrder({ email: trackedEmail, gateway: "stripe" });
+    const trackedReported = await Promise.all([settle(trackedOrder.gatewayPaymentId!, "stripe"), settle(trackedOrder.gatewayPaymentId!, "stripe"), settle(trackedOrder.gatewayPaymentId!, "airwallex")]);
+    assert.deepEqual(trackedReported.map(r => r.outcome).sort(), ["already", "paid", "unknown"]);
+    const trackedLines = await commissionsOf(trackedOrder.id);
+    assert.deepEqual(trackedLines.map(l => [l.referrerId, l.orderAmount, l.commissionAmount, l.status]), [[referrer.id, 928, 92, "pending"]]);
+
+    // 8c. A member using their own code: not bound to themselves, no commission.
+    const [selfUser] = await db.insert(usersTable).values({
+      name: "自己", email: selfEmail, passwordHash: "original-hash", role: "student", isActive: true, referralCode: selfCode,
+    }).returning();
+    const selfOrder = await openOrder({ email: selfEmail, referralCode: selfCode });
+    assert.deepEqual((await settle(selfOrder.gatewayPaymentId!)).referral, { booked: false, reason: "self_referral" });
+    assert.equal((await commissionsOf(selfOrder.id)).length, 0);
+    assert.equal((await userByEmail(selfEmail)).referredBy, null);
+
+    // 8d. A code nobody owns: the sale goes through, nobody is bound, nothing is booked.
+    const strangerOrder = await openOrder({ email: strangerEmail, referralCode: `NO${token.toUpperCase()}X` });
+    assert.deepEqual((await settle(strangerOrder.gatewayPaymentId!)).referral, { booked: false, reason: "no_referrer" });
+    assert.equal((await commissionsOf(strangerOrder.id)).length, 0);
+    assert.equal((await userByEmail(strangerEmail)).referredBy, null);
+    assert.equal((await db.select().from(commissions).where(eq(commissions.referrerId, referrer.id))).length, 2, "the referrer has exactly the two lines above");
+
+    // 8e. Refund while the commission is still pending: it is cancelled, in the same step.
+    assert.deepEqual(await adminMarkRefunded(friendOrder.id), {
+      refunded: true, orderNo: friendOrder.orderNo,
+      commission: { cancelledCount: 1, cancelledAmount: 92, confirmedCount: 0, confirmedAmount: 0, confirmedIds: [] },
+    });
+    assert.deepEqual((await commissionsOf(friendOrder.id)).map(l => l.status), ["cancelled"]);
+    assert.deepEqual(await adminMarkRefunded(friendOrder.id), { refunded: false });
+    assert.deepEqual((await commissionsOf(trackedOrder.id)).map(l => l.status), ["pending"], "another order's commission is untouched");
+
+    // 8f. Refund after the commission was confirmed (what the hourly job does after 7 days):
+    // reported back, not reversed, and the referrer's balance is left as it is.
+    await db.update(commissions).set({ status: "confirmed", confirmedAt: new Date() }).where(eq(commissions.id, trackedLines[0].id));
+    await db.update(usersTable).set({ referralBalance: referrerBefore.balance + 92 }).where(eq(usersTable.id, referrer.id));
+    assert.deepEqual(await adminMarkRefunded(trackedOrder.id), {
+      refunded: true, orderNo: trackedOrder.orderNo,
+      commission: { cancelledCount: 0, cancelledAmount: 0, confirmedCount: 1, confirmedAmount: 92, confirmedIds: [trackedLines[0].id] },
+    });
+    assert.deepEqual((await commissionsOf(trackedOrder.id)).map(l => l.status), ["confirmed"]);
+    assert.equal((await userByEmail(referrerEmail)).referralBalance, referrerBefore.balance + 92, "a confirmed commission is not taken back automatically");
+    assert.deepEqual(await courseSideCounts(), before);
+    void selfUser;
   } finally {
     // Remove every fixture row, children first.
     const testUsers = await db.select({ id: usersTable.id }).from(usersTable)
-      .where(sql`lower(${usersTable.email}) in (${buyerEmail.toLowerCase()}, ${memberEmail.toLowerCase()})`);
+      .where(inArray(sql`lower(${usersTable.email})`, fixtureEmails));
     const userIds = testUsers.map(u => u.id);
+    await db.delete(tracking).where(inArray(tracking.email, fixtureEmails));
     if (userIds.length) {
+      await db.delete(commissions).where(sql`${inArray(commissions.referrerId, userIds)} or ${inArray(commissions.refereeId, userIds)}`);
+      await db.update(usersTable).set({ referredBy: null }).where(inArray(usersTable.id, userIds));
       await db.delete(downloadLogs).where(inArray(downloadLogs.userId, userIds));
       await db.delete(emails).where(inArray(emails.userId, userIds));
       await db.delete(ledger).where(and(inArray(ledger.userId, userIds), eq(ledger.planCode, "digital-products")));

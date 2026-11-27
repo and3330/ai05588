@@ -1,6 +1,7 @@
 import {
-  DIGITAL_PAYMENT_KIND, editionFor, enabledLangs, isDigitalGatewayName, isDigitalLang, isValidEmail, isValidSlug,
-  newDigitalOrderNo, parseAttribution, productNameFor, renderDigitalEmail, type DigitalGatewayName, type DigitalLang,
+  attributionWithReferral, DIGITAL_PAYMENT_KIND, digitalReferralAmounts, digitalReferralDescription, editionFor, enabledLangs,
+  isDigitalGatewayName, isDigitalLang, isValidEmail, isValidSlug, newDigitalOrderNo, normalizeReferralCode, parseAttribution,
+  productNameFor, referralCodeFromAttribution, renderDigitalEmail, type DigitalGatewayName, type DigitalLang,
 } from "./digitalProductPolicy";
 
 /**
@@ -12,6 +13,8 @@ import {
  * against an in-memory store.
  *
  * It never touches courses, plans or enrollments: a buyer gets download rights only.
+ * The one thing it shares with courses is the referral ledger: a paid order books the
+ * referrer's commission (see `bookDigitalReferral`).
  */
 export type CoreProduct = {
   id: number; slug: string; name: string; nameEn: string | null; priceUsdCents: number;
@@ -23,6 +26,8 @@ export type CorePurchase = {
   productName: string; priceUsdCents: number; gateway: DigitalGatewayName; gatewayPaymentId: string | null;
   status: "pending" | "paid" | "refunded" | "duplicate";
   buyerName: string; buyerEmail: string; buyerPasswordHash: string | null; accountExisting: boolean | null;
+  /** JSON text kept with the order: utm values and, when the buyer came through one, the referral code. */
+  attribution?: string | null;
 };
 export type CoreFile = { id: number; productId: number; lang: DigitalLang; fileName: string; storagePath: string; contentType: string; sizeBytes: number };
 
@@ -32,8 +37,26 @@ export type FinanceSale = {
   priceUsdCents: number; gateway: DigitalGatewayName; gatewayPaymentId: string; paidAt: Date;
 };
 
+/** One line of the referral ledger for a digital order. Amounts are whole New Taiwan dollars. */
+export type DigitalCommission = {
+  referrerId: number; refereeId: number; purchaseId: number; orderAmountTwd: number; commissionTwd: number; description: string;
+};
+
+/** The referral side of a settlement. Runs in the same transaction as the payment record. */
+export interface DigitalReferralTx {
+  /** `users.referred_by` of the buyer. */
+  getReferredBy(userId: number): Promise<number | null>;
+  /** The account that owns this referral code, or null when nobody does. */
+  findReferrerIdByCode(code: string): Promise<number | null>;
+  /** Writes `users.referred_by` only while it is still empty. */
+  bindReferrer(userId: number, referrerId: number): Promise<void>;
+  hasReferralCommission(purchaseId: number): Promise<boolean>;
+  /** Inserts one pending line of type `digital_product` carrying the purchase id. */
+  insertReferralCommission(commission: DigitalCommission): Promise<void>;
+}
+
 /** Operations that must run inside one database transaction. */
-export interface DigitalTx {
+export interface DigitalTx extends DigitalReferralTx {
   /** Row lock: concurrent settlements of the same order wait here. */
   lockPurchase(id: number): Promise<CorePurchase | null>;
   findUserByEmail(email: string): Promise<CoreUser | null>;
@@ -50,7 +73,7 @@ export interface DigitalTx {
   setEmailQueued(id: number, notificationId: string, at: Date): Promise<void>;
   /**
    * Books the sale so it shows in the order centre and the finance reports. A ledger line
-   * only: it must not open a course, issue an invoice or pay a referral commission.
+   * only: it must not open a course or issue an invoice.
    */
   recordFinanceSale(sale: FinanceSale): Promise<void>;
 }
@@ -59,6 +82,8 @@ export interface DigitalStore {
   transaction<T>(fn: (tx: DigitalTx) => Promise<T>): Promise<T>;
   findProductBySlug(slug: string): Promise<CoreProduct | null>;
   findUserByEmail(email: string): Promise<CoreUser | null>;
+  /** Referral code remembered for this email (`referral_tracking`), as the course checkouts use it. */
+  lookupTrackedReferral?(email: string): Promise<string | null>;
   hasPaidPurchase(userId: number, productId: number, lang: DigitalLang): Promise<boolean>;
   createPendingPurchase(input: {
     orderNo: string; productId: number; lang: DigitalLang; productName: string; priceUsdCents: number;
@@ -98,7 +123,11 @@ export async function startDigitalCheckout(deps: {
   store: DigitalStore; gateways: DigitalGateways; hashPassword: (password: string) => Promise<string>; baseUrl: string;
   /** True when this gateway would charge real money in the development workspace. */
   blockedInDev?: (gateway: DigitalGatewayName) => boolean;
-}, input: { slug: unknown; lang: unknown; name: unknown; email: unknown; password: unknown; gateway?: unknown; attribution?: unknown }): Promise<CheckoutResult> {
+}, input: {
+  slug: unknown; lang: unknown; name: unknown; email: unknown; password: unknown; gateway?: unknown; attribution?: unknown;
+  /** The friend's code from the page (typed, or remembered from a referral link). */
+  referralCode?: unknown;
+}): Promise<CheckoutResult> {
   const lang = isDigitalLang(input.lang) ? input.lang : null;
   if (!isValidSlug(input.slug)) return { ok: false, status: 404, code: "NOT_FOUND", message: say(lang, "找不到這個商品", "Product not found") };
   if (!lang) return { ok: false, status: 400, code: "LANG_INVALID", message: "請選擇語言版本 / Please choose a language edition" };
@@ -147,18 +176,28 @@ export async function startDigitalCheckout(deps: {
 
   // An existing member keeps their password: the one typed here is discarded, never stored.
   const buyerPasswordHash = existing ? null : await deps.hashPassword(password);
+  // Who referred this buyer: the code the page sent, else the one remembered for this email.
+  // Same order as the course checkouts. It is only stored here; it is checked when the order is paid.
+  let referralCode = normalizeReferralCode(input.referralCode);
+  if (!referralCode && deps.store.lookupTrackedReferral) {
+    referralCode = normalizeReferralCode(await deps.store.lookupTrackedReferral(email).catch(() => null));
+  }
   const orderNo = newDigitalOrderNo();
   const productName = productNameFor(product, lang);
   const purchase = await deps.store.createPendingPurchase({
     orderNo, productId: product.id, lang, productName,
     priceUsdCents: product.priceUsdCents, gateway: gatewayName,
-    buyerName: name, buyerEmail: email, buyerPasswordHash, attribution: parseAttribution(input.attribution),
+    buyerName: name, buyerEmail: email, buyerPasswordHash,
+    attribution: attributionWithReferral(parseAttribution(input.attribution), referralCode),
   });
 
   const slug = encodeURIComponent(product.slug);
   const payment = await gateway.createPayment({
     amountUsdCents: product.priceUsdCents, orderNo, productName,
-    metadata: { kind: DIGITAL_PAYMENT_KIND, type: DIGITAL_PAYMENT_KIND, orderNo, productSlug: product.slug, lang },
+    metadata: {
+      kind: DIGITAL_PAYMENT_KIND, type: DIGITAL_PAYMENT_KIND, orderNo, productSlug: product.slug, lang,
+      ...(referralCode ? { referralCode } : {}),
+    },
     successUrl: `${deps.baseUrl}/digital/${slug}/success?order=${orderNo}&lang=${lang}`,
     failUrl: `${deps.baseUrl}/digital/${slug}/checkout?lang=${lang}`,
     customerEmail: email, customerName: name,
@@ -176,6 +215,81 @@ export type SettleOutcome =
   | "not_paid"        // provider says the payment has not succeeded
   | "mismatch";       // provider amount / currency / order number differ from the order
 
+/** What happened to the referral commission of a settlement. */
+export type ReferralOutcome =
+  | { booked: true; referrerId: number; orderAmountTwd: number; commissionTwd: number }
+  | { booked: false; reason: "no_referrer" | "self_referral" | "no_amount" | "already_booked" };
+
+/**
+ * Books the referrer's commission for one paid digital order. Called once, from inside the
+ * settlement transaction, right after the order turns paid; the row lock that makes the
+ * payment record happen once is what makes this happen once.
+ *
+ * Attribution follows the course rule: a buyer with no referrer yet is bound to the owner of
+ * the code that came with the order; a buyer who already has one keeps it. Commission goes to
+ * whoever `referred_by` names after that. Never to the buyer themselves.
+ */
+export async function bookDigitalReferral(tx: DigitalReferralTx, input: {
+  userId: number; buyerName: string; purchaseId: number; orderNo: string; productName: string; priceUsdCents: number;
+  attribution: string | null | undefined;
+}): Promise<ReferralOutcome> {
+  let referrerId = await tx.getReferredBy(input.userId);
+  if (referrerId === null) {
+    const code = referralCodeFromAttribution(input.attribution);
+    const owner = code ? await tx.findReferrerIdByCode(code) : null;
+    if (owner !== null && owner === input.userId) return { booked: false, reason: "self_referral" };
+    if (owner !== null) {
+      await tx.bindReferrer(input.userId, owner);
+      referrerId = owner;
+    }
+  }
+  if (referrerId === null) return { booked: false, reason: "no_referrer" };
+  if (referrerId === input.userId) return { booked: false, reason: "self_referral" };
+  const amounts = digitalReferralAmounts(input.priceUsdCents);
+  if (!amounts) return { booked: false, reason: "no_amount" };
+  // Cannot happen while the order was pending a moment ago; kept so a second line is impossible.
+  if (await tx.hasReferralCommission(input.purchaseId)) return { booked: false, reason: "already_booked" };
+  await tx.insertReferralCommission({
+    referrerId, refereeId: input.userId, purchaseId: input.purchaseId, ...amounts,
+    description: digitalReferralDescription({
+      buyerName: input.buyerName, productName: input.productName, priceUsdCents: input.priceUsdCents,
+      orderAmountTwd: amounts.orderAmountTwd, orderNo: input.orderNo,
+    }),
+  });
+  return { booked: true, referrerId, ...amounts };
+}
+
+type CommissionLine = { id: number; referrerId: number; commissionAmount: number };
+
+/** The referral ledger as a refund sees it. */
+export interface DigitalRefundLedger {
+  /** Turns this order's still-pending lines into cancelled ones and returns them. */
+  cancelPendingCommissions(purchaseId: number): Promise<CommissionLine[]>;
+  /** This order's lines that were already confirmed, i.e. already added to the referrer's balance. */
+  listConfirmedCommissions(purchaseId: number): Promise<CommissionLine[]>;
+}
+
+export type RefundCommissionResult = {
+  cancelledCount: number; cancelledAmount: number;
+  /** Already paid into a referrer's balance. Left as is: taking it back is a decision for a person. */
+  confirmedCount: number; confirmedAmount: number; confirmedIds: number[];
+};
+
+/**
+ * Refund of a digital order: its commission is cancelled while it is still pending. A
+ * commission that was already confirmed is NOT taken back from the referrer's balance; it
+ * is only reported, so the admin can settle it by hand.
+ */
+export async function cancelDigitalReferralOnRefund(ledger: DigitalRefundLedger, purchaseId: number): Promise<RefundCommissionResult> {
+  const cancelled = await ledger.cancelPendingCommissions(purchaseId);
+  const confirmed = await ledger.listConfirmedCommissions(purchaseId);
+  const sum = (rows: CommissionLine[]) => rows.reduce((total, row) => total + row.commissionAmount, 0);
+  return {
+    cancelledCount: cancelled.length, cancelledAmount: sum(cancelled),
+    confirmedCount: confirmed.length, confirmedAmount: sum(confirmed), confirmedIds: confirmed.map(row => row.id),
+  };
+}
+
 /**
  * Records a successful payment exactly once. Safe to call from the webhook and from the
  * success page at the same time, and safe to call again when the webhook is re-sent.
@@ -183,7 +297,7 @@ export type SettleOutcome =
 export async function settleDigitalPayment(deps: {
   store: DigitalStore; gateways: DigitalGateways; baseUrl: string; now?: () => Date;
   log?: (message: string) => void;
-}, input: { gateway: DigitalGatewayName; gatewayPaymentId: string }): Promise<{ outcome: SettleOutcome; purchaseId?: number }> {
+}, input: { gateway: DigitalGatewayName; gatewayPaymentId: string }): Promise<{ outcome: SettleOutcome; purchaseId?: number; referral?: ReferralOutcome }> {
   const log = deps.log ?? (() => {});
   const found = await deps.store.findPurchaseByGatewayPayment(input.gateway, input.gatewayPaymentId);
   if (!found) return { outcome: "unknown" };
@@ -230,6 +344,16 @@ export async function settleDigitalPayment(deps: {
       gatewayPaymentId: input.gatewayPaymentId, paidAt: now,
     });
 
+    // Same transaction again: the commission exists exactly when the order is paid, and only
+    // the one call that turned it paid gets here. A duplicate payment returned above.
+    const referral = await bookDigitalReferral(tx, {
+      userId: user.id, buyerName: purchase.buyerName, purchaseId: purchase.id, orderNo: purchase.orderNo,
+      productName: purchase.productName, priceUsdCents: purchase.priceUsdCents, attribution: purchase.attribution,
+    });
+    if (referral.booked) {
+      log(`Digital purchase ${purchase.id}: referral commission NT$${referral.commissionTwd} (order NT$${referral.orderAmountTwd}) pending for referrer ${referral.referrerId}`);
+    }
+
     const mail = renderDigitalEmail({
       lang: purchase.lang,
       template: await tx.getEmailTemplate(purchase.productId, purchase.lang),
@@ -245,7 +369,7 @@ export async function settleDigitalPayment(deps: {
       to: user.email, subject: mail.subject, html: mail.html,
     });
     await tx.setEmailQueued(purchase.id, notificationId, now);
-    return { outcome: "paid" as const, purchaseId: purchase.id };
+    return { outcome: "paid" as const, purchaseId: purchase.id, referral };
   });
 }
 

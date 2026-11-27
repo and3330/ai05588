@@ -317,7 +317,7 @@ function Editor({ id, maxFileBytes, onCreated, onBack }: {
                         {p.status !== "refunded" && (
                           <button className="text-xs text-red-600 hover:underline" disabled={busy} onClick={() => {
                             if (!confirm("標記為已退款後，這位買家就不能再下載。\n這裡只是做記錄，退款本身要到金流後台另外處理。確定嗎？")) return;
-                            run(async () => { await api(`/api/admin/digital-purchases/${p.id}/mark-refunded`, "POST", {}); return "已標記為已退款"; });
+                            run(async () => { const done = await api<{ notice?: string | null }>(`/api/admin/digital-purchases/${p.id}/mark-refunded`, "POST", {}); return done?.notice ? `已標記為已退款。${done.notice}` : "已標記為已退款"; });
                           }}>標記已退款</button>
                         )}
                       </td>

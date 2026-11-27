@@ -450,3 +450,58 @@ export function matchesFileSignature(extension: string, head: Uint8Array): boole
   if (extension === "zip") return starts([0x50, 0x4b, 0x03, 0x04]) || starts([0x50, 0x4b, 0x05, 0x06]); // PK
   return false;
 }
+
+// ---------- Referral commission ----------
+
+/**
+ * Digital products are sold in US dollars, but the referral ledger (`referral_commissions`,
+ * `users.referral_balance`, withdrawals) holds whole New Taiwan dollars only. A sale is
+ * converted at this fixed rate before it is written there; it is the same number the
+ * US-dollar course add-ons use in the payment handlers.
+ */
+export const DIGITAL_REFERRAL_USD_TWD_RATE = 32;
+/** Same share as courses: 10% of the order amount. */
+export const DIGITAL_REFERRAL_PERCENT = 10;
+/** `referral_commissions.order_type` of these rows; `order_id` is the digital purchase id. */
+export const DIGITAL_REFERRAL_ORDER_TYPE = "digital_product";
+
+/**
+ * What goes into the commission ledger for one paid order. Whole-number arithmetic only:
+ * cents x 32 / 100 rounded down to a dollar, then 10% of that rounded down.
+ * US$29 -> 928 / 92, US$69 -> 2208 / 220. Null when there is nothing to pay.
+ */
+export function digitalReferralAmounts(priceUsdCents: number): { orderAmountTwd: number; commissionTwd: number } | null {
+  if (!Number.isSafeInteger(priceUsdCents) || priceUsdCents <= 0) return null;
+  const orderAmountTwd = Math.floor((priceUsdCents * DIGITAL_REFERRAL_USD_TWD_RATE) / 100);
+  const commissionTwd = Math.floor((orderAmountTwd * DIGITAL_REFERRAL_PERCENT) / 100);
+  return commissionTwd > 0 ? { orderAmountTwd, commissionTwd } : null;
+}
+
+/** Wording of the ledger line, in the style the US-dollar course add-ons already use. */
+export function digitalReferralDescription(input: { buyerName: string; productName: string; priceUsdCents: number; orderAmountTwd: number; orderNo: string }): string {
+  const usd = input.priceUsdCents % 100 === 0 ? String(input.priceUsdCents / 100) : (input.priceUsdCents / 100).toFixed(2);
+  return `${input.buyerName} 購買數位商品 ${input.productName} US$${usd} (~NT$${input.orderAmountTwd}) 佣金 ${DIGITAL_REFERRAL_PERCENT}% (${input.orderNo})`;
+}
+
+/** Codes are compared in upper case, as everywhere else. Anything that cannot be a code is dropped. */
+export function normalizeReferralCode(input: unknown): string | null {
+  if (typeof input !== "string") return null;
+  const code = input.trim().toUpperCase();
+  return /^[A-Z0-9_-]{1,40}$/.test(code) ? code : null;
+}
+
+/** The referral code travels with the order in the same JSON text as the utm values. */
+export function attributionWithReferral(attribution: string | null, referralCode: string | null): string | null {
+  if (!referralCode) return attribution;
+  let base: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = attribution ? JSON.parse(attribution) : {};
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) base = parsed as Record<string, unknown>;
+  } catch { /* start clean */ }
+  return JSON.stringify({ ...base, referral_code: referralCode });
+}
+
+export function referralCodeFromAttribution(attribution: string | null | undefined): string | null {
+  if (!attribution) return null;
+  try { return normalizeReferralCode((JSON.parse(attribution) as Record<string, unknown> | null)?.referral_code); } catch { return null; }
+}

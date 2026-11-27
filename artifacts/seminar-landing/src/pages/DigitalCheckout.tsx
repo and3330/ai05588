@@ -7,6 +7,7 @@ import { CheckCircle, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
  *   /digital/:slug/checkout?lang=zh|en
  *   /digital/:slug/success?order=...&lang=zh|en
  * 價格只顯示伺服器回傳的金額；送出時不傳價格，實際收多少由伺服器決定。
+ * 好友推薦碼跟課程結帳頁同一個來源：推薦連結存在 localStorage 的 `referral_code`，或在這頁自己輸入。
  * 買到的是檔案下載權，付款後到會員後台「我的下載」下載。
  */
 type Lang = "zh" | "en";
@@ -19,6 +20,9 @@ const DOWNLOADS_URL = "/student-portal/my-downloads";
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content"] as const;
 const apiBase = () => import.meta.env.VITE_API_BASE_URL || "/api";
 const usd = (cents: number) => `US$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
+/** 跟課程結帳頁用同一把 key；讀不到（例如瀏覽器關閉儲存）就當作沒有。 */
+const REFERRAL_KEY = "referral_code";
+const storedReferral = (): string => { try { return localStorage.getItem(REFERRAL_KEY) || ""; } catch { return ""; } };
 const langFromUrl = (): Lang => (new URLSearchParams(window.location.search).get("lang") === "en" ? "en" : "zh");
 
 const T = {
@@ -26,6 +30,7 @@ const T = {
     title: "結帳", edition: "語言版本", zh: "中文版", en: "英文版", name: "姓名", email: "Email", password: "設定密碼（至少 6 碼）",
     passwordHint: "付款後用這組 Email 和密碼登入會員後台下載。",
     memberHint: "如果這個 Email 已經是會員，會直接放進您原本的帳號，請用原本的密碼登入；這裡填的密碼不會取代原本的密碼。",
+    referral: "我有好友推薦碼", referralPlaceholder: "請輸入好友推薦碼",
     pay: "前往付款", paying: "正在前往付款頁…", secure: "付款由 Airwallex 或 Stripe 安全處理，以美金計價。",
     method: "付款方式", airwallex: "信用卡（Airwallex）", stripe: "信用卡（Stripe）", noMethod: "付款功能目前未啟用，請稍後再試或來信客服。",
     delivery: "付款完成後，到會員後台的「我的下載」下載檔案，同時會寄一封確認信給您。",
@@ -43,6 +48,7 @@ const T = {
     title: "Checkout", edition: "Edition", zh: "Chinese edition", en: "English edition", name: "Name", email: "Email", password: "Create a password (min. 6 characters)",
     passwordHint: "After payment, sign in to the member area with this email and password to download.",
     memberHint: "If this email is already a member, the product is added to your existing account. Sign in with your current password; the password typed here will not replace it.",
+    referral: "I have a friend's referral code", referralPlaceholder: "Enter the referral code",
     pay: "Continue to payment", paying: "Opening the payment page…", secure: "Payments are handled securely by Airwallex or Stripe, in US dollars.",
     method: "Payment method", airwallex: "Card (Airwallex)", stripe: "Card (Stripe)", noMethod: "Payment is not available right now. Please try again later or email support.",
     delivery: "After payment, download your files from \"My Downloads\" in the member area. A confirmation email will also be sent to you.",
@@ -87,6 +93,8 @@ export default function DigitalCheckout() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [gateway, setGateway] = useState<Gateway>("airwallex");
+  const [hasReferral, setHasReferral] = useState(false);
+  const [referralInput, setReferralInput] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -112,6 +120,12 @@ export default function DigitalCheckout() {
     return () => { cancelled = true; };
   }, [slug]);
 
+  useEffect(() => {
+    // Arrived through a friend's link earlier: show the code, already filled in.
+    const stored = storedReferral();
+    if (stored) { setReferralInput(stored); setHasReferral(true); }
+  }, []);
+
   useEffect(() => { document.title = product ? `${lang === "en" && product.nameEn ? product.nameEn : product.name}｜${t.title}` : t.title; }, [product, lang, t.title]);
 
   async function submit(e: React.FormEvent) {
@@ -122,10 +136,18 @@ export default function DigitalCheckout() {
       const query = new URLSearchParams(window.location.search);
       const attribution: Record<string, string> = {};
       for (const key of UTM_KEYS) { const value = query.get(key); if (value) attribution[key] = value.slice(0, 200); }
+      // Typed code first, else the one remembered from a referral link (same rule as the course checkout).
+      const referralCode = referralInput.trim().toUpperCase() || storedReferral() || undefined;
+      if (referralCode) {
+        try { localStorage.setItem(REFERRAL_KEY, referralCode); } catch { /* storage unavailable */ }
+        // Remember who referred this buyer even if they leave before paying.
+        fetch(`${apiBase()}/referral/track`, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim(), referralCode, source: "digital_checkout" }) }).catch(() => {});
+      }
       // No price is sent: the server charges the price stored for this product.
       const res = await fetch(`${apiBase()}/digital-products/${encodeURIComponent(slug)}/checkout`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang, name: name.trim(), email: email.trim(), password, gateway, attribution }),
+        body: JSON.stringify({ lang, name: name.trim(), email: email.trim(), password, gateway, attribution, referralCode }),
       });
       const data = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
       if (!res.ok || !data.url) { setError(data.message || t.networkError); setSubmitting(false); return; }
@@ -178,6 +200,18 @@ export default function DigitalCheckout() {
         </label>
         <p className="text-xs text-slate-500">{t.passwordHint}</p>
         <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">{t.memberHint}</p>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+          <label className="flex items-center gap-2 cursor-pointer select-none text-sm font-medium text-slate-800">
+            <input type="checkbox" className="w-4 h-4 rounded border-slate-300" checked={hasReferral}
+              onChange={(e) => { setHasReferral(e.target.checked); if (!e.target.checked) setReferralInput(""); }} />
+            {t.referral}
+          </label>
+          {hasReferral && (
+            <input className={`${input} tracking-wider`} type="text" value={referralInput} maxLength={40} autoComplete="off"
+              placeholder={t.referralPlaceholder} aria-label={t.referral} onChange={(e) => setReferralInput(e.target.value.toUpperCase())} />
+          )}
+        </div>
 
         {gateways.length > 1 && (
           <fieldset>

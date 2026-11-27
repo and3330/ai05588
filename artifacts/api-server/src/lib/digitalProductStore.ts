@@ -6,14 +6,16 @@ import {
   digitalDownloadLogsTable as downloadLogs, notificationEmailsTable as notifications, usersTable,
 } from "@workspace/db/schema";
 import { enqueueNotification } from "./notificationOutbox";
-import type { CoreUser, DigitalStore, DigitalTx } from "./digitalProductCore";
+import { cancelDigitalReferralOnRefund, type CoreUser, type DigitalStore, type DigitalTx, type RefundCommissionResult } from "./digitalProductCore";
 import { recordDigitalFinanceSale, refundDigitalFinanceSale } from "./digitalProductFinance";
+import { digitalRefundLedger, digitalReferralTx, lookupTrackedReferralCode } from "./digitalProductReferral";
 import { DIGITAL_SUPPORT_EMAIL, enabledLangs, type DigitalLang } from "./digitalProductPolicy";
 
 /**
  * Database side of digital products. Reads and writes only the digital_* tables, plus
  * `users` (to bind or create the buyer's account) and the notification outbox. The one
- * line a paid sale adds to the shared sales ledger goes through digitalProductFinance.ts.
+ * line a paid sale adds to the shared sales ledger goes through digitalProductFinance.ts,
+ * and the referral commission of a sale through digitalProductReferral.ts.
  * It never writes courses, products, product_plans, access levels or enrollments.
  */
 type Executor = Pick<typeof db, "select" | "insert" | "update" | "delete">;
@@ -92,6 +94,8 @@ export const digitalStore: DigitalStore = {
         await tx.update(purchases).set({ emailNotificationId: notificationId, emailQueuedAt: at }).where(eq(purchases.id, id));
       },
       recordFinanceSale: sale => recordDigitalFinanceSale(tx, sale),
+      // The referral ledger, on this same transaction.
+      ...digitalReferralTx(tx),
     };
     return fn(scoped);
   }),
@@ -100,6 +104,7 @@ export const digitalStore: DigitalStore = {
     return row ?? null;
   },
   findUserByEmail: email => findUserByEmail(db, email),
+  lookupTrackedReferral: email => lookupTrackedReferralCode(db, email),
   hasPaidPurchase: (userId, productId, lang) => hasPaidPurchase(db, userId, productId, lang),
   async createPendingPurchase(input) {
     const [row] = await db.insert(purchases).values({ ...input, currency: "USD", status: "pending" }).returning();
@@ -273,19 +278,26 @@ export async function adminListPurchases(productId: number) {
     .orderBy(desc(purchases.paidAt)).limit(500);
 }
 
+export type MarkRefundedResult = { refunded: false } | { refunded: true; orderNo: string; commission: RefundCommissionResult };
+
 /**
  * Bookkeeping only: marks the order refunded, ends the download right and flips the sale's
  * line in the ledger so the finance reports stop counting it. It moves no money.
+ *
+ * In the same transaction the order's referral commission is cancelled while it is still
+ * pending. One that was already confirmed (paid into the referrer's balance) is left alone
+ * and reported back, never deducted automatically.
  */
-export async function adminMarkRefunded(purchaseId: number) {
+export async function adminMarkRefunded(purchaseId: number): Promise<MarkRefundedResult> {
   const now = new Date();
   return db.transaction(async tx => {
     const [row] = await tx.update(purchases).set({ status: "refunded", refundedAt: now, updatedAt: now })
       .where(and(eq(purchases.id, purchaseId), inArray(purchases.status, ["paid", "duplicate"])))
-      .returning({ id: purchases.id, gateway: purchases.gateway, gatewayPaymentId: purchases.gatewayPaymentId });
-    if (!row) return false;
+      .returning({ id: purchases.id, orderNo: purchases.orderNo, gateway: purchases.gateway, gatewayPaymentId: purchases.gatewayPaymentId });
+    if (!row) return { refunded: false as const };
     if (row.gatewayPaymentId) await refundDigitalFinanceSale(tx, { gateway: row.gateway, gatewayPaymentId: row.gatewayPaymentId, at: now });
-    return true;
+    const commission = await cancelDigitalReferralOnRefund(digitalRefundLedger(tx), row.id);
+    return { refunded: true as const, orderNo: row.orderNo, commission };
   });
 }
 

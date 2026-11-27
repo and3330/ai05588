@@ -65,7 +65,7 @@ export function createDigitalPublicRouter(deps: DigitalPublicDeps): IRouter {
         { store: deps.store, gateways: deps.gateways, hashPassword: deps.hashPassword, baseUrl: deps.baseUrl(), blockedInDev: deps.blockedInDev },
         {
           slug: req.params.slug, lang: body.lang, name: body.name, email: body.email, password: body.password,
-          gateway: body.gateway, attribution: body.attribution,
+          gateway: body.gateway, attribution: body.attribution, referralCode: body.referralCode,
         },
       );
       if (!result.ok) { res.status(result.status).json({ message: result.message, code: result.code }); return; }

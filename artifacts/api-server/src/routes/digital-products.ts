@@ -360,8 +360,19 @@ router.post("/admin/digital-purchases/:id/mark-refunded", requireAdmin, requireS
   if (!id) { res.status(404).json({ message: "找不到這筆訂單" }); return; }
   try {
     // Record-keeping only: the money itself is refunded by hand in the payment provider.
-    if (!(await adminMarkRefunded(id))) { res.status(409).json({ message: "這筆訂單不是已付款狀態，無法標記退款" }); return; }
-    res.json({ ok: true });
+    const result = await adminMarkRefunded(id);
+    if (!result.refunded) { res.status(409).json({ message: "這筆訂單不是已付款狀態，無法標記退款" }); return; }
+    const { commission } = result;
+    // A commission already paid into the referrer's balance is not taken back automatically.
+    const notice = commission.confirmedCount > 0
+      ? `這筆訂單的推薦佣金 NT$${commission.confirmedAmount} 已經確認並加進推薦人餘額，系統沒有自動扣回，請人工處理。`
+      : commission.cancelledCount > 0 ? `已取消這筆訂單尚未確認的推薦佣金 NT$${commission.cancelledAmount}。` : null;
+    if (commission.cancelledCount > 0) console.log(`Digital purchase ${id} (${result.orderNo}) refunded: cancelled ${commission.cancelledCount} pending referral commission(s), NT$${commission.cancelledAmount}`);
+    if (commission.confirmedCount > 0) {
+      console.warn(`Digital purchase ${id} (${result.orderNo}) refunded: referral commission already confirmed, NOT reversed. ` +
+        `NT$${commission.confirmedAmount}, commission line id ${commission.confirmedIds.join(", ")}. Needs manual handling.`);
+    }
+    res.json({ ok: true, referralCommission: commission, notice });
   } catch (err) { fail(res, "Admin mark digital purchase refunded error", err); }
 });
 

@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
+import fs from "node:fs";
 import { Readable } from "node:stream";
 import {
-  authorizeDigitalDownload, settleDigitalPayment, startDigitalCheckout,
-  type CoreFile, type CoreProduct, type CorePurchase, type CoreUser, type DigitalGateway, type DigitalGateways, type DigitalStore,
-  type DigitalTx, type FinanceSale,
+  authorizeDigitalDownload, cancelDigitalReferralOnRefund, settleDigitalPayment, startDigitalCheckout,
+  type CoreFile, type CoreProduct, type CorePurchase, type CoreUser, type DigitalCommission, type DigitalGateway, type DigitalGateways,
+  type DigitalRefundLedger, type DigitalStore, type DigitalTx, type FinanceSale,
 } from "./digitalProductCore";
 import { createDigitalPublicRouter } from "./digitalProductPublicRoutes";
 import { DIGITAL_PAYMENT_KIND, type DigitalGatewayName, type DigitalLang } from "./digitalProductPolicy";
@@ -17,7 +18,7 @@ import { DIGITAL_PAYMENT_KIND, type DigitalGatewayName, type DigitalLang } from 
  */
 const BASE = "https://example.invalid";
 
-type StoredUser = CoreUser & { passwordHash: string };
+type StoredUser = CoreUser & { passwordHash: string; referralCode?: string | null; referredBy?: number | null };
 type Mail = { eventKey: string; reference: string; userId: number; to: string; subject: string; html: string };
 
 function world() {
@@ -29,7 +30,12 @@ function world() {
     providerReads: 0,
     // What the order centre and the finance reports would see.
     sales: [] as FinanceSale[],
+    // The referral ledger, and the codes remembered per email (referral_tracking).
+    commissions: [] as Array<DigitalCommission & { status: "pending" }>,
+    tracked: new Map<string, string>(),
   };
+  /** Makes the next commission insert(s) fail, as a database error would. */
+  const failCommissionInsert = { times: 0 };
   let nextId = 1;
   let queue: Promise<unknown> = Promise.resolve();
   const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -63,15 +69,24 @@ function world() {
     },
     setEmailQueued: async () => {},
     recordFinanceSale: async sale => { state.sales.push({ ...sale }); },
+    getReferredBy: async userId => state.users.find(u => u.id === userId)?.referredBy ?? null,
+    findReferrerIdByCode: async code => state.users.find(u => u.referralCode === code)?.id ?? null,
+    bindReferrer: async (userId, referrerId) => { const user = state.users.find(u => u.id === userId)!; if (user.referredBy == null) user.referredBy = referrerId; },
+    hasReferralCommission: async purchaseId => state.commissions.some(c => c.purchaseId === purchaseId),
+    insertReferralCommission: async commission => {
+      if (failCommissionInsert.times > 0) { failCommissionInsert.times--; throw new Error("commission ledger unavailable"); }
+      state.commissions.push({ ...commission, status: "pending" });
+    },
   };
 
   const store: DigitalStore = {
     // One transaction at a time (the row lock), rolled back as a whole when it throws.
     transaction: fn => {
       const run = queue.then(async () => {
-        const snapshot = structuredClone({ users: state.users, purchases: state.purchases, mails: state.mails, sales: state.sales });
+        const snapshot = structuredClone({ users: state.users, purchases: state.purchases, mails: state.mails, sales: state.sales, commissions: state.commissions });
         try { return await fn(tx); } catch (err) {
           state.users = snapshot.users; state.purchases = snapshot.purchases; state.mails = snapshot.mails; state.sales = snapshot.sales;
+          state.commissions = snapshot.commissions;
           throw err;
         }
       });
@@ -80,6 +95,7 @@ function world() {
     },
     findProductBySlug: async slug => state.products.find(p => p.slug === slug) ?? null,
     findUserByEmail: async email => state.users.find(u => sameEmail(u.email, email)) ?? null,
+    lookupTrackedReferral: async email => state.tracked.get(email.trim().toLowerCase()) ?? null,
     hasPaidPurchase: async (userId, productId, lang) => Boolean(paid(userId, productId, lang)),
     createPendingPurchase: async input => {
       const purchase: CorePurchase = { id: nextId++, userId: null, gatewayPaymentId: null, status: "pending", accountExisting: null, ...input };
@@ -150,7 +166,7 @@ function world() {
     pay(purchase.gatewayPaymentId!);
     return purchase.gatewayPaymentId!;
   };
-  return { state, store, gateway, stripe, gateways, deps, addProduct, addUser, addFile, checkout, pay, settle, buy };
+  return { state, store, gateway, stripe, gateways, deps, addProduct, addUser, addFile, checkout, pay, settle, buy, failCommissionInsert };
 }
 
 test("draft and archived products cannot be bought, and look exactly like missing ones", async () => {
@@ -215,7 +231,7 @@ test("payment for a new buyer: account created with the chosen password, purchas
   assert.equal(w.state.users.length, 0, "no account exists before payment");
   assert.equal(w.state.purchases[0].buyerPasswordHash, "hashed(secret1)");
 
-  assert.deepEqual(await w.settle(paymentId), { outcome: "paid", purchaseId: w.state.purchases[0].id });
+  assert.deepEqual(await w.settle(paymentId), { outcome: "paid", purchaseId: w.state.purchases[0].id, referral: { booked: false, reason: "no_referrer" } });
 
   const [user] = w.state.users;
   assert.equal(user.email, "New.Buyer@Example.invalid");
@@ -617,4 +633,232 @@ test("mail: the built-in text names the edition from the product, in the bought 
     assert.ok(mail.html.includes(w.state.purchases[0].orderNo));
     assert.equal(/\{\{|待老闆確認|Pending owner approval/.test(mail.subject + mail.html), false);
   }
+});
+
+// ---------- Referral commission ----------
+
+const commissionRows = (w: ReturnType<typeof world>) => w.state.commissions.map(({ description: _description, ...row }) => row);
+
+test("referral: a new buyer who came with a friend's code is bound to that friend, and the friend gets 10% in New Taiwan dollars at the fixed rate", async () => {
+  for (const [priceUsdCents, orderAmountTwd, commissionTwd, usd] of [[2900, 928, 92, "29"], [6900, 2208, 220, "69"]] as const) {
+    const w = world();
+    w.addProduct({ priceUsdCents });
+    const referrer = w.addUser({ email: "friend@example.invalid", referralCode: "FRIEND88" });
+    const paymentId = await w.buy({ referralCode: " friend88 ", attribution: { utm_source: "fb" } });
+    const [purchase] = w.state.purchases;
+    assert.deepEqual(JSON.parse(purchase.attribution!), { utm_source: "fb", referral_code: "FRIEND88" }, "the code is kept on the order, next to the utm values");
+    assert.equal(w.state.intents.get(paymentId)!.metadata.referralCode, "FRIEND88", "and sent to the payment provider as metadata");
+    assert.equal(w.state.commissions.length, 0, "nothing is booked before payment");
+
+    const settled = await w.settle(paymentId);
+    const buyer = w.state.users.find(u => u.email === "buyer@example.invalid")!;
+    assert.deepEqual(settled, { outcome: "paid", purchaseId: purchase.id, referral: { booked: true, referrerId: referrer.id, orderAmountTwd, commissionTwd } });
+    assert.equal(buyer.referredBy, referrer.id);
+    assert.deepEqual(commissionRows(w), [{ referrerId: referrer.id, refereeId: buyer.id, purchaseId: purchase.id, orderAmountTwd, commissionTwd, status: "pending" }]);
+    assert.equal(w.state.commissions[0].description, `新買家 購買數位商品 員工包初階 US$${usd} (~NT$${orderAmountTwd}) 佣金 10% (${purchase.orderNo})`);
+  }
+});
+
+test("referral: one commission per order however often and from wherever the payment is reported", async () => {
+  // Webhook re-sent, several requests at once, then more re-sends.
+  const w = world();
+  w.addProduct();
+  w.addUser({ email: "friend@example.invalid", referralCode: "FRIEND88" });
+  const paymentId = await w.buy({ referralCode: "FRIEND88" });
+  const together = await Promise.all([1, 2, 3, 4, 5].map(() => w.settle(paymentId)));
+  assert.deepEqual(together.map(r => r.outcome).sort(), ["already", "already", "already", "already", "paid"]);
+  assert.equal(together.filter(r => r.referral?.booked).length, 1);
+  for (let i = 0; i < 3; i++) assert.deepEqual(await w.settle(paymentId), { outcome: "already", purchaseId: w.state.purchases[0].id });
+  assert.equal(w.state.commissions.length, 1);
+
+  // Stripe and Airwallex both calling back about the same order, at the same time.
+  const s = world();
+  s.addProduct({ priceUsdCents: 6900 });
+  s.addUser({ email: "friend@example.invalid", referralCode: "FRIEND88" });
+  const stripeId = await s.buy({ gateway: "stripe", referralCode: "FRIEND88" });
+  const both = await Promise.all([s.settle(stripeId, "airwallex"), s.settle(stripeId, "stripe"), s.settle(stripeId, "airwallex"), s.settle(stripeId, "stripe")]);
+  assert.deepEqual(both.map(r => r.outcome).sort(), ["already", "paid", "unknown", "unknown"]);
+  await s.settle(stripeId, "stripe"); await s.settle(stripeId, "airwallex");
+  assert.deepEqual(commissionRows(s).map(c => [c.orderAmountTwd, c.commissionTwd]), [[2208, 220]]);
+});
+
+test("referral: the commission is part of the payment record; when that fails nothing is left behind, and the retry books it once", async () => {
+  const w = world();
+  w.addProduct();
+  const referrer = w.addUser({ email: "friend@example.invalid", referralCode: "FRIEND88" });
+  const paymentId = await w.buy({ referralCode: "FRIEND88" });
+  const realTransaction = w.store.transaction;
+  let failOnce = true;
+  w.store.transaction = (<T>(fn: (tx: DigitalTx) => Promise<T>) => realTransaction(async tx => {
+    const result = await fn(tx);
+    if (failOnce) { failOnce = false; throw new Error("database went away"); }
+    return result;
+  })) as DigitalStore["transaction"];
+  await assert.rejects(w.settle(paymentId));
+  assert.deepEqual([w.state.purchases[0].status, w.state.commissions.length, w.state.users.length], ["pending", 0, 1], "no commission, no bound buyer");
+  assert.equal((await w.settle(paymentId)).outcome, "paid");
+  assert.equal(w.state.commissions.length, 1);
+  assert.equal(w.state.users.find(u => u.email === "buyer@example.invalid")!.referredBy, referrer.id);
+
+  // And the other way round: if the commission itself cannot be written, the order is not paid.
+  const f = world();
+  f.addProduct();
+  f.addUser({ email: "friend@example.invalid", referralCode: "FRIEND88" });
+  const failing = await f.buy({ referralCode: "FRIEND88" });
+  f.failCommissionInsert.times = 1;
+  await assert.rejects(f.settle(failing));
+  assert.deepEqual([f.state.purchases[0].status, f.state.sales.length, f.state.mails.length, f.state.commissions.length], ["pending", 0, 0, 0]);
+  assert.equal((await f.settle(failing)).outcome, "paid");
+  assert.deepEqual([f.state.sales.length, f.state.mails.length, f.state.commissions.length], [1, 1, 1]);
+});
+
+test("referral: a duplicate payment books no commission", async () => {
+  const w = world();
+  w.addProduct();
+  w.addUser({ email: "friend@example.invalid", referralCode: "FRIEND88" });
+  await w.checkout({ referralCode: "FRIEND88" }); await w.checkout({ referralCode: "FRIEND88" });
+  const [a, b] = w.state.purchases;
+  w.pay(a.gatewayPaymentId!); w.pay(b.gatewayPaymentId!);
+  assert.equal((await w.settle(a.gatewayPaymentId!)).outcome, "paid");
+  const duplicate = await w.settle(b.gatewayPaymentId!);
+  assert.deepEqual(duplicate, { outcome: "duplicate", purchaseId: b.id });
+  await w.settle(b.gatewayPaymentId!);
+  assert.deepEqual(commissionRows(w).map(c => c.purchaseId), [a.id], "only the order that was actually sold");
+});
+
+test("referral: no referrer, an unknown code or the buyer's own code books nothing", async () => {
+  // No code at all.
+  const none = world();
+  none.addProduct();
+  const plain = await none.settle(await none.buy());
+  assert.deepEqual(plain.referral, { booked: false, reason: "no_referrer" });
+  assert.equal(none.state.purchases[0].attribution, null);
+  assert.equal("referralCode" in [...none.state.intents.values()][0].metadata, false);
+
+  // A code nobody owns, and things that are not codes.
+  for (const referralCode of ["NOBODY99", "", "   ", "a b", "<script>", "x".repeat(41), 12345, null, { code: "FRIEND88" }]) {
+    const w = world();
+    w.addProduct();
+    w.addUser({ email: "friend@example.invalid", referralCode: "FRIEND88" });
+    const result = await w.settle(await w.buy({ referralCode }));
+    assert.deepEqual([result.outcome, result.referral], ["paid", { booked: false, reason: "no_referrer" }], String(referralCode));
+    assert.equal(w.state.commissions.length, 0);
+    assert.equal(w.state.users.find(u => u.email === "buyer@example.invalid")!.referredBy ?? null, null, "nobody is bound");
+  }
+
+  // A member buying with their own code: not bound to themselves, no commission.
+  const self = world();
+  self.addProduct();
+  const member = self.addUser({ email: "buyer@example.invalid", referralCode: "MYOWN234" });
+  const own = await self.settle(await self.buy({ referralCode: "MYOWN234" }));
+  assert.deepEqual([own.outcome, own.referral], ["paid", { booked: false, reason: "self_referral" }]);
+  assert.deepEqual([member.referredBy ?? null, self.state.commissions.length], [null, 0]);
+
+  // An account that somehow names itself as its referrer is not paid either.
+  const loop = world();
+  loop.addProduct();
+  const odd = loop.addUser({ email: "buyer@example.invalid", referralCode: "MYOWN234" });
+  odd.referredBy = odd.id;
+  assert.deepEqual((await loop.settle(await loop.buy())).referral, { booked: false, reason: "self_referral" });
+  assert.equal(loop.state.commissions.length, 0);
+});
+
+test("referral: a buyer who already has a referrer keeps it (course rule), with or without a code on the order", async () => {
+  const w = world();
+  w.addProduct();
+  const first = w.addUser({ email: "first@example.invalid", referralCode: "FIRST222" });
+  const other = w.addUser({ email: "other@example.invalid", referralCode: "OTHER333" });
+  const member = w.addUser({ email: "buyer@example.invalid", referredBy: first.id });
+  const withCode = await w.settle(await w.buy({ referralCode: "OTHER333" }));
+  assert.deepEqual(withCode.referral, { booked: true, referrerId: first.id, orderAmountTwd: 928, commissionTwd: 92 });
+  assert.equal(member.referredBy, first.id, "the existing referrer is not replaced");
+  const noCode = await w.settle(await w.buy({ lang: "en" }));
+  assert.deepEqual(noCode.referral, { booked: true, referrerId: first.id, orderAmountTwd: 928, commissionTwd: 92 });
+  assert.deepEqual(commissionRows(w).map(c => [c.referrerId, c.refereeId]), [[first.id, member.id], [first.id, member.id]]);
+  assert.equal(w.state.commissions.some(c => c.referrerId === other.id), false);
+});
+
+test("referral: with no code from the page, the one remembered for the buyer's email is used; a typed code wins over it", async () => {
+  const w = world();
+  w.addProduct();
+  const tracked = w.addUser({ email: "tracked@example.invalid", referralCode: "TRACK444" });
+  const typed = w.addUser({ email: "typed@example.invalid", referralCode: "TYPED555" });
+  w.state.tracked.set("buyer@example.invalid", "TRACK444");
+  w.state.tracked.set("second@example.invalid", "TRACK444");
+  assert.deepEqual((await w.settle(await w.buy({ email: "Buyer@Example.invalid" }))).referral, { booked: true, referrerId: tracked.id, orderAmountTwd: 928, commissionTwd: 92 });
+  assert.equal((await w.settle(await w.buy({ email: "second@example.invalid", referralCode: "TYPED555" }))).referral?.booked && w.state.commissions[1].referrerId, typed.id);
+  // A failing lookup never blocks a sale.
+  w.store.lookupTrackedReferral = async () => { throw new Error("tracking table unavailable"); };
+  assert.deepEqual((await w.settle(await w.buy({ email: "third@example.invalid" }))).referral, { booked: false, reason: "no_referrer" });
+});
+
+test("referral: over HTTP the checkout request carries the code; a price or commission in the request is ignored", async () => {
+  const w = world();
+  w.addProduct();
+  const referrer = w.addUser({ email: "friend@example.invalid", referralCode: "FRIEND88" });
+  const app = express();
+  app.use(express.json());
+  app.use("/api", createDigitalPublicRouter({
+    store: w.store, gateways: w.gateways, hashPassword: w.deps.hashPassword, baseUrl: () => BASE,
+    settle: async (gateway, gatewayPaymentId) => settleDigitalPayment({ store: w.store, gateways: w.gateways, baseUrl: BASE }, { gateway, gatewayPaymentId }),
+    listMyDownloads: async () => [], countMyDownloads: async () => 0, openFile: () => Readable.from([]),
+  }));
+  const server = app.listen(0);
+  try {
+    const port = (server.address() as { port: number }).port;
+    const res = await fetch(`http://127.0.0.1:${port}/api/digital-products/ai-employee-pack-basic/checkout`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lang: "zh", name: "新買家", email: "buyer@example.invalid", password: "secret1", referralCode: "friend88",
+        commissionAmount: 99999, orderAmount: 99999, referredBy: 1, priceUsdCents: 1 }),
+    });
+    assert.equal(res.status, 200);
+    const [purchase] = w.state.purchases;
+    w.pay(purchase.gatewayPaymentId!);
+    assert.deepEqual((await w.settle(purchase.gatewayPaymentId!)).referral, { booked: true, referrerId: referrer.id, orderAmountTwd: 928, commissionTwd: 92 });
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("refund: a pending commission of that order is cancelled; a confirmed one is left alone and reported", async () => {
+  type Line = { id: number; orderType: string; orderId: number | null; referrerId: number; commissionAmount: number; status: string };
+  const lines: Line[] = [
+    { id: 1, orderType: "digital_product", orderId: 10, referrerId: 7, commissionAmount: 92, status: "pending" },
+    { id: 2, orderType: "digital_product", orderId: 11, referrerId: 7, commissionAmount: 220, status: "confirmed" },
+    { id: 3, orderType: "digital_product", orderId: 12, referrerId: 8, commissionAmount: 92, status: "pending" },
+    // A course line that happens to carry the same number must never be touched.
+    { id: 4, orderType: "course_purchase", orderId: 10, referrerId: 7, commissionAmount: 3980, status: "pending" },
+    { id: 5, orderType: "credit_topup", orderId: 11, referrerId: 7, commissionAmount: 100, status: "confirmed" },
+  ];
+  const balances = new Map([[7, 220], [8, 0]]);
+  const mine = (purchaseId: number, status: string) => lines.filter(l => l.orderType === "digital_product" && l.orderId === purchaseId && l.status === status);
+  const ledger: DigitalRefundLedger = {
+    cancelPendingCommissions: async purchaseId => mine(purchaseId, "pending").map(l => { l.status = "cancelled"; return { id: l.id, referrerId: l.referrerId, commissionAmount: l.commissionAmount }; }),
+    listConfirmedCommissions: async purchaseId => mine(purchaseId, "confirmed").map(l => ({ id: l.id, referrerId: l.referrerId, commissionAmount: l.commissionAmount })),
+  };
+
+  assert.deepEqual(await cancelDigitalReferralOnRefund(ledger, 10),
+    { cancelledCount: 1, cancelledAmount: 92, confirmedCount: 0, confirmedAmount: 0, confirmedIds: [] });
+  assert.deepEqual(await cancelDigitalReferralOnRefund(ledger, 11),
+    { cancelledCount: 0, cancelledAmount: 0, confirmedCount: 1, confirmedAmount: 220, confirmedIds: [2] }, "reported, not reversed");
+  assert.deepEqual(await cancelDigitalReferralOnRefund(ledger, 999),
+    { cancelledCount: 0, cancelledAmount: 0, confirmedCount: 0, confirmedAmount: 0, confirmedIds: [] }, "an order without commission");
+  assert.deepEqual(lines.map(l => l.status), ["cancelled", "confirmed", "pending", "pending", "confirmed"]);
+  assert.deepEqual([...balances], [[7, 220], [8, 0]], "no balance is changed by a refund");
+  // Asking again changes nothing.
+  assert.deepEqual((await cancelDigitalReferralOnRefund(ledger, 10)).cancelledCount, 0);
+});
+
+test("refund: the database side only matches digital-product lines, runs in the refund transaction, and never touches a balance", () => {
+  const read = (file: string) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
+  const referral = read("./digitalProductReferral.ts");
+  const code = referral.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  assert.ok(code.includes('eq(commissions.orderType, DIGITAL_REFERRAL_ORDER_TYPE), eq(commissions.orderId, purchaseId)'));
+  assert.ok(code.includes('.set({ status: "cancelled" })') && code.includes('eq(commissions.status, "pending")'));
+  assert.equal(/referralBalance|referral_balance|\.delete\(|processReferralCommission|processReferralReward|credits/.test(code), false);
+  assert.equal(/\bdb\.(select|insert|update|transaction)/.test(code), false, "always on the executor it is given, never on its own connection");
+  const store = read("./digitalProductStore.ts");
+  const refund = store.slice(store.indexOf("export async function adminMarkRefunded"));
+  assert.ok(refund.includes("db.transaction(async tx =>") && refund.includes("cancelDigitalReferralOnRefund(digitalRefundLedger(tx), row.id)"));
+  assert.ok(store.includes("...digitalReferralTx(tx),"), "booking runs on the settlement transaction");
 });

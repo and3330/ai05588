@@ -9,9 +9,9 @@ import { DIGITAL_FINANCE_PLAN_CODE, financeSaleRow, type DigitalGatewayName } fr
  * the order centre, the finance reports and the manual invoice button read.
  *
  * It inserts one finished line and, on a refund, flips that same line. It calls nothing
- * else: no course is opened, no invoice is issued, no referral commission is worked out, no
- * welcome mail or chat notice is sent. Those all live in the course payment handlers, which
- * a digital product payment never reaches.
+ * else: no course is opened, no invoice is issued, no welcome mail or chat notice is sent.
+ * Those all live in the course payment handlers, which a digital product payment never
+ * reaches. The referral commission of a sale is booked separately, by digitalProductReferral.ts.
  */
 type Executor = Pick<typeof db, "insert" | "update">;
 

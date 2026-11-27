@@ -5,9 +5,10 @@ import vm from "node:vm";
 import ts from "typescript";
 
 /**
- * Regression lock for the referral commission rules as they stand (round 3 of the digital
- * products work did not change them). Runs the real `routes/referral.ts` in an isolated VM
- * with an in-memory database: no database, no network.
+ * Regression lock for the course referral commission rules as they stand. Digital products
+ * book their own commission (round 4, digitalProductReferral.ts) without changing or calling
+ * any of this. Runs the real `routes/referral.ts` in an isolated VM with an in-memory
+ * database: no database, no network.
  *
  * What is pinned: a flat 10% of the order amount, rounded down, in whole New Taiwan dollars;
  * recorded as "pending"; no row without a referrer; the only duplicate check is the one made
@@ -156,7 +157,7 @@ test("the fixed numbers and the New Taiwan dollar ledger are unchanged", () => {
     "the commission ledger has no currency column: every amount in it is New Taiwan dollars");
 });
 
-test("course payment flows still call it the same way; digital products do not call it", () => {
+test("course payment flows still call it the same way; digital products book their own commission without calling it", () => {
   const read = (path: string) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
   const stripe = read("../webhookHandler.ts");
   const airwallex = read("../airwallexWebhookHandler.ts");
@@ -172,6 +173,15 @@ test("course payment flows still call it the same way; digital products do not c
   assert.ok(digital.length >= 6);
   for (const file of [...digital.map(f => `./${f}`), "../routes/digital-products.ts"]) {
     const code = read(file).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-    assert.equal(/processReferralCommission|referralCommissionsTable|referral_commissions|referredBy/.test(code), false, `${file} does not pay or attribute commission`);
+    // Digital products never go through the course commission function, never hand out the
+    // sign-up reward points and never change a referrer's balance.
+    assert.equal(/processReferralCommission|processReferralReward|confirmPendingCommissions|referralBalance|referral_balance/.test(code), false, `${file} stays out of the course commission code`);
+    // One file, and only that file, reads or writes the commission ledger and `referred_by`.
+    if (file !== "./digitalProductReferral.ts") {
+      assert.equal(/referralCommissionsTable|referral_commissions|referralTrackingTable|usersTable\.referredBy/.test(code), false, `${file} does not touch the referral ledger itself`);
+    }
   }
+  const ledgerCode = read("./digitalProductReferral.ts").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  assert.ok(ledgerCode.includes("orderType: DIGITAL_REFERRAL_ORDER_TYPE, orderId: commission.purchaseId"), "digital lines carry their own type and the purchase id");
+  assert.equal(/course_purchase|credit_topup/.test(ledgerCode), false, "and never a course or top-up line");
 });

@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
+  attributionWithReferral, DIGITAL_REFERRAL_ORDER_TYPE, DIGITAL_REFERRAL_PERCENT, DIGITAL_REFERRAL_USD_TWD_RATE, digitalReferralAmounts,
+  digitalReferralDescription, normalizeReferralCode, referralCodeFromAttribution,
+} from "./digitalProductPolicy";
+import {
   airwallexMode, attachmentDisposition, checkDigitalFile, checkDigitalImportUrl, DEFAULT_DIGITAL_EMAIL, DIGITAL_EMAIL_VARIABLES,
   DIGITAL_FINANCE_PLAN_CODE, DIGITAL_MAX_FILE_BYTES, DIGITAL_NO_INVOICE_MESSAGE, DIGITAL_SEED_PRODUCTS, DIGITAL_TERMS, digitalGatewayModes, digitalSaleInvoiceBlock,
   editionFor, enabledLangs, financeSaleRow, formatUsd, gatewayAmountMatches, importFileName, isDevelopmentWorkspace, isDigitalFinanceSale,
@@ -378,4 +382,59 @@ test("import content: the first bytes must be a PDF or a ZIP", () => {
   assert.equal(matchesFileSignature("zip", bytes("%PDF-1.7")), false);
   assert.equal(matchesFileSignature("pdf", bytes("%PD")), false);
   assert.equal(matchesFileSignature("exe", bytes("%PDF-1.7")), false);
+});
+
+test("referral amounts: US cents x 32 / 100 rounded down to a dollar, then 10% rounded down, in whole numbers", () => {
+  assert.deepEqual([DIGITAL_REFERRAL_USD_TWD_RATE, DIGITAL_REFERRAL_PERCENT, DIGITAL_REFERRAL_ORDER_TYPE], [32, 10, "digital_product"]);
+  const cases: Array<[number, number, number]> = [
+    [2900, 928, 92],      // US$29, the basic pack
+    [6900, 2208, 220],    // US$69, the advanced pack
+    [2999, 959, 95],      // US$29.99 -> 959.68 -> 959 -> 95.9 -> 95
+    [1999, 639, 63],      // US$19.99 -> 639.68
+    [9900, 3168, 316],
+    [10000, 3200, 320],
+    [100, 32, 3],
+    [32, 10, 1],          // the smallest sale that pays anything: 10.24 -> 10 -> 1
+    [4997, 1599, 159],    // 1599.04
+    [31250, 10000, 1000],
+    [99999999, 31999999, 3199999],
+  ];
+  for (const [cents, orderAmountTwd, commissionTwd] of cases) {
+    assert.deepEqual(digitalReferralAmounts(cents), { orderAmountTwd, commissionTwd }, String(cents));
+  }
+  // Every amount is a whole number and never more than the plain fraction, for every price up to US$1,000.
+  for (let cents = 32; cents <= 100_000; cents++) {
+    const { orderAmountTwd, commissionTwd } = digitalReferralAmounts(cents)!;
+    assert.ok(Number.isInteger(orderAmountTwd) && Number.isInteger(commissionTwd));
+    assert.equal(BigInt(orderAmountTwd), (BigInt(cents) * 32n) / 100n);
+    assert.equal(BigInt(commissionTwd), BigInt(orderAmountTwd) / 10n);
+  }
+  // Nothing to pay: too small to reach NT$1 of commission, or not an amount at all.
+  for (const cents of [31, 1, 0, -2900, 29.5, 2900.01, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1, "2900" as unknown as number, null as unknown as number]) {
+    assert.equal(digitalReferralAmounts(cents), null, String(cents));
+  }
+});
+
+test("referral wording follows the existing US-dollar format", () => {
+  const base = { buyerName: "王小明", productName: "AI Agent 員工包｜初階版（中文版）", orderNo: "DGP-FIXTURE" };
+  assert.equal(digitalReferralDescription({ ...base, priceUsdCents: 2900, orderAmountTwd: 928 }),
+    "王小明 購買數位商品 AI Agent 員工包｜初階版（中文版） US$29 (~NT$928) 佣金 10% (DGP-FIXTURE)");
+  assert.ok(digitalReferralDescription({ ...base, priceUsdCents: 2999, orderAmountTwd: 959 }).includes("US$29.99 (~NT$959)"));
+});
+
+test("referral code: upper-cased and trimmed; anything that cannot be a code is dropped; it rides in the order's attribution", () => {
+  assert.equal(normalizeReferralCode("  abcd2345 "), "ABCD2345");
+  assert.equal(normalizeReferralCode("PARTNER_A-1"), "PARTNER_A-1");
+  for (const bad of ["", "   ", "A B", "ABC'; DROP", "<b>", "碼", "A".repeat(41), 123, null, undefined, {}, ["ABCD2345"]]) {
+    assert.equal(normalizeReferralCode(bad), null, String(bad));
+  }
+  assert.equal(attributionWithReferral(null, null), null);
+  assert.equal(attributionWithReferral('{"utm_source":"fb"}', null), '{"utm_source":"fb"}');
+  assert.deepEqual(JSON.parse(attributionWithReferral('{"utm_source":"fb"}', "ABCD2345")!), { utm_source: "fb", referral_code: "ABCD2345" });
+  assert.deepEqual(JSON.parse(attributionWithReferral("not json", "ABCD2345")!), { referral_code: "ABCD2345" });
+  assert.equal(referralCodeFromAttribution(attributionWithReferral(parseAttribution({ utm_source: "fb", referral_code: "SNEAKED1" }), "ABCD2345")), "ABCD2345");
+  assert.equal(referralCodeFromAttribution(parseAttribution({ utm_source: "fb", referral_code: "SNEAKED1" })), null, "only the checked code is stored, never one hidden in the utm object");
+  for (const none of [null, undefined, "", "not json", "null", "[]", '{"referral_code":5}', '{"referral_code":"a b"}']) {
+    assert.equal(referralCodeFromAttribution(none), null, String(none));
+  }
 });

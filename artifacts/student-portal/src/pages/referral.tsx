@@ -415,7 +415,7 @@ export default function ReferralPage() {
                     <tr key={c.id} className="hover:bg-muted/30">
                       <td className="px-4 py-3">{c.referee_name || "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {c.order_type === "course_purchase" ? "購買課程" : "儲值積分"}
+                        {c.order_type === "course_purchase" ? "購買課程" : c.order_type === "digital_product" ? "購買數位商品" : "儲值積分"}
                       </td>
                       <td className="px-4 py-3 text-right">NT${c.order_amount}</td>
                       <td className="px-4 py-3 text-right font-medium text-green-600">NT${c.commission_amount}</td>
