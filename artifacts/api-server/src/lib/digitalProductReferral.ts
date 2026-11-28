@@ -1,7 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { db } from "@workspace/db";
-import { referralCommissionsTable as commissions, referralTrackingTable as tracking, usersTable } from "@workspace/db/schema";
-import type { DigitalRefundLedger, DigitalReferralTx } from "./digitalProductCore";
+import { digitalPurchasesTable as purchases, referralCommissionsTable as commissions, referralTrackingTable as tracking, usersTable } from "@workspace/db/schema";
+import type { DigitalManualBindLedger, DigitalRefundLedger, DigitalReferralTx } from "./digitalProductCore";
 import { DIGITAL_REFERRAL_ORDER_TYPE } from "./digitalProductPolicy";
 
 /**
@@ -9,7 +9,8 @@ import { DIGITAL_REFERRAL_ORDER_TYPE } from "./digitalProductPolicy";
  * products read or write the referral ledger (`referral_commissions`, `users.referred_by`).
  *
  * Every function takes the executor it runs on, so the caller decides the transaction:
- * booking runs inside the settlement transaction, cancelling inside the refund transaction.
+ * booking runs inside the settlement transaction, cancelling inside the refund transaction,
+ * and the catch-up after an admin binds a referrer by hand inside a transaction of its own.
  * The decisions (who gets it, how much, when not) are in digitalProductCore.ts.
  *
  * It only ever touches ledger lines of type `digital_product`. The course commission code
@@ -47,6 +48,21 @@ export function digitalReferralTx(executor: Executor): DigitalReferralTx {
         description: commission.description, status: "pending",
       });
     },
+  };
+}
+
+/**
+ * For the admin's "bind a referrer by hand": the member's paid digital orders, plus the two
+ * ledger operations booking uses at payment time (same duplicate check, same insert).
+ */
+export function digitalManualBindLedger(executor: Executor): DigitalManualBindLedger {
+  const { hasReferralCommission, insertReferralCommission } = digitalReferralTx(executor);
+  return {
+    hasReferralCommission, insertReferralCommission,
+    listPaidPurchases: userId => executor.select({
+      id: purchases.id, orderNo: purchases.orderNo, productName: purchases.productName,
+      priceUsdCents: purchases.priceUsdCents, buyerName: purchases.buyerName,
+    }).from(purchases).where(and(eq(purchases.userId, userId), eq(purchases.status, "paid"))).orderBy(asc(purchases.id)),
   };
 }
 

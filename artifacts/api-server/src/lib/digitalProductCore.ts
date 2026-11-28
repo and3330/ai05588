@@ -259,6 +259,41 @@ export async function bookDigitalReferral(tx: DigitalReferralTx, input: {
   return { booked: true, referrerId, ...amounts };
 }
 
+/** The referral ledger as the admin's "bind a referrer by hand" action sees it. */
+export interface DigitalManualBindLedger extends Pick<DigitalReferralTx, "hasReferralCommission" | "insertReferralCommission"> {
+  /** The member's digital orders that are paid right now (not pending, refunded or duplicate), oldest first. */
+  listPaidPurchases(userId: number): Promise<Array<{ id: number; orderNo: string; productName: string; priceUsdCents: number; buyerName: string }>>;
+}
+
+export type ManualBindReferralResult = { bookedCount: number; commissionTwd: number; skippedCount: number };
+
+/**
+ * An admin has just bound a referrer to a member who had none. The member's earlier paid
+ * digital orders booked no commission when they were paid (there was no referrer then), so
+ * each gets its line now: one line per order, same amounts and wording as at payment.
+ *
+ * One line per order, not one total, so a later refund can still find and cancel the line of
+ * its own order, and so an order that already has a line is never paid twice.
+ */
+export async function bookDigitalReferralsOnManualBind(ledger: DigitalManualBindLedger, input: { userId: number; referrerId: number }): Promise<ManualBindReferralResult> {
+  const result: ManualBindReferralResult = { bookedCount: 0, commissionTwd: 0, skippedCount: 0 };
+  if (input.referrerId === input.userId) return result;
+  for (const purchase of await ledger.listPaidPurchases(input.userId)) {
+    const amounts = digitalReferralAmounts(purchase.priceUsdCents);
+    if (!amounts || await ledger.hasReferralCommission(purchase.id)) { result.skippedCount += 1; continue; }
+    await ledger.insertReferralCommission({
+      referrerId: input.referrerId, refereeId: input.userId, purchaseId: purchase.id, ...amounts,
+      description: digitalReferralDescription({
+        buyerName: purchase.buyerName, productName: purchase.productName, priceUsdCents: purchase.priceUsdCents,
+        orderAmountTwd: amounts.orderAmountTwd, orderNo: purchase.orderNo,
+      }),
+    });
+    result.bookedCount += 1;
+    result.commissionTwd += amounts.commissionTwd;
+  }
+  return result;
+}
+
 type CommissionLine = { id: number; referrerId: number; commissionAmount: number };
 
 /** The referral ledger as a refund sees it. */

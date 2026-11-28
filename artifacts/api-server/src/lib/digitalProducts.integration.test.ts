@@ -336,8 +336,38 @@ test("digital products on the development database", async (t) => {
     });
     assert.deepEqual((await commissionsOf(trackedOrder.id)).map(l => l.status), ["confirmed"]);
     assert.equal((await userByEmail(referrerEmail)).referralBalance, referrerBefore.balance + 92, "a confirmed commission is not taken back automatically");
+
+    // 9. An admin binds a referrer by hand (POST /admin/users/:id/bind-referral) to a member who
+    // bought while they had none. Same statements as that route, on the real database.
+    const { bookDigitalReferralsOnManualBind } = await import("./digitalProductCore");
+    const { digitalManualBindLedger } = await import("./digitalProductReferral");
+    const { DIGITAL_FINANCE_PLAN_CODE } = await import("./digitalProductPolicy");
+    const manualBind = (userId: number) => db.transaction(async tx =>
+      bookDigitalReferralsOnManualBind(digitalManualBindLedger(tx), { userId, referrerId: referrer.id }));
+    const completedSum = async (userId: number, withoutDigital: boolean) => Number((await db
+      .select({ total: sql<number>`COALESCE(SUM(${ledger.amount}), 0)` }).from(ledger)
+      .where(and(eq(ledger.userId, userId), eq(ledger.status, "completed"),
+        withoutDigital ? sql`${ledger.planCode} IS DISTINCT FROM ${DIGITAL_FINANCE_PLAN_CODE}` : undefined)))[0].total);
+    // 9a. The course total of the route no longer contains the US-cent line of the digital sale.
+    assert.equal(await completedSum(selfUser.id, false), 2900);
+    assert.equal(await completedSum(selfUser.id, true), 0);
+    // 9b. The paid order gets its own line, in New Taiwan dollars; a second run adds nothing.
+    await db.update(usersTable).set({ referredBy: referrer.id }).where(and(eq(usersTable.id, selfUser.id), sql`${usersTable.referredBy} IS NULL`));
+    assert.deepEqual(await manualBind(selfUser.id), { bookedCount: 1, commissionTwd: 92, skippedCount: 0 });
+    assert.deepEqual(await manualBind(selfUser.id), { bookedCount: 0, commissionTwd: 0, skippedCount: 1 });
+    const boundLines = await commissionsOf(selfOrder.id);
+    assert.deepEqual(boundLines.map(l => [l.referrerId, l.refereeId, l.orderAmount, l.commissionAmount, l.status]), [[referrer.id, selfUser.id, 928, 92, "pending"]]);
+    assert.ok(boundLines[0].description!.includes("US$29 (~NT$928)") && boundLines[0].description!.includes(selfOrder.orderNo));
+    // 9c. Refunded orders are not paid for; an order that already has a line (cancelled or
+    // confirmed) is not given another.
+    assert.deepEqual(await manualBind(friend.id), { bookedCount: 0, commissionTwd: 0, skippedCount: 0 });
+    assert.deepEqual((await commissionsOf(friendOrder.id)).map(l => l.status), ["cancelled"]);
+    assert.deepEqual((await commissionsOf(trackedOrder.id)).map(l => l.status), ["confirmed"]);
+    // 9d. Because the line carries the order id, a later refund finds and cancels it.
+    assert.deepEqual((await adminMarkRefunded(selfOrder.id) as { commission?: unknown }).commission,
+      { cancelledCount: 1, cancelledAmount: 92, confirmedCount: 0, confirmedAmount: 0, confirmedIds: [] });
+    assert.deepEqual((await commissionsOf(selfOrder.id)).map(l => l.status), ["cancelled"]);
     assert.deepEqual(await courseSideCounts(), before);
-    void selfUser;
   } finally {
     // Remove every fixture row, children first.
     const testUsers = await db.select({ id: usersTable.id }).from(usersTable)
