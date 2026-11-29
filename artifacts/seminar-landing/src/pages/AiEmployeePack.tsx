@@ -8,6 +8,7 @@ import {
   HERO_FEATURES, NAV_LINKS, SAMPLE_LEGEND, SECTION_IDS, START_PTS,
 } from "@/components/employee-pack/data";
 import { EarlyDelivery, IntroVideo, PlanCards } from "@/components/employee-pack/ConversionSections";
+import { PlatformCapabilities } from "@/components/employee-pack/PlatformCapabilities";
 import "@/components/employee-pack/employee-pack.css";
 
 // 「AI Agent 員工包」（Grok Bot 員工包）免費試讀銷售頁。文案見 components/employee-pack/data.ts。
@@ -17,8 +18,8 @@ function useHead() {
   useEffect(() => {
     const prevTitle = document.title;
     const prevLang = document.documentElement.getAttribute("lang");
-    const title = `AI Agent 員工包｜AI 大學・一次買斷 ${priceLabel("basic")} 起`;
-    const desc = "讓 AI 員工幫你寫貼文、做配圖、整理回覆。可下載的圖文教學與技能檔，帶你建立自己的 AI 工作團隊；先看草稿，再由你核准。";
+    const title = "一人公司｜AI 經營員工包｜AI 大學";
+    const desc = "一個人，也能指揮一整支 AI 事業軍團。從社群經營、數據分析到廣告與客服協作，用可下載的圖文教學與技能檔建立你的 AI 團隊；重要動作仍由你核准。";
     document.title = title;
     document.documentElement.setAttribute("lang", "zh-Hant");
     const added: HTMLElement[] = [];
@@ -143,16 +144,16 @@ export default function AiEmployeePack() {
           <div className="ep-wrap ep-hero-grid">
             <div className="ep-hero-copy">
               <p className="ep-badge" data-testid="text-hero-badge">一次買斷・初階 {priceLabel("basic")}・進階 {priceLabel("advanced")}</p>
-              <p className="ep-product" data-testid="text-product-name">{PACK.name}・Grok Bot 版</p>
-              <h1>讓 <em>AI 員工</em>幫你寫貼文、做配圖、整理回覆。<span className="ep-h1-2">你只負責看草稿、做決定。</span></h1>
-              <p className="ep-hero-sub" data-testid="text-hero-sub">一套可下載的圖文教學＋技能檔，帶你建立自己的 AI 工作團隊。發文、回覆都先給你看草稿，你說「可以」才送出。不是代操服務，平台費用另計。</p>
-              <ul className="ep-features">
-                {HERO_FEATURES.map(([k, v]) => <li key={k}><b>{k}</b>・{v}</li>)}
-              </ul>
+              <p className="ep-product" data-testid="text-product-name">一人公司｜AI 經營員工包・Grok Bot 版</p>
+              <h1>一個人，也能指揮<br />一整支 <em>AI 事業軍團</em>。<span className="ep-h1-2">讓 AI 員工，幫你經營每一份事業。</span></h1>
+              <p className="ep-hero-sub" data-testid="text-hero-sub">價值 20,000 美金的 Agent 組合包，一套可下載的圖文教學＋技能檔，帶你建立自己的 AI 工作團隊。</p>
               <div className="ep-actions">
                 <JumpLink to="compare" testId="button-hero-plans" className="ep-btn ep-btn-primary">選擇我的 AI 員工包</JumpLink>
                 <JumpLink to="sample" testId="button-hero-sample" className="ep-btn ep-btn-ghost">先試讀一頁</JumpLink>
               </div>
+              <ul className="ep-features">
+                {HERO_FEATURES.map(([k, v]) => <li key={k}><b>{k}</b>・{v}</li>)}
+              </ul>
             </div>
             <div className="ep-covers">
               <figure className="ep-cover ep-cover-a">
@@ -167,6 +168,7 @@ export default function AiEmployeePack() {
           </div>
         </section>
 
+        <PlatformCapabilities />
         <EarlyDelivery />
         <IntroVideo />
 
@@ -296,7 +298,6 @@ export default function AiEmployeePack() {
           <div className="ep-final-glow" aria-hidden="true" />
           <div className="ep-wrap ep-final-in" data-reveal>
             <h2>今天就把 AI 員工裝進你的 Grok Bot</h2>
-            <p>先從初階版開始，或直接拿進階版。</p>
             <div className="ep-actions ep-actions-center">
               <BuyLink plan="basic" position="final" variant="light">買初階版 {priceLabel("basic")}</BuyLink>
               <BuyLink plan="advanced" position="final" variant="primary">買進階版 {priceLabel("advanced")}</BuyLink>

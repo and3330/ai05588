@@ -10,6 +10,7 @@ const REDACTED_IMAGES = new Set([
 export const img = (file: string) => `${BASE}/images/employee-pack-preview/${REDACTED_IMAGES.has(file) ? `redacted-${file.replace(/\.jpg$/, ".webp")}` : file}`;
 
 export const NAV_LINKS = [
+  { id: "platforms", label: "平台與能力" },
   { id: "start", label: "怎麼開始" },
   { id: "flows", label: "流程總覽" },
   { id: "sample", label: "試讀一頁" },
@@ -17,12 +18,13 @@ export const NAV_LINKS = [
   { id: "compare", label: "初階 vs 進階" },
 ] as const;
 
-export const SECTION_IDS = ["hero", "delivery", "intro-video", "start", "flows", "sample", "skills", "adv", "compare", "get", "faq", "final"];
+export const SECTION_IDS = ["hero", "platforms", "delivery", "intro-video", "start", "flows", "sample", "skills", "adv", "compare", "get", "faq", "final"];
 
 export const HERO_FEATURES: [string, string][] = [
-  ["好懂", "一步一頁、大編號"],
-  ["有樣子", "每個流程一張總覽圖"],
-  ["做得到", "每步都有完成檢查"],
+  ["有經營", "跨平台內容與排程"],
+  ["有分析", "社群數據與成效報表"],
+  ["有投放", "進階版廣告流程"],
+  ["有自動客服", "整理訊息、核准回覆"],
 ];
 
 export type Pt = { mark: string; title: string; body: string };
@@ -118,6 +120,7 @@ export const FAQ: { q: string; a: string; ld: boolean }[] = [
   { q: "我不是用 Grok Bot，可以用嗎？", a: "技能檔是通用格式，書裡有其他 AI 平台的做法。這一包以 Grok Bot 示範，「建員工」「排程」需依使用平台支援的方式調整。", ld: true },
   { q: "可以分享給朋友嗎？", a: "授權限購買者本人或其公司內部使用，不可轉售、轉傳或公開分享。", ld: true },
   { q: "可以退款嗎？", a: "數位商品一經售出，恕不退款。", ld: true },
+  { q: "生成圖片、影片，需要分別訂閱很多模型嗎？", a: "教材會介紹支援 600+ AI 模型的整合平台，涵蓋圖片、影片生成等需求，讓 AI 員工透過串接選用全球頂尖模型，不必逐一訂閱各家模型服務。依任務比較價格與效果，用更划算的成本完成創作。模型平台須自行註冊，使用費不包含在員工包售價中；實際模型數量、可用範圍與計費方式以平台當時公告為準，生成前請先確認報價。", ld: true },
 ];
 
 export const FOOTER_LINES = [
