@@ -17,7 +17,7 @@ export const NAV_LINKS = [
   { id: "compare", label: "初階 vs 進階" },
 ] as const;
 
-export const SECTION_IDS = ["hero", "start", "flows", "sample", "skills", "adv", "compare", "get", "faq", "final"];
+export const SECTION_IDS = ["hero", "delivery", "intro-video", "start", "flows", "sample", "skills", "adv", "compare", "get", "faq", "final"];
 
 export const HERO_FEATURES: [string, string][] = [
   ["好懂", "一步一頁、大編號"],
@@ -102,6 +102,7 @@ export const COMPARE_ROWS: [string, string, string][] = [
   ["教材示範的工具", "4 個；書內有推薦工具，也可依需求串接自己的系統", "6 個；書內有推薦工具，也可依需求串接自己的系統"],
   ["圖文教學 PDF", "90 頁", "168 頁"],
   ["其他平台怎麼用", "有，提供替代串接做法", "有，提供替代串接做法"],
+  ["內容更新", "—", "持續更新，更新後的版本也會同步寄給已購買進階版的買家"],
 ];
 
 export const GET_ITEMS: [string, string, string][] = [

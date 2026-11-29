@@ -221,3 +221,39 @@
   .ep-final h2 { font-size: 25px; }
   .ep-collapse-h button { font-size: 16.5px; }
 }
+
+/* 轉換區塊：主標第二行、交付、方案卡、影片 */
+.ep-h1-2 { display: block; font-size: .62em; color: var(--ep-violet-d); margin-top: 10px; line-height: 1.4; }
+.ep-delivery { background: var(--ep-violet-d); color: #fff; padding: 18px 0; }
+.ep-delivery-in { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.ep-delivery h2 { margin: 0; font-size: 18px; font-weight: 900; white-space: nowrap; }
+.ep-delivery ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 26px; counter-reset: d; }
+.ep-delivery li { counter-increment: d; display: flex; gap: 8px; align-items: baseline; font-size: 15px; }
+.ep-delivery li::before { content: counter(d); flex: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--ep-violet-d); font-weight: 900; font-size: 13px; display: grid; place-items: center; align-self: center; }
+.ep-delivery b { font-weight: 900; }
+.ep-delivery span { color: hsl(250 60% 90%); }
+.ep-plans { list-style: none; padding: 0; margin: 0 0 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.ep-plan { display: flex; flex-direction: column; background: #fff; border: 1.5px solid var(--ep-line); border-radius: 20px; padding: 24px; }
+.ep-plan-advanced { border: 2px solid transparent; background: linear-gradient(#fff, #fff) padding-box, var(--ep-grad) border-box; box-shadow: var(--ep-shadow); }
+.ep-plan-top { display: flex; gap: 8px; align-items: center; }
+.ep-plan-tag { font-size: 13px; font-weight: 900; color: #fff; padding: 2px 10px; border-radius: 99px; background: linear-gradient(110deg, hsl(222 85% 48%), hsl(200 90% 32%)); }
+.ep-plan-advanced .ep-plan-tag { background: linear-gradient(110deg, hsl(272 75% 52%), hsl(258 80% 58%)); }
+.ep-plan-upd { font-size: 13px; font-weight: 700; color: var(--ep-violet-d); border: 1.5px solid hsl(258 60% 75%); padding: 1px 10px; border-radius: 99px; }
+.ep-plan h3 { font-size: 21px; line-height: 1.4; font-weight: 900; margin: 12px 0 6px; }
+.ep-plan-price { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.ep-plan-price span { font-size: 34px; font-weight: 900; color: var(--ep-violet-d); }
+.ep-plan-price small { font-size: 14px; font-weight: 700; color: var(--ep-sub); }
+.ep-plan-meta { margin: 2px 0 12px; font-weight: 700; color: var(--ep-sub); font-size: 15px; }
+.ep-plan-list { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 6px; flex: 1; }
+.ep-plan-list li { position: relative; padding-left: 22px; font-size: 16px; }
+.ep-plan-list li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 10px; height: 6px; border-left: 2.5px solid var(--ep-violet); border-bottom: 2.5px solid var(--ep-violet); transform: rotate(-45deg); }
+.ep-plan-note { margin: 0 0 16px; padding: 10px 12px; border-radius: 12px; background: var(--ep-soft); font-size: 14.5px; color: var(--ep-violet-d); line-height: 1.6; }
+.ep-plan .ep-btn { width: 100%; white-space: normal; }
+.ep-compare-h { font-size: 18px; font-weight: 900; margin: 0 0 12px; color: var(--ep-violet-d); }
+.ep-video { display: block; width: 100%; border-radius: 16px; background: var(--ep-ink); box-shadow: var(--ep-shadow); }
+@media (max-width: 767px) {
+  .ep-plans { grid-template-columns: 1fr; gap: 14px; }
+  .ep-plan { padding: 18px; }
+  .ep-delivery-in { gap: 10px; }
+  .ep-delivery ol { flex-direction: column; gap: 6px; }
+}
