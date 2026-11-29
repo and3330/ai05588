@@ -1,0 +1,223 @@
+/* AI Agent 員工包 試讀頁：全部樣式限定在 .ep 底下，沿用 AI大學 紫藍主色。 */
+.ep {
+  --ep-violet: hsl(258 80% 58%);
+  --ep-violet-d: hsl(258 62% 34%);
+  --ep-sky: hsl(200 90% 45%);
+  --ep-ink: hsl(230 25% 15%);
+  --ep-sub: hsl(230 12% 38%);
+  --ep-line: hsl(240 30% 90%);
+  --ep-soft: hsl(250 60% 97%);
+  --ep-grad: linear-gradient(110deg, hsl(258 80% 58%), hsl(222 85% 48%) 55%, hsl(200 90% 32%));
+  --ep-shadow: 0 10px 30px -12px hsl(258 60% 35% / .28);
+  --ep-nav-h: 68px;
+  --ep-sub-h: 52px;
+  color: var(--ep-ink);
+  font-family: 'Noto Sans TC', sans-serif;
+  font-size: 17px;
+  line-height: 1.75;
+  background: hsl(var(--background));
+  overflow-x: clip;
+}
+.ep *:focus-visible { outline: 3px solid var(--ep-violet); outline-offset: 3px; border-radius: 10px; }
+.ep-wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+.ep-narrow { max-width: 860px; }
+.ep-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ep section[id] { scroll-margin-top: calc(var(--ep-nav-h) + var(--ep-sub-h) + 12px); }
+
+/* 本頁子導覽：黏在主選單下方 */
+.ep-subnav { position: sticky; top: var(--ep-nav-h); z-index: 40; margin-top: 84px; background: hsl(0 0% 100% / .86); backdrop-filter: blur(12px); border-bottom: 1px solid var(--ep-line); }
+.ep-subnav-in { display: flex; align-items: center; gap: 16px; min-height: var(--ep-sub-h); }
+.ep-subnav-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; font-size: 15px; white-space: nowrap; }
+.ep-chip { background: var(--ep-grad); color: #fff; font-size: 12px; padding: 2px 10px; border-radius: 99px; }
+.ep-subnav ul { display: flex; gap: 4px; list-style: none; margin: 0 auto; padding: 0; overflow-x: auto; scrollbar-width: none; }
+.ep-subnav ul::-webkit-scrollbar { display: none; }
+.ep-subnav ul a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: 15px; color: var(--ep-sub); white-space: nowrap; border-radius: 99px; transition: color .2s, background-color .2s; }
+.ep-subnav ul a:hover { color: var(--ep-violet); }
+.ep-subnav ul a.is-active { color: var(--ep-violet-d); background: hsl(258 80% 58% / .1); font-weight: 700; }
+
+/* 按鈕 */
+.ep-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 10px 24px; border-radius: 14px; font-weight: 900; font-size: 16px; white-space: nowrap; text-decoration: none; transition: transform .2s, box-shadow .2s, opacity .2s; }
+.ep-btn-primary { background: var(--ep-grad); color: #fff; box-shadow: 0 8px 20px -8px hsl(258 80% 50% / .6); }
+.ep-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -8px hsl(258 80% 50% / .65); }
+.ep-btn-ghost { background: #fff; color: var(--ep-violet-d); border: 1.5px solid hsl(258 60% 80%); }
+.ep-btn-ghost:hover { border-color: var(--ep-violet); transform: translateY(-2px); }
+.ep-btn-light { background: hsl(0 0% 100% / .96); color: var(--ep-violet-d); }
+.ep-btn-light:hover { transform: translateY(-2px); }
+.ep-btn-sm { min-height: 44px; padding: 6px 16px; font-size: 15px; border-radius: 12px; }
+.ep-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+.ep-actions-center { justify-content: center; }
+
+/* 區塊 */
+.ep-sec { padding: 72px 0; position: relative; }
+.ep-alt { background: hsl(0 0% 100%); }
+.ep-head { margin-bottom: 28px; }
+.ep-head-center { text-align: center; }
+.ep-kicker { display: inline-block; font-size: 14px; font-weight: 700; letter-spacing: .12em; background: var(--ep-grad); -webkit-background-clip: text; background-clip: text; color: transparent; margin: 0 0 6px; }
+.ep-head h2 { font-size: 32px; line-height: 1.35; font-weight: 900; margin: 0; }
+.ep-lead { font-size: 18px; color: var(--ep-sub); max-width: 760px; margin: 12px 0 0; }
+
+/* 主視覺 */
+.ep-hero { padding: 48px 0 56px; background: linear-gradient(180deg, hsl(250 70% 96%), hsl(var(--background))); overflow: hidden; }
+.ep-hero-glow { position: absolute; inset: -20% -10% auto auto; width: 620px; height: 620px; border-radius: 50%; background: radial-gradient(circle, hsl(258 80% 70% / .28), transparent 65%); pointer-events: none; }
+.ep-hero-glow::after { content: ""; position: absolute; left: -110%; top: 50%; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(circle, hsl(200 90% 60% / .2), transparent 65%); }
+.ep-hero-grid { position: relative; display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
+.ep-badge { display: inline-block; background: var(--ep-grad); color: #fff; font-weight: 900; font-size: 14px; padding: 5px 14px; border-radius: 99px; margin: 0; }
+.ep-product { margin: 12px 0 0; font-size: 14px; font-weight: 700; color: var(--ep-violet-d); letter-spacing: .04em; }
+.ep-hero h1 { font-size: 46px; line-height: 1.25; font-weight: 900; margin: 8px 0 16px; letter-spacing: -.01em; }
+.ep-hero h1 em { font-style: normal; background: var(--ep-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ep-hero-sub { font-size: 19px; color: hsl(230 18% 30%); margin: 0; }
+.ep-features { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; padding: 0; margin: 22px 0 0; }
+.ep-features li { background: #fff; border: 1.5px solid hsl(220 70% 85%); border-radius: 14px; padding: 7px 14px; font-weight: 700; font-size: 15px; }
+.ep-features b { color: var(--ep-violet); }
+.ep-covers { display: flex; justify-content: center; gap: 16px; }
+.ep-cover { margin: 0; width: min(46%, 260px); text-align: center; animation: ep-rise .9s cubic-bezier(.2,.7,.2,1) both; }
+.ep-cover-a { transform: rotate(-2.5deg); }
+.ep-cover-b { transform: rotate(2.5deg) translateY(18px); animation-delay: .12s; }
+.ep-cover figcaption { margin-top: 12px; font-weight: 900; color: var(--ep-violet-d); }
+.ep-cover .ep-page { box-shadow: 0 22px 44px -16px hsl(258 60% 30% / .45); }
+@keyframes ep-rise { from { opacity: 0; translate: 0 24px; } to { opacity: 1; translate: 0 0; } }
+
+/* 頁面圖 */
+.ep-page { margin: 0; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: var(--ep-shadow); border: 1px solid var(--ep-line); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ep-page img { display: block; width: 100%; height: auto; aspect-ratio: 820 / 1160; pointer-events: auto; -webkit-user-drag: none; }
+.ep-page-flat { border-radius: 0; box-shadow: none; border: 0; border-bottom: 1px solid var(--ep-line); }
+
+/* 兩欄 */
+.ep-two { display: grid; gap: 40px; align-items: start; }
+.ep-two-imgleft { grid-template-columns: .9fr 1.1fr; }
+.ep-two-imgright { grid-template-columns: 1.1fr .9fr; }
+
+/* 條列卡 */
+.ep-pts { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.ep-pt { display: flex; gap: 14px; background: #fff; border: 1.5px solid var(--ep-line); border-radius: 16px; padding: 14px 16px; transition: border-color .25s, box-shadow .25s; }
+.ep-pt:hover { border-color: hsl(258 60% 80%); box-shadow: var(--ep-shadow); }
+.ep-pt-mark { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--ep-grad); color: #fff; font-weight: 900; display: grid; place-items: center; font-size: 15px; }
+.ep-pt strong { display: block; font-weight: 900; }
+.ep-pt span { color: var(--ep-sub); font-size: 16px; }
+
+/* 流程卡 */
+.ep-flows { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.ep-flow { background: #fff; border: 1.5px solid var(--ep-line); border-radius: 16px; overflow: hidden; transition: transform .3s, box-shadow .3s, border-color .3s; }
+.ep-flow:hover { transform: translateY(-4px); box-shadow: var(--ep-shadow); border-color: hsl(258 60% 82%); }
+.ep-flow-body { padding: 12px 14px 16px; }
+.ep-pill { display: inline-block; color: #fff; font-size: 13px; font-weight: 900; padding: 2px 10px; border-radius: 99px; background: linear-gradient(110deg, hsl(222 85% 48%), hsl(200 90% 32%)); }
+.ep-flow-adv .ep-pill { background: linear-gradient(110deg, hsl(272 75% 52%), hsl(258 80% 58%)); }
+.ep-flow h3 { font-size: 18px; line-height: 1.4; font-weight: 900; margin: 8px 0 4px; }
+.ep-flow p { font-size: 15px; line-height: 1.6; color: var(--ep-sub); margin: 0; }
+
+/* 試讀說明 */
+.ep-legend { margin: 0; display: grid; gap: 12px; }
+.ep-legend > div { display: flex; gap: 12px; align-items: baseline; }
+.ep-legend dt { flex: none; min-width: 92px; text-align: center; background: hsl(258 62% 34%); color: #fff; font-weight: 700; font-size: 14px; padding: 3px 10px; border-radius: 10px; }
+.ep-legend dd { margin: 0; }
+.ep-lock { margin: 20px 0 0; padding: 14px 18px; border-radius: 16px; border: 2px dashed hsl(258 60% 72%); background: hsl(258 80% 97%); }
+
+/* 技能 */
+.ep-batch-title { font-size: 17px; font-weight: 900; color: var(--ep-violet-d); margin: 28px 0 12px; }
+.ep-batch-summary { margin: 0; padding: 18px 20px; border: 1.5px solid var(--ep-line); border-radius: 14px; background: var(--ep-soft); color: var(--ep-sub); font-size: 16px; line-height: 1.85; overflow-wrap: anywhere; }
+.ep-skills { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ep-skill { background: #fff; border: 1.5px solid var(--ep-line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; }
+.ep-skill code { align-self: flex-start; font-family: ui-monospace, Menlo, monospace; font-size: 13.5px; font-weight: 700; color: var(--ep-violet-d); background: hsl(250 80% 96%); padding: 1px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.ep-skill span { font-size: 14.5px; color: var(--ep-sub); line-height: 1.6; }
+
+/* 摺疊 */
+.ep-collapse { background: #fff; border: 1.5px solid var(--ep-line); border-radius: 16px; padding: 0 18px; transition: border-color .25s; }
+.ep-collapse.is-open { border-color: hsl(258 60% 78%); }
+.ep-collapse-adv { margin-top: 32px; border: 2px solid transparent; background: linear-gradient(#fff, #fff) padding-box, var(--ep-grad) border-box; padding-bottom: 6px; }
+.ep-collapse-h { margin: 0; font-size: 18px; }
+.ep-collapse-h button { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; font-weight: 900; font-size: 18px; color: var(--ep-ink); background: none; border: 0; padding: 10px 0; cursor: pointer; }
+.ep-chev { flex: none; width: 28px; height: 28px; border-radius: 50%; background: hsl(258 80% 58% / .1); position: relative; transition: transform .3s; }
+.ep-chev::before { content: ""; position: absolute; left: 50%; top: 45%; width: 8px; height: 8px; border-right: 2.5px solid var(--ep-violet); border-bottom: 2.5px solid var(--ep-violet); transform: translate(-50%, -50%) rotate(45deg); }
+.is-open .ep-chev { transform: rotate(180deg); }
+.ep-collapse-body { padding-bottom: 14px; animation: ep-fade .35s ease both; }
+.ep-collapse-body > p { margin: 0; color: var(--ep-sub); }
+.ep-faq { display: grid; gap: 12px; }
+@keyframes ep-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 比較表 */
+.ep-table-wrap { border-radius: 18px; overflow: hidden; box-shadow: 0 16px 40px -20px hsl(258 60% 35% / .3); border: 1px solid var(--ep-line); }
+.ep-table { width: 100%; border-collapse: collapse; background: #fff; table-layout: fixed; }
+.ep-table th, .ep-table td { padding: 14px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--ep-line); }
+.ep-table thead th { color: #fff; font-size: 18px; font-weight: 900; }
+.ep-table thead td { background: hsl(250 40% 97%); width: 22%; }
+.ep-th-basic { background: linear-gradient(110deg, hsl(222 85% 48%), hsl(200 90% 32%)); }
+.ep-th-adv { background: linear-gradient(110deg, hsl(272 75% 52%), hsl(258 80% 58%)); }
+.ep-table tbody th { font-weight: 900; background: hsl(250 40% 97%); color: var(--ep-violet-d); }
+.ep-price { font-size: 28px; font-weight: 900; background: var(--ep-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ep-tr-buy th, .ep-tr-buy td { border-bottom: 0; }
+.ep-tr-buy .ep-btn { width: 100%; }
+
+/* 拿到什麼 */
+.ep-get { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.ep-get li { background: #fff; border: 1.5px solid var(--ep-line); border-radius: 18px; padding: 22px; }
+.ep-get-n { font-size: 32px; font-weight: 900; line-height: 1; background: var(--ep-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ep-get h3 { font-size: 19px; font-weight: 900; margin: 10px 0 4px; }
+.ep-get p { margin: 0; color: var(--ep-sub); font-size: 16px; }
+
+/* 結尾 */
+.ep-final { position: relative; overflow: hidden; padding: 72px 0; color: #fff; text-align: center; background: radial-gradient(60% 90% at 12% 20%, rgba(124,58,237,.8), transparent 62%), radial-gradient(55% 80% at 88% 85%, rgba(14,165,233,.6), transparent 60%), linear-gradient(120deg, #150b36, #1a1147 55%, #0b1d3f); }
+.ep-final-glow { position: absolute; inset: 0; opacity: .14; background-image: linear-gradient(rgba(255,255,255,.7) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.7) 1px, transparent 1px); background-size: 36px 36px; mask-image: radial-gradient(60% 70% at 50% 50%, black, transparent); -webkit-mask-image: radial-gradient(60% 70% at 50% 50%, black, transparent); }
+.ep-final-in { position: relative; }
+.ep-final h2 { font-size: 34px; line-height: 1.35; font-weight: 900; margin: 0; }
+.ep-final p { color: hsl(220 60% 88%); font-size: 18px; margin: 10px 0 0; }
+
+/* 頁尾 */
+.ep-footer { background: #120a2e; color: hsl(240 25% 75%); font-size: 13.5px; text-align: center; padding: 22px 0; }
+.ep-footer p { margin: 2px 0; }
+
+/* 手機底部列 */
+.ep-mbar { display: none; }
+
+/* 進場 */
+.ep [data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1); transition-delay: calc(var(--i, 0) * 70ms); }
+.ep [data-reveal].is-in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ep *, .ep *::before, .ep *::after { animation: none !important; transition: none !important; }
+  .ep [data-reveal] { opacity: 1; transform: none; }
+  .ep-cover-b { transform: rotate(2.5deg) translateY(18px); }
+}
+
+@media (max-width: 900px) {
+  .ep-hero-grid, .ep-two-imgleft, .ep-two-imgright { grid-template-columns: 1fr; }
+  .ep-two-imgleft > .ep-page, .ep-two-imgright > .ep-page { max-width: 460px; width: 100%; margin: 0 auto; }
+  .ep-two-imgright > .ep-page { order: 2; }
+  .ep-flows { grid-template-columns: repeat(2, 1fr); }
+  .ep-skills { grid-template-columns: repeat(2, 1fr); }
+  .ep-get { grid-template-columns: 1fr; }
+  .ep-subnav-brand { display: none; }
+  .ep-subnav ul { margin-left: -8px; }
+}
+
+@media (max-width: 767px) {
+  .ep { padding-bottom: 76px; }
+  .ep-subnav-buy { display: none; }
+  .ep-mbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: hsl(0 0% 100% / .96); backdrop-filter: blur(10px); border-top: 1px solid var(--ep-line); box-shadow: 0 -8px 24px -12px hsl(258 60% 30% / .25); }
+  .ep-mbar p { margin: 0; font-size: 14px; line-height: 1.4; }
+  .ep-mbar strong { display: block; font-weight: 900; }
+  .ep-mbar span { color: var(--ep-violet-d); font-weight: 700; }
+  .ep section[id] { scroll-margin-bottom: 80px; }
+}
+
+@media (max-width: 560px) {
+  .ep { font-size: 16px; }
+  .ep-sec { padding: 52px 0; }
+  .ep-hero { padding: 28px 0 44px; }
+  .ep-hero h1 { font-size: 32px; }
+  .ep-hero-sub { font-size: 17px; }
+  .ep-head h2 { font-size: 25px; }
+  .ep-lead { font-size: 16.5px; }
+  .ep-flows { gap: 12px; }
+  .ep-flow-body { padding: 10px 10px 12px; }
+  .ep-flow h3 { font-size: 16px; }
+  .ep-flow p { font-size: 13.5px; }
+  .ep-skills { grid-template-columns: 1fr; }
+  .ep-legend dt { min-width: 76px; }
+  .ep-table th, .ep-table td { padding: 10px; font-size: 14.5px; }
+  .ep-table thead td { width: 24%; }
+  .ep-table thead th { font-size: 16px; }
+  .ep-price { font-size: 22px; }
+  .ep-tr-buy .ep-btn, .ep-final .ep-btn { white-space: normal; padding: 8px 12px; font-size: 14px; text-align: center; }
+  .ep-final h2 { font-size: 25px; }
+  .ep-collapse-h button { font-size: 16.5px; }
+}

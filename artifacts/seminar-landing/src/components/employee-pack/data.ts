@@ -1,0 +1,121 @@
+// 「AI Agent 員工包」試讀銷售頁的文案資料。文案照〈Grok Bot 員工包｜試讀銷售頁 網頁規格書 v1.0〉原文。
+// 圖片在 public/images/employee-pack-preview/，原檔不改、浮水印保留。
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+export const img = (file: string) => `${BASE}/images/employee-pack-preview/${file}`;
+
+export const NAV_LINKS = [
+  { id: "start", label: "怎麼開始" },
+  { id: "flows", label: "流程總覽" },
+  { id: "sample", label: "試讀一頁" },
+  { id: "skills", label: "技能清單" },
+  { id: "compare", label: "初階 vs 進階" },
+] as const;
+
+export const SECTION_IDS = ["hero", "start", "flows", "sample", "skills", "adv", "compare", "get", "faq", "final"];
+
+export const HERO_FEATURES: [string, string][] = [
+  ["好懂", "一步一頁、大編號"],
+  ["有樣子", "每個流程一張總覽圖"],
+  ["做得到", "每步都有完成檢查"],
+];
+
+export type Pt = { mark: string; title: string; body: string };
+
+export const CHECK_PTS: Pt[] = [
+  { mark: "1", title: "要有 Grok Bot 的付費方案", body: "X 訂閱的 Premium（每月約 US$30 起）、Super、Ultra 都含 Grok Bot。價格以 xAI 官網為準。" },
+  { mark: "2", title: "在 X 上用「@bot」有地區限制", body: "帳號登記在歐盟、英國、澳洲、冰島、列支敦士登、挪威，現在還不能在 X 上用「@bot」。Grok Bot App 照樣能用，這一包的步驟都在 App 裡做。" },
+  { mark: "3", title: "中國大陸、俄羅斯實際上用不了", body: "連不到 X 和 grok.com，App Store 也沒有 Grok。" },
+  { mark: "4", title: "沒有 Grok Bot，也能用 Claude Code、Codex、Manus", body: "技能檔是通用格式。書裡有「其他平台怎麼用」，但「建員工」「排程」要換成替代做法。" },
+];
+
+export const START_PTS: Pt[] = [
+  { mark: "A", title: "最省事：讓你的 AI 帶你做", body: "把檔案交給你的 AI，它一次教你一步。金鑰、付款、發文，它會停下來讓你自己做。" },
+  { mark: "B", title: "照書做：一次一個流程", body: "從流程 0 開始，做完打勾再翻下一個。費用、技能清單、名詞解釋都放在書後附錄，之後再查。" },
+];
+
+export type Flow = { file: string; tag: string; title: string; body: string; alt: string };
+
+export const BASIC_FLOWS: Flow[] = [
+  { file: "05_flow0-overview.jpg", tag: "流程 0", title: "準備：註冊工具、建好公司", body: "註冊 4 個工具、接社群帳號、建好筆記本和資料夾。", alt: "流程 0 總覽圖" },
+  { file: "06_flow1-overview.jpg", tag: "流程 1", title: "安裝技能", body: "把 17 份「工作說明書」裝進 Grok Bot。", alt: "流程 1 總覽圖" },
+  { file: "07_flow2-overview.jpg", tag: "流程 2", title: "建立 AI 員工", body: "建好總經理和社群小編團隊。", alt: "流程 2 總覽圖" },
+  { file: "08_flow3-overview.jpg", tag: "流程 3", title: "綁定技能和員工", body: "告訴每位員工：你負責哪幾份技能。", alt: "流程 3 總覽圖" },
+  { file: "09_flow4-overview.jpg", tag: "流程 4", title: "第一次試跑", body: "給總經理一件小事，看公司動起來。", alt: "流程 4 總覽圖" },
+  { file: "10_flow5-overview.jpg", tag: "流程 5", title: "生圖", body: "讓員工幫你做貼文圖（先報價）。", alt: "流程 5 總覽圖" },
+  { file: "11_flow6-overview.jpg", tag: "流程 6", title: "發文和回文", body: "你說「可以」才發文、回留言。", alt: "流程 6 總覽圖" },
+  { file: "12_other-platforms-overview.jpg", tag: "另附", title: "其他平台怎麼用", body: "Claude Code、Codex、Manus 的替代做法。", alt: "其他平台怎麼用 總覽圖" },
+];
+
+export const ADV_FLOWS: Flow[] = [
+  { file: "14_flow7-overview.jpg", tag: "流程 7", title: "自動開發客戶", body: "找名單、寫開發信，你核准才寄。", alt: "流程 7 總覽圖" },
+  { file: "15_flow8-overview.jpg", tag: "流程 8", title: "建立數據小鎮", body: "自己的資料庫＋看板，產出都登記。", alt: "流程 8 總覽圖" },
+  { file: "16_flow9-overview.jpg", tag: "流程 9", title: "生成影片", body: "大綱 → 分鏡 → 審核 → 剪輯 → 成片。", alt: "流程 9 總覽圖" },
+  { file: "17_flow10-overview.jpg", tag: "流程 10", title: "電商詳情頁", body: "一張商品照 → 6 張圖 → 一整頁。", alt: "流程 10 總覽圖" },
+  { file: "18_flow11-overview.jpg", tag: "流程 11", title: "廣告數據和策略", body: "先看別人怎麼投，再出策略。", alt: "流程 11 總覽圖" },
+  { file: "19_flow12-overview.jpg", tag: "流程 12", title: "投放廣告", body: "廣告先暫停，你核准才開。", alt: "流程 12 總覽圖" },
+];
+
+export const SAMPLE_LEGEND: [string, string][] = [
+  ["上", "進度條：你現在在第幾個流程。"],
+  ["大編號", "步驟編號和一句標題，翻到哪一頁都知道在做什麼。"],
+  ["怎麼做", "最多幾個小動作，照順序做。"],
+  ["貼給 AI", "整段複製、貼給 Grok Bot 的句子。"],
+  ["做完應該看到", "一項一項打勾，全部打勾才往下。"],
+];
+
+export type SkillBatch = { title: string; count: number; summary: string };
+
+export const BASIC_SKILLS: SkillBatch[] = [
+  { title: "第 1 批・公司規矩", count: 7,
+    summary: "例如：建立 AI 員工組織、總經理派工、整理需求單、成品送審與交付、知識庫查詢與寫回、待核准清單，以及每日工作回報。" },
+  { title: "第 2 批・社群經營", count: 9,
+    summary: "例如：建立品牌文案口氣、撰寫貼文草稿、製作知識型輪播圖文、規劃 Threads 話題文、留言關鍵字私訊、貼文登記、核准後排程發文、留言與私訊回覆草稿，以及社群數據報告。" },
+  { title: "第 3 批・生圖", count: 1,
+    summary: "例如：用你自己的 Atlas Cloud 帳號製作貼文配圖，生成前先報價，經你同意才執行。" },
+];
+
+export const ADV_SKILLS: SkillBatch[] = [
+  { title: "公司營運", count: 6,
+    summary: "例如：開箱引導、平台連線檢查、聊天接單與需求轉派、季度目標與每週追蹤，以及建立資料庫看板、登記工作產出。" },
+  { title: "行政與廣告", count: 2,
+    summary: "例如：整理收支、訂閱費與報價單草稿，以及準備廣告文案與預算；不代為付款，廣告經你核准才開啟。" },
+  { title: "市場與企劃", count: 5,
+    summary: "例如：分析目標客群、整理潛在客戶、撰寫開發訊息草稿、課程銷講稿與專欄，以及規劃短影音口播和剪輯流程。" },
+  { title: "影片與設計", count: 11,
+    summary: "例如：劇本撰寫與結構分析、分鏡與角色設定、AI 短劇規劃、文字與圖片生影片的畫面描述、多段影片連貫、商品視覺，以及電商詳情頁圖文。" },
+  { title: "開發客戶", count: 3,
+    summary: "例如：從公開資料尋找潛在客戶、撰寫個人化開發信草稿，以及安排後續跟進草稿；經你同意才寄出，對方回覆就停止跟進。" },
+];
+
+/** 比較表：[項目, 初階, 進階]。價格列與購買列在元件內處理。 */
+export const COMPARE_ROWS: [string, string, string][] = [
+  ["適合", "想先讓 AI 員工幫忙經營社群", "社群之外，還要開發客戶、做影片、電商圖、廣告"],
+  ["流程", "流程 0–6（7 個）", "流程 0–12（13 個）"],
+  ["技能", "17 個", "44 個"],
+  ["AI 員工", "總經理＋社群小編團隊（經營 1 個平台約 9 位、3 個平台約 14 位）", "總經理＋約 22 位"],
+  ["一定要接的工具", "4 個（Grok Bot、Zernio、Notion、Atlas Cloud）", "6 個"],
+  ["圖文教學 PDF", "90 頁", "168 頁"],
+  ["其他平台怎麼用", "有（Claude Code、Codex、Manus）", "有"],
+];
+
+export const GET_ITEMS: [string, string, string][] = [
+  ["①", "圖文教學 PDF", "給你看的，一步一頁，每頁印上你的授權 email。"],
+  ["②", "交給 AI 帶你做.txt", "最省事：讓你的 AI 一步一步帶你做。"],
+  ["③", "給 AI 讀的資料", "技能檔和提示詞，給 AI 讀的，你不用自己打開。"],
+];
+
+/** ld：給 FAQPage 結構化資料；佔位答案為 null，不放進去。 */
+export const FAQ: { q: string; a: string; ld: boolean }[] = [
+  { q: "除了這一包，還要花什麼錢？", a: "Grok Bot 一定要付月費（Premium 每月約 US$30 起，以官網為準）。其他工具先用免費方案。生圖用你自己的 Atlas Cloud 帳號，每次生圖前員工會先報價，你同意才生。", ld: true },
+  { q: "AI 員工會不會自己亂發文、亂回訊息？", a: "這一包的技能都寫明：發文、回覆、寄信、開廣告一律先出草稿，你說「可以」才送出。剛開始建議每一則都看過再核准。", ld: true },
+  { q: "我不是用 Grok Bot，可以用嗎？", a: "技能檔是通用格式，書裡有 Claude Code、Codex、Manus 的做法。但這一包是照 Grok Bot 寫的，「建員工」「排程」要換成替代做法。", ld: true },
+  { q: "可以分享給朋友嗎？", a: "授權限購買者本人或其公司內部使用，不可轉售、轉傳或公開分享。", ld: true },
+  { q: "可以退款嗎？", a: "數位商品一經售出，恕不退款。", ld: true },
+];
+
+export const FOOTER_LINES = [
+  "© AI大學 noncodingai.com｜本頁為試讀內容，圖片含浮水印，禁止轉載。",
+  "Grok Bot、X、Claude Code、Codex、Manus、Zernio、Notion、Atlas Cloud 為各自公司的商標，本產品與這些公司沒有合作或背書關係。",
+  "價格與平台規定以各官網為準（查詢日期 2026-11）。",
+];
