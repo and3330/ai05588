@@ -146,7 +146,7 @@ export default function AiEmployeePack() {
               <p className="ep-badge" data-testid="text-hero-badge">一次買斷・初階 {priceLabel("basic")}・進階 {priceLabel("advanced")}</p>
               <p className="ep-product" data-testid="text-product-name">一人公司｜AI 經營員工包・Grok Bot 版</p>
               <h1>一個人，也能指揮<br />一整支 <em>AI 事業軍團</em>。<span className="ep-h1-2">讓 AI 員工，幫你經營每一份事業。</span></h1>
-              <p className="ep-hero-sub" data-testid="text-hero-sub">價值 20,000 美金的 Agent 組合包，一套可下載的圖文教學＋技能檔，帶你建立自己的 AI 工作團隊。</p>
+              <p className="ep-hero-sub" data-testid="text-hero-sub">不只讓自己學會 AI，也讓你的 AI 學會工作。用可下載的圖文教學＋技能檔，從現成流程開始實作，建立自己的 AI 工作團隊。</p>
               <div className="ep-actions">
                 <JumpLink to="compare" testId="button-hero-plans" className="ep-btn ep-btn-primary">選擇我的 AI 員工包</JumpLink>
                 <JumpLink to="sample" testId="button-hero-sample" className="ep-btn ep-btn-ghost">先試讀一頁</JumpLink>
@@ -235,6 +235,12 @@ export default function AiEmployeePack() {
         <section id="compare" className="ep-sec ep-alt">
           <div className="ep-wrap">
             <SectionHead kicker="方案" title="初階版 vs 進階版" lead="兩版都是一次買斷的工具包（PDF＋檔案），不含課程或代操。Grok Bot 和其他工具的月費要另外付給各平台。" />
+            <aside className="ep-lock mb-6" aria-labelledby="pack-course-guide-h" data-testid="text-pack-course-guide">
+              <h3 id="pack-course-guide-h" className="font-bold">員工包，還是課程？看你現在需要什麼</h3>
+              <p className="mt-2"><strong>想拿現成流程開始實作：</strong>已有 AI 工具基礎、願意照步驟自行設定，選員工包，把工作規則與技能交給 AI。</p>
+              <p className="mt-2"><strong>想學會打造與調整系統：</strong>希望循序理解原理、設計自己的 AI 工作流程，可依學習目標選擇適合的課程。</p>
+              <p className="mt-2">兩者可以搭配使用，不是互相取代。員工包不包含課程、客製導入或代操服務；課程實際內容依各方案說明。</p>
+            </aside>
             <PlanCards />
             <h3 className="ep-compare-h">詳細比較</h3>
             <div className="ep-table-wrap" data-reveal>
