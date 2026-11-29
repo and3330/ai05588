@@ -172,6 +172,11 @@ export default function AiEmployeePack() {
             <div>
               <SectionHead kicker="拿到後第一頁" title="從這裡開始：兩種讀法" lead="很多人拿到一大包檔案不知道先看哪個。所以書的第 2 頁就是路線圖。" />
               <Points items={START_PTS} testId="list-start" />
+              <aside className="ep-lock" data-testid="text-integration-options">
+                <h3 className="font-bold">不綁定單一工具</h3>
+                <p>教材內提供推薦的第三方串接工具，也可依需求串接自己的系統，實際功能依各平台支援方式設定。</p>
+                <p className="mt-2">Codex、Claude、MAUSBOT 也可串接使用；「建員工」「排程」等操作需依使用平台調整。</p>
+              </aside>
             </div>
             <PageImage file="04_page-start-here.jpg" alt="試讀頁：從這裡開始" testId="img-page-start" />
           </div>

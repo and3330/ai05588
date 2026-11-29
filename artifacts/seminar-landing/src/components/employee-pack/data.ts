@@ -2,7 +2,12 @@
 // 圖片在 public/images/employee-pack-preview/，原檔不改、浮水印保留。
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-export const img = (file: string) => `${BASE}/images/employee-pack-preview/${file}`;
+const REDACTED_IMAGES = new Set([
+  "04_page-start-here.jpg", "05_flow0-overview.jpg", "10_flow5-overview.jpg",
+  "13_sample-step-5-3-blurred.jpg", "14_flow7-overview.jpg", "15_flow8-overview.jpg",
+  "16_flow9-overview.jpg", "18_flow11-overview.jpg", "19_flow12-overview.jpg",
+]);
+export const img = (file: string) => `${BASE}/images/employee-pack-preview/${REDACTED_IMAGES.has(file) ? `redacted-${file.replace(/\.jpg$/, ".webp")}` : file}`;
 
 export const NAV_LINKS = [
   { id: "start", label: "怎麼開始" },
@@ -26,7 +31,7 @@ export const CHECK_PTS: Pt[] = [
   { mark: "1", title: "要有 Grok Bot 的付費方案", body: "X 訂閱的 Premium（每月約 US$30 起）、Super、Ultra 都含 Grok Bot。價格以 xAI 官網為準。" },
   { mark: "2", title: "在 X 上用「@bot」有地區限制", body: "帳號登記在歐盟、英國、澳洲、冰島、列支敦士登、挪威，現在還不能在 X 上用「@bot」。Grok Bot App 照樣能用，這一包的步驟都在 App 裡做。" },
   { mark: "3", title: "中國大陸、俄羅斯實際上用不了", body: "連不到 X 和 grok.com，App Store 也沒有 Grok。" },
-  { mark: "4", title: "沒有 Grok Bot，也能用 Claude Code、Codex、Manus", body: "技能檔是通用格式。書裡有「其他平台怎麼用」，但「建員工」「排程」要換成替代做法。" },
+  { mark: "4", title: "也可使用其他 AI 平台", body: "技能檔是通用格式。書裡有「其他平台怎麼用」，但「建員工」「排程」要換成替代做法。" },
 ];
 
 export const START_PTS: Pt[] = [
@@ -44,7 +49,7 @@ export const BASIC_FLOWS: Flow[] = [
   { file: "09_flow4-overview.jpg", tag: "流程 4", title: "第一次試跑", body: "給總經理一件小事，看公司動起來。", alt: "流程 4 總覽圖" },
   { file: "10_flow5-overview.jpg", tag: "流程 5", title: "生圖", body: "讓員工幫你做貼文圖（先報價）。", alt: "流程 5 總覽圖" },
   { file: "11_flow6-overview.jpg", tag: "流程 6", title: "發文和回文", body: "你說「可以」才發文、回留言。", alt: "流程 6 總覽圖" },
-  { file: "12_other-platforms-overview.jpg", tag: "另附", title: "其他平台怎麼用", body: "Claude Code、Codex、Manus 的替代做法。", alt: "其他平台怎麼用 總覽圖" },
+  { file: "12_other-platforms-overview.jpg", tag: "另附", title: "其他平台怎麼用", body: "其他 AI 平台的串接與替代做法。", alt: "其他平台怎麼用 總覽圖" },
 ];
 
 export const ADV_FLOWS: Flow[] = [
@@ -72,7 +77,7 @@ export const BASIC_SKILLS: SkillBatch[] = [
   { title: "第 2 批・社群經營", count: 9,
     summary: "例如：建立品牌文案口氣、撰寫貼文草稿、製作知識型輪播圖文、規劃 Threads 話題文、留言關鍵字私訊、貼文登記、核准後排程發文、留言與私訊回覆草稿，以及社群數據報告。" },
   { title: "第 3 批・生圖", count: 1,
-    summary: "例如：用你自己的 Atlas Cloud 帳號製作貼文配圖，生成前先報價，經你同意才執行。" },
+    summary: "例如：串接你自己的生圖服務帳號製作貼文配圖，生成前先報價，經你同意才執行。" },
 ];
 
 export const ADV_SKILLS: SkillBatch[] = [
@@ -94,9 +99,9 @@ export const COMPARE_ROWS: [string, string, string][] = [
   ["流程", "流程 0–6（7 個）", "流程 0–12（13 個）"],
   ["技能", "17 個", "44 個"],
   ["AI 員工", "總經理＋社群小編團隊（經營 1 個平台約 9 位、3 個平台約 14 位）", "總經理＋約 22 位"],
-  ["一定要接的工具", "4 個（Grok Bot、Zernio、Notion、Atlas Cloud）", "6 個"],
+  ["教材示範的工具", "4 個；書內有推薦工具，也可依需求串接自己的系統", "6 個；書內有推薦工具，也可依需求串接自己的系統"],
   ["圖文教學 PDF", "90 頁", "168 頁"],
-  ["其他平台怎麼用", "有（Claude Code、Codex、Manus）", "有"],
+  ["其他平台怎麼用", "有，提供替代串接做法", "有，提供替代串接做法"],
 ];
 
 export const GET_ITEMS: [string, string, string][] = [
@@ -107,15 +112,15 @@ export const GET_ITEMS: [string, string, string][] = [
 
 /** ld：給 FAQPage 結構化資料；佔位答案為 null，不放進去。 */
 export const FAQ: { q: string; a: string; ld: boolean }[] = [
-  { q: "除了這一包，還要花什麼錢？", a: "Grok Bot 一定要付月費（Premium 每月約 US$30 起，以官網為準）。其他工具先用免費方案。生圖用你自己的 Atlas Cloud 帳號，每次生圖前員工會先報價，你同意才生。", ld: true },
+  { q: "除了這一包，還要花什麼錢？", a: "AI 平台與第三方串接工具的訂閱費或用量費須另付，以各平台規定為準。教材內提供推薦工具，也可依需求串接自己的系統。每次生圖前員工會先報價，你同意才生。", ld: true },
   { q: "AI 員工會不會自己亂發文、亂回訊息？", a: "這一包的技能都寫明：發文、回覆、寄信、開廣告一律先出草稿，你說「可以」才送出。剛開始建議每一則都看過再核准。", ld: true },
-  { q: "我不是用 Grok Bot，可以用嗎？", a: "技能檔是通用格式，書裡有 Claude Code、Codex、Manus 的做法。但這一包是照 Grok Bot 寫的，「建員工」「排程」要換成替代做法。", ld: true },
+  { q: "我不是用 Grok Bot，可以用嗎？", a: "技能檔是通用格式，書裡有其他 AI 平台的做法。這一包以 Grok Bot 示範，「建員工」「排程」需依使用平台支援的方式調整。", ld: true },
   { q: "可以分享給朋友嗎？", a: "授權限購買者本人或其公司內部使用，不可轉售、轉傳或公開分享。", ld: true },
   { q: "可以退款嗎？", a: "數位商品一經售出，恕不退款。", ld: true },
 ];
 
 export const FOOTER_LINES = [
   "© AI大學 noncodingai.com｜本頁為試讀內容，圖片含浮水印，禁止轉載。",
-  "Grok Bot、X、Claude Code、Codex、Manus、Zernio、Notion、Atlas Cloud 為各自公司的商標，本產品與這些公司沒有合作或背書關係。",
+  "本頁提及的平台與工具名稱為各自公司的商標，本產品與這些公司沒有合作或背書關係。",
   "價格與平台規定以各官網為準（查詢日期 2026-11）。",
 ];
