@@ -22,6 +22,8 @@
 .ep-pf-does li { position: relative; padding-left: 20px; font-size: 15.5px; }
 .ep-pf-does li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 9px; height: 5px; border-left: 2.5px solid var(--ep-violet); border-bottom: 2.5px solid var(--ep-violet); transform: rotate(-45deg); }
 .ep-pf-gate { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--ep-soft); color: var(--ep-violet-d); font-size: 14px; font-weight: 700; line-height: 1.5; }
+.ep-pf-summary { margin: 14px 0 18px; color: var(--ep-sub); font-size: 16px; line-height: 1.8; flex: 1; }
+.ep-pf-details summary:focus-visible { outline: 3px solid var(--ep-violet); outline-offset: 4px; }
 
 .ep-pf-list { background: #fff; border: 1.5px solid var(--ep-line); border-radius: 20px; padding: 24px; }
 .ep-pf-list-h { margin: 0; font-size: 20px; font-weight: 900; }

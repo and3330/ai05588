@@ -1,4 +1,4 @@
-import { Megaphone, BarChart3, Target, MessagesSquare, UserRound, Bot, KeyRound, Globe2, type LucideIcon } from "lucide-react";
+import { Megaphone, BarChart3, Target, MessagesSquare, type LucideIcon } from "lucide-react";
 import { SectionHead } from "./parts";
 import "./platform-capabilities.css";
 
@@ -9,13 +9,6 @@ const CAPS: Cap[] = [
   { id: "analytics", icon: BarChart3, title: "數據分析", does: ["整理成效數據", "產出週報／月報", "提出調整建議"], gate: "建議僅供判斷，不保證投報率" },
   { id: "ads", icon: Target, title: "投放廣告", adv: true, does: ["寫廣告文案", "規劃預算與策略", "走核准後的投放流程"], gate: "不會自行花錢，預算由你核准" },
   { id: "service", icon: MessagesSquare, title: "自動客服", does: ["收集留言與私訊", "整理常見問題", "擬好回覆草稿"], gate: "依你設定的核准流程才對外送出" },
-];
-
-const CHAIN: { icon: LucideIcon; t: string; d: string }[] = [
-  { icon: UserRound, t: "你", d: "設定帳號、權限與核准規則" },
-  { icon: Bot, t: "AI 員工", d: "員工包提供的技能與工作規則" },
-  { icon: KeyRound, t: "你授權的連接工具", d: "第三方服務，需自行申請，費用另計" },
-  { icon: Globe2, t: "各平台", d: "社群、訊息、廣告、商店…" },
 ];
 
 const SOCIAL = ["TikTok", "Instagram", "Facebook", "YouTube", "LinkedIn", "X", "Google Business", "Threads", "Snapchat", "Pinterest"];
@@ -40,20 +33,9 @@ export function PlatformCapabilities() {
         <SectionHead
           center
           kicker="AI 員工能做什麼"
-          title={<span id="platforms-h">經營社群、分析、投廣告、客服<br className="ep-pf-br" />交給 AI 員工，用的是<em>你的</em>工具</span>}
-          lead="這不是另一套要訂閱的軟體。員工包提供 AI 員工與工作規則；它們透過你授權的連接工具，操作你自己的平台帳號——重要動作都先經過你核准。"
+          title={<span id="platforms-h">四件事，讓 AI 員工幫你做</span>}
+          lead="你決定方向，AI 準備內容、整理數據。發文、回覆與廣告預算，由你核准。"
         />
-
-        <ol className="ep-pf-chain" data-reveal data-testid="list-platform-chain" aria-label="運作關係">
-          {CHAIN.map(({ icon: I, t, d }, i) => (
-            <li key={t} className={i === 1 ? "is-pack" : ""}>
-              <span className="ep-pf-ic" aria-hidden="true"><I size={22} /></span>
-              <strong>{t}</strong>
-              <span>{d}</span>
-              {i === 1 && <em className="ep-pf-tag">員工包提供</em>}
-            </li>
-          ))}
-        </ol>
 
         <ul className="ep-pf-caps">
           {CAPS.map(({ id, icon: I, title, adv, does, gate }, i) => (
@@ -63,15 +45,15 @@ export function PlatformCapabilities() {
                 <h3>{title}</h3>
                 {adv && <span className="ep-pf-adv">進階版</span>}
               </div>
-              <ul className="ep-pf-does">{does.map(d => <li key={d}>{d}</li>)}</ul>
+              <p className="ep-pf-summary">{does.join("、")}。</p>
               <p className="ep-pf-gate">{gate}</p>
             </li>
           ))}
         </ul>
 
         <div className="ep-pf-list" data-reveal>
-          <h3 className="ep-pf-list-h">可連接的平台與服務（{TOTAL} 項串接）</h3>
-          <p className="ep-pf-sub">社群主力 10 個：</p>
+          <h3 className="ep-pf-list-h">用在你熟悉的平台</h3>
+          <p className="ep-pf-sub">透過你授權的第三方工具，連接自己的帳號。</p>
           <ul className="ep-pf-chips ep-pf-chips-main" data-testid="list-social-platforms">
             {SOCIAL.map(p => <li key={p}>{p}</li>)}
           </ul>
@@ -89,9 +71,11 @@ export function PlatformCapabilities() {
               ))}
             </div>
           </details>
-          <p className="ep-pf-note" data-testid="text-platform-disclaimer">
-            教材提供員工與工作流程；平台連接須另行設定授權，實際能力依平台 API、帳號權限與第三方方案而異；平台清單不代表每個平台都有發文、分析、廣告與客服全功能，也不代表教材逐一示範所有平台。部分平台需特定帳號類型，例如 LINE 官方帳號、Instagram 專業帳號，並需相應授權；第三方連接服務費用另計。
-          </p>
+          <p className="ep-pf-sub" data-testid="text-platform-disclaimer">員工包是教學與技能檔，不是代操軟體；第三方工具需自行設定，費用另計。</p>
+          <details className="ep-pf-details">
+            <summary>串接前要知道</summary>
+            <p className="ep-pf-note">可用功能依平台 API、帳號權限及第三方方案而定，並非每個平台都支援上述全部功能，教材也不逐一示範所有平台。部分服務需使用 LINE 官方帳號、Instagram 專業帳號等特定帳號類型，並完成授權。</p>
+          </details>
         </div>
       </div>
     </section>

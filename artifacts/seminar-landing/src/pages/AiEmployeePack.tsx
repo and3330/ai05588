@@ -141,7 +141,7 @@ export default function AiEmployeePack() {
         {/* 3.1 主視覺 */}
         <section id="hero" className="ep-sec ep-hero">
           <div className="ep-hero-glow" aria-hidden="true" />
-          <div className="ep-wrap ep-hero-grid">
+          <div className="ep-wrap ep-hero-grid ep-hero-with-video">
             <div className="ep-hero-copy">
               <p className="ep-badge" data-testid="text-hero-badge">一次買斷・初階 {priceLabel("basic")}・進階 {priceLabel("advanced")}</p>
               <p className="ep-product" data-testid="text-product-name">一人公司｜AI 經營員工包・Grok Bot 版</p>
@@ -155,6 +155,16 @@ export default function AiEmployeePack() {
                 {HERO_FEATURES.map(([k, v]) => <li key={k}><b>{k}</b>・{v}</li>)}
               </ul>
             </div>
+            <IntroVideo embedded />
+          </div>
+        </section>
+
+        <PlatformCapabilities />
+        <EarlyDelivery />
+        <section className="ep-sec ep-video-sec" aria-labelledby="pack-covers-title">
+          <div className="ep-wrap ep-narrow">
+            <SectionHead kicker="員工包方案" title="初階版與進階版" />
+            <h2 id="pack-covers-title" className="sr-only">員工包封面與價格</h2>
             <div className="ep-covers">
               <figure className="ep-cover ep-cover-a">
                 <PageImage file="01_cover-basic.jpg" alt="初階版封面" eager testId="img-cover-basic" />
@@ -167,10 +177,6 @@ export default function AiEmployeePack() {
             </div>
           </div>
         </section>
-
-        <PlatformCapabilities />
-        <EarlyDelivery />
-        <IntroVideo />
 
         {/* 3.3 從這裡開始 */}
         <section id="start" className="ep-sec">

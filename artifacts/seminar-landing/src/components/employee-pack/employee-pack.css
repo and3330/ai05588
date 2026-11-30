@@ -251,6 +251,12 @@
 .ep-plan .ep-btn { width: 100%; white-space: normal; }
 .ep-compare-h { font-size: 18px; font-weight: 900; margin: 0 0 12px; color: var(--ep-violet-d); }
 .ep-video { display: block; width: 100%; border-radius: 16px; background: var(--ep-ink); box-shadow: var(--ep-shadow); }
+.ep-hero-video { min-width: 0; display: flex; justify-content: center; scroll-margin-top: 150px; }
+.ep-hero-video .ep-video { width: auto; max-width: 100%; height: auto; max-height: 560px; object-fit: contain; }
+@media (max-width: 900px) {
+  .ep-hero-with-video .ep-hero-video { grid-row: 1; }
+  .ep-hero-video .ep-video { max-height: 65svh; }
+}
 @media (max-width: 767px) {
   .ep-plans { grid-template-columns: 1fr; gap: 14px; }
   .ep-plan { padding: 18px; }

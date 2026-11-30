@@ -50,9 +50,16 @@ export function EarlyDelivery() {
 }
 
 /** 介紹影片：PACK.introVideoUrl 為空時整段不顯示。 */
-export function IntroVideo() {
+export function IntroVideo({ embedded = false }: { embedded?: boolean } = {}) {
   const url = PACK.introVideoUrl;
   if (!url) return null;
+  if (embedded) return (
+    <div id="intro-video" className="ep-hero-video" data-testid="section-intro-video">
+      <video className="ep-video" src={url} controls playsInline preload="metadata" aria-label="AI 員工包介紹影片" data-testid="video-intro">
+        你的瀏覽器不支援影片播放。
+      </video>
+    </div>
+  );
   return (
     <section id="intro-video" className="ep-sec ep-video-sec" data-testid="section-intro-video">
       <div className="ep-wrap ep-narrow">
