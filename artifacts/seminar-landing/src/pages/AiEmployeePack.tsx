@@ -160,7 +160,7 @@ const PAINS = [
 ];
 
 const TOOL_FILES = [
-  { title: "① 先看我（圖文教學）.pdf", body: "給你看的。一步一張圖，每一步都有「做完應該看到什麼」檢查清單。初階 89 頁、進階 178 頁。" },
+  { title: "① 先看我（圖文教學）.pdf", body: "給你看的。一步一張圖，每個流程都有「做完應該看到什麼」檢查清單。初階 90 頁、進階 168 頁。" },
   { title: "② 交給 AI 帶你做.txt", body: "最省事的用法。複製裡面那一句，貼給你的 Grok Bot，它就從第 0 步開始帶你。" },
   { title: "③ 給 AI 讀的資料", body: "給 AI 讀的，你不用打開。裡面是技能、角色、每一步的提示詞和檢查清單。" },
 ];
@@ -219,7 +219,7 @@ const OPPORTUNITIES = [
 ];
 
 const PLAN_ROWS: [string, string, string][] = [
-  ["圖文教學 PDF（一步一張圖）", "✓（89 頁）", "✓（178 頁）"],
+  ["圖文教學 PDF（一步一張圖）", "✓（90 頁）", "✓（168 頁）"],
   ["「交給 AI 帶你做」一句話啟動", "✓", "✓"],
   ["技能數量", "17 個", "44 個"],
   ["角色（AI 員工）數量", "10 個", "27 個（含 2 個選配）"],
@@ -235,7 +235,6 @@ const PLAN_ROWS: [string, string, string][] = [
   ["11 廣告數據分析（競品廣告研究）", "—", "✓"],
   ["12 投廣告（Meta，先建成暫停）", "—", "✓"],
   ["其他平台用法（Claude Code／Codex）", "✓", "✓"],
-  ["之後的改版", "✓", "✓"],
 ];
 
 const VALUE_STACK: [string, string][] = [
@@ -243,10 +242,8 @@ const VALUE_STACK: [string, string][] = [
   ["寫好的技能（初階 17 個／進階 44 個），每個都有步驟和檢查清單", "自己一個一個寫、一個一個測"],
   ["「先草稿、你同意才送出」的安全規則，寫進每一步", "自己想護欄，出錯才發現"],
   ["每一步的提示詞，複製貼上就能用", "自己試哪句話 AI 才聽得懂"],
-  ["圖文教學 PDF（初階 89 頁／進階 178 頁）", "自己找教學、拼湊資料"],
+  ["圖文教學 PDF（初階 90 頁／進階 168 頁）", "自己找教學、拼湊資料"],
   ["「交給 AI 帶你做」：AI 一次教你一步", "自己卡關、自己查"],
-  ["之後的改版，免費給購買者", "工具一改版就要重來"],
-  ["創辦人花 US$20,000 試錯換來的整套流程", "你自己的錢和時間"],
 ];
 
 const COMPARE: [string, string, string, string][] = [
@@ -477,7 +474,7 @@ function StickyBuyBar({ hidden, barRef }: { hidden: boolean; barRef: RefObject<H
         >
           <span className="aep-sbtn-main">我要買進階</span>
           <span className="aep-sbtn-sub">US${PLANS.advanced.price}</span>
-          <span className="aep-sbtn-badge" aria-hidden="true">最多人選</span>
+          <span className="aep-sbtn-badge" aria-hidden="true">推薦</span>
         </a>
       </div>
     </nav>
@@ -641,7 +638,7 @@ export default function AiEmployeePack() {
             <div>
               <BlurFade delay={0.05}><span className="aep-eyebrow">AI大學｜AI Agent 員工包</span></BlurFade>
               <BlurFade delay={0.15}>
-                <h1>我花了 US$20,000 試錯的 AI 公司，<br />整套放進來，送給你。</h1>
+                <h1>我自己在用的 AI 公司，整理成一包。<br />讓你的 AI 一步一步帶你建起來。</h1>
               </BlurFade>
               <BlurFade delay={0.3}>
                 <p className="aep-lead">寫貼文、做圖、排程、回留言私訊（進階還會找客戶、做影片、投廣告），<br className="aep-br-wide" />都交給你自己的 Grok Bot 員工。<br />它一步一步帶你建好，每一件事都等你按同意。</p>
@@ -649,7 +646,7 @@ export default function AiEmployeePack() {
               </BlurFade>
               <BlurFade delay={0.4}>
                 <BuyPair position="hero" />
-                <p className="aep-small aep-buy-note">一次付清，數位檔案，之後改版免費給購買者。<Todo>【待確認：中文頁價格顯示美金或台幣（台幣換算多少）】</Todo></p>
+                <p className="aep-small aep-buy-note">一次付清｜數位檔案｜售價未含稅<Todo>【待確認：中文頁價格顯示美金或台幣（台幣換算多少）】</Todo></p>
                 <ul className="aep-points">
                   <li>創辦人每天在跑的整套系統</li>
                   <li>一句話，讓 AI 帶你做</li>
@@ -671,7 +668,6 @@ export default function AiEmployeePack() {
             </Placeholder>
             <div className="aep-story">
               <H2>我把花大錢換來的整套系統，全部放進這一包。</H2>
-              <p>我是安廷。這幾年，我花了 US$20,000 在 AI 工具、系統和試錯上，<br />用 AI 做了 50 個專案，而且每一個現在都在運作，<br />靠的就是這一組 AI 員工。</p>
               <p>一開始，我也是一個指令、一個指令下。<br />每換一個對話，就重講一次品牌、口氣、哪些話不能說。<br />AI 寫出來一股 AI 味，還會自己編數字。</p>
               <p>錢花了，時間也花了，我才想通一件事：<br /><strong>AI 不缺聰明，缺的是一套公司規矩。</strong></p>
               <p>所以我把公司拆成一個一個職位：<br />總經理負責派工，小編寫文、做圖，私訊管家回訊息，業務助理找客戶。<br />每一位都有寫好的技能和檢查清單，<br />花錢、發布、寄信，一定要等我按同意。</p>
@@ -686,9 +682,8 @@ export default function AiEmployeePack() {
           </div>
           <div className="aep-wide">
             <ul className="aep-statline">
-              <li><strong>US$20,000</strong><span>投入 AI 系統與試錯</span></li>
-              <li><strong>50 個</strong><span>用 AI 做出、正在運作的專案</span></li>
-              <li><strong>1,000+</strong><span>位學員</span></li>
+              <li><strong>初階</strong><span>17 個技能・10 種角色・7 個流程・圖文 PDF 90 頁</span></li>
+              <li><strong>進階</strong><span>44 個技能・27 種角色（含 2 種選配）・13 個流程・圖文 PDF 168 頁</span></li>
             </ul>
             <blockquote className="aep-pull">你買的不是一堂課，也不是理論。<br />是一間正在運作的 AI 公司，每天在用的工作手冊。</blockquote>
           </div>
@@ -844,8 +839,8 @@ export default function AiEmployeePack() {
             <p className="aep-center aep-sub">兩個方案都是一次付清。初階先讓 AI 幫你顧社群；進階再幫你找客戶、做影片、投廣告。</p>
             <div className="aep-plans">
               <div className="aep-plan aep-plan-adv">
-                <span className="aep-badge">最多人選</span>
-                <p className="aep-badge-todo"><Todo>【待確認：上市初期沒有銷售數據，建議先改成「最完整」或「推薦」，有數據再換回「最多人選」】</Todo></p>
+                <span className="aep-badge">推薦</span>
+                <p className="aep-badge-todo"><Todo>【待確認：上市初期沒有銷售數據，徽章暫用「推薦」，有數據再決定】</Todo></p>
                 <h3>{PLANS.advanced.title}</h3>
                 <p className="aep-price">US$69<span>（一次付清）</span></p>
                 <p>社群顧好之後，再幫你開發客戶、做影片、做詳情頁、投廣告。</p>
@@ -854,7 +849,7 @@ export default function AiEmployeePack() {
                   <li>第 00–12 步，含初階版全部內容</li>
                   <li>自動開發客戶：找名單 → 寫開發信 → 你同意才寄 → 第 3、7 天跟進</li>
                   <li>數據小鎮、生成影片、電商詳情頁、廣告數據分析、投廣告</li>
-                  <li>圖文教學 PDF 178 頁</li>
+                  <li>圖文教學 PDF 168 頁</li>
                 </ul>
                 <BuyButton plan="advanced" position="plans" label="我要買進階" />
               </div>
@@ -866,7 +861,7 @@ export default function AiEmployeePack() {
                   <li>17 個技能、10 個角色</li>
                   <li>第 00–06 步</li>
                   <li>社群經營：寫貼文、做貼文圖、排程、回留言和私訊</li>
-                  <li>圖文教學 PDF 89 頁</li>
+                  <li>圖文教學 PDF 90 頁</li>
                 </ul>
                 <BuyButton plan="basic" position="plans" label="我要買初階" />
               </div>
@@ -1027,7 +1022,7 @@ export default function AiEmployeePack() {
               <div className="aep-path-a"><h3>繼續自己來</h3><p>每天想題目、寫文案、回私訊、找客戶，一個人扛一間公司。</p></div>
               <div className="aep-path-b"><h3>從我的系統開始</h3><p>今天就讓 Grok Bot 帶你，把 AI 員工一位一位建起來，你只負責看和按同意。</p></div>
             </div>
-            <p className="aep-big aep-center">我花了 US$20,000 才走到這裡。你不用。</p>
+            <p className="aep-big aep-center">我走過的路，整理好了。你可以直接從這裡開始。</p>
             <div className="aep-mini-plans">
               <div className="aep-mini aep-mini-adv">
                 <h3>進階版 US$69</h3>
