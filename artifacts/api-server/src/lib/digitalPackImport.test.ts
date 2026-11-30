@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { Readable, Writable } from "node:stream";
 import {
-  checkProbeBase, EMPLOYEE_PACK_V15, parsePackImportArgs, planPackImport, runPackImport, withoutAddresses,
+  checkProbeBase, EMPLOYEE_PACK_V15, EMPLOYEE_PACK_V15_PDFS, EMPLOYEE_PACK_V15_ZIPS, parsePackImportArgs, planPackImport,
+  runPackImport, withoutAddresses,
   type PackFileRow, type PackImportDeps, type PackManifestRow, type PackProduct,
 } from "./digitalPackImport";
 import { checkDigitalImportUrl, DIGITAL_SEED_PRODUCTS, isIssuedDigitalStoragePath, newDigitalStoragePath } from "./digitalProductPolicy";
@@ -18,9 +19,19 @@ const zipOf = (length: number, fill: number) => {
   return body;
 };
 
-/** The real four rows, with small stand-in sizes so the fake CDN can serve them. */
+const pdfOf = (length: number, fill: number) => {
+  const body = new Uint8Array(length).fill(fill);
+  body.set(new TextEncoder().encode("%PDF-1.7"));
+  return body;
+};
+
+/** The real four zip rows, with small stand-in sizes so the fake CDN can serve them. */
 const SIZES = [64, 96, 80, 112];
-const MANIFEST: PackManifestRow[] = EMPLOYEE_PACK_V15.map((row, i) => ({ ...row, sizeBytes: SIZES[i] }));
+const MANIFEST: PackManifestRow[] = EMPLOYEE_PACK_V15_ZIPS.map((row, i) => ({ ...row, sizeBytes: SIZES[i] }));
+/** The real four PDF rows, and the full list the script runs: per product and language, the PDF and then the zip. */
+const PDF_SIZES = [72, 104, 88, 120];
+const PDFS: PackManifestRow[] = EMPLOYEE_PACK_V15_PDFS.map((row, i) => ({ ...row, sizeBytes: PDF_SIZES[i] }));
+const FULL: PackManifestRow[] = MANIFEST.flatMap((zip, i) => [PDFS[i], zip]);
 
 function world(options: {
   manifest?: PackManifestRow[];
@@ -42,6 +53,7 @@ function world(options: {
   const requested: string[] = [];
   const removed: string[] = [];
   const probed: string[] = [];
+  const moves: Array<{ fileId: number; sortOrder: number }> = [];
   const out: string[] = [];
   let lockCalls = 0;
   let nextId = 100;
@@ -55,12 +67,18 @@ function world(options: {
       files.push(row);
       return row;
     },
+    setFileSortOrder: async (fileId, sortOrder) => {
+      moves.push({ fileId, sortOrder });
+      const row = files.find(f => f.id === fileId);
+      if (row) row.sortOrder = sortOrder;
+      return Boolean(row);
+    },
     importDeps: {
       fetch: async (url, init) => {
         requested.push(url);
         assert.equal(init.redirect, "manual");
         const row = manifest.find(r => r.url === url);
-        const body = options.served && url in options.served ? options.served[url] : row ? zipOf(row.sizeBytes, manifest.indexOf(row) + 1) : null;
+        const body = options.served && url in options.served ? options.served[url] : row ? (url.endsWith(".pdf") ? pdfOf : zipOf)(row.sizeBytes, manifest.indexOf(row) + 1) : null;
         if (!body) return new Response(null, { status: 404 });
         return new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(body); c.close(); } }), { status: 200 });
       },
@@ -87,8 +105,23 @@ function world(options: {
   };
   const run = (flags: Partial<{ commit: boolean; verify: boolean; sha256: boolean }> = {}) =>
     runPackImport(deps, manifest, { commit: false, verify: false, sha256: false, ...flags });
-  return { deps, run, manifest, products, productsBefore, files, stored, requested, removed, probed, out, lockCalls: () => lockCalls };
+  return { deps, run, manifest, products, productsBefore, files, stored, requested, removed, probed, moves, out, lockCalls: () => lockCalls };
 }
+
+/** The state round 6 leaves behind: the four zips imported, no PDF yet. The world then runs the full list. */
+async function withZipsImported() {
+  const w = world({ manifest: FULL });
+  const first = await runPackImport(w.deps, MANIFEST, { commit: true, verify: false, sha256: false });
+  assert.deepEqual(first, { ok: true, added: 4, skipped: 0, errors: [] });
+  w.requested.length = 0;
+  w.out.length = 0;
+  return w;
+}
+
+/** File names of one product and language in the order "My Downloads" lists them: sort_order, then id. */
+const listedNames = (files: PackFileRow[], productId: number, lang: string) =>
+  files.filter(f => f.productId === productId && f.lang === lang)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id).map(f => f.fileName);
 
 /** Nothing printed or returned may show where a file came from. */
 function assertNoAddress(w: ReturnType<typeof world>, result?: unknown) {
@@ -96,7 +129,8 @@ function assertNoAddress(w: ReturnType<typeof world>, result?: unknown) {
   for (const needle of ["://", "b-cdn", "gork", "/packs/"]) assert.equal(text.includes(needle), false, `output must not contain "${needle}"`);
 }
 
-test("the v1.5 list is the four rows the owner asked for: two products, two languages each, zip only", () => {
+test("the v1.5 zip rows are the four the owner asked for: two products, two languages each", () => {
+  const EMPLOYEE_PACK_V15 = EMPLOYEE_PACK_V15_ZIPS;
   assert.deepEqual(EMPLOYEE_PACK_V15.map(r => [r.slug, r.lang, r.sizeBytes, r.priceUsdCents]), [
     ["ai-employee-pack-basic", "zh", 5_112_405, 2900],
     ["ai-employee-pack-advanced", "zh", 9_763_605, 6900],
@@ -121,7 +155,7 @@ test("the v1.5 list is the four rows the owner asked for: two products, two lang
 });
 
 test("dry run (the default): lists four additions, downloads nothing, writes nothing, takes no lock", async () => {
-  for (const manifest of [MANIFEST, EMPLOYEE_PACK_V15]) {
+  for (const manifest of [MANIFEST, EMPLOYEE_PACK_V15_ZIPS]) {
     const w = world({ manifest });
     const result = await w.run();
     assert.deepEqual(result, { ok: true, added: 0, skipped: 0, errors: [] });
@@ -310,9 +344,9 @@ test("an address outside the allow-list is refused before anything is downloaded
 
 test("same file name with a different size is a conflict, not a second copy", async () => {
   const w = world();
-  w.files.push({ id: 7, productId: 1, lang: "zh", displayName: "old", storagePath: newDigitalStoragePath(), fileName: "grokbot-employee-pack-basic-zh-v1.5.zip", sizeBytes: 63 });
+  w.files.push({ id: 7, productId: 1, lang: "zh", displayName: "old", storagePath: newDigitalStoragePath(), fileName: "grokbot-employee-pack-basic-zh-v1.5.zip", sizeBytes: 63, sortOrder: 1 });
   // Same name on the other language or the other product is unrelated.
-  w.files.push({ id: 8, productId: 1, lang: "en", displayName: "x", storagePath: newDigitalStoragePath(), fileName: "grokbot-employee-pack-basic-zh-v1.5.zip", sizeBytes: 64 });
+  w.files.push({ id: 8, productId: 1, lang: "en", displayName: "x", storagePath: newDigitalStoragePath(), fileName: "grokbot-employee-pack-basic-zh-v1.5.zip", sizeBytes: 64, sortOrder: 1 });
   const result = await w.run({ commit: true });
   assert.equal(result.ok, false);
   assert.match(result.errors.join("\n"), /已有同名但大小不同的檔案（file id 7，63 bytes）/);
@@ -438,4 +472,231 @@ test("planning reads only: one row per manifest line, each with its own verdict"
   // A language that is switched off is pointed out, not silently imported.
   await w.run();
   assert.equal(w.out.filter(l => l.includes("這個語言版本目前沒有開啟")).length, 1);
+});
+
+// ---------- Round 7: a PDF per product and language, listed before its zip ----------
+
+test("the full v1.5 list: per product and language the PDF to read first, then the zip; the zip rows are untouched", () => {
+  assert.equal(EMPLOYEE_PACK_V15.length, 8);
+  assert.deepEqual(EMPLOYEE_PACK_V15_PDFS.map(r => [r.slug, r.lang, r.sizeBytes, r.priceUsdCents]), [
+    ["ai-employee-pack-basic", "zh", 6_402_713, 2900],
+    ["ai-employee-pack-advanced", "zh", 11_291_204, 6900],
+    ["ai-employee-pack-basic", "en", 4_967_255, 2900],
+    ["ai-employee-pack-advanced", "en", 9_580_733, 6900],
+  ]);
+  assert.deepEqual(EMPLOYEE_PACK_V15_PDFS.map(r => r.displayName), [
+    "① 先看這份：AI Agent 員工包｜初階版 操作手冊（PDF）v1.5", "① 先看這份：AI Agent 員工包｜進階版 操作手冊（PDF）v1.5",
+    "① Start here: AI Agent Employee Pack - Basic guide (PDF) v1.5", "① Start here: AI Agent Employee Pack - Advanced guide (PDF) v1.5",
+  ]);
+  for (let i = 0; i < 4; i++) {
+    const [pdf, zip] = [EMPLOYEE_PACK_V15[i * 2], EMPLOYEE_PACK_V15[i * 2 + 1]];
+    assert.equal(pdf, EMPLOYEE_PACK_V15_PDFS[i]);
+    assert.equal(zip, EMPLOYEE_PACK_V15_ZIPS[i], "the zip row is the round-6 row itself, display name included");
+    assert.deepEqual([pdf.slug, pdf.lang, pdf.priceUsdCents], [zip.slug, zip.lang, zip.priceUsdCents]);
+    // Same folder, same name as the zip, only the extension differs.
+    assert.equal(pdf.url, zip.url.replace(/\.zip$/, ".pdf"));
+    assert.equal(checkDigitalImportUrl(pdf.url).ok, true);
+  }
+  // The script runs the full list.
+  const script = fs.readFileSync(new URL("../scripts/importDigitalPackFiles.ts", import.meta.url), "utf8");
+  assert.match(script, /\}, EMPLOYEE_PACK_V15, \{ commit: args\.commit/);
+  assert.match(script, /setFileSortOrder: adminSetFileSortOrder/);
+});
+
+test("zips already imported, dry run: four PDFs to add, four zips already there, the order shown, nothing touched", async () => {
+  const w = await withZipsImported();
+  const snapshot = JSON.stringify(w.files);
+  const result = await w.run();
+  assert.deepEqual(result, { ok: true, added: 0, skipped: 4, errors: [] });
+  const text = w.out.join("\n");
+  assert.match(text, /預演結果：會新增 4、已存在 4、有問題 0、會調整排序 0/);
+  assert.equal(w.out.filter(l => l.startsWith("[新增]") && l.includes(".pdf") && l.includes("會新增（排序 0）")).length, 4);
+  assert.equal(w.out.filter(l => l.startsWith("[跳過]") && l.includes(".zip") && l.includes("已存在")).length, 4);
+  assert.equal(w.out.filter(l => l.startsWith("[調整排序]")).length, 0);
+  assert.match(text, /\[順序\] ai-employee-pack-basic\/zh {2}完成後：grokbot-employee-pack-basic-zh-v1\.5\.pdf（排序 0） → grokbot-employee-pack-basic-zh-v1\.5\.zip（排序 1）/);
+  assert.equal(w.out.filter(l => l.startsWith("[順序]")).length, 4);
+  assert.equal(w.requested.length, 0);
+  assert.equal(w.moves.length, 0);
+  assert.equal(JSON.stringify(w.files), snapshot);
+  assert.equal(w.stored.size, 4);
+  assertNoAddress(w, result);
+});
+
+test("zips already imported, --commit: only the PDFs are downloaded, each lands before its zip, the zip rows do not change", async () => {
+  const w = await withZipsImported();
+  const zipsBefore = JSON.stringify(w.files);
+  const result = await w.run({ commit: true });
+  assert.deepEqual(result, { ok: true, added: 4, skipped: 4, errors: [] });
+  assert.deepEqual(w.requested, PDFS.map(r => r.url), "the zips are not downloaded again");
+  assert.equal(w.moves.length, 0, "no existing row is moved");
+  assert.equal(JSON.stringify(w.files.slice(0, 4)), zipsBefore);
+  assert.equal(w.files.length, 8);
+  assert.equal(w.stored.size, 8);
+
+  const added = w.files.slice(4) as Array<PackFileRow & { contentType: string }>;
+  assert.deepEqual(added.map(f => [f.productId, f.lang, f.fileName, f.sizeBytes, f.sortOrder, f.contentType, f.displayName]), [
+    [1, "zh", "grokbot-employee-pack-basic-zh-v1.5.pdf", 72, 0, "application/pdf", "① 先看這份：AI Agent 員工包｜初階版 操作手冊（PDF）v1.5"],
+    [2, "zh", "grokbot-employee-pack-advanced-zh-v1.5.pdf", 104, 0, "application/pdf", "① 先看這份：AI Agent 員工包｜進階版 操作手冊（PDF）v1.5"],
+    [1, "en", "grokbot-employee-pack-basic-en-v1.5.pdf", 88, 0, "application/pdf", "① Start here: AI Agent Employee Pack - Basic guide (PDF) v1.5"],
+    [2, "en", "grokbot-employee-pack-advanced-en-v1.5.pdf", 120, 0, "application/pdf", "① Start here: AI Agent Employee Pack - Advanced guide (PDF) v1.5"],
+  ]);
+  for (const file of added) assert.equal(isIssuedDigitalStoragePath(file.storagePath), true);
+  for (const [productId, level] of [[1, "basic"], [2, "advanced"]] as const) {
+    for (const lang of ["zh", "en"]) {
+      assert.deepEqual(listedNames(w.files, productId, lang),
+        [`grokbot-employee-pack-${level}-${lang}-v1.5.pdf`, `grokbot-employee-pack-${level}-${lang}-v1.5.zip`]);
+    }
+  }
+
+  const text = w.out.join("\n");
+  assert.match(text, /匯入結果：新增 4、已存在跳過 4、錯誤 0、調整排序 0/);
+  // The read-back prints the order the buyer sees and checks it.
+  assert.match(text, / {2}買家看到的順序 ai-employee-pack-basic\/zh：\n {4}1\. 排序 0 {2}file id 104 {2}grokbot-employee-pack-basic-zh-v1\.5\.pdf\n {4}2\. 排序 1 {2}file id 100 {2}grokbot-employee-pack-basic-zh-v1\.5\.zip/);
+  assert.equal(w.out.filter(l => l.includes("買家看到的順序")).length, 4);
+  assert.equal(w.out.filter(l => l.includes("[順序正確]")).length, 4);
+  assert.equal(w.out.filter(l => l.includes("[檢查通過]")).length, 8);
+  assert.match(text, /讀回結果：8 個檔案都在、大小正確、都在私有儲存、順序正確/);
+  assert.equal(JSON.stringify(w.products), w.productsBefore);
+  assertNoAddress(w, result);
+});
+
+test("running the full list again: eight already there, nothing downloaded, no sort_order changes", async () => {
+  const w = await withZipsImported();
+  await w.run({ commit: true });
+  const snapshot = JSON.stringify(w.files);
+  const objects = [...w.stored.keys()];
+  w.out.length = 0;
+
+  const dry = await w.run();
+  assert.deepEqual(dry, { ok: true, added: 0, skipped: 8, errors: [] });
+  assert.match(w.out.join("\n"), /預演結果：會新增 0、已存在 8、有問題 0、會調整排序 0/);
+
+  const again = await w.run({ commit: true });
+  assert.deepEqual(again, { ok: true, added: 0, skipped: 8, errors: [] });
+  assert.match(w.out.join("\n"), /匯入結果：新增 0、已存在跳過 8、錯誤 0、調整排序 0/);
+  assert.equal(w.requested.length, 4, "still only the four PDF requests of the first run");
+  assert.equal(w.moves.length, 0);
+  assert.equal(JSON.stringify(w.files), snapshot);
+  assert.deepEqual([...w.stored.keys()], objects);
+  assertNoAddress(w, again);
+});
+
+test("on a database with no files yet the full list adds eight, PDF first", async () => {
+  const w = world({ manifest: FULL });
+  const dry = await w.run();
+  assert.match(w.out.join("\n"), /預演結果：會新增 8、已存在 0、有問題 0、會調整排序 0/);
+  assert.deepEqual(dry, { ok: true, added: 0, skipped: 0, errors: [] });
+  const result = await w.run({ commit: true });
+  assert.deepEqual(result, { ok: true, added: 8, skipped: 0, errors: [] });
+  assert.deepEqual(w.files.map(f => [f.fileName.slice(-3), f.sortOrder]), [["pdf", 1], ["zip", 2], ["pdf", 1], ["zip", 2], ["pdf", 1], ["zip", 2], ["pdf", 1], ["zip", 2]]);
+  assert.deepEqual(listedNames(w.files, 2, "en"), ["grokbot-employee-pack-advanced-en-v1.5.pdf", "grokbot-employee-pack-advanced-en-v1.5.zip"]);
+  assert.equal(w.moves.length, 0);
+});
+
+test("a PDF goes before every file already listed for that language, not only before the zip", async () => {
+  const w = await withZipsImported();
+  // Somebody put another file in front of the basic zh zip by hand.
+  w.files.push({ id: 50, productId: 1, lang: "zh", displayName: "bonus", storagePath: newDigitalStoragePath(), fileName: "bonus.pdf", sizeBytes: 9, sortOrder: -3 });
+  const before = JSON.stringify(w.files);
+  const result = await w.run({ commit: true });
+  assert.equal(result.ok, true);
+  assert.deepEqual(listedNames(w.files, 1, "zh"), ["grokbot-employee-pack-basic-zh-v1.5.pdf", "bonus.pdf", "grokbot-employee-pack-basic-zh-v1.5.zip"]);
+  assert.equal(w.files.find(f => f.fileName === "grokbot-employee-pack-basic-zh-v1.5.pdf")?.sortOrder, -4);
+  assert.equal(JSON.stringify(w.files.slice(0, 5)), before, "no existing row changed");
+  assert.equal(w.moves.length, 0);
+});
+
+test("PDF and zip both there but in the wrong order: only the zip's sort_order is changed, once", async () => {
+  // The PDFs were added after the zips from the admin page, which puts a new file last.
+  const w = await withZipsImported();
+  const donor = world({ manifest: FULL });
+  await runPackImport(donor.deps, PDFS, { commit: true, verify: false, sha256: false });
+  for (const [index, pdf] of donor.files.entries()) w.files.push({ ...pdf, id: 200 + index, sortOrder: 2 });
+  for (const [path, body] of donor.stored) w.stored.set(path, body);
+  assert.deepEqual(listedNames(w.files, 1, "zh"), ["grokbot-employee-pack-basic-zh-v1.5.zip", "grokbot-employee-pack-basic-zh-v1.5.pdf"]);
+
+  // Read-back alone reports the order.
+  const check = await w.run({ verify: true });
+  assert.equal(check.ok, false);
+  assert.equal(check.errors.filter(e => e.includes("順序不對")).length, 4);
+  assert.match(check.errors.join("\n"), /ai-employee-pack-basic\/zh：順序不對，應該是 grokbot-employee-pack-basic-zh-v1\.5\.pdf → grokbot-employee-pack-basic-zh-v1\.5\.zip/);
+  w.out.length = 0;
+
+  // The dry run announces the change and makes none.
+  const before = JSON.stringify(w.files);
+  const dry = await w.run();
+  assert.deepEqual(dry, { ok: true, added: 0, skipped: 8, errors: [] });
+  assert.match(w.out.join("\n"), /預演結果：會新增 0、已存在 8、有問題 0、會調整排序 4/);
+  assert.equal(w.out.filter(l => /^\[調整排序\] .*\.zip {2}file id \d+ {2}排序 1 → 3（只改這一列的 sort_order）$/.test(l)).length, 4);
+  assert.equal(JSON.stringify(w.files), before);
+  assert.equal(w.moves.length, 0);
+
+  const withoutSort = (rows: PackFileRow[]) => JSON.stringify(rows.map(({ sortOrder: _sortOrder, ...rest }) => rest));
+  const columns = withoutSort(w.files);
+  const result = await w.run({ commit: true });
+  assert.deepEqual(result, { ok: true, added: 0, skipped: 8, errors: [] });
+  assert.match(w.out.join("\n"), /匯入結果：新增 0、已存在跳過 8、錯誤 0、調整排序 4/);
+  assert.deepEqual(w.moves, [{ fileId: 100, sortOrder: 3 }, { fileId: 101, sortOrder: 3 }, { fileId: 102, sortOrder: 3 }, { fileId: 103, sortOrder: 3 }], "only the four zip rows");
+  assert.equal(withoutSort(w.files), columns, "no other column changed");
+  assert.equal(w.files.filter(f => f.fileName.endsWith(".pdf")).every(f => f.sortOrder === 2), true, "the PDF rows stay where they were");
+  assert.deepEqual(listedNames(w.files, 1, "zh"), ["grokbot-employee-pack-basic-zh-v1.5.pdf", "grokbot-employee-pack-basic-zh-v1.5.zip"]);
+  assert.equal(w.requested.length, 0);
+
+  // Once the order holds, another run moves nothing.
+  const after = JSON.stringify(w.files);
+  const again = await w.run({ commit: true });
+  assert.equal(again.ok, true);
+  assert.equal(w.moves.length, 4);
+  assert.equal(JSON.stringify(w.files), after);
+  assertNoAddress(w, again);
+
+  // Same sort_order with the PDF's id lower is already the right order for the buyer: left alone.
+  const tie = await withZipsImported();
+  tie.files.push({ ...donor.files[0], id: 5, sortOrder: 1 });
+  tie.stored.set(donor.files[0].storagePath, donor.stored.get(donor.files[0].storagePath)!);
+  const plans = await planPackImport(tie.deps, FULL);
+  assert.deepEqual(plans.slice(0, 2).map(p => [p.action, p.reorder]), [["skip", null], ["skip", null]]);
+});
+
+test("a PDF whose size is not the expected one is deleted and reported; it is not registered and the zips stay", async () => {
+  const bad = PDFS[1];
+  const w = await withZipsImported();
+  w.deps.importDeps.fetch = async url => {
+    w.requested.push(url);
+    const row = FULL.find(r => r.url === url)!;
+    const body = pdfOf(url === bad.url ? row.sizeBytes + 3 : row.sizeBytes, 7);
+    return new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(body); c.close(); } }), { status: 200 });
+  };
+  const zipsBefore = JSON.stringify(w.files);
+  const result = await w.run({ commit: true });
+  assert.equal(result.ok, false);
+  assert.equal(result.added, 1);
+  assert.match(result.errors.join("\n"), /ai-employee-pack-advanced\/zh grokbot-employee-pack-advanced-zh-v1\.5\.pdf：下載到 107 bytes，預期 104 bytes，已刪除剛寫入的物件，沒有登記/);
+  assert.equal(w.removed.length, 1);
+  assert.equal(w.stored.size, 5, "four zips and the one good PDF");
+  assert.equal(w.files.length, 5);
+  assert.equal(w.files.some(f => f.fileName === "grokbot-employee-pack-advanced-zh-v1.5.pdf"), false);
+  assert.equal(JSON.stringify(w.files.slice(0, 4)), zipsBefore);
+  assert.deepEqual(w.requested, [PDFS[0].url, PDFS[1].url], "no zip is requested, and the rows after the bad one are not fetched");
+  assertNoAddress(w, result);
+
+  // A zip served under a .pdf name is refused as well.
+  const fake = await withZipsImported();
+  fake.deps.importDeps.fetch = async () => {
+    const body = zipOf(72, 1);
+    return new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(body); c.close(); } }), { status: 200 });
+  };
+  const refused = await fake.run({ commit: true });
+  assert.equal(refused.ok, false);
+  assert.equal(fake.files.length, 4);
+  assert.equal(fake.stored.size, 4);
+});
+
+test("the position is written through one narrow call; products, prices and statuses stay out of reach", () => {
+  const store = fs.readFileSync(new URL("digitalProductStore.ts", import.meta.url), "utf8");
+  // adminSetFileSortOrder writes sort_order and nothing else, on one row.
+  assert.match(store, /export async function adminSetFileSortOrder\(fileId: number, sortOrder: number\) \{\s+const \[row\] = await db\.update\(files\)\.set\(\{ sortOrder \}\)\.where\(eq\(files\.id, fileId\)\)/);
+  const source = fs.readFileSync(new URL("digitalPackImport.ts", import.meta.url), "utf8");
+  assert.equal(source.includes("adminReorderFiles"), false);
+  assert.equal(/@workspace\/db|drizzle/.test(source), false, "the rules never reach the database themselves");
 });

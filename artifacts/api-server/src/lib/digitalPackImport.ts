@@ -33,13 +33,29 @@ export type PackManifestRow = {
 
 const V15 = "https://gork.b-cdn.net/packs/grokbot-employee-pack/v1.5";
 
-/** AI Agent 員工包 v1.5: two products, each in Chinese and English. Zip only; the PDFs next to them are not listed. */
-export const EMPLOYEE_PACK_V15: PackManifestRow[] = [
+/** AI Agent 員工包 v1.5, the full pack: two products, each in Chinese and English. */
+export const EMPLOYEE_PACK_V15_ZIPS: PackManifestRow[] = [
   { slug: "ai-employee-pack-basic", lang: "zh", url: `${V15}/grokbot-employee-pack-basic-zh-v1.5.zip`, sizeBytes: 5_112_405, displayName: "AI Agent 員工包｜初階版（中文版）v1.5", priceUsdCents: 2900 },
   { slug: "ai-employee-pack-advanced", lang: "zh", url: `${V15}/grokbot-employee-pack-advanced-zh-v1.5.zip`, sizeBytes: 9_763_605, displayName: "AI Agent 員工包｜進階版（中文版）v1.5", priceUsdCents: 6900 },
   { slug: "ai-employee-pack-basic", lang: "en", url: `${V15}/grokbot-employee-pack-basic-en-v1.5.zip`, sizeBytes: 4_557_456, displayName: "AI Agent Employee Pack - Basic (English) v1.5", priceUsdCents: 2900 },
   { slug: "ai-employee-pack-advanced", lang: "en", url: `${V15}/grokbot-employee-pack-advanced-en-v1.5.zip`, sizeBytes: 8_931_492, displayName: "AI Agent Employee Pack - Advanced (English) v1.5", priceUsdCents: 6900 },
 ];
+
+/** The guide to read first: the PDF that sits next to each zip, one per product and language, in the same order as the zips. */
+export const EMPLOYEE_PACK_V15_PDFS: PackManifestRow[] = [
+  { slug: "ai-employee-pack-basic", lang: "zh", url: `${V15}/grokbot-employee-pack-basic-zh-v1.5.pdf`, sizeBytes: 6_402_713, displayName: "① 先看這份：AI Agent 員工包｜初階版 操作手冊（PDF）v1.5", priceUsdCents: 2900 },
+  { slug: "ai-employee-pack-advanced", lang: "zh", url: `${V15}/grokbot-employee-pack-advanced-zh-v1.5.pdf`, sizeBytes: 11_291_204, displayName: "① 先看這份：AI Agent 員工包｜進階版 操作手冊（PDF）v1.5", priceUsdCents: 6900 },
+  { slug: "ai-employee-pack-basic", lang: "en", url: `${V15}/grokbot-employee-pack-basic-en-v1.5.pdf`, sizeBytes: 4_967_255, displayName: "① Start here: AI Agent Employee Pack - Basic guide (PDF) v1.5", priceUsdCents: 2900 },
+  { slug: "ai-employee-pack-advanced", lang: "en", url: `${V15}/grokbot-employee-pack-advanced-en-v1.5.pdf`, sizeBytes: 9_580_733, displayName: "① Start here: AI Agent Employee Pack - Advanced guide (PDF) v1.5", priceUsdCents: 6900 },
+];
+
+/**
+ * What the script imports: for each product and language, the PDF and then the zip.
+ * The order of the rows of one product and language here is the order the buyer sees them
+ * in "My Downloads", so the PDF is listed before its zip.
+ */
+export const EMPLOYEE_PACK_V15: PackManifestRow[] =
+  EMPLOYEE_PACK_V15_ZIPS.flatMap((zip, index) => [EMPLOYEE_PACK_V15_PDFS[index], zip]);
 
 export type PackProduct = {
   id: number; slug: string; name: string; nameEn: string | null; priceUsdCents: number; status: string;
@@ -48,7 +64,14 @@ export type PackProduct = {
 
 export type PackFileRow = {
   id: number; productId: number; lang: string; displayName: string; storagePath: string; fileName: string; sizeBytes: number;
+  sortOrder: number;
 };
+
+/** The order "My Downloads" and the admin page list files in: sort_order, then id. */
+const listedAfter = (a: { sortOrder: number; id: number }, b: { sortOrder: number; id: number }) =>
+  a.sortOrder > b.sortOrder || (a.sortOrder === b.sortOrder && a.id > b.id);
+const inListedOrder = <T extends { sortOrder: number; id: number }>(rows: T[]) =>
+  [...rows].sort((a, b) => (listedAfter(a, b) ? 1 : listedAfter(b, a) ? -1 : 0));
 
 export type PackImportDeps = {
   findProductBySlug(slug: string): Promise<PackProduct | null>;
@@ -56,8 +79,10 @@ export type PackImportDeps = {
   listFiles(productId: number): Promise<PackFileRow[]>;
   addFile(input: {
     productId: number; lang: DigitalLang; displayName: string; storagePath: string;
-    fileName: string; sizeBytes: number; contentType: string;
+    fileName: string; sizeBytes: number; contentType: string; sortOrder: number;
   }): Promise<PackFileRow>;
+  /** Changes sort_order of one existing file row and no other column. False when the row is gone. */
+  setFileSortOrder(fileId: number, sortOrder: number): Promise<boolean>;
   /** Handed unchanged to importDigitalFileFromCdn. */
   importDeps: DigitalImportDeps;
   /** Size as stored, or null when the object is missing. */
@@ -83,6 +108,12 @@ export type PackRowPlan = {
   message: string;
   product: PackProduct | null;
   contentType: string;
+  /** The row already registered for this file, when the action is "skip". */
+  existing: PackFileRow | null;
+  /** Where the file will sit among the files of its product and language once the run is done. */
+  sortOrder: number | null;
+  /** Set when an existing row has to move so the manifest order holds. Only sort_order changes. */
+  reorder: { fileId: number; from: number; to: number } | null;
 };
 
 /** Anything that looks like an address is removed before a line is printed. */
@@ -102,8 +133,16 @@ export async function planPackImport(
 ): Promise<PackRowPlan[]> {
   const plans: PackRowPlan[] = [];
   const seen = new Set<string>();
+  // One read per product: the order planning below must see the same rows the checks saw.
+  const filesByProduct = new Map<number, PackFileRow[]>();
+  const filesOf = async (productId: number) => {
+    if (!filesByProduct.has(productId)) filesByProduct.set(productId, (await deps.listFiles(productId)).filter(f => f.productId === productId));
+    return filesByProduct.get(productId)!;
+  };
   for (const row of manifest) {
-    const plan: PackRowPlan = { row, fileName: "", action: "error", message: "", product: null, contentType: "" };
+    const plan: PackRowPlan = {
+      row, fileName: "", action: "error", message: "", product: null, contentType: "", existing: null, sortOrder: null, reorder: null,
+    };
     plans.push(plan);
 
     if (!isValidSlug(row.slug) || !isDigitalLang(row.lang)) { plan.message = "清單的商品代碼或語言不正確"; continue; }
@@ -127,11 +166,12 @@ export async function planPackImport(
       continue;
     }
 
-    const sameName = (await deps.listFiles(product.id))
-      .filter(f => f.productId === product.id && f.lang === row.lang && f.fileName === named.fileName);
-    if (sameName.some(f => f.sizeBytes === row.sizeBytes)) {
+    const sameName = (await filesOf(product.id)).filter(f => f.lang === row.lang && f.fileName === named.fileName);
+    const existing = sameName.find(f => f.sizeBytes === row.sizeBytes);
+    if (existing) {
       plan.action = "skip";
-      plan.message = `已存在，跳過（file id ${sameName.find(f => f.sizeBytes === row.sizeBytes)!.id}）`;
+      plan.existing = existing;
+      plan.message = `已存在，跳過（file id ${existing.id}）`;
       continue;
     }
     if (sameName.length) {
@@ -141,28 +181,101 @@ export async function planPackImport(
     plan.action = "add";
     plan.message = "會新增";
   }
+  // With a row in error nothing will be written, so there is no order to plan.
+  if (!plans.some(p => p.action === "error")) planOrder(plans, filesByProduct);
   return plans;
+}
+
+/** The rows of one product and language, in manifest order. */
+function planGroups(plans: PackRowPlan[]): PackRowPlan[][] {
+  const groups = new Map<string, PackRowPlan[]>();
+  for (const plan of plans) groups.set(label(plan.row), [...(groups.get(label(plan.row)) ?? []), plan]);
+  return [...groups.values()];
+}
+
+/**
+ * Decides the sort_order of every row so that, within one product and language, the files
+ * are listed to the buyer in manifest order (the PDF before its zip).
+ *
+ * A new file is given its position when it is inserted, so existing rows normally stay as
+ * they are: a new file that must come before one already there takes the smallest
+ * sort_order of that product and language minus one. An existing row is moved only when
+ * it is already listed before a manifest row it must follow, and then only its sort_order
+ * changes. Once the order holds, planning it again changes nothing.
+ */
+function planOrder(plans: PackRowPlan[], filesByProduct: Map<number, PackFileRow[]>) {
+  for (const group of planGroups(plans)) {
+    const { product, row } = group[0];
+    // Every file of this product and language, kept up to date as rows are placed.
+    const placed = (filesByProduct.get(product!.id) ?? []).filter(f => f.lang === row.lang).map(f => ({ id: f.id, sortOrder: f.sortOrder }));
+    let previous: { id: number; sortOrder: number } | null = null;
+    group.forEach((plan, index) => {
+      if (plan.existing) {
+        const at = placed.find(p => p.id === plan.existing!.id)!;
+        if (previous && !listedAfter(at, previous)) {
+          plan.reorder = { fileId: at.id, from: at.sortOrder, to: previous.sortOrder + 1 };
+          at.sortOrder = previous.sortOrder + 1;
+        }
+        plan.sortOrder = at.sortOrder;
+        previous = at;
+        return;
+      }
+      const sorts = placed.map(p => p.sortOrder);
+      const mustPrecedeExisting = group.slice(index + 1).some(later => later.existing);
+      // Nothing to come before: last, exactly where the admin page would put a new file.
+      let target = mustPrecedeExisting ? Math.min(...sorts) - 1 : Math.max(0, ...sorts) + 1;
+      if (previous && target <= previous.sortOrder) target = previous.sortOrder + 1;
+      plan.sortOrder = target;
+      // A row inserted now gets an id above every existing one.
+      previous = { id: Number.MAX_SAFE_INTEGER, sortOrder: target };
+      placed.push(previous);
+    });
+  }
 }
 
 function printPlans(deps: Pick<PackImportDeps, "print">, plans: PackRowPlan[]) {
   for (const plan of plans) {
     const mark = plan.action === "add" ? "新增" : plan.action === "skip" ? "跳過" : "停止";
-    deps.print(`[${mark}] ${label(plan.row)}  ${plan.fileName || "(檔名無法判斷)"}  ${bytes(plan.row.sizeBytes)}  ${plan.message}`);
+    const position = plan.action === "add" && plan.sortOrder !== null ? `（排序 ${plan.sortOrder}）` : "";
+    deps.print(`[${mark}] ${label(plan.row)}  ${plan.fileName || "(檔名無法判斷)"}  ${bytes(plan.row.sizeBytes)}  ${plan.message}${position}`);
     const product = plan.product;
     if (product && plan.action !== "error" && !(plan.row.lang === "zh" ? product.langZhEnabled : product.langEnEnabled)) {
       deps.print(`       注意：${label(plan.row)} 這個語言版本目前沒有開啟，檔案會加上去，但買家買不到這個語言`);
     }
+  }
+  if (plans.some(p => p.action === "error")) return;
+  for (const plan of plans) {
+    if (plan.reorder) deps.print(`[調整排序] ${label(plan.row)}  ${plan.fileName}  file id ${plan.reorder.fileId}  排序 ${plan.reorder.from} → ${plan.reorder.to}（只改這一列的 sort_order）`);
+  }
+  for (const group of planGroups(plans)) {
+    if (group.length < 2) continue;
+    deps.print(`[順序] ${label(group[0].row)}  完成後：${group.map(p => `${p.fileName}（排序 ${p.sortOrder}）`).join(" → ")}`);
   }
 }
 
 const planErrors = (plans: PackRowPlan[]) =>
   plans.filter(p => p.action === "error").map(p => `${label(p.row)} ${p.fileName}：${p.message}`);
 
-/** Downloads and registers every "add" row. Stops at the first failure; what was added before it stays. */
-async function importRows(deps: PackImportDeps, plans: PackRowPlan[]): Promise<{ added: number; errors: string[] }> {
+/**
+ * Moves the existing rows that have to move, then downloads and registers every "add" row.
+ * Stops at the first failure; what was done before it stays, and the next run picks up from there.
+ */
+async function importRows(deps: PackImportDeps, plans: PackRowPlan[]): Promise<{ added: number; reordered: number; errors: string[] }> {
   let added = 0;
+  let reordered = 0;
   for (const plan of plans) {
-    if (plan.action !== "add" || !plan.product) continue;
+    if (!plan.reorder) continue;
+    const { fileId, from, to } = plan.reorder;
+    const where = `${label(plan.row)} ${plan.fileName}`;
+    let moved: boolean;
+    try { moved = await deps.setFileSortOrder(fileId, to); }
+    catch (err) { return { added, reordered, errors: [`${where}：調整排序失敗（${err instanceof Error ? err.name : "unknown"}）`] }; }
+    if (!moved) return { added, reordered, errors: [`${where}：調整排序時找不到 file id ${fileId}，請再跑一次`] };
+    reordered++;
+    deps.print(`[已調整排序] ${where}  file id ${fileId}  排序 ${from} → ${to}`);
+  }
+  for (const plan of plans) {
+    if (plan.action !== "add" || !plan.product || plan.sortOrder === null) continue;
     const { row, product } = plan;
     const where = `${label(row)} ${plan.fileName}`;
     let imported;
@@ -170,24 +283,24 @@ async function importRows(deps: PackImportDeps, plans: PackRowPlan[]): Promise<{
       imported = await importDigitalFileFromCdn(deps.importDeps, row.url);
     } catch (err) {
       // A fetch error can carry the address in its message, so only its kind is reported.
-      return { added, errors: [`${where}：下載或寫入失敗（${err instanceof Error ? err.name : "unknown"}）`] };
+      return { added, reordered, errors: [`${where}：下載或寫入失敗（${err instanceof Error ? err.name : "unknown"}）`] };
     }
-    if (!imported.ok) return { added, errors: [`${where}：${imported.message}`] };
+    if (!imported.ok) return { added, reordered, errors: [`${where}：${imported.message}`] };
     const { file } = imported;
     if (file.sizeBytes !== row.sizeBytes) {
       await deps.importDeps.remove(file.storagePath).catch(() => {});
-      return { added, errors: [`${where}：下載到 ${bytes(file.sizeBytes)}，預期 ${bytes(row.sizeBytes)}，已刪除剛寫入的物件，沒有登記`] };
+      return { added, reordered, errors: [`${where}：下載到 ${bytes(file.sizeBytes)}，預期 ${bytes(row.sizeBytes)}，已刪除剛寫入的物件，沒有登記`] };
     }
     try {
-      const saved = await deps.addFile({ productId: product.id, lang: row.lang, displayName: row.displayName.trim(), ...file });
+      const saved = await deps.addFile({ productId: product.id, lang: row.lang, displayName: row.displayName.trim(), ...file, sortOrder: plan.sortOrder });
       added++;
-      deps.print(`[已匯入] ${where}  ${bytes(file.sizeBytes)}  file id ${saved.id}`);
+      deps.print(`[已匯入] ${where}  ${bytes(file.sizeBytes)}  file id ${saved.id}  排序 ${plan.sortOrder}`);
     } catch (err) {
       await deps.importDeps.remove(file.storagePath).catch(() => {});
-      return { added, errors: [`${where}：登記到資料庫失敗（${err instanceof Error ? err.name : "unknown"}），已刪除剛寫入的物件`] };
+      return { added, reordered, errors: [`${where}：登記到資料庫失敗（${err instanceof Error ? err.name : "unknown"}），已刪除剛寫入的物件`] };
     }
   }
-  return { added, errors: [] };
+  return { added, reordered, errors: [] };
 }
 
 async function sha256Of(stream: Readable): Promise<string> {
@@ -214,15 +327,18 @@ export async function verifyPackImport(
     const product = await deps.findProductBySlug(slug);
     if (!product) { errors.push(`${slug}：找不到這個商品`); deps.print(`商品 ${slug}：找不到`); continue; }
     deps.print(`商品 id ${product.id}  ${product.slug}  ${product.name}  ${product.priceUsdCents} 美分  狀態 ${product.status}`);
-    const rows = (await deps.listFiles(product.id)).filter(f => f.productId === product.id);
+    const rows = inListedOrder((await deps.listFiles(product.id)).filter(f => f.productId === product.id))
+      .sort((a, b) => (a.lang === b.lang ? 0 : a.lang === "zh" ? -1 : 1));
     if (!rows.length) deps.print("  （沒有任何檔案）");
+    /** The one registered row of each manifest row, for the order check below. */
+    const found = new Map<PackManifestRow, PackFileRow>();
 
     const expectedPrice = manifest.find(r => r.slug === slug)!.priceUsdCents;
     if (product.priceUsdCents !== expectedPrice) errors.push(`${slug}：價格是 ${product.priceUsdCents} 美分，預期 ${expectedPrice} 美分`);
 
     for (const file of rows) {
       const isPrivate = isIssuedDigitalStoragePath(file.storagePath);
-      let line = `  file id ${file.id}  ${file.lang}  ${file.displayName}  ${file.fileName}  ${bytes(file.sizeBytes)}  私有儲存：${isPrivate ? "是" : "否"}`;
+      let line = `  file id ${file.id}  ${file.lang}  排序 ${file.sortOrder}  ${file.displayName}  ${file.fileName}  ${bytes(file.sizeBytes)}  私有儲存：${isPrivate ? "是" : "否"}`;
       if (options.sha256 && isPrivate && deps.openObject) {
         try { line += `  sha256 ${await sha256Of(deps.openObject(file.storagePath))}`; }
         catch (err) { line += `  sha256 讀取失敗（${err instanceof Error ? err.name : "unknown"}）`; }
@@ -238,6 +354,7 @@ export async function verifyPackImport(
       if (matches.length === 0) { errors.push(`${where}：資料庫沒有這個檔案`); continue; }
       if (matches.length > 1) { errors.push(`${where}：資料庫有 ${matches.length} 筆重複（file id ${matches.map(f => f.id).join(", ")}）`); continue; }
       const file = matches[0];
+      found.set(row, file);
       if (!isIssuedDigitalStoragePath(file.storagePath) || !isDigitalStoragePath(file.storagePath)) {
         errors.push(`${where}：儲存路徑不在私有資料夾（file id ${file.id}）`);
         continue;
@@ -263,6 +380,25 @@ export async function verifyPackImport(
         }
       }
       deps.print(`  [檢查通過] ${where}  file id ${file.id}  物件存在、大小一致 ${bytes(stored.sizeBytes)}  公開路徑（未登入）：${probed}`);
+    }
+
+    // The order the buyer sees, per language, and whether the manifest rows keep their order in it.
+    const slugRows = manifest.filter(r => r.slug === slug);
+    for (const lang of [...new Set(slugRows.map(r => r.lang))]) {
+      const listed = rows.filter(f => f.lang === lang);
+      if (!listed.length) continue;
+      deps.print(`  買家看到的順序 ${slug}/${lang}：`);
+      listed.forEach((file, index) => deps.print(`    ${index + 1}. 排序 ${file.sortOrder}  file id ${file.id}  ${file.fileName}`));
+      const group = slugRows.filter(r => r.lang === lang);
+      // A row that is missing or duplicated is already reported above.
+      if (group.length < 2 || group.some(r => !found.has(r))) continue;
+      const positions = group.map(r => listed.indexOf(found.get(r)!));
+      const expected = group.map(r => found.get(r)!.fileName).join(" → ");
+      if (positions.some((position, index) => index > 0 && position <= positions[index - 1])) {
+        errors.push(`${slug}/${lang}：順序不對，應該是 ${expected}`);
+      } else {
+        deps.print(`  [順序正確] ${slug}/${lang}  ${expected}`);
+      }
     }
   }
   return errors;
@@ -291,7 +427,7 @@ export async function runPackImport(
       printPlans(deps, plans);
       result.skipped = plans.filter(p => p.action === "skip").length;
       result.errors.push(...planErrors(plans));
-      deps.print(`預演結果：會新增 ${plans.filter(p => p.action === "add").length}、已存在 ${result.skipped}、有問題 ${result.errors.length}`);
+      deps.print(`預演結果：會新增 ${plans.filter(p => p.action === "add").length}、已存在 ${result.skipped}、有問題 ${result.errors.length}、會調整排序 ${plans.filter(p => p.reorder).length}`);
       return finish();
     } else {
       if (planErrors(plans).length) {
@@ -304,7 +440,7 @@ export async function runPackImport(
         // Decided again under the lock: whatever another run added meanwhile is skipped here.
         const fresh = await planPackImport(deps, manifest);
         printPlans(deps, fresh);
-        if (planErrors(fresh).length) return { added: 0, skipped: 0, errors: planErrors(fresh) };
+        if (planErrors(fresh).length) return { added: 0, reordered: 0, skipped: 0, errors: planErrors(fresh) };
         const done = await importRows(deps, fresh);
         return { ...done, skipped: fresh.filter(p => p.action === "skip").length };
       });
@@ -315,13 +451,13 @@ export async function runPackImport(
       result.added = locked.value.added;
       result.skipped = locked.value.skipped;
       result.errors.push(...locked.value.errors);
-      deps.print(`匯入結果：新增 ${result.added}、已存在跳過 ${result.skipped}、錯誤 ${result.errors.length}`);
+      deps.print(`匯入結果：新增 ${result.added}、已存在跳過 ${result.skipped}、錯誤 ${result.errors.length}、調整排序 ${locked.value.reordered}`);
     }
   }
 
   if (options.commit || options.verify) {
     result.errors.push(...await verifyPackImport(deps, manifest, { sha256: options.sha256 }));
-    deps.print(result.errors.length ? "讀回結果：有問題，見下方" : `讀回結果：${manifest.length} 個檔案都在、大小正確、都在私有儲存`);
+    deps.print(result.errors.length ? "讀回結果：有問題，見下方" : `讀回結果：${manifest.length} 個檔案都在、大小正確、都在私有儲存、順序正確`);
   }
   return finish();
 }
