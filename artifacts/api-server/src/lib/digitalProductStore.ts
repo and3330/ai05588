@@ -243,6 +243,11 @@ export async function adminAddFile(input: {
   return row;
 }
 
+/** Every file row of one product including its storage path. For the server-side import script's read-back; not sent to a browser. */
+export async function adminListFileRows(productId: number) {
+  return db.select().from(files).where(eq(files.productId, productId)).orderBy(asc(files.lang), asc(files.sortOrder), asc(files.id));
+}
+
 export async function adminFindFile(fileId: number) {
   const [row] = await db.select().from(files).where(eq(files.id, fileId)).limit(1);
   return row ?? null;
