@@ -9,6 +9,9 @@ import {
 } from "@/components/employee-pack/data";
 import { EarlyDelivery, IntroVideo, PlanCards } from "@/components/employee-pack/ConversionSections";
 import { PlatformCapabilities } from "@/components/employee-pack/PlatformCapabilities";
+import { OfficialContact } from "@/components/employee-pack/OfficialContact";
+import { useSimplified } from "@/lib/useSimplified";
+import { prefersSimplifiedChinese } from "@/lib/employeePackLanguage";
 import "@/components/employee-pack/employee-pack.css";
 
 // 「AI Agent 員工包」（Grok Bot 員工包）免費試讀銷售頁。文案見 components/employee-pack/data.ts。
@@ -131,6 +134,9 @@ function SubNav() {
 export default function AiEmployeePack() {
   const root = useRef<HTMLDivElement>(null);
   useHead();
+  const [simplified] = useState(() => typeof navigator !== "undefined"
+    && prefersSimplifiedChinese(navigator.languages?.length ? navigator.languages : [navigator.language]));
+  useSimplified(simplified, true);
   useTracking(root);
 
   return (
@@ -316,6 +322,7 @@ export default function AiEmployeePack() {
             </div>
           </div>
         </section>
+        <OfficialContact />
       </main>
 
       {/* 3.12 頁尾 */}

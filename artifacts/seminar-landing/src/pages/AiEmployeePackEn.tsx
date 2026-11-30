@@ -3,7 +3,7 @@ import { PACK } from "@/config/aiEmployeePack";
 import { track, trackView, viewParams } from "@/components/employee-pack/tracking";
 import { Collapse, JumpLink, SectionHead, priceLabel, trackSelect } from "@/components/employee-pack/parts";
 import { EnglishHeader } from "@/components/employee-pack-en/EnglishHeader";
-import { MessagingCapabilities } from "@/components/employee-pack/MessagingCapabilities";
+import { OfficialContact } from "@/components/employee-pack/OfficialContact";
 import { BuyLinkEn, EarlyDeliveryEn, FlowGridEn, IntroVideoEn, PageImageEn, PlanCardsEn, PointsEn, SkillGridEn } from "@/components/employee-pack-en/EnglishParts";
 import {
   ADV_FLOWS_EN, ADV_SKILLS_EN, BASIC_FLOWS_EN, BASIC_SKILLS_EN, COMPARE_ROWS_EN, FAQ_EN, FOOTER_EN, GET_ITEMS_EN,
@@ -118,9 +118,6 @@ export default function AiEmployeePackEn() {
           </div>
         </section>
 
-        <section className="ep-sec ep-platforms" aria-label="Messaging platforms">
-          <div className="ep-wrap"><MessagingCapabilities lang="en" /></div>
-        </section>
         <EarlyDeliveryEn />
         <section className="ep-sec ep-video-sec" aria-label="Employee pack editions">
           <div className="ep-wrap ep-narrow">
@@ -258,6 +255,7 @@ export default function AiEmployeePackEn() {
             </div>
           </div>
         </section>
+        <OfficialContact lang="en" />
       </main>
 
       <footer className="ep-footer">

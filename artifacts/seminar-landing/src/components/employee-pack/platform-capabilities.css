@@ -10,6 +10,12 @@
 .ep-msg-card p { margin: 16px 0; color: var(--ep-sub); line-height: 1.8; }
 .ep-msg-approval { display: inline-block; padding: 5px 10px; border-radius: 8px; background: #fff; color: #17633d; font-size: 13px; font-weight: 800; }
 .ep-msg-note { margin: 14px 0 0; color: var(--ep-sub); font-size: 13px; line-height: 1.8; }
+.ep-contact-link { display: flex; flex-direction: column; gap: 24px; text-decoration: none; transition: border-color .2s, box-shadow .2s; }
+.ep-contact-link:hover { border-color: #17633d; box-shadow: var(--ep-shadow); }
+.ep-contact-link:focus-visible { outline: 3px solid var(--ep-violet); outline-offset: 4px; }
+.ep-contact-action { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 12px; padding: 10px 16px; background: #17633d; color: #fff; font-weight: 800; }
+#official-contact { scroll-margin-top: 150px; }
+#official-contact .ep-pf-sub { margin-bottom: 24px; }
 @media (max-width: 600px) {
   .ep-msg-grid { grid-template-columns: 1fr; }
   .ep-msg-card { padding: 20px; }

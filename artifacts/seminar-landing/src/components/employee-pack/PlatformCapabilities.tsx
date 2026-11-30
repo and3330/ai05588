@@ -1,6 +1,5 @@
 import { Megaphone, BarChart3, Target, MessagesSquare, type LucideIcon } from "lucide-react";
 import { SectionHead } from "./parts";
-import { MessagingCapabilities } from "./MessagingCapabilities";
 import "./platform-capabilities.css";
 
 type Cap = { id: string; icon: LucideIcon; title: string; adv?: boolean; does: string[]; gate: string };
@@ -51,8 +50,6 @@ export function PlatformCapabilities() {
             </li>
           ))}
         </ul>
-
-        <MessagingCapabilities />
 
         <div className="ep-pf-list" data-reveal>
           <h3 className="ep-pf-list-h">用在你熟悉的平台</h3>
