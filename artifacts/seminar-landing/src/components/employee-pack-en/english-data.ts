@@ -17,7 +17,7 @@ export const NAV_EN = [
 export const SECTION_IDS_EN = ["hero", "delivery", "intro-video", "start", "flows", "sample", "skills", "adv", "compare", "get", "faq", "final"];
 
 /** Separate English video; never reuse a Chinese narration automatically. */
-export const INTRO_VIDEO_EN_URL = "";
+export const INTRO_VIDEO_EN_URL = "https://gork.b-cdn.net/videos/grokbot-skillpack-sales-en-final-1080p-20261130.mp4";
 
 export const HERO_FEATURES_EN: [string, string][] = [
   ["Step by step", "one task per page"],
