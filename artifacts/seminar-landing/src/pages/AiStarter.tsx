@@ -158,24 +158,24 @@ export default function AiStarter() {
           <div className={box}>
             <h1 className="sr-only">AI 大學幼幼班｜一年級：帶你認識 AI</h1>
             <img src={img("banner")} alt="AI 幼幼班：0 基礎，只要 180 分鐘帶你進入 AI 的世界！AI 講師群 Wilson 老師、Eddie 老師、雲停老師。" width={1672} height={941} fetchPriority="high" className="w-full rounded-3xl shadow-xl shadow-primary/15" data-testid="starter-banner" />
-            <video
-              controls
-              playsInline
-              preload="metadata"
-              aria-label="AI 幼幼班課程介紹影片"
-              className="mt-6 aspect-video w-full rounded-3xl bg-black shadow-xl shadow-primary/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-              data-testid="starter-intro-video"
-            >
-              <source src="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4" type="video/mp4" />
-              您的瀏覽器不支援影片播放，請
-              <a href="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4">開啟 AI 幼幼班介紹影片</a>。
-            </video>
             <Actions className="mt-6" plans={plans} />
           </div>
         </section>
 
         <section className="border-y border-border/60 bg-primary/[0.03] py-10 sm:py-14" aria-labelledby="starter-showcase-title" data-testid="starter-showcase">
           <div className={box}>
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              aria-label="AI 幼幼班課程介紹影片"
+              className="mb-8 aspect-video w-full rounded-3xl border-4 border-blue-500 bg-black shadow-xl shadow-blue-500/15 sm:mb-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+              data-testid="starter-intro-video"
+            >
+              <source src="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4" type="video/mp4" />
+              您的瀏覽器不支援影片播放，請
+              <a href="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4">開啟 AI 幼幼班介紹影片</a>。
+            </video>
             <div className="mb-6 sm:mb-8">
               <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.18em] text-primary">Course Showcase</p>
               <h2 id="starter-showcase-title" className="text-2xl font-black leading-tight sm:text-3xl">先看看，AI 能做出什麼作品</h2>
@@ -189,7 +189,7 @@ export default function AiStarter() {
                     playsInline
                     preload="metadata"
                     aria-label={`${video.title}：課程作品影片`}
-                    className="aspect-video w-full bg-black object-contain focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary"
+                    className="aspect-video w-full rounded-t-2xl border-4 border-blue-500 bg-black object-contain focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary"
                     data-testid={`starter-showcase-video-${index + 1}`}
                   >
                     <source src={`https://gork.b-cdn.net/staff/2026-11-25-ai-starter-${video.file}.mp4`} type="video/mp4" />
