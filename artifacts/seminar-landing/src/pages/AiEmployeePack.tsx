@@ -845,7 +845,7 @@ export default function AiEmployeePack() {
                 <p className="aep-price">US$69<span>（一次付清）</span></p>
                 <p>社群顧好之後，再幫你開發客戶、做影片、做詳情頁、投廣告。</p>
                 <ul className="aep-checks">
-                  <li>44 個技能、27 個角色（其中 2 個為選配）</li>
+                  <li>44 個技能、27 種角色（其中 2 個為選配）</li>
                   <li>第 00–12 步，含初階版全部內容</li>
                   <li>自動開發客戶：找名單 → 寫開發信 → 你同意才寄 → 第 3、7 天跟進</li>
                   <li>數據小鎮、生成影片、電商詳情頁、廣告數據分析、投廣告</li>
@@ -858,7 +858,7 @@ export default function AiEmployeePack() {
                 <p className="aep-price">US$29<span>（一次付清）</span></p>
                 <p>先讓總經理帶著社群小編團隊，幫你寫文、做圖、發文、回留言和私訊。</p>
                 <ul className="aep-checks">
-                  <li>17 個技能、10 個角色</li>
+                  <li>17 個技能、10 種角色</li>
                   <li>第 00–06 步</li>
                   <li>社群經營：寫貼文、做貼文圖、排程、回留言和私訊</li>
                   <li>圖文教學 PDF 90 頁</li>
@@ -1026,12 +1026,12 @@ export default function AiEmployeePack() {
             <div className="aep-mini-plans">
               <div className="aep-mini aep-mini-adv">
                 <h3>進階版 US$69</h3>
-                <p>整間 AI 公司｜44 個技能、27 個角色｜社群＋開發客戶＋影片＋詳情頁＋廣告</p>
+                <p>整間 AI 公司｜44 個技能、27 種角色｜社群＋開發客戶＋影片＋詳情頁＋廣告</p>
                 <BuyButton plan="advanced" position="final" label="我要買進階" />
               </div>
               <div className="aep-mini">
                 <h3>初階版 US$29</h3>
-                <p>AI 社群小編團隊｜17 個技能、10 個角色｜寫文、做圖、發文、回留言私訊</p>
+                <p>AI 社群小編團隊｜17 個技能、10 種角色｜寫文、做圖、發文、回留言私訊</p>
                 <BuyButton plan="basic" position="final" label="我要買初階" />
               </div>
             </div>
