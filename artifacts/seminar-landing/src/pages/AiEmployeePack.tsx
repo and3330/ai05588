@@ -194,7 +194,7 @@ const ADVANCED_BATCHES: [string, string][] = [
   ["第 5 批｜生圖與開發客戶（4 個）", "Atlas Cloud 貼文圖、找名單、開發信草稿、跟進序列"],
 ];
 const ROLES_BASIC = "總經理、個人助理、行銷副總、點子王、社群數據分析師、私訊管家、平台寫手（每個平台一位）、平台排程官（每個平台一位）、Meta 發文專員（有 FB／IG 才建）、客服主管";
-const ROLES_ADVANCED = "初階的角色，再加治理審查員、市場開發副總、行政副總、廣告投放專員、產品市場分析經理、企劃部主任、短影音腳本寫手、商品腳本寫手、分鏡導演、動態提示詞工程師、平面設計師、電商詳情頁設計師、市場開發專員、業務開發助理、財務行政助理等；另有 2 個選配（產品線組、課程教學設計師）";
+const ROLES_ADVANCED = "初階的角色，再加治理審查員、市場開發副總、行政副總、廣告投放專員、產品市場分析經理、企劃部主任、短影音腳本寫手、商品腳本寫手、分鏡導演、動態提示詞工程師、平面設計師、電商詳情頁設計師、市場開發專員、業務開發助理、財務行政助理等；另有 2 種選配（產品線組、課程教學設計師）";
 
 const DEMOS = [
   { img: "跟總經理說一句「這週幫我排 3 篇 IG」→ 總經理派工給點子王、寫手、排程官。", text: "你只講一句需求，總經理會派給對的員工。" },
@@ -222,7 +222,7 @@ const PLAN_ROWS: [string, string, string][] = [
   ["圖文教學 PDF（一步一張圖）", "✓（90 頁）", "✓（168 頁）"],
   ["「交給 AI 帶你做」一句話啟動", "✓", "✓"],
   ["技能數量", "17 個", "44 個"],
-  ["角色（AI 員工）數量", "10 個", "27 個（含 2 個選配）"],
+  ["角色（AI 員工）數量", "10 種", "27 種（含 2 種選配）"],
   ["00 讀我、註冊平台", "✓", "✓"],
   ["01–03 裝技能、裝角色、綁定", "✓", "✓"],
   ["04 第一次試跑", "✓", "✓"],
@@ -744,8 +744,8 @@ export default function AiEmployeePack() {
                 <dl className="aep-batches">{ADVANCED_BATCHES.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
                 <h4>角色</h4>
                 <dl className="aep-batches">
-                  <div><dt>初階 10 個</dt><dd>{ROLES_BASIC}</dd></div>
-                  <div><dt>進階 27 個</dt><dd>{ROLES_ADVANCED}</dd></div>
+                  <div><dt>初階 10 種</dt><dd>{ROLES_BASIC}</dd></div>
+                  <div><dt>進階 27 種</dt><dd>{ROLES_ADVANCED}</dd></div>
                 </dl>
               </div>
             </details>
@@ -845,7 +845,7 @@ export default function AiEmployeePack() {
                 <p className="aep-price">US$69<span>（一次付清）</span></p>
                 <p>社群顧好之後，再幫你開發客戶、做影片、做詳情頁、投廣告。</p>
                 <ul className="aep-checks">
-                  <li>44 個技能、27 種角色（其中 2 個為選配）</li>
+                  <li>44 個技能、27 種角色（其中 2 種為選配）</li>
                   <li>第 00–12 步，含初階版全部內容</li>
                   <li>自動開發客戶：找名單 → 寫開發信 → 你同意才寄 → 第 3、7 天跟進</li>
                   <li>數據小鎮、生成影片、電商詳情頁、廣告數據分析、投廣告</li>
