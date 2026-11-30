@@ -304,3 +304,17 @@ mtime_ms = 1793996065800
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/d18cf71f-7c0e-4bdd-8149-f6638e784f3d/2b8db912-1f61-4ca7-aae8-3903910d72ff"
 storage_version_token = "1793996076024895"
 content_type = "text/plain"
+
+[[outputs]]
+id = "Bm_itrR-waMTLAtax9FH0"
+uri = "file://.local/review/verification-8954ae9/acceptance-report.txt"
+type = "text"
+title = "8954ae9 開發驗收完整報告"
+description = "包含各組測試數字、六個既有失敗原因、B1–B5完整輸出、SQL讀回結果與未登入存取檢查。"
+logical_id = "8a1fabb7-7e4a-4072-bc27-5ee17ea5a094"
+content_hash = "sha256:97fa38f8bca9815d81c5aa181eaced6fc7724091f352bc64466bfd73f1ba8a1e"
+size = 11928
+mtime_ms = 1795998709532
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/8a1fabb7-7e4a-4072-bc27-5ee17ea5a094/aa2edb00-dec4-4568-b293-4635dd39d3f4"
+storage_version_token = "1795998732186314"
+content_type = "text/plain"
