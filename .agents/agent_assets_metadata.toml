@@ -304,3 +304,17 @@ mtime_ms = 1793996065800
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/d18cf71f-7c0e-4bdd-8149-f6638e784f3d/2b8db912-1f61-4ca7-aae8-3903910d72ff"
 storage_version_token = "1793996076024895"
 content_type = "text/plain"
+
+[[outputs]]
+id = "Cze9eDHBNm540tRNtBHgX"
+uri = "file://.local/review/verification-222945b/acceptance-report.txt"
+type = "text"
+title = "222945b PDF 匯入與測試完整報告"
+description = "含 A 全部測試數字、六個既有錯誤、B1–B5完整輸出、八個檔案SHA256、SQL與未登入存取結果。"
+logical_id = "f70ec41c-f183-4d3d-90d1-1ae559995c30"
+content_hash = "sha256:4acece94828ce209808b48d85f6646931cecf39a72b12f9f198064964bfff4dc"
+size = 34911
+mtime_ms = 1796002985043
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/f70ec41c-f183-4d3d-90d1-1ae559995c30/b01b4ea5-e128-4cc8-9f2f-35a8e81fa6b3"
+storage_version_token = "1796002998437472"
+content_type = "text/plain"
