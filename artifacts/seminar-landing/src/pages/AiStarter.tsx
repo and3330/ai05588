@@ -151,6 +151,18 @@ export default function AiStarter() {
           <div className={box}>
             <h1 className="sr-only">AI 大學幼幼班｜一年級：帶你認識 AI</h1>
             <img src={img("banner")} alt="AI 幼幼班：0 基礎，只要 180 分鐘帶你進入 AI 的世界！AI 講師群 Wilson 老師、Eddie 老師、雲停老師。" width={1672} height={941} fetchPriority="high" className="w-full rounded-3xl shadow-xl shadow-primary/15" data-testid="starter-banner" />
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              aria-label="AI 幼幼班課程介紹影片"
+              className="mt-6 aspect-video w-full rounded-3xl bg-black shadow-xl shadow-primary/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+              data-testid="starter-intro-video"
+            >
+              <source src="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4" type="video/mp4" />
+              您的瀏覽器不支援影片播放，請
+              <a href="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4">開啟 AI 幼幼班介紹影片</a>。
+            </video>
             <Actions className="mt-6" plans={plans} />
           </div>
         </section>
