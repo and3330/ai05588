@@ -107,7 +107,7 @@ export const digitalStore: DigitalStore = {
   lookupTrackedReferral: email => lookupTrackedReferralCode(db, email),
   hasPaidPurchase: (userId, productId, lang) => hasPaidPurchase(db, userId, productId, lang),
   async createPendingPurchase(input) {
-    const [row] = await db.insert(purchases).values({ ...input, currency: "USD", status: "pending" }).returning();
+    const [row] = await db.insert(purchases).values({ ...input, currency: input.currency ?? "USD", status: "pending" }).returning();
     return row;
   },
   async attachGatewayPayment(purchaseId, gatewayPaymentId) {
@@ -197,6 +197,7 @@ export async function adminGetProduct(id: number) {
 
 export type ProductInput = {
   slug: string; name: string; nameEn: string | null; priceUsdCents: number;
+  priceTwd?: number | null;
   langZhEnabled: boolean; langEnEnabled: boolean; sortOrder: number;
 };
 
@@ -286,7 +287,7 @@ export async function adminReorderFiles(productId: number, lang: DigitalLang, or
 export async function adminListPurchases(productId: number) {
   return db.select({
     id: purchases.id, orderNo: purchases.orderNo, lang: purchases.lang, status: purchases.status,
-    priceUsdCents: purchases.priceUsdCents, gateway: purchases.gateway, buyerName: purchases.buyerName,
+    priceUsdCents: purchases.priceUsdCents, priceTwd: purchases.priceTwd, currency: purchases.currency, gateway: purchases.gateway, buyerName: purchases.buyerName,
     buyerEmail: purchases.buyerEmail, userId: purchases.userId, accountExisting: purchases.accountExisting,
     paidAt: purchases.paidAt, refundedAt: purchases.refundedAt, createdAt: purchases.createdAt,
     emailQueuedAt: purchases.emailQueuedAt, emailStatus: notifications.status, emailSentAt: notifications.sentAt,

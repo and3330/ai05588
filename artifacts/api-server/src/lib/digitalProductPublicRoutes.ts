@@ -4,7 +4,7 @@ import {
   authorizeDigitalDownload, startDigitalCheckout, type DigitalGateways, type DigitalStore, type SettleOutcome,
 } from "./digitalProductCore";
 import {
-  attachmentDisposition, DIGITAL_GATEWAYS, enabledLangs, isDigitalOrderNo, isValidSlug, type DigitalGatewayName,
+  attachmentDisposition, DIGITAL_GATEWAYS, enabledLangs, isDigitalOrderNo, isDigitalLocalGateway, isValidSlug, type DigitalGatewayName,
 } from "./digitalProductPolicy";
 
 /**
@@ -44,8 +44,9 @@ export function createDigitalPublicRouter(deps: DigitalPublicDeps): IRouter {
       res.json({
         slug: product.slug, name: product.name, nameEn: product.nameEn,
         priceUsdCents: product.priceUsdCents, currency: "USD", langs: enabledLangs(product),
+        priceTwd: product.priceTwd ?? null,
         // Payment methods the page may offer: the ones that are set up on this server.
-        gateways: DIGITAL_GATEWAYS.filter(name => deps.gateways[name].isConfigured()),
+        gateways: DIGITAL_GATEWAYS.filter(name => deps.gateways[name]?.isConfigured() && (!isDigitalLocalGateway(name) || (product.priceTwd ?? 0) > 0)),
       });
     } catch (err) {
       console.error("Digital product info error:", err instanceof Error ? err.message : "unknown");
@@ -69,7 +70,7 @@ export function createDigitalPublicRouter(deps: DigitalPublicDeps): IRouter {
         },
       );
       if (!result.ok) { res.status(result.status).json({ message: result.message, code: result.code }); return; }
-      res.json({ url: result.url, orderNo: result.orderNo });
+      res.json({ url: result.url, orderNo: result.orderNo, ...(result.fields ? { fields: result.fields } : {}) });
     } catch (err) {
       console.error("Digital product checkout error:", err instanceof Error ? err.message : "unknown");
       res.status(500).json({ message: "建立付款連結失敗 / Could not start the payment" });
@@ -82,7 +83,7 @@ export function createDigitalPublicRouter(deps: DigitalPublicDeps): IRouter {
       if (!isDigitalOrderNo(orderNo)) { res.status(404).json({ message: "找不到此訂單" }); return; }
       let purchase = await deps.store.findPurchaseByOrderNo(orderNo);
       if (!purchase) { res.status(404).json({ message: "找不到此訂單" }); return; }
-      if (purchase.status === "pending" && purchase.gatewayPaymentId) {
+      if (purchase.status === "pending" && purchase.gatewayPaymentId && !isDigitalLocalGateway(purchase.gateway)) {
         const now = Date.now();
         for (const [key, at] of lastSettleAttempt) if (now - at > 60_000) lastSettleAttempt.delete(key);
         if (now - (lastSettleAttempt.get(orderNo) ?? 0) >= 4_000) {
@@ -100,7 +101,7 @@ export function createDigitalPublicRouter(deps: DigitalPublicDeps): IRouter {
       res.setHeader("Cache-Control", "no-store");
       res.json({
         status: purchase.status, orderNo: purchase.orderNo, productName: purchase.productName, lang: purchase.lang,
-        priceUsdCents: purchase.priceUsdCents, currency: "USD",
+        priceUsdCents: purchase.priceUsdCents, priceTwd: purchase.priceTwd ?? null, currency: purchase.currency ?? "USD",
         accountExisting: purchase.status === "pending" ? null : purchase.accountExisting,
       });
     } catch (err) {

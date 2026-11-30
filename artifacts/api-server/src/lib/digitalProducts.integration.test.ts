@@ -368,6 +368,47 @@ test("digital products on the development database", async (t) => {
       { cancelledCount: 1, cancelledAmount: 92, confirmedCount: 0, confirmedAmount: 0, confirmedIds: [] });
     assert.deepEqual((await commissionsOf(selfOrder.id)).map(l => l.status), ["cancelled"]);
     assert.deepEqual(await courseSideCounts(), before);
+    // 10. TWD local payments: actual DB persistence, unique fulfillment and download
+    // rights; all provider responses are synthetic and no mail worker is running.
+    const { digitalLocalReference, localGatewayPayment } = await import("./digitalProductLocalPayments");
+    for (const gateway of ["ecpay", "newebpay"] as const) {
+      const priceTwd = gateway === "ecpay" ? 890 : 1980;
+      await db.update(products).set({ priceTwd }).where(eq(products.id, productId));
+      const email = `local.${gateway}.${token}@example.invalid`;
+      fixtureEmails.push(email);
+      const localGateways = {
+        ...gateways,
+        [gateway]: {
+          isConfigured: () => true,
+          createPayment: async (input: { orderNo: string; amountTwd?: number }) => {
+            assert.equal(input.amountTwd, priceTwd);
+            return { id: digitalLocalReference(input.orderNo), url: "https://pay.example.invalid/", fields: { fixture: "only" } };
+          },
+          retrievePayment: async () => { throw new Error("Local gateway must never be polled"); },
+        },
+      };
+      const checkout = await startDigitalCheckout({ ...deps, gateways: localGateways }, {
+        slug, lang: "zh", gateway, name: "Local payment fixture", email, password: "fixture-password", referralCode: referrerCode,
+      });
+      assert.ok(checkout.ok, JSON.stringify(checkout));
+      const pending = await digitalStore.findPurchaseByOrderNo(checkout.orderNo);
+      assert.ok(pending);
+      assert.equal(pending.priceTwd, priceTwd); assert.equal(pending.currency, "TWD");
+      const notify = () => settleDigitalPayment({
+        store: digitalStore, gateways: localGateways, baseUrl: BASE,
+        verifiedLocalPayment: localGatewayPayment({ reference: pending.gatewayPaymentId!, paid: true, amountTwd: priceTwd, tradeNo: `fixture-${gateway}` }, pending.orderNo),
+      }, { gateway, gatewayPaymentId: pending.gatewayPaymentId! });
+      assert.equal((await notify()).outcome, "paid"); assert.equal((await notify()).outcome, "already");
+      const paid = await digitalStore.findPurchaseByOrderNo(pending.orderNo);
+      assert.ok(paid?.userId);
+      const lines = await db.select().from(ledger).where(and(eq(ledger.userId, paid.userId), eq(ledger.planCode, "digital-products")));
+      assert.equal(lines.length, 1); assert.equal(lines[0].amount, priceTwd * 100); assert.equal(lines[0].currency, "twd");
+      assert.equal(lines[0].gatewayTradeNo, `fixture-${gateway}`); assert.equal(lines[0].invoiceRequired, false);
+      const referrals = await db.select().from(commissions).where(and(eq(commissions.orderType, "digital_product"), eq(commissions.orderId, pending.id)));
+      assert.equal(referrals.length, 1); assert.equal(referrals[0].orderAmount, priceTwd);
+      assert.equal(referrals[0].commissionAmount, Math.floor(priceTwd / 10));
+      assert.equal((await listMyDownloads(paid.userId)).filter(row => row.orderNo === paid.orderNo).length, 1);
+    }
   } finally {
     // Remove every fixture row, children first.
     const testUsers = await db.select({ id: usersTable.id }).from(usersTable)

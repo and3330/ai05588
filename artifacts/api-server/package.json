@@ -14,7 +14,7 @@
     "test:api-contract": "node --import tsx --test src/lib/send-checked.test.ts",
     "test:newsletter-mcp": "node --import tsx --test src/lib/integrations/mcp-newsletter.test.ts",
     "test:service-commerce": "node --import tsx --test src/lib/serviceCommercePolicy.test.ts src/lib/serviceCommerce.integration.test.ts",
-    "test:digital-products": "node --import tsx --test src/lib/digitalProductPolicy.test.ts src/lib/digitalProductCore.test.ts src/lib/digitalProductWebhook.test.ts src/lib/digitalProductStripeWebhook.test.ts src/lib/digitalProductImport.test.ts src/lib/digitalPackImport.test.ts src/lib/digitalProducts.integration.test.ts",
+    "test:digital-products": "node --import tsx --test src/lib/digitalProductPolicy.test.ts src/lib/digitalProductCore.test.ts src/lib/digitalProductLocalPayments.test.ts src/lib/digitalProductWebhook.test.ts src/lib/digitalProductStripeWebhook.test.ts src/lib/digitalProductImport.test.ts src/lib/digitalPackImport.test.ts src/lib/digitalProducts.integration.test.ts",
     "digital:import-pack": "NODE_ENV=development tsx ./src/scripts/importDigitalPackFiles.ts",
     "test:referral-commission": "node --import tsx --test src/lib/referralCommission.test.ts src/lib/referralTotalsAndManualBind.test.ts"
   },

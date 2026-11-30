@@ -61,7 +61,7 @@ export function digitalManualBindLedger(executor: Executor): DigitalManualBindLe
     hasReferralCommission, insertReferralCommission,
     listPaidPurchases: userId => executor.select({
       id: purchases.id, orderNo: purchases.orderNo, productName: purchases.productName,
-      priceUsdCents: purchases.priceUsdCents, buyerName: purchases.buyerName,
+      priceUsdCents: purchases.priceUsdCents, priceTwd: purchases.priceTwd, buyerName: purchases.buyerName,
     }).from(purchases).where(and(eq(purchases.userId, userId), eq(purchases.status, "paid"))).orderBy(asc(purchases.id)),
   };
 }

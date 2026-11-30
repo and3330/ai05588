@@ -5,6 +5,7 @@ import { getBaseUrl } from "./base-url";
 import { settleDigitalPayment, type DigitalGateway, type DigitalGateways, type SettleOutcome } from "./digitalProductCore";
 import { digitalStore } from "./digitalProductStore";
 import { liveGatewayBlockedInDev, type DigitalGatewayName } from "./digitalProductPolicy";
+import { wiredDigitalLocalGateway } from "./digitalProductLocalWiring";
 
 /** Airwallex hosted checkout in USD, through the client the course flows already use. */
 export const airwallexDigitalGateway: DigitalGateway = {
@@ -71,7 +72,10 @@ export const stripeDigitalGateway: DigitalGateway = {
   },
 };
 
-export const digitalGateways: DigitalGateways = { airwallex: airwallexDigitalGateway, stripe: stripeDigitalGateway };
+export const digitalGateways: DigitalGateways = {
+  airwallex: airwallexDigitalGateway, stripe: stripeDigitalGateway,
+  ecpay: wiredDigitalLocalGateway("ecpay"), newebpay: wiredDigitalLocalGateway("newebpay"),
+};
 
 /** The brake used by checkout: a live gateway in the development workspace opens no payment. */
 export function digitalGatewayBlockedInDev(gateway: DigitalGatewayName): boolean {

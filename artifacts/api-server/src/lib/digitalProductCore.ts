@@ -1,6 +1,6 @@
 import {
   attributionWithReferral, DIGITAL_PAYMENT_KIND, digitalReferralAmounts, digitalReferralDescription, editionFor, enabledLangs,
-  isDigitalGatewayName, isDigitalLang, isValidEmail, isValidSlug, newDigitalOrderNo, normalizeReferralCode, parseAttribution,
+  isDigitalGatewayName, isDigitalLocalGateway, isDigitalLang, isValidEmail, isValidSlug, newDigitalOrderNo, normalizeReferralCode, parseAttribution,
   productNameFor, referralCodeFromAttribution, renderDigitalEmail, type DigitalGatewayName, type DigitalLang,
 } from "./digitalProductPolicy";
 
@@ -18,12 +18,14 @@ import {
  */
 export type CoreProduct = {
   id: number; slug: string; name: string; nameEn: string | null; priceUsdCents: number;
+  priceTwd?: number | null;
   status: "draft" | "active" | "archived"; langZhEnabled: boolean; langEnEnabled: boolean;
 };
 export type CoreUser = { id: number; name: string; email: string; isActive: boolean };
 export type CorePurchase = {
   id: number; orderNo: string; userId: number | null; productId: number; lang: DigitalLang;
   productName: string; priceUsdCents: number; gateway: DigitalGatewayName; gatewayPaymentId: string | null;
+  priceTwd?: number | null; currency?: string;
   status: "pending" | "paid" | "refunded" | "duplicate";
   buyerName: string; buyerEmail: string; buyerPasswordHash: string | null; accountExisting: boolean | null;
   /** JSON text kept with the order: utm values and, when the buyer came through one, the referral code. */
@@ -35,6 +37,7 @@ export type CoreFile = { id: number; productId: number; lang: DigitalLang; fileN
 export type FinanceSale = {
   userId: number; orderNo: string; productName: string; productSlug: string | null; lang: DigitalLang;
   priceUsdCents: number; gateway: DigitalGatewayName; gatewayPaymentId: string; paidAt: Date;
+  priceTwd?: number | null; currency?: string; gatewayTradeNo?: string;
 };
 
 /** One line of the referral ledger for a digital order. Amounts are whole New Taiwan dollars. */
@@ -87,6 +90,7 @@ export interface DigitalStore {
   hasPaidPurchase(userId: number, productId: number, lang: DigitalLang): Promise<boolean>;
   createPendingPurchase(input: {
     orderNo: string; productId: number; lang: DigitalLang; productName: string; priceUsdCents: number;
+    priceTwd?: number | null; currency?: string;
     gateway: DigitalGatewayName; buyerName: string; buyerEmail: string; buyerPasswordHash: string | null; attribution: string | null;
   }): Promise<CorePurchase>;
   attachGatewayPayment(purchaseId: number, gatewayPaymentId: string): Promise<void>;
@@ -98,7 +102,7 @@ export interface DigitalStore {
 }
 
 /** What the provider itself says about one payment. Amounts are integer US cents. */
-export type GatewayPayment = { id: string; paid: boolean; amountCents: number | null; currency: string; orderNo: string | null };
+export type GatewayPayment = { id: string; paid: boolean; amountCents: number | null; currency: string; orderNo: string | null; tradeNo?: string };
 
 /** One payment provider. Airwallex and Stripe each implement this in digitalProductGateway.ts. */
 export interface DigitalGateway {
@@ -106,15 +110,16 @@ export interface DigitalGateway {
   /** Opens a one-off USD payment and returns the provider's id for it and the page the buyer pays on. */
   createPayment(input: {
     amountUsdCents: number; orderNo: string; productName: string; metadata: Record<string, string>;
+    amountTwd?: number | null;
     successUrl: string; failUrl: string; customerEmail: string; customerName: string;
-  }): Promise<{ id: string; url: string }>;
+  }): Promise<{ id: string; url: string; fields?: Record<string, string> }>;
   /** Authoritative read from the provider. Settlement trusts only this. */
   retrievePayment(id: string): Promise<GatewayPayment>;
 }
-export type DigitalGateways = Record<DigitalGatewayName, DigitalGateway>;
+export type DigitalGateways = Record<"airwallex" | "stripe", DigitalGateway> & Partial<Record<"ecpay" | "newebpay", DigitalGateway>>;
 
 export type CheckoutResult =
-  | { ok: true; url: string; orderNo: string }
+  | { ok: true; url: string; orderNo: string; fields?: Record<string, string> }
   | { ok: false; status: 400 | 404 | 409 | 503; code: string; message: string };
 
 const say = (lang: DigitalLang | null, zh: string, en: string) => (lang === "en" ? en : zh);
@@ -154,15 +159,20 @@ export async function startDigitalCheckout(deps: {
   if (!enabledLangs(product).includes(lang)) {
     return { ok: false, status: 400, code: "LANG_UNAVAILABLE", message: say(lang, "這個商品沒有這個語言版本", "This edition is not available") };
   }
+  const local = isDigitalLocalGateway(gatewayName);
+  if (local && (lang !== "zh" || !Number.isSafeInteger(product.priceTwd) || product.priceTwd! <= 0)) {
+    return { ok: false, status: 400, code: "TWD_UNAVAILABLE", message: "此商品未開放中文版台幣付款" };
+  }
   const gateway = deps.gateways[gatewayName];
-  if (!gateway.isConfigured()) {
+  if (!gateway?.isConfigured()) {
     return { ok: false, status: 503, code: "GATEWAY_UNAVAILABLE", message: say(lang, "付款功能目前未啟用", "Payment is not available right now") };
   }
   // Development must never charge a real card. Checked before anything is stored or opened.
   if (deps.blockedInDev?.(gatewayName)) {
     return {
       ok: false, status: 503, code: "LIVE_GATEWAY_IN_DEV",
-      message: gatewayName === "stripe"
+      message: local ? "開發環境不開放綠界與藍新正式付款，請使用模擬測試。"
+        : gatewayName === "stripe"
         ? "開發環境目前接的是 Stripe 正式金鑰，付款會扣到真錢，所以先擋下。請把開發環境的 STRIPE_SECRET_KEY 換成 sk_test_ 開頭的測試金鑰後再測。"
         : "開發環境目前接的是 Airwallex 正式環境，付款會扣到真錢，所以先擋下。請把開發環境的 AIRWALLEX_ENV 改成 demo，並換成 demo 帳號的金鑰後再測。",
     };
@@ -187,6 +197,7 @@ export async function startDigitalCheckout(deps: {
   const purchase = await deps.store.createPendingPurchase({
     orderNo, productId: product.id, lang, productName,
     priceUsdCents: product.priceUsdCents, gateway: gatewayName,
+    ...(local ? { priceTwd: product.priceTwd, currency: "TWD" } : {}),
     buyerName: name, buyerEmail: email, buyerPasswordHash,
     attribution: attributionWithReferral(parseAttribution(input.attribution), referralCode),
   });
@@ -194,6 +205,7 @@ export async function startDigitalCheckout(deps: {
   const slug = encodeURIComponent(product.slug);
   const payment = await gateway.createPayment({
     amountUsdCents: product.priceUsdCents, orderNo, productName,
+    ...(local ? { amountTwd: product.priceTwd } : {}),
     metadata: {
       kind: DIGITAL_PAYMENT_KIND, type: DIGITAL_PAYMENT_KIND, orderNo, productSlug: product.slug, lang,
       ...(referralCode ? { referralCode } : {}),
@@ -204,7 +216,7 @@ export async function startDigitalCheckout(deps: {
   });
   // Link the order to the payment before the buyer is sent to pay, so a callback can always find it.
   await deps.store.attachGatewayPayment(purchase.id, payment.id);
-  return { ok: true, url: payment.url, orderNo };
+  return { ok: true, url: payment.url, orderNo, ...(payment.fields ? { fields: payment.fields } : {}) };
 }
 
 export type SettleOutcome =
@@ -231,6 +243,7 @@ export type ReferralOutcome =
  */
 export async function bookDigitalReferral(tx: DigitalReferralTx, input: {
   userId: number; buyerName: string; purchaseId: number; orderNo: string; productName: string; priceUsdCents: number;
+  priceTwd?: number | null;
   attribution: string | null | undefined;
 }): Promise<ReferralOutcome> {
   let referrerId = await tx.getReferredBy(input.userId);
@@ -245,14 +258,14 @@ export async function bookDigitalReferral(tx: DigitalReferralTx, input: {
   }
   if (referrerId === null) return { booked: false, reason: "no_referrer" };
   if (referrerId === input.userId) return { booked: false, reason: "self_referral" };
-  const amounts = digitalReferralAmounts(input.priceUsdCents);
+  const amounts = digitalReferralAmounts(input.priceUsdCents, input.priceTwd);
   if (!amounts) return { booked: false, reason: "no_amount" };
   // Cannot happen while the order was pending a moment ago; kept so a second line is impossible.
   if (await tx.hasReferralCommission(input.purchaseId)) return { booked: false, reason: "already_booked" };
   await tx.insertReferralCommission({
     referrerId, refereeId: input.userId, purchaseId: input.purchaseId, ...amounts,
     description: digitalReferralDescription({
-      buyerName: input.buyerName, productName: input.productName, priceUsdCents: input.priceUsdCents,
+      buyerName: input.buyerName, productName: input.productName, priceUsdCents: input.priceUsdCents, priceTwd: input.priceTwd,
       orderAmountTwd: amounts.orderAmountTwd, orderNo: input.orderNo,
     }),
   });
@@ -262,7 +275,7 @@ export async function bookDigitalReferral(tx: DigitalReferralTx, input: {
 /** The referral ledger as the admin's "bind a referrer by hand" action sees it. */
 export interface DigitalManualBindLedger extends Pick<DigitalReferralTx, "hasReferralCommission" | "insertReferralCommission"> {
   /** The member's digital orders that are paid right now (not pending, refunded or duplicate), oldest first. */
-  listPaidPurchases(userId: number): Promise<Array<{ id: number; orderNo: string; productName: string; priceUsdCents: number; buyerName: string }>>;
+  listPaidPurchases(userId: number): Promise<Array<{ id: number; orderNo: string; productName: string; priceUsdCents: number; priceTwd?: number | null; buyerName: string }>>;
 }
 
 export type ManualBindReferralResult = { bookedCount: number; commissionTwd: number; skippedCount: number };
@@ -279,12 +292,12 @@ export async function bookDigitalReferralsOnManualBind(ledger: DigitalManualBind
   const result: ManualBindReferralResult = { bookedCount: 0, commissionTwd: 0, skippedCount: 0 };
   if (input.referrerId === input.userId) return result;
   for (const purchase of await ledger.listPaidPurchases(input.userId)) {
-    const amounts = digitalReferralAmounts(purchase.priceUsdCents);
+    const amounts = digitalReferralAmounts(purchase.priceUsdCents, purchase.priceTwd);
     if (!amounts || await ledger.hasReferralCommission(purchase.id)) { result.skippedCount += 1; continue; }
     await ledger.insertReferralCommission({
       referrerId: input.referrerId, refereeId: input.userId, purchaseId: purchase.id, ...amounts,
       description: digitalReferralDescription({
-        buyerName: purchase.buyerName, productName: purchase.productName, priceUsdCents: purchase.priceUsdCents,
+        buyerName: purchase.buyerName, productName: purchase.productName, priceUsdCents: purchase.priceUsdCents, priceTwd: purchase.priceTwd,
         orderAmountTwd: amounts.orderAmountTwd, orderNo: purchase.orderNo,
       }),
     });
@@ -332,6 +345,8 @@ export async function cancelDigitalReferralOnRefund(ledger: DigitalRefundLedger,
 export async function settleDigitalPayment(deps: {
   store: DigitalStore; gateways: DigitalGateways; baseUrl: string; now?: () => Date;
   log?: (message: string) => void;
+  /** Only gateway callback code may supply this, after cryptographic verification. Never read from request JSON. */
+  verifiedLocalPayment?: GatewayPayment;
 }, input: { gateway: DigitalGatewayName; gatewayPaymentId: string }): Promise<{ outcome: SettleOutcome; purchaseId?: number; referral?: ReferralOutcome }> {
   const log = deps.log ?? (() => {});
   const found = await deps.store.findPurchaseByGatewayPayment(input.gateway, input.gatewayPaymentId);
@@ -339,9 +354,14 @@ export async function settleDigitalPayment(deps: {
   if (found.status !== "pending") return { outcome: "already", purchaseId: found.id };
 
   // Never trust the caller for the result: ask the provider what happened to this payment.
-  const payment = await deps.gateways[input.gateway].retrievePayment(input.gatewayPaymentId);
+  const payment = isDigitalLocalGateway(input.gateway)
+    ? deps.verifiedLocalPayment
+    : await deps.gateways[input.gateway]!.retrievePayment(input.gatewayPaymentId);
+  if (!payment) return { outcome: "not_paid", purchaseId: found.id };
   if (payment.id !== input.gatewayPaymentId || !payment.paid) return { outcome: "not_paid", purchaseId: found.id };
-  const amountOk = String(payment.currency || "").toUpperCase() === "USD" && payment.amountCents === found.priceUsdCents;
+  const currency = found.currency ?? "USD";
+  const expected = currency === "TWD" ? (found.priceTwd ?? 0) * 100 : found.priceUsdCents;
+  const amountOk = expected > 0 && String(payment.currency || "").toUpperCase() === currency && payment.amountCents === expected;
   if (!amountOk || payment.orderNo !== found.orderNo) {
     log(`Digital purchase ${found.id}: provider amount, currency or order number does not match the order; not fulfilled`);
     return { outcome: "mismatch", purchaseId: found.id };
@@ -376,6 +396,7 @@ export async function settleDigitalPayment(deps: {
     await tx.recordFinanceSale({
       userId: user.id, orderNo: purchase.orderNo, productName: purchase.productName, productSlug: product?.slug ?? null,
       lang: purchase.lang, priceUsdCents: purchase.priceUsdCents, gateway: purchase.gateway,
+      priceTwd: purchase.priceTwd, currency: purchase.currency, gatewayTradeNo: payment.tradeNo,
       gatewayPaymentId: input.gatewayPaymentId, paidAt: now,
     });
 
@@ -383,7 +404,7 @@ export async function settleDigitalPayment(deps: {
     // the one call that turned it paid gets here. A duplicate payment returned above.
     const referral = await bookDigitalReferral(tx, {
       userId: user.id, buyerName: purchase.buyerName, purchaseId: purchase.id, orderNo: purchase.orderNo,
-      productName: purchase.productName, priceUsdCents: purchase.priceUsdCents, attribution: purchase.attribution,
+      productName: purchase.productName, priceUsdCents: purchase.priceUsdCents, priceTwd: purchase.priceTwd, attribution: purchase.attribution,
     });
     if (referral.booked) {
       log(`Digital purchase ${purchase.id}: referral commission NT$${referral.commissionTwd} (order NT$${referral.orderAmountTwd}) pending for referrer ${referral.referrerId}`);

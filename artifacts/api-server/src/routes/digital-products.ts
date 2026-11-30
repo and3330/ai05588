@@ -64,6 +64,10 @@ function readProductInput(body: Record<string, unknown>): { ok: true; value: Pro
   const nameEn = typeof body.nameEn === "string" && body.nameEn.trim() ? body.nameEn.trim().slice(0, 200) : null;
   const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
   const priceUsdCents = parsePriceUsdToCents(body.priceUsd);
+  const priceTwd = body.priceTwd === "" || body.priceTwd === null ? null : Number(body.priceTwd);
+  if (body.priceTwd !== undefined && priceTwd !== null && (!Number.isSafeInteger(priceTwd) || priceTwd <= 0 || priceTwd > 1_000_000)) {
+    return { ok: false, message: "台幣價格請填 1 到 1,000,000 的整數，或留空停用台幣付款" };
+  }
   const langZhEnabled = body.langZhEnabled === true;
   const langEnEnabled = body.langEnEnabled === true;
   const sortOrder = Number.isInteger(body.sortOrder) ? Number(body.sortOrder) : 0;
@@ -71,7 +75,7 @@ function readProductInput(body: Record<string, unknown>): { ok: true; value: Pro
   if (!isValidSlug(slug)) return { ok: false, message: "代碼只能用小寫英文、數字和連字號（例如 ai-employee-pack-basic）" };
   if (priceUsdCents === null) return { ok: false, message: "價格請填美金金額，US$1 到 US$5,000，最多兩位小數" };
   if (!langZhEnabled && !langEnEnabled) return { ok: false, message: "至少要開一個語言版本" };
-  return { ok: true, value: { slug, name, nameEn, priceUsdCents, langZhEnabled, langEnEnabled, sortOrder } };
+  return { ok: true, value: { slug, name, nameEn, priceUsdCents, ...(body.priceTwd !== undefined ? { priceTwd } : {}), langZhEnabled, langEnEnabled, sortOrder } };
 }
 
 router.get("/admin/digital-products", requireAdmin, async (_req: Request, res: Response) => {

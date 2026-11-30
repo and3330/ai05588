@@ -8,6 +8,81 @@
 import * as zod from "zod";
 
 /**
+ * @summary Active digital product and server-owned USD/TWD prices
+ */
+export const GetDigitalProductParams = zod.object({
+  slug: zod.coerce.string(),
+});
+
+export const GetDigitalProductResponse = zod.object({
+  slug: zod.string(),
+  name: zod.string(),
+  nameEn: zod.string().nullable(),
+  priceUsdCents: zod.number(),
+  priceTwd: zod.number().nullable(),
+  currency: zod.enum(["USD"]),
+  langs: zod.array(zod.enum(["zh", "en"])),
+  gateways: zod.array(zod.enum(["airwallex", "stripe", "ecpay", "newebpay"])),
+});
+
+/**
+ * @summary One-time payment, with server-owned price and immutable currency
+ */
+export const StartDigitalProductCheckoutParams = zod.object({
+  slug: zod.coerce.string(),
+});
+
+export const startDigitalProductCheckoutBodyPasswordMin = 6;
+export const startDigitalProductCheckoutBodyPasswordMax = 200;
+
+export const StartDigitalProductCheckoutBody = zod.object({
+  lang: zod.enum(["zh", "en"]),
+  name: zod.string(),
+  email: zod.string(),
+  password: zod
+    .string()
+    .min(startDigitalProductCheckoutBodyPasswordMin)
+    .max(startDigitalProductCheckoutBodyPasswordMax),
+  gateway: zod.enum(["airwallex", "stripe", "ecpay", "newebpay"]).optional(),
+  referralCode: zod.string().optional(),
+  attribution: zod.record(zod.string(), zod.string()).optional(),
+});
+
+export const StartDigitalProductCheckoutResponse = zod.object({
+  url: zod.string(),
+  orderNo: zod.string(),
+  fields: zod
+    .record(zod.string(), zod.string())
+    .optional()
+    .describe(
+      "Signed form fields, only for a local hosted checkout. Never log.",
+    ),
+});
+
+export const GetDigitalProductOrderParams = zod.object({
+  orderNo: zod.coerce.string(),
+});
+
+export const GetDigitalProductOrderResponse = zod.object({
+  status: zod.enum(["pending", "paid", "refunded", "duplicate"]),
+  orderNo: zod.string(),
+  productName: zod.string(),
+  lang: zod.enum(["zh", "en"]),
+  priceUsdCents: zod.number(),
+  priceTwd: zod.number().nullable(),
+  currency: zod.enum(["USD", "TWD"]),
+  accountExisting: zod.boolean().nullable(),
+});
+
+/**
+ * @summary Signed gateway notification or browser return; only notify may fulfill
+ */
+export const ReceiveDigitalLocalPaymentParams = zod.object({
+  gateway: zod.enum(["ecpay", "newebpay"]),
+  kind: zod.enum(["notify", "return"]),
+});
+
+/**
  * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
  */
 

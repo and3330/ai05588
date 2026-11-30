@@ -68,4 +68,5 @@
 - [Payment wallet opt-in](gateway-wallet-opt-in.md) — generic NewebPay checkout must not request unverified wallet services; an inactive wallet can block ordinary card checkout.
 - [Cart add-on reminder](cart-addon-reminder.md) — 24-hour countdown is reminder-only; expiry must not change discounts or block checkout.
 - [員工包版本保留](employee-pack-preservation.md) — 同步測試版本時保留已核准中英文落地頁與導航；同時保留新數位商品及 PDF 下載功能。
+- [員工包本地金流](employee-pack-local-payments.md) — 中文綠界／藍新僅一次付清，初階 NT$890、進階 NT$1,980；英文與原有美金付款保留。
 - [Course bundle finance policy](course-bundle-finance-policy.md) — 組合包是課程訂單，不是積分儲值；整單營收只能計一次，未核定分攤規則前獨立列示。
