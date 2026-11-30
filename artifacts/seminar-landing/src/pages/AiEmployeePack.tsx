@@ -1140,7 +1140,7 @@ const CSS = `
 .aep-story p{font-size:16px}
 .aep-big{font-size:21px;line-height:1.6;margin:32px 0 24px !important}
 .aep-sign{font-family:"Noto Serif TC",serif;text-align:right}
-.aep-statline{list-style:none;padding:0;margin:32px 0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid rgba(139,107,74,.3);border-bottom:1px solid rgba(139,107,74,.3)}
+.aep-statline{list-style:none;padding:0;margin:32px 0;display:grid;grid-template-columns:repeat(2,1fr);border-top:1px solid rgba(139,107,74,.3);border-bottom:1px solid rgba(139,107,74,.3)}
 .aep-statline li{padding:16px 4px;text-align:center;display:flex;flex-direction:column}
 .aep-statline strong{font-size:20px}
 .aep-statline span{font-size:12px;color:var(--walnut);line-height:1.5}
