@@ -1,4 +1,19 @@
 /* 平台能力區：限定 .ep-platforms */
+.ep-msg { margin-bottom: 32px; }
+.ep-msg-kicker { margin: 0 0 8px; font-size: 14px; font-weight: 800; color: var(--ep-violet-d); }
+.ep-msg > h2 { margin: 0 0 20px; font-size: clamp(22px, 3vw, 30px); font-weight: 900; line-height: 1.4; }
+.ep-msg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.ep-msg-card { padding: 24px; border-radius: 20px; border: 1px solid hsl(150 26% 79%); background: linear-gradient(135deg, #fff, hsl(145 55% 96%)); }
+.ep-msg-card-head { display: flex; align-items: center; gap: 12px; color: #17633d; }
+.ep-msg-card-head h3 { flex: 1; margin: 0; font-size: 20px; font-weight: 900; }
+.ep-msg-mark { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; color: #fff; background: #17633d; font-size: 12px; font-weight: 900; letter-spacing: .03em; }
+.ep-msg-card p { margin: 16px 0; color: var(--ep-sub); line-height: 1.8; }
+.ep-msg-approval { display: inline-block; padding: 5px 10px; border-radius: 8px; background: #fff; color: #17633d; font-size: 13px; font-weight: 800; }
+.ep-msg-note { margin: 14px 0 0; color: var(--ep-sub); font-size: 13px; line-height: 1.8; }
+@media (max-width: 600px) {
+  .ep-msg-grid { grid-template-columns: 1fr; }
+  .ep-msg-card { padding: 20px; }
+}
 .ep-platforms { background: linear-gradient(180deg, hsl(250 70% 97%), hsl(var(--background))); }
 .ep-platforms .ep-head h2 em { font-style: normal; background: var(--ep-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ep-platforms .ep-head-center .ep-lead { margin-left: auto; margin-right: auto; }

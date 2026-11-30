@@ -119,9 +119,16 @@ export function EarlyDeliveryEn() {
   );
 }
 
-export function IntroVideoEn() {
+export function IntroVideoEn({ embedded = false }: { embedded?: boolean } = {}) {
   const url = INTRO_VIDEO_EN_URL;
   if (!url) return null;
+  if (embedded) return (
+    <div id="intro-video" className="ep-hero-video" data-testid="section-intro-video">
+      <video className="ep-video" src={url} controls playsInline preload="metadata" aria-label="AI employee pack intro video" data-testid="video-intro">
+        Your browser does not support video playback.
+      </video>
+    </div>
+  );
   return (
     <section id="intro-video" className="ep-sec ep-video-sec" data-testid="section-intro-video">
       <div className="ep-wrap ep-narrow">

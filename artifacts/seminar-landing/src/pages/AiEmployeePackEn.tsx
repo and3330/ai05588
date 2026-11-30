@@ -3,6 +3,7 @@ import { PACK } from "@/config/aiEmployeePack";
 import { track, trackView, viewParams } from "@/components/employee-pack/tracking";
 import { Collapse, JumpLink, SectionHead, priceLabel, trackSelect } from "@/components/employee-pack/parts";
 import { EnglishHeader } from "@/components/employee-pack-en/EnglishHeader";
+import { MessagingCapabilities } from "@/components/employee-pack/MessagingCapabilities";
 import { BuyLinkEn, EarlyDeliveryEn, FlowGridEn, IntroVideoEn, PageImageEn, PlanCardsEn, PointsEn, SkillGridEn } from "@/components/employee-pack-en/EnglishParts";
 import {
   ADV_FLOWS_EN, ADV_SKILLS_EN, BASIC_FLOWS_EN, BASIC_SKILLS_EN, COMPARE_ROWS_EN, FAQ_EN, FOOTER_EN, GET_ITEMS_EN,
@@ -99,7 +100,7 @@ export default function AiEmployeePackEn() {
       <main>
         <section id="hero" className="ep-sec ep-hero">
           <div className="ep-hero-glow" aria-hidden="true" />
-          <div className="ep-wrap ep-hero-grid">
+          <div className="ep-wrap ep-hero-grid ep-hero-with-video">
             <div className="ep-hero-copy">
               <p className="ep-badge" data-testid="text-hero-badge">One-time · Basic {priceLabel("basic")} · Advanced {priceLabel("advanced")}</p>
               <p className="ep-product" data-testid="text-product-name">AI Employee Pack · Grok Bot edition</p>
@@ -113,6 +114,17 @@ export default function AiEmployeePackEn() {
                 {HERO_FEATURES_EN.map(([k, v]) => <li key={k}><b>{k}</b> · {v}</li>)}
               </ul>
             </div>
+            <IntroVideoEn embedded />
+          </div>
+        </section>
+
+        <section className="ep-sec ep-platforms" aria-label="Messaging platforms">
+          <div className="ep-wrap"><MessagingCapabilities lang="en" /></div>
+        </section>
+        <EarlyDeliveryEn />
+        <section className="ep-sec ep-video-sec" aria-label="Employee pack editions">
+          <div className="ep-wrap ep-narrow">
+            <SectionHead kicker="Choose your edition" title="Basic and Advanced" />
             <div className="ep-covers">
               <figure className="ep-cover ep-cover-a">
                 <PageImageEn file="01_cover-basic.jpg" alt="Basic edition cover" eager testId="img-cover-basic" />
@@ -125,9 +137,6 @@ export default function AiEmployeePackEn() {
             </div>
           </div>
         </section>
-
-        <EarlyDeliveryEn />
-        <IntroVideoEn />
 
         <section id="start" className="ep-sec">
           <div className="ep-wrap ep-two ep-two-imgright">
