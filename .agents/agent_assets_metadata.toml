@@ -306,15 +306,15 @@ storage_version_token = "1793996076024895"
 content_type = "text/plain"
 
 [[outputs]]
-id = "V72avYh6i1CnB3l_62frm"
-uri = "file://.local/review/digital-purchase-email-zh-800.png"
-type = "image"
-title = "電子書購買通知信新版預覽"
-description = "使用虛構訂單資料呈現；未寄出任何信件。"
-logical_id = "181c9eae-e6f5-4cfd-ab7a-0aed8b71970a"
-content_hash = "sha256:4d34387f6fe6fd5e4a38f3a0197227473fe5a9139187233e57b5c7e4c45c8997"
-size = 114543
-mtime_ms = 1795973575111
-storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/181c9eae-e6f5-4cfd-ab7a-0aed8b71970a/9d688c8c-895c-48b8-84e7-3049067e6b64"
-storage_version_token = "1795973611214834"
-content_type = "image/png"
+id = "Bm_itrR-waMTLAtax9FH0"
+uri = "file://.local/review/verification-8954ae9/acceptance-report.txt"
+type = "text"
+title = "8954ae9 開發驗收完整報告"
+description = "包含各組測試數字、六個既有失敗原因、B1–B5完整輸出、SQL讀回結果與未登入存取檢查。"
+logical_id = "8a1fabb7-7e4a-4072-bc27-5ee17ea5a094"
+content_hash = "sha256:97fa38f8bca9815d81c5aa181eaced6fc7724091f352bc64466bfd73f1ba8a1e"
+size = 11928
+mtime_ms = 1795998709532
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/8a1fabb7-7e4a-4072-bc27-5ee17ea5a094/aa2edb00-dec4-4568-b293-4635dd39d3f4"
+storage_version_token = "1795998732186314"
+content_type = "text/plain"

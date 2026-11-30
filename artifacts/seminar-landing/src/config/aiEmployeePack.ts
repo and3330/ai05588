@@ -45,9 +45,7 @@ export const PACK = {
   currency: "USD",
   /** 免費線上說明會報名連結（未定）。沒設定時按鈕不連出去，旁邊顯示【待確認】。 */
   seminarUrl: (env.VITE_AI_EMPLOYEE_PACK_SEMINAR_URL as string | undefined) || "",
-  /** 介紹影片 MP4 網址。空字串＝整段不顯示。 */
-  introVideoUrl: "",
-  /** 預覽版：加 noindex，老闆核准上線前保持 true。 */
+  /** 預覽版：頂端顯示預覽說明並加 noindex。老闆核准上線前保持 true。 */
   preview: env.VITE_AI_EMPLOYEE_PACK_PREVIEW !== "false",
 } as const;
 

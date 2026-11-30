@@ -42,7 +42,6 @@ export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: React
 
           <nav aria-label="主選單" className="hidden lg:flex items-center gap-6 whitespace-nowrap">
             <CourseNav basePath={basePath} />
-            <a href={`${basePath}/ai-employee-pack`} data-testid="nav-ai-employee-pack" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">AI員工包</a>
             <GuideNav basePath={basePath} />
             <a href={`${basePath}/showcase`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">學員作品</a>
             <a href={`${basePath}/#faq`} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">常見問題</a>
@@ -85,7 +84,6 @@ export function Navbar({ actions, shortBrandOnPhone = false }: { actions?: React
             </div>
             <nav className="flex flex-col gap-4">
               <CourseNav basePath={basePath} mobile onNavigate={() => setMobileOpen(false)} />
-              <a onClick={() => setMobileOpen(false)} href={`${basePath}/ai-employee-pack`} data-testid="nav-ai-employee-pack-mobile" className="text-base font-medium text-foreground hover:text-primary transition-colors py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">AI員工包</a>
               <GuideNav basePath={basePath} mobile onNavigate={() => setMobileOpen(false)} />
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/showcase`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">學員作品</a>
               <a onClick={() => setMobileOpen(false)} href={`${basePath}/#faq`} className="text-base font-medium text-foreground hover:text-primary transition-colors py-2">常見問題</a>

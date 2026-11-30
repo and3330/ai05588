@@ -145,27 +145,6 @@ test("mail never links straight to a file", () => {
   }
 });
 
-test("mail: branded email shell stays localized and escapes order and product metadata", () => {
-  for (const lang of ["zh", "en"] as const) {
-    const mail = renderDigitalEmail({
-      lang,
-      vars: { ...vars, productName: 'Pack <img src=x onerror="bad">', orderId: "DGP-<unsafe>" },
-      template: { subject: "Receipt", body: "Custom message\nSecond line" },
-    });
-    assert.match(mail.html, /<!doctype html>/i);
-    assert.match(mail.html, /name="viewport"/);
-    assert.match(mail.html, /role="presentation"/);
-    assert.match(mail.html, /<html lang="(?:zh-Hant|en)"/);
-    assert.ok(mail.html.includes("Custom message<br>Second line"));
-    assert.ok(mail.html.includes("Pack &lt;img"));
-    assert.ok(mail.html.includes("DGP-&lt;unsafe&gt;"));
-    assert.equal(/<script|<img|<link|<iframe/i.test(mail.html), false);
-    assert.ok(mail.html.includes(lang === "zh" ? "前往我的下載" : "Go to My Downloads"));
-    assert.equal(mail.subject, "Receipt");
-    assert.equal(mail.usedDefault, false);
-  }
-});
-
 test("only the four utm values are kept", () => {
   assert.equal(parseAttribution(null), null);
   assert.equal(parseAttribution({ other: "x" }), null);

@@ -68,4 +68,3 @@
 - [Payment wallet opt-in](gateway-wallet-opt-in.md) — generic NewebPay checkout must not request unverified wallet services; an inactive wallet can block ordinary card checkout.
 - [Cart add-on reminder](cart-addon-reminder.md) — 24-hour countdown is reminder-only; expiry must not change discounts or block checkout.
 - [Course bundle finance policy](course-bundle-finance-policy.md) — 組合包是課程訂單，不是積分儲值；整單營收只能計一次，未核定分攤規則前獨立列示。
-- [員工包試讀展示界線](employee-pack-public-preview.md) — 沿用學院品牌；僅用核准試讀素材，不公開完整提示詞、技能全文或付費檔。

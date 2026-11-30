@@ -233,78 +233,19 @@ export function renderDigitalEmail(input: {
   const bodyHtml = bodyTemplate.split(VAR_PATTERN).map((part, index) => {
     // split() with one capture group alternates literal text and variable names.
     if (index % 2 === 0) return escapeHtml(part);
-    if (part === "download_url") return `<a href="${safeUrl}" style="color:#0e5a6b;text-decoration:underline;word-break:break-all">${safeUrl}</a>`;
+    if (part === "download_url") return `<a href="${safeUrl}" style="color:#6338c9">${safeUrl}</a>`;
     return escapeHtml(valueOf(part, input.vars));
   }).join("").replace(/\r?\n/g, "<br>");
 
   const terms = DIGITAL_TERMS[input.lang];
-  const en = input.lang === "en";
-  const button = en ? "Go to My Downloads" : "前往我的下載";
-  const help = en ? "Need help? Contact" : "需要協助請來信";
-  const t = en ? {
-    htmlLang: "en", brand: "AI University", tag: "Purchase confirmation", heading: "Your order is confirmed",
-    preheader: "Your purchase is confirmed. Your download is waiting in My Downloads.",
-    product: "Product", edition: "Edition", order: "Order number",
-    fallback: "If the button does not work, copy this address into your browser (sign-in required):",
-    terms: "Terms",
-  } : {
-    htmlLang: "zh-Hant", brand: "AI 大學", tag: "購買確認", heading: "訂單已確認",
-    preheader: "你的購買已確認，檔案已放在「我的下載」。",
-    product: "商品", edition: "版本", order: "訂單編號",
-    fallback: "如果按鈕無法開啟，請複製以下網址到瀏覽器（需要登入）：",
-    terms: "購買條款",
-  };
-  const font = en ? "Arial,Helvetica,sans-serif" : "'PingFang TC','Microsoft JhengHei','Noto Sans TC',Arial,sans-serif";
-  const ink = "#1c2433", muted = "#5a6474", brand = "#0e5a6b", gold = "#b7862b", line = "#e3dccd";
-  const metaRow = (label: string, value: string, mono = false) => value ? `<tr>
-<td style="padding:10px 0;border-bottom:1px solid ${line};font-size:13px;color:${muted};width:34%;vertical-align:top">${label}</td>
-<td style="padding:10px 0;border-bottom:1px solid ${line};font-size:15px;color:${ink};font-weight:bold;vertical-align:top;${mono ? "font-family:Consolas,'Courier New',monospace;font-size:14px;letter-spacing:0.5px;word-break:break-all" : ""}">${escapeHtml(value)}</td>
-</tr>` : "";
-
-  const html = `<!doctype html>
-<html lang="${t.htmlLang}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-<title>${escapeHtml(t.heading)}</title>
-</head>
-<body style="margin:0;padding:0;background:#f3efe6">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#f3efe6">${escapeHtml(t.preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3efe6;font-family:${font};color:${ink}">
-<tr><td align="center" style="padding:32px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background:#fbf9f4;border:1px solid ${line};border-radius:14px;overflow:hidden">
-<tr><td style="background:${brand};padding:26px 32px;border-bottom:4px solid ${gold}">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td style="font-size:20px;font-weight:bold;letter-spacing:1px;color:#fbf9f4">${t.brand}</td>
-<td align="right" style="font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#f0dcae">${t.tag}</td>
-</tr></table>
-</td></tr>
-<tr><td style="padding:32px 32px 8px">
-<h2 style="margin:0 0 20px;font-size:24px;line-height:1.35;color:${ink};font-weight:bold">${t.heading}</h2>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:2px solid ${ink}">
-${metaRow(t.product, input.vars.productName)}${metaRow(t.edition, input.vars.edition)}${metaRow(t.order, input.vars.orderId, true)}
-</table>
-</td></tr>
-<tr><td style="padding:24px 32px 8px;font-size:16px;line-height:1.8;color:${ink}">${bodyHtml}</td></tr>
-<tr><td style="padding:20px 32px 8px">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td style="background:${brand};border-radius:8px"><a href="${safeUrl}" style="display:inline-block;padding:15px 30px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px">${button}</a></td>
-</tr></table>
-<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:${muted}">${t.fallback}<br><a href="${safeUrl}" style="color:${brand};word-break:break-all">${safeUrl}</a></p>
-</td></tr>
-<tr><td style="padding:28px 32px 30px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f1ebde;border-radius:10px"><tr><td style="padding:18px 20px;font-size:13px;line-height:1.7;color:${muted}">
-<p style="margin:0 0 6px;font-size:12px;font-weight:bold;letter-spacing:1px;color:${ink}">${t.terms}</p>
-<p style="margin:0">${escapeHtml(terms.refund)}<br>${escapeHtml(terms.license)}</p>
-<p style="margin:10px 0 0">${help} <a href="mailto:${DIGITAL_SUPPORT_EMAIL}" style="color:${brand};font-weight:bold">${DIGITAL_SUPPORT_EMAIL}</a></p>
-</td></tr></table>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>`;
+  const button = input.lang === "en" ? "Go to My Downloads" : "前往我的下載";
+  const help = input.lang === "en" ? "Need help? Contact" : "需要協助請來信";
+  const html = `<div style="background:#f4f2fc;padding:24px;font-family:Arial,'Noto Sans TC',sans-serif;color:#242038">
+<div style="max-width:640px;margin:auto;background:#fff;padding:28px;border-radius:16px;line-height:1.7">
+<div>${bodyHtml}</div>
+<p style="margin:24px 0"><a href="${safeUrl}" style="display:inline-block;background:#6338c9;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">${button}</a></p>
+<p style="font-size:13px;color:#6b6880">${escapeHtml(terms.refund)}<br>${escapeHtml(terms.license)}<br>${help} <a href="mailto:${DIGITAL_SUPPORT_EMAIL}" style="color:#6338c9">${DIGITAL_SUPPORT_EMAIL}</a></p>
+</div></div>`;
   return { subject, html, usedDefault: !hasSubject || !hasBody };
 }
 
