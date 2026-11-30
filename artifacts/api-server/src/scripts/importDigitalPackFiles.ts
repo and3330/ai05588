@@ -4,13 +4,15 @@ import {
 import { isDevelopmentWorkspace, newDigitalStoragePath } from "../lib/digitalProductPolicy";
 
 /**
- * Puts the four "AI Agent 員工包 v1.5" zip files on the two existing digital products.
+ * Puts the "AI Agent 員工包 v1.5" files on the two existing digital products: per product and
+ * language, the PDF to read first and then the zip (eight files).
  *
  *   pnpm --filter @workspace/api-server run digital:import-pack              (dry run)
  *   pnpm --filter @workspace/api-server run digital:import-pack --commit     (import, then read back)
  *   pnpm --filter @workspace/api-server run digital:import-pack --verify     (read back only)
  *
- * Safe to repeat: a file that is already there is skipped. It adds files only; products,
+ * Safe to repeat: a file that is already there is skipped. It adds files, and at most moves
+ * the position (sort_order) of a file it lists so the PDF comes before its zip; products,
  * prices and statuses are never created or changed. The rules are in lib/digitalPackImport.ts;
  * this file only connects them to the database, the private storage and the network.
  */
@@ -28,7 +30,7 @@ if (args.commit && !isDevelopmentWorkspace(process.env) && !args.allowProduction
 // Loaded only now, so a mistyped option is reported without opening a database connection.
 const { db, pool } = await import("@workspace/db");
 const { sql } = await import("drizzle-orm");
-const { adminAddFile, adminListFileRows, digitalStore } = await import("../lib/digitalProductStore");
+const { adminAddFile, adminListFileRows, adminSetFileSortOrder, digitalStore } = await import("../lib/digitalProductStore");
 const { deleteDigitalObject, openDigitalObject, statDigitalObject, writeDigitalObject } = await import("../lib/digitalProductStorage");
 const { assertPublicUrl } = await import("../lib/seoCheck");
 
@@ -39,6 +41,7 @@ try {
     findProductBySlug: slug => digitalStore.findProductBySlug(slug),
     listFiles: adminListFileRows,
     addFile: adminAddFile,
+    setFileSortOrder: adminSetFileSortOrder,
     importDeps: {
       fetch: (url, init) => fetch(url, init),
       resolvesToPublicAddress: async url => (await assertPublicUrl(url)).ok,

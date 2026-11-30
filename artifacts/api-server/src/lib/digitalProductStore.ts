@@ -236,11 +236,23 @@ export async function adminGetTemplate(productId: number, lang: DigitalLang) {
 export async function adminAddFile(input: {
   productId: number; lang: DigitalLang; displayName: string; storagePath: string;
   fileName: string; sizeBytes: number; contentType: string;
+  /** Position among the files of that product and language. Left out, the file goes last. */
+  sortOrder?: number;
 }) {
+  if (input.sortOrder !== undefined) {
+    const [placed] = await db.insert(files).values({ ...input, sortOrder: input.sortOrder }).returning();
+    return placed;
+  }
   const [last] = await db.select({ max: sql<number>`coalesce(max(${files.sortOrder}), 0)::int` }).from(files)
     .where(and(eq(files.productId, input.productId), eq(files.lang, input.lang)));
   const [row] = await db.insert(files).values({ ...input, sortOrder: (last?.max ?? 0) + 1 }).returning();
   return row;
+}
+
+/** Changes the position of one file and nothing else on that row. For the server-side import script. */
+export async function adminSetFileSortOrder(fileId: number, sortOrder: number) {
+  const [row] = await db.update(files).set({ sortOrder }).where(eq(files.id, fileId)).returning({ id: files.id });
+  return Boolean(row);
 }
 
 /** Every file row of one product including its storage path. For the server-side import script's read-back; not sent to a browser. */
