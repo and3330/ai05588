@@ -318,3 +318,17 @@ mtime_ms = 1796002985043
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/f70ec41c-f183-4d3d-90d1-1ae559995c30/b01b4ea5-e128-4cc8-9f2f-35a8e81fa6b3"
 storage_version_token = "1796002998437472"
 content_type = "text/plain"
+
+[[outputs]]
+id = "siqjMOTHkbm1X0qP0Dn5Q"
+uri = "file://generated-artifacts/bunny-player-f291bd1/csp-player.png"
+type = "image"
+title = "Bunny 新播放器 CSP 驗收"
+description = "f291bd1：文章同款 CSP 下影片成功載入並播放，未被 CSP 阻擋。"
+logical_id = "6cca6777-e912-4999-945a-fe10d46615c0"
+content_hash = "sha256:2705f29d9d908ab393bb86fef0244427019f0cdee38642fb09e920d37d52c2b0"
+size = 471164
+mtime_ms = 1796088099060
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/6cca6777-e912-4999-945a-fe10d46615c0/62b4a814-cf19-4490-ac16-780a680ec820"
+storage_version_token = "1796088149603980"
+content_type = "image/png"
