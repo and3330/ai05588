@@ -29,7 +29,7 @@
 - [Plan retirement checkout guard](plan-retirement-checkout-guard.md) — deactivating a plan in seed-products only hides it from listings; checkout endpoints must also reject inactive plan codes or deep links still buy it.
 - [Student-portal 繁/簡 i18n](student-portal-i18n-opencc.md) — Traditional↔Simplified done via runtime OpenCC DOM conversion (reload-on-switch), NOT translation files; covers UI + API content.
 - [Video tools admin parity](video-tools-admin-toggle.md) — VIDEO_COURSE_TOOLS are a separate registry; admin toggle/override logic must check both it and AI_TOOLS, and enforce enabled in both available + resolveToolForUser.
-- [AI tools vision provider split](ai-tools-vision-provider.md) — /ai-tools/generate uses ARK for text, Claude for image input; gate provider keys per-branch, not for the whole route.
+- [AI tools Claude policy](ai-tools-vision-provider.md) — 學員 AI 工具的文字與圖片統一走 Claude，不回退 ARK；其他生圖／影片服務不在此次替換範圍。
 - [AI upgrade industry analyzer](ai-upgrade-analyzer.md) — /ai-upgrade/analyze JSON shape is a 3-way contract (prompt schema + validation + AiUpgrade.tsx interface); change all together; revenueBlueprint is the scoped exception to the no-numbers rule.
 - [Async ATM fulfillment durability](async-atm-fulfillment-durability.md) — async bank-transfer (NewebPay VACC) must DB-link the order BEFORE charging + strict positive amount match before granting; grant only in NotifyURL on SUCCESS+PayTime.
 - [Landing source attribution](landing-source-attribution.md) — tag conversions by setting purchases.source at pre-order; gateways update that same row by preOrderId so it survives finalization.
