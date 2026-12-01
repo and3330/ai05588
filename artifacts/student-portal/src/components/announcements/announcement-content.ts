@@ -14,13 +14,14 @@ export function toEmbedUrl(input: string): string | null {
   const url = input.trim();
   if (isAllowedEmbed(url)) {
     const u = new URL(url);
+    if (u.hostname === "iframe.mediadelivery.net") return `https://player.mediadelivery.net${u.pathname}${u.search}`;
     return u.hostname.includes("youtube") ? `https://www.youtube-nocookie.com${u.pathname}${u.search}` : url;
   }
   const yt =
     url.match(/(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/|youtube\.com\/(?:embed|shorts|live)\/|youtube-nocookie\.com\/embed\/)([\w-]{11})/);
   if (yt) return `https://www.youtube-nocookie.com/embed/${yt[1]}`;
   const bunny = url.match(/(?:iframe|player)\.mediadelivery\.net\/(?:play|embed)\/(\d+)\/([\w-]+)/);
-  if (bunny) return `https://iframe.mediadelivery.net/embed/${bunny[1]}/${bunny[2]}`;
+  if (bunny) return `https://player.mediadelivery.net/embed/${bunny[1]}/${bunny[2]}`;
   return null;
 }
 

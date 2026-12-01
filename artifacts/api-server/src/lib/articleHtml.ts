@@ -7,6 +7,7 @@ function normalizeForComparison(raw: string) {
     allowedTags: false, allowedAttributes: false, allowedSchemes: false,
     allowProtocolRelative: true, allowVulnerableTags: true,
     transformTags: { "*": (tagName, attrs) => {
+      if (tagName === "iframe" && attrs.src) attrs.src = bunnyPlayerSrc(attrs.src);
       if (tagName === "a" && attrs.target) {
         attrs.target = "_blank"; attrs.rel = "noopener noreferrer nofollow";
       }
@@ -29,6 +30,10 @@ function video(value: string) {
   const u = new URL(value);
   return !u.port && ["www.youtube.com", "youtube.com", "www.youtube-nocookie.com", "iframe.mediadelivery.net", "player.mediadelivery.net"].includes(u.hostname) && /^\/embed\/[^/]+/.test(u.pathname);
 }
+/** Bunny 舊播放器網域 2027/2/28 停用：已通過白名單的舊網域 src 只換主機，路徑與 query 照舊。 */
+function bunnyPlayerSrc(value: string) {
+  return video(value) ? value.replace(/^https:\/\/iframe\.mediadelivery\.net(?=\/)/i, "https://player.mediadelivery.net") : value;
+}
 export function sanitizeArticleHtml(raw: string): string {
   return sanitize(raw.replace(/\r\n?/g, "\n"), {
     allowedTags: ["p","br","h2","h3","h4","strong","b","em","i","u","s","blockquote","ul","ol","li","a","img","figure","figcaption","hr","code","pre","iframe"],
@@ -50,6 +55,7 @@ export function sanitizeArticleHtml(raw: string): string {
       },
       iframe: (_tag, a) => {
         if (!video(a.src || "")) delete a.src;
+        else a.src = bunnyPlayerSrc(a.src);
         if (a.allow) a.allow = a.allow.split(/[;\s]+/).filter(x => ["accelerometer","autoplay","clipboard-write","encrypted-media","gyroscope","picture-in-picture","fullscreen"].includes(x)).join("; ");
         return { tagName: "iframe", attribs: a };
       },

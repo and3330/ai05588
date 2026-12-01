@@ -31,6 +31,26 @@ test("iframe host/path checks and idempotence", () => {
     assert.equal(clean(html), html);
   }
 });
+test("Bunny 舊播放器網域改寫成新網域，只換主機", () => {
+  assert.equal(
+    clean('<iframe src="https://iframe.mediadelivery.net/embed/123/abc-def?autoplay=true&amp;token=FAKE&amp;expires=1"></iframe>'),
+    '<iframe src="https://player.mediadelivery.net/embed/123/abc-def?autoplay=true&amp;token=FAKE&amp;expires=1"></iframe>',
+  );
+  const kept = '<iframe src="https://player.mediadelivery.net/embed/123/abc-def?t=5"></iframe>';
+  assert.equal(clean(kept), kept);
+  const rewritten = clean('<iframe src="https://iframe.mediadelivery.net/embed/123/abc"></iframe>');
+  assert.equal(clean(rewritten), rewritten);
+  const youtube = '<iframe src="https://www.youtube-nocookie.com/embed/a"></iframe>';
+  assert.equal(clean(youtube), youtube);
+  for (const src of [
+    "https://evil.com/embed/123/abc","https://iframe.mediadelivery.net.evil.com/embed/123/abc","https://player.mediadelivery.net.evil.com/embed/123/abc",
+    "https://video.mediadelivery.net/embed/123/abc","https://evil.com/https://iframe.mediadelivery.net/embed/123/abc",
+    "http://iframe.mediadelivery.net/embed/123/abc","https://iframe.mediadelivery.net/play/123/abc","https://iframe.mediadelivery.net:8443/embed/123/abc","https://x@iframe.mediadelivery.net/embed/123/abc",
+  ]) assert.equal(clean(`<iframe src="${src}"></iframe>`), "", src);
+  // 換網域不算「內容被移除」
+  assert.equal(articleContentRemoved('<iframe src="https://iframe.mediadelivery.net/embed/123/abc"></iframe>'), false);
+  assert.equal(articleContentRemoved('<iframe src="https://player.mediadelivery.net/embed/123/abc"></iframe>'), false);
+});
 test("summaries decode once and empty/oversized content rejected", () => {
   assert.equal(articleHtmlToText("<p>A &amp; B &amp;amp; C</p>"), "A & B &amp; C");
   assert.throws(() => validatedArticleHtml("<script>x</script>"));
