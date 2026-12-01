@@ -244,6 +244,13 @@
 .ep-plan-price span { font-size: 34px; font-weight: 900; color: var(--ep-violet-d); }
 .ep-plan-price small { font-size: 14px; font-weight: 700; color: var(--ep-sub); }
 .ep-plan-meta { margin: 2px 0 12px; font-weight: 700; color: var(--ep-sub); font-size: 15px; }
+.ep-plan-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+.ep-plan-metrics > div { padding: 12px; border: 1px solid var(--ep-line); border-radius: 12px; background: var(--ep-soft); }
+.ep-plan-metrics dt { font-size: 14px; color: var(--ep-sub); }
+.ep-plan-metrics dd { margin: 4px 0 0; font-size: clamp(22px, 3vw, 28px); line-height: 1.25; font-weight: 800; color: var(--ep-violet-d); }
+.ep-plan-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+.ep-plan-metrics > div { padding: 14px; border: 1px solid var(--ep-line); border-radius: 12px; background: hsl(258 60% 98%); }
+.ep-plan-team { margin: 0 0 16px; font-size: 15px; line-height: 1.7; color: var(--ep-sub); }
 .ep-plan-list { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 6px; flex: 1; }
 .ep-plan-list li { position: relative; padding-left: 22px; font-size: 16px; }
 .ep-plan-list li::before { content: ""; position: absolute; left: 3px; top: .55em; width: 10px; height: 6px; border-left: 2.5px solid var(--ep-violet); border-bottom: 2.5px solid var(--ep-violet); transform: rotate(-45deg); }

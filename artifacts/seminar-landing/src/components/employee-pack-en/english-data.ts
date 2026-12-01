@@ -85,7 +85,11 @@ export const COMPARE_ROWS_EN: [string, string, string][] = [
   ["Platform editions included", "GrokBot edition (PDF + ZIP)", "GrokBot + Claude Code editions, each with PDF + ZIP, for one price"],
   ["Flows", "Flows 0–6 (7)", "Flows 0–12 (13)"],
   ["Skills", "17", "44"],
-  ["AI employees", "A General Manager + a social media team (about 9 for 1 platform, about 14 for 3)", "A General Manager + about 22"],
+  ["Departments", "1 marketing department, including social content and customer service", "3 departments"],
+  ["Management", "General Manager → personal assistant + marketing department", "General Manager → personal assistant + governance reviewer, with 3 departments below"],
+  ["AI employees", "7–14: 7 core roles plus platform teams", "22–29 depending on platforms, plus optional roles"],
+  ["Prompts", "28", "Includes Basic content plus Advanced workflow prompts; no fixed total stated"],
+  ["What you can do", "Topics, images, posts, scheduling, replies, inbox organization and analytics recommendations", "Everything in Basic + outreach, videos, product pages, market analysis and ad workflows"],
   ["Tools shown in the guide", "4; recommended tools inside, or connect your own systems", "6; recommended tools inside, or connect your own systems"],
   ["Picture guide PDF", "90 pages", "181 pages"],
   ["Other platforms", "Yes, with alternative setup steps", "Yes, with alternative setup steps"],
@@ -99,6 +103,7 @@ export const GET_ITEMS_EN: [string, string, string][] = [
 ];
 
 export const FAQ_EN: { q: string; a: string }[] = [
+  { q: "Why does the number of AI employees vary?", a: "Basic starts with 7 core roles. Each social platform adds 2 roles; using Facebook or Instagram adds 1 shared role. Threads alone means 9 roles; Threads, Instagram and Facebook means 14. Basic has 1 marketing department and 7–14 AI employees. Advanced has 3 departments and 22–29 AI employees, plus optional roles. These are AI work roles you set up using the guide, not human staff. Configuration depends on your platforms and needs. Posts, replies, emails and ads still follow your approval process." },
   { q: "Which two editions are included for one price?", a: "Advanced includes both GrokBot and Claude Code editions in your selected language. Each has a PDF guide and ZIP files, with no separate purchase needed. Basic includes the GrokBot edition. The two editions refer to platforms, not a merger of Basic and Advanced or a bilingual purchase. AI platform subscriptions and third-party tool fees are separate." },
   { q: "What else will I pay for?", a: "Subscriptions or usage fees for your AI platform and any connected tools are paid separately, under each platform's own terms. The guide recommends tools, and you can also connect your own systems. Before every image, your employee tells you the price and only makes it if you agree." },
   { q: "Will the AI employees post or reply on their own?", a: "The skills in this pack say that posts, replies, emails and ads are always drafts first, and go out only after you say \"OK\". At the start, we suggest checking each one before you approve it." },

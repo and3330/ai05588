@@ -3,11 +3,15 @@ import { BuyLink, SectionHead, priceLabel } from "./parts";
 
 export const ADV_UPDATE_NOTE = "持續更新，更新後的版本也會同步寄給已購買進階版的買家";
 
-const CARDS: { plan: PlanKey; tag: string; title: string; items: string[]; meta: string }[] = [
-  { plan: "basic", tag: "初階版", title: "先把社群經營交出去", meta: "17 個技能・7 個流程",
-    items: ["GrokBot 版 PDF＋技能檔", "寫社群貼文草稿", "做貼文配圖（先報價）", "核准後排程發文", "留言與私訊回覆草稿"] },
-  { plan: "advanced", tag: "進階版", title: "社群之外，再處理更多商業工作", meta: "44 個技能・13 個流程",
-    items: ["一個價格，GrokBot＋Claude Code 兩版都帶走", "兩種平台版本皆附 PDF＋ZIP，免另購", "包含初階版全部內容", "開發客戶：名單與開發信草稿", "影片：大綱、分鏡到成片", "電商詳情頁與廣告策略"] },
+const CARDS: { plan: PlanKey; tag: string; title: string; items: string[]; meta: string; metrics: [string, string][]; team: string }[] = [
+  { plan: "basic", tag: "初階版", title: "建立你的第一個 AI 行銷部", meta: "從生圖、發文到回覆與數據調整，先把社群經營交給團隊。",
+    metrics: [["行銷部門", "1 個"], ["AI 員工", "7–14 位"], ["技能", "17 個"], ["提示詞", "28 段"]],
+    team: "總經理 → 個人助理＋行銷部；行銷部包含社群小編部與客服。固定 7 位，再依平台增加小組。",
+    items: ["GrokBot 版 PDF＋技能檔", "找題材、寫貼文、製作配圖（生成前先報價）", "你核准後，再排程發文與回文", "整理私訊、準備客服回覆草稿", "看社群數據，提出下一步調整建議"] },
+  { plan: "advanced", tag: "進階版", title: "從行銷部，升級成 3 部門 AI 團隊", meta: "44 個技能・13 個流程，延伸到客戶開發、影片、電商與廣告。",
+    metrics: [["部門", "3 個"], ["AI 員工", "22–29 位"], ["技能", "44 個"], ["實作流程", "13 個"]],
+    team: "總經理直帶個人助理與治理審查員，底下分 3 個部門。員工數依平台配置變動，另有選配角色，不計入此區間。",
+    items: ["一個價格，GrokBot＋Claude Code 兩版都帶走", "兩種平台版本皆附 PDF＋ZIP，免另購", "包含初階版全部內容", "找潛在客戶、整理名單與開發信草稿", "影片從大綱、分鏡到成片", "製作電商詳情頁、分析市場與廣告策略", "準備廣告文案與投放，經你核准才執行"] },
 ];
 
 /** 兩張方案卡：放在詳細比較表上方。 */
@@ -23,6 +27,10 @@ export function PlanCards() {
           <h3>{c.title}</h3>
           <p className="ep-plan-price"><span data-testid={`text-plan-price-${c.plan}`}>{priceLabel(c.plan)}</span><small>一次買斷</small></p>
           <p className="ep-plan-meta">{c.meta}</p>
+          <dl className="ep-plan-metrics" data-testid={`metrics-${c.plan}`}>
+            {c.metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          <p className="ep-plan-team">{c.team}</p>
           <ul className="ep-plan-list">{c.items.map(i => <li key={i}>{i}</li>)}</ul>
           {c.plan === "advanced" && <p className="ep-plan-note" data-testid="text-advanced-update-policy">{ADV_UPDATE_NOTE}。</p>}
           <BuyLink plan={c.plan} position="plan-card" variant={c.plan === "advanced" ? "primary" : "ghost"}>買{PLANS[c.plan].name} {priceLabel(c.plan)}</BuyLink>

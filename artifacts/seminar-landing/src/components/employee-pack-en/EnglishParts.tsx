@@ -75,11 +75,15 @@ export function SkillGridEn({ batches, prefix }: { batches: BatchEn[]; prefix: s
   );
 }
 
-const CARDS: { plan: PlanKey; tag: string; title: string; items: string[]; meta: string }[] = [
-  { plan: "basic", tag: "Basic", title: "Hand off your social media first", meta: "17 skills · 7 flows · 90-page guide",
-    items: ["GrokBot edition: PDF + skill files", "Social post drafts in your voice", "Post images (price shown first)", "Scheduling after you approve", "Reply drafts for comments and messages"] },
-  { plan: "advanced", tag: "Advanced", title: "Beyond social: run more of the business", meta: "44 skills · 13 flows · 181-page guide",
-    items: ["One price includes GrokBot + Claude Code editions", "Both include PDF + ZIP files, at no extra charge", "Everything in Basic", "Find customers: lead lists and email drafts", "Videos: outline and storyboard to final cut", "Product pages and ad strategy"] },
+const CARDS: { plan: PlanKey; tag: string; title: string; items: string[]; meta: string; metrics: [string, string][]; team: string }[] = [
+  { plan: "basic", tag: "Basic", title: "Build your first AI marketing department", meta: "A social team for images, posts, replies and data-led improvements.",
+    metrics: [["Marketing dept.", "1"], ["AI employees", "7–14"], ["Skills", "17"], ["Prompts", "28"]],
+    team: "A General Manager oversees a personal assistant and a marketing department covering social content and customer service. Start with 7 core roles, then add platform teams.",
+    items: ["GrokBot edition: PDF + skill files", "Find topics, draft posts and create images (price shown first)", "Schedule posts and replies after your approval", "Organize messages and prepare customer-service replies", "Review social analytics and suggest improvements"] },
+  { plan: "advanced", tag: "Advanced", title: "Grow into a 3-department AI team", meta: "44 skills · 13 flows, extending into outreach, video, ecommerce and ads.",
+    metrics: [["Departments", "3"], ["AI employees", "22–29"], ["Skills", "44"], ["Practical flows", "13"]],
+    team: "The General Manager directly oversees a personal assistant and a governance reviewer, with 3 departments below. Staffing varies by platform; optional roles are additional and excluded from this range.",
+    items: ["One price includes GrokBot + Claude Code editions", "Both include PDF + ZIP files, at no extra charge", "Everything in Basic", "Find prospects, build lead lists and draft outreach", "Videos: outline and storyboard to final cut", "Product pages, market analysis and ad strategy", "Prepare ad copy and campaigns, executed only after approval"] },
 ];
 
 export function PlanCardsEn() {
@@ -94,6 +98,10 @@ export function PlanCardsEn() {
           <h3>{c.title}</h3>
           <p className="ep-plan-price"><span data-testid={`text-plan-price-${c.plan}`}>{priceLabel(c.plan)}</span><small>one-time</small></p>
           <p className="ep-plan-meta">{c.meta}</p>
+          <dl className="ep-plan-metrics" data-testid={`metrics-${c.plan}`}>
+            {c.metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          <p className="ep-plan-team">{c.team}</p>
           <ul className="ep-plan-list">{c.items.map(i => <li key={i}>{i}</li>)}</ul>
           {c.plan === "advanced" && <p className="ep-plan-note" data-testid="text-advanced-update-policy">{ADV_UPDATE_NOTE_EN}</p>}
           <BuyLinkEn plan={c.plan} position="plan-card" variant={c.plan === "advanced" ? "primary" : "ghost"}>Buy {c.tag} {priceLabel(c.plan)}</BuyLinkEn>
