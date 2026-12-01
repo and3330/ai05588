@@ -103,7 +103,8 @@ export default function AiEmployeePackEn() {
           <div className="ep-wrap ep-hero-grid ep-hero-with-video">
             <div className="ep-hero-copy">
               <p className="ep-badge" data-testid="text-hero-badge">One-time · Basic {priceLabel("basic")} · Advanced {priceLabel("advanced")}</p>
-              <p className="ep-product" data-testid="text-product-name">AI Employee Pack · Grok Bot edition</p>
+              <p className="ep-product" data-testid="text-product-name">AI Employee Pack</p>
+              <p className="ep-product" data-testid="text-compatible-platforms">Works with GrokBot (recommended), Claude &amp; Codex</p>
               <h1>Your <em>AI team</em> for posts, images and replies.<span className="ep-h1-2">You review. You decide.</span></h1>
               <p className="ep-hero-sub" data-testid="text-hero-sub">A downloadable picture guide + skill files to build your AI team. You approve before anything is sent. Setup required, not a done-for-you service. Platform fees extra.</p>
               <div className="ep-actions">
@@ -143,7 +144,7 @@ export default function AiEmployeePackEn() {
               <aside className="ep-lock ep-en-integr" data-testid="text-integration-options">
                 <h3>Not tied to a single tool</h3>
                 <p>The guide recommends third-party integrations, and you can also connect your own systems. What each feature can do depends on how each platform supports it.</p>
-                <p>Codex, Claude and MAUSBOT can also be connected. Steps like "create employees" and "schedules" need to be adjusted to the platform you use.</p>
+                <p>Works with GrokBot (recommended), Claude and Codex. The guide demonstrates GrokBot; employee setup, scheduling and integrations depend on your platform's features and permissions. Platform fees are separate.</p>
               </aside>
             </div>
             <PageImageEn file="04_page-start-here.jpg" alt="Preview page: Start here" testId="img-page-start" />
@@ -189,7 +190,7 @@ export default function AiEmployeePackEn() {
 
         <section id="compare" className="ep-sec ep-alt">
           <div className="ep-wrap">
-            <SectionHead kicker="Plans" title="Basic vs Advanced" lead="Both are one-time purchases of a toolkit (PDF + files). No course and no done-for-you service. Monthly fees for Grok Bot and other tools are paid to each platform." />
+            <SectionHead kicker="Plans" title="Basic vs Advanced" lead="Both work with GrokBot (recommended), Claude and Codex. One-time toolkit purchase (PDF + files); no course or done-for-you service. AI platform and third-party tool fees are separate." />
             <PlanCardsEn />
             <h3 className="ep-compare-h">Full comparison</h3>
             <div className="ep-table-wrap" data-reveal>
@@ -248,7 +249,7 @@ export default function AiEmployeePackEn() {
           <div className="ep-final-glow" aria-hidden="true" />
           <div className="ep-wrap ep-final-in" data-reveal>
             <h2>Put AI employees to work for you today</h2>
-            <p>Start with Basic, or go straight to Advanced.</p>
+            <p>Works with GrokBot (recommended), Claude &amp; Codex</p>
             <div className="ep-actions ep-actions-center">
               <BuyLinkEn plan="basic" position="final" variant="light">Buy Basic {priceLabel("basic")}</BuyLinkEn>
               <BuyLinkEn plan="advanced" position="final" variant="primary">Buy Advanced {priceLabel("advanced")}</BuyLinkEn>

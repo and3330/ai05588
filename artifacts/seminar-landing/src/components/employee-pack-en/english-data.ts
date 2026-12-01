@@ -100,7 +100,7 @@ export const GET_ITEMS_EN: [string, string, string][] = [
 export const FAQ_EN: { q: string; a: string }[] = [
   { q: "What else will I pay for?", a: "Subscriptions or usage fees for your AI platform and any connected tools are paid separately, under each platform's own terms. The guide recommends tools, and you can also connect your own systems. Before every image, your employee tells you the price and only makes it if you agree." },
   { q: "Will the AI employees post or reply on their own?", a: "The skills in this pack say that posts, replies, emails and ads are always drafts first, and go out only after you say \"OK\". At the start, we suggest checking each one before you approve it." },
-  { q: "I don't use Grok Bot. Can I still use it?", a: "Yes. The skill files use a common format, and the guide covers other AI platforms. Codex, Claude and MAUSBOT can also be connected. The pack is shown on Grok Bot, so steps like \"create employees\" and \"schedules\" need to be adjusted to what your platform supports." },
+  { q: "Does it work with GrokBot, Claude and Codex?", a: "Yes. Works with GrokBot (recommended), Claude and Codex. The skill files use a common format, and the guide demonstrates GrokBot. Employee setup, scheduling and integrations depend on each platform's features and permissions; the steps are not identical everywhere. AI platform and third-party tool fees are separate." },
   { q: "Can I share it with friends?", a: "It is for the buyer's own use or internal use within the buyer's company only. No resale, forwarding or public sharing." },
   { q: "Can I get a refund?", a: "Digital products are non-refundable once sold." },
 ];

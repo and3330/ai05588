@@ -192,6 +192,83 @@ function localWorld(gateway: LocalGateway, priceTwd = 890) {
   return { ...w, product, settleLocal: settle };
 }
 
+test("digital Slack: concurrent USD callbacks notify once, only after commit, without credentials", async () => {
+  for (const gateway of ["stripe", "airwallex"] as const) {
+    const w = world();
+    w.addProduct();
+    const notices: unknown[] = [];
+    w.store.notifyPaidPurchase = async notice => {
+      assert.equal(w.state.purchases[0].status, "paid");
+      assert.equal(w.state.sales.length, 1);
+      assert.equal(w.state.mails.length, 1);
+      assert.equal("buyerPasswordHash" in notice, false);
+      notices.push(notice);
+    };
+    const id = await w.buy({ gateway, lang: "en" });
+    const results = await Promise.all([w.settle(id), w.settle(id), w.settle(id)]);
+    assert.equal(results.filter(r => r.outcome === "paid").length, 1);
+    assert.equal(notices.length, 1);
+    assert.equal((await w.settle(id)).outcome, "already");
+    assert.equal(notices.length, 1);
+  }
+});
+
+test("digital Slack: local gateways notify only after verified payment, never mismatch or replay", async () => {
+  for (const gateway of ["ecpay", "newebpay"] as const) {
+    const w = localWorld(gateway);
+    const notices: unknown[] = [];
+    w.store.notifyPaidPurchase = async notice => { notices.push(notice); };
+    await w.checkout({ gateway });
+    assert.equal((await w.settleLocal(1)).outcome, "mismatch");
+    assert.equal(notices.length, 0);
+    assert.equal((await w.settleLocal()).outcome, "paid");
+    assert.equal((await w.settleLocal()).outcome, "already");
+    assert.equal(notices.length, 1);
+  }
+});
+
+test("digital Slack: outage cannot revoke a paid buyer's downloads", async () => {
+  const w = world();
+  const product = w.addProduct();
+  const file = w.addFile(product, "zh", "fixture.pdf");
+  let attempts = 0;
+  w.store.notifyPaidPurchase = async () => { attempts++; throw new Error("mock Slack unavailable"); };
+  const id = await w.buy();
+  assert.equal((await w.settle(id)).outcome, "paid");
+  const purchase = w.state.purchases[0];
+  assert.equal((await authorizeDigitalDownload(w.store, { userId: purchase.userId!, fileId: file.id })).ok, true);
+  assert.equal((await w.settle(id)).outcome, "already");
+  assert.equal(attempts, 1);
+});
+
+test("digital Slack: pending and duplicate purchases never send a new sale notice", async () => {
+  const w = world();
+  w.addProduct();
+  let notices = 0;
+  w.store.notifyPaidPurchase = async () => { notices++; };
+  await w.checkout();
+  const firstId = w.state.purchases[0].gatewayPaymentId!;
+  assert.equal((await w.settle(firstId)).outcome, "not_paid");
+  assert.equal(notices, 0);
+  // Both orders open before ownership exists; the second payment must be flagged duplicate.
+  const secondId = await w.buy();
+  w.pay(firstId);
+  assert.equal((await w.settle(firstId)).outcome, "paid");
+  assert.equal((await w.settle(secondId)).outcome, "duplicate");
+  assert.equal(notices, 1);
+});
+
+test("digital Slack: failed transaction never notifies", async () => {
+  const w = world();
+  w.addProduct();
+  let notices = 0;
+  w.store.notifyPaidPurchase = async () => { notices++; };
+  const id = await w.buy();
+  w.store.transaction = async () => { throw new Error("mock transaction rollback"); };
+  await assert.rejects(() => w.settle(id), /mock transaction rollback/);
+  assert.equal(notices, 0);
+});
+
 test("local TWD: both gateways snapshot the approved price and fulfill exactly once", async () => {
   for (const gateway of ["ecpay", "newebpay"] as const) for (const priceTwd of [890, 1980]) {
     const w = localWorld(gateway, priceTwd);

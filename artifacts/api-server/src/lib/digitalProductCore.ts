@@ -83,6 +83,8 @@ export interface DigitalTx extends DigitalReferralTx {
 
 export interface DigitalStore {
   transaction<T>(fn: (tx: DigitalTx) => Promise<T>): Promise<T>;
+  /** Post-commit only; never called for callback replays or duplicate purchases. */
+  notifyPaidPurchase?(notice: DigitalPurchaseNotice): Promise<void>;
   findProductBySlug(slug: string): Promise<CoreProduct | null>;
   findUserByEmail(email: string): Promise<CoreUser | null>;
   /** Referral code remembered for this email (`referral_tracking`), as the course checkouts use it. */
@@ -100,6 +102,10 @@ export interface DigitalStore {
   findPaidPurchase(userId: number, productId: number, lang: DigitalLang): Promise<CorePurchase | null>;
   logDownload(input: { userId: number; purchaseId: number; fileId: number; fileName: string; ipAddress: string | null }): Promise<void>;
 }
+
+export type DigitalPurchaseNotice = Pick<CorePurchase,
+  "id" | "orderNo" | "productName" | "lang" | "buyerName" | "buyerEmail" | "gateway"
+  | "currency" | "priceTwd" | "priceUsdCents">;
 
 /** What the provider itself says about one payment. Amounts are integer US cents. */
 export type GatewayPayment = { id: string; paid: boolean; amountCents: number | null; currency: string; orderNo: string | null; tradeNo?: string };
@@ -368,7 +374,7 @@ export async function settleDigitalPayment(deps: {
   }
 
   const now = (deps.now ?? (() => new Date()))();
-  return deps.store.transaction(async tx => {
+  const result = await deps.store.transaction(async tx => {
     const purchase = await tx.lockPurchase(found.id);
     if (!purchase) return { outcome: "unknown" as const };
     if (purchase.status !== "pending") return { outcome: "already" as const, purchaseId: purchase.id };
@@ -427,6 +433,19 @@ export async function settleDigitalPayment(deps: {
     await tx.setEmailQueued(purchase.id, notificationId, now);
     return { outcome: "paid" as const, purchaseId: purchase.id, referral };
   });
+  if (result.outcome === "paid" && deps.store.notifyPaidPurchase) {
+    try {
+      await deps.store.notifyPaidPurchase({
+        id: found.id, orderNo: found.orderNo, productName: found.productName, lang: found.lang,
+        buyerName: found.buyerName, buyerEmail: found.buyerEmail, gateway: found.gateway,
+        currency: found.currency, priceTwd: found.priceTwd, priceUsdCents: found.priceUsdCents,
+      });
+    } catch {
+      // A notification outage must not turn a committed payment into a failed checkout.
+      log(`Digital purchase ${found.id}: Slack notification failed`);
+    }
+  }
+  return result;
 }
 
 export function digitalDownloadsUrl(baseUrl: string): string {

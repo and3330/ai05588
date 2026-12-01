@@ -117,7 +117,7 @@ function SubNav() {
   return (
     <nav className="ep-subnav" aria-label="本頁導覽">
       <div className="ep-wrap ep-subnav-in">
-        <span className="ep-subnav-brand"><span className="ep-chip">AI大學</span>Grok Bot 員工包</span>
+        <span className="ep-subnav-brand"><span className="ep-chip">AI大學</span>AI 經營員工包</span>
         <ul>
           {NAV_LINKS.map(l => (
             <li key={l.id}>
@@ -150,7 +150,8 @@ export default function AiEmployeePack() {
           <div className="ep-wrap ep-hero-grid ep-hero-with-video">
             <div className="ep-hero-copy">
               <p className="ep-badge" data-testid="text-hero-badge">一次買斷・初階 {priceLabel("basic")}・進階 {priceLabel("advanced")}</p>
-              <p className="ep-product" data-testid="text-product-name">一人公司｜AI 經營員工包・Grok Bot 版</p>
+              <p className="ep-product" data-testid="text-product-name">一人公司｜AI 經營員工包</p>
+              <p className="ep-product" data-testid="text-compatible-platforms">GrokBot（推薦）／Claude／Codex 皆可使用</p>
               <h1>一個人，也能指揮<br />一整支 <em>AI 事業軍團</em>。<span className="ep-h1-2">讓 AI 員工，幫你經營每一份事業。</span></h1>
               <p className="ep-hero-sub" data-testid="text-hero-sub">不只讓自己學會 AI，也讓你的 AI 學會工作。用可下載的圖文教學＋技能檔，從現成流程開始實作，建立自己的 AI 工作團隊。</p>
               <div className="ep-actions">
@@ -193,7 +194,7 @@ export default function AiEmployeePack() {
               <aside className="ep-lock" data-testid="text-integration-options">
                 <h3 className="font-bold">不綁定單一工具</h3>
                 <p>教材內提供推薦的第三方串接工具，也可依需求串接自己的系統，實際功能依各平台支援方式設定。</p>
-                <p className="mt-2">Codex、Claude、MAUSBOT 也可串接使用；「建員工」「排程」等操作需依使用平台調整。</p>
+                <p className="mt-2">GrokBot（推薦）、Claude、Codex 皆可使用。教材以 GrokBot 示範；「建員工」「排程」與第三方串接等操作需依使用平台的功能與授權調整，平台費用另計。</p>
               </aside>
             </div>
             <PageImage file="04_page-start-here.jpg" alt="試讀頁：從這裡開始" testId="img-page-start" />
@@ -246,7 +247,7 @@ export default function AiEmployeePack() {
         {/* 3.8 方案比較 */}
         <section id="compare" className="ep-sec ep-alt">
           <div className="ep-wrap">
-            <SectionHead kicker="方案" title="初階版 vs 進階版" lead="兩版都是一次買斷的工具包（PDF＋檔案），不含課程或代操。Grok Bot 和其他工具的月費要另外付給各平台。" />
+            <SectionHead kicker="方案" title="初階版 vs 進階版" lead="兩版皆適用 GrokBot（推薦）、Claude、Codex，一次買斷工具包（PDF＋檔案），不含課程或代操。AI 平台與第三方工具的費用另計。" />
             <aside className="ep-lock mb-6" aria-labelledby="pack-course-guide-h" data-testid="text-pack-course-guide">
               <h3 id="pack-course-guide-h" className="font-bold">員工包，還是課程？看你現在需要什麼</h3>
               <p className="mt-2"><strong>想拿現成流程開始實作：</strong>已有 AI 工具基礎、願意照步驟自行設定，選員工包，把工作規則與技能交給 AI。</p>
@@ -315,7 +316,8 @@ export default function AiEmployeePack() {
         <section id="final" className="ep-final">
           <div className="ep-final-glow" aria-hidden="true" />
           <div className="ep-wrap ep-final-in" data-reveal>
-            <h2>今天就把 AI 員工裝進你的 Grok Bot</h2>
+            <h2>讓你慣用的 AI，成為你的工作團隊</h2>
+            <p>GrokBot（推薦）／Claude／Codex 皆可使用</p>
             <div className="ep-actions ep-actions-center">
               <BuyLink plan="basic" position="final" variant="light">買初階版 {priceLabel("basic")}</BuyLink>
               <BuyLink plan="advanced" position="final" variant="primary">買進階版 {priceLabel("advanced")}</BuyLink>
@@ -332,7 +334,7 @@ export default function AiEmployeePack() {
 
       {/* 手機底部固定列 */}
       <div className="ep-mbar" data-testid="bar-mobile-plans">
-        <p><strong>Grok Bot 員工包</strong><span>初階 {priceLabel("basic")}・進階 {priceLabel("advanced")}</span></p>
+        <p><strong>AI 經營員工包</strong><span>初階 {priceLabel("basic")}・進階 {priceLabel("advanced")}</span></p>
         <JumpLink to="compare" testId="button-mobile-plans" className="ep-btn ep-btn-primary ep-btn-sm">看方案</JumpLink>
       </div>
     </div>

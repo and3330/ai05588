@@ -10,6 +10,7 @@ import { cancelDigitalReferralOnRefund, type CoreUser, type DigitalStore, type D
 import { recordDigitalFinanceSale, refundDigitalFinanceSale } from "./digitalProductFinance";
 import { digitalRefundLedger, digitalReferralTx, lookupTrackedReferralCode } from "./digitalProductReferral";
 import { DIGITAL_SUPPORT_EMAIL, enabledLangs, type DigitalLang } from "./digitalProductPolicy";
+import { notifyDigitalPurchase } from "./slack";
 
 /**
  * Database side of digital products. Reads and writes only the digital_* tables, plus
@@ -41,6 +42,7 @@ export function mailFrom(): string {
 }
 
 export const digitalStore: DigitalStore = {
+  notifyPaidPurchase: notice => notifyDigitalPurchase(notice),
   transaction: fn => db.transaction(async tx => {
     const scoped: DigitalTx = {
       async lockPurchase(id) {
