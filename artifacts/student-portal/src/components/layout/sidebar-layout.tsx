@@ -234,12 +234,26 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       .then((r) => (r.ok ? r.json() : { available: false }))
       .then((d) => setIsTaiwan(Boolean(d.available)))
       .catch(() => setIsTaiwan(false));
-    // "我的下載" appears only for people who bought a digital product.
-    fetch("/api/digital-downloads/summary", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : { count: 0 }))
-      .then((d) => setHasDigitalDownloads(Number(d.count) > 0))
-      .catch(() => setHasDigitalDownloads(false));
   }, [user]);
+
+  React.useEffect(() => {
+    setHasDigitalDownloads(false);
+    if (!user?.id) return;
+    let controller: AbortController | undefined;
+    // Course gifts granted by staff become visible on navigation or window focus.
+    const refresh = () => {
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      fetch("/api/digital-downloads/summary", { credentials: "include", signal: current.signal })
+        .then(r => r.ok ? r.json() : { count: 0 })
+        .then(d => { if (!current.signal.aborted) setHasDigitalDownloads(Number(d.count) > 0); })
+        .catch(() => { if (!current.signal.aborted) setHasDigitalDownloads(false); });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { controller?.abort(); window.removeEventListener("focus", refresh); };
+  }, [user?.id, location]);
 
   const isStudentRole = user?.role !== "admin" && user?.role !== "sub_admin";
 

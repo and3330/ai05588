@@ -12,7 +12,7 @@ import {
  * wiring is in digitalProductStore.ts; digitalProductCore.test.ts runs the same code
  * against an in-memory store.
  *
- * It never touches courses, plans or enrollments: a buyer gets download rights only.
+ * It never writes courses, plans or enrollments: a buyer gets download rights only.
  * The one thing it shares with courses is the referral ledger: a paid order books the
  * referrer's commission (see `bookDigitalReferral`).
  */
@@ -100,8 +100,11 @@ export interface DigitalStore {
   findPurchaseByOrderNo(orderNo: string): Promise<CorePurchase | null>;
   findFile(fileId: number): Promise<CoreFile | null>;
   findPaidPurchase(userId: number, productId: number, lang: DigitalLang): Promise<CorePurchase | null>;
-  logDownload(input: { userId: number; purchaseId: number; fileId: number; fileName: string; ipAddress: string | null }): Promise<void>;
+  findCourseDownloadGrant?(userId: number, productId: number, lang: DigitalLang): Promise<CourseDownloadGrant | null>;
+  logDownload(input: { userId: number; purchaseId: number | null; fileId: number; fileName: string; ipAddress: string | null }): Promise<void>;
 }
+
+export type CourseDownloadGrant = { courseSlug: "ai-staff-gorkbot"; grantedAt: Date };
 
 export type DigitalPurchaseNotice = Pick<CorePurchase,
   "id" | "orderNo" | "productName" | "lang" | "buyerName" | "buyerEmail" | "gateway"
@@ -185,9 +188,10 @@ export async function startDigitalCheckout(deps: {
   }
 
   const existing = await deps.store.findUserByEmail(email);
-  if (existing && await deps.store.hasPaidPurchase(existing.id, product.id, lang)) {
+  if (existing && (await deps.store.hasPaidPurchase(existing.id, product.id, lang)
+    || await deps.store.findCourseDownloadGrant?.(existing.id, product.id, lang))) {
     return { ok: false, status: 409, code: "ALREADY_OWNED",
-      message: say(lang, "這個 Email 已經買過這個版本，請登入會員後台到「我的下載」下載。", "This email already owns this edition. Sign in and open My Downloads.") };
+      message: say(lang, "這個 Email 已擁有這個版本，請登入會員後台到「我的下載」下載。", "This email already owns this edition. Sign in and open My Downloads.") };
   }
 
   // An existing member keeps their password: the one typed here is discarded, never stored.
@@ -453,13 +457,13 @@ export function digitalDownloadsUrl(baseUrl: string): string {
 }
 
 export type DownloadDecision =
-  | { ok: true; file: CoreFile; purchase: CorePurchase }
+  | { ok: true; file: CoreFile; purchase: CorePurchase; userId: number; source: "purchase" }
+  | { ok: true; file: CoreFile; purchase: null; userId: number; source: "course_bonus"; grant: CourseDownloadGrant }
   | { ok: false; status: 401 | 403; message: string };
 
 /**
- * Who may download a file: only a signed-in account holding a PAID purchase of that
- * product in that file's language. Unknown file ids answer exactly like someone else's
- * file, so ids cannot be probed.
+ * Paid language-edition ownership or an explicit current course gift grants access.
+ * Unknown file ids answer exactly like someone else's file, so ids cannot be probed.
  */
 export async function authorizeDigitalDownload(store: DigitalStore, input: { userId: number | undefined; fileId: unknown }): Promise<DownloadDecision> {
   if (!input.userId) return { ok: false, status: 401, message: "未登入" };
@@ -469,6 +473,10 @@ export async function authorizeDigitalDownload(store: DigitalStore, input: { use
   const file = await store.findFile(fileId);
   if (!file) return denied;
   const purchase = await store.findPaidPurchase(input.userId, file.productId, file.lang);
-  if (!purchase || purchase.status !== "paid" || purchase.userId !== input.userId) return denied;
-  return { ok: true, file, purchase };
+  if (purchase?.status === "paid" && purchase.userId === input.userId) {
+    return { ok: true, file, purchase, userId: input.userId, source: "purchase" };
+  }
+  const grant = await store.findCourseDownloadGrant?.(input.userId, file.productId, file.lang);
+  if (grant) return { ok: true, file, purchase: null, userId: input.userId, source: "course_bonus", grant };
+  return denied;
 }

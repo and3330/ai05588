@@ -138,7 +138,7 @@ export function createDigitalPublicRouter(deps: DigitalPublicDeps): IRouter {
       if (!decision.ok) { res.status(decision.status).json({ message: decision.message }); return; }
       const { file, purchase } = decision;
       await deps.store.logDownload({
-        userId: purchase.userId!, purchaseId: purchase.id, fileId: file.id, fileName: file.fileName, ipAddress: clientIp(req) || null,
+        userId: decision.userId, purchaseId: purchase?.id ?? null, fileId: file.id, fileName: file.fileName, ipAddress: clientIp(req) || null,
       });
       streamDigitalFile(res, deps.openFile(file.storagePath), file);
     } catch (err) {

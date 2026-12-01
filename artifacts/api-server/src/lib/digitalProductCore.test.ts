@@ -27,7 +27,7 @@ function world() {
   const state = {
     products: [] as CoreProduct[], users: [] as StoredUser[], purchases: [] as CorePurchase[],
     files: [] as CoreFile[], templates: [] as Array<{ productId: number; lang: DigitalLang; subject: string; body: string }>,
-    mails: [] as Mail[], downloads: [] as Array<{ userId: number; purchaseId: number; fileId: number; fileName: string }>,
+    mails: [] as Mail[], downloads: [] as Array<{ userId: number; purchaseId: number | null; fileId: number; fileName: string }>,
     intents: new Map<string, { id: string; provider: DigitalGatewayName; status: string; amount: number; currency: string; merchantOrderId: string | null; metadata: Record<string, string> }>(),
     providerReads: 0,
     // What the order centre and the finance reports would see.
@@ -538,6 +538,70 @@ test("a failure while recording rolls everything back, so the retry still sends 
   assert.deepEqual([w.state.purchases[0].status, w.state.users.length, w.state.mails.length], ["pending", 0, 0]);
   assert.equal((await w.settle(paymentId)).outcome, "paid");
   assert.deepEqual([w.state.purchases[0].status, w.state.users.length, w.state.mails.length], ["paid", 1, 1]);
+});
+
+test("staff course gifts: four language editions stream and log without creating purchases or notifications", async () => {
+  const w = world();
+  const basic = w.addProduct({ status: "draft" });
+  const advanced = w.addProduct({ slug: "ai-employee-pack-advanced", status: "draft" });
+  const unrelated = w.addProduct({ slug: "unrelated-ebook" });
+  const giftFiles = [basic, advanced].flatMap(p => ["zh", "en"].map(lang => w.addFile(p, lang as DigitalLang, `${p.slug}-${lang}.pdf`)));
+  const unrelatedFile = w.addFile(unrelated, "zh", "other.pdf");
+  const student = w.addUser();
+  let eligible = true;
+  w.store.findCourseDownloadGrant = async (userId, productId) =>
+    eligible && userId === student.id && [basic.id, advanced.id].includes(productId)
+      ? { courseSlug: "ai-staff-gorkbot", grantedAt: new Date() } : null;
+  const app = express();
+  app.use((req, _res, next) => {
+    (req as any).session = { userId: Number(req.get("x-test-user")) || undefined }; next();
+  });
+  const opened: string[] = [];
+  app.use("/api", createDigitalPublicRouter({
+    store: w.store, gateways: w.gateways, hashPassword: w.deps.hashPassword, baseUrl: () => BASE,
+    settle: (gateway, id) => w.settle(id, gateway),
+    listMyDownloads: async () => [], countMyDownloads: async () => 0,
+    openFile: path => { opened.push(path); return Readable.from(["GIFT-PDF"]); },
+  }));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>(resolve => server.once("listening", resolve));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/digital-downloads/files`;
+  const get = (fileId: number, userId?: number) => fetch(`${url}/${fileId}`, {
+    headers: userId ? { "x-test-user": String(userId) } : {},
+  });
+  try {
+    for (const file of giftFiles) {
+      const response = await get(file.id, student.id);
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), "GIFT-PDF");
+    }
+    assert.equal(w.state.downloads.length, 4);
+    assert.ok(w.state.downloads.every(log => log.purchaseId === null && log.userId === student.id));
+    assert.equal((await get(giftFiles[0].id)).status, 401);
+    assert.equal((await get(giftFiles[0].id, student.id + 100)).status, 403);
+    assert.equal((await get(unrelatedFile.id, student.id)).status, 403);
+    eligible = false;
+    assert.equal((await get(giftFiles[0].id, student.id)).status, 403, "revoked course gift cannot download");
+    assert.equal(opened.length, 4);
+    assert.equal(w.state.purchases.length, 0); assert.equal(w.state.mails.length, 0);
+    assert.equal(w.state.sales.length, 0); assert.equal(w.state.commissions.length, 0);
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+test("staff gifts block redundant checkout, but paid ownership survives course revocation", async () => {
+  const w = world();
+  const product = w.addProduct();
+  const file = w.addFile(product, "zh", "paid.pdf");
+  const user = w.addUser({ email: "owner@example.invalid" });
+  w.store.findCourseDownloadGrant = async () => ({ courseSlug: "ai-staff-gorkbot", grantedAt: new Date() });
+  const blocked = await w.checkout({ email: user.email });
+  assert.ok(!blocked.ok && blocked.code === "ALREADY_OWNED");
+  assert.equal(w.state.purchases.length, 0);
+  assert.equal(w.state.intents.size, 0);
+  w.store.findCourseDownloadGrant = async () => null;
+  await w.settle(await w.buy({ email: user.email }));
+  const result = await authorizeDigitalDownload(w.store, { userId: user.id, fileId: file.id });
+  assert.ok(result.ok && result.source === "purchase" && result.purchase);
 });
 
 test("download rule: signed in AND a paid purchase of that product in that language", async () => {
