@@ -152,6 +152,7 @@ export default function AiEmployeePack() {
               <p className="ep-badge" data-testid="text-hero-badge">一次買斷・初階 {priceLabel("basic")}・進階 {priceLabel("advanced")}</p>
               <p className="ep-product" data-testid="text-product-name">一人公司｜AI 經營員工包</p>
               <p className="ep-product" data-testid="text-compatible-platforms">GrokBot（推薦）／Claude／Codex 皆可使用</p>
+              <p className="ep-product" data-testid="text-platform-bundle">進階版同價雙版本：GrokBot＋Claude Code，兩版都給你。</p>
               <h1>一個人，也能指揮<br />一整支 <em>AI 事業軍團</em>。<span className="ep-h1-2">讓 AI 員工，幫你經營每一份事業。</span></h1>
               <p className="ep-hero-sub" data-testid="text-hero-sub">不只讓自己學會 AI，也讓你的 AI 學會工作。用可下載的圖文教學＋技能檔，從現成流程開始實作，建立自己的 AI 工作團隊。</p>
               <div className="ep-actions">
@@ -247,7 +248,7 @@ export default function AiEmployeePack() {
         {/* 3.8 方案比較 */}
         <section id="compare" className="ep-sec ep-alt">
           <div className="ep-wrap">
-            <SectionHead kicker="方案" title="初階版 vs 進階版" lead="兩版皆適用 GrokBot（推薦）、Claude、Codex，一次買斷工具包（PDF＋檔案），不含課程或代操。AI 平台與第三方工具的費用另計。" />
+            <SectionHead kicker="方案" title="初階版 vs 進階版" lead="初階提供 GrokBot 版；進階一個價格包含 GrokBot＋Claude Code 兩種平台版本，各附 PDF＋ZIP。一次買斷工具包，不含課程或代操。AI 平台與第三方工具費用另計。" />
             <aside className="ep-lock mb-6" aria-labelledby="pack-course-guide-h" data-testid="text-pack-course-guide">
               <h3 id="pack-course-guide-h" className="font-bold">員工包，還是課程？看你現在需要什麼</h3>
               <p className="mt-2"><strong>想拿現成流程開始實作：</strong>已有 AI 工具基礎、願意照步驟自行設定，選員工包，把工作規則與技能交給 AI。</p>

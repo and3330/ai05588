@@ -105,6 +105,7 @@ export default function AiEmployeePackEn() {
               <p className="ep-badge" data-testid="text-hero-badge">One-time · Basic {priceLabel("basic")} · Advanced {priceLabel("advanced")}</p>
               <p className="ep-product" data-testid="text-product-name">AI Employee Pack</p>
               <p className="ep-product" data-testid="text-compatible-platforms">Works with GrokBot (recommended), Claude &amp; Codex</p>
+              <p className="ep-product" data-testid="text-platform-bundle">Advanced: one price, both GrokBot + Claude Code editions.</p>
               <h1>Your <em>AI team</em> for posts, images and replies.<span className="ep-h1-2">You review. You decide.</span></h1>
               <p className="ep-hero-sub" data-testid="text-hero-sub">A downloadable picture guide + skill files to build your AI team. You approve before anything is sent. Setup required, not a done-for-you service. Platform fees extra.</p>
               <div className="ep-actions">
@@ -190,7 +191,7 @@ export default function AiEmployeePackEn() {
 
         <section id="compare" className="ep-sec ep-alt">
           <div className="ep-wrap">
-            <SectionHead kicker="Plans" title="Basic vs Advanced" lead="Both work with GrokBot (recommended), Claude and Codex. One-time toolkit purchase (PDF + files); no course or done-for-you service. AI platform and third-party tool fees are separate." />
+            <SectionHead kicker="Plans" title="Basic vs Advanced" lead="Basic includes the GrokBot edition. Advanced includes both GrokBot + Claude Code editions, each with PDF + ZIP, for one price. One-time toolkit purchase; no course or done-for-you service. AI platform and third-party tool fees are separate." />
             <PlanCardsEn />
             <h3 className="ep-compare-h">Full comparison</h3>
             <div className="ep-table-wrap" data-reveal>

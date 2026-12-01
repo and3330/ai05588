@@ -82,6 +82,7 @@ export const ADV_UPDATE_NOTE_EN = "Ongoing updates. Updated versions are also em
 
 export const COMPARE_ROWS_EN: [string, string, string][] = [
   ["Best for", "You want AI employees to help run your social media first", "Beyond social media, you also want to find customers and make videos, product images and ads"],
+  ["Platform editions included", "GrokBot edition (PDF + ZIP)", "GrokBot + Claude Code editions, each with PDF + ZIP, for one price"],
   ["Flows", "Flows 0–6 (7)", "Flows 0–12 (13)"],
   ["Skills", "17", "44"],
   ["AI employees", "A General Manager + a social media team (about 9 for 1 platform, about 14 for 3)", "A General Manager + about 22"],
@@ -98,6 +99,7 @@ export const GET_ITEMS_EN: [string, string, string][] = [
 ];
 
 export const FAQ_EN: { q: string; a: string }[] = [
+  { q: "Which two editions are included for one price?", a: "Advanced includes both GrokBot and Claude Code editions in your selected language. Each has a PDF guide and ZIP files, with no separate purchase needed. Basic includes the GrokBot edition. The two editions refer to platforms, not a merger of Basic and Advanced or a bilingual purchase. AI platform subscriptions and third-party tool fees are separate." },
   { q: "What else will I pay for?", a: "Subscriptions or usage fees for your AI platform and any connected tools are paid separately, under each platform's own terms. The guide recommends tools, and you can also connect your own systems. Before every image, your employee tells you the price and only makes it if you agree." },
   { q: "Will the AI employees post or reply on their own?", a: "The skills in this pack say that posts, replies, emails and ads are always drafts first, and go out only after you say \"OK\". At the start, we suggest checking each one before you approve it." },
   { q: "Does it work with GrokBot, Claude and Codex?", a: "Yes. Works with GrokBot (recommended), Claude and Codex. The skill files use a common format, and the guide demonstrates GrokBot. Employee setup, scheduling and integrations depend on each platform's features and permissions; the steps are not identical everywhere. AI platform and third-party tool fees are separate." },

@@ -77,9 +77,9 @@ export function SkillGridEn({ batches, prefix }: { batches: BatchEn[]; prefix: s
 
 const CARDS: { plan: PlanKey; tag: string; title: string; items: string[]; meta: string }[] = [
   { plan: "basic", tag: "Basic", title: "Hand off your social media first", meta: "17 skills · 7 flows · 90-page guide",
-    items: ["Social post drafts in your voice", "Post images (price shown first)", "Scheduling after you approve", "Reply drafts for comments and messages"] },
+    items: ["GrokBot edition: PDF + skill files", "Social post drafts in your voice", "Post images (price shown first)", "Scheduling after you approve", "Reply drafts for comments and messages"] },
   { plan: "advanced", tag: "Advanced", title: "Beyond social: run more of the business", meta: "44 skills · 13 flows · 181-page guide",
-    items: ["Everything in Basic", "Find customers: lead lists and email drafts", "Videos: outline and storyboard to final cut", "Product pages and ad strategy"] },
+    items: ["One price includes GrokBot + Claude Code editions", "Both include PDF + ZIP files, at no extra charge", "Everything in Basic", "Find customers: lead lists and email drafts", "Videos: outline and storyboard to final cut", "Product pages and ad strategy"] },
 ];
 
 export function PlanCardsEn() {

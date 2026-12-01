@@ -5,9 +5,9 @@ export const ADV_UPDATE_NOTE = "持續更新，更新後的版本也會同步寄
 
 const CARDS: { plan: PlanKey; tag: string; title: string; items: string[]; meta: string }[] = [
   { plan: "basic", tag: "初階版", title: "先把社群經營交出去", meta: "17 個技能・7 個流程",
-    items: ["寫社群貼文草稿", "做貼文配圖（先報價）", "核准後排程發文", "留言與私訊回覆草稿"] },
+    items: ["GrokBot 版 PDF＋技能檔", "寫社群貼文草稿", "做貼文配圖（先報價）", "核准後排程發文", "留言與私訊回覆草稿"] },
   { plan: "advanced", tag: "進階版", title: "社群之外，再處理更多商業工作", meta: "44 個技能・13 個流程",
-    items: ["包含初階版全部內容", "開發客戶：名單與開發信草稿", "影片：大綱、分鏡到成片", "電商詳情頁與廣告策略"] },
+    items: ["一個價格，GrokBot＋Claude Code 兩版都帶走", "兩種平台版本皆附 PDF＋ZIP，免另購", "包含初階版全部內容", "開發客戶：名單與開發信草稿", "影片：大綱、分鏡到成片", "電商詳情頁與廣告策略"] },
 ];
 
 /** 兩張方案卡：放在詳細比較表上方。 */
