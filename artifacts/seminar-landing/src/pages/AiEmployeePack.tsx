@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { PACK } from "@/config/aiEmployeePack";
 import { Navbar } from "@/components/Navbar";
+import { WorkStandards } from "@/components/employee-pack/WorkStandards";
 import { track, trackView, viewParams } from "@/components/employee-pack/tracking";
 import { BuyLink, Collapse, FlowGrid, JumpLink, PageImage, Points, SectionHead, SkillGrid, priceLabel, trackSelect } from "@/components/employee-pack/parts";
 import {
@@ -246,6 +247,7 @@ export default function AiEmployeePack() {
         </section>
 
         {/* 3.8 方案比較 */}
+        <WorkStandards />
         <section id="compare" className="ep-sec ep-alt">
           <div className="ep-wrap">
             <SectionHead kicker="方案" title="初階版 vs 進階版" lead="初階提供 GrokBot 版；進階一個價格包含 GrokBot＋Claude Code 兩種平台版本，各附 PDF＋ZIP。一次買斷工具包，不含課程或代操。AI 平台與第三方工具費用另計。" />

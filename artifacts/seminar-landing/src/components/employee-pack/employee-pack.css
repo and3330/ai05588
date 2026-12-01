@@ -257,6 +257,19 @@
 .ep-plan-note { margin: 0 0 16px; padding: 10px 12px; border-radius: 12px; background: var(--ep-soft); font-size: 14.5px; color: var(--ep-violet-d); line-height: 1.6; }
 .ep-plan .ep-btn { width: 100%; white-space: normal; }
 .ep-compare-h { font-size: 18px; font-weight: 900; margin: 0 0 12px; color: var(--ep-violet-d); }
+.ep-standards { background: linear-gradient(140deg, hsl(258 70% 98%), #fff 70%); }
+.ep-standards h2 { font-size: clamp(26px, 3.5vw, 36px); font-weight: 900; line-height: 1.4; }
+.ep-standards .ep-lead { max-width: 900px; }
+.ep-standards-grid { list-style: none; padding: 0; margin: 28px 0 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.ep-standards-grid li { padding: 24px; border: 1px solid var(--ep-line); border-radius: 18px; background: #fff; }
+.ep-standards-number { color: var(--ep-violet-d); font-size: 14px; font-weight: 800; }
+.ep-standards-grid h3 { margin: 12px 0 10px; font-size: 20px; font-weight: 800; line-height: 1.5; }
+.ep-standards-grid p { margin: 0; color: var(--ep-sub); line-height: 1.85; }
+.ep-standards-note { margin: 0; color: var(--ep-sub); font-size: 14px; line-height: 1.8; max-width: 960px; }
+@media (max-width: 700px) {
+  .ep-standards-grid { grid-template-columns: 1fr; gap: 12px; }
+  .ep-standards-grid li { padding: 20px; }
+}
 .ep-video { display: block; width: 100%; border-radius: 16px; background: var(--ep-ink); box-shadow: var(--ep-shadow); }
 .ep-hero-video { min-width: 0; display: flex; justify-content: center; scroll-margin-top: 150px; }
 .ep-hero-video .ep-video { width: auto; max-width: 100%; height: auto; max-height: 560px; object-fit: contain; }

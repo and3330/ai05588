@@ -3,6 +3,7 @@ import { PACK } from "@/config/aiEmployeePack";
 import { track, trackView, viewParams } from "@/components/employee-pack/tracking";
 import { Collapse, JumpLink, SectionHead, priceLabel, trackSelect } from "@/components/employee-pack/parts";
 import { EnglishHeader } from "@/components/employee-pack-en/EnglishHeader";
+import { WorkStandards } from "@/components/employee-pack/WorkStandards";
 import { OfficialContact } from "@/components/employee-pack/OfficialContact";
 import { BuyLinkEn, EarlyDeliveryEn, FlowGridEn, IntroVideoEn, PageImageEn, PlanCardsEn, PointsEn, SkillGridEn } from "@/components/employee-pack-en/EnglishParts";
 import {
@@ -189,6 +190,7 @@ export default function AiEmployeePackEn() {
           </div>
         </section>
 
+        <WorkStandards lang="en" />
         <section id="compare" className="ep-sec ep-alt">
           <div className="ep-wrap">
             <SectionHead kicker="Plans" title="Basic vs Advanced" lead="Basic includes the GrokBot edition. Advanced includes both GrokBot + Claude Code editions, each with PDF + ZIP, for one price. One-time toolkit purchase; no course or done-for-you service. AI platform and third-party tool fees are separate." />
