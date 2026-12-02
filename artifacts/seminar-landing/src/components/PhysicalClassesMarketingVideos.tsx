@@ -3,13 +3,13 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PHYSICAL_CLASSES_SALES_CONFIG as CFG } from "../lib/physicalClassesSalesConfig";
 
 const VIDEOS = [
-  { title: "V1 痛點", file: "aisp-v1-pain.mp4" },
-  { title: "V2 會聊天 vs 會做事", file: "aisp-v2-chat-vs-work.mp4" },
-  { title: "V3 AI 會亂做", file: "aisp-v3-ai-chaos.mp4" },
-  { title: "V4 散落的工具", file: "aisp-v4-scattered-tools.mp4" },
-  { title: "形象片 v2", file: "noncodingai-showreel-v2.mp4" },
+  { title: "一個 AI 管理 50 個專案", file: "2026-12-02-ai-university-employee-pack-2-ad.mp4" },
+  { title: "做社群變簡單了", file: "2026-12-02-ai-university-employee-pack-3-ad.mp4" },
+  { title: "沒時間經營社群", file: "2026-12-02-ai-university-employee-pack-4-ad.mp4" },
+  { title: "我的員工也都在用 AI 員工", file: "2026-12-02-ai-university-employee-pack-5-ad.mp4" },
+  { title: "兩萬美金的坑", file: "2026-12-02-ai-university-employee-pack-1-ad.mp4" },
 ];
-const VIDEO_BASE = "https://gork.b-cdn.net/ads/ai-super-owner/";
+const VIDEO_BASE = "https://gork.b-cdn.net/staff/";
 
 export function PhysicalClassesMarketingVideos() {
   const trackRef = useRef<HTMLDivElement>(null);
