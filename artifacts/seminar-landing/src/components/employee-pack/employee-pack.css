@@ -23,6 +23,8 @@
 .ep-narrow { max-width: 860px; }
 .ep-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ep section[id] { scroll-margin-top: calc(var(--ep-nav-h) + var(--ep-sub-h) + 12px); }
+.ep-top-banner { background: hsl(250 70% 96%); }
+.ep-top-banner img { display: block; width: 100%; max-width: 1440px; height: auto; margin: 0 auto; }
 
 /* 本頁子導覽：黏在主選單下方 */
 .ep-subnav { position: sticky; top: var(--ep-nav-h); z-index: 40; margin-top: 84px; background: hsl(0 0% 100% / .86); backdrop-filter: blur(12px); border-bottom: 1px solid var(--ep-line); }

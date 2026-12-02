@@ -145,6 +145,15 @@ export default function AiEmployeePack() {
       <Navbar />
       <SubNav />
       <main>
+        <div className="ep-top-banner" data-testid="employee-pack-top-banner">
+          <img
+            src={`${import.meta.env.BASE_URL}images/employee-pack-banner-zh.webp`}
+            alt="一人指揮 AI 員工團隊：小安老師介紹 GrokBot 員工包初階版、進階版與 Claude Code 用法"
+            width={1024}
+            height={576}
+            fetchPriority="high"
+          />
+        </div>
         {/* 3.1 主視覺 */}
         <section id="hero" className="ep-sec ep-hero">
           <div className="ep-hero-glow" aria-hidden="true" />
