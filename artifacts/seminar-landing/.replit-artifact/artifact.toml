@@ -195,5 +195,85 @@ from = "/physical-classes/register/"
 to = "/physical-classes/register/index.html"
 
 [[services.production.rewrites]]
+from = "/course/vibecoding"
+to = "/course/vibecoding/index.html"
+
+[[services.production.rewrites]]
+from = "/course/vibecoding/"
+to = "/course/vibecoding/index.html"
+
+[[services.production.rewrites]]
+from = "/course/ai-starter"
+to = "/course/ai-starter/index.html"
+
+[[services.production.rewrites]]
+from = "/course/ai-starter/"
+to = "/course/ai-starter/index.html"
+
+[[services.production.rewrites]]
+from = "/ai-employee-pack"
+to = "/ai-employee-pack/index.html"
+
+[[services.production.rewrites]]
+from = "/ai-employee-pack/"
+to = "/ai-employee-pack/index.html"
+
+[[services.production.rewrites]]
+from = "/ai-team"
+to = "/ai-team/index.html"
+
+[[services.production.rewrites]]
+from = "/ai-team/"
+to = "/ai-team/index.html"
+
+[[services.production.rewrites]]
+from = "/course/ai-literacy-instructor"
+to = "/course/ai-literacy-instructor/index.html"
+
+[[services.production.rewrites]]
+from = "/course/ai-literacy-instructor/"
+to = "/course/ai-literacy-instructor/index.html"
+
+[[services.production.rewrites]]
+from = "/index2"
+to = "/index2/index.html"
+
+[[services.production.rewrites]]
+from = "/index2/"
+to = "/index2/index.html"
+
+[[services.production.rewrites]]
+from = "/seminar"
+to = "/seminar/index.html"
+
+[[services.production.rewrites]]
+from = "/seminar/"
+to = "/seminar/index.html"
+
+[[services.production.rewrites]]
+from = "/academy"
+to = "/academy/index.html"
+
+[[services.production.rewrites]]
+from = "/academy/"
+to = "/academy/index.html"
+
+[[services.production.rewrites]]
+from = "/physical-classes/thanks"
+to = "/physical-classes/thanks/index.html"
+
+[[services.production.rewrites]]
+from = "/physical-classes/thanks/"
+to = "/physical-classes/thanks/index.html"
+
+[[services.production.rewrites]]
+from = "/physical-classes/checkout"
+to = "/physical-classes/checkout/index.html"
+
+[[services.production.rewrites]]
+from = "/physical-classes/checkout/"
+to = "/physical-classes/checkout/index.html"
+
+[[services.production.rewrites]]
 from = "/*"
 to = "/index.html"
