@@ -79,6 +79,20 @@ export default function AdminNewsletterCampaigns() {
 
   React.useEffect(() => { fetchCampaigns(); fetchTags(); }, []);
 
+  // 從課程中心「發電子報給這門課學員」過來：?tag=學員：課程名稱 → 直接開一封只寄給這個標籤的新草稿。
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tag = (params.get("tag") || "").slice(0, 200);
+    if (!tag) return;
+    setEditingCampaign(null);
+    setForm(f => ({ ...f, name: `${tag.replace(/^學員：/, "")} 學員通知`, targetTags: [tag] }));
+    setAllTags(tags => tags.includes(tag) ? tags : [...tags, tag]);
+    setShowEditor(true);
+    params.delete("tag");
+    const rest = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+  }, []);
+
   const openEditor = (campaign?: Campaign) => {
     if (campaign) {
       setEditingCampaign(campaign);

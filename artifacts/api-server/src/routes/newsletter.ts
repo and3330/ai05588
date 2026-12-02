@@ -10,6 +10,7 @@ import {
   newsletterSequenceEnrollmentsTable,
 } from "@workspace/db/schema";
 import { eq, and, desc, sql, inArray, like, or } from "drizzle-orm";
+import { syncCourseStudentTags } from "../lib/courseStudentTags";
 import { campaignAudience, cronSecretMatches, driveCampaign, getResend, runNewsletterTick } from "../lib/newsletterSend";
 
 const router: IRouter = Router();
@@ -273,6 +274,16 @@ router.post("/newsletter/subscribers/sync-students", requireAdmin, async (_req, 
     res.json({ synced, skipped, total: students.length });
   } catch (err) {
     console.error("Sync students error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+// 幫每門課的付款學員貼上「學員：<課程名稱>」標籤，發電子報時可以只選某門課的學員。
+router.post("/newsletter/subscribers/sync-course-students", requireAdmin, async (_req, res) => {
+  try {
+    res.json(await db.transaction(tx => syncCourseStudentTags(tx)));
+  } catch (err) {
+    console.error("Sync course students error:", err instanceof Error ? err.message : err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
