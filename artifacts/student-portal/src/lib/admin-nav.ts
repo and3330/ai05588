@@ -73,6 +73,11 @@ export const ADMIN_NAV: AdminNavGroup[] = [
           { href: "/admin/crowdfunding", label: "舊版募資活動", roles: A },
         ],
       },
+      {
+        id: "digital-products", label: "數位商品／電子書", icon: "fileDown",
+        note: "賣檔案下載，不是課程：在這裡新增商品不會多出課程。買家付款後到會員後台「我的下載」下載。",
+        children: [{ href: "/admin/digital-products", label: "數位商品／電子書", roles: A }],
+      },
       { id: "promo", label: "優惠碼管理", icon: "tag", children: [{ href: "/admin/promo-codes", label: "優惠碼管理", roles: A }] },
       {
         id: "marketing", label: "通知與行銷", icon: "mail",

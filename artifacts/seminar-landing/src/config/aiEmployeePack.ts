@@ -1,13 +1,14 @@
-// 「Grok Bot 員工包」一頁式銷售頁（/ai-employee-pack）的設定。
+// 「AI Agent 員工包」一頁式銷售頁（/ai-employee-pack）的設定。
 // 規格：市場開發部〈CC-PROMPT-ai-employee-pack-v3〉(2026-11-27)：創辦人精華＋工具→改變→商機。
-// 兩個方案：初階 US$29、進階 US$69。結帳先連佔位網址，等老闆在 AI 大學後台建好課程代碼再換。
+// 兩個方案：初階 US$29、進階 US$69。結帳連到數位商品結帳頁（/digital/<商品代碼>/checkout）。
+// 商品在後台「數位商品／電子書」管理，代碼要跟下面 PLANS.*.productId 一致；商品上架前結帳頁會顯示「目前沒有販售」。
 
 const env = import.meta.env;
 
-/** 初階結帳網址（佔位）。全頁所有「我要買初階」都用這一個，之後只改這裡。 */
-export const CHECKOUT_BASIC = "/checkout?course=【初階課程代碼】";
-/** 進階結帳網址（佔位）。全頁所有「我要買進階」都用這一個，之後只改這裡。 */
-export const CHECKOUT_ADVANCED = "/checkout?course=【進階課程代碼】";
+/** 初階結帳網址。全頁所有「我要買初階」都用這一個。這頁是中文頁，預設中文版；買家在結帳頁可以改選英文版。 */
+export const CHECKOUT_BASIC = "/digital/ai-employee-pack-basic/checkout?lang=zh";
+/** 進階結帳網址。全頁所有「我要買進階」都用這一個。 */
+export const CHECKOUT_ADVANCED = "/digital/ai-employee-pack-advanced/checkout?lang=zh";
 
 export type PlanKey = "basic" | "advanced";
 
@@ -39,12 +40,14 @@ export const PLANS = {
 };
 
 export const PACK = {
-  name: "Grok Bot 員工包",
+  name: "AI Agent 員工包",
   brand: "AI大學",
   currency: "USD",
   /** 免費線上說明會報名連結（未定）。沒設定時按鈕不連出去，旁邊顯示【待確認】。 */
   seminarUrl: (env.VITE_AI_EMPLOYEE_PACK_SEMINAR_URL as string | undefined) || "",
-  /** 預覽版：頂端顯示預覽說明並加 noindex。老闆核准上線前保持 true。 */
+  /** 介紹影片 MP4 網址。空字串＝整段不顯示。 */
+  introVideoUrl: "https://gork.b-cdn.net/videos/grokbot-skillpack-sales-zh-final-1080p-v2-20261130.mp4",
+  /** 預覽版：加 noindex，老闆核准上線前保持 true。 */
   preview: env.VITE_AI_EMPLOYEE_PACK_PREVIEW !== "false",
 } as const;
 

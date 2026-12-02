@@ -30,6 +30,9 @@ import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmai
 import { getBaseUrl } from "../lib/base-url";
 import { loadPaidCourseOrder, orderInvoiceKey } from "../lib/orderAfterSales";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
+import { bookDigitalReferralsOnManualBind } from "../lib/digitalProductCore";
+import { DIGITAL_FINANCE_PLAN_CODE } from "../lib/digitalProductPolicy";
+import { digitalManualBindLedger } from "../lib/digitalProductReferral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyAdminManualPurchase, lineNotifyCoursePurchase } from "../lib/line";
 import { manychatNotifyCoursePurchase } from "../lib/manychat-api";
@@ -38,6 +41,8 @@ import { detectCountryFromPhone } from "../lib/phone-country";
 import { FX_RATES_TO_TWD, toTWD, toTaipeiDate, eachDateStr, financeRange, UNKNOWN_PROJECT, SHARED_PROJECT, buildPlanToProjectMap, resolveProject, computeProjectPnl, computeAdRoas, channelFeeFor, channelLabel, computeFinanceSummary, computeChannelPnl, computeCourseStats, computeSourceStats, computeDailyOrders, listIncomeRecords } from "../lib/financeReports";
 import { captureShowcaseScreenshot } from "./board";
 import { requireSameOrigin } from "../lib/require-same-origin";
+import { lessonAttachmentError } from "../lib/lessonAttachment";
+import { CreateAdminContentBody, UpdateAdminContentBody } from "@workspace/api-zod";
 
 
 // 解析損益 API 的自訂日期範圍（startDate / endDate，皆為台北時區 YYYY-MM-DD）。
@@ -342,10 +347,19 @@ router.post("/admin/lessons/:id/contents", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { type, title, body, icon, orderIndex } = req.body;
-
-    if (!type || !title || !body || orderIndex == null) {
+    const parsed = CreateAdminContentBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "內容格式不正確" });
+      return;
+    }
+    const { type, title, body, icon, orderIndex } = parsed.data;
+    if (!title.trim() || !body.trim()) {
       res.status(400).json({ message: "請填寫所有必填欄位" });
+      return;
+    }
+    const attachmentError = lessonAttachmentError({ type, title, body });
+    if (attachmentError) {
+      res.status(400).json({ message: attachmentError });
       return;
     }
 
@@ -376,7 +390,27 @@ router.put("/admin/contents/:id", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { type, title, body, icon, orderIndex } = req.body;
+    const parsed = UpdateAdminContentBody.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "內容格式不正確" });
+      return;
+    }
+    const { type, title, body, icon, orderIndex } = parsed.data;
+    const [existing] = await db.select().from(lessonContentsTable)
+      .where(eq(lessonContentsTable.id, id)).limit(1);
+    if (!existing) {
+      res.status(404).json({ message: "找不到此內容" });
+      return;
+    }
+    const attachmentError = lessonAttachmentError({
+      type: type === undefined ? existing.type : type,
+      title: title === undefined ? existing.title : title,
+      body: body === undefined ? existing.body : body,
+    });
+    if (attachmentError) {
+      res.status(400).json({ message: attachmentError });
+      return;
+    }
 
     const [updated] = await db
       .update(lessonContentsTable)
@@ -4871,12 +4905,28 @@ router.post("/admin/users/:id/bind-referral", requireAdminOrSubAdmin, async (req
     const [purchaseSum] = await db
       .select({ total: sql<number>`COALESCE(SUM(${purchasesTable.amount}), 0)` })
       .from(purchasesTable)
-      .where(and(eq(purchasesTable.userId, userId), eq(purchasesTable.status, "completed")));
+      .where(and(
+        eq(purchasesTable.userId, userId), eq(purchasesTable.status, "completed"),
+        // 數位商品的列是美分，不混進這一筆課程加總；下面逐筆換算成台幣另外記。
+        sql`${purchasesTable.planCode} IS DISTINCT FROM ${DIGITAL_FINANCE_PLAN_CODE}`,
+      ));
     const totalAmount = Number(purchaseSum?.total || 0);
     if (totalAmount > 0) {
       processReferralCommission(userId, totalAmount / 100, "course_purchase").catch((err) =>
         console.error("推薦佣金錯誤:", err),
       );
+    }
+
+    // 數位商品：每一筆已付款訂單各記一筆（order_type = digital_product、order_id = 數位訂單 id），
+    // 金額與入帳時同一個函式；該訂單已有佣金就跳過。失敗不影響已完成的綁定。
+    try {
+      const digital = await db.transaction(async tx =>
+        bookDigitalReferralsOnManualBind(digitalManualBindLedger(tx), { userId, referrerId: referrer.id }));
+      if (digital.bookedCount > 0 || digital.skippedCount > 0) {
+        console.log(`手動綁定推薦人：會員 ${userId} 的數位商品補記 ${digital.bookedCount} 筆佣金共 ${digital.commissionTwd} 元，跳過 ${digital.skippedCount} 筆`);
+      }
+    } catch (err) {
+      console.error("數位商品推薦佣金補記錯誤:", err);
     }
 
     res.json({

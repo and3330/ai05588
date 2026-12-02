@@ -1,4 +1,5 @@
 import { Router, type Request, type Response, type IRouter } from "express";
+import { generatePublicAnalysis } from "../lib/publicAnalysisClaude";
 
 // Public "which AI employees does my business need?" advisor behind the
 // landing page /ai-team. A short chat: the visitor names their industry, the
@@ -104,13 +105,7 @@ router.post("/ai-team/chat", async (req: Request, res: Response) => {
     const userTurns = messages.filter((m) => m.role === "user");
     const isFirst = userTurns.length === 1;
 
-    const { openai } = await import("@workspace/integrations-openai-ai-server");
-    const completion = await openai.chat.completions.create({
-      model: "gpt-5.4-mini",
-      max_completion_tokens: 8192,
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
-    });
-    const reply = (completion.choices?.[0]?.message?.content || "").trim();
+    const reply = await generatePublicAnalysis(SYSTEM_PROMPT, messages);
     if (!reply) {
       res.status(500).json({ message: "AI 沒有回應，請重新嘗試" });
       return;

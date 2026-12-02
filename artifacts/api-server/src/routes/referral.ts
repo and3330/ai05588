@@ -85,7 +85,7 @@ router.get("/referral/my", requireAuth, async (req: Request, res: Response) => {
     const directCount = parseInt(directFriendsResult.rows[0]?.count || "0");
 
     const totalCommResult = await pool.query(
-      "SELECT COALESCE(SUM(commission_amount), 0) as total FROM referral_commissions WHERE referrer_id = $1",
+      "SELECT COALESCE(SUM(commission_amount), 0) as total FROM referral_commissions WHERE referrer_id = $1 AND status <> 'cancelled'",
       [userId],
     );
     const totalCommission = parseInt(totalCommResult.rows[0]?.total || "0");
@@ -352,7 +352,7 @@ router.get("/admin/referral/stats", requireAdmin, async (_req: Request, res: Res
   try {
     const totalReferrers = await pool.query("SELECT COUNT(DISTINCT referrer_id) as count FROM referral_commissions");
     const totalReferrals = await pool.query("SELECT COUNT(*) as count FROM users WHERE referred_by IS NOT NULL");
-    const totalCommissions = await pool.query("SELECT COALESCE(SUM(commission_amount), 0) as total FROM referral_commissions");
+    const totalCommissions = await pool.query("SELECT COALESCE(SUM(commission_amount), 0) as total FROM referral_commissions WHERE status <> 'cancelled'");
     const pendingWithdrawals = await pool.query("SELECT COUNT(*) as count, COALESCE(SUM(amount), 0) as total FROM referral_withdrawals WHERE status = 'pending'");
 
     res.json({

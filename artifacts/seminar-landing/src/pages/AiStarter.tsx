@@ -17,6 +17,13 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const LINE_URL = "https://lin.ee/xTi1XBz";
 const img = (name: string) => `${base}/images/ai-starter/${name}.webp`;
 
+const SHOWCASE_VIDEOS = [
+  { title: "橘貓主廚牛肉麵", note: "讓想像中的角色，成為影片主角。", file: "orange-cat-chef" },
+  { title: "重機山道", note: "把速度感與場景，變成動態畫面。", file: "motorcycle-mountain" },
+  { title: "一人穿越四個時代", note: "同一個主角，體驗不同年代的造型。", file: "four-eras" },
+  { title: "老照片動起來", note: "讓靜態照片，多一種說故事的方式。", file: "old-photo" },
+];
+
 /** Square panels, in the order they are read. The alt text carries the words painted on each one. */
 const PANELS = [
   { name: "01-hero", alt: "AI 大學幼幼班，一年級：帶你認識 AI。3 小時，認識 ChatGPT、Gemini、Claude 三大 AI，再用自己的照片做出一張 AI 人物三視圖帶回家。3 小時、每班 6–8 人、每 4 人 1 位助教、帶手機就好、帶走一張作品。0 基礎也能上手。" },
@@ -156,7 +163,51 @@ export default function AiStarter() {
           </div>
         </section>
 
-        <section className="pb-6" aria-label="課程介紹">
+        <section className="border-y border-border/60 bg-primary/[0.03] py-10 sm:py-14" aria-labelledby="starter-showcase-title" data-testid="starter-showcase">
+          <div className={box}>
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              aria-label="AI 幼幼班課程介紹影片"
+              className="mb-8 aspect-video w-full rounded-3xl border-4 border-blue-500 bg-black shadow-xl shadow-blue-500/15 sm:mb-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+              data-testid="starter-intro-video"
+            >
+              <source src="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4" type="video/mp4" />
+              您的瀏覽器不支援影片播放，請
+              <a href="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4">開啟 AI 幼幼班介紹影片</a>。
+            </video>
+            <div className="mb-6 sm:mb-8">
+              <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.18em] text-primary">Course Showcase</p>
+              <h2 id="starter-showcase-title" className="text-2xl font-black leading-tight sm:text-3xl">先看看，AI 能做出什麼作品</h2>
+              <p className="mt-2 text-base leading-relaxed text-muted-foreground">從角色創作到老照片動起來，點開影片，看看課程作品的不同玩法。</p>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
+              {SHOWCASE_VIDEOS.map((video, index) => (
+                <figure key={video.file} className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg shadow-primary/5">
+                  <video
+                    controls
+                    playsInline
+                    preload="metadata"
+                    aria-label={`${video.title}：課程作品影片`}
+                    className="aspect-video w-full rounded-t-2xl border-4 border-blue-500 bg-black object-contain focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary"
+                    data-testid={`starter-showcase-video-${index + 1}`}
+                  >
+                    <source src={`https://gork.b-cdn.net/staff/2026-11-25-ai-starter-${video.file}.mp4`} type="video/mp4" />
+                    您的瀏覽器不支援影片播放，請
+                    <a href={`https://gork.b-cdn.net/staff/2026-11-25-ai-starter-${video.file}.mp4`}>開啟{video.title}影片</a>。
+                  </video>
+                  <figcaption className="p-5">
+                    <h3 className="text-lg font-bold">{video.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{video.note}</p>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="pt-8 pb-6 sm:pt-12" aria-label="課程介紹">
           <div className={narrow}>
             {PANELS.map((panel, index) => (
               <img key={panel.name} src={img(panel.name)} alt={panel.alt} width={1254} height={1254} loading={index === 0 ? "eager" : "lazy"} decoding="async" className="mb-5 w-full rounded-3xl border border-border shadow-lg shadow-primary/10 sm:mb-6" data-testid={`starter-panel-${index + 1}`} />

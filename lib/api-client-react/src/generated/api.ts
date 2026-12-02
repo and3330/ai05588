@@ -48,6 +48,11 @@ import type {
   CreateOpenaiConversationBody,
   CreditTransaction,
   CreditsBalance,
+  DigitalCheckoutInput,
+  DigitalCheckoutLink,
+  DigitalLocalNotification,
+  DigitalOrderStatus,
+  DigitalProductInfo,
   DisconnectSellcase200,
   ErrorResponse,
   ExchangeSellcaseRegistrationBody,
@@ -108,6 +113,386 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Active digital product and server-owned USD/TWD prices
+ */
+export const getGetDigitalProductUrl = (slug: string) => {
+  return `/api/digital-products/${slug}`;
+};
+
+export const getDigitalProduct = async (
+  slug: string,
+  options?: RequestInit,
+): Promise<DigitalProductInfo> => {
+  return customFetch<DigitalProductInfo>(getGetDigitalProductUrl(slug), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDigitalProductQueryKey = (slug: string) => {
+  return [`/api/digital-products/${slug}`] as const;
+};
+
+export const getGetDigitalProductQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDigitalProduct>>,
+  TError = ErrorType<void>,
+>(
+  slug: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDigitalProduct>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDigitalProductQueryKey(slug);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDigitalProduct>>
+  > = ({ signal }) => getDigitalProduct(slug, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!slug,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDigitalProduct>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDigitalProductQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDigitalProduct>>
+>;
+export type GetDigitalProductQueryError = ErrorType<void>;
+
+/**
+ * @summary Active digital product and server-owned USD/TWD prices
+ */
+
+export function useGetDigitalProduct<
+  TData = Awaited<ReturnType<typeof getDigitalProduct>>,
+  TError = ErrorType<void>,
+>(
+  slug: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDigitalProduct>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDigitalProductQueryOptions(slug, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary One-time payment, with server-owned price and immutable currency
+ */
+export const getStartDigitalProductCheckoutUrl = (slug: string) => {
+  return `/api/digital-products/${slug}/checkout`;
+};
+
+export const startDigitalProductCheckout = async (
+  slug: string,
+  digitalCheckoutInput: DigitalCheckoutInput,
+  options?: RequestInit,
+): Promise<DigitalCheckoutLink> => {
+  return customFetch<DigitalCheckoutLink>(
+    getStartDigitalProductCheckoutUrl(slug),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(digitalCheckoutInput),
+    },
+  );
+};
+
+export const getStartDigitalProductCheckoutMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+    TError,
+    { slug: string; data: BodyType<DigitalCheckoutInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+  TError,
+  { slug: string; data: BodyType<DigitalCheckoutInput> },
+  TContext
+> => {
+  const mutationKey = ["startDigitalProductCheckout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+    { slug: string; data: BodyType<DigitalCheckoutInput> }
+  > = (props) => {
+    const { slug, data } = props ?? {};
+
+    return startDigitalProductCheckout(slug, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StartDigitalProductCheckoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startDigitalProductCheckout>>
+>;
+export type StartDigitalProductCheckoutMutationBody =
+  BodyType<DigitalCheckoutInput>;
+export type StartDigitalProductCheckoutMutationError = ErrorType<void>;
+
+/**
+ * @summary One-time payment, with server-owned price and immutable currency
+ */
+export const useStartDigitalProductCheckout = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+    TError,
+    { slug: string; data: BodyType<DigitalCheckoutInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+  TError,
+  { slug: string; data: BodyType<DigitalCheckoutInput> },
+  TContext
+> => {
+  return useMutation(getStartDigitalProductCheckoutMutationOptions(options));
+};
+
+export const getGetDigitalProductOrderUrl = (orderNo: string) => {
+  return `/api/digital-products/orders/${orderNo}`;
+};
+
+export const getDigitalProductOrder = async (
+  orderNo: string,
+  options?: RequestInit,
+): Promise<DigitalOrderStatus> => {
+  return customFetch<DigitalOrderStatus>(
+    getGetDigitalProductOrderUrl(orderNo),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetDigitalProductOrderQueryKey = (orderNo: string) => {
+  return [`/api/digital-products/orders/${orderNo}`] as const;
+};
+
+export const getGetDigitalProductOrderQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDigitalProductOrder>>,
+  TError = ErrorType<void>,
+>(
+  orderNo: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDigitalProductOrder>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDigitalProductOrderQueryKey(orderNo);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDigitalProductOrder>>
+  > = ({ signal }) =>
+    getDigitalProductOrder(orderNo, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!orderNo,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDigitalProductOrder>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDigitalProductOrderQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDigitalProductOrder>>
+>;
+export type GetDigitalProductOrderQueryError = ErrorType<void>;
+
+export function useGetDigitalProductOrder<
+  TData = Awaited<ReturnType<typeof getDigitalProductOrder>>,
+  TError = ErrorType<void>,
+>(
+  orderNo: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDigitalProductOrder>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDigitalProductOrderQueryOptions(orderNo, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Signed gateway notification or browser return; only notify may fulfill
+ */
+export const getReceiveDigitalLocalPaymentUrl = (
+  gateway: "ecpay" | "newebpay",
+  kind: "notify" | "return",
+) => {
+  return `/api/digital-products/payments/${gateway}/${kind}`;
+};
+
+export const receiveDigitalLocalPayment = async (
+  gateway: "ecpay" | "newebpay",
+  kind: "notify" | "return",
+  digitalLocalNotification: DigitalLocalNotification,
+  options?: RequestInit,
+): Promise<string> => {
+  const formUrlEncoded = new URLSearchParams();
+
+  return customFetch<string>(getReceiveDigitalLocalPaymentUrl(gateway, kind), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      ...options?.headers,
+    },
+    body: formUrlEncoded,
+  });
+};
+
+export const getReceiveDigitalLocalPaymentMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+    TError,
+    {
+      gateway: "ecpay" | "newebpay";
+      kind: "notify" | "return";
+      data: BodyType<DigitalLocalNotification>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+  TError,
+  {
+    gateway: "ecpay" | "newebpay";
+    kind: "notify" | "return";
+    data: BodyType<DigitalLocalNotification>;
+  },
+  TContext
+> => {
+  const mutationKey = ["receiveDigitalLocalPayment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+    {
+      gateway: "ecpay" | "newebpay";
+      kind: "notify" | "return";
+      data: BodyType<DigitalLocalNotification>;
+    }
+  > = (props) => {
+    const { gateway, kind, data } = props ?? {};
+
+    return receiveDigitalLocalPayment(gateway, kind, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReceiveDigitalLocalPaymentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof receiveDigitalLocalPayment>>
+>;
+export type ReceiveDigitalLocalPaymentMutationBody =
+  BodyType<DigitalLocalNotification>;
+export type ReceiveDigitalLocalPaymentMutationError = ErrorType<void>;
+
+/**
+ * @summary Signed gateway notification or browser return; only notify may fulfill
+ */
+export const useReceiveDigitalLocalPayment = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+    TError,
+    {
+      gateway: "ecpay" | "newebpay";
+      kind: "notify" | "return";
+      data: BodyType<DigitalLocalNotification>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+  TError,
+  {
+    gateway: "ecpay" | "newebpay";
+    kind: "notify" | "return";
+    data: BodyType<DigitalLocalNotification>;
+  },
+  TContext
+> => {
+  return useMutation(getReceiveDigitalLocalPaymentMutationOptions(options));
+};
 
 /**
  * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益

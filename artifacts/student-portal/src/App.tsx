@@ -39,6 +39,8 @@ import Announcements from "./pages/announcements";
 import ResourceDownloads from "./pages/resource-downloads";
 import AdminAnnouncements from "./pages/admin/admin-announcements";
 import AdminResources from "./pages/admin/admin-resources";
+import AdminDigitalProducts from "./pages/admin/admin-digital-products";
+import MyDownloads from "./pages/my-downloads";
 import AdminPromoCodes from "./pages/admin/admin-promo-codes";
 import AdminAgreements from "./pages/admin/admin-agreements";
 import AdminShowcase from "./pages/admin/admin-showcase";
@@ -231,6 +233,12 @@ function Router() {
       </Route>
       <Route path="/my-cohorts">
         <ProtectedRoute component={MyCohorts} />
+      </Route>
+      <Route path="/my-downloads">
+        <ProtectedRoute component={MyDownloads} />
+      </Route>
+      <Route path="/admin/digital-products">
+        <ProtectedRoute component={AdminDigitalProducts} />
       </Route>
       <Route path="/admin/orders">
         <ProtectedRoute component={AdminOrders} />
