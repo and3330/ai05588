@@ -2222,7 +2222,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [subtitle, keypoint, image]
+          enum: [subtitle, keypoint, image, attachment]
         orderIndex:
           type: integer
         title:
@@ -2556,7 +2556,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [subtitle, keypoint, image]
+          enum: [subtitle, keypoint, image, attachment]
         orderIndex:
           type: integer
         title:
@@ -2600,7 +2600,7 @@ components:
       properties:
         type:
           type: string
-          enum: [subtitle, keypoint, image]
+          enum: [subtitle, keypoint, image, attachment]
         orderIndex:
           type: integer
         title:

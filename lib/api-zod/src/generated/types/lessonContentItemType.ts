@@ -13,4 +13,5 @@ export const LessonContentItemType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;

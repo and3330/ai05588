@@ -41,6 +41,8 @@ import { detectCountryFromPhone } from "../lib/phone-country";
 import { FX_RATES_TO_TWD, toTWD, toTaipeiDate, eachDateStr, financeRange, UNKNOWN_PROJECT, SHARED_PROJECT, buildPlanToProjectMap, resolveProject, computeProjectPnl, computeAdRoas, channelFeeFor, channelLabel, computeFinanceSummary, computeChannelPnl, computeCourseStats, computeSourceStats, computeDailyOrders, listIncomeRecords } from "../lib/financeReports";
 import { captureShowcaseScreenshot } from "./board";
 import { requireSameOrigin } from "../lib/require-same-origin";
+import { lessonAttachmentError } from "../lib/lessonAttachment";
+import { CreateAdminContentBody, UpdateAdminContentBody } from "@workspace/api-zod";
 
 
 // 解析損益 API 的自訂日期範圍（startDate / endDate，皆為台北時區 YYYY-MM-DD）。
@@ -345,10 +347,19 @@ router.post("/admin/lessons/:id/contents", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { type, title, body, icon, orderIndex } = req.body;
-
-    if (!type || !title || !body || orderIndex == null) {
+    const parsed = CreateAdminContentBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "內容格式不正確" });
+      return;
+    }
+    const { type, title, body, icon, orderIndex } = parsed.data;
+    if (!title.trim() || !body.trim()) {
       res.status(400).json({ message: "請填寫所有必填欄位" });
+      return;
+    }
+    const attachmentError = lessonAttachmentError({ type, title, body });
+    if (attachmentError) {
+      res.status(400).json({ message: attachmentError });
       return;
     }
 
@@ -379,7 +390,27 @@ router.put("/admin/contents/:id", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { type, title, body, icon, orderIndex } = req.body;
+    const parsed = UpdateAdminContentBody.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "內容格式不正確" });
+      return;
+    }
+    const { type, title, body, icon, orderIndex } = parsed.data;
+    const [existing] = await db.select().from(lessonContentsTable)
+      .where(eq(lessonContentsTable.id, id)).limit(1);
+    if (!existing) {
+      res.status(404).json({ message: "找不到此內容" });
+      return;
+    }
+    const attachmentError = lessonAttachmentError({
+      type: type === undefined ? existing.type : type,
+      title: title === undefined ? existing.title : title,
+      body: body === undefined ? existing.body : body,
+    });
+    if (attachmentError) {
+      res.status(400).json({ message: attachmentError });
+      return;
+    }
 
     const [updated] = await db
       .update(lessonContentsTable)

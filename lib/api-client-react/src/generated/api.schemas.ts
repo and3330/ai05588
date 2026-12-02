@@ -756,6 +756,7 @@ export const LessonContentItemType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;
 
 export interface LessonContentItem {
@@ -894,6 +895,7 @@ export const AdminContentType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;
 
 export interface AdminContent {
@@ -943,6 +945,7 @@ export const AdminContentInputType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;
 
 export interface AdminContentInput {
