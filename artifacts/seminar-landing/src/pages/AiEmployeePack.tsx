@@ -11,6 +11,7 @@ import {
 import { EarlyDelivery, IntroVideo, PlanCards } from "@/components/employee-pack/ConversionSections";
 import { PlatformCapabilities } from "@/components/employee-pack/PlatformCapabilities";
 import { OfficialContact } from "@/components/employee-pack/OfficialContact";
+import { PhysicalClassesMarketingVideos } from "@/components/PhysicalClassesMarketingVideos";
 import { useSimplified } from "@/lib/useSimplified";
 import { prefersSimplifiedChinese } from "@/lib/employeePackLanguage";
 import "@/components/employee-pack/employee-pack.css";
@@ -178,6 +179,18 @@ export default function AiEmployeePack() {
         </section>
 
         <PlatformCapabilities />
+        {/* 示範影片：與 AI 主理人頁同一組五支短影片 */}
+        <div className="ep-sec ep-alt">
+          <div className="ep-wrap">
+            <PhysicalClassesMarketingVideos copy={{
+              kicker: "示範影片",
+              title: "AI 員工自己企劃、做出來的短影片",
+              note: "以下五支是 AI 員工用 Grok Bot 自主企劃腳本、製作完成的示範；實際成果會依你的平台與設定而不同。",
+              className: "min-w-0",
+              idPrefix: "employee-pack-demo-videos",
+            }} />
+          </div>
+        </div>
         <EarlyDelivery />
         <section className="ep-sec ep-video-sec" aria-labelledby="pack-covers-title">
           <div className="ep-wrap ep-narrow">
