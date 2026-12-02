@@ -22,6 +22,7 @@ const PANELS = [
   { name: "01-hero", alt: "AI 大學幼幼班，一年級：帶你認識 AI。3 小時，認識 ChatGPT、Gemini、Claude 三大 AI，再用自己的照片做出一張 AI 人物三視圖帶回家。3 小時、每班 6–8 人、每 4 人 1 位助教、帶手機就好、帶走一張作品。0 基礎也能上手。" },
   { name: "02-for-you", alt: "這堂課是給這樣的你：特別為 50 歲以上、AI 零基礎的朋友設計。常聽到 AI 卻不知道從哪裡開始；ChatGPT、Gemini、Claude 分不清楚；怕自己年紀大學不會，想有人在旁邊一步一步帶。3 小時一個上午就上完，每班 6–8 人、每 4 位學員配 1 位助教，帶手機就好，帶走自己的 AI 人物三視圖。" },
   { name: "03-tools", alt: "AI 軟體牆：這堂課會先認識 ChatGPT（最常用的萬事通）、Gemini（跟 Google 是一家人）、Claude（會讀書、會寫文章的秘書）；後續延伸會接觸 Canva、CapCut、NotebookLM。" },
+  { name: "03b-nine-tools", alt: "一次認識 9 個好用的 AI 工具：聊天問答用 ChatGPT、Gemini、Claude、Grok；設計做圖用 Canva；剪輯影片用 CapCut；AI 作曲用 Suno；整理資料用 NotebookLM；動口做網站用 Replit。零基礎也能快速上手。" },
   { name: "04-words", alt: "AI 名詞用生活比喻講一次就懂：生成式 AI 像什麼都會做的師傅；LLM 是 ChatGPT、Gemini、Claude 背後的大腦；提示詞是你對 AI 下的指令，講越清楚做越好；多模態是 AI 看得懂圖、聽得懂聲音；AI 幻覺是 AI 一本正經地說錯的事。" },
   { name: "05-schedule", alt: "3 小時怎麼上：第一節 55 分鐘知識分享；休息 5 分鐘；第二節 90 分鐘實作，用自己的照片做出 AI 人物和三視圖；第三節 30 分鐘回顧與課程地圖。實作流程：拍照、生成 AI 人物、換角度還是同一個人、合成一張三視圖、存檔分享。提示詞公式：誰＋什麼風格＋長相特徵＋穿什麼＋在哪裡＋畫面要求。" },
   { name: "06-instructors", alt: "AI 講師群，帶你一步一步認識 AI：Wilson 老師（播思文化傳媒／BGA BOX 創辦人）、Eddie 老師（育邦文化集團營運長、國際兒童才藝協會教育總監）、雲停老師（雲停駐品牌主理人、教育設計師、繪本故事家）。" },
