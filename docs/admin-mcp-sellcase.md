@@ -24,6 +24,10 @@
 資料庫只存 SHA-256 雜湊。每次請求重新確認帳號角色與授權未撤銷。
 admin 依 scope 可用全部 13 工具；sub_admin 沿用原訂單權限，只提供 list_orders、get_order、list_purchases。
 工具名稱與範圍見 `mcp-tools.ts`。不提供退款、刪除、付款修改或上架工具。
+課程單元（`mcp-lessons.ts`，scope `lessons:read`／`lessons:write`，只給 admin）：list_lessons、get_lesson、create_lesson、update_lesson。
+create_lesson 指定課程與 Vimeo 網址，帶標題、摘要、影片秒數（存成「N 分鐘」）與可選的重點；編號與代碼自動排在最後，
+新單元一律未解鎖、不公開，要到後台確認後再開放；同一門課同一支影片不重複新增。MCP 不能解鎖、公開、改方案層級、改順序或刪除單元。
+既有 OAuth 授權不含新 scope，要重新授權才看得到這四個工具；固定管理員金鑰發布後即可用。
 梯次更新需當前 version，且只能更新無報名的 draft；回覆須由 admin 在後台明確確認，重複確認不重複發文。
 Email／電話在自由文字及結構欄位遮罩；未回傳付款 token、checkout data、內部備註。
 稽核記錄動作、操作者、應用與結果，不記錄工具參數或 token。
