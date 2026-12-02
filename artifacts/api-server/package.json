@@ -13,6 +13,7 @@
     "test:physical-addons": "node --import tsx --test src/lib/physicalAddonCommerce.integration.test.ts src/lib/cohortAdminPolicy.test.ts",
     "test:api-contract": "node --import tsx --test src/lib/send-checked.test.ts",
     "test:newsletter-mcp": "node --import tsx --test src/lib/integrations/mcp-newsletter.test.ts",
+    "test:lessons-mcp": "node --import tsx --test src/lib/integrations/mcp-lessons.test.ts",
     "test:service-commerce": "node --import tsx --test src/lib/serviceCommercePolicy.test.ts src/lib/serviceCommerce.integration.test.ts"
   },
   "dependencies": {
