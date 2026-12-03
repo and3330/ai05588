@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { PACK } from "@/config/aiEmployeePack";
 import { Navbar } from "@/components/Navbar";
 import { WorkStandards } from "@/components/employee-pack/WorkStandards";
-import { track, trackView, viewParams } from "@/components/employee-pack/tracking";
+import { track, trackCheckout, trackView, viewParams } from "@/components/employee-pack/tracking";
+import { CheckoutModal } from "@/components/employee-pack/CheckoutModal";
+import type { PlanKey } from "@/config/aiEmployeePack";
 import { BuyLink, Collapse, FlowGrid, JumpLink, PageImage, Points, SectionHead, SkillGrid, priceLabel, trackSelect } from "@/components/employee-pack/parts";
 import {
   ADV_FLOWS, ADV_SKILLS, BASIC_FLOWS, BASIC_SKILLS, COMPARE_ROWS, FAQ, FOOTER_LINES, GET_ITEMS,
@@ -140,6 +142,8 @@ export default function AiEmployeePack() {
     && prefersSimplifiedChinese(navigator.languages?.length ? navigator.languages : [navigator.language]));
   useSimplified(simplified, true);
   useTracking(root);
+  const [checkoutPlan, setCheckoutPlan] = useState<PlanKey | null>(null);
+  const openCheckout = (plan: PlanKey) => { trackCheckout(plan, "mobile_bar"); setCheckoutPlan(plan); };
 
   return (
     <div className="ep" ref={root}>
@@ -359,9 +363,10 @@ export default function AiEmployeePack() {
 
       {/* 手機底部固定列 */}
       <div className="ep-mbar" data-testid="bar-mobile-plans">
-        <p><strong>AI 經營員工包</strong><span>初階 {priceLabel("basic")}・進階 {priceLabel("advanced")}</span></p>
-        <JumpLink to="compare" testId="button-mobile-plans" className="ep-btn ep-btn-primary ep-btn-sm">看方案</JumpLink>
+        <button type="button" className="ep-btn ep-btn-ghost ep-btn-sm" data-testid="button-mobile-buy-basic" onClick={() => openCheckout("basic")}>買初階 {priceLabel("basic")}</button>
+        <button type="button" className="ep-btn ep-btn-primary ep-btn-sm" data-testid="button-mobile-buy-advanced" onClick={() => openCheckout("advanced")}>買進階版 {priceLabel("advanced")}</button>
       </div>
+      <CheckoutModal plan={checkoutPlan} onClose={() => setCheckoutPlan(null)} />
     </div>
   );
 }

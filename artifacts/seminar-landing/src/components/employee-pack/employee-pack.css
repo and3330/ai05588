@@ -195,6 +195,8 @@
   .ep { padding-bottom: 76px; }
   .ep-subnav-buy { display: none; }
   .ep-mbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: hsl(0 0% 100% / .96); backdrop-filter: blur(10px); border-top: 1px solid var(--ep-line); box-shadow: 0 -8px 24px -12px hsl(258 60% 30% / .25); }
+  .ep-mbar > .ep-btn { flex: 1 1 0; min-width: 0; padding: 6px 10px; font-size: 15px; cursor: pointer; }
+  .ep-mbar > .ep-btn:focus-visible { outline: 2px solid var(--ep-violet); outline-offset: 2px; }
   .ep-mbar p { margin: 0; font-size: 14px; line-height: 1.4; }
   .ep-mbar strong { display: block; font-weight: 900; }
   .ep-mbar span { color: var(--ep-violet-d); font-weight: 700; }
