@@ -6,8 +6,14 @@ import {
   consultationBookingsTable,
   usersTable,
   expensesTable,
+  cohortRegistrationsTable,
+  courseBundlesTable,
+  invoicesTable,
 } from "@workspace/db/schema";
-import { and, eq, gte, lte, sql, desc, type SQL } from "drizzle-orm";
+import { and, eq, gte, lte, sql, desc, inArray, type SQL } from "drizzle-orm";
+import { collectionChannel } from "../lib/collectionChannel";
+import { isCourseOrder } from "../lib/financeSales";
+import { orderInvoiceKey } from "../lib/orderAfterSales";
 
 const router: IRouter = Router();
 
@@ -76,6 +82,8 @@ router.get("/erp/orders", async (req, res) => {
         status: purchasesTable.status,
         paymentGateway: purchasesTable.paymentGateway,
         paymentChannel: purchasesTable.paymentChannel,
+        gatewayTradeNo: purchasesTable.gatewayTradeNo,
+        stripeCheckoutSessionId: purchasesTable.stripeCheckoutSessionId,
         channelFeeAmount: purchasesTable.channelFeeAmount,
         taxAmount: purchasesTable.taxAmount,
         netAmount: purchasesTable.netAmount,
@@ -102,7 +110,19 @@ router.get("/erp/orders", async (req, res) => {
       .from(purchasesTable)
       .where(where);
 
-    res.json({ data: rows, pagination: { limit, offset, total } });
+    // 收款管道：以 payment_channel 為準，沒有才退回 payment_gateway（見 lib/collectionChannel）。
+    const data = rows.map((r) => {
+      const ch = collectionChannel(r.paymentGateway, r.paymentChannel);
+      return {
+        ...r,
+        collectionChannel: ch.code,
+        collectionChannelLabel: ch.label,
+        // 對帳用序號：金流商交易序號優先，其次各家的付款識別碼。
+        reconciliationNo: r.gatewayTradeNo || r.stripePaymentIntentId || r.airwallexPaymentIntentId || r.stripeCheckoutSessionId || null,
+      };
+    });
+
+    res.json({ data, pagination: { limit, offset, total } });
   } catch (err) {
     console.error("ERP /orders error:", err);
     res.status(500).json({ error: "查詢失敗" });
@@ -135,6 +155,8 @@ router.get("/erp/credit-orders", async (req, res) => {
         status: ordersTable.status,
         paymentGateway: ordersTable.paymentGateway,
         paymentMethod: ordersTable.paymentMethod,
+        orderKind: ordersTable.orderKind,
+        stripeCheckoutSessionId: ordersTable.stripeCheckoutSessionId,
         airwallexPaymentIntentId: ordersTable.airwallexPaymentIntentId,
         note: ordersTable.note,
         customerEmail: usersTable.email,
@@ -155,7 +177,49 @@ router.get("/erp/credit-orders", async (req, res) => {
       .from(ordersTable)
       .where(where);
 
-    res.json({ data: rows, pagination: { limit, offset, total } });
+    // orders 表不只有點數儲值：梯次報名、課程組合包、服務也存在這裡。
+    // 既有的 orderType 欄位維持不變（相容舊串接），實際類別放在 orderCategory。
+    const ids = rows.map(r => r.id);
+    const [regs, bundles] = ids.length ? await Promise.all([
+      db.select({ orderId: cohortRegistrationsTable.orderId, providerId: cohortRegistrationsTable.providerId })
+        .from(cohortRegistrationsTable).where(inArray(cohortRegistrationsTable.orderId, ids)),
+      db.select({ orderId: courseBundlesTable.orderId, providerId: courseBundlesTable.providerId })
+        .from(courseBundlesTable).where(inArray(courseBundlesTable.orderId, ids)),
+    ]) : [[], []];
+    // 這類訂單的電子發票記在 invoices 表，用 note 對回訂單。
+    // 開立中的占位（ISSUING-）不算；作廢後 note 會改成 void: 開頭，自然對不到。
+    const invoiceRows = ids.length ? await db
+      .select({ note: invoicesTable.note, invoiceNo: invoicesTable.invoiceNo, invoiceDate: invoicesTable.invoiceDate })
+      .from(invoicesTable).where(inArray(invoicesTable.note, ids.map(orderInvoiceKey))) : [];
+    const invoiceByKey = new Map<string, { invoiceNo: string; invoiceDate: string | null }>();
+    for (const inv of invoiceRows) {
+      if (!inv.note || inv.invoiceNo.startsWith("ISSUING-")) continue;
+      invoiceByKey.set(inv.note, { invoiceNo: inv.invoiceNo, invoiceDate: inv.invoiceDate });
+    }
+    const linked = new Set<number>();
+    const tradeNo = new Map<number, string>();
+    for (const t of [...regs, ...bundles]) {
+      if (!t.orderId) continue;
+      linked.add(t.orderId);
+      if (t.providerId) tradeNo.set(t.orderId, t.providerId);
+    }
+    const data = rows.map((r) => {
+      const ch = collectionChannel(r.paymentGateway, null);
+      const orderCategory = r.orderKind === "service" ? "service"
+        : isCourseOrder(r, linked) ? "course"
+        : "credit_topup";
+      return {
+        ...r,
+        orderCategory,
+        invoiceNo: invoiceByKey.get(orderInvoiceKey(r.id))?.invoiceNo ?? null,
+        invoiceDate: invoiceByKey.get(orderInvoiceKey(r.id))?.invoiceDate ?? null,
+        collectionChannel: ch.code,
+        collectionChannelLabel: ch.label,
+        reconciliationNo: tradeNo.get(r.id) ?? r.airwallexPaymentIntentId ?? r.stripeCheckoutSessionId ?? null,
+      };
+    });
+
+    res.json({ data, pagination: { limit, offset, total } });
   } catch (err) {
     console.error("ERP /credit-orders error:", err);
     res.status(500).json({ error: "查詢失敗" });

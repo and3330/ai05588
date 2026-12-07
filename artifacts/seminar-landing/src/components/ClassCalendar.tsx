@@ -99,8 +99,9 @@ function EventCard({ event, now }: { event: CalendarEvent; now: number }) {
 /**
  * When the in-person and live classes run, as a month or a week. Each session of a class is
  * one entry; picking a day lists its classes with seats left and a sign-up button.
+ * `courseSlug` limits it to one course, for that course's own page.
  */
-export function ClassCalendar() {
+export function ClassCalendar({ courseSlug }: { courseSlug?: string } = {}) {
   const query = useQuery({
     queryKey: ["academy", "class-calendar"],
     queryFn: async () => {
@@ -117,7 +118,7 @@ export function ClassCalendar() {
   const [region, setRegion] = useState<RegionId | "all">("all");
   const events = useMemo(() => {
     const list: CalendarEvent[] = [];
-    for (const cls of (query.data ?? []).filter((item) => inRegion(item, region))) {
+    for (const cls of (query.data ?? []).filter((item) => inRegion(item, region) && (!courseSlug || item.courseSlug === courseSlug))) {
       const sessions = [...cls.sessions].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
       sessions.forEach((session, index) => {
         const startsAt = Date.parse(session.startsAt);
@@ -127,7 +128,7 @@ export function ClassCalendar() {
       });
     }
     return list.sort((a, b) => a.startsAt - b.startsAt);
-  }, [query.data, region]);
+  }, [query.data, region, courseSlug]);
   const byDay = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     for (const event of events) map.set(event.day, [...(map.get(event.day) ?? []), event]);

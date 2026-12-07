@@ -46,6 +46,8 @@ import staffPackagesRouter from "./staffPackages";
 import staffContentRouter from "./staffContent";
 import courseBundlesRouter from "./courseBundles";
 import sellcaseHandoffRouter from "./sellcase-handoff";
+import digitalProductsRouter from "./digital-products";
+import digitalProductLocalPaymentsRouter from "./digital-product-local-payments";
 
 const router: IRouter = Router();
 
@@ -96,5 +98,7 @@ router.use(staffPackagesRouter);
 router.use(staffContentRouter);
 router.use(courseBundlesRouter);
 router.use(sellcaseHandoffRouter);
+router.use(digitalProductsRouter);
+router.use(digitalProductLocalPaymentsRouter);
 
 export default router;

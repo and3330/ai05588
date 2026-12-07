@@ -1,21 +1,14 @@
 ---
-name: AI tools vision provider split
-description: /ai-tools/generate uses two LLM providers — ARK for text-only, Claude for image input — so provider availability checks must be branch-specific.
+name: AI tools Claude provider policy
+description: Learner AI tools must use Claude for both text and image input, with no ARK fallback.
 ---
 
-`/ai-tools/generate` streams from two different providers depending on input:
-- text-only → ARK (Doubao/BytePlus, `ark-client.ts`)
-- image input (useVision) → Claude vision (`anthropic-client.ts`, via Replit AI
-  Integrations proxy env vars `AI_INTEGRATIONS_ANTHROPIC_BASE_URL/API_KEY`)
+學員後台 AI 工具的文字與圖片輸入統一使用 Claude，不再使用或回退 ARK。
+範圍包含內建工具、自訂工具與透過相同生成入口使用的課程工具；不代表把全站圖片／影片生成等其他服務一併替換。
 
-**Why:** the default ARK endpoint was unreliable for image-to-prompt tools and
-returned "AI 生成失敗" on image input; the user chose Claude for recognition.
+**Why:** 正式站「人生定位 × 變現定位」與「自我介紹」曾一起遇到 ARK 上游 HTTP 401。
+使用者明確要求「這邊都改成走 CLAUDE 的 API 回應」；原先只有圖片辨識走 Claude 的決策已被取代。
 
-**How to apply:** never gate the whole route on a single provider's key. Check
-only the provider that will handle the request (Anthropic vars when useVision,
-ARK key otherwise), and reserve credits only after that check passes. Both paths
-emit the same SSE shape (`{content}` deltas, `{done,...}` end, `{error}` on fail)
-and feed the same calculateCredits/settleCredits billing from token usage —
-Claude usage comes from `await stream.finalMessage().usage`
-(input_tokens/output_tokens). Image data URLs must be split into Anthropic
-base64 image blocks; only jpeg/png/gif/webp are accepted.
+**How to apply:** 沿用既有 Replit AI Integrations 的 Anthropic 連線。
+Claude 設定檢查必須先於額度預扣；保留原有串流格式、結果保存、token 計費與失敗退還額度。
+不可默默回退 ARK，也不可把生圖／影片供應商一起改掉。

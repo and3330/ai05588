@@ -75,6 +75,14 @@ export async function handleAirwallexWebhook(req: Request, res: Response) {
   console.log(`Airwallex webhook: ${event.name}, intent: ${event.data?.object?.id}`);
 
   try {
+    // Digital products (e-books, skill packs) are settled by their own flow and go no further.
+    // Every other payment continues below exactly as before.
+    if (event.data?.object?.metadata?.kind === "digital_product") {
+      const { handleDigitalProductAirwallexEvent } = await import("./lib/digitalProductGateway");
+      await handleDigitalProductAirwallexEvent(event);
+      res.status(200).json({ received: true });
+      return;
+    }
     const object = event.data?.object;
     const reference = object?.merchant_order_id || object?.metadata?.cohortReference || "";
     const { finalizeCohortPayment, getCohortIntentByReference } = await import("./lib/cohortCommerce");

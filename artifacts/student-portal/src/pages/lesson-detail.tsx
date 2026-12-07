@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useParams, useLocation } from "wouter";
 import { PhysicalClassLink } from "@/components/cohorts/physical-class-link";
+import { LessonAttachments } from "@/components/lesson-attachments";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -274,6 +275,8 @@ export default function LessonDetail() {
           <VimeoPlayer url={lesson.vimeoUrl} />
         </motion.div>
       )}
+
+      <LessonAttachments contents={lesson.contents} />
 
       {slides.length > 0 && (
         <motion.div

@@ -7,13 +7,18 @@
     "dev": "NODE_ENV=development tsx ./src/index.ts",
     "build": "tsx ./build.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:ai-tools": "node --import tsx --test src/lib/aiToolsClaude.test.ts",
     "test:cross-course-upsell": "node --import tsx --test src/lib/crossCourseUpsellPolicy.test.ts",
     "test:course-access": "node --import tsx --test src/lib/courseAccessPolicy.test.ts src/lib/courseAccess.integration.test.ts",
     "test:course-bundles": "node --import tsx --test src/lib/courseBundleCommerce.integration.test.ts src/lib/cohortCommerce.integration.test.ts src/lib/cohortGateways.test.ts",
     "test:physical-addons": "node --import tsx --test src/lib/physicalAddonCommerce.integration.test.ts src/lib/cohortAdminPolicy.test.ts",
     "test:api-contract": "node --import tsx --test src/lib/send-checked.test.ts",
     "test:newsletter-mcp": "node --import tsx --test src/lib/integrations/mcp-newsletter.test.ts",
-    "test:service-commerce": "node --import tsx --test src/lib/serviceCommercePolicy.test.ts src/lib/serviceCommerce.integration.test.ts"
+    "test:lessons-mcp": "node --import tsx --test src/lib/integrations/mcp-lessons.test.ts",
+    "test:service-commerce": "node --import tsx --test src/lib/serviceCommercePolicy.test.ts src/lib/serviceCommerce.integration.test.ts",
+    "test:digital-products": "node --import tsx --test src/lib/digitalProductPolicy.test.ts src/lib/digitalProductCore.test.ts src/lib/digitalProductLocalPayments.test.ts src/lib/digitalProductWebhook.test.ts src/lib/digitalProductStripeWebhook.test.ts src/lib/digitalProductImport.test.ts src/lib/digitalPackImport.test.ts src/lib/digitalProducts.integration.test.ts src/lib/digitalPurchaseSlack.test.ts src/lib/digitalProductCourseBonus.test.ts",
+    "digital:import-pack": "NODE_ENV=development tsx ./src/scripts/importDigitalPackFiles.ts",
+    "test:referral-commission": "node --import tsx --test src/lib/referralCommission.test.ts src/lib/referralTotalsAndManualBind.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.82.0",

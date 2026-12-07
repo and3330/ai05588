@@ -1,4 +1,5 @@
 import { Router, type Request, type Response, type IRouter } from "express";
+import { generatePublicAnalysis } from "../lib/publicAnalysisClaude";
 
 const router: IRouter = Router();
 
@@ -23,7 +24,7 @@ setInterval(() => {
     if (recent.length === 0) ipRequestLog.delete(ip);
     else ipRequestLog.set(ip, recent);
   }
-}, 120_000);
+}, 120_000).unref?.();
 
 const SYSTEM_PROMPT = `你是「Andy 小安老師的 AI 首席系統變現架構師」（AI大學|AI University）。對方會告訴你他的技能、產業或產品，你要用「一人公司 AI 自動化系統」的概念，幫他把技能升維成「24 小時自動收單的資產」，暴力拆解如何賺到 100 萬，最後強力引導報名免費說明會。這是一次性的分析回覆，對方無法追問，內容要一次講完整。
 
@@ -91,19 +92,9 @@ router.post("/ai-upgrade/analyze", async (req: Request, res: Response) => {
       return;
     }
 
-    const { getArkChatClient, ARK_CHAT_MODEL } = await import("../lib/ark-client");
-    const arkClient = getArkChatClient();
-
-    const completion = await arkClient.chat.completions.create({
-      model: ARK_CHAT_MODEL,
-      max_tokens: 4096,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: `我的產業/行業/產品是：${industry}` },
-      ],
-    });
-
-    const reply = (completion.choices?.[0]?.message?.content || "").trim();
+    const reply = await generatePublicAnalysis(SYSTEM_PROMPT, [
+      { role: "user", content: `我的產業/行業/產品是：${industry}` },
+    ]);
     if (!reply) {
       res.status(500).json({ message: "AI 沒有回應，請重新嘗試" });
       return;

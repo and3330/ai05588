@@ -230,6 +230,10 @@ function AddUserModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (purchaseAmount && parseFloat(purchaseAmount) > 0 && !paymentChannel) {
+      setError("有收款的訂單請選擇付款通路");
+      return;
+    }
     setSubmitting(true);
 
     try {

@@ -147,6 +147,7 @@ function isTWD(currency?: string): boolean {
 }
 
 import { inferCourse, isCourseOrder, type ResolvedCourse } from "../../lib/adminOrderCourse";
+import { canIssueInvoice, NO_INVOICE_LABEL } from "@/lib/adminOrderInvoice";
 
 import { ListPagination } from "../../components/admin/list-pagination";
 
@@ -293,6 +294,7 @@ function ManualOrderModal({
     setError(null);
     if (!selectedUserId) { setError("請先選擇學員"); return; }
     if (amount <= 0) { setError("請輸入金額"); return; }
+    if (!paymentChannel) { setError("請選擇付款通路"); return; }
     setSaving(true);
     try {
       const body: Record<string, any> = {
@@ -1783,9 +1785,8 @@ export default function AdminOrders() {
     const rows = filteredOrders.map((o) => {
       const resolved = inferCourse(o.productName, o.planCode);
       const courseLabel = resolved ? COURSE_BADGE[resolved].label : "";
-      const channel = o.paymentChannel
-        ? (o.paymentChannelLabel || channelLabels[o.paymentChannel] || o.paymentChannel)
-        : "";
+      const channel = o.paymentChannelLabel
+        || (o.paymentChannel ? (channelLabels[o.paymentChannel] || o.paymentChannel) : "");
       return [
         o.orderNumber,
         isCourseOrder(o) ? "課程" : "充值",
@@ -2321,8 +2322,15 @@ export default function AdminOrders() {
                             wechat: { label: "WeChat", bg: "bg-green-100", text: "text-green-700" },
                             alipay: { label: "Alipay", bg: "bg-blue-100", text: "text-blue-700" },
                             bank_transfer: { label: "銀行轉帳", bg: "bg-gray-100", text: "text-gray-700" },
+                            ecpay: { label: "綠界", bg: "bg-emerald-100", text: "text-emerald-700" },
+                            newebpay: { label: "藍新", bg: "bg-sky-100", text: "text-sky-700" },
+                            newebpay_credit: { label: "藍新", bg: "bg-sky-100", text: "text-sky-700" },
+                            newebpay_cvs: { label: "藍新超商", bg: "bg-sky-100", text: "text-sky-700" },
+                            pay4u: { label: "無卡分期", bg: "bg-amber-100", text: "text-amber-700" },
+                            manual: { label: "手動", bg: "bg-gray-100", text: "text-gray-700" },
                           };
-                          const info = map[ch];
+                          const info = map[ch]
+                            ?? (ch.startsWith("ecpay_installment_") ? { label: "綠界分期", bg: "bg-emerald-100", text: "text-emerald-700" } : undefined);
                           if (!info) return null;
                           return (
                             <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium ${info.bg} ${info.text}`}>
@@ -2441,13 +2449,13 @@ export default function AdminOrders() {
                     )}
                     {col("channel") && (
                     <td className="px-3 py-3">
-                      {isPurchase && order.paymentChannelLabel ? (
+                      {order.paymentChannelLabel ? (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs bg-gray-100 text-gray-700 font-medium">
                           {order.paymentChannelLabel}
                         </span>
-                      ) : isPurchase ? (
+                      ) : (
                         <span className="text-xs text-muted-foreground">—</span>
-                      ) : null}
+                      )}
                     </td>
                     )}
                     {col("fee") && (
@@ -2468,7 +2476,9 @@ export default function AdminOrders() {
                     <td className="px-3 py-3 text-center">
                       {order.ecpayInvoiceNo ? <span className="text-xs text-primary">
                         {order.ecpayInvoiceNo.startsWith("ISSUING-") ? "開票結果待確認" : order.ecpayInvoiceNo}
-                      </span> : isPurchase ? (
+                      </span> : !canIssueInvoice(order) ? (
+                        <span className="text-xs text-muted-foreground">{NO_INVOICE_LABEL}</span>
+                      ) : isPurchase ? (
                         order.invoiceRequired ? (
                           <div className="flex flex-col items-center">
                             <Receipt className="w-3.5 h-3.5 text-amber-600" />
@@ -2568,7 +2578,13 @@ export default function AdminOrders() {
                                 </>
                               )}
                             </button>}
-                            {(isPurchase || courseOrder) && (
+                            {!canIssueInvoice(order) && (
+                              <span title="數位商品不開發票" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted text-muted-foreground">
+                                <Receipt className="w-3 h-3" />
+                                {NO_INVOICE_LABEL}
+                              </span>
+                            )}
+                            {(isPurchase || courseOrder) && canIssueInvoice(order) && (
                               <>
                                 <button
                                   onClick={() => setEcpayInvoiceOrder(order)}
@@ -2820,7 +2836,7 @@ export default function AdminOrders() {
         />
       )}
 
-      {ecpayInvoiceOrder && (
+      {ecpayInvoiceOrder && canIssueInvoice(ecpayInvoiceOrder) && (
         <EcpayInvoiceModal
           order={ecpayInvoiceOrder}
           onClose={() => setEcpayInvoiceOrder(null)}

@@ -64,7 +64,7 @@ export const DEPARTMENTS: Department[] = [
     forWho: "AI 零基礎的人，特別適合 50 歲以上的長輩",
     outcomes: ["認識三大 AI", "聽懂 AI 名詞", "帶走自己的 AI 人物三視圖"],
     href: "/course/ai-starter",
-    image: "/images/ai-starter-cover.svg",
+    image: "/images/ai-starter/banner.webp",
     courseSlug: "ai-starter",
   },
 ];
@@ -101,7 +101,7 @@ export const CATALOG: CatalogCourse[] = [
     format: "live",
     length: "3 小時・每班 6–8 人",
     href: "/course/ai-starter",
-    image: "/images/ai-starter-cover.svg",
+    image: "/images/ai-starter/banner.webp",
     // Until its plans are switched on in the admin, the card shows the introduction link only.
     price: { kind: "product", slug: "ai-starter" },
   },
