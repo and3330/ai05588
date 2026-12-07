@@ -51,6 +51,8 @@ pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAP
 
 **同行方案（三人同行一人免費）**：方案欄位 `product_plans.party_size`（預設 1；2 到 10 代表一次買給幾個人，售價填全體總價），在後台方案編輯器「同行人數」設定；同行方案限一門課、TWD，含實體課時必須用選課券。結帳時付款人填另外 N−1 位的姓名與 Email（`items[].companions`），後端（`lib/courseBundleCommerce.ts`）要求同行方案單獨結帳：不能加購其他課、不能用合作碼、不能搭主理人套裝或梯次，同行者 Email 不可重複也不可等於購買人。付款成功時在同一個交易裡：每位同行者有帳號就啟用，沒有就建立（隨機密碼），各自開通課程、各發一張選課券（`course_seat_entitlements` 唯一鍵改為 `bundle_id, plan_code, user_id`），名單記在 `course_bundles.checkout_data.partyMembers`；提交後由 `sendPartyInvites` 寄通知信（新帳號附 14 天有效的設定密碼連結，每人只寄一次）。同行者可用自己的券選日期（`courseSeats.ts` 認 `partyMembers`）。退款沒有自動流程：後台訂單編輯視窗的「同行方案」區塊（`GET/POST /api/admin/orders/:orderId/party[/revoke]`）一鍵收回全部人的課程與未使用的券，已選日期的券要到梯次名單處理，不會自動退款也不改訂單狀態。測試在 `lib/partyPlan.integration.test.ts`。
 
+**梯次課堂重播**：梯次管理每個梯次有「課堂重播」，管理員或子管理員貼上 Vimeo 連結（網站不存影片檔），一個梯次可放多支、可排序、可隱藏。資料表 `cohort_replays`（在 `lib/db/src/schema/cohorts.ts`，遷移 `lib/db/drizzle/0048_cohort_replays.sql`）。後端 `routes/cohortReplays.ts`、`lib/cohortReplays.ts`：後台 `/api/admin/cohorts/:id/replays`、`/api/admin/cohort-replays/:replayId`；學員 `GET /api/cohort-replays/me` 只回傳「報名已確認、且不在待人工確認」的梯次中沒被隱藏的影片，換班後跟著新梯次，取消、逾期、未付款的拿不到連結。前端：後台 `components/cohorts/cohort-replays-admin.tsx`；學員 `pages/cohort-replays.tsx`（`/cohort-replays/:cohortId`），入口 `components/cohorts/cohort-replay-links.tsx` 放在單元頁的課程單元列表下方、課程頁，以及「選課與報名」的報名成功卡片。測試 `pnpm --filter @workspace/api-server run test:cohort-replays`。
+
 ## 三、管理後台（最需要注意）
 
 - 後端 **`routes/admin.ts` 約 7,000 行**，幾乎所有 `/api/admin/*` 都在這一個檔案。改後台功能時用搜尋找路徑，不要整檔讀。主要區塊（依路由數）：

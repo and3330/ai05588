@@ -1,13 +1,14 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
 import { Link, useLocation, useSearch } from "wouter";
-import { CalendarDays, Copy, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert, ArrowLeft, Layers, ChevronDown } from "lucide-react";
+import { CalendarDays, Copy, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert, ArrowLeft, Layers, ChevronDown, Video } from "lucide-react";
 import { CohortBatchDialog } from "@/components/cohorts/cohort-batch-dialog";
 import { type RegionId, REGION_LABEL, REGION_ORDER, regionOf } from "@/lib/cohort-regions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CohortForm, type CourseOption } from "@/components/cohorts/cohort-form";
 import { STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref } from "@/lib/course-center";
 import { CohortRoster } from "@/components/cohorts/cohort-roster";
+import { CohortReplaysAdmin } from "@/components/cohorts/cohort-replays-admin";
 import {
   type Cohort, type CohortFormValues, type CohortStatus, ApiError, COHORT_STATUS_LABEL, apiJson,
   cohortToForm, emptyCohortForm, newPhysicalCohortForm, formToInput, formatSession, formatTaipeiDateTime, formatTwd, validateCohortForm,
@@ -68,6 +69,14 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
   const [saving, setSaving] = React.useState(false);
   const [formErr, setFormErr] = React.useState<string | null>(null);
   const [roster, setRoster] = React.useState<Cohort | null>(null);
+  const [replaysOf, setReplaysOf] = React.useState<Cohort | null>(null);
+  const [replayCounts, setReplayCounts] = React.useState<Record<string, number>>({});
+  // The button label only; a failure here must not block the cohort list.
+  const loadReplayCounts = React.useCallback(() => {
+    apiJson<{ counts: Record<string, number> }>("/api/admin/cohort-replay-counts", { cache: "no-store" })
+      .then(d => setReplayCounts(d.counts || {})).catch(() => undefined);
+  }, []);
+  React.useEffect(loadReplayCounts, [loadReplayCounts, refreshVersion]);
   const [pending, setPending] = React.useState<Pending>(null);
   const [actionErr, setActionErr] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -295,6 +304,7 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
                         <ActionBtn icon={Edit} onClick={() => { setFormErr(null); setEditing({ mode: "edit", cohort: c }); }}>編輯</ActionBtn>
                       )}
                       <ActionBtn icon={Users} onClick={() => setRoster(c)}>名單</ActionBtn>
+                      <ActionBtn icon={Video} onClick={() => setReplaysOf(c)}>課堂重播{replayCounts[c.id] ? `（${replayCounts[c.id]}）` : ""}</ActionBtn>
                       <ActionBtn icon={Copy} onClick={() => { setFormErr(null); setEditing({ mode: "copy", cohort: c }); }}>複製</ActionBtn>
                       {c.sessions.length > 0 && <ActionBtn icon={Layers} onClick={() => setBatchTemplate(c)}>批次建立</ActionBtn>}
                       {(c.status === "draft" || c.status === "closed") && <ActionBtn icon={PlayCircle} onClick={() => { setActionErr(null); setPending({ cohort: c, action: "open" }); }}>{c.status === "draft" ? "開放報名" : "重新開放"}</ActionBtn>}
@@ -354,6 +364,13 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
         <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{roster?.name} ・ 報名名單</DialogTitle></DialogHeader>
           {roster && <CohortRoster cohort={cohorts?.find(c => c.id === roster.id) ?? roster} onChanged={() => void load()} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!replaysOf} onOpenChange={(o) => !o && setReplaysOf(null)}>
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{replaysOf?.name} ・ 課堂重播</DialogTitle></DialogHeader>
+          {replaysOf && <CohortReplaysAdmin cohort={replaysOf} onChanged={loadReplayCounts} />}
         </DialogContent>
       </Dialog>
 

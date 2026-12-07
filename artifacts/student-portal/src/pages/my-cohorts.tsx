@@ -2,7 +2,8 @@ import React from "react";
 import { Link } from "wouter";
 import { SeatEntitlements } from "@/components/cohorts/seat-entitlements";
 import { CourseAccessRights, MONTHLY_LIVE_HREF } from "@/components/cohorts/course-access-rights";
-import { CalendarDays, MapPin, Clock, CheckCircle2, AlertTriangle, XCircle, Hourglass, ArrowRight, RefreshCw, ChevronDown } from "lucide-react";
+import { CalendarDays, MapPin, Clock, CheckCircle2, AlertTriangle, XCircle, Hourglass, ArrowRight, RefreshCw, ChevronDown, Video } from "lucide-react";
+import { cohortReplayHref, fetchMyReplayCohorts } from "@/lib/cohort-replays";
 import { type RegionId, REGION_LABEL, REGION_ORDER, regionOf } from "@/lib/cohort-regions";
 import {
   type BookingState, type Cohort, type MyRegistration, apiJson, classifyBooking, formatSession,
@@ -25,6 +26,13 @@ export default function MyCohorts() {
   const [regErr, setRegErr] = React.useState<string | null>(null);
   const [owned, setOwned] = React.useState<OwnedCourse[] | null>(null);
   const [ownedErr, setOwnedErr] = React.useState<string | null>(null);
+  // How many class recordings each of my cohorts has; only the link below depends on it.
+  const [replayCounts, setReplayCounts] = React.useState<Record<number, number>>({});
+  React.useEffect(() => {
+    fetchMyReplayCohorts()
+      .then((list) => setReplayCounts(Object.fromEntries(list.map((c) => [c.cohortId, c.replays.length]))))
+      .catch(() => undefined);
+  }, []);
 
   const loadRegs = React.useCallback(() => {
     setRegErr(null); setRegs(null);
@@ -94,6 +102,11 @@ export default function MyCohorts() {
               </div>
               <p className="mt-3 text-xs rounded-lg bg-muted/50 px-3 py-2">{meta.hint(r)}</p>
               {r.notes && <p className="mt-2 text-xs text-muted-foreground whitespace-pre-line">{r.notes}</p>}
+              {state === "confirmed" && replayCounts[r.cohortId] > 0 && (
+                <Link href={cohortReplayHref(r.cohortId)} data-testid={`link-cohort-replays-${r.cohortId}`} className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90">
+                  <Video className="w-4 h-4" />看課堂重播（{replayCounts[r.cohortId]} 支）
+                </Link>
+              )}
               {state === "pending" && (
                 <a href={physicalClassStatusHref(r.id, r.bundleId)} className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline">前往完成付款{r.bundleId ? "（合購訂單）" : ""} <ArrowRight className="w-4 h-4" /></a>
               )}

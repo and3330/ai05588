@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useParams, useLocation } from "wouter";
 import { PhysicalClassLink } from "@/components/cohorts/physical-class-link";
+import { CohortReplayLinks } from "@/components/cohorts/cohort-replay-links";
 import { LessonAttachments } from "@/components/lesson-attachments";
 import { motion } from "framer-motion";
 import {
@@ -1054,6 +1055,13 @@ function CourseOutline({
           );
         })}
       </ol>
+      {courseSlug && (
+        <CohortReplayLinks
+          courseSlug={courseSlug}
+          onNavigate={onLessonNavigate}
+          className="m-2 max-h-56 shrink-0 overflow-y-auto"
+        />
+      )}
     </div>
   );
 }
