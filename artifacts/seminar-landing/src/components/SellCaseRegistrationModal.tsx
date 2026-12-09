@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Loader2, X } from "lucide-react";
+import type { HandoffFunnel } from "../lib/sellcaseHandoff";
 
 const ORIGIN = "https://icta-webinar.com";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -8,7 +9,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl, webinarId, title, pending = false, unavailableReason, funnel = "staff" }: {
   open: boolean; onOpenChange: (open: boolean) => void; registrationUrl: string;
   webinarId?: string | null; title: string; pending?: boolean; unavailableReason?: string;
-  funnel?: "staff" | "entrepreneur";
+  funnel?: HandoffFunnel;
 }) {
   const [loaded, setLoaded] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -36,12 +37,14 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
     const receive = (event: MessageEvent) => {
       if (event.source === frame.current?.contentWindow && event.origin === window.location.origin &&
           event.data?.type === "ai-university:handoff-ready") {
-        void fetch(`/api/sellcase/handoff/result?funnel=${funnel}`, { credentials: "include", cache: "no-store" })
+        void fetch(`/api/sellcase/handoff/result?funnel=${encodeURIComponent(funnel)}`, { credentials: "include", cache: "no-store" })
           .then(async r => {
             if (!r.ok) return;
             const result = await r.json();
             if (result.webinarId === id && result.registrationId) {
-              window.location.assign(funnel === "entrepreneur" ? "/thank-you" : "/physical-classes/thanks");
+              window.location.assign(funnel === "entrepreneur" ? "/thank-you"
+                : funnel === "staff" ? "/physical-classes/thanks"
+                : `/seminar-thanks/${encodeURIComponent(funnel.slice("course:".length))}`);
             }
           }).catch(() => { /* Embedded result and support remain visible. */ });
         return;

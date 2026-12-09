@@ -3,7 +3,7 @@
   <head>
     <!-- Consume the one-time handoff before analytics sees the URL. Never persist it. -->
     <script>
-      if (/\/(?:physical-classes\/thanks|thank-you)\/?$/.test(window.location.pathname)) {
+      if (/\/(?:physical-classes\/thanks|thank-you|seminar-thanks\/[a-z0-9-]+)\/?$/.test(window.location.pathname)) {
         (function () {
           var handoff = new URLSearchParams(window.location.search).get("handoff");
           window.takeSellCaseHandoff = function () {

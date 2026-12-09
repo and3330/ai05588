@@ -4,6 +4,7 @@ import { staffPixel } from "../lib/staffPixel";
 import { Navbar } from "../components/Navbar";
 import { PhysicalClassesBanner } from "../components/PhysicalClassesBanner";
 import { SEMINAR_WEBINAR_ID } from "../lib/seminar";
+import { SEMINAR_COURSES, courseFunnel } from "../lib/courseSeminar";
 
 /*
  * READINESS BOUNDARY
@@ -65,12 +66,13 @@ function Eyebrow({ children }: { children: string }) {
   return <p className="font-mono text-xs tracking-[0.28em] text-[hsl(258_55%_48%)]">{children}</p>;
 }
 
-export function PhysicalClassesThanksView({ state, entrepreneur = false }: { state: ThanksState; entrepreneur?: boolean }) {
+export function PhysicalClassesThanksView({ state, entrepreneur = false, course }: { state: ThanksState; entrepreneur?: boolean; course?: { name: string; href: string } }) {
   let body: ReactNode;
+  const session = course ? "免費說明會" : "免費體驗課";
   if (state.kind === "instant") {
     const url = state.watchUrl ? safeWatchUrl(state.watchUrl) : null;
     body = <>
-      <Eyebrow>免費體驗課・報名完成</Eyebrow>
+      <Eyebrow>{`${session}・報名完成`}</Eyebrow>
       <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]">報名完成{url && <>，<br />現在就可以開始觀看</>}</h1>
       <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]" data-testid="text-thanks-title">{state.title}</p>
       {url ? <a href={url} target="_blank" rel="noopener noreferrer" data-testid="link-watch-now"
@@ -84,11 +86,11 @@ export function PhysicalClassesThanksView({ state, entrepreneur = false }: { sta
     const when = formatTaipei(state.startsAt);
     const url = state.watchUrl ? safeWatchUrl(state.watchUrl) : null;
     body = <>
-      <Eyebrow>免費體驗課・預約完成</Eyebrow>
-      <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]">報名完成，<br />我們上課見</h1>
+      <Eyebrow>{`${session}・預約完成`}</Eyebrow>
+      <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]">報名完成，<br />{course ? "我們說明會見" : "我們上課見"}</h1>
       <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]" data-testid="text-thanks-title">{state.title}</p>
       {when && <div className="mt-6 rounded-2xl border-l-4 border-[hsl(258_60%_55%)] bg-[hsl(258_45%_96%)] px-5 py-4">
-        <p className="text-xs font-semibold tracking-[0.18em] text-[hsl(258_40%_40%)]">上課時間</p>
+        <p className="text-xs font-semibold tracking-[0.18em] text-[hsl(258_40%_40%)]">{course ? "說明會時間" : "上課時間"}</p>
         <p className="mt-1 text-lg font-bold text-[hsl(240_50%_14%)]" data-testid="text-starts-at">{when}</p>
       </div>}
       {url ? <>
@@ -100,14 +102,14 @@ export function PhysicalClassesThanksView({ state, entrepreneur = false }: { sta
       </> : <p role="alert" className="mt-8 rounded-xl bg-[hsl(258_45%_95%)] p-4 text-[15px] leading-7 text-[hsl(240_30%_25%)]" data-testid="status-watch-invalid">
         目前未取得有效的直播間連結，請查看報名通知信中的觀看連結，或聯絡客服協助。
       </p>}
-      <p className="mt-6 text-[16px] leading-8 text-[hsl(240_20%_28%)]">請留意 SellCase 的報名確認與上課通知信，並檢查垃圾郵件匣。</p>
+      <p className="mt-6 text-[16px] leading-8 text-[hsl(240_20%_28%)]">請留意 SellCase 的報名確認與{course ? "說明會" : "上課"}通知信，並檢查垃圾郵件匣。</p>
     </>;
   } else {
     body = <>
-      <Eyebrow>{entrepreneur ? "AI 創業家・免費說明會" : "AI 超級主理人・免費體驗課"}</Eyebrow>
+      <Eyebrow>{course ? `${course.name}・免費說明會` : entrepreneur ? "AI 創業家・免費說明會" : "AI 超級主理人・免費體驗課"}</Eyebrow>
       <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]" data-testid="status-unavailable">未能確認報名資訊</h1>
       <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]">請查看報名通知信中的觀看連結，或聯絡客服協助。</p>
-      <a href={entrepreneur ? "/" : "/physical-classes"} data-testid="link-back-course"
+      <a href={course ? course.href : entrepreneur ? "/" : "/physical-classes"} data-testid="link-back-course"
         className={`mt-6 inline-flex min-h-12 items-center text-[15px] font-semibold text-[hsl(258_55%_42%)] underline underline-offset-4 ${focus}`}>
         回到課程介紹
       </a>
@@ -122,21 +124,23 @@ export function PhysicalClassesThanksView({ state, entrepreneur = false }: { sta
 }
 
 /** Query strings never determine a successful registration. */
-export default function PhysicalClassesThanks({ entrepreneur = false }: { entrepreneur?: boolean }) {
+export default function PhysicalClassesThanks({ entrepreneur = false, courseSlug }: { entrepreneur?: boolean; courseSlug?: string }) {
+  // An unknown course still gets its result checked by the server; it only loses the friendly name.
+  const course = courseSlug ? SEMINAR_COURSES[courseSlug] ?? { name: "AI 大學", href: "/" } : undefined;
   const [result, setResult] = useState<HandoffResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     let trackingTimer: ReturnType<typeof setInterval> | undefined;
-    loadHandoff(entrepreneur ? "entrepreneur" : "staff").then(data => {
+    loadHandoff(courseSlug ? courseFunnel(courseSlug) : entrepreneur ? "entrepreneur" : "staff").then(data => {
       if (!active) return;
       if (entrepreneur && data.webinarId !== SEMINAR_WEBINAR_ID) throw new Error("報名資料與目前直播間不符");
       setResult(data); setLoading(false);
-      if (entrepreneur) {
+      if (entrepreneur || courseSlug) {
         const trackSignup = () => {
           if (typeof window.gtag !== "function") return;
-          const key = `entrepreneur-signup:${data.registrationId}`;
+          const key = `${courseSlug ? `course-${courseSlug}` : "entrepreneur"}-signup:${data.registrationId}`;
           try {
             if (!sessionStorage.getItem(key)) {
               window.gtag("event", "sign_up", { method: "sellcase", webinar_id: data.webinarId });
@@ -149,7 +153,7 @@ export default function PhysicalClassesThanks({ entrepreneur = false }: { entrep
       if (window.parent !== window) {
         // The parent verifies origin/source AND fetches the session result itself.
         window.parent.postMessage({ type: "ai-university:handoff-ready" }, window.location.origin);
-      } else {
+      } else if (!courseSlug) {
         const track = () => {
           if (typeof window.fbq !== "function") return;
           staffPixel("CompleteRegistration", {
@@ -163,23 +167,23 @@ export default function PhysicalClassesThanks({ entrepreneur = false }: { entrep
       }
     }).catch(e => { if (active) { setError(e.message); setLoading(false); } });
     return () => { active = false; if (trackingTimer) clearInterval(trackingTimer); };
-  }, [entrepreneur]);
+  }, [entrepreneur, courseSlug]);
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = `報名結果｜${entrepreneur ? "AI 創業家" : "AI 超級主理人"} — AI大學|AI University`;
+    document.title = `報名結果｜${course ? course.name : entrepreneur ? "AI 創業家" : "AI 超級主理人"} — AI大學|AI University`;
     const meta = document.createElement("meta");
     meta.name = "robots";
     meta.content = "noindex, nofollow";
     document.head.appendChild(meta);
     return () => { document.title = prevTitle; meta.remove(); };
-  }, [entrepreneur]);
+  }, [entrepreneur, course?.name]);
   return <div className="pc-root [--price-banner-h:0px] min-h-[100dvh] bg-[hsl(240_30%_95%)] text-[hsl(240_45%_14%)]">
     <Navbar />
     <main className="pt-[84px]">
-      {!entrepreneur && <PhysicalClassesBanner />}
+      {!entrepreneur && !course && <PhysicalClassesBanner />}
       {loading ? <p role="status" className="p-12 text-center">正在確認報名資訊，請稍候…</p> : <>
         {error && <p role="alert" className="mx-auto max-w-[720px] px-5 pt-6 text-center">{error}</p>}
-        <PhysicalClassesThanksView state={result || { kind: "unavailable" }} entrepreneur={entrepreneur} />
+        <PhysicalClassesThanksView state={result || { kind: "unavailable" }} entrepreneur={entrepreneur} course={course} />
       </>}
     </main>
   </div>;

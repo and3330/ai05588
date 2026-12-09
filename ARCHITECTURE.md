@@ -53,6 +53,8 @@ pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAP
 
 **梯次課堂重播**：梯次管理每個梯次有「課堂重播」，管理員或子管理員貼上 Vimeo 連結（網站不存影片檔），一個梯次可放多支、可排序、可隱藏。資料表 `cohort_replays`（在 `lib/db/src/schema/cohorts.ts`，遷移 `lib/db/drizzle/0048_cohort_replays.sql`）。後端 `routes/cohortReplays.ts`、`lib/cohortReplays.ts`：後台 `/api/admin/cohorts/:id/replays`、`/api/admin/cohort-replays/:replayId`；學員 `GET /api/cohort-replays/me` 只回傳「報名已確認、且不在待人工確認」的梯次中沒被隱藏的影片，換班後跟著新梯次，取消、逾期、未付款的拿不到連結。前端：後台 `components/cohorts/cohort-replays-admin.tsx`；學員 `pages/cohort-replays.tsx`（`/cohort-replays/:cohortId`），入口 `components/cohorts/cohort-replay-links.tsx` 放在單元頁的課程單元列表下方、課程頁，以及「選課與報名」的報名成功卡片。測試 `pnpm --filter @workspace/api-server run test:cohort-replays`。
 
+**課程報名方式（直接購買／說明會）**：後台課程工作區「銷售方案」分頁的「報名方式」，管理員可把一門課的銷售頁從購買按鈕改成「免費報名說明會」，並貼上這門課自己的 SellCase 直播間連結（每門課各一間，跟主理人／創業家那一場分開）。資料表 `course_seminars`（`lib/db/src/schema/course-seminars.ts`，遷移 `lib/db/drizzle/0049_course_seminars.sql`），沒有資料列就是直接購買。後端 `routes/course-seminars.ts`、`lib/courseSeminar.ts`：公開 `GET /api/course-seminars/:slug`，後台 `GET|PUT /api/admin/course-seminars/:slug`（只限管理員）。報名完成的核對沿用 `routes/sellcase-handoff.ts`，流程代號 `course:<課程代碼>`，直播間一律由伺服器查設定比對。前端：後台 `components/courses/course-seminar-setting.tsx`；對外站 `lib/courseSeminar.ts`、感謝頁 `/seminar-thanks/:slug`（共用 `pages/PhysicalClassesThanks.tsx`）。目前只有幼幼班頁（`pages/AiStarter.tsx`）接上；要讓別的課程頁也能切換，把代碼加進 `SEMINAR_PAGE_SLUGS` 並在該頁接 `useCourseSeminar`。測試 `pnpm --filter @workspace/api-server run test:course-seminar`。
+
 ## 三、管理後台（最需要注意）
 
 - 後端 **`routes/admin.ts` 約 7,000 行**，幾乎所有 `/api/admin/*` 都在這一個檔案。改後台功能時用搜尋找路徑，不要整檔讀。主要區塊（依路由數）：

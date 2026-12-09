@@ -3,6 +3,8 @@ import { ArrowRight, ChevronDown, MessageCircle } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { ClassCalendar } from "../components/ClassCalendar";
+import { SellCaseRegistrationModal } from "../components/SellCaseRegistrationModal";
+import { courseFunnel, seminarRegistrationUrl, useCourseSeminar } from "../lib/courseSeminar";
 
 /**
  * AI 大學幼幼班 (/course/ai-starter): 一年級「帶你認識 AI」, a 3-hour in-person class for
@@ -97,7 +99,21 @@ function planLabel(plan: Plan, isFirst: boolean): string {
   return isFirst ? `直接購買 ${twd(plan.price)}` : `${plan.title} ${twd(plan.price)}`;
 }
 
-function Actions({ className = "", plans = [] }: { className?: string; plans?: Plan[] }) {
+/** When the course is set to "說明會", the seminar sign-up replaces the buy buttons. */
+type SeminarCta = { title: string; open: () => void } | null;
+
+function Actions({ className = "", plans = [], seminar = null }: { className?: string; plans?: Plan[]; seminar?: SeminarCta }) {
+  if (seminar) {
+    return (
+      <div className={className}>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button type="button" onClick={seminar.open} aria-haspopup="dialog" className={primary} data-testid="starter-seminar">免費報名說明會<ArrowRight className="h-5 w-5" /></button>
+          <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={secondary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問我們</a>
+        </div>
+        <p className="mt-3 text-base text-muted-foreground">先聽免費線上說明會，了解課程內容與開課時間，再決定要不要報名。</p>
+      </div>
+    );
+  }
   if (plans.length > 0) {
     const [first, second] = orderPlans(plans);
     return (
@@ -122,7 +138,7 @@ function Actions({ className = "", plans = [] }: { className?: string; plans?: P
  * Always at the bottom of the screen: ask on LINE, or buy the one-person class. Before the
  * plans load (or while none is on sale) "直接購買" opens the checkout for the course.
  */
-function FloatingBar({ plans }: { plans: Plan[] }) {
+function FloatingBar({ plans, seminar = null }: { plans: Plan[]; seminar?: SeminarCta }) {
   const first = plans.length > 0 ? orderPlans(plans)[0] : null;
   const buyHref = first ? checkoutHref(first.code) : `${base}/checkout?course=ai-starter`;
   return (
@@ -134,10 +150,13 @@ function FloatingBar({ plans }: { plans: Plan[] }) {
             className="flex min-h-14 items-center justify-center gap-1.5 rounded-xl bg-[#06C755] px-2 text-lg font-black text-white hover:opacity-95">
             <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />加入 LINE 詢問
           </a>
-          <a href={buyHref} data-testid="starter-floating-buy"
+          {seminar ? <button type="button" onClick={seminar.open} aria-haspopup="dialog" data-testid="starter-floating-seminar"
+            className="flex min-h-14 items-center justify-center rounded-xl bg-gradient-to-r from-primary to-accent px-2 py-1 text-lg font-black leading-tight text-white shadow-lg shadow-primary/25 hover:opacity-95">
+            免費報名說明會
+          </button> : <a href={buyHref} data-testid="starter-floating-buy"
             className="flex min-h-14 flex-col items-center justify-center rounded-xl bg-gradient-to-r from-primary to-accent px-2 py-1 text-lg font-black leading-tight text-white shadow-lg shadow-primary/25 hover:opacity-95">
             直接購買{first && <span className="text-sm font-bold tabular-nums text-white/90">{twd(first.price)}</span>}
-          </a>
+          </a>}
         </div>
       </nav>
     </>
@@ -150,6 +169,9 @@ export default function AiStarter() {
   // The square panels stay at a size where the painted words read comfortably, not stretched to the full width.
   const narrow = "container mx-auto max-w-[760px] px-4 sm:px-6";
   const plans = usePlans();
+  const { seminar } = useCourseSeminar("ai-starter");
+  const [seminarOpen, setSeminarOpen] = useState(false);
+  const seminarCta: SeminarCta = seminar ? { title: seminar.title, open: () => setSeminarOpen(true) } : null;
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30">
@@ -159,7 +181,7 @@ export default function AiStarter() {
           <div className={box}>
             <h1 className="sr-only">AI 大學幼幼班｜一年級：帶你認識 AI</h1>
             <img src={img("banner")} alt="AI 幼幼班：0 基礎，只要 180 分鐘帶你進入 AI 的世界！AI 講師群 Wilson 老師、Eddie 老師、雲停老師。" width={1672} height={941} fetchPriority="high" className="w-full rounded-3xl shadow-xl shadow-primary/15" data-testid="starter-banner" />
-            <Actions className="mt-6" plans={plans} />
+            <Actions className="mt-6" plans={plans} seminar={seminarCta} />
           </div>
         </section>
 
@@ -212,7 +234,7 @@ export default function AiStarter() {
             {PANELS.map((panel, index) => (
               <img key={panel.name} src={img(panel.name)} alt={panel.alt} width={1254} height={1254} loading={index === 0 ? "eager" : "lazy"} decoding="async" className="mb-5 w-full rounded-3xl border border-border shadow-lg shadow-primary/10 sm:mb-6" data-testid={`starter-panel-${index + 1}`} />
             ))}
-            <Actions plans={plans} />
+            <Actions plans={plans} seminar={seminarCta} />
           </div>
         </section>
 
@@ -256,13 +278,15 @@ export default function AiStarter() {
             <div className="rounded-3xl bg-gradient-to-br from-[#1a1147] via-[#3b1d9a] to-[#0b6fa8] p-8 text-center text-white sm:p-12">
               <h2 className="text-3xl font-black sm:text-4xl">一個上午，帶走你的第一個 AI 人物</h2>
               <p className="mx-auto mt-3 max-w-xl text-lg leading-relaxed text-white/85">{plans.length > 0 ? "選好方案直接報名，付款後到學員後台選上課梯次。" : "開課時間與報名方式，加 LINE 問我們最快。也可以先免費註冊。"}</p>
-              <Actions className="mt-7 flex flex-col items-center [&_p]:text-white/80 [&_p_a]:text-white" plans={plans} />
+              <Actions className="mt-7 flex flex-col items-center [&_p]:text-white/80 [&_p_a]:text-white" plans={plans} seminar={seminarCta} />
             </div>
           </div>
         </section>
       </main>
       <Footer />
-      <FloatingBar plans={plans} />
+      <FloatingBar plans={plans} seminar={seminarCta} />
+      {seminar && <SellCaseRegistrationModal open={seminarOpen} onOpenChange={setSeminarOpen} title={seminar.title}
+        registrationUrl={seminarRegistrationUrl(seminar.webinarId)} webinarId={seminar.webinarId} funnel={courseFunnel("ai-starter")} />}
     </div>
   );
 }
