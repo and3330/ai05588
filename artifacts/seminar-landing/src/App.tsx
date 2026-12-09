@@ -97,6 +97,7 @@ function Router() {
           {() => <Redirect to={`/${window.location.search}${window.location.hash}`} replace />}
         </Route>
         <Route path="/thank-you" component={ThankYou} />
+        <Route path="/seminar-thanks/:slug">{(params) => <PhysicalClassesThanks courseSlug={params.slug} />}</Route>
         <Route path="/services" component={Services} />
         <Route path="/showcase" component={Showcase} />
         <Route path="/ai-upgrade" component={AiUpgrade} />
