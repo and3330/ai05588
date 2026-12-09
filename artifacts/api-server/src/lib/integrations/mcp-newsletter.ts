@@ -59,7 +59,7 @@ export function parseScheduleTime(raw: string, now = Date.now()) {
   return at;
 }
 
-const summaryColumns = `id,name,subject,status,target_tags,scheduled_at,approved_at IS NOT NULL AS approved,
+const summaryColumns = `id,name,subject,status,target_tags,target_course_ids,scheduled_at,approved_at IS NOT NULL AS approved,
   drafted_by,sent_at,total_recipients,total_sent,total_failed,created_at,updated_at`;
 
 function withNote(row: Record<string, unknown>) {
@@ -111,11 +111,14 @@ async function run(name: string, args: Record<string, unknown>) {
       const current = await editable(a.id);
       const tags = a.targetTags ?? (a.sendToAll ? [] : (current.target_tags as string[] | null) ?? []);
       if (a.targetTags !== undefined || a.sendToAll !== undefined) checkAudience(tags, a.sendToAll ?? false);
-      // Any agent edit withdraws an admin's approval of the schedule.
+      // Any agent edit withdraws an admin's approval of the schedule. Naming an
+      // audience here replaces a "by course" one chosen in the back office.
+      const audienceChanged = a.targetTags !== undefined || a.sendToAll !== undefined;
       const row = await one(`UPDATE newsletter_campaigns SET name=COALESCE($2,name), subject=COALESCE($3,subject),
-          html_content=COALESCE($4,html_content), target_tags=$5, drafted_by='mcp', approved_at=NULL, approved_by=NULL, updated_at=${NOW}
+          html_content=COALESCE($4,html_content), target_tags=$5,
+          target_course_ids=CASE WHEN $6 THEN '{}'::int[] ELSE target_course_ids END, drafted_by='mcp', approved_at=NULL, approved_by=NULL, updated_at=${NOW}
         WHERE id=$1 AND status IN ('draft','scheduled') RETURNING ${summaryColumns}`,
-        [a.id, a.name ?? null, a.subject ?? null, a.html ?? null, tags]);
+        [a.id, a.name ?? null, a.subject ?? null, a.html ?? null, tags, audienceChanged]);
       return withNote(row);
     }
     case "schedule_newsletter": {

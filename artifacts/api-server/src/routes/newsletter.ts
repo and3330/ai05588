@@ -11,6 +11,7 @@ import {
 } from "@workspace/db/schema";
 import { eq, and, desc, sql, inArray, like, or } from "drizzle-orm";
 import { campaignAudience, cronSecretMatches, driveCampaign, getResend, runNewsletterTick } from "../lib/newsletterSend";
+import { courseAudienceMembers, existingCourseIds, listAudienceCourses, parseCourseIds, splitCourseAudience } from "../lib/newsletterCourseAudience";
 
 const router: IRouter = Router();
 
@@ -338,6 +339,41 @@ router.get("/newsletter/subscriber-tags", requireAdmin, async (_req, res) => {
   }
 });
 
+/** Courses a campaign can be aimed at, with how many members own each right now. */
+router.get("/newsletter/audience-courses", requireAdmin, async (_req, res) => {
+  try {
+    res.json(await listAudienceCourses());
+  } catch (err) {
+    console.error("Audience courses error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+/** Who a "by course" campaign would reach if it were sent now. */
+router.get("/newsletter/course-audience", requireAdmin, async (req, res) => {
+  try {
+    const courseIds = parseCourseIds(req.query.courseIds);
+    if (!courseIds) { res.status(400).json({ message: "課程格式不正確" }); return; }
+    const { recipients, optedOut } = splitCourseAudience(await courseAudienceMembers(courseIds));
+    res.json({
+      total: recipients.length,
+      optedOut: optedOut.length,
+      recipients: recipients.map(m => ({ userId: m.userId, name: m.name, email: m.email })),
+    });
+  } catch (err) {
+    console.error("Course audience error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+/** Course ids from a campaign form: null when malformed or naming a course that does not exist. */
+async function campaignCourseIds(value: unknown): Promise<number[] | null> {
+  const ids = parseCourseIds(value);
+  if (!ids) return null;
+  if (ids.length && (await existingCourseIds(ids)).length !== ids.length) return null;
+  return ids;
+}
+
 router.get("/newsletter/campaigns", requireAdmin, async (_req, res) => {
   try {
     const campaigns = await db.select().from(newsletterCampaignsTable)
@@ -353,6 +389,8 @@ router.post("/newsletter/campaigns", requireAdmin, async (req, res) => {
   try {
     const { name, subject, fromName, fromEmail, replyTo, htmlContent, targetTags } = req.body;
     if (!name || !subject) { res.status(400).json({ message: "名稱和主旨為必填" }); return; }
+    const targetCourseIds = await campaignCourseIds(req.body.targetCourseIds);
+    if (!targetCourseIds) { res.status(400).json({ message: "選擇的課程不存在" }); return; }
 
     const [campaign] = await db.insert(newsletterCampaignsTable).values({
       name,
@@ -361,7 +399,9 @@ router.post("/newsletter/campaigns", requireAdmin, async (req, res) => {
       fromEmail: fromEmail || "onboarding@resend.dev",
       replyTo: replyTo || "Service@cms-edu.com",
       htmlContent: htmlContent || "",
-      targetTags: targetTags || [],
+      // Courses and tags are two separate ways to pick recipients; courses win.
+      targetTags: targetCourseIds.length ? [] : targetTags || [],
+      targetCourseIds,
     }).returning();
 
     res.json(campaign);
@@ -396,6 +436,12 @@ router.patch("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
     if (replyTo !== undefined) updates.replyTo = replyTo;
     if (htmlContent !== undefined) updates.htmlContent = htmlContent;
     if (targetTags !== undefined) updates.targetTags = targetTags;
+    if (req.body.targetCourseIds !== undefined) {
+      const targetCourseIds = await campaignCourseIds(req.body.targetCourseIds);
+      if (!targetCourseIds) { res.status(400).json({ message: "選擇的課程不存在" }); return; }
+      updates.targetCourseIds = targetCourseIds;
+      if (targetCourseIds.length) updates.targetTags = [];
+    }
 
     const [updated] = await db.update(newsletterCampaignsTable)
       .set(updates).where(eq(newsletterCampaignsTable.id, id)).returning();
