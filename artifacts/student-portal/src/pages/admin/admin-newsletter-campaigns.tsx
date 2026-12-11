@@ -48,6 +48,7 @@ export default function AdminNewsletterCampaigns() {
   const { data: user } = useGetMe();
   const [campaigns, setCampaigns] = React.useState<Campaign[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState("");
   const [allTags, setAllTags] = React.useState<string[]>([]);
   const [showEditor, setShowEditor] = React.useState(false);
   const [editingCampaign, setEditingCampaign] = React.useState<Campaign | null>(null);
@@ -73,17 +74,22 @@ export default function AdminNewsletterCampaigns() {
 
   const fetchCampaigns = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const r = await fetch("/api/newsletter/campaigns", { credentials: "include" });
-      setCampaigns(await r.json());
-    } catch {}
+      const data = await r.json().catch(() => null);
+      // An error response is not a list; show the message instead of crashing into a blank page.
+      if (r.ok && Array.isArray(data)) setCampaigns(data);
+      else setLoadError(r.status === 401 ? "登入已過期，請重新登入後再試。" : `讀取郵件活動失敗（${r.status}），請稍後再試或聯絡技術人員。`);
+    } catch { setLoadError("連線失敗，請重新整理頁面。"); }
     setLoading(false);
   };
 
   const fetchTags = async () => {
     try {
       const r = await fetch("/api/newsletter/subscriber-tags", { credentials: "include" });
-      setAllTags(await r.json());
+      const data = await r.json().catch(() => null);
+      if (r.ok && Array.isArray(data)) setAllTags(data);
     } catch {}
   };
 
@@ -267,6 +273,11 @@ export default function AdminNewsletterCampaigns() {
 
       {loading ? (
         <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+      ) : loadError ? (
+        <div role="alert" className="text-center py-20">
+          <p className="text-base text-red-700 mb-3">{loadError}</p>
+          <button onClick={fetchCampaigns} className="px-4 py-2 rounded-lg border text-sm font-medium hover:bg-muted">重新讀取</button>
+        </div>
       ) : campaigns.length === 0 ? (
         <div className="text-center py-20 text-muted-foreground">
           <p className="text-lg mb-2">尚無郵件活動</p>

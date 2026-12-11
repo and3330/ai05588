@@ -4,7 +4,7 @@
 - [後台代選實體課](admin-voucher-booking-policy.md) — 僅使用學員現有有效選課券，不開放無券入班，也不捏造付款。
 - [子管理員教務權限](sub-admin-teaching-policy.md) — 開放梯次、報名、學員權益及發券；課程單元與定價維持管理員專屬。
 - [Admin pagination boundaries](admin-list-pagination.md) — search all records before paging; page-local selections and financial summaries must be explicit.
-- [Production CHECK synchronization](production-check-constraint-sync.md) — publishing alone does not prove voucher constraints migrated; verify production definitions before declaring fixed.
+- [Production schema sync](production-check-constraint-sync.md) — publishing does not prove CHECK changes or new columns reached production; verify production schema after publish.
 - [SellCase conversion evidence](sellcase-pixel-boundary.md) — parent origin and thank-you settings affect completion messages; iframe loading never proves registration.
 - [Email case-insensitive lookups](email-case-insensitive-lookups.md) — emails stored verbatim; always match with lower(email) or lookups silently miss (broke forgot-password + login).
 - [Checkout success & email delivery](checkout-success-and-email-delivery.md) — recorded paid status governs success; historical ECPay context loss and Resend throttling incidents.
