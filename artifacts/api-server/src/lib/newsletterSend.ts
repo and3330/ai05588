@@ -3,6 +3,7 @@ import { db, pool } from "@workspace/db";
 import { newsletterSubscribersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { Resend } from "resend";
+import { courseAudienceMembers, splitCourseAudience } from "./newsletterCourseAudience";
 
 /**
  * Newsletter delivery.
@@ -33,16 +34,29 @@ function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)); }
 
 type Campaign = typeof newsletterCampaignsTable.$inferSelect;
 
-/** Subscribed audience for the campaign's tags, and those not yet attempted. */
-export async function campaignAudience(c: Pick<Campaign, "id" | "targetTags">) {
-  let subscribers = await db.select({
-    id: newsletterSubscribersTable.id,
-    email: newsletterSubscribersTable.email,
-    tags: newsletterSubscribersTable.tags,
-  }).from(newsletterSubscribersTable).where(eq(newsletterSubscribersTable.status, "subscribed"));
-  const tags = (c.targetTags as string[] | null) ?? [];
-  if (tags.length > 0) {
-    subscribers = subscribers.filter(s => tags.some(t => ((s.tags as string[] | null) ?? []).includes(t)));
+type Recipient = { id: number | null; email: string };
+
+/**
+ * Who the campaign goes to, and those not yet attempted. With courses chosen it
+ * is the current owners of those courses (read at send time); otherwise the
+ * subscribed audience for the campaign's tags.
+ */
+export async function campaignAudience(c: Pick<Campaign, "id" | "targetTags" | "targetCourseIds">) {
+  const courseIds = (c.targetCourseIds as number[] | null) ?? [];
+  let subscribers: Recipient[];
+  if (courseIds.length > 0) {
+    const { recipients } = splitCourseAudience(await courseAudienceMembers(courseIds));
+    subscribers = recipients.map(m => ({ id: m.subscriberId, email: m.email }));
+  } else {
+    const rows = await db.select({
+      id: newsletterSubscribersTable.id,
+      email: newsletterSubscribersTable.email,
+      tags: newsletterSubscribersTable.tags,
+    }).from(newsletterSubscribersTable).where(eq(newsletterSubscribersTable.status, "subscribed"));
+    const tags = (c.targetTags as string[] | null) ?? [];
+    subscribers = tags.length > 0
+      ? rows.filter(s => tags.some(t => ((s.tags as string[] | null) ?? []).includes(t)))
+      : rows;
   }
   const logged = await db.select({ email: newsletterSendLogsTable.email }).from(newsletterSendLogsTable)
     .where(eq(newsletterSendLogsTable.campaignId, c.id));
@@ -135,7 +149,8 @@ export async function driveCampaign(id: number, deadline = Number.POSITIVE_INFIN
 export async function migrateNewsletterApproval() {
   await pool.query(`ALTER TABLE newsletter_campaigns
     ADD COLUMN IF NOT EXISTS approved_at timestamp, ADD COLUMN IF NOT EXISTS approved_by integer,
-    ADD COLUMN IF NOT EXISTS drafted_by text, ADD COLUMN IF NOT EXISTS locked_until timestamp`);
+    ADD COLUMN IF NOT EXISTS drafted_by text, ADD COLUMN IF NOT EXISTS locked_until timestamp,
+    ADD COLUMN IF NOT EXISTS target_course_ids integer[] DEFAULT '{}'`);
 }
 
 /**

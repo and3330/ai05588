@@ -60,6 +60,7 @@ pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAP
 - 後端 **`routes/admin.ts` 約 7,000 行**，幾乎所有 `/api/admin/*` 都在這一個檔案。改後台功能時用搜尋找路徑，不要整檔讀。主要區塊（依路由數）：
   `finance`（18）、`users`（17）、`lessons`（11）、`knowledge-base`（8）、`orders`（7）、`all-tools`、`purchases`、`announcements`、`showcase-websites`、`resources`、`custom-tools`、`invoices`、`consultations`、其餘零星。
 - 其他後台 API 已拆在獨立檔：`admin-integrations.ts`、`admin-promo-codes.ts`、`newsletter.ts`、`referral.ts`。
+- 電子報收件對象有兩種：訂閱者標籤（`target_tags`），或課程學員（`newsletter_campaigns.target_course_ids`，名單由 `lib/newsletterCourseAudience.ts` 在寄出當下依課程擁有權計算，排除已退訂者，不會把學員加進訂閱者名單）。
 - 前端後台頁：`artifacts/student-portal/src/pages/admin/admin-<功能>.tsx`，一頁對一個功能。
 - 將來若要拆 `admin.ts`，照上面的區塊一次拆一塊成 `routes/admin/<區塊>.ts`，先拆 `finance`、`users`。
 
