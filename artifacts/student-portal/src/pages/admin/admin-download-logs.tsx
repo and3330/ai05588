@@ -76,7 +76,7 @@ export default function AdminDownloadLogs() {
           <button className="p-2 rounded-lg hover:bg-muted transition-colors"><ArrowLeft className="w-5 h-5" /></button>
         </Link>
         <div className="flex-1">
-          <h1 className="text-2xl font-display font-bold text-foreground">資源下載紀錄表</h1>
+          <h1 className="text-2xl font-display font-bold text-foreground">下載紀錄</h1>
           <p className="text-sm text-muted-foreground mt-1">追蹤學員下載資源的完整紀錄，作為退費政策依據</p>
         </div>
       </div>

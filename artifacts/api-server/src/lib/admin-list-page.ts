@@ -63,12 +63,15 @@ export async function selectAdminPage(kind: "users" | "orders", query: Record<st
   }
   const cte = `WITH rows AS (${base}) SELECT`;
   const where = filters.length ? ` WHERE ${filters.join(" AND ")}` : "";
-  const count = await executor.query(`${cte} count(*)::int AS total FROM rows${where}`, values);
+  const paidCount = kind === "orders" ? ", (count(*) FILTER (WHERE status='paid'))::int AS paid" : "";
+  const count = await executor.query(`${cte} count(*)::int AS total${paidCount} FROM rows${where}`, values);
   const total = Number(count.rows[0].total);
   const page = Math.min(paging.page, Math.max(1, Math.ceil(total / paging.size)));
   const result = await executor.query(
     `${cte} id${kind === "orders" ? ",source" : ""} FROM rows${where}
      ORDER BY created_at DESC,id DESC${kind === "orders" ? ",source DESC" : ""}
      LIMIT 10 OFFSET ${param((page - 1) * paging.size)}`, values);
-  return { page, total, rows: result.rows as {id:number;source?:string}[] };
+  // paid: 符合目前篩選條件、狀態為已付款的筆數（跨所有分頁），只有訂單列表有。
+  const paid = kind === "orders" ? Number(count.rows[0].paid ?? 0) : undefined;
+  return { page, total, paid, rows: result.rows as {id:number;source?:string}[] };
 }

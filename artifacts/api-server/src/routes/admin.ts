@@ -513,6 +513,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
     const pagination = await selectAdminPage("orders", _req.query);
     if (pagination) {
       res.setHeader("X-Total-Count", pagination.total);
+      res.setHeader("X-Paid-Count", pagination.paid ?? 0);
       res.setHeader("X-Page", pagination.page);
     }
     const [orders, purchases] = await Promise.all([

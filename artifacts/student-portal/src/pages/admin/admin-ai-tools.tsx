@@ -161,7 +161,7 @@ export default function AdminAiTools() {
   return (
     <div>
       <div className="flex items-center gap-4 mb-6">
-        <Link href="/admin/lessons">
+        <Link href="/admin/all-tools" aria-label="返回 AI 工具中心">
           <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
             <ArrowLeft className="w-5 h-5 text-muted-foreground" />
           </span>

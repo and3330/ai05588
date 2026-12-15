@@ -29,6 +29,7 @@ test("SQL pagination and all-record search/filtering, with rollback",async()=>{
       const second=(await selectAdminPage(kind,{page:2,search:tag},client))!;
       const third=(await selectAdminPage(kind,{page:3,search:tag},client))!;
       assert.equal(first.total,23);assert.equal(first.rows.length,10);
+      assert.equal(first.paid,kind==="orders"?0:undefined,"paid count covers every page and only exists for orders");
       assert.equal(second.rows.length,10);assert.equal(third.rows.length,3);
       assert.equal(new Set([...first.rows,...second.rows,...third.rows].map(r=>r.id)).size,23);
       const found=(await selectAdminPage(kind,{page:1,search:`${tag}-0@example.invalid`.toUpperCase()},client))!;

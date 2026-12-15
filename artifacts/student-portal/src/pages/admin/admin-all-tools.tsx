@@ -191,13 +191,13 @@ export default function AdminAllTools() {
   return (
     <div>
       <div className="flex items-center gap-4 mb-6">
-        <Link href="/admin/lessons">
+        <Link href="/admin/courses" aria-label="返回課程中心">
           <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
             <ArrowLeft className="w-5 h-5 text-muted-foreground" />
           </span>
         </Link>
         <div className="flex-1">
-          <h1 className="text-2xl font-display font-bold text-foreground">AI 工具管理中心</h1>
+          <h1 className="text-2xl font-display font-bold text-foreground">AI 工具中心</h1>
           <p className="text-sm text-muted-foreground mt-1">
             管理所有 AI 工具：開關狀態、提示詞編輯 · {enabledCount}/{tools.length} 個工具已啟用
           </p>

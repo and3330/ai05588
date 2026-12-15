@@ -504,8 +504,8 @@ export default function AdminProducts() {
               </Link>
             )}
             <p className="text-xs font-bold tracking-[0.2em] text-primary">SALES PLANS</p>
-            <h1 className="text-2xl font-bold">銷售方案</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">所有方案的售價、包含課程與選課券都只在這裡編輯。課程工作區的「銷售方案」分頁只顯示唯讀摘要並連回此頁。</p>
+            <h1 className="text-2xl font-bold">方案總覽</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">這裡是跨課程的方案總表。單一課程的方案也可以在課程中心該課程的「銷售方案」分頁直接新增與修改，兩邊改的是同一份資料。AI 超級主理人套裝與「統一價格管理」控管的方案只能在這一頁修改。</p>
             <p className="mt-1 text-xs text-muted-foreground">相依數量彼此重疊（同一筆購買可能同時計入訂單與權益），請勿加總視為不重複人數。<Link href="/admin/crowdfunding" className="ml-1 font-medium text-primary underline-offset-2 hover:underline" data-testid="link-legacy-crowdfunding-history">檢視舊版募資資料（唯讀）</Link></p>
           </div>
           <Button onClick={openCreateProduct} data-testid="button-create-product">新增銷售專區</Button>

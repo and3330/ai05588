@@ -186,7 +186,7 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
             <Link href={courseWorkspaceHref(filterCourse.slug, "cohorts")} className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-back-course-workspace"><ArrowLeft className="w-4 h-4" />返回課程工作區</Link>
           )}
           {embedded ? <h2 className="text-lg font-display font-bold flex items-center gap-2"><CalendarDays className="w-5 h-5 text-primary" />梯次與報名</h2>
-            : <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />梯次與報名</h1>}
+            : <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />{filterCourse ? "梯次與報名" : "全課程排程"}</h1>}
           <p className="text-sm text-muted-foreground mt-1">直播／實體梯次的日期、名額與報名名單。所有時間皆以台北時間（UTC+8）顯示與輸入。</p>
         </div>
         <div className="flex gap-2">

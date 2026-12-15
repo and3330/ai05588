@@ -1520,6 +1520,7 @@ export default function AdminOrders() {
   const [search, setSearch] = React.useState("");
   const [page,setPage]=React.useState(1);
   const [total,setTotal]=React.useState(0);
+  const [paidTotal,setPaidTotal]=React.useState<number|null>(null);
   const [loadError,setLoadError]=React.useState<string|null>(null);
   const requestId=React.useRef(0);
   const [statusFilter, setStatusFilter] = React.useState("all");
@@ -1667,6 +1668,8 @@ export default function AdminOrders() {
         const data = await res.json();
         if(request!==requestId.current)return;
         setTotal(Number(res.headers.get("X-Total-Count")??0));
+        const paidHeader=res.headers.get("X-Paid-Count");
+        setPaidTotal(paidHeader===null?null:Number(paidHeader));
         setPage(Number(res.headers.get("X-Page")??page));
         setOrders(data);
       }
@@ -1966,18 +1969,22 @@ export default function AdminOrders() {
     <div>
       <div className="flex items-center gap-4 mb-6">
         {user?.role === "admin" && (
-          <Link href="/admin/lessons" aria-label="返回單元管理">
+          <Link href="/admin/courses" aria-label="返回課程中心">
             <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
               <ArrowLeft className="w-5 h-5 text-muted-foreground" />
             </span>
           </Link>
         )}
         <div className="flex-1">
-          <h1 className="text-2xl font-display font-bold text-foreground">訂單管理</h1>
+          <h1 className="text-2xl font-display font-bold text-foreground">訂單中心</h1>
           <NotificationEmailDialog />
           <p className="text-sm text-muted-foreground mt-1">查看並管理所有學員訂單</p>
         </div>
         <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-green-50 border border-green-100" data-testid="text-orders-filter-total">
+            <Package className="w-4 h-4 text-green-700" />
+            <span className="font-bold text-green-700 text-sm">符合條件共 {total} 筆{paidTotal!==null && `，已付款 ${paidTotal} 筆`}</span>
+          </div>
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-purple-50 border border-purple-100">
             <ShoppingCart className="w-4 h-4 text-purple-600" />
             <span className="font-bold text-purple-600 text-sm">本頁 {purchaseCount} 筆課程</span>
@@ -2147,7 +2154,7 @@ export default function AdminOrders() {
       )}
 
       <ListPagination page={page} total={total} loading={loading} onPage={setPage}/>
-      <p className="text-xs text-muted-foreground mb-3">搜尋與篩選涵蓋全部訂單；列表、金額小計、CSV 與批次勾選為本頁資料。整體收支請至財務報表查看。</p>
+      <p className="text-xs text-muted-foreground mb-3">搜尋與篩選涵蓋全部訂單，上方「符合條件」的筆數是全部分頁加總；列表、金額小計、CSV 與批次勾選為本頁資料。整體收支請至財務報表查看。</p>
       {loadError && <div role="alert" className="text-red-600">{loadError}<button onClick={()=>void fetchOrders()} className="ml-3 underline">重新載入</button></div>}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
