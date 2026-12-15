@@ -145,7 +145,10 @@ export default function PhysicalClassesThanks({ entrepreneur = false, vibecoding
       if (!active) return;
       if (entrepreneur && data.webinarId !== SEMINAR_WEBINAR_ID) throw new Error("報名資料與目前直播間不符");
       setResult(data); setLoading(false);
-      if (showEntrepreneur || courseSlug) {
+      // Inside the SellCase iframe no conversion is sent: the parent navigates to this thanks URL
+      // and the top-level page sends PageView, CompleteRegistration and sign_up exactly once.
+      const embedded = window.parent !== window;
+      if (!embedded && (showEntrepreneur || courseSlug)) {
         const trackSignup = () => {
           if (typeof window.gtag !== "function") return;
           const key = `${courseSlug ? `course-${courseSlug}` : "entrepreneur"}-signup:${data.registrationId}`;
@@ -158,7 +161,7 @@ export default function PhysicalClassesThanks({ entrepreneur = false, vibecoding
         };
         trackSignup();
       }
-      if (window.parent !== window) {
+      if (embedded) {
         // The parent verifies origin/source AND fetches the session result itself.
         window.parent.postMessage({ type: "ai-university:handoff-ready" }, window.location.origin);
       } else if (!courseSlug) {

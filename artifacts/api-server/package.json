@@ -22,7 +22,7 @@
     "test:digital-products": "node --import tsx --test src/lib/digitalProductPolicy.test.ts src/lib/digitalProductCore.test.ts src/lib/digitalProductLocalPayments.test.ts src/lib/digitalProductWebhook.test.ts src/lib/digitalProductStripeWebhook.test.ts src/lib/digitalProductImport.test.ts src/lib/digitalPackImport.test.ts src/lib/digitalProducts.integration.test.ts src/lib/digitalPurchaseSlack.test.ts src/lib/digitalProductCourseBonus.test.ts",
     "digital:import-pack": "NODE_ENV=development tsx ./src/scripts/importDigitalPackFiles.ts",
     "test:referral-commission": "node --import tsx --test src/lib/referralCommission.test.ts src/lib/referralTotalsAndManualBind.test.ts",
-    "test:meta-tracking": "node --import tsx --test src/lib/landingPurchaseInfo.test.ts src/lib/handoffAttribution.test.ts src/lib/sellcaseHandoff.route.test.ts ../seminar-landing/src/lib/purchasePixel.test.ts ../seminar-landing/src/lib/adAttribution.test.ts"
+    "test:meta-tracking": "node --import tsx --test src/lib/landingPurchaseInfo.test.ts src/lib/handoffAttribution.test.ts src/lib/sellcaseHandoff.route.test.ts ../seminar-landing/src/lib/purchasePixel.test.ts ../seminar-landing/src/lib/adAttribution.test.ts ../seminar-landing/src/lib/handoffResultCheck.test.ts ../seminar-landing/tests/pixel-frame-guard.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.82.0",
