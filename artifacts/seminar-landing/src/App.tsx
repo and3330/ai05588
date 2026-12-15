@@ -69,6 +69,10 @@ function Router() {
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout" component={SharedCheckout} />
         <Route path="/physical-class" component={PhysicalClass} />
+        {/* AI 創業家 shares the AI 超級員工 live room; its own thanks content lives under the
+            /physical-classes/thanks prefix that the Meta custom conversion matches. Keep before the staff route. */}
+        <Route path="/physical-classes/thanks/vibecoding">{() => <PhysicalClassesThanks vibecoding />}</Route>
+        <Route path="/physical-classes/thanks/vibecoding/">{() => <PhysicalClassesThanks vibecoding />}</Route>
         <Route path="/physical-classes/thanks">{() => <PhysicalClassesThanks />}</Route>
         <Route path="/physical-classes/thanks/">{() => <PhysicalClassesThanks />}</Route>
         {/* AI 超級員工 is bought on the shared checkout with a class voucher. The older sign-up

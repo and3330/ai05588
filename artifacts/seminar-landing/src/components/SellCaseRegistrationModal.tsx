@@ -1,20 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Loader2, X } from "lucide-react";
 import type { HandoffFunnel } from "../lib/sellcaseHandoff";
+import { currentAdAttribution, withAdAttribution } from "../lib/adAttribution";
 
 const ORIGIN = "https://icta-webinar.com";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl, webinarId, title, pending = false, unavailableReason, funnel = "staff" }: {
+/** Same-origin thanks pages a verified "staff" (shared live room) registration may land on. */
+export type StaffThanksPath = "/physical-classes/thanks" | "/physical-classes/thanks/vibecoding";
+
+export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl, webinarId, title, pending = false, unavailableReason, funnel = "staff", staffThanksPath = "/physical-classes/thanks" }: {
   open: boolean; onOpenChange: (open: boolean) => void; registrationUrl: string;
   webinarId?: string | null; title: string; pending?: boolean; unavailableReason?: string;
   funnel?: HandoffFunnel;
+  /** AI 創業家 shares the staff live room but lands on its own page under the same URL prefix. */
+  staffThanksPath?: StaffThanksPath;
 }) {
   const [loaded, setLoaded] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const [failed, setFailed] = useState(false);
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
+  // Read once per opening: a cookie set later (e.g. _fbp) must not change the iframe src and reload the form.
+  const attribution = useMemo(() => { try { return currentAdAttribution(); } catch { return {}; } }, [open, registrationUrl]);
   let embedUrl: string | null = null;
   try {
     const url = new URL(registrationUrl);
@@ -26,6 +34,8 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
           const value = url.searchParams.get(key);
           if (value) embed.searchParams.set(key, value.slice(0, 500));
         }
+        // The visitor's own ad parameters win over the utm_* in the configured registration URL.
+        withAdAttribution(embed, attribution);
         embedUrl = embed.href;
       }
     }
@@ -43,7 +53,7 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
             const result = await r.json();
             if (result.webinarId === id && result.registrationId) {
               window.location.assign(funnel === "entrepreneur" ? "/thank-you"
-                : funnel === "staff" ? "/physical-classes/thanks"
+                : funnel === "staff" ? staffThanksPath
                 : `/seminar-thanks/${encodeURIComponent(funnel.slice("course:".length))}`);
             }
           }).catch(() => { /* Embedded result and support remain visible. */ });
@@ -54,7 +64,7 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [open, embedUrl, funnel]);
+  }, [open, embedUrl, funnel, staffThanksPath]);
 
   useEffect(() => {
     if (!open) return;
