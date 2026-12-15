@@ -106,7 +106,7 @@ export function PhysicalClassesThanksView({ state, entrepreneur = false, course 
     </>;
   } else {
     body = <>
-      <Eyebrow>{course ? `${course.name}・免費說明會` : entrepreneur ? "AI 創業家・免費說明會" : "AI 超級主理人・免費體驗課"}</Eyebrow>
+      <Eyebrow>{course ? `${course.name}・免費說明會` : entrepreneur ? "AI 創業家・免費說明會" : "AI 超級員工・免費體驗課"}</Eyebrow>
       <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]" data-testid="status-unavailable">未能確認報名資訊</h1>
       <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]">請查看報名通知信中的觀看連結，或聯絡客服協助。</p>
       <a href={course ? course.href : entrepreneur ? "/" : "/physical-classes"} data-testid="link-back-course"
@@ -170,7 +170,7 @@ export default function PhysicalClassesThanks({ entrepreneur = false, courseSlug
   }, [entrepreneur, courseSlug]);
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = `報名結果｜${course ? course.name : entrepreneur ? "AI 創業家" : "AI 超級主理人"} — AI大學|AI University`;
+    document.title = `報名結果｜${course ? course.name : entrepreneur ? "AI 創業家" : "AI 超級員工"} — AI大學|AI University`;
     const meta = document.createElement("meta");
     meta.name = "robots";
     meta.content = "noindex, nofollow";

@@ -14,7 +14,7 @@ import { staffPixel } from "../lib/staffPixel";
 // Contract: .local/physical-public-contract.md (mode "standalone").
 
 const COURSES = [
-  { slug: "ai-staff-gorkbot", title: "AI 超級主理人", sub: "打造你的第一支 AI 數位軍團", tag: "AI 員工・任務流程・一日實作" },
+  { slug: "ai-staff-gorkbot", title: "AI 超級員工", sub: "打造你的第一支 AI 數位軍團", tag: "AI 員工・任務流程・一日實作" },
   { slug: "vibecoding", title: "AI 創業家", sub: "Vibe Coding 實作班", tag: "建站・自動化・收款" },
   { slug: "ai-video", title: "AI 影音實戰", sub: "商業影片實作班", tag: "腳本・生成・剪輯" },
 ] as const;
@@ -48,7 +48,7 @@ const full = (s: string) => new Date(s).toLocaleString("zh-TW", { timeZone: "Asi
 async function readJson(r: Response) { try { return await r.json(); } catch { return {}; } }
 
 export default function PhysicalClassRegister() {
-  // AI 超級主理人 is sold as a package (online + one class, date now or later).
+  // AI 超級員工 is sold as a package (online + one class, date now or later).
   if (new URLSearchParams(window.location.search).get("courseSlug") === "ai-staff-gorkbot") return <StaffPackageRegister />;
   return <GenericRegister />;
 }

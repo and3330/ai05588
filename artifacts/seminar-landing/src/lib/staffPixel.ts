@@ -13,7 +13,7 @@ export function staffPixel(event: string, params: Record<string, unknown> = {}, 
     window.fbq(
       ["ViewContent", "InitiateCheckout", "AddPaymentInfo", "CompleteRegistration", "Purchase"].includes(event) ? "track" : "trackCustom",
       event,
-      { content_name: "AI 超級主理人", content_ids: [STAFF_COURSE], content_type: "product", ...params },
+      { content_name: "AI 超級員工", content_ids: [STAFF_COURSE], content_type: "product", ...params },
     );
     if (storageKey) {
       sent.add(storageKey);

@@ -69,7 +69,7 @@ export function CommercePricingPanel() {
 
   function validate(d: Draft) {
     const fe: Partial<Record<keyof Draft, string>> = {};
-    const req: Array<[keyof Draft, string]> = [["entPrice", "AI創業家售價"], ["starterPrice", "入門版售價"], ["staffPrice", "主理人新客價"], ["staffPhysAlumni", "實體舊生價"], ["staffLiveAlumni", "直播舊生價"], ["livePrice", "年度直播售價"]];
+    const req: Array<[keyof Draft, string]> = [["entPrice", "AI創業家售價"], ["starterPrice", "入門版售價"], ["staffPrice", "AI 超級員工新客價"], ["staffPhysAlumni", "實體舊生價"], ["staffLiveAlumni", "直播舊生價"], ["livePrice", "年度直播售價"]];
     for (const [k, label] of req) if (!posInt(String(d[k]))) fe[k] = `${label}須為大於 0 的 TWD 整數`;
     if (!posInt(d.staffOnlinePrice)) fe.staffOnlinePrice = "線上新客價須為正整數";
     if (d.bundlePrice.trim() && !posInt(d.bundlePrice)) fe.bundlePrice = "合購價須為大於 0 的 TWD 整數，或留空";
@@ -139,7 +139,7 @@ export function CommercePricingPanel() {
         <div className="max-w-2xl">
           <p className="text-xs font-bold tracking-[0.2em] text-primary">PRICING · 唯一價格來源</p>
           <h2 id="commerce-pricing-h" className="mt-1 flex items-center gap-2 text-lg font-bold"><BadgeDollarSign className="h-5 w-5 text-primary" aria-hidden />統一價格管理</h2>
-          <p className="mt-1 text-sm text-muted-foreground">AI創業家、入門版、AI 超級主理人、每月直播年度方案與合購的售價與上架狀態，只在這裡設定。銷售頁、倒數區塊與結帳都會讀取這裡的價格；下方方案表中這些方案的售價為唯讀，其餘內容與權益仍在方案編輯中修改。</p>
+          <p className="mt-1 text-sm text-muted-foreground">AI創業家、入門版、AI 超級員工、每月直播年度方案與合購的售價與上架狀態，只在這裡設定。銷售頁、倒數區塊與結帳都會讀取這裡的價格；下方方案表中這些方案的售價為唯讀，其餘內容與權益仍在方案編輯中修改。</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/admin/promo-codes" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted" data-testid="link-promo-codes">優惠碼管理<ExternalLink className="h-3 w-3" aria-hidden /></Link>
@@ -163,7 +163,7 @@ export function CommercePricingPanel() {
               {toggle("starterActive", "開放販售")}
             </fieldset>
             <fieldset className={`${card} md:col-span-2`}>
-              <legend className="flex items-center gap-2 px-1 text-sm font-bold">AI 超級主理人（錄播 + 一堂實體或直播課）{status(draft.staffActive)}</legend>
+              <legend className="flex items-center gap-2 px-1 text-sm font-bold">AI 超級員工（錄播 + 一堂實體或直播課）{status(draft.staffActive)}</legend>
               <div className="grid gap-3 sm:grid-cols-3">
                 {priceInput("staffPrice", "新客價・實體班")}
                 {priceInput("staffOnlinePrice", "新客價・線上同步直播班")}
@@ -177,7 +177,7 @@ export function CommercePricingPanel() {
               <p className="text-sm text-muted-foreground">不開放單獨購買。保留內部方案供贈品開通與歷史訂單使用。</p>
             </fieldset>
             <fieldset className={card}>
-              <legend className="flex items-center gap-2 px-1 text-sm font-bold">AI創業家 + 主理人大套裝 {status(draft.bundleEnabled && !!draft.bundlePrice)}</legend>
+              <legend className="flex items-center gap-2 px-1 text-sm font-bold">AI創業家 + AI 超級員工大套裝 {status(draft.bundleEnabled && !!draft.bundlePrice)}</legend>
               {priceInput("bundlePrice", "合購價（可留空，留空不可上架）")}
               {bundlePreview && <p className="text-[11px] text-muted-foreground" data-testid="text-bundle-preview">單買合計 {formatTwd(bundlePreview.standalone)}{bundlePreview.saving != null && bundlePreview.saving > 0 ? `・合購省 ${formatTwd(bundlePreview.saving)}` : ""}（以新客價試算，儲存後以伺服器計算為準）</p>}
               {toggle("bundleEnabled", "上架合購")}
@@ -187,7 +187,7 @@ export function CommercePricingPanel() {
           <fieldset className={card}>
             <legend className="px-1 text-sm font-bold">優惠併用</legend>
             {toggle("allowStack", "允許舊生價再疊加優惠碼（預設關閉）")}
-            <p className="text-xs text-muted-foreground">目前只影響 AI 超級主理人套裝：關閉時，已自動套用舊生價的學員輸入優惠碼會顯示不適用。好友推薦積分規則不受此設定影響，推薦碼不等於現金折扣。優惠碼本身請到 <Link href="/admin/promo-codes" className="font-medium text-primary underline-offset-2 hover:underline">優惠碼管理</Link> 建立。</p>
+            <p className="text-xs text-muted-foreground">目前只影響 AI 超級員工套裝：關閉時，已自動套用舊生價的學員輸入優惠碼會顯示不適用。好友推薦積分規則不受此設定影響，推薦碼不等於現金折扣。優惠碼本身請到 <Link href="/admin/promo-codes" className="font-medium text-primary underline-offset-2 hover:underline">優惠碼管理</Link> 建立。</p>
           </fieldset>
 
           {err && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" data-testid="commerce-pricing-error">{err}</p>}

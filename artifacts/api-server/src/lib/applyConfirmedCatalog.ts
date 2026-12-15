@@ -25,8 +25,8 @@ export async function applyConfirmedCatalog() {
     for (const [code, price, title] of [
       ["vibe02", 8800, "AI 創業家完整版"],
       ["vibe-01", 3280, "AI 創業家基礎班"],
-      ["ai-staff-package-physical", 12800, "AI 超級主理人｜實體班"],
-      ["ai-staff-package-live", 8800, "AI 超級主理人｜線上同步直播班"],
+      ["ai-staff-package-physical", 12800, "AI 超級員工｜實體班"],
+      ["ai-staff-package-live", 8800, "AI 超級員工｜線上同步直播班"],
     ] as const) {
       const changed = await tx.update(plans).set({ price, title, isActive: true, updatedAt: new Date() })
         .where(eq(plans.code, code)).returning({ id: plans.id });

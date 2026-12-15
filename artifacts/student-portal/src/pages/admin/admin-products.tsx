@@ -505,7 +505,7 @@ export default function AdminProducts() {
             )}
             <p className="text-xs font-bold tracking-[0.2em] text-primary">SALES PLANS</p>
             <h1 className="text-2xl font-bold">方案總覽</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">這裡是跨課程的方案總表。單一課程的方案也可以在課程中心該課程的「銷售方案」分頁直接新增與修改，兩邊改的是同一份資料。AI 超級主理人套裝與「統一價格管理」控管的方案只能在這一頁修改。</p>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">這裡是跨課程的方案總表。單一課程的方案也可以在課程中心該課程的「銷售方案」分頁直接新增與修改，兩邊改的是同一份資料。AI 超級員工套裝與「統一價格管理」控管的方案只能在這一頁修改。</p>
             <p className="mt-1 text-xs text-muted-foreground">相依數量彼此重疊（同一筆購買可能同時計入訂單與權益），請勿加總視為不重複人數。<Link href="/admin/crowdfunding" className="ml-1 font-medium text-primary underline-offset-2 hover:underline" data-testid="link-legacy-crowdfunding-history">檢視舊版募資資料（唯讀）</Link></p>
           </div>
           <Button onClick={openCreateProduct} data-testid="button-create-product">新增銷售專區</Button>
@@ -515,7 +515,7 @@ export default function AdminProducts() {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-foreground/80">
             <li><b>銷售專區（方案群組）</b>：一組一起販售、共用幣別與結帳頁網址的方案，例如某課程的銷售頁。下方每張卡片就是一個銷售專區。</li>
             <li><b>方案</b>：學員實際購買的選項，決定售價、開通哪些課程與是否含選課券。單課或跨課程套裝都在這裡新增與編輯。</li>
-            <li>AI創業家、入門版、AI 超級主理人、每月直播年度方案與合購的<b>售價與上架</b>，只在下方 <a href="#commerce-pricing" className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-authority-pricing">統一價格管理</a> 設定；主理人課程內容在 <Link href={STAFF_SALES_HREF} className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-authority-staff">AI 超級主理人專屬設定</Link>。</li>
+            <li>AI創業家、入門版、AI 超級員工、每月直播年度方案與合購的<b>售價與上架</b>，只在下方 <a href="#commerce-pricing" className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-authority-pricing">統一價格管理</a> 設定；主理人課程內容在 <Link href={STAFF_SALES_HREF} className="font-medium text-primary underline-offset-2 hover:underline" data-testid="link-authority-staff">AI 超級員工專屬設定</Link>。</li>
             <li>舊版跨課加購價以 USD 計價，與此處 TWD 等方案是另一套仍在使用的機制，位於各課程工作區「銷售方案」分頁的「進階：舊版跨課加購價（USD）」。</li>
           </ul>
         </section>
@@ -540,8 +540,8 @@ export default function AdminProducts() {
         {scope === STAFF_COURSE_SLUG && (
           <section id="staff-managed" aria-labelledby="staff-managed-h" className="space-y-4 rounded-2xl border border-primary/25 p-4" data-testid="section-staff-managed">
             <div>
-              <h2 id="staff-managed-h" className="text-lg font-bold">AI 超級主理人專屬設定</h2>
-              <p className="mt-1 text-sm text-muted-foreground">主理人實體版、直播版與每月直播年度方案的售價在上方「統一價格管理」設定；此處編輯課程內容。下方方案表為唯讀；舊直播方案保留歷史查詢，不再販售。</p>
+              <h2 id="staff-managed-h" className="text-lg font-bold">AI 超級員工專屬設定</h2>
+              <p className="mt-1 text-sm text-muted-foreground">AI 超級員工實體版、直播版與每月直播年度方案的售價在上方「統一價格管理」設定；此處編輯課程內容。下方方案表為唯讀；舊直播方案保留歷史查詢，不再販售。</p>
             </div>
             <StaffContentConfig />
           </section>
@@ -552,7 +552,7 @@ export default function AdminProducts() {
           <CardHeader>
             <CardTitle className="text-lg">多門課合購優惠（結帳頁購物車）</CardTitle>
             <p id="dual-course-offer-help" className="mt-1 text-sm text-muted-foreground">
-              學員在購物車一次買兩門以上的課時，整筆訂單折抵的金額。<b>不含</b> AI 超級主理人，主理人的套裝與合購在上方統一價格管理設定。
+              學員在購物車一次買兩門以上的課時，整筆訂單折抵的金額。<b>不含</b> AI 超級員工，它的套裝與合購在上方統一價格管理設定。
               各門課的售價仍由各自的方案管理；這裡只設定合購折多少，不會改動方案價格。合購不能再併用合作折扣碼。
             </p>
           </CardHeader>
@@ -958,7 +958,7 @@ function ManagedLink({ testId }: { testId: string }) {
       <span className="inline-flex items-center gap-1 font-medium"><LockKeyhole className="h-3.5 w-3.5" />售價由統一價格管理</span>
       <a href="#commerce-pricing" className="font-bold text-primary underline-offset-2 hover:underline">前往統一價格管理</a>
       <Link href={STAFF_SALES_HREF} className="inline-flex items-center gap-1 font-bold text-primary underline-offset-2 hover:underline" data-testid={testId}>
-        前往 AI 超級主理人專屬設定<ExternalLink className="h-3 w-3" />
+        前往 AI 超級員工專屬設定<ExternalLink className="h-3 w-3" />
       </Link>
     </div>
   );

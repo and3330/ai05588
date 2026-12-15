@@ -136,13 +136,13 @@ function CourseCohorts({ course, highlight }: { course: OwnedCourse; highlight: 
   return <RegularCourseCohorts course={course} highlight={highlight} />;
 }
 
-// AI 超級主理人 is sold only as a package; route learners to the sales registration
+// AI 超級員工 is sold only as a package; route learners to the sales registration
 // (alumni price applied after login) instead of the per-cohort alumni checkout.
 function StaffPackageCard({ highlight }: { highlight: boolean }) {
   return (
     <div data-testid="card-staff-package" className={`rounded-2xl border p-5 ${highlight ? "border-primary/40 bg-primary/5" : "border-border bg-card"}`}>
-      <h3 className="font-bold">AI 超級主理人</h3>
-      <p className="mt-1 text-sm text-muted-foreground">以套裝方案報名：AI 超級主理人與 AI創業家錄播課程一年 + 一堂實體或直播課（不含每月直播課與 AI商業影音實戰班）。你已是 AI大學學員，登入後自動套用學員價；可現在選日期或付款後再選。已購買套裝者請在上方「我的選課券」直接選日期，不需再付款。</p>
+      <h3 className="font-bold">AI 超級員工</h3>
+      <p className="mt-1 text-sm text-muted-foreground">以套裝方案報名：AI 超級員工與 AI創業家錄播課程一年 + 一堂實體或直播課（不含每月直播課與 AI商業影音實戰班）。你已是 AI大學學員，登入後自動套用學員價；可現在選日期或付款後再選。已購買套裝者請在上方「我的選課券」直接選日期，不需再付款。</p>
       <a data-testid="link-staff-package-register" href="/physical-classes/checkout" className="mt-3 inline-flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90">查看套裝方案 <ArrowRight className="w-4 h-4" /></a>
       <p className="mt-3 text-xs text-muted-foreground">已是學員也可單獨加購每月直播課年度方案（一次付清 12 個月，不自動續約）。 <a data-testid="link-monthly-live-offer" href={MONTHLY_LIVE_HREF} className="font-bold text-primary underline">查看每月直播年度方案</a></p>
     </div>

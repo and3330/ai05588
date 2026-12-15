@@ -42,7 +42,7 @@ test("SQL pagination and all-record search/filtering, with rollback",async()=>{
     assert.equal((await selectAdminPage("orders",{page:1,search:tag,status:"paid"},client))!.total,0);
     assert.equal((await selectAdminPage("orders",{page:1,search:tag,invoice:"yes"},client))!.total,0);
     for (const [number, name, plan] of [
-      [`COH${tag}`, `AI 超級主理人｜實體班 ${tag}`, null],
+      [`COH${tag}`, `AI 超級員工｜實體班 ${tag}`, null],
       [`ADD${tag}`, `學員加購課程 ${tag}`, "ai-staff-gorkbot"],
     ]) {
       await client.query("INSERT INTO orders(user_id,order_number,product_name,plan_code,amount,status) VALUES($1,$2,$3,$4,12800,'failed')",

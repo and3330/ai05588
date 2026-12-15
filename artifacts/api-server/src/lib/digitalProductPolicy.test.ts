@@ -299,7 +299,7 @@ test("finance classification: the plan code is no course's plan, and no course r
   assert.match(reports, /\{ code: DIGITAL_FINANCE_PLAN_CODE, label: DIGITAL_FINANCE_PROJECT_LABEL \}/, "digital products are their own project in the finance reports");
   // The names the course rules look for (finance reports and the order centre) must not appear in ours.
   const courseWords = ["ai-video", "ai 影音", "商業影片", "影音實戰", "vibecoding", "nocoding", "ai創業家", "ai 創業家", "賺錢系統", "創業套餐",
-    "ai-staff", "超級主理人", "ai 主理人", "ai主理人", "ai-starter", "幼幼班"];
+    "ai-staff", "超級員工", "超級主理人", "ai 主理人", "ai主理人", "ai-starter", "幼幼班"];
   for (const product of DIGITAL_SEED_PRODUCTS) {
     for (const lang of ["zh", "en"] as const) {
       const name = financeSaleRow({

@@ -208,7 +208,7 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
 
       {!readOnlyPricing && filterCourse?.slug === STAFF_COURSE_SLUG && (
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm" data-testid="note-staff-pricing">
-          AI 超級主理人的套裝價格、內容範圍與每月直播年度加購，由課程的
+          AI 超級員工的套裝價格、內容範圍與每月直播年度加購，由課程的
           <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-staff-sales">銷售方案</Link>
           設定。此處只管理日期、名額與名單。
         </div>

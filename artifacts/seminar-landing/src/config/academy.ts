@@ -38,7 +38,7 @@ export const DEPARTMENTS: Department[] = [
   },
   {
     id: "operator",
-    name: "AI 超級主理人",
+    name: "AI 超級員工",
     tagline: "讓 AI 員工持續為你創造收入",
     forWho: "事情做不完的老闆、主管、一人公司",
     outcomes: ["建立 AI 員工", "設計 AI 工作流", "把重複工作交出去"],
@@ -120,7 +120,7 @@ export const CATALOG: CatalogCourse[] = [
   {
     id: "ai-staff",
     department: "operator",
-    title: "AI超級主理人｜讓AI員工持續為你創造收入",
+    title: "AI超級員工｜讓AI員工持續為你創造收入",
     summary: "建立自己的 AI 員工與工作流，可選實體到場或線上直播，老師親自陪跑。",
     format: "live",
     length: "實體或線上直播",

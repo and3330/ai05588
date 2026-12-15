@@ -41,7 +41,7 @@ const SHOW_ECPAY_INSTALLMENTS = true;
 const VIBE_PLAN_CODE = "ai-video-startup";
 /**
  * Courses a cart can hold together, with the name, line and banner the academy home uses.
- * AI 超級主理人 is not among them: its packages carry class vouchers and the order endpoint
+ * AI 超級員工 is not among them: its packages carry class vouchers and the order endpoint
  * keeps them in an order of their own, so the cart links to its own sign-up instead.
  */
 const department = (courseSlug: string) => DEPARTMENTS.find((item) => item.courseSlug === courseSlug)!;
@@ -50,7 +50,7 @@ const COMBINABLE: AddableCourse[] = ["ai-starter", "vibecoding", "ai-video"].map
   return { slug, label: dept.name, tagline: dept.tagline, image: dept.image };
 });
 /**
- * AI 超級主理人 is bought as a package with a class voucher, the date picked later in the
+ * AI 超級員工 is bought as a package with a class voucher, the date picked later in the
  * student portal. That is the only way it is sold now.
  */
 const STAFF_COURSE = department(VOUCHER_COURSE);
@@ -58,7 +58,7 @@ const STAFF_ADDABLE: AddableCourse = {
   slug: VOUCHER_COURSE, label: STAFF_COURSE.name, tagline: STAFF_COURSE.tagline, image: STAFF_COURSE.image,
   note: "含一張選課券，付款後到學員後台選上課日期，不另收費。",
 };
-/** The product that holds the AI 超級主理人 packages; the course itself is VOUCHER_COURSE. */
+/** The product that holds the AI 超級員工 packages; the course itself is VOUCHER_COURSE. */
 const STAFF_PRODUCT = "ai-staff-packages";
 /** A course code from a link or the cart, as the product the checkout loads. */
 const productOf = (course: string) => (course === VOUCHER_COURSE || course === STAFF_PRODUCT ? STAFF_PRODUCT : course);
@@ -180,7 +180,7 @@ export default function CourseCheckout() {
         // Voucher packages choose their date after payment, including in a cart.
         // Use the same date requirement as form validation, not the included-seat flag.
         if (requiredCohortMissing) throw new Error("請先選擇開放報名的梯次");
-        if (attendanceMissing) throw new Error("請先勾選 AI 超級主理人的參加條款");
+        if (attendanceMissing) throw new Error("請先勾選 AI 超級員工的參加條款");
         const res = await fetch("/api/course-bundles/checkout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             items: [
@@ -712,7 +712,7 @@ export default function CourseCheckout() {
       setPartnerError("");
     }
     if (attendanceMissing) {
-      setError("請先勾選 AI 超級主理人的參加條款");
+      setError("請先勾選 AI 超級員工的參加條款");
       return;
     }
     if (typeof window.fbq === "function") {
@@ -1564,7 +1564,7 @@ export default function CourseCheckout() {
               <label className="flex items-start gap-2 cursor-pointer select-none rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5" data-testid="attendance-terms">
                 <input type="checkbox" checked={attendanceAgreed} onChange={(event) => { setAttendanceAgreed(event.target.checked); setError(""); }}
                   data-testid="checkout-attendance-agreement" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-border" />
-                <span className="text-xs leading-relaxed text-sky-950"><b>AI 超級主理人參加條款：</b>{attendancePolicy.text}</span>
+                <span className="text-xs leading-relaxed text-sky-950"><b>AI 超級員工參加條款：</b>{attendancePolicy.text}</span>
               </label>
             )}
 

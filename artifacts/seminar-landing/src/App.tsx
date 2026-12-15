@@ -71,7 +71,7 @@ function Router() {
         <Route path="/physical-class" component={PhysicalClass} />
         <Route path="/physical-classes/thanks">{() => <PhysicalClassesThanks />}</Route>
         <Route path="/physical-classes/thanks/">{() => <PhysicalClassesThanks />}</Route>
-        {/* AI 超級主理人 is bought on the shared checkout with a class voucher. The older sign-up
+        {/* AI 超級員工 is bought on the shared checkout with a class voucher. The older sign-up
             page only remains for the monthly-live notice it shows to existing students. */}
         <Route path="/physical-classes/checkout">
           {() => {
