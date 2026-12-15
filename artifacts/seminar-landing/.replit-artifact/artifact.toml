@@ -259,6 +259,14 @@ from = "/academy/"
 to = "/academy/index.html"
 
 [[services.production.rewrites]]
+from = "/physical-classes/thanks/vibecoding"
+to = "/physical-classes/thanks/vibecoding/index.html"
+
+[[services.production.rewrites]]
+from = "/physical-classes/thanks/vibecoding/"
+to = "/physical-classes/thanks/vibecoding/index.html"
+
+[[services.production.rewrites]]
 from = "/physical-classes/thanks"
 to = "/physical-classes/thanks/index.html"
 

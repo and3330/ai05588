@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle, ArrowRight, Loader2, Download, BookOpen, PartyPopper, MessageCircle, Phone, Clock, Landmark } from "lucide-react";
 import { Footer } from "../components/Footer";
+import { trackPurchaseOnce } from "../lib/purchasePixel";
 
 interface PurchaseInfo {
   status: string;
@@ -240,30 +241,15 @@ export default function CheckoutSuccess() {
   useEffect(() => {
     if (tracked || !info || info.status !== "paid") return;
 
-    const key = `purchase_tracked_${info.sessionId}`;
-    if (sessionStorage.getItem(key)) return;
-
-    const amount = parseFloat(info.amount) || 0;
-    const productName = info.productName || "AI創業家｜用AI打造你的第一個賺錢系統";
-    const trackingCurrency = (info.currency || "TWD").toUpperCase();
-
-    if (typeof window.fbq === "function") {
-      window.fbq("track", "Purchase", {
-        content_name: productName,
-        currency: trackingCurrency,
-        value: amount,
-      });
-    }
-    if (typeof window.gtag === "function") {
-      window.gtag("event", "purchase", {
-        transaction_id: info.sessionId,
-        currency: trackingCurrency,
-        value: amount,
-        items: [{ item_name: productName, price: amount }],
-      });
-    }
-
-    sessionStorage.setItem(key, "1");
+    // Every purchase-info endpoint returns whole currency units (TWD, or USD for global plans).
+    // The order number is the dedupe key and Meta eventID: same order, same event.
+    trackPurchaseOnce({
+      orderId: info.sessionId || "",
+      value: parseFloat(info.amount) || 0,
+      currency: info.currency || "TWD",
+      contentName: info.productName || "AI創業家｜用AI打造你的第一個賺錢系統",
+      contentIds: [info.productSlug || purchasePlanCode(info) || "vibecoding"],
+    });
     setTracked(true);
   }, [info, tracked]);
 

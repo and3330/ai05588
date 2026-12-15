@@ -3,6 +3,7 @@ import { pool } from "@workspace/db";
 import { hash, encrypt, decrypt, encryptionReady, IntegrationError, route, limit } from "../lib/integrations/security";
 import { exchangeHandoff, DESTINATION, ENTREPRENEUR_WEBINAR_ID, handoffFunnel, type HandoffFunnel } from "../lib/sellcaseHandoff";
 import { getCourseSeminar } from "../lib/courseSeminar";
+import { HANDOFF_ATTRIBUTION_COLUMNS, sanitizeHandoffAttribution } from "../lib/handoffAttribution";
 
 declare module "express-session" {
   interface SessionData {
@@ -60,6 +61,21 @@ function checkOrigin(supplied: string | undefined) {
     ? `https://${process.env.REPLIT_DEV_DOMAIN}` : null;
   if (supplied !== DESTINATION && (!devOrigin || supplied !== devOrigin)) throw new IntegrationError(403, "拒絕跨站請求");
 }
+/**
+ * Ad attribution for a verified registration. Best effort: a missing column (migration
+ * 0051 not applied yet) or bad input never changes the exchange result.
+ */
+async function saveAttribution(digest: string, input: unknown) {
+  const attribution = sanitizeHandoffAttribution(input);
+  if (!attribution) return;
+  try {
+    await pool.query(
+      `UPDATE sellcase_handoffs SET ${HANDOFF_ATTRIBUTION_COLUMNS.map((c, i) => `${c}=$${i + 2}`).join(",")} WHERE digest=$1`,
+      [digest, ...HANDOFF_ATTRIBUTION_COLUMNS.map(c => attribution[c])]);
+  } catch (error) {
+    console.error("SellCase handoff attribution not saved:", (error as { code?: string })?.code || "error");
+  }
+}
 async function saved(owner: string, digest: string) {
   const { rows } = await pool.query(
     "SELECT digest,encrypted_result FROM sellcase_handoffs WHERE owner_hash=$1 AND digest=$2 AND state='success' AND expires_at>now() LIMIT 1", [owner, digest]);
@@ -103,6 +119,7 @@ router.post("/sellcase/handoff/exchange", route(async (req, res) => {
     const result = await exchangeHandoff(handoff, process.env.SELLCASE_EXTERNAL_SECRET, webinar.webinar_id, webinar.webinar_title || webinar.fallback);
     await pool.query("UPDATE sellcase_handoffs SET state='success',encrypted_result=$2 WHERE digest=$1",
       [digest, encrypt(JSON.stringify(result), `handoff:${digest}:${owner}`)]);
+    await saveAttribution(digest, req.body?.attribution);
     res.json(result);
   } catch (error) {
     await pool.query("UPDATE sellcase_handoffs SET state='failed' WHERE digest=$1", [digest]);

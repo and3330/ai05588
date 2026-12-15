@@ -214,6 +214,7 @@ const ROUTE_META: RouteMeta[] = [
 const NOINDEX_ROUTES: string[] = [
   "/academy", // 舊學院入口轉回首頁，避免重複收錄
   "/physical-classes/thanks",
+  "/physical-classes/thanks/vibecoding", // AI 創業家報名完成（共用直播間），網址需含 /physical-classes/thanks 給 Meta 自訂轉換
   "/physical-classes/checkout",
   "/vsl", // 重播銷售頁保留 noindex
   "/checkout",

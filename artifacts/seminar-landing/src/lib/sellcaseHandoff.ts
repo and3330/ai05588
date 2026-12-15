@@ -1,3 +1,5 @@
+import { currentAdAttribution } from "./adAttribution";
+
 export type HandoffResult = {
   kind: "instant" | "scheduled"; registrationId: string; webinarId: string;
   title: string; startsAt?: string; watchUrl?: string;
@@ -24,7 +26,10 @@ export function loadHandoff(funnel: HandoffFunnel = "staff"): Promise<HandoffRes
     };
     if (handoff) {
       await request("session", {});
-      return request("exchange", { handoff });
+      // Ad attribution (utm_*, fbclid, fbc, fbp) is stored with the verified registration.
+      let attribution: Record<string, string> = {};
+      try { attribution = currentAdAttribution(); } catch { /* analytics only */ }
+      return request("exchange", Object.keys(attribution).length ? { handoff, attribution } : { handoff });
     }
     return request("result");
   })();
