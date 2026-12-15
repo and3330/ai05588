@@ -123,10 +123,18 @@ export function PhysicalClassesThanksView({ state, entrepreneur = false, course 
   </article>;
 }
 
-/** Query strings never determine a successful registration. */
-export default function PhysicalClassesThanks({ entrepreneur = false, courseSlug }: { entrepreneur?: boolean; courseSlug?: string }) {
+/**
+ * Query strings never determine a successful registration.
+ * - `entrepreneur`: legacy /thank-you, verifies the old AI 創業家 handoff funnel.
+ * - `vibecoding`: /physical-classes/thanks/vibecoding. AI 創業家 now registers for the shared
+ *   AI 超級員工 live room, so the result is verified on the "staff" funnel, but the page shows
+ *   AI 創業家 content and conversion. The URL keeps the /physical-classes/thanks prefix that the
+ *   Meta custom conversion matches on its PageView.
+ */
+export default function PhysicalClassesThanks({ entrepreneur = false, vibecoding = false, courseSlug }: { entrepreneur?: boolean; vibecoding?: boolean; courseSlug?: string }) {
   // An unknown course still gets its result checked by the server; it only loses the friendly name.
   const course = courseSlug ? SEMINAR_COURSES[courseSlug] ?? { name: "AI 大學", href: "/" } : undefined;
+  const showEntrepreneur = entrepreneur || vibecoding;
   const [result, setResult] = useState<HandoffResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -137,7 +145,7 @@ export default function PhysicalClassesThanks({ entrepreneur = false, courseSlug
       if (!active) return;
       if (entrepreneur && data.webinarId !== SEMINAR_WEBINAR_ID) throw new Error("報名資料與目前直播間不符");
       setResult(data); setLoading(false);
-      if (entrepreneur || courseSlug) {
+      if (showEntrepreneur || courseSlug) {
         const trackSignup = () => {
           if (typeof window.gtag !== "function") return;
           const key = `${courseSlug ? `course-${courseSlug}` : "entrepreneur"}-signup:${data.registrationId}`;
@@ -157,7 +165,7 @@ export default function PhysicalClassesThanks({ entrepreneur = false, courseSlug
         const track = () => {
           if (typeof window.fbq !== "function") return;
           staffPixel("CompleteRegistration", {
-            ...(entrepreneur ? { content_name: "AI創業家 線上說明會", content_ids: ["vibecoding"] } : {}),
+            ...(showEntrepreneur ? { content_name: "AI創業家 線上說明會", content_ids: ["vibecoding"] } : {}),
             webinar_id: data.webinarId, currency: "TWD", value: 0 },
             `registration:${data.registrationId}`);
           if (trackingTimer) clearInterval(trackingTimer);
@@ -167,23 +175,23 @@ export default function PhysicalClassesThanks({ entrepreneur = false, courseSlug
       }
     }).catch(e => { if (active) { setError(e.message); setLoading(false); } });
     return () => { active = false; if (trackingTimer) clearInterval(trackingTimer); };
-  }, [entrepreneur, courseSlug]);
+  }, [entrepreneur, showEntrepreneur, courseSlug]);
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = `報名結果｜${course ? course.name : entrepreneur ? "AI 創業家" : "AI 超級員工"} — AI大學|AI University`;
+    document.title = `報名結果｜${course ? course.name : showEntrepreneur ? "AI 創業家" : "AI 超級員工"} — AI大學|AI University`;
     const meta = document.createElement("meta");
     meta.name = "robots";
     meta.content = "noindex, nofollow";
     document.head.appendChild(meta);
     return () => { document.title = prevTitle; meta.remove(); };
-  }, [entrepreneur, course?.name]);
+  }, [showEntrepreneur, course?.name]);
   return <div className="pc-root [--price-banner-h:0px] min-h-[100dvh] bg-[hsl(240_30%_95%)] text-[hsl(240_45%_14%)]">
     <Navbar />
     <main className="pt-[84px]">
-      {!entrepreneur && !course && <PhysicalClassesBanner />}
+      {!showEntrepreneur && !course && <PhysicalClassesBanner />}
       {loading ? <p role="status" className="p-12 text-center">正在確認報名資訊，請稍候…</p> : <>
         {error && <p role="alert" className="mx-auto max-w-[720px] px-5 pt-6 text-center">{error}</p>}
-        <PhysicalClassesThanksView state={result || { kind: "unavailable" }} entrepreneur={entrepreneur} course={course} />
+        <PhysicalClassesThanksView state={result || { kind: "unavailable" }} entrepreneur={showEntrepreneur} course={course} />
       </>}
     </main>
   </div>;

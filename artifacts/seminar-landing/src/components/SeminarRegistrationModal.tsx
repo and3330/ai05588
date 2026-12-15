@@ -45,5 +45,6 @@ export function SeminarRegistrationModal() {
   return <SellCaseRegistrationModal open={open} onOpenChange={setOpen}
     registrationUrl={registration?.url || ""} webinarId={registration?.webinarId}
     pending={pending} unavailableReason={reason}
-    title={registration?.title || "免費報名 AI 超級員工體驗課"} funnel="staff" />;
+    title={registration?.title || "免費報名 AI 超級員工體驗課"} funnel="staff"
+    staffThanksPath="/physical-classes/thanks/vibecoding" />;
 }
