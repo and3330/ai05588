@@ -14,9 +14,10 @@ test("主理人分享 HTML 不需執行 JavaScript 即有正確圖片與體驗�
   const html = readBuilt("physical-classes/index.html");
   const bannerConfig = readFileSync(new URL("../src/config/physicalClassesBanner.ts", import.meta.url), "utf8");
   const banner = bannerConfig.match(/^\s*src:\s*"([^"]+)"/m)?.[1];
-  assert.ok(banner?.startsWith("https://gork.b-cdn.net/"));
-  assert.equal(meta(html, "property", "og:image"), banner);
-  assert.equal(meta(html, "name", "twitter:image"), banner);
+  assert.equal(banner, "/images/ai-super-staff-banner.webp");
+  const shareImage = "https://noncodingai.com/images/ai-super-staff-banner.jpg";
+  assert.equal(meta(html, "property", "og:image"), shareImage);
+  assert.equal(meta(html, "name", "twitter:image"), shareImage);
   assert.match(meta(html, "property", "og:title"), /AI 超級員工/);
   const description = meta(html, "property", "og:description");
   assert.match(description, /50 分鐘限時免費體驗課/);
