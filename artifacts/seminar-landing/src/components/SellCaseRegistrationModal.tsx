@@ -3,6 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Loader2, X } from "lucide-react";
 import type { HandoffFunnel } from "../lib/sellcaseHandoff";
 import { currentAdAttribution, withAdAttribution } from "../lib/adAttribution";
+import { verifiedHandoffResult } from "../lib/handoffResultCheck";
 
 const ORIGIN = "https://icta-webinar.com";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,19 +45,19 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
   useEffect(() => {
     if (!open || !embedUrl) return;
     const id = new URL(embedUrl).pathname.split("/").pop()!;
+    let navigating = false;
     const receive = (event: MessageEvent) => {
       if (event.source === frame.current?.contentWindow && event.origin === window.location.origin &&
           event.data?.type === "ai-university:handoff-ready") {
-        void fetch(`/api/sellcase/handoff/result?funnel=${encodeURIComponent(funnel)}`, { credentials: "include", cache: "no-store" })
-          .then(async r => {
-            if (!r.ok) return;
-            const result = await r.json();
-            if (result.webinarId === id && result.registrationId) {
-              window.location.assign(funnel === "entrepreneur" ? "/thank-you"
-                : funnel === "staff" ? staffThanksPath
-                : `/seminar-thanks/${encodeURIComponent(funnel.slice("course:".length))}`);
-            }
-          }).catch(() => { /* Embedded result and support remain visible. */ });
+        if (navigating) return;
+        navigating = true;
+        // The embedded thanks page sends no conversions: this navigation is where a registration counts.
+        void verifiedHandoffResult(funnel, id).then(ok => {
+          if (!ok) { navigating = false; return; }
+          window.location.assign(funnel === "entrepreneur" ? "/thank-you"
+            : funnel === "staff" ? staffThanksPath
+            : `/seminar-thanks/${encodeURIComponent(funnel.slice("course:".length))}`);
+        }).catch(() => { navigating = false; /* Embedded result and support remain visible. */ });
         return;
       }
       // Legacy provider postMessages do not prove a server-verified registration.

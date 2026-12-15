@@ -3,7 +3,8 @@
   <head>
     <!-- Consume the one-time handoff before analytics sees the URL. Never persist it. -->
     <script>
-      if (/\/(?:physical-classes\/thanks(?:\/vibecoding)?|thank-you|seminar-thanks\/[a-z0-9-]+)\/?$/.test(window.location.pathname)) {
+      var aiuThanksPage = /\/(?:physical-classes\/thanks(?:\/vibecoding)?|thank-you|seminar-thanks\/[a-z0-9-]+)\/?$/.test(window.location.pathname);
+      if (aiuThanksPage) {
         (function () {
           var handoff = new URLSearchParams(window.location.search).get("handoff");
           window.takeSellCaseHandoff = function () {
@@ -152,7 +153,13 @@
       gtag('js', new Date());
       gtag('config', 'G-GHFET5ZYF3');
     </script>
+    <!-- One registration = one PageView on the thanks URL (custom conversion 1479981350706465).
+         A thanks page loaded inside the SellCase iframe sends no Meta Pixel events at all: the parent
+         window navigates to the same thanks URL and counts it there. Direct visits are unchanged. -->
     <script>
+      var aiuFramed;
+      try { aiuFramed = window.self !== window.top; } catch (e) { aiuFramed = true; }
+      if (!(aiuFramed && aiuThanksPage)) {
       !function(f,b,e,v,n,t,s)
       {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
       n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -163,6 +170,7 @@
       'https://connect.facebook.net/en_US/fbevents.js');
       fbq('init', '800026856512330');
       fbq('track', 'PageView');
+      }
     </script>
     <style>
       [class*="GdprBanner"], [class*="gdpr"], [class*="Gdpr"],
