@@ -110,7 +110,7 @@ export default function AdminSalesPages() {
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold">銷售頁總覽</h1>
+            <h1 className="text-2xl font-bold">銷售頁管理</h1>
             <p className="text-sm text-muted-foreground mt-1">所有對外的銷售頁路徑、對應的產品/預設方案、近 30 日成交概況。</p>
           </div>
           <Button onClick={openCreate}>＋ 新增銷售頁</Button>

@@ -119,7 +119,7 @@ export default function AdminSubsidy() {
     <div>
       <div className="flex items-center gap-4 mb-6">
         {user?.role === "admin" && (
-          <Link href="/admin/lessons" aria-label="返回單元管理">
+          <Link href="/admin/courses" aria-label="返回課程中心">
             <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
               <ArrowLeft className="w-5 h-5 text-muted-foreground" />
             </span>
