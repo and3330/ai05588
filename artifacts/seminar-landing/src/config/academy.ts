@@ -29,7 +29,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "founder",
     name: "AI 創業家",
-    tagline: "打造你的第一個賺錢系統",
+    tagline: "用Vibe Coding 打造你的第一個賺錢系統",
     forWho: "想把想法變成產品的創業者、接案者、個人品牌",
     outcomes: ["商業模式設計", "無代碼建站與金流", "AI 自動成交流程"],
     href: "/course/vibecoding",
@@ -108,7 +108,7 @@ export const CATALOG: CatalogCourse[] = [
   {
     id: "vibecoding",
     department: "founder",
-    title: "AI創業家｜打造你的第一個賺錢系統",
+    title: "AI創業家｜用Vibe Coding 打造你的第一個賺錢系統",
     summary: "從商業模式、無代碼建站、金流到 AI 自動成交，一條龍做出能營運的事業。",
     format: "online",
     length: "17 堂課",
