@@ -8,7 +8,7 @@ import { PhysicalClassesBanner } from "./PhysicalClassesBanner";
 import StaffValueSummary from "./StaffValueSummary";
 import "./physical-classes.css";
 
-// AI 超級主理人 package: online course access + exactly one class (physical or live).
+// AI 超級員工 package: online course access + exactly one class (physical or live).
 // Buyer either picks a date now or pays first and redeems a date later in the portal
 // at no extra charge. Prices come from the package, never from cohort prices.
 
@@ -74,7 +74,7 @@ export default function StaffPackageRegister() {
   const [requote, setRequote] = useState<{ key: string; amountTwd: number; pay: CohortPayment } | null>(null);
 
   useEffect(() => {
-    document.title = "AI 超級主理人｜Grok實戰班報名 — AI大學|AI University";
+    document.title = "AI 超級員工｜Grok實戰班報名 — AI大學|AI University";
     fetch("/api/auth/me", { credentials: "include" }).then(async r => {
       if (r.ok) setUser(await r.json());
       else if (r.status !== 401) throw new Error("無法確認登入狀態，請重新整理");
@@ -266,7 +266,7 @@ export default function StaffPackageRegister() {
   return <main className="min-h-[100dvh] bg-[hsl(36_40%_96%)] text-[hsl(240_20%_12%)]">
     <div className="mx-auto max-w-6xl px-0 sm:px-5 sm:pt-4"><div className="overflow-hidden sm:rounded-2xl"><PhysicalClassesBanner /></div></div>
     <RegisterHeader />
-    <p className="mx-auto max-w-6xl px-5 pt-6 text-lg font-bold text-primary" data-testid="text-staff-course">報名課程：AI 超級主理人｜Grok實戰班</p>
+    <p className="mx-auto max-w-6xl px-5 pt-6 text-lg font-bold text-primary" data-testid="text-staff-course">報名課程：AI 超級員工｜Grok實戰班</p>
     <ol className="mx-auto mt-3 flex max-w-6xl flex-wrap gap-x-4 gap-y-1 px-5 text-xs font-bold text-[hsl(240_10%_32%)]" aria-label="報名步驟">
       {["選方案", "選上課方式與日期", "填資料並付款"].map((t, i) => <li key={t} className="flex items-center gap-1.5"><span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{i + 1}</span>{t}</li>)}
     </ol>
@@ -281,7 +281,7 @@ export default function StaffPackageRegister() {
             bundle={anyBundle ? { priceTwd: anyBundle.priceTwd, standaloneTotalTwd: anyBundle.standaloneTotalTwd, savingsTwd: anyBundle.savingsTwd } : null} />}
           {isEnt && <div className="rounded-2xl border border-primary bg-primary/5 p-5 text-sm" data-testid="entrepreneur-panel">
             {entOffer ? <><p className="font-bold">{entOffer.title}：{twd(entOffer.priceTwd)}</p>
-              <p className="mt-1 text-[hsl(240_10%_30%)]">含每月直播課，其他原有贈品不變。直接填寫本頁訂單資料即可購買，不需選擇主理人梯次。</p></>
+              <p className="mt-1 text-[hsl(240_10%_30%)]">含每月直播課，其他原有贈品不變。直接填寫本頁訂單資料即可購買，不需選擇 AI 超級員工梯次。</p></>
               : <p role="alert">AI創業家方案目前未開放。</p>}
           </div>}
         {(choice === "staff" || choice === "bundle" || pkgErr || !pkgs) && <div>
@@ -448,7 +448,7 @@ export default function StaffPackageRegister() {
             <h2 id="pay-h" className="text-xl font-black">訂單摘要</h2>
             <p className="mt-1 text-xs text-[hsl(240_10%_32%)]">付款金額以所選方案的伺服器價格為準。</p>
           {offerOnly ? (liveOffer ? <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="staff-summary">
-              <p className="font-bold">AI 超級主理人・每月直播課年度方案</p>
+              <p className="font-bold">AI 超級員工・每月直播課年度方案</p>
               <p className="mt-1 text-sm opacity-80">{liveOffer.months} 個月，不自動續約；已有權限者從最晚到期日延長</p>
               {appliedQuote && <p className="mt-2 flex justify-between text-sm" data-testid="text-coupon-line"><span>優惠碼 {appliedQuote.code}</span><span>− {twd(mainPrice - appliedQuote.finalPrice)}</span></p>}
               <div className="mt-3 flex items-baseline justify-between border-t border-white/15 pt-3"><span className="text-sm">一次付清</span><span className="text-2xl font-black" data-testid="text-expected-amount">{twd(expected)}</span></div>
@@ -458,7 +458,7 @@ export default function StaffPackageRegister() {
           : !pkg ? <p className="mt-4 rounded-xl bg-[hsl(240_20%_12%/0.04)] p-4 text-sm">請先選擇實體課或直播課。</p>
           : bundleBlocked ? <p className="mt-4 rounded-xl bg-destructive/10 p-4 text-sm">此上課方式的合購方案無法購買，請改選。</p>
             : <div className="mt-4 rounded-2xl bg-[hsl(240_20%_12%)] p-4 text-[hsl(36_40%_96%)]" data-testid="staff-summary">
-              <p className="font-bold">{selectedBundle?.title || pkg.title || `AI 超級主理人・${MODE_LABEL[pkg.deliveryMode]}方案`}</p>
+              <p className="font-bold">{selectedBundle?.title || pkg.title || `AI 超級員工・${MODE_LABEL[pkg.deliveryMode]}方案`}</p>
               <p className="mt-1 text-sm opacity-80">錄播課程一年 + 一堂{MODE_LABEL[pkg.deliveryMode]}</p>
               <p className="mt-1 text-sm opacity-80">{timing === "later" ? "日期：付款後於學員後台選擇（不另收費）" : chosen ? `日期：${chosen.name}` : "日期：尚未選擇"}</p>
               <p className="mt-1 flex justify-between text-sm opacity-80"><span>{selectedBundle ? "合購價" : alumni ? "學員價" : "新學員價"}</span><span>{twd(pkgPrice)}</span></p>
@@ -492,6 +492,6 @@ function MonthlyLiveOnly({ offer, loading, err, retry, user, isAlumni, checking 
       </ul>
     </div> : <p className="rounded-2xl border border-dashed border-[hsl(240_20%_12%/0.25)] p-6 text-center" data-testid="no-monthly-live">每月直播年度方案目前未開放。</p>}
     {!user ? <p className="rounded-xl bg-primary/5 p-4 text-sm" data-testid="text-need-login">請在右側以既有學員帳號登入後購買。</p>
-      : !isAlumni ? <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-sm" data-testid="text-not-alumni">此帳號尚未持有 AI大學課程，無法單獨購買。可改為<a className="font-bold underline" href="/physical-classes/register?courseSlug=ai-staff-gorkbot">報名 AI 超級主理人方案並勾選加購</a>。</p> : null}
+      : !isAlumni ? <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-sm" data-testid="text-not-alumni">此帳號尚未持有 AI大學課程，無法單獨購買。可改為<a className="font-bold underline" href="/physical-classes/register?courseSlug=ai-staff-gorkbot">報名 AI 超級員工方案並勾選加購</a>。</p> : null}
   </div>;
 }

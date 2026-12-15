@@ -69,8 +69,8 @@ export default function PhysicalClassStatus() {
   const confirmed = !review && registration?.status === "confirmed" && registration.paymentStatus === "paid";
   useEffect(() => {
     if (!confirmed || !registration || !Number.isFinite(registration.amountTwd) || registration.amountTwd! <= 0) return;
-    const staff = registration.items?.some(item => item.planCode.startsWith("ai-staff-") || item.courseTitle?.includes("超級主理人"))
-      || registration.courseTitle?.includes("超級主理人");
+    const staff = registration.items?.some(item => item.planCode.startsWith("ai-staff-") || /超級員工|超級主理人/.test(item.courseTitle ?? ""))
+      || /超級員工|超級主理人/.test(registration.courseTitle ?? "");
     if (!staff) return;
     staffPixel("Purchase", { value: registration.amountTwd, currency: "TWD", order_id: `${bundleId ? "bundle" : "cohort"}:${registration.id}` }, `${bundleId ? "bundle" : "cohort"}:${registration.id}`);
   }, [confirmed, registration, bundleId]);

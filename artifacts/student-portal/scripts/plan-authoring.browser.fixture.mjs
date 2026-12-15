@@ -11,7 +11,7 @@ const shots = fileURLToPath(new URL("../../../screenshots/plan-authoring/", impo
 mkdirSync(shots, { recursive: true });
 const browser = await puppeteer.launch({ headless: true, executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || "/repl/tools/bin/chromium", args: ["--no-sandbox"] });
 const deps = (o = {}) => ({ purchaseCount: 0, orderCount: 0, bundleCount: 0, registrationCount: 0, seatCount: 0, entitlementCount: 0, pendingCount: 0, legacyUnsnapshottedCount: 0, hasReferences: false, rightsLocked: false, ...o });
-const courses = [{ id: 10, slug: "vibecoding", title: "AI創業家" }, { id: 20, slug: "ai-video", title: "AI 影音實戰" }, { id: 30, slug: "ai-staff-gorkbot", title: "AI 超級主理人" }];
+const courses = [{ id: 10, slug: "vibecoding", title: "AI創業家" }, { id: 20, slug: "ai-video", title: "AI 影音實戰" }, { id: 30, slug: "ai-staff-gorkbot", title: "AI 超級員工" }];
 const levels = { 10: [{ id: 101, courseId: 10, code: "basic", title: "基礎班", isActive: true, archivedAt: null }], 20: [{ id: 201, courseId: 20, code: "core", title: "核心單元", isActive: true, archivedAt: null }] };
 const basePlan = { description: "舊說明", originalPrice: 15000, badge: "熱賣", features: ["特色一", "特色二"], welcomeEmailTemplateCode: "welcome-a", sortOrder: 5, isActive: true, includesPhysicalClass: false, seatDeliveryMode: null, allowPhysicalAddon: true, paidCount: 0, allowedServiceIds: [7] };
 const st = { writes: [], failNext: false, deletes: [] };

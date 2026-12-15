@@ -14,7 +14,7 @@ export type CoursePlans = AddablePlan[] | "loading" | "error";
 
 const money = (value: number) => `TWD ${value.toLocaleString()}`;
 
-/** The course sold as packages with a class voucher (AI 超級主理人). */
+/** The course sold as packages with a class voucher (AI 超級員工). */
 export const VOUCHER_COURSE = "ai-staff-gorkbot";
 
 /**
@@ -119,7 +119,7 @@ export function AddCoursesPanel({ courses, plans, added, cartCount, offer, separ
   /** Courses in the cart right now, counting the one this checkout opened on. */
   cartCount: number;
   offer: { discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number } | null;
-  /** A course that is bought on its own page (AI 超級主理人, with its class vouchers). */
+  /** A course that is bought on its own page (AI 超級員工, with its class vouchers). */
   separate?: { label: string; tagline: string; image: string; href: string; note: string };
   startOpen?: boolean;
   onAdd: (added: AddedCourse) => void;

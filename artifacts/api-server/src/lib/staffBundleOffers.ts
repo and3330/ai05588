@@ -18,7 +18,7 @@ export function availableStaffBundles(config = STAFF_BUNDLE_OFFERS, standaloneTo
       ? [{ code: `entrepreneur-staff-${deliveryMode}`, deliveryMode, priceTwd: offer.priceTwd!,
         standaloneTotalTwd: deliveryMode === "live" ? liveStandaloneTotalTwd : standaloneTotalTwd,
         savingsTwd: Math.max(0, (deliveryMode === "live" ? liveStandaloneTotalTwd : standaloneTotalTwd) - offer.priceTwd!),
-        title: "AI創業家＋AI 超級主理人大套裝" }] : [];
+        title: "AI創業家＋AI 超級員工大套裝" }] : [];
   });
 }
 export async function readStaffBundleOffers(tx?: Parameters<typeof readCommercePricing>[0]) {

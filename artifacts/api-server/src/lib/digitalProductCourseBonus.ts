@@ -56,7 +56,7 @@ export function withStaffBonusDownloads(
       result.push({
         orderNo: `course-bonus:${product.id}:${lang}`, productId: product.id, lang,
         productName: productNameFor(product, lang), paidAt: null, source: "course_bonus",
-        grantedAt: grant.grantedAt, courseTitle: "AI 超級主理人",
+        grantedAt: grant.grantedAt, courseTitle: "AI 超級員工",
       });
     }
   }

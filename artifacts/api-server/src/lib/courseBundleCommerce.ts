@@ -31,7 +31,7 @@ export async function readDualCourseOffer(tx: Tx | typeof db = db) {
 }
 /**
  * A cart has no business limit on how many courses it holds; this is only a guard against
- * absurd requests. AI 超級主理人 packages keep their own, stricter rule.
+ * absurd requests. AI 超級員工 packages keep their own, stricter rule.
  */
 export const MAX_ORDER_COURSES = 20;
 /**
@@ -151,18 +151,18 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     // Other courses may sell class vouchers of their own; only the package itself is limited to one.
     if (staffOffer && (plans.filter(p => !!p.seatDeliveryMode && p.grantsCourseCodes.includes("ai-staff-gorkbot")).length > 1 ||
       new Set(input.items.map(i => i.planCode)).size !== input.items.length ||
-      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("請選擇一種超級主理人套裝，可另加購每月直播年費，不適用其他優惠");
+      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("請選擇一種超級員工套裝，可另加購每月直播年費，不適用其他優惠");
     if (monthlyLive && (selected.cohortId || plan.includesPhysicalClass || !Number.isSafeInteger(plan.price) || plan.price <= 0 ||
       !(await readStaffContent(tx)).monthlyLiveEnabled ||
       (!plans.some(p => !!p.seatDeliveryMode) && !await hasStudentHistory(user.id, tx)))) {
-      throw new CohortCheckoutError("每月直播年費僅供學員加購，或搭配超級主理人套裝；不包含實戰班座位");
+      throw new CohortCheckoutError("每月直播年費僅供學員加購，或搭配超級員工套裝；不包含實戰班座位");
     }
     const grant = staffOffer ? await timedSnapshot(tx, plan.code, monthlyLive ? "monthly_live" : "recordings", !!staffBundle) : await snapshotPlan(tx, plan);
     const slugs = grant.mode === "legacy" ? grant.courseSlugs : grant.courses.map(c => c.courseSlug);
     if (staffPackage && (!plan.includesPhysicalClass ||
       !["physical", "live"].includes(plan.seatDeliveryMode ?? "") ||
       !Number.isSafeInteger(plan.alumniPriceTwd) || plan.alumniPriceTwd! <= 0 ||
-      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("AI 超級主理人須購買有效套裝，不適用服務加購");
+      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("AI 超級員工須購買有效套裝，不適用服務加購");
     if (!staffOffer && (slugs.length !== 1 || items.some(i => i.courseSlug === slugs[0]))) throw new CohortCheckoutError("請選擇不同的目標課程，每個方案須授權一個課程");
     if (plan.seatDeliveryMode && (!plan.includesPhysicalClass || !["physical", "live"].includes(plan.seatDeliveryMode))) throw new CohortCheckoutError("選課券方案設定不完整");
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, staffOffer ? "ai-staff-gorkbot" : slugs[0]));
@@ -207,7 +207,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     const monthlyGift = monthlyLive && includesStaffGift;
     const onlineAmountTwd = monthlyGift ? 0 : staffBundle ? (monthlyLive ? 0 : staffBundle.priceTwd) : staffPackage && isAlumni ? plan.alumniPriceTwd!
       : plan.code === "seminar" && !plan.includesPhysicalClass ? await founderPrice(tx) : plan.price;
-    items.push({ planId: plan.id, planCode: plan.code, planTitle: monthlyGift ? "超級主理人贈品｜每月直播一年" : staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,
+    items.push({ planId: plan.id, planCode: plan.code, planTitle: monthlyGift ? "超級員工贈品｜每月直播一年" : staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,
       ...(staffOffer ? { contentAccessKind: monthlyLive ? "monthly_live" as const : "recordings" as const, contentValidityMonths: 12 } : {}),
       ...(plan.seatDeliveryMode ? { seatDeliveryMode: plan.seatDeliveryMode, seatValidityMonths: 12 as const, isAlumni } : {}),
       ...(partySize > 1 ? { partySize, companions } : {}),

@@ -52,7 +52,7 @@ const FAQS = [
   { q: "不想拍自己的照片可以嗎？", a: "可以。不會強迫任何人拍自己，你可以改用老師準備的示範照片，或用自己寵物的照片。" },
   { q: "我的照片會不會被別人看到？", a: "上課一開始會先說明照片存在哪裡、誰看得到、課後怎麼刪除，並請你簽肖像使用同意書。只用你本人的照片，不上傳家人或朋友的照片。" },
   { q: "付款之後怎麼選上課時間？", a: "付款後到學員後台選你方便的上課梯次（北、中、南都有）。" },
-  { q: "上完之後呢？", a: "想讓你的 AI 人物動起來拍成影片，下一步是二年級「AI 商業影音實戰班」；想做自己的品牌網站，上三年級「AI 創業家」；想讓 AI 幫你工作，上四年級「AI 超級主理人」。一階一階往上走就好。" },
+  { q: "上完之後呢？", a: "想讓你的 AI 人物動起來拍成影片，下一步是二年級「AI 商業影音實戰班」；想做自己的品牌網站，上三年級「AI 創業家」；想讓 AI 幫你工作，上四年級「AI 超級員工」。一階一階往上走就好。" },
 ];
 
 const primary = "inline-flex min-h-14 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-primary to-accent px-7 text-lg font-bold text-white shadow-lg shadow-primary/25 hover:opacity-95";

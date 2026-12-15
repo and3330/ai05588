@@ -75,7 +75,7 @@ export default function MyDownloads() {
               <div>
                 <h2 className="text-lg font-bold text-foreground">{item.productName}</h2>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {t.edition} · {isGift ? (item.lang === "en" ? "Included with your AI Super Operator course" : `${item.courseTitle || "AI 超級主理人"}課程附贈`) : (
+                  {t.edition} · {isGift ? (item.lang === "en" ? "Included with your AI Super Operator course" : `${item.courseTitle || "AI 超級員工"}課程附贈`) : (
                     <>{t.bought} {item.paidAt ? new Date(item.paidAt).toLocaleDateString(item.lang === "en" ? "en-US" : "zh-TW", { timeZone: "Asia/Taipei" }) : "—"}
                       {" · "}{t.order} <span className="font-mono">{item.orderNo}</span></>
                   )}

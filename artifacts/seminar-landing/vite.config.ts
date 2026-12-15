@@ -59,10 +59,11 @@ const ROUTE_META: RouteMeta[] = [
   },
   {
     path: "/physical-classes",
-    title: "AI 超級主理人｜打造你的第一支 AI 數位軍團 — AI大學|AI University",
+    title: "AI 超級員工｜打造你的第一支 AI 數位軍團 — AI大學|AI University",
     description:
       "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！參加 50 分鐘限時免費體驗課，認識 Grok Bot AI 員工。正式課程可選線上直播或實體到場，小安老師親自陪跑，帶你建立 AI 員工工作流。",
-    ogImage: PHYSICAL_CLASSES_BANNER.src,
+    // 分享縮圖用 JPG：部分通訊軟體不顯示 WebP。
+    ogImage: `${SITE_URL}${PHYSICAL_CLASSES_BANNER.src.replace(/\.webp$/, ".jpg")}`,
   },
   {
     path: "/physical-classes/register",
@@ -317,7 +318,7 @@ function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
       return injectMeta(html, {
         path: "/",
         title: "AI 大學｜全齡華人的 AI 商業教育學院",
-        description: "探索 AI 創業家、AI 超級主理人、AI 商業影音與 AI 入門課程，瀏覽學員作品與最新 AI 知識，找到適合自己的學習路線。",
+        description: "探索 AI 創業家、AI 超級員工、AI 商業影音與 AI 入門課程，瀏覽學員作品與最新 AI 知識，找到適合自己的學習路線。",
         schema: {
           "@context": "https://schema.org",
           "@type": "WebSite",

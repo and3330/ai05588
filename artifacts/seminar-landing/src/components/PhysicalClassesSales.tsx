@@ -48,17 +48,17 @@ export function PhysicalClassesHero() {
     <div className="pc-rise pc-panel-head min-w-0">
       <Pill icon={Sparkles}>AI大學 直播實作課 · {CFG.toolName}</Pill>
       <h1 className="mt-3 text-[2rem] font-black leading-[1.15] sm:text-4xl md:text-5xl">
-        AI 超級主理人<span className="block mt-2 text-[0.65em] bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">｜部署你的 24 小時全自動 AI 商業變現團隊</span>
+        AI 超級員工<span className="block mt-2 text-[0.65em] bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-transparent">｜部署你的 24 小時全自動 AI 商業變現團隊</span>
       </h1>
       <p className="mt-3 text-lg font-black leading-snug sm:text-xl">一人指揮行銷、客服與營運智能體，讓 AI 自動化幫你事業翻倍</p>
       <p className={`mt-3 text-sm leading-relaxed sm:text-base ${MUTED}`}>網站做好了，事情還是全靠自己？用 {CFG.toolName} 建立有職務、有工作說明書的 AI 員工，由你指揮、由你把關。</p>
       {videoUrl && <div className={`mt-5 overflow-hidden rounded-2xl border-[6px] border-[#142b56] bg-[#142b56] shadow-lg ${isVideoFile ? "mx-auto aspect-[9/16] w-full max-w-[320px]" : "aspect-video"}`}>
         {isVideoFile ? <video src={videoUrl} controls playsInline preload="metadata" autoPlay={false}
-          aria-label="AI 超級主理人介紹：AI 員工讓時間更自由"
+          aria-label="AI 超級員工介紹：AI 員工讓時間更自由"
           className="h-full w-full bg-black object-contain focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
           data-testid="hero-video">
           您的瀏覽器不支援影片播放。<a href={videoUrl}>開啟介紹影片</a>
-        </video> : <iframe src={videoUrl} title="AI 超級主理人課程介紹影片" allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full" data-testid="iframe-hero-video" />}
+        </video> : <iframe src={videoUrl} title="AI 超級員工課程介紹影片" allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full" data-testid="iframe-hero-video" />}
       </div>}
     </div>
     <dl data-testid="hero-facts" className="pc-info mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -75,7 +75,7 @@ const FAQ = [
   { q: "上完一日實作課，30–90 天目標就完成了嗎？", a: "不是。課堂完成的是目標設定、執行計畫與員工架設內容；目標要在接下來 30 到 90 天由你帶著 AI 員工推進。" },
   { q: "AI 員工可以完全不用管、自動幫我賺錢嗎？", a: "不行，我們也不做這種承諾。方向、品質與最後決定仍需要你審核，成效取決於你的生意與執行。" },
   { q: "課程會串接哪些平台或工具？", a: `頁面角色與流程為直播示範配置，不保證支援特定平台整合。課程以 ${CFG.toolName} 員工的角色、工作說明書、任務與目標設定為主。` },
-  { q: "可以選線上直播或實體上課嗎？使用什麼語言？", a: "可以。AI 超級主理人以中文授課，你可以選擇在線上參加直播，也可以到現場上實體課；報名時依開放梯次選擇適合你的上課方式即可。" },
+  { q: "可以選線上直播或實體上課嗎？使用什麼語言？", a: "可以。AI 超級員工以中文授課，你可以選擇在線上參加直播，也可以到現場上實體課；報名時依開放梯次選擇適合你的上課方式即可。" },
   { q: "上課時間是幾點？老師會陪著做嗎？", a: "09:30 至 16:30（課程共 6 小時），老師全天陪跑。" },
   { q: "如果沒有跟到即時直播，還能學習嗎？", a: "可以。課後一年內可於學員後台無限回放，並含新知識更新內容。" },
   { q: "沒有網站或產品，也可以參加嗎？", a: "可以。不需要先有網站或產品，也能從生活或工作中想交給 AI 的任務開始。還沒有方向，可以先整理需求、探索適合的項目；想學網站與系統建置，則可選擇 AI 創業家課程。" },
@@ -104,8 +104,8 @@ export function PhysicalClassesStory() {
       <SectionHead id="day-h" pill="09:30–16:30 · 一日實作" icon={Clock} title="一日課程時間怎麼安排？" sub="課程共 6 小時，可選線上直播或實體到場，老師全天陪跑。課後一年內無限回放，含新知識更新。" />
       <ExpandableImage
         src="https://gork.b-cdn.net/web/ai-super-owner/schedule-a4.png"
-        title="AI 超級主理人一日課程時間安排"
-        alt="AI 超級主理人一日課程時間安排與各時段學習內容"
+        title="AI 超級員工一日課程時間安排"
+        alt="AI 超級員工一日課程時間安排與各時段學習內容"
         width={1240}
         height={4522}
       />
@@ -224,7 +224,7 @@ export function PhysicalClassesRegisterCard() {
   ];
   return <div data-testid="register-card" className="pc-card overflow-hidden">
     <div className="pc-card-head px-4 py-3">
-      <h2 className="text-lg font-black leading-tight">報名 AI 超級主理人</h2>
+      <h2 className="text-lg font-black leading-tight">報名 AI 超級員工</h2>
       <div className="mt-2" data-testid="staff-registration-count">
         <p className={`text-xs font-bold leading-normal ${MUTED}`}>
           已有 <strong className="mx-0.5 text-lg font-black tabular-nums text-primary">{STAFF_WEBINAR_CONFIRMED_REGISTRATIONS.toLocaleString("zh-TW")}</strong> 人報名本次體驗課

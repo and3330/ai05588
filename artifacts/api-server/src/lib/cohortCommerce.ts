@@ -161,7 +161,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, input.userId));
   if (!course?.isActive || !user) throw new CohortCheckoutError("課程或帳號無效");
   if (course.slug === "ai-staff-gorkbot" && !hasCurrentAttendanceConsent(input)) {
-    throw new CohortCheckoutError("請至主理人專用報名頁勾選最新的實體名額與線上同步直播參加條款");
+    throw new CohortCheckoutError("請至 AI 超級員工專用報名頁勾選最新的實體名額與線上同步直播參加條款");
   }
   // AI staff cohorts welcome alumni of any course; other courses retain
   // matching-course eligibility. An account alone never establishes alumni rights.
@@ -191,7 +191,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
     await tx.execute(sql`SELECT id FROM product_plans WHERE code = ${code} FOR UPDATE`);
     const [plan] = await tx.select().from(productPlansTable).where(eq(productPlansTable.code, code));
     if (plan) {
-      if (plan.seatDeliveryMode || plan.code === "ai-staff-monthly-live-year") throw new CohortCheckoutError("此套裝請由 AI 超級主理人報名頁購買，以保留正確授課方式與選班權益");
+      if (plan.seatDeliveryMode || plan.code === "ai-staff-monthly-live-year") throw new CohortCheckoutError("此套裝請由 AI 超級員工報名頁購買，以保留正確授課方式與選班權益");
       await tx.execute(sql`SELECT id FROM products WHERE id = ${plan.productId} FOR UPDATE`);
       const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, plan.productId));
       if (!plan.isActive || !product?.isActive || product.currency.toUpperCase() !== "TWD") throw new CohortCheckoutError("方案未開放或幣別不是 TWD");

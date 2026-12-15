@@ -12,7 +12,7 @@ const st = {
   courses: [
     course(10, "vibecoding", "AI創業家", { upsellPriceUsd: 49 }),
     course(20, "ai-video", "AI 影音實戰"),
-    course(30, "ai-staff-gorkbot", "AI 超級主理人"),
+    course(30, "ai-staff-gorkbot", "AI 超級員工"),
   ],
   coursePosts: [], coursePuts: [], planWrites: [], productWrites: [],
 };
@@ -25,7 +25,7 @@ const products = [
   product(4, "ai-monthly-live", [plan(41, 4, "ai-staff-monthly-live-year", ["ai-staff-gorkbot"])]),
 ];
 const cohort = (id, courseId, slug, title) => ({ id, courseId, courseSlug: slug, courseTitle: title, name: `梯次 ${id}`, deliveryMode: "physical", location: "台北", status: "open", capacity: 10, remainingSeats: 10, confirmedCount: 0, heldCount: 0, registrationCount: 0, newStudentPriceTwd: 9000, alumniPriceTwd: 7000, version: 1, signupDeadline: "2099-06-01T00:00:00Z", sessions: [{ startsAt: "2099-07-01T01:00:00Z", endsAt: "2099-07-01T08:00:00Z" }], notes: "" });
-const cohorts = [cohort(1, 10, "vibecoding", "AI創業家"), cohort(2, 30, "ai-staff-gorkbot", "AI 超級主理人"), cohort(3, 20, "ai-video", "AI 影音實戰")];
+const cohorts = [cohort(1, 10, "vibecoding", "AI創業家"), cohort(2, 30, "ai-staff-gorkbot", "AI 超級員工"), cohort(3, 20, "ai-video", "AI 影音實戰")];
 
 function handler(req) {
   const u = new URL(req.url());

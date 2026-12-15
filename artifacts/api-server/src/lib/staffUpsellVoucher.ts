@@ -21,7 +21,7 @@ export async function grantStaffUpsellVoucher(userId:number, source:string, exec
       id:`staff-upsell:${userId}`,source:"upsell",userId,courseId:course.id,
       courseSlug:course.slug,courseTitle:course.title,planCode:`cross-course-upsell:${course.slug}`,
       deliveryMode:"any",createdAt:now,expiresAt:nextAccessYear(now),requestKey:source,
-      reason:"主理人跨課程加購附贈一張同課程通用選課券",
+      reason:"AI 超級員工跨課程加購附贈一張同課程通用選課券",
     }).onConflictDoNothing({target:seats.id}).returning();
     if (voucher) await (await import("./learnerNotifications")).queueVoucherNotice(tx, voucher);
   };
