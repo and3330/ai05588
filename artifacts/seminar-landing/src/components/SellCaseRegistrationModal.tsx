@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Loader2, X } from "lucide-react";
 import type { HandoffFunnel } from "../lib/sellcaseHandoff";
+import { currentAdAttribution, withAdAttribution } from "../lib/adAttribution";
 
 const ORIGIN = "https://icta-webinar.com";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,6 +21,8 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
   const frame = useRef<HTMLIFrameElement>(null);
   const [failed, setFailed] = useState(false);
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
+  // Read once per opening: a cookie set later (e.g. _fbp) must not change the iframe src and reload the form.
+  const attribution = useMemo(() => { try { return currentAdAttribution(); } catch { return {}; } }, [open, registrationUrl]);
   let embedUrl: string | null = null;
   try {
     const url = new URL(registrationUrl);
@@ -31,6 +34,8 @@ export function SellCaseRegistrationModal({ open, onOpenChange, registrationUrl,
           const value = url.searchParams.get(key);
           if (value) embed.searchParams.set(key, value.slice(0, 500));
         }
+        // The visitor's own ad parameters win over the utm_* in the configured registration URL.
+        withAdAttribution(embed, attribution);
         embedUrl = embed.href;
       }
     }
