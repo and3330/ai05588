@@ -14,6 +14,7 @@ import { founderPrice, readCommercePricing } from "./commercePricing";
 import { MONTHLY_LIVE_PLAN, readStaffContent, timedSnapshot, hasStudentHistory, nextAccessYear } from "./timedCourseAccess";
 import { resolveStaffBundle, readStaffBundleOffers } from "./staffBundleOffers";
 import { STAFF_PACKAGE_CODES } from "./staffPackageCatalog";
+import { STARTER_COURSE, starterPriceInOrderTwd } from "./multiCoursePricing";
 import { hasCurrentAttendanceConsent, attendanceConsentSnapshot, type AttendanceConsentInput } from "./staffAttendancePolicy";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -230,11 +231,16 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   if (mixedOrder && input.partnerCode?.trim()) throw new CohortCheckoutError("一次買多門課不可與優惠碼併用");
   if (input.partnerCode?.trim() && !staffBundle && items.some(i=>i.contentAccessKind === "recordings" && i.isAlumni) &&
     !pricing.discounts.allowAlumniCouponStack) throw new CohortCheckoutError("已套用舊生價，不可再併用優惠碼");
+  // The entry course is an add-on next to other courses: it has its own price there and
+  // does not count toward the multi-course discount tiers.
+  const starter = items.find(i => i.courseSlug === STARTER_COURSE && !i.contentAccessKind && (i.partySize ?? 1) <= 1);
+  if (starter && courseCount >= 2) starter.onlineAmountTwd = starterPriceInOrderTwd(offer, courseCount, starter.onlineAmountTwd);
+  const tierCourses = courseCount - (starter ? 1 : 0);
   const partner = items.length === 1 || (staffOrder && !mixedOrder)
     ? await reserveDiscount(tx, input.partnerCode, items[0].onlineAmountTwd, staffBundle?.code ?? items[0].planCode) : null;
   if (partner) items[0].onlineAmountTwd = partner.finalPrice;
   const subtotal = items.reduce((n,i) => n+i.onlineAmountTwd+i.physicalAmountTwd+i.addonAmountTwd, 0);
-  const discountTwd = courseCount >= 2 ? Math.min(multiCourseDiscountTwd(offer, courseCount), items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;
+  const discountTwd = tierCourses >= 2 ? Math.min(multiCourseDiscountTwd(offer, tierCourses), items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;
   const amountTwd = subtotal-discountTwd;
   if (!items.every(i => [i.onlineAmountTwd,i.physicalAmountTwd,i.addonAmountTwd].every(n => Number.isSafeInteger(n) && n >= 0)) ||
     !Number.isSafeInteger(amountTwd) || amountTwd <= 0 || amountTwd > 20_000_000) throw new CohortCheckoutError("付款金額無效");
