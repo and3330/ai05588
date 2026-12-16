@@ -14,6 +14,8 @@ export type CoursePlans = AddablePlan[] | "loading" | "error";
 
 const money = (value: number) => `TWD ${value.toLocaleString()}`;
 
+/** The entry course (AI 大學幼幼班): an add-on next to other courses, outside the multi-course tiers. */
+export const STARTER_COURSE = "ai-starter";
 /** The course sold as packages with a class voucher (AI 超級員工). */
 export const VOUCHER_COURSE = "ai-staff-gorkbot";
 
@@ -28,8 +30,10 @@ export function sellableAlone(plan: AddablePlan, slug: string) {
 }
 
 /** One course as a small card: banner on top, its plans and prices under it, add in place. */
-function CourseCard({ course, plans, added, onAdd, onRemove }: {
+function CourseCard({ course, plans, added, addonPrice, onAdd, onRemove }: {
   course: AddableCourse; plans: CoursePlans; added: AddedCourse | undefined;
+  /** What a plan of this course costs in this cart, when that is less than its own price. */
+  addonPrice?: number;
   onAdd: (added: AddedCourse) => void; onRemove: (slug: string) => void;
 }) {
   // A plan with an in-person class asks for the date before it goes in the cart.
@@ -67,7 +71,9 @@ function CourseCard({ course, plans, added, onAdd, onRemove }: {
               <div key={plan.code} className={`flex items-center gap-2 rounded-xl border p-2.5 ${inCart ? "border-primary bg-primary/5" : "border-border"}`}>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5 text-sm font-bold">{plan.title}{plan.includesPhysicalClass && !plan.seatDeliveryMode && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">含實體課</span>}{plan.seatDeliveryMode && <span className="rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">含{plan.seatDeliveryMode === "live" ? "直播" : "實體"}選課券</span>}</span>
-                  <span className="block text-sm font-black text-primary">{money(plan.price)}</span>
+                  {addonPrice !== undefined && addonPrice < plan.price
+                    ? <span className="block text-sm font-black text-primary" data-testid={`addon-price-${plan.code}`}><span className="mr-1.5 text-xs font-bold text-muted-foreground line-through">{money(plan.price)}</span>{addonPrice === 0 ? "一起買免費" : `加購價 ${money(addonPrice)}`}</span>
+                    : <span className="block text-sm font-black text-primary">{money(plan.price)}</span>}
                 </span>
                 {inCart
                   ? <button type="button" onClick={() => onRemove(course.slug)} className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-border px-3 text-xs font-bold text-muted-foreground hover:bg-muted" data-testid={`remove-plan-${plan.code}`}>移除</button>
@@ -112,13 +118,16 @@ function CourseCard({ course, plans, added, onAdd, onRemove }: {
  * happens on the card; the cart above and the total update, and the page stays where it is.
  * `offer` is what buying several courses takes off, shown the moment it becomes relevant.
  */
-export function AddCoursesPanel({ courses, plans, added, cartCount, offer, separate, startOpen = false, onAdd, onRemove }: {
+export function AddCoursesPanel({ courses, plans, added, cartCount, tierCount, starterInCart = false, offer, separate, startOpen = false, onAdd, onRemove }: {
   courses: AddableCourse[];
   plans: Record<string, CoursePlans>;
   added: AddedCourse[];
   /** Courses in the cart right now, counting the one this checkout opened on. */
   cartCount: number;
-  offer: { discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number } | null;
+  /** Courses that count toward the multi-course tiers (幼幼班 does not). Defaults to cartCount. */
+  tierCount?: number;
+  starterInCart?: boolean;
+  offer: { discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number; starterAddonPriceTwd?: number; starterFreeFromCourses?: number } | null;
   /** A course that is bought on its own page (AI 超級員工, with its class vouchers). */
   separate?: { label: string; tagline: string; image: string; href: string; note: string };
   startOpen?: boolean;
@@ -130,8 +139,13 @@ export function AddCoursesPanel({ courses, plans, added, cartCount, offer, separ
 
   // What the next course would bring, said in the buyer's terms.
   const saving = (count: number) => (!offer || count < 2 ? 0 : count >= 4 ? offer.quadDiscountTwd : count === 3 ? offer.tripleDiscountTwd : offer.discountTwd);
-  const now = saving(cartCount);
-  const next = saving(cartCount + 1);
+  const tiers = tierCount ?? cartCount;
+  const now = saving(tiers);
+  const next = saving(tiers + 1);
+  // 幼幼班 as it would cost in this cart: counted as one more course when it is not in yet.
+  const starterCount = cartCount + (starterInCart ? 0 : 1);
+  const starterAddon = !offer || offer.starterAddonPriceTwd === undefined ? undefined
+    : starterCount >= (offer.starterFreeFromCourses ?? 3) ? 0 : offer.starterAddonPriceTwd;
   const canAddMore = added.length < courses.length;
   const completesSet = added.length + 1 === courses.length;
   const nudge = canAddMore && next > now
@@ -155,7 +169,7 @@ export function AddCoursesPanel({ courses, plans, added, cartCount, offer, separ
           {nudge && <p className="mb-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700" data-testid="add-courses-offer"><Sparkles className="h-4 w-4 shrink-0" />{nudge}</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             {courses.map((course) => (
-              <CourseCard key={course.slug} course={course} plans={plans[course.slug] ?? "loading"} added={added.find((item) => item.slug === course.slug)} onAdd={onAdd} onRemove={onRemove} />
+              <CourseCard key={course.slug} course={course} plans={plans[course.slug] ?? "loading"} addonPrice={course.slug === STARTER_COURSE ? starterAddon : undefined} added={added.find((item) => item.slug === course.slug)} onAdd={onAdd} onRemove={onRemove} />
             ))}
             {separate && (
               <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card" data-testid="add-course-separate">

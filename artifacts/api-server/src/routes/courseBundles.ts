@@ -5,6 +5,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { usersTable, courseBundlesTable as bundles, commerceSettingsTable } from "@workspace/db/schema";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
 import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
+import { starterAddonTerms } from "../lib/multiCoursePricing";
 import { createCohortGatewayCheckout } from "../lib/cohortGateways";
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { getBaseUrl } from "../lib/base-url";
@@ -34,21 +35,27 @@ async function admin(req:Request,res:Response,next:NextFunction) {
 // The offer as the pages need it: the two-course amount as before, plus what three courses take off and the order's limit.
 async function offerPayload() {
   const offer = await readDualCourseOffer();
-  return { enabled: offer.enabled, discountTwd: offer.discountTwd, tripleDiscountTwd: multiCourseDiscountTwd(offer, 3), quadDiscountTwd: multiCourseDiscountTwd(offer, 4), maxCourses: MAX_ORDER_COURSES };
+  const starter = starterAddonTerms(offer);
+  return { enabled: offer.enabled, discountTwd: offer.discountTwd, tripleDiscountTwd: multiCourseDiscountTwd(offer, 3), quadDiscountTwd: multiCourseDiscountTwd(offer, 4), maxCourses: MAX_ORDER_COURSES,
+    starterAddonPriceTwd: starter.addonPriceTwd, starterFreeFromCourses: starter.freeFromCourses };
 }
 router.get("/course-bundles/offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await offerPayload()); }));
 router.get("/admin/dual-course-offer",admin,run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await offerPayload()); }));
 router.put("/admin/dual-course-offer",requireSameOrigin,admin,run(async (req,res) => {
-  const {enabled,discountTwd,tripleDiscountTwd,quadDiscountTwd} = req.body ?? {};
+  const {enabled,discountTwd,tripleDiscountTwd,quadDiscountTwd,starterAddonPriceTwd,starterFreeFromCourses} = req.body ?? {};
   if (typeof enabled !== "boolean" || !Number.isSafeInteger(discountTwd) || discountTwd < 0) throw new CohortCheckoutError("請提供啟用狀態與非負整數折扣金額");
   for (const tier of [tripleDiscountTwd,quadDiscountTwd]) {
     if (tier !== undefined && (!Number.isSafeInteger(tier) || tier < 0)) throw new CohortCheckoutError("三門與四門以上的折扣須為非負整數");
   }
+  if (starterAddonPriceTwd !== undefined && (!Number.isSafeInteger(starterAddonPriceTwd) || starterAddonPriceTwd < 0)) throw new CohortCheckoutError("幼幼班加購價須為非負整數");
+  if (starterFreeFromCourses !== undefined && (!Number.isSafeInteger(starterFreeFromCourses) || starterFreeFromCourses < 2 || starterFreeFromCourses > MAX_ORDER_COURSES)) throw new CohortCheckoutError(`幼幼班免費的門數須為 2 到 ${MAX_ORDER_COURSES} 的整數`);
   // A tier left out of the request keeps whatever was stored before.
-  const previous = await readDualCourseOffer() as { tripleDiscountTwd?: unknown; quadDiscountTwd?: unknown };
+  const previous = await readDualCourseOffer() as { tripleDiscountTwd?: unknown; quadDiscountTwd?: unknown; starterAddonPriceTwd?: unknown; starterFreeFromCourses?: unknown };
   const keep = (sent: unknown, stored: unknown) => sent ?? (Number.isSafeInteger(stored) ? stored : undefined);
   const triple = keep(tripleDiscountTwd, previous.tripleDiscountTwd), quad = keep(quadDiscountTwd, previous.quadDiscountTwd);
-  const value = {enabled,discountTwd,...(triple === undefined ? {} : {tripleDiscountTwd: triple}),...(quad === undefined ? {} : {quadDiscountTwd: quad})} as {enabled:boolean;discountTwd:number};
+  const addon = keep(starterAddonPriceTwd, previous.starterAddonPriceTwd), freeFrom = keep(starterFreeFromCourses, previous.starterFreeFromCourses);
+  const value = {enabled,discountTwd,...(triple === undefined ? {} : {tripleDiscountTwd: triple}),...(quad === undefined ? {} : {quadDiscountTwd: quad}),
+    ...(addon === undefined ? {} : {starterAddonPriceTwd: addon}),...(freeFrom === undefined ? {} : {starterFreeFromCourses: freeFrom})} as {enabled:boolean;discountTwd:number};
   await db.insert(commerceSettingsTable).values({key:"dual_course_offer",value}).onConflictDoUpdate({
     target:commerceSettingsTable.key,set:{value,updatedAt:new Date()},
   });
