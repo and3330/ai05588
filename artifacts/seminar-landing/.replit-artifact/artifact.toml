@@ -131,6 +131,14 @@ from = "/replit-credits/"
 to = "/replit-credits/index.html"
 
 [[services.production.rewrites]]
+from = "/seminar-offer"
+to = "/seminar-offer/index.html"
+
+[[services.production.rewrites]]
+from = "/seminar-offer/"
+to = "/seminar-offer/index.html"
+
+[[services.production.rewrites]]
 from = "/checkout"
 to = "/checkout/index.html"
 

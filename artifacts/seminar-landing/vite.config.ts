@@ -224,6 +224,7 @@ const NOINDEX_ROUTES: string[] = [
   "/capture",
   "/course/ai-video/checkout",
   "/global/checkout",
+  "/seminar-offer", // 說明會限定方案收單頁，只靠連結進來
 ];
 
 function escapeHtmlAttr(value: string): string {

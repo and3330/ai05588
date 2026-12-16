@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db } from "@workspace/db";
-import { and, desc, eq, sql } from "drizzle-orm";
-import { usersTable, courseBundlesTable as bundles, commerceSettingsTable } from "@workspace/db/schema";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { usersTable, courseBundlesTable as bundles, commerceSettingsTable, coursesTable } from "@workspace/db/schema";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
-import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
+import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, readSeminarOffer, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
 import { starterAddonTerms } from "../lib/multiCoursePricing";
+import { SEMINAR_OFFER_KEY, SEMINAR_GIFT_COURSES, validSeminarPrice, validSeminarGifts } from "../lib/seminarOffer";
 import { createCohortGatewayCheckout } from "../lib/cohortGateways";
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { getBaseUrl } from "../lib/base-url";
@@ -61,11 +62,31 @@ router.put("/admin/dual-course-offer",requireSameOrigin,admin,run(async (req,res
   });
   res.json(await offerPayload());
 }));
+// The after-seminar prices (說明會限定方案), shown on /seminar-offer and charged only to orders that ask for them.
+async function seminarOfferPayload() {
+  const offer = await readSeminarOffer();
+  const courses = await db.select({slug:coursesTable.slug,title:coursesTable.title}).from(coursesTable).where(inArray(coursesTable.slug,[...SEMINAR_GIFT_COURSES]));
+  const title = (slug:string) => courses.find(c => c.slug === slug)?.title ?? slug;
+  return { ...offer, gifts: offer.giftCourseSlugs.map(slug => ({slug,title:title(slug)})),
+    giftChoices: SEMINAR_GIFT_COURSES.map(slug => ({slug,title:title(slug)})) };
+}
+router.get("/seminar-offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await seminarOfferPayload()); }));
+router.get("/admin/seminar-offer",admin,run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await seminarOfferPayload()); }));
+router.put("/admin/seminar-offer",requireSameOrigin,admin,run(async (req,res) => {
+  const {enabled,entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd,giftCourseSlugs} = req.body ?? {};
+  if (typeof enabled !== "boolean" || ![entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd].every(validSeminarPrice)) throw new CohortCheckoutError("請提供啟用狀態與三個正整數價格");
+  if (!validSeminarGifts(giftCourseSlugs)) throw new CohortCheckoutError("贈送課程選項無效");
+  const value = {enabled,entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd,giftCourseSlugs} as unknown as {enabled:boolean;discountTwd:number};
+  await db.insert(commerceSettingsTable).values({key:SEMINAR_OFFER_KEY,value}).onConflictDoUpdate({
+    target:commerceSettingsTable.key,set:{value,updatedAt:new Date()},
+  });
+  res.json(await seminarOfferPayload());
+}));
 router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => {
   let bundleId:string|undefined;
   try {
     const b = req.body ?? {};
-    for (const key of ["attendancePolicyVersion","bundleOfferCode","paymentMethod","name","email","phone","password","contractVersion","partnerCode","coupon","couponCode","discountCode","referralCode","source"]) {
+    for (const key of ["attendancePolicyVersion","bundleOfferCode","seminarOfferCode","paymentMethod","name","email","phone","password","contractVersion","partnerCode","coupon","couponCode","discountCode","referralCode","source"]) {
       if (b[key] !== undefined && (typeof b[key] !== "string" || b[key].length > 500)) throw new CohortCheckoutError("結帳欄位格式無效");
     }
     validateBundleInput(b);

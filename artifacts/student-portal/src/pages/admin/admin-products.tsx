@@ -11,6 +11,7 @@ import { ArrowLeft, ExternalLink, LockKeyhole } from "lucide-react";
 import { MONTHLY_LIVE_SALE_PATH, STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref, isCentralPricedPlanCode, isManagedPlanCode, isManagedProductSlug } from "@/lib/course-center";
 import { PlanEditorDialog, formatPlanPrice, type CourseOption, type Plan, type PlanDependencies, type TmplOption } from "@/components/products/plan-editor";
 import { CommercePricingPanel } from "@/components/products/commerce-pricing-panel";
+import { SeminarOfferPanel } from "@/components/products/seminar-offer-panel";
 import { StaffContentConfig } from "@/components/cohorts/staff-content-config";
 
 function Badge({ children, variant, className = "" }: { children: React.ReactNode; variant?: "outline" | "secondary" | "destructive"; className?: string }) {
@@ -567,6 +568,8 @@ export default function AdminProducts() {
         )}
 
         {(<>
+        <SeminarOfferPanel />
+
         <Card data-testid="dual-course-offer-section">
           <CardHeader>
             <CardTitle className="text-lg">多門課合購優惠（結帳頁購物車）</CardTitle>

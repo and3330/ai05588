@@ -36,6 +36,7 @@ const Global = lazy(() => import("./pages/Global"));
 const GlobalCheckout = lazy(() => import("./pages/GlobalCheckout"));
 const Showcase = lazy(() => import("./pages/Showcase"));
 const SeminarAd = lazy(() => import("./pages/SeminarAd"));
+const SeminarOffer = lazy(() => import("./pages/SeminarOffer"));
 const Index2 = lazy(() => import("./pages/Index2"));
 const Academy = lazy(() => import("./pages/Academy"));
 const AiEmployeePack = lazy(() => import("./pages/AiEmployeePack"));
@@ -93,6 +94,8 @@ function Router() {
         <Route path="/webout" component={CourseCheckout} />
         <Route path="/vsl" component={Vsl} />
         <Route path="/seminar" component={SeminarAd} />
+        {/* 說明會限定方案：三張卡片的收單頁，只靠連結進來。 */}
+        <Route path="/seminar-offer" component={SeminarOffer} />
         <Route path="/index2" component={Index2} />
         <Route path="/academy">
           {() => <Redirect to={`/${window.location.search}${window.location.hash}`} replace />}
