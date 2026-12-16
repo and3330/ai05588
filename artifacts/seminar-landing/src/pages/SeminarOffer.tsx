@@ -10,7 +10,7 @@ import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/Purcha
 
 type Mode = "physical" | "live";
 type Card = "entrepreneur" | "staff" | "bundle";
-type Offer = { enabled: boolean; entrepreneurPriceTwd: number; staffPriceTwd: number; bundlePriceTwd: number; gifts: { slug: string; title: string }[] };
+type Offer = { enabled: boolean; entrepreneurPriceTwd: number; staffPriceTwd: number; bundlePriceTwd: number; gifts: { slug: string; title: string; voucherMode: Mode | null }[] };
 type Pkg = { planCode: string; title: string; deliveryMode: Mode; newStudentPriceTwd: number; alumniPriceTwd: number; isActive: boolean };
 type Catalogue = {
   packages: Pkg[]; isAlumni: boolean; policy: { version: string; text: string } | null;
@@ -18,6 +18,7 @@ type Catalogue = {
 };
 type User = { name: string; email: string };
 type Region = "tw" | "intl";
+type Applied = { code: string; discountAmount: number; finalPrice: number; basePrice: number; planCode: string };
 
 const SEMINAR_OFFER_CODE = "seminar";
 const MODE_LABEL: Record<Mode, string> = { physical: "實體課", live: "直播課" };
@@ -68,6 +69,10 @@ export default function SeminarOffer() {
   const [region, setRegion] = useState<Region>("tw"); const [method, setMethod] = useState("");
   const [agreed, setAgreed] = useState(false); const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  // Discount code: single-course cards only, applied to the seminar price. Never on the big package.
+  const [codeInput, setCodeInput] = useState("");
+  const [applied, setApplied] = useState<Applied | null>(null);
+  const [codeError, setCodeError] = useState(""); const [codeBusy, setCodeBusy] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -95,7 +100,8 @@ export default function SeminarOffer() {
       if (!staff.ok || !Array.isArray(staff.data.packages)) throw new Error("packages");
       const d = staff.data, policy = d.attendancePolicy, ent = d.entrepreneurOffer, live = d.monthlyLiveOffer;
       setOffer({ enabled: o.enabled, entrepreneurPriceTwd: o.entrepreneurPriceTwd, staffPriceTwd: o.staffPriceTwd, bundlePriceTwd: o.bundlePriceTwd,
-        gifts: (o.gifts as { slug: unknown; title: unknown }[]).filter((gift) => typeof gift.slug === "string" && typeof gift.title === "string") as Offer["gifts"] });
+        gifts: (o.gifts as { slug: unknown; title: unknown; voucherMode?: unknown }[]).filter((gift) => typeof gift.slug === "string" && typeof gift.title === "string")
+          .map((gift) => ({ slug: gift.slug as string, title: gift.title as string, voucherMode: gift.voucherMode === "physical" || gift.voucherMode === "live" ? gift.voucherMode : null })) });
       setCatalogue({
         packages: (d.packages as Pkg[]).filter((pack) => pack.isActive), isAlumni: d.isAlumni === true,
         policy: policy && typeof policy.version === "string" && policy.version && typeof policy.text === "string" && policy.text.trim() ? { version: policy.version, text: policy.text } : null,
@@ -116,7 +122,12 @@ export default function SeminarOffer() {
   // Same rule as the server: a returning student keeps their own package price when it is lower.
   const staffPriceFor = (pack: Pkg | undefined) => !offer ? 0
     : alumni && pack && pack.alumniPriceTwd > 0 ? Math.min(offer.staffPriceTwd, pack.alumniPriceTwd) : offer.staffPriceTwd;
-  const expected = !offer || !card ? 0 : card === "entrepreneur" ? offer.entrepreneurPriceTwd : card === "bundle" ? offer.bundlePriceTwd : staffPriceFor(pkg);
+  const seminarPrice = !offer || !card ? 0 : card === "entrepreneur" ? offer.entrepreneurPriceTwd : card === "bundle" ? offer.bundlePriceTwd : staffPriceFor(pkg);
+  const codeAllowed = card === "entrepreneur" || card === "staff";
+  const codePlan = card === "entrepreneur" ? catalogue?.entrepreneur?.planCode ?? "" : card === "staff" ? pkg?.planCode ?? "" : "";
+  // A code counts only for the plan and price it was checked against.
+  const activeCode = codeAllowed && applied && applied.planCode === codePlan && applied.basePrice === seminarPrice ? applied : null;
+  const expected = activeCode ? activeCode.finalPrice : seminarPrice;
   const publicStaffTwd = packages.length ? Math.max(...packages.map((pack) => pack.newStudentPriceTwd)) : 0;
   const publicEntTwd = catalogue?.entrepreneur?.priceTwd ?? 0;
   const gateway = GATEWAYS.find((entry) => entry.id === method);
@@ -143,6 +154,26 @@ export default function SeminarOffer() {
     catch { setError("登出失敗，仍以目前帳號登入。請重試，避免以錯誤帳號付款。"); return; }
     setUser(null); setPassword("");
   }
+  async function checkCode(raw: string): Promise<Applied | string> {
+    const code = raw.trim().toUpperCase();
+    if (!code) return "請輸入優惠碼";
+    if (!codeAllowed) return "大套裝已是優惠價，不可再使用優惠碼";
+    if (!codePlan || !(seminarPrice > 0)) return card === "staff" ? "請先選擇上課方式，再套用優惠碼" : "方案尚未載入完成";
+    try {
+      const response = await fetch(`/api/partner/validate/${encodeURIComponent(code)}?basePrice=${seminarPrice}&planCode=${encodeURIComponent(codePlan)}`);
+      const data = await readJson(response);
+      if (!response.ok || data.valid !== true || !Number.isSafeInteger(data.finalPrice) || data.finalPrice <= 0) return data.message || "此優惠碼無效、已失效，或不適用此方案";
+      return { code: String(data.code ?? code), discountAmount: seminarPrice - data.finalPrice, finalPrice: data.finalPrice, basePrice: seminarPrice, planCode: codePlan };
+    } catch { return "無法確認優惠碼，請稍後再試"; }
+  }
+  async function applyCode() {
+    if (codeBusy) return;
+    setCodeBusy(true); setCodeError(""); setError("");
+    const result = await checkCode(codeInput);
+    if (typeof result === "string") { setApplied(null); setCodeError(result); } else setApplied(result);
+    setCodeBusy(false);
+  }
+  function clearCode() { setApplied(null); setCodeInput(""); setCodeError(""); }
   function validate(): string | null {
     if (!offer || !catalogue) return "方案尚未載入完成";
     if (!card) return "請先選擇方案";
@@ -167,6 +198,16 @@ export default function SeminarOffer() {
     event.preventDefault(); if (busy) return; setError("");
     const problem = validate(); if (problem) { setError(problem); return; }
     setBusy(true);
+    // A typed code that was never applied is checked now; an invalid one stops payment
+    // instead of silently charging the full seminar price.
+    let code = activeCode;
+    if (codeAllowed && codeInput.trim() && !code) {
+      const result = await checkCode(codeInput);
+      if (typeof result === "string") { setCodeError(result); setError(`優惠碼未套用：${result}。請修正或清除優惠碼後再付款。`); setBusy(false); return; }
+      setApplied(result); code = result;
+    }
+    const total = code ? code.finalPrice : seminarPrice;
+    if (gateway!.min && total < gateway!.min) { setError(`${gateway!.label}最低金額為 ${twd(gateway!.min)}，請選擇其他付款方式`); setBusy(false); return; }
     try {
       const items = card === "entrepreneur" ? [{ planCode: catalogue!.entrepreneur!.planCode }]
         : [{ planCode: pkg!.planCode }, { planCode: catalogue!.monthlyLivePlan! }];
@@ -176,6 +217,7 @@ export default function SeminarOffer() {
           seminarOfferCode: SEMINAR_OFFER_CODE, bundleOfferCode: card === "bundle" ? `entrepreneur-staff-${pkg!.deliveryMode}` : undefined, items,
           gateway: gateway!.gateway, installment: gateway!.installment, paymentMethod: gateway!.paymentMethod,
           name: user ? user.name : name.trim(), email: user ? user.email : email.trim(), password: user ? undefined : password, phone,
+          partnerCode: code ? code.code : undefined,
           contractVersion: CONTRACT_VERSION, referralCode: localStorage.getItem("referral_code") || undefined, source: `seminar_offer:${card}`,
           ...(needsMode ? { attendanceConsent: true, attendancePolicyVersion: catalogue!.policy!.version } : {}),
         }),
@@ -184,7 +226,7 @@ export default function SeminarOffer() {
       if (!response.ok) throw new Error(data.message || "建立付款失敗，未完成任何扣款");
       if (!Number.isSafeInteger(data.amountTwd) || data.amountTwd <= 0) throw new Error("伺服器未提供有效應付金額，未前往付款");
       // Never send a buyer to pay an amount other than the one on the page.
-      if (data.amountTwd !== expected) { setReload((n) => n + 1); throw new Error(`伺服器確認的應付金額為 ${twd(data.amountTwd)}，與頁面顯示不同，尚未付款。價格已重新載入，請確認後再付款。`); }
+      if (data.amountTwd !== total) { setReload((n) => n + 1); throw new Error(`伺服器確認的應付金額為 ${twd(data.amountTwd)}，與頁面顯示不同，尚未付款。價格已重新載入，請確認後再付款。`); }
       const id = data.bundleId ?? data.registrationId;
       if (id != null && data.statusToken) { try { sessionStorage.setItem(`bundle-status:${id}`, data.statusToken); } catch { /* token also in session */ } }
       const payment: CohortPayment = { ...(data.checkout?.type ? data.checkout : data), registrationId: undefined, statusToken: undefined };
@@ -196,13 +238,16 @@ export default function SeminarOffer() {
   const field = "w-full px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm disabled:opacity-60";
   const label = "block text-sm font-medium mb-1.5";
   const cta = "w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-black text-base bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed";
+  // The package's own voucher plus one for each gift course that sells class vouchers.
+  const bundleVouchers = 1 + (offer?.gifts.filter((gift) => gift.voucherMode).length ?? 0);
+  const giftLabel = (gift: Offer["gifts"][number]) => gift.voucherMode ? `${gift.title}（含${MODE_LABEL[gift.voucherMode]}選課券一張）` : gift.title;
   const cards: { id: Card; name: string; price: number; publicPrice: number; lines: string[]; best?: boolean }[] = offer ? [
     { id: "entrepreneur", name: "AI 創業家", price: offer.entrepreneurPriceTwd, publicPrice: publicEntTwd,
       lines: ["AI 創業家完整線上課程", "付款後立即開通"] },
     { id: "staff", name: "AI 超級員工", price: offer.staffPriceTwd, publicPrice: publicStaffTwd,
       lines: ["AI 超級員工錄播課程一年", "一堂實體課或直播課（日期付款後再選）", "每月直播一年"] },
     { id: "bundle", name: "大套裝｜創業家＋超級員工", price: offer.bundlePriceTwd, publicPrice: publicEntTwd && publicStaffTwd ? publicEntTwd + publicStaffTwd : 0, best: true,
-      lines: ["AI 創業家＋AI 超級員工兩門課", "一堂實體課或直播課（日期付款後再選）", "每月直播一年"] },
+      lines: ["AI 創業家＋AI 超級員工兩門課", bundleVouchers > 1 ? `共 ${bundleVouchers} 張選課券：AI 超級員工一堂（實體或直播）＋下方贈送課程，日期付款後再選` : "一堂實體課或直播課（日期付款後再選）", "每月直播一年"] },
   ] : [];
   const chosen = cards.find((entry) => entry.id === card);
   const detailsStep = needsMode ? 3 : 2;
@@ -259,7 +304,7 @@ export default function SeminarOffer() {
                       <ul className="mt-4 flex-1 space-y-2 text-sm leading-relaxed">
                         {entry.lines.map((line) => <li key={line} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />{line}</li>)}
                         {entry.id === "bundle" && offer.gifts.map((gift) => (
-                          <li key={gift.slug} className="flex gap-2 font-bold" data-testid={`text-seminar-gift-${gift.slug}`}><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />加贈 {gift.title}</li>
+                          <li key={gift.slug} className="flex gap-2 font-bold" data-testid={`text-seminar-gift-${gift.slug}`}><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />加贈 {giftLabel(gift)}</li>
                         ))}
                       </ul>
                       <span className={`mt-5 block rounded-xl py-2.5 text-center text-sm font-black ${on ? "bg-gradient-to-r from-primary to-accent text-white" : "border border-primary text-primary"}`}>
@@ -362,6 +407,27 @@ export default function SeminarOffer() {
                               })}
                             </div>
                           </div>
+                          {codeAllowed ? (
+                            <div data-testid="seminar-code">
+                              <label className={label} htmlFor="so-code">優惠碼（選填）</label>
+                              <div className="flex gap-2">
+                                <input id="so-code" className={`${field} uppercase`} autoComplete="off" value={codeInput} disabled={busy}
+                                  onChange={(e) => { setCodeInput(e.target.value); setApplied(null); setCodeError(""); setError(""); }}
+                                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applyCode(); } }}
+                                  aria-invalid={!!codeError} aria-describedby="so-code-status" data-testid="input-seminar-code" />
+                                {activeCode ? (
+                                  <button type="button" onClick={clearCode} disabled={busy} className="shrink-0 rounded-xl border border-border px-4 text-sm font-bold" data-testid="button-seminar-code-clear">移除</button>
+                                ) : (
+                                  <button type="button" onClick={() => void applyCode()} disabled={busy || codeBusy || !codeInput.trim()} className="shrink-0 rounded-xl border border-primary px-4 text-sm font-bold text-primary disabled:opacity-50" data-testid="button-seminar-code-apply">{codeBusy ? "確認中…" : "套用"}</button>
+                                )}
+                              </div>
+                              <p id="so-code-status" role="status" className={`mt-1 text-xs ${codeError ? "text-destructive" : "text-primary"}`} data-testid="text-seminar-code-status">
+                                {codeError || (activeCode ? `已套用 ${activeCode.code}，折抵 ${twd(activeCode.discountAmount)}` : "")}
+                              </p>
+                            </div>
+                          ) : card === "bundle" && (
+                            <p className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground" data-testid="text-seminar-code-bundle">大套裝已是最優惠價格，不適用優惠碼。</p>
+                          )}
                           <details className="rounded-xl border border-border p-3 text-sm"><summary className="cursor-pointer font-bold">購課合約（{CONTRACT_VERSION}）</summary><div className="mt-3 max-h-64 overflow-auto"><PurchaseAgreementContent /></div></details>
                           {needsMode && (catalogue.policy ? (
                             <label className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3" data-testid="label-seminar-attendance">
@@ -389,13 +455,16 @@ export default function SeminarOffer() {
                       <div className="text-xs text-muted-foreground mb-1">訂單摘要</div>
                       <h2 className="text-lg font-black mb-3">{chosen.name}{needsMode && pkg ? `・${MODE_LABEL[pkg.deliveryMode]}` : ""}</h2>
                       <div className="space-y-1.5 pb-4 border-b border-border text-sm">
-                        {chosen.publicPrice > expected && (
+                        {chosen.publicPrice > seminarPrice && (
                           <div className="flex items-baseline justify-between"><span className="text-muted-foreground">原價</span><span className="line-through text-muted-foreground">{twd(chosen.publicPrice)}</span></div>
                         )}
-                        <div className="flex items-baseline justify-between"><span>說明會價</span><span className="font-bold">{twd(expected)}</span></div>
-                        {card === "staff" && alumni && expected < offer.staffPriceTwd && <p className="text-xs text-primary">已套用你的學員價。</p>}
+                        <div className="flex items-baseline justify-between"><span>說明會價</span><span className="font-bold">{twd(seminarPrice)}</span></div>
+                        {activeCode && (
+                          <div className="flex items-baseline justify-between text-primary" data-testid="text-seminar-code-discount"><span>優惠碼 {activeCode.code}</span><span className="font-bold">−{twd(activeCode.discountAmount)}</span></div>
+                        )}
+                        {card === "staff" && alumni && seminarPrice < offer.staffPriceTwd && <p className="text-xs text-primary">已套用你的學員價。</p>}
                         {card === "bundle" && offer.gifts.map((gift) => (
-                          <div key={gift.slug} className="flex items-baseline justify-between text-muted-foreground"><span>加贈 {gift.title}</span><span>免費</span></div>
+                          <div key={gift.slug} className="flex items-baseline justify-between text-muted-foreground"><span>加贈 {giftLabel(gift)}</span><span>免費</span></div>
                         ))}
                       </div>
                       <div className="flex items-baseline justify-between pt-4">
