@@ -44,17 +44,28 @@ export async function readSeminarOffer(tx: Tx | typeof db = db) {
   return seminarOfferTerms(row?.value);
 }
 /** One course given free with the seminar's big package: its cheapest online plan, as an order line at 0. */
-async function seminarGiftItem(tx: Tx, slug: string): Promise<CourseBundleItem> {
+/**
+ * Which plan a seminar gift borrows. A course that sells class vouchers (e.g. 幼幼班) is gifted
+ * with one voucher of its own; other courses are gifted as course access only.
+ */
+export async function seminarGiftPlan(tx: Tx | typeof db, slug: string) {
   const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, slug));
   const [product] = await tx.select().from(productsTable).where(eq(productsTable.slug, slug));
   const candidates = product ? await tx.select().from(productPlansTable).where(eq(productPlansTable.productId, product.id)) : [];
   // A gift does not need the plan to be on sale; it only borrows what the plan unlocks.
-  const [plan] = candidates.filter(p => p.grantsCourseCodes.length === 1 && p.grantsCourseCodes[0] === slug &&
-    !p.includesPhysicalClass && !p.seatDeliveryMode && (p.partySize ?? 1) <= 1)
-    .sort((a,b) => Number(b.isActive) - Number(a.isActive) || a.price - b.price || a.id - b.id);
-  if (!course?.isActive || !plan) throw new CohortCheckoutError("說明會方案的贈送課程尚未設定完成，暫時無法付款", 409);
+  const single = candidates.filter(p => p.grantsCourseCodes.length === 1 && p.grantsCourseCodes[0] === slug && (p.partySize ?? 1) <= 1);
+  const order = (a: typeof single[number], b: typeof single[number]) => Number(b.isActive) - Number(a.isActive) || a.price - b.price || a.id - b.id;
+  const [voucherPlan] = single.filter(p => p.includesPhysicalClass && (p.seatDeliveryMode === "physical" || p.seatDeliveryMode === "live")).sort(order);
+  const [plan] = voucherPlan ? [voucherPlan] : single.filter(p => !p.includesPhysicalClass && !p.seatDeliveryMode).sort(order);
+  return { course: course?.isActive ? course : null, plan: plan ?? null,
+    voucherMode: voucherPlan ? voucherPlan.seatDeliveryMode as "physical" | "live" : null };
+}
+async function seminarGiftItem(tx: Tx, slug: string): Promise<CourseBundleItem> {
+  const { course, plan, voucherMode } = await seminarGiftPlan(tx, slug);
+  if (!course || !plan) throw new CohortCheckoutError("說明會方案的贈送課程尚未設定完成，暫時無法付款", 409);
   return { planId: plan.id, planCode: plan.code, planTitle: `說明會贈送｜${plan.title}`, courseSlug: course.slug, courseTitle: course.title,
-    onlineAmountTwd: 0, physicalAmountTwd: 0, addonAmountTwd: 0, addons: [], includesPhysicalClass: false, cohortId: null, registrationId: null,
+    ...(voucherMode ? { seatDeliveryMode: voucherMode, seatValidityMonths: 12 as const, isAlumni: false } : {}),
+    onlineAmountTwd: 0, physicalAmountTwd: 0, addonAmountTwd: 0, addons: [], includesPhysicalClass: !!voucherMode, cohortId: null, registrationId: null,
     grant: await snapshotPlan(tx, plan), cohort: null };
 }
 /**
@@ -99,7 +110,8 @@ export function validateBundleInput(input: BundleInput) {
   if ([input.coupon,input.couponCode,input.discountCode].some(code=>code?.trim())) throw new CohortCheckoutError("請使用優惠碼欄位，不可併用多種折扣");
   if (input.seminarOfferCode !== undefined) {
     if (input.seminarOfferCode !== SEMINAR_OFFER_CODE) throw new CohortCheckoutError("方案代碼無效");
-    if (input.partnerCode?.trim()) throw new CohortCheckoutError("說明會方案已是優惠價，不可再併用優惠碼");
+    // Single-course cards may take a discount code on top of the seminar price; the big package may not.
+    if (input.partnerCode?.trim() && input.bundleOfferCode !== undefined) throw new CohortCheckoutError("大套裝已是優惠價，不可再併用優惠碼");
   }
   if (input.items.length >= 2 && !input.bundleOfferCode &&
     !input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(c=>c===i.planCode)) && input.partnerCode?.trim()) throw new CohortCheckoutError("雙課優惠不可與優惠碼併用");

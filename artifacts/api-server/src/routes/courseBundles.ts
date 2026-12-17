@@ -4,7 +4,7 @@ import { db } from "@workspace/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { usersTable, courseBundlesTable as bundles, commerceSettingsTable, coursesTable } from "@workspace/db/schema";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
-import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, readSeminarOffer, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
+import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, readSeminarOffer, seminarGiftPlan, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
 import { starterAddonTerms } from "../lib/multiCoursePricing";
 import { SEMINAR_OFFER_KEY, SEMINAR_GIFT_COURSES, validSeminarPrice, validSeminarGifts } from "../lib/seminarOffer";
 import { createCohortGatewayCheckout } from "../lib/cohortGateways";
@@ -67,7 +67,9 @@ async function seminarOfferPayload() {
   const offer = await readSeminarOffer();
   const courses = await db.select({slug:coursesTable.slug,title:coursesTable.title}).from(coursesTable).where(inArray(coursesTable.slug,[...SEMINAR_GIFT_COURSES]));
   const title = (slug:string) => courses.find(c => c.slug === slug)?.title ?? slug;
-  return { ...offer, gifts: offer.giftCourseSlugs.map(slug => ({slug,title:title(slug)})),
+  // voucherMode: the gift comes with one class voucher of that mode (null = course access only).
+  const gifts = await Promise.all(offer.giftCourseSlugs.map(async slug => ({slug,title:title(slug),voucherMode:(await seminarGiftPlan(db,slug)).voucherMode})));
+  return { ...offer, gifts,
     giftChoices: SEMINAR_GIFT_COURSES.map(slug => ({slug,title:title(slug)})) };
 }
 router.get("/seminar-offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await seminarOfferPayload()); }));

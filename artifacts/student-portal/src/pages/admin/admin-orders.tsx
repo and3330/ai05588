@@ -52,6 +52,8 @@ interface Order {
   } | null;
   /** Single purchases by existing members: the queued welcome letter's status. */
   welcomeEmail?: string | null;
+  /** A course order marked paid by hand whose courses were never opened: offer 補開通. */
+  needsFulfillment?: boolean;
 }
 
 const AUTO_INVOICE_GATEWAYS = ["ecpay", "newebpay"];
@@ -1879,6 +1881,25 @@ export default function AdminOrders() {
     setRemindingId(null);
   };
 
+  // An order marked paid by hand before that opened anything: open its courses and vouchers now.
+  const handleFulfillPaid = async (order: Order) => {
+    if (!window.confirm(`補開通訂單 ${order.orderNumber}？\n會開通這筆訂單買的全部課程、發上課券、送 500 積分並寄歡迎信。已經給過的不會重複給。`)) return;
+    const key = `${order.source}-${order.id}`;
+    setResendingId(key);
+    setResendMsg(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/fulfill-paid`, { method: "POST", credentials: "include" });
+      const data = await res.json().catch(() => ({}));
+      setResendMsg({ id: key, ok: res.ok, text: res.ok
+        ? (data.settlement?.needsReview ? "已開通；保留的梯次名額已過期，請到梯次管理確認座位" : "已開通全部課程與上課券")
+        : (data.message || `開通失敗（${res.status}）`) });
+      if (res.ok) await fetchOrders();
+    } catch {
+      setResendMsg({ id: key, ok: false, text: "開通失敗，請檢查網路後再試" });
+    }
+    setResendingId(null);
+  };
+
   const handleResendWelcome = async (order: Order) => {
     if (!window.confirm(`補寄歡迎信至 ${order.userEmail || "此學員的登入信箱"}？此操作不會重複發課。`)) return;
     const id = order.id;
@@ -2531,6 +2552,17 @@ export default function AdminOrders() {
                           <GrantStatusBadge grantStatus={order.grantStatus} />
                           {order.welcomeEmail && <WelcomeBadge status={order.welcomeEmail} />}
                         </button>
+                      ) : order.needsFulfillment ? (
+                        <div className="flex flex-col items-center gap-1" data-testid="order-needs-fulfillment">
+                          <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-700">已付款，尚未開通</span>
+                          <button type="button" onClick={() => handleFulfillPaid(order)} disabled={resendingId === `${order.source}-${order.id}`}
+                            className="px-2 py-1 rounded text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50" data-testid="button-fulfill-paid">
+                            {resendingId === `${order.source}-${order.id}` ? "開通中…" : "補開通"}
+                          </button>
+                          {resendMsg && resendMsg.id === `${order.source}-${order.id}` && (
+                            <span role="status" className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>{resendMsg.text}</span>
+                          )}
+                        </div>
                       ) : order.fulfillment ? (
                         <OrderFulfillmentCell fulfillment={order.fulfillment} />
                       ) : (

@@ -71,3 +71,4 @@
 - [員工包本地金流](employee-pack-local-payments.md) — 中文綠界／藍新僅一次付清，初階 NT$890、進階 NT$1,980；英文與原有美金付款保留。
 - [Course bundle finance policy](course-bundle-finance-policy.md) — 組合包是課程訂單，不是積分儲值；整單營收只能計一次，未核定分攤規則前獨立列示。
 - [發布版本核對](published-revision-verification.md) — 工作區發布標記不代表正式站版本一致；功能消失先核對建置來源與路由，勿回滾已核准頁面。
+- [說明會方案優惠碼與選課券](seminar-offer-coupon.md) — 單堂可用優惠碼、大套裝不可；大套裝含超級員工＋幼幼班兩張選課券。
