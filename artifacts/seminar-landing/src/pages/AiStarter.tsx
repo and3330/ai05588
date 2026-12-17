@@ -4,6 +4,7 @@ import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { ClassCalendar } from "../components/ClassCalendar";
 import { SellCaseRegistrationModal } from "../components/SellCaseRegistrationModal";
+import { EventSeriesSignup } from "../components/EventSeriesSignup";
 import { courseFunnel, seminarRegistrationUrl, useCourseSeminar } from "../lib/courseSeminar";
 
 /**
@@ -18,6 +19,17 @@ import { courseFunnel, seminarRegistrationUrl, useCourseSeminar } from "../lib/c
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 const LINE_URL = "https://lin.ee/xTi1XBz";
 const img = (name: string) => `${base}/images/ai-starter/${name}.webp`;
+/**
+ * The SellCase series of in-person sessions (台北、台中、高雄) people can sign up for from
+ * this page. Its sign-up form is shown at the bottom; set to "" to take the section away.
+ */
+const IN_PERSON_SERIES = "ai-future";
+/** Under every sign-up block: jump to the session picker at the bottom of the page. */
+const SessionsLink = () => IN_PERSON_SERIES ? (
+  <a href="#in-person" data-testid="starter-sessions-link" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-lg font-bold text-primary underline underline-offset-4">
+    想到現場聽？選地區與梯次報名實體講座<ArrowRight className="h-5 w-5" aria-hidden="true" />
+  </a>
+) : null;
 
 const SHOWCASE_VIDEOS = [
   { title: "橘貓主廚牛肉麵", note: "讓想像中的角色，成為影片主角。", file: "orange-cat-chef" },
@@ -111,6 +123,7 @@ function Actions({ className = "", plans = [], seminar = null }: { className?: s
           <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={secondary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問我們</a>
         </div>
         <p className="mt-3 text-base text-muted-foreground">先聽免費線上說明會，了解課程內容與開課時間，再決定要不要報名。</p>
+        <SessionsLink />
       </div>
     );
   }
@@ -123,13 +136,17 @@ function Actions({ className = "", plans = [], seminar = null }: { className?: s
           {second && <a href={checkoutHref(second.code)} className={secondary} data-testid="starter-buy-second">{planLabel(second, false)}<ArrowRight className="h-5 w-5" /></a>}
         </div>
         <p className="mt-3 text-base text-muted-foreground">付款後到學員後台選上課梯次。還有問題？<a href={LINE_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-primary underline" data-testid="starter-line">加 LINE 問我們</a></p>
+        <SessionsLink />
       </div>
     );
   }
   return (
-    <div className={`flex flex-col gap-3 sm:flex-row ${className}`}>
-      <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={primary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問開課時間</a>
-      <a href="/student-portal/register" className={secondary} data-testid="starter-register">先免費註冊<ArrowRight className="h-5 w-5" /></a>
+    <div className={className}>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={primary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問開課時間</a>
+        <a href="/student-portal/register" className={secondary} data-testid="starter-register">先免費註冊<ArrowRight className="h-5 w-5" /></a>
+      </div>
+      <SessionsLink />
     </div>
   );
 }
@@ -278,10 +295,19 @@ export default function AiStarter() {
             <div className="rounded-3xl bg-gradient-to-br from-[#1a1147] via-[#3b1d9a] to-[#0b6fa8] p-8 text-center text-white sm:p-12">
               <h2 className="text-3xl font-black sm:text-4xl">一個上午，帶走你的第一個 AI 人物</h2>
               <p className="mx-auto mt-3 max-w-xl text-lg leading-relaxed text-white/85">{plans.length > 0 ? "選好方案直接報名，付款後到學員後台選上課梯次。" : "開課時間與報名方式，加 LINE 問我們最快。也可以先免費註冊。"}</p>
-              <Actions className="mt-7 flex flex-col items-center [&_p]:text-white/80 [&_p_a]:text-white" plans={plans} seminar={seminarCta} />
+              <Actions className="mt-7 flex flex-col items-center [&_p]:text-white/80 [&_p_a]:text-white [&>a]:text-white" plans={plans} seminar={seminarCta} />
             </div>
           </div>
         </section>
+
+        {IN_PERSON_SERIES && (
+          <section id="in-person" className="scroll-mt-24 border-t border-border/60 bg-primary/[0.03] py-12 sm:py-16" data-testid="starter-in-person">
+            <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+              <Head eyebrow="In person" title="實體講座：選地區與梯次報名" note="台北、台中、高雄都有場次。先選地區，再選你方便的日期，填姓名、手機和 Email 就完成報名。" />
+              <EventSeriesSignup slug={IN_PERSON_SERIES} />
+            </div>
+          </section>
+        )}
       </main>
       <Footer />
       <FloatingBar plans={plans} seminar={seminarCta} />
