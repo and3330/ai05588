@@ -123,6 +123,8 @@ export async function handleAirwallexWebhook(req: Request, res: Response) {
       } else {
         console.log(`Unknown Airwallex payment type: ${metadata.type}`);
       }
+      // Any course purchase this payment completed gets the HK invoice by email, once.
+      void (await import("./lib/hkInvoice")).autoSendHkInvoiceForPayment({ airwallexIntentId: intent.id });
     }
 
     res.status(200).json({ received: true });

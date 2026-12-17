@@ -107,6 +107,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         } else {
           await handleCheckoutCompleted(session);
         }
+        // Any course purchase this session completed gets the HK invoice by email, once.
+        void (await import("./lib/hkInvoice")).autoSendHkInvoiceForPayment({ stripeSessionId: session.id });
         break;
       }
       case "checkout.session.expired": {

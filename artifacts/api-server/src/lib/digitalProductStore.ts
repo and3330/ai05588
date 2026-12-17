@@ -43,7 +43,11 @@ export function mailFrom(): string {
 }
 
 export const digitalStore: DigitalStore = {
-  notifyPaidPurchase: notice => notifyDigitalPurchase(notice),
+  notifyPaidPurchase: async notice => {
+    // After the payment has committed: Taiwan invoice or HK invoice, by where the money was collected.
+    void (await import("./digitalProductInvoice")).invoiceDigitalSale(notice);
+    await notifyDigitalPurchase(notice);
+  },
   transaction: fn => db.transaction(async tx => {
     const scoped: DigitalTx = {
       async lockPurchase(id) {

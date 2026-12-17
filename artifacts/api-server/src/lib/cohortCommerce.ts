@@ -8,7 +8,7 @@ import {
   purchaseAgreementsTable, partnerCodesTable, servicesTable, productPlanServicesTable,
   orderLinesTable, servicePurchasesTable,
 } from "@workspace/db/schema";
-import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
+import { grantCoursesFromSnapshot, promoteBuyerToFull, type CourseGrantSnapshot } from "./courseAccess";
 import { founderPrice } from "./commercePricing";
 import { normalizeDiscountPlan, type AppliedPartnerCode } from "../routes/partner";
 import { isEligibleCourseAddonSelection } from "./serviceCommercePolicy";
@@ -327,6 +327,7 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
     }))).onConflictDoNothing({ target: servicePurchasesTable.orderLineId });
   }
   await tx.update(usersTable).set({ isActive: true, lifecycleStage: "paid" }).where(eq(usersTable.id, row.userId));
+  await promoteBuyerToFull(row.userId, tx);
   await tx.update(registrations).set({
     paymentStatus: "paid", status: validHold ? "confirmed" : "needs_review", needsReview: !validHold,
     reviewReason: validHold ? null : "付款已收到，但保留名額已失效或班次異動；需人工確認座位，尚未退款",
@@ -354,6 +355,11 @@ export async function finalizeCohortPayment(input: CohortPaymentInput): Promise<
       void fulfillment.orderIdForCohortReference(input.gateway, input.reference)
         .then(orderId => orderId ? fulfillment.autoIssueInvoice(input.gateway, { orderId }) : undefined)
         .catch(err => console.error("Auto invoice lookup failed:", err));
+    } else {
+      // Stripe / Airwallex: the HK invoice by email, once per order.
+      void fulfillment.orderIdForCohortReference(input.gateway, input.reference)
+        .then(async orderId => orderId ? (await import("./hkInvoice")).autoSendHkInvoice(input.gateway, { orderId }) : undefined)
+        .catch(err => console.error("Auto HK invoice lookup failed:", err));
     }
   }
   return handled;
