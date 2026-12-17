@@ -31,6 +31,8 @@ const COUNTRY_CODES = [
   { code: "+44", label: "英國 +44" },
 ];
 const GATEWAYS: { region: Region; id: string; gateway: Gateway; paymentMethod?: string; installment?: number; label: string; note: string; min?: number }[] = [
+  // Stripe is offered first to buyers in Taiwan too; it is the same checkout as the overseas entry below.
+  { region: "tw", id: "stripe-tw", gateway: "stripe", label: "信用卡一次付清（Stripe）", note: "Stripe 安全加密刷卡，以新台幣計價" },
   { region: "tw", id: "newebpay-credit", gateway: "newebpay", paymentMethod: "credit", label: "信用卡一次付清", note: "藍新金流" },
   { region: "tw", id: "ecpay-3", gateway: "ecpay", installment: 3, label: "信用卡分 3 期", note: "綠界，最低 TWD 5,000", min: 5000 },
   { region: "tw", id: "ecpay-6", gateway: "ecpay", installment: 6, label: "信用卡分 6 期", note: "綠界，最低 TWD 5,000", min: 5000 },
