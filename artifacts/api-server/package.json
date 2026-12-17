@@ -10,6 +10,7 @@
     "test:ai-tools": "node --import tsx --test src/lib/aiToolsClaude.test.ts",
     "test:multi-course-pricing": "node --import tsx --test src/lib/multiCoursePricing.test.ts",
     "test:seminar-offer": "node --import tsx --test src/lib/seminarOffer.test.ts",
+    "test:manual-paid": "node --import tsx --test src/lib/manualOrderSettlement.integration.test.ts",
     "test:cross-course-upsell": "node --import tsx --test src/lib/crossCourseUpsellPolicy.test.ts",
     "test:course-access": "node --import tsx --test src/lib/courseAccessPolicy.test.ts src/lib/courseAccess.integration.test.ts",
     "test:course-bundles": "node --import tsx --test src/lib/courseBundleCommerce.integration.test.ts src/lib/cohortCommerce.integration.test.ts src/lib/cohortGateways.test.ts",
