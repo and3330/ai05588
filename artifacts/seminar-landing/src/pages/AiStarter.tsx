@@ -31,8 +31,8 @@ const SHOWCASE_VIDEOS = [
 
 /** Square panels, in the order they are read. The alt text carries the words painted on each one. */
 const PANELS = [
-  { name: "01-hero", alt: "AI 大學幼幼班，一年級：帶你認識 AI。3 小時，認識 ChatGPT、Gemini、Claude 三大 AI，再用自己的照片做出一張 AI 人物三視圖帶回家。3 小時、每班 6–8 人、每 4 人 1 位助教、帶手機就好、帶走一張作品。0 基礎也能上手。" },
-  { name: "02-for-you", alt: "這堂課是給這樣的你：特別為 50 歲以上、AI 零基礎的朋友設計。常聽到 AI 卻不知道從哪裡開始；ChatGPT、Gemini、Claude 分不清楚；怕自己年紀大學不會，想有人在旁邊一步一步帶。3 小時一個上午就上完，每班 6–8 人、每 4 位學員配 1 位助教，帶手機就好，帶走自己的 AI 人物三視圖。" },
+  { name: "01-hero", alt: "AI 大學幼幼班，一年級：帶你認識 AI。3 小時，認識 ChatGPT、Gemini、Claude 三大 AI，再用自己的照片做出一張 AI 人物三視圖帶回家。3 小時、每班 6–8 人、帶手機就好、帶走一張作品。0 基礎也能上手。" },
+  { name: "02-for-you", alt: "這堂課是給這樣的你：特別為 50 歲以上、AI 零基礎的朋友設計。常聽到 AI 卻不知道從哪裡開始；ChatGPT、Gemini、Claude 分不清楚；怕自己年紀大學不會，想有人在旁邊一步一步帶。3 小時一個上午就上完，每班 6–8 人，帶手機就好，帶走自己的 AI 人物三視圖。" },
   { name: "03-tools", alt: "AI 軟體牆：這堂課會先認識 ChatGPT（最常用的萬事通）、Gemini（跟 Google 是一家人）、Claude（會讀書、會寫文章的秘書）；後續延伸會接觸 Canva、CapCut、NotebookLM。" },
   { name: "03b-nine-tools", alt: "一次認識 9 個好用的 AI 工具：聊天問答用 ChatGPT、Gemini、Claude、Grok；設計做圖用 Canva；剪輯影片用 CapCut；AI 作曲用 Suno；整理資料用 NotebookLM；動口做網站用 Replit。零基礎也能快速上手。" },
   { name: "04-words", alt: "AI 名詞用生活比喻講一次就懂：生成式 AI 像什麼都會做的師傅；LLM 是 ChatGPT、Gemini、Claude 背後的大腦；提示詞是你對 AI 下的指令，講越清楚做越好；多模態是 AI 看得懂圖、聽得懂聲音；AI 幻覺是 AI 一本正經地說錯的事。" },
@@ -51,7 +51,7 @@ const TEACHERS = [
 const FAQS = [
   { q: "實體班要帶電腦嗎？", a: "不用帶電腦，一支手機就能上課！從拍照到製作 AI 人物圖，都能跟著老師在手機上一步一步完成。" },
   { q: "在哪裡上課？怎麼報名免費實體講座？", a: "台北、台中、高雄都有場次。點下方「立即報名」，選擇地區與梯次，再填寫姓名、手機和 Email，就能完成免費講座報名。" },
-  { q: "我完全不會 AI，年紀也不小了，學得來嗎？", a: "學得來。這堂課就是為 AI 零基礎、特別是 50 歲以上的朋友設計的。每個操作老師先示範一次，全班做完、助教確認後才進下一步，每 4 位學員就有 1 位助教在旁邊。" },
+  { q: "我完全不會 AI，年紀也不小了，學得來嗎？", a: "學得來。這堂課就是為 AI 零基礎、特別是 50 歲以上的朋友設計的。每個操作老師先示範一次，全班做完、助教確認後才進下一步。" },
   { q: "不想拍自己的照片可以嗎？", a: "可以。不會強迫任何人拍自己，你可以改用老師準備的示範照片，或用自己寵物的照片。" },
   { q: "我的照片會不會被別人看到？", a: "上課一開始會先說明照片存在哪裡、誰看得到、課後怎麼刪除，並請你簽肖像使用同意書。只用你本人的照片，不上傳家人或朋友的照片。" },
   { q: "已購買幼幼班實體課，怎麼選上課時間？", a: "付款後，請到學員後台選擇方便的地區與上課梯次。上方的報名表是免費實體講座專用。" },
@@ -226,7 +226,7 @@ export default function AiStarter() {
 
         <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
           <div className={box}>
-            <Head eyebrow="Teachers" title="認識你的老師" note="北、中、南各有一位老師帶班，每 4 位學員還有 1 位助教在旁邊。" />
+            <Head eyebrow="Teachers" title="認識你的老師" note="北、中、南各有一位老師帶班。" />
             <div className="grid gap-5 md:grid-cols-3">
               {TEACHERS.map(teacher => (
                 <img key={teacher.name} src={img(teacher.name)} alt={teacher.alt} width={1254} height={1254} loading="lazy" decoding="async" className="w-full rounded-3xl border border-border shadow-lg shadow-primary/10" data-testid={`starter-${teacher.name}`} />
