@@ -121,16 +121,22 @@ function Actions({ plans }: { plans: Plan[] }) {
 function FloatingBar() {
   return (
     <>
-      <div aria-hidden="true" className="h-[calc(7rem+env(safe-area-inset-bottom))] min-[360px]:h-[calc(5.6rem+env(safe-area-inset-bottom))]" />
-      <nav aria-label="幼幼班實體講座報名" data-testid="starter-floating-bar" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 shadow-[0_-4px_24px_rgba(109,40,217,0.18)] backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
-          <p className="font-bold leading-snug">
-            <span className="block text-sm text-primary sm:text-base">北中南同步開班</span>
-            <span className="text-xs sm:text-base">原價一千五百塊錢的課程，限時免費，只要零塊錢</span>
+      <div aria-hidden="true" className="h-[calc(5.75rem+env(safe-area-inset-bottom))]" />
+      <nav aria-label="幼幼班實體講座報名" data-testid="starter-floating-bar" className="fixed inset-x-0 bottom-0 z-50 border-t border-violet-100 bg-white shadow-[0_-6px_24px_rgba(40,20,90,0.09)]">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-[clamp(12px,4vw,24px)] pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <p className="shrink-0 leading-none">
+            <span className="flex items-center gap-1.5 text-[13px] font-medium text-slate-600 sm:text-sm">課程價值 <s className="font-semibold tabular-nums decoration-[1.5px]">$1,500</s></span>
+            <span className="mt-1 flex items-baseline gap-1.5 text-[clamp(15px,4.4vw,20px)] font-bold text-slate-950">現在只要
+              <strong className="inline-flex items-baseline font-black text-violet-700"><span className="text-[22px]">$</span><span className="starter-price-zero text-[38px] leading-none sm:text-[42px]">0</span></strong>
+            </span>
           </p>
-          <a href="#in-person" data-testid="starter-floating-sessions" aria-label="報名限時免費體驗課，選擇實體講座地區與梯次"
-            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl bg-violet-700 px-3 text-sm font-bold text-white hover:bg-violet-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-700 sm:px-7 sm:text-lg">
-            報名限時免費體驗課<ArrowRight className="h-5 w-5" aria-hidden="true" />
+          <a href="#in-person" data-testid="starter-floating-sessions" aria-label="限時免費報名，選擇實體講座地區與梯次"
+            className="flex min-h-[60px] max-w-[240px] flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-700 to-indigo-600 px-2 py-2 text-white shadow-[0_4px_12px_rgba(91,33,182,0.22)] hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-700 active:brightness-95">
+            <span className="flex flex-col items-center gap-0.5">
+              <span className="text-xs font-medium tracking-wider text-violet-100">北中南同步開班</span>
+              <span className="text-[clamp(15px,4.4vw,19px)] font-bold leading-tight">限時免費報名</span>
+            </span>
+            <ArrowRight className="h-7 w-7 shrink-0 rounded-full bg-white/20 p-1" aria-hidden="true" />
           </a>
         </div>
       </nav>

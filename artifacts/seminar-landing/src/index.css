@@ -113,3 +113,13 @@
   .animate-scroll { animation: scroll 20s linear infinite; }
   .animate-scroll-reverse { animation: scroll-reverse 20s linear infinite; }
 }
+
+@keyframes starter-price-hop {
+  0%, 42%, 100% { transform: translateY(0); }
+  15% { transform: translateY(-6px); }
+  26% { transform: translateY(0); }
+  34% { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .starter-price-zero { animation: starter-price-hop 1.6s ease-in-out 3; }
+}
