@@ -290,15 +290,6 @@ export default function AiStarter() {
           </div>
         </section>
 
-        <section className="pb-16 sm:pb-24">
-          <div className={box}>
-            <div className="rounded-3xl bg-gradient-to-br from-[#1a1147] via-[#3b1d9a] to-[#0b6fa8] p-8 text-center text-white sm:p-12">
-              <h2 className="text-3xl font-black sm:text-4xl">一個上午，帶走你的第一個 AI 人物</h2>
-              <p className="mx-auto mt-3 max-w-xl text-lg leading-relaxed text-white/85">{plans.length > 0 ? "選好方案直接報名，付款後到學員後台選上課梯次。" : "開課時間與報名方式，加 LINE 問我們最快。也可以先免費註冊。"}</p>
-              <Actions className="mt-7 flex flex-col items-center [&_p]:text-white/80 [&_p_a]:text-white [&>a]:text-white" plans={plans} seminar={seminarCta} />
-            </div>
-          </div>
-        </section>
 
         {IN_PERSON_SERIES && (
           <section id="in-person" className="scroll-mt-24 border-t border-border/60 bg-primary/[0.03] py-12 sm:py-16" data-testid="starter-in-person">
