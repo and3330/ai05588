@@ -104,13 +104,17 @@ function EventCard({ event, now }: { event: CalendarEvent; now: number }) {
 export function ClassCalendar({ courseSlug }: { courseSlug?: string } = {}) {
   const query = useQuery({
     queryKey: ["academy", "class-calendar"],
-    queryFn: async () => {
-      const response = await fetch("/api/public/class-calendar");
+    queryFn: async ({ signal }) => {
+      const response = await fetch("/api/public/class-calendar", { cache: "no-store", signal });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(data.classes)) throw new Error("calendar");
-      return data.classes as CalendarClass[];
+      return (data.classes as CalendarClass[]).filter(cls => cls.status === "open" || cls.status === "closed");
     },
-    staleTime: 60_000, retry: 1,
+    staleTime: 0,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    retry: 1,
   });
   const now = Date.now();
   const today = taipeiDay(now);
@@ -118,6 +122,7 @@ export function ClassCalendar({ courseSlug }: { courseSlug?: string } = {}) {
   const [region, setRegion] = useState<RegionId | "all">("all");
   const events = useMemo(() => {
     const list: CalendarEvent[] = [];
+    if (query.isError) return list;
     for (const cls of (query.data ?? []).filter((item) => inRegion(item, region) && (!courseSlug || item.courseSlug === courseSlug))) {
       const sessions = [...cls.sessions].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
       sessions.forEach((session, index) => {
@@ -128,7 +133,7 @@ export function ClassCalendar({ courseSlug }: { courseSlug?: string } = {}) {
       });
     }
     return list.sort((a, b) => a.startsAt - b.startsAt);
-  }, [query.data, region, courseSlug]);
+  }, [query.data, query.isError, region, courseSlug]);
   const byDay = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     for (const event of events) map.set(event.day, [...(map.get(event.day) ?? []), event]);
