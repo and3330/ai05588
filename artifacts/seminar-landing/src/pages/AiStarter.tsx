@@ -21,10 +21,10 @@ const LINE_URL = "https://lin.ee/xTi1XBz";
 const img = (name: string) => `${base}/images/ai-starter/${name}.webp`;
 /**
  * The SellCase series of in-person sessions (台北、台中、高雄) people can sign up for from
- * this page. Its sign-up form is shown at the bottom; set to "" to take the section away.
+ * this page. Its sign-up form is shown above the FAQ; set to "" to take the section away.
  */
 const IN_PERSON_SERIES = "ai-future";
-/** Under every sign-up block: jump to the session picker at the bottom of the page. */
+/** Under every sign-up block: jump to the session picker above the FAQ. */
 const SessionsLink = () => IN_PERSON_SERIES ? (
   <a href="#in-person" data-testid="starter-sessions-link" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-lg font-bold text-primary underline underline-offset-4">
     想到現場聽？選地區與梯次報名實體講座<ArrowRight className="h-5 w-5" aria-hidden="true" />
@@ -48,7 +48,6 @@ const PANELS = [
   { name: "05-schedule", alt: "3 小時怎麼上：第一節 55 分鐘知識分享；休息 5 分鐘；第二節 90 分鐘實作，用自己的照片做出 AI 人物和三視圖；第三節 30 分鐘回顧與課程地圖。實作流程：拍照、生成 AI 人物、換角度還是同一個人、合成一張三視圖、存檔分享。提示詞公式：誰＋什麼風格＋長相特徵＋穿什麼＋在哪裡＋畫面要求。" },
   { name: "06-instructors", alt: "AI 講師群，帶你一步一步認識 AI：Wilson 老師（播思文化傳媒／BGA BOX 創辦人）、Eddie 老師（育邦文化集團營運長、國際兒童才藝協會教育總監）、雲停老師（雲停駐品牌主理人、教育設計師、繪本故事家）。" },
   { name: "07-next-step", alt: "從 AI 人物到自己的影片：拍照上傳照片、生成 AI 人物、做出三視圖、延伸製作成影片。手機就能操作，帶走一張作品，之後可延伸學影片實戰。" },
-  { name: "08-plans", alt: "報名資訊：你的照片你作主，上課前先說明照片用途、保存與刪除方式，不強迫拍自己。順便學會防詐騙。幼幼班實體課（北、中、南）與三人同行實體課（北、中、南）。常見問題：完全不會 AI 學得來；不用電腦，帶手機就好；不想拍自己可用示範照或寵物照。" },
 ];
 
 /** One card per teacher, after the panels. */
@@ -59,11 +58,12 @@ const TEACHERS = [
 ];
 
 const FAQS = [
+  { q: "實體班要帶電腦嗎？", a: "不用帶電腦，一支手機就能上課！從拍照到製作 AI 人物圖，都能跟著老師在手機上一步一步完成。" },
+  { q: "在哪裡上課？怎麼報名免費實體講座？", a: "台北、台中、高雄都有場次。點下方「立即報名」，選擇地區與梯次，再填寫姓名、手機和 Email，就能完成免費講座報名。" },
   { q: "我完全不會 AI，年紀也不小了，學得來嗎？", a: "學得來。這堂課就是為 AI 零基礎、特別是 50 歲以上的朋友設計的。每個操作老師先示範一次，全班做完、助教確認後才進下一步，每 4 位學員就有 1 位助教在旁邊。" },
-  { q: "要帶什麼？一定要有電腦嗎？", a: "不用電腦，帶手機就好。拍照、做圖都在手機上完成。現場有充電線（iPhone 與 Type-C）。" },
   { q: "不想拍自己的照片可以嗎？", a: "可以。不會強迫任何人拍自己，你可以改用老師準備的示範照片，或用自己寵物的照片。" },
   { q: "我的照片會不會被別人看到？", a: "上課一開始會先說明照片存在哪裡、誰看得到、課後怎麼刪除，並請你簽肖像使用同意書。只用你本人的照片，不上傳家人或朋友的照片。" },
-  { q: "付款之後怎麼選上課時間？", a: "付款後到學員後台選你方便的上課梯次（北、中、南都有）。" },
+  { q: "已購買幼幼班實體課，怎麼選上課時間？", a: "付款後，請到學員後台選擇方便的地區與上課梯次。上方的報名表是免費實體講座專用。" },
   { q: "上完之後呢？", a: "想讓你的 AI 人物動起來拍成影片，下一步是二年級「AI 商業影音實戰班」；想做自己的品牌網站，上三年級「AI 創業家」；想讓 AI 幫你工作，上四年級「AI 超級員工」。一階一階往上走就好。" },
 ];
 
@@ -151,29 +151,20 @@ function Actions({ className = "", plans = [], seminar = null }: { className?: s
   );
 }
 
-/**
- * Always at the bottom of the screen: ask on LINE, or buy the one-person class. Before the
- * plans load (or while none is on sale) "直接購買" opens the checkout for the course.
- */
-function FloatingBar({ plans, seminar = null }: { plans: Plan[]; seminar?: SeminarCta }) {
-  const first = plans.length > 0 ? orderPlans(plans)[0] : null;
-  const buyHref = first ? checkoutHref(first.code) : `${base}/checkout?course=ai-starter`;
+function FloatingBar() {
   return (
     <>
       <div aria-hidden="true" className="h-[calc(5.5rem+env(safe-area-inset-bottom))]" />
-      <nav aria-label="幼幼班報名" data-testid="starter-floating-bar" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 shadow-[0_-4px_24px_rgba(109,40,217,0.18)] backdrop-blur">
-        <div className="mx-auto grid max-w-xl grid-cols-2 gap-2.5 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-          <a href={LINE_URL} target="_blank" rel="noopener noreferrer" data-testid="starter-floating-line"
-            className="flex min-h-14 items-center justify-center gap-1.5 rounded-xl bg-[#06C755] px-2 text-lg font-black text-white hover:opacity-95">
-            <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />加入 LINE 詢問
+      <nav aria-label="幼幼班實體講座報名" data-testid="starter-floating-bar" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 shadow-[0_-4px_24px_rgba(109,40,217,0.18)] backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          <p className="font-bold leading-snug">
+            <span className="block text-sm text-primary sm:text-base">北中南同步開班</span>
+            <span className="text-[clamp(14px,4.25vw,20px)]">現在就來聽限時免費講座</span>
+          </p>
+          <a href="#in-person" data-testid="starter-floating-sessions" aria-label="立即報名，選擇實體講座地區與梯次"
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl bg-violet-700 px-3 font-bold text-white hover:bg-violet-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-700 sm:px-7 sm:text-lg">
+            立即報名<ArrowRight className="h-5 w-5" aria-hidden="true" />
           </a>
-          {seminar ? <button type="button" onClick={seminar.open} aria-haspopup="dialog" data-testid="starter-floating-seminar"
-            className="flex min-h-14 items-center justify-center rounded-xl bg-gradient-to-r from-primary to-accent px-2 py-1 text-lg font-black leading-tight text-white shadow-lg shadow-primary/25 hover:opacity-95">
-            免費報名說明會
-          </button> : <a href={buyHref} data-testid="starter-floating-buy"
-            className="flex min-h-14 flex-col items-center justify-center rounded-xl bg-gradient-to-r from-primary to-accent px-2 py-1 text-lg font-black leading-tight text-white shadow-lg shadow-primary/25 hover:opacity-95">
-            直接購買{first && <span className="text-sm font-bold tabular-nums text-white/90">{twd(first.price)}</span>}
-          </a>}
         </div>
       </nav>
     </>
@@ -181,6 +172,11 @@ function FloatingBar({ plans, seminar = null }: { plans: Plan[]; seminar?: Semin
 }
 
 export default function AiStarter() {
+  useEffect(() => {
+    if (window.location.hash === "#in-person") {
+      document.getElementById("in-person")?.scrollIntoView({ behavior: "instant" });
+    }
+  }, []);
   useEffect(() => { document.title = "AI大學幼幼班｜一年級：帶你認識 AI｜AI大學|AI University"; }, []);
   const box = "container mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8";
   // The square panels stay at a size where the painted words read comfortably, not stretched to the full width.
@@ -198,7 +194,6 @@ export default function AiStarter() {
           <div className={box}>
             <h1 className="sr-only">AI 大學幼幼班｜一年級：帶你認識 AI</h1>
             <img src={img("banner")} alt="AI 幼幼班：0 基礎，只要 180 分鐘帶你進入 AI 的世界！AI 講師群 Wilson 老師、Eddie 老師、雲停老師。" width={1672} height={941} fetchPriority="high" className="w-full rounded-3xl shadow-xl shadow-primary/15" data-testid="starter-banner" />
-            <Actions className="mt-6" plans={plans} seminar={seminarCta} />
           </div>
         </section>
 
@@ -273,9 +268,18 @@ export default function AiStarter() {
           </div>
         </section>
 
+        {IN_PERSON_SERIES && (
+          <section id="in-person" tabIndex={-1} className="scroll-mt-24 border-t border-border/60 bg-primary/[0.03] py-12 sm:py-16" data-testid="starter-in-person">
+            <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+              <Head eyebrow="In person" title="實體講座：選地區與梯次報名" note="台北、台中、高雄都有場次。先選地區，再選你方便的日期，填姓名、手機和 Email 就完成報名。" />
+              <EventSeriesSignup slug={IN_PERSON_SERIES} />
+            </div>
+          </section>
+        )}
+
         <section className="py-12 sm:py-16">
           <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-            <Head eyebrow="FAQ" title="常見問題" note="點一下問題就會打開答案。" />
+            <Head eyebrow="FAQ" title="實體班常見問題" note="一支手機就能上課！不用帶電腦。" />
             <div className="space-y-3">
               {FAQS.map(item => (
                 <details key={item.q} className="group rounded-2xl border border-border bg-card open:border-primary/30">
@@ -289,19 +293,9 @@ export default function AiStarter() {
             </div>
           </div>
         </section>
-
-
-        {IN_PERSON_SERIES && (
-          <section id="in-person" className="scroll-mt-24 border-t border-border/60 bg-primary/[0.03] py-12 sm:py-16" data-testid="starter-in-person">
-            <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-              <Head eyebrow="In person" title="實體講座：選地區與梯次報名" note="台北、台中、高雄都有場次。先選地區，再選你方便的日期，填姓名、手機和 Email 就完成報名。" />
-              <EventSeriesSignup slug={IN_PERSON_SERIES} />
-            </div>
-          </section>
-        )}
       </main>
       <Footer />
-      <FloatingBar plans={plans} seminar={seminarCta} />
+      {IN_PERSON_SERIES && <FloatingBar />}
       {seminar && <SellCaseRegistrationModal open={seminarOpen} onOpenChange={setSeminarOpen} title={seminar.title}
         registrationUrl={seminarRegistrationUrl(seminar.webinarId)} webinarId={seminar.webinarId} funnel={courseFunnel("ai-starter")} />}
     </div>
