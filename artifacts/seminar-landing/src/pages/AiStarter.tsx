@@ -121,16 +121,16 @@ function Actions({ plans }: { plans: Plan[] }) {
 function FloatingBar() {
   return (
     <>
-      <div aria-hidden="true" className="h-[calc(5.5rem+env(safe-area-inset-bottom))]" />
+      <div aria-hidden="true" className="h-[calc(7rem+env(safe-area-inset-bottom))] min-[360px]:h-[calc(5.6rem+env(safe-area-inset-bottom))]" />
       <nav aria-label="幼幼班實體講座報名" data-testid="starter-floating-bar" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 shadow-[0_-4px_24px_rgba(109,40,217,0.18)] backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
           <p className="font-bold leading-snug">
             <span className="block text-sm text-primary sm:text-base">北中南同步開班</span>
-            <span className="text-[clamp(14px,4.25vw,20px)]">現在就來聽限時免費講座</span>
+            <span className="text-xs sm:text-base">原價一千五百塊錢的課程，限時免費，只要零塊錢</span>
           </p>
-          <a href="#in-person" data-testid="starter-floating-sessions" aria-label="立即報名，選擇實體講座地區與梯次"
-            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl bg-violet-700 px-3 font-bold text-white hover:bg-violet-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-700 sm:px-7 sm:text-lg">
-            立即報名<ArrowRight className="h-5 w-5" aria-hidden="true" />
+          <a href="#in-person" data-testid="starter-floating-sessions" aria-label="報名限時免費體驗課，選擇實體講座地區與梯次"
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl bg-violet-700 px-3 text-sm font-bold text-white hover:bg-violet-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-700 sm:px-7 sm:text-lg">
+            報名限時免費體驗課<ArrowRight className="h-5 w-5" aria-hidden="true" />
           </a>
         </div>
       </nav>
