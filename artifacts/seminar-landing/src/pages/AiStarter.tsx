@@ -3,9 +3,8 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { ClassCalendar } from "../components/ClassCalendar";
-import { SellCaseRegistrationModal } from "../components/SellCaseRegistrationModal";
 import { EventSeriesSignup } from "../components/EventSeriesSignup";
-import { courseFunnel, seminarRegistrationUrl, useCourseSeminar } from "../lib/courseSeminar";
+import { useCourseSeminar } from "../lib/courseSeminar";
 
 /**
  * AI 大學幼幼班 (/course/ai-starter): 一年級「帶你認識 AI」, a 3-hour in-person class for
@@ -103,24 +102,11 @@ function planLabel(plan: Plan, isFirst: boolean): string {
   return isFirst ? `直接購買 ${twd(plan.price)}` : `${plan.title} ${twd(plan.price)}`;
 }
 
-/** When the course is set to "說明會", the seminar sign-up replaces the buy buttons. */
-type SeminarCta = { title: string; open: () => void } | null;
-
-function Actions({ className = "", plans = [], seminar = null }: { className?: string; plans?: Plan[]; seminar?: SeminarCta }) {
-  if (seminar) {
-    return (
-      <div className={className}>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <button type="button" onClick={seminar.open} aria-haspopup="dialog" className={primary} data-testid="starter-seminar">免費報名說明會<ArrowRight className="h-5 w-5" /></button>
-        </div>
-        <p className="mt-3 text-base text-muted-foreground">先免費參加 75 分鐘線上說明會，了解課程內容與開課時間，再決定要不要報名。</p>
-      </div>
-    );
-  }
+function Actions({ plans }: { plans: Plan[] }) {
   if (plans.length > 0) {
     const [first, second] = orderPlans(plans);
     return (
-      <div className={className}>
+      <div>
         <div className="flex flex-col gap-3 sm:flex-row">
           <a href={checkoutHref(first.code)} className={primary} data-testid="starter-buy">{planLabel(first, true)}<ArrowRight className="h-5 w-5" /></a>
           {second && <a href={checkoutHref(second.code)} className={secondary} data-testid="starter-buy-second">{planLabel(second, false)}<ArrowRight className="h-5 w-5" /></a>}
@@ -165,8 +151,7 @@ export default function AiStarter() {
   const narrow = "container mx-auto max-w-[760px] px-4 sm:px-6";
   const plans = usePlans();
   const { seminar } = useCourseSeminar("ai-starter");
-  const [seminarOpen, setSeminarOpen] = useState(false);
-  const seminarCta: SeminarCta = seminar ? { title: seminar.title, open: () => setSeminarOpen(true) } : null;
+
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30">
@@ -228,7 +213,7 @@ export default function AiStarter() {
             {PANELS.map((panel, index) => (
               <img key={panel.name} src={img(panel.name)} alt={panel.alt} width={1254} height={1254} loading={index === 0 ? "eager" : "lazy"} decoding="async" className="mb-5 w-full rounded-3xl border border-border shadow-lg shadow-primary/10 sm:mb-6" data-testid={`starter-panel-${index + 1}`} />
             ))}
-            <Actions plans={plans} seminar={seminarCta} />
+            {!seminar && <Actions plans={plans} />}
           </div>
         </section>
 
@@ -278,8 +263,6 @@ export default function AiStarter() {
       </main>
       <Footer />
       {IN_PERSON_SERIES && <FloatingBar />}
-      {seminar && <SellCaseRegistrationModal open={seminarOpen} onOpenChange={setSeminarOpen} title={seminar.title}
-        registrationUrl={seminarRegistrationUrl(seminar.webinarId)} webinarId={seminar.webinarId} funnel={courseFunnel("ai-starter")} />}
     </div>
   );
 }
