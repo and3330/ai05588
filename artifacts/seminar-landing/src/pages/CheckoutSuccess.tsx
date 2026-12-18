@@ -665,7 +665,7 @@ export default function CheckoutSuccess() {
           </div>
 
           <div className="bg-card rounded-2xl p-8 border border-border/50 shadow-sm mb-8">
-            <h3 className="text-lg font-bold text-foreground mb-2">參加免費說明會</h3>
+            <h3 className="text-lg font-bold text-foreground mb-2">免費參加 75 分鐘線上說明會</h3>
             <p className="text-muted-foreground mb-4">報名說明會，了解更多課程內容與 AI 創業家的完整架構</p>
             <a
               href="https://icta-webinar.com/register/f9c686d9-1a2c-47aa-bccf-8bcc3af2dc98"

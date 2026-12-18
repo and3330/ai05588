@@ -122,7 +122,7 @@ function Actions({ className = "", plans = [], seminar = null }: { className?: s
           <button type="button" onClick={seminar.open} aria-haspopup="dialog" className={primary} data-testid="starter-seminar">免費報名說明會<ArrowRight className="h-5 w-5" /></button>
           <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={secondary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問我們</a>
         </div>
-        <p className="mt-3 text-base text-muted-foreground">先聽免費線上說明會，了解課程內容與開課時間，再決定要不要報名。</p>
+        <p className="mt-3 text-base text-muted-foreground">先免費參加 75 分鐘線上說明會，了解課程內容與開課時間，再決定要不要報名。</p>
         <SessionsLink />
       </div>
     );

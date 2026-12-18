@@ -715,7 +715,7 @@ export default function Academy() {
             <div className="rounded-3xl bg-gradient-to-br from-primary to-accent p-6 text-white sm:p-8">
               <Sparkles className="mb-3 h-7 w-7" aria-hidden="true" />
               <h2 className="text-xl font-black sm:text-2xl">不知道從哪一門開始？</h2>
-              <p className="mt-2 text-sm leading-relaxed text-white/85 sm:text-base">先上 50 分鐘免費說明會，看完再決定要上哪一門課。</p>
+              <p className="mt-2 text-sm leading-relaxed text-white/85 sm:text-base">先免費參加 75 分鐘線上說明會，看完再決定要上哪一門課。</p>
               <a href={link("/seminar")} className="mt-4 inline-flex items-center gap-1 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-primary hover:bg-white/90">報名免費說明會<ArrowRight className="h-4 w-4" /></a>
             </div>
           </div>

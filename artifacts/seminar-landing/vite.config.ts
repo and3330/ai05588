@@ -30,7 +30,7 @@ const ROUTE_META: RouteMeta[] = [
   {
     path: "/course/vibecoding",
     title: "AI 創業家｜Vibe Coding 無代碼寫程式 — AI大學|AI University",
-    description: "AI 創業家課程：用 Vibe Coding 無代碼寫程式，從零打造網站、自動收款、LINE Bot 與 AI 客服。了解課程內容並報名免費說明會。",
+    description: "AI 創業家課程：用 Vibe Coding 無代碼寫程式，從零打造網站、自動收款、LINE Bot 與 AI 客服。了解課程內容並免費報名 75 分鐘線上說明會。",
     // 與學院首頁課程卡同一張圖（src/config/academy.ts）。
     ogImage: "https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B49%E6%9C%8816%E6%97%A5%20%E4%B8%8A%E5%8D%8802_05_01.png",
   },
@@ -61,7 +61,7 @@ const ROUTE_META: RouteMeta[] = [
     path: "/physical-classes",
     title: "AI 超級員工｜打造你的第一支 AI 數位軍團 — AI大學|AI University",
     description:
-      "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！參加 50 分鐘限時免費體驗課，認識 Grok Bot AI 員工。正式課程可選線上直播或實體到場，小安老師親自陪跑，帶你建立 AI 員工工作流。",
+      "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！免費參加 75 分鐘線上說明會，認識 Grok Bot AI 員工。正式課程可選線上直播或實體到場，小安老師親自陪跑，帶你建立 AI 員工工作流。",
     // 分享縮圖用 JPG：部分通訊軟體不顯示 WebP。
     ogImage: `${SITE_URL}${PHYSICAL_CLASSES_BANNER.src.replace(/\.webp$/, ".jpg")}`,
   },
@@ -80,16 +80,16 @@ const ROUTE_META: RouteMeta[] = [
   },
   {
     path: "/seminar",
-    title: "免費說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統",
+    title: "免費 75 分鐘線上說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統",
     description:
-      "不用寫程式，以前要花上百萬的系統，現在用 AI 就能自己做出來。50 分鐘免費線上說明會，帶你看懂形象網站、自動收款、LINE Bot、AI 客服怎麼用 AI 打造。",
+      "不用寫程式，以前要花上百萬的系統，現在用 AI 就能自己做出來。免費 75 分鐘線上說明會，帶你看懂形象網站、自動收款、LINE Bot、AI 客服怎麼用 AI 打造。",
     ogImage: `${SITE_URL}/og-image.jpg`,
     schema: {
       "@context": "https://schema.org",
       "@type": "Event",
-      name: "AI 創業家免費線上說明會",
+      name: "AI 創業家 75 分鐘線上說明會",
       description:
-        "50 分鐘免費線上直播說明會：不用寫程式，用 AI 打造你的第一個賺錢系統。",
+        "免費 75 分鐘線上說明會：不用寫程式，用 AI 打造你的第一個賺錢系統。",
       eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
       organizer: ORGANIZATION,
       inLanguage: "zh-TW",

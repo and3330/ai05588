@@ -36,7 +36,7 @@ async function funnelWebinar(funnel: HandoffFunnel): Promise<{ webinar_id?: stri
     const row = (await pool.query(`SELECT c.webinar_id,c.webinar_title FROM sellcase_connections c
     JOIN integration_settings s ON s.key='staff_webinar_user' AND s.value=c.user_id::text
     WHERE c.status='connected' LIMIT 1`)).rows[0];
-    return { ...row, fallback: "AI 超級員工免費體驗課", missing: "尚未設定 AI 超級員工直播間，請聯絡客服" };
+    return { ...row, fallback: "AI 超級員工｜免費 75 分鐘線上說明會", missing: "尚未設定 AI 超級員工直播間，請聯絡客服" };
   }
   const setting = await getCourseSeminar(funnel.slice("course:".length));
   return { webinar_id: setting.mode === "seminar" ? setting.webinarId ?? undefined : undefined, webinar_title: setting.title,

@@ -304,7 +304,11 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
       ...(input.state === "failed" ? { paymentStatus: "failed" as const, status: "cancelled" as const } : {}),
       expiresAt: new Date(Math.min(expiry.getTime(), row.expiresAt.getTime())), updatedAt: new Date(),
     }).where(eq(registrations.id, row.id));
-    if (input.state === "failed" && row.orderId) await tx.update(ordersTable).set({ status: "failed", updatedAt: new Date() }).where(eq(ordersTable.id, row.orderId));
+    if (input.state === "failed" && row.orderId) {
+      const changed = await tx.update(ordersTable).set({ status: "failed", updatedAt: new Date() })
+        .where(and(eq(ordersTable.id,row.orderId),inArray(ordersTable.status,["pending","failed"]))).returning({id:ordersTable.id});
+      if (!changed.length) throw new CohortCheckoutError("付款紀錄不一致，請勿再次付款，請聯絡客服核對。",409);
+    }
     return true;
   }
   const now = new Date();

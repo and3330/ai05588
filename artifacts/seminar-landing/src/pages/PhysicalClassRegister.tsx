@@ -190,7 +190,7 @@ function GenericRegister() {
           <button type="button" onClick={state.retry} className="mt-4 rounded-xl bg-[hsl(240_20%_12%)] px-5 py-2.5 font-bold text-[hsl(36_40%_96%)]">重新載入</button>
         </div> : !open.length ? <div className="rounded-2xl border border-dashed border-[hsl(240_20%_12%/0.25)] p-10 text-center" data-testid="no-cohorts">
           <p className="text-2xl font-black">目前沒有開放報名的梯次</p>
-          <p className="mx-auto mt-3 max-w-md text-[hsl(240_10%_35%)]">新梯次確認日期與授課方式後才會上架。可先參加免費說明會，或到學員後台查看已報名的課程。</p>
+          <p className="mx-auto mt-3 max-w-md text-[hsl(240_10%_35%)]">新梯次確認日期與授課方式後才會上架。可先免費參加 75 分鐘線上說明會，或到學員後台查看已報名的課程。</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <a href="/seminar" className="rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground">免費說明會</a>
             <a href="/student-portal/my-cohorts" className="rounded-xl border border-[hsl(240_20%_12%/0.3)] px-5 py-2.5 font-bold">我的報名梯次</a>

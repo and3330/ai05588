@@ -290,7 +290,7 @@ export default function StaffPackageRegister() {
             <button type="button" onClick={() => setPkgRev(v => v + 1)} className="mt-3 rounded-xl bg-[hsl(240_20%_12%)] px-4 py-2 text-sm font-bold text-[hsl(36_40%_96%)]" data-testid="button-retry-packages">重新載入</button></div>
             : !pkgs ? <div className="grid gap-3 sm:grid-cols-2" role="status" aria-label="正在載入方案">{[0, 1].map(i => <div key={i} className="h-40 animate-pulse rounded-2xl bg-[hsl(240_20%_12%/0.06)]" />)}</div>
             : !pkgs.length ? <div className="rounded-2xl border border-dashed border-[hsl(240_20%_12%/0.25)] p-8 text-center" data-testid="no-packages">
-              <p className="text-xl font-black">目前尚未開放報名</p><p className="mt-2 text-sm text-[hsl(240_10%_35%)]">方案價格公布後即可報名，可先參加免費說明會。</p>
+              <p className="text-xl font-black">目前尚未開放報名</p><p className="mt-2 text-sm text-[hsl(240_10%_35%)]">方案價格公布後即可報名，可先免費參加 75 分鐘線上說明會。</p>
               <a href="/seminar" className="mt-4 inline-block rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground">免費說明會</a></div>
             : <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="上課方式">
               {(["physical", "live"] as const).map(m => {

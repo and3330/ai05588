@@ -1,3 +1,4 @@
+import { guardLocalCheckout, localForm, paymentNotice, withLocalRetry } from "../lib/localCheckoutRetry";
 import crypto from "node:crypto";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db } from "@workspace/db";
@@ -15,7 +16,7 @@ import { generateUniqueReferralCode } from "./referral";
 const router: IRouter = Router();
 const hash = (s:string) => crypto.createHash("sha256").update(s).digest("hex");
 function serialize(row:Bundle) {
-  return { id:row.id,bundleId:row.id,status:row.status,paymentStatus:row.paymentStatus,amountTwd:row.amountTwd,currency:row.currency,
+  return { id:row.id,bundleId:row.id,status:row.status,paymentStatus:row.paymentStatus,localPayment:localForm(row.gateway),amountTwd:row.amountTwd,currency:row.currency,
     items:row.items.map(({grant,...item}) => item),discountTwd:row.discountTwd,expiresAt:row.expiresAt,needsReview:row.needsReview,
     reviewReason:row.reviewReason,paidAt:row.paidAt,createdAt:row.createdAt };
 }
@@ -99,7 +100,7 @@ router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => 
       passwordHash = await (await import("bcryptjs")).hash(b.password,10);
     }
     const statusToken = crypto.randomBytes(32).toString("hex");
-    const row = await db.transaction(async tx => {
+    const row = await withLocalRetry(() => db.transaction(async tx => {
       let userId = req.session.userId;
       if (!userId) {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${email},0))`);
@@ -118,10 +119,12 @@ router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => 
         const [referrer] = await tx.select({id:usersTable.id}).from(usersTable).where(eq(usersTable.referralCode,b.referralCode.trim().toUpperCase()));
         if (referrer && referrer.id !== userId) await tx.update(usersTable).set({referredBy:referrer.id}).where(and(eq(usersTable.id,userId),sql`${usersTable.referredBy} IS NULL`));
       }
+      await guardLocalCheckout(tx, userId, b);
       return reserveCourseBundle(tx,{...b,userId,statusTokenHash:hash(statusToken),ipAddress:req.ip ?? null});
-    });
+    }));
     const previous = row.checkoutData.checkout;
     if (previous && typeof previous === "object") {
+      if (localForm(row.gateway)) throw new CohortCheckoutError("原訂單付款狀態待確認，請勿重複付款。",409);
       res.json({bundleId:row.id,registrationId:row.id,statusToken,expiresAt:row.expiresAt,amountTwd:row.amountTwd,resumed:true,...previous,checkout:previous}); return;
     }
     bundleId = row.id;
@@ -151,7 +154,7 @@ router.get("/course-bundles/:id/status",run(async (req,res) => {
   if (!row || (row.userId !== req.session.userId && (!token || !row.statusTokenHash || hash(token) !== row.statusTokenHash))) throw new CohortCheckoutError("找不到訂單",404);
   const current = await db.transaction(tx => refreshBundle(tx,row));
   res.setHeader("Cache-Control","no-store");
-  res.json({bundle:serialize(current),...(current.status === "held" && current.paymentStatus === "pending" && current.expiresAt > new Date() && current.checkoutData.checkout ? {checkout:current.checkoutData.checkout} : {})});
+  res.json({bundle:serialize(current),paymentNotice:req.query.checkPayment === "1" ? await paymentNotice(current) : undefined,...(!localForm(current.gateway) && current.status === "held" && current.paymentStatus === "pending" && current.expiresAt > new Date() && current.checkoutData.checkout ? {checkout:current.checkoutData.checkout} : {})});
 }));
 router.get("/admin/orders/:orderId/party",admin,run(async (req,res) => {
   const orderId = Number(req.params.orderId);

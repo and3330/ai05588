@@ -124,18 +124,18 @@ export function PhysicalClassesStory() {
     </section>
 
     <section id="free-webinar" aria-labelledby="final-h" className="overflow-hidden rounded-3xl border-2 border-primary/30 bg-gradient-to-br from-primary/10 via-card to-blue-50 p-6 sm:p-8">
-      <p className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary"><Clock aria-hidden className="h-4 w-4" />50 分鐘 · 限時免費體驗課</p>
+      <p className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary"><Clock aria-hidden className="h-4 w-4" />75 分鐘線上說明會 · 限時免費</p>
       <h2 id="final-h" className="mt-5 text-2xl font-black leading-tight sm:text-3xl">一人指揮 AI 大軍，<span className="mt-1 block text-primary">從埋頭苦幹到帶隊開賺！</span></h2>
-      <p className={`mt-4 text-base leading-relaxed ${MUTED}`}>先用 50 分鐘，了解怎麼讓 AI 從聊天工具，變成能接手工作的員工。從你的生活與工作開始，找到第一個可以交給 AI 的任務。</p>
+      <p className={`mt-4 text-base leading-relaxed ${MUTED}`}>先用 75 分鐘，了解怎麼讓 AI 從聊天工具，變成能接手工作的員工。從你的生活與工作開始，找到第一個可以交給 AI 的任務。</p>
       <div className="mt-6 flex items-start gap-3 rounded-2xl border border-primary/20 bg-card p-5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Gift aria-hidden className="h-5 w-5" /></span>
         <div>
-          <p className="text-xs font-bold text-primary">報名體驗課，再額外贈送</p>
+          <p className="text-xs font-bold text-primary">報名說明會，再額外贈送</p>
           <h3 className="mt-1 text-lg font-black leading-snug">{CFG.toolName} 超級生活助理設定懶人包</h3>
           <p className={`mt-2 text-sm leading-relaxed ${MUTED}`}>不只聽懂 AI，更帶走一份可以開始設定的輔助包。</p>
         </div>
       </div>
-      <StaffWebinarButton id="experience-register" testId="final-register" label="報名 50 分鐘限時免費體驗課" className="pc-cta mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 py-4 text-sm font-black text-white shadow-lg shadow-primary/15 transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:text-base" />
+      <StaffWebinarButton id="experience-register" testId="final-register" label="免費報名 75 分鐘線上說明會" className="pc-cta mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-4 py-4 text-sm font-black text-white shadow-lg shadow-primary/15 transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary sm:text-base" />
     </section>
 
     <section id="faq" className="pc-panel" aria-labelledby="faq-h">
@@ -161,7 +161,7 @@ export function PhysicalClassesStory() {
 
 /** Mobile-only countdown and free experience registration. */
 export function PhysicalClassesFloatingNav() {
-  return <nav aria-label="免費體驗課報名入口" data-testid="floating-nav" className="fixed inset-x-0 bottom-0 z-50 lg:hidden border-t border-white/20 bg-violet-700 text-white shadow-[0_-4px_24px_rgba(109,40,217,0.25)]">
+  return <nav aria-label="免費說明會報名入口" data-testid="floating-nav" className="fixed inset-x-0 bottom-0 z-50 lg:hidden border-t border-white/20 bg-violet-700 text-white shadow-[0_-4px_24px_rgba(109,40,217,0.25)]">
     <div className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-center gap-2 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <StaffWebinarCountdown compact />
       <a href="#experience-register" data-testid="floating-register" onClick={event => {
@@ -170,7 +170,7 @@ export function PhysicalClassesFloatingNav() {
         event.preventDefault();
         target.focus({ preventScroll: true });
         target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
-      }} className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-white px-2 py-3 text-sm font-bold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">立即免費體驗課 <ArrowRight aria-hidden className="h-4 w-4 shrink-0" /></a>
+      }} className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-white px-2 py-3 text-sm font-bold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">免費報名說明會 <ArrowRight aria-hidden className="h-4 w-4 shrink-0" /></a>
     </div>
   </nav>;
 }
@@ -218,7 +218,7 @@ function InstructorMedia() {
 /** Free webinar information (right column, sticky on desktop). */
 export function PhysicalClassesRegisterCard() {
   const rows = [
-    { icon: Clock, t: "時間：50 分鐘" },
+    { icon: Clock, t: "時間：75 分鐘" },
     { icon: Monitor, t: "方式：線上直播，中文講解" },
     { icon: Bot, t: `主題：認識 ${CFG.toolName}，讓 AI 接手工作` },
   ];
@@ -227,7 +227,7 @@ export function PhysicalClassesRegisterCard() {
       <h2 className="text-lg font-black leading-tight">報名 AI 超級員工</h2>
       <div className="mt-2" data-testid="staff-registration-count">
         <p className={`text-xs font-bold leading-normal ${MUTED}`}>
-          已有 <strong className="mx-0.5 text-lg font-black tabular-nums text-primary">{STAFF_WEBINAR_CONFIRMED_REGISTRATIONS.toLocaleString("zh-TW")}</strong> 人報名本次體驗課
+          已有 <strong className="mx-0.5 text-lg font-black tabular-nums text-primary">{STAFF_WEBINAR_CONFIRMED_REGISTRATIONS.toLocaleString("zh-TW")}</strong> 人報名本次說明會
         </p>
         <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-primary/10">
           <div className="h-full w-full rounded-full bg-gradient-to-r from-primary to-blue-500" />
@@ -236,7 +236,7 @@ export function PhysicalClassesRegisterCard() {
     </div>
     <div className="space-y-4 p-5">
       <div className="pc-inset p-4">
-        <p className="flex items-center gap-2 text-sm font-black"><Video aria-hidden className="h-4 w-4 text-primary" />50 分鐘，了解你的 AI 員工怎麼開始</p>
+        <p className="flex items-center gap-2 text-sm font-black"><Video aria-hidden className="h-4 w-4 text-primary" />75 分鐘線上說明會：認識 AI 員工</p>
         <ul className="mt-3 space-y-2.5">
           {rows.map(r => <li key={r.t} className={`flex gap-2.5 text-[13px] leading-snug ${MUTED}`}><r.icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{r.t}</span></li>)}
         </ul>
@@ -248,15 +248,15 @@ export function PhysicalClassesRegisterCard() {
       <StaffWebinarCountdown />
       <div data-testid="staff-webinar-price" className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div>
-          <p className={`text-xs font-bold ${MUTED}`}>體驗課費用</p>
+          <p className={`text-xs font-bold ${MUTED}`}>說明會費用</p>
           <p className="mt-1 flex items-baseline gap-2">
-            <span className="text-sm text-muted-foreground"><span className="sr-only">體驗課原價</span><s>NT$1,500</s></span>
+            <span className="text-sm text-muted-foreground"><span className="sr-only">說明會原價</span><s>NT$1,500</s></span>
             <span className="text-3xl font-black tracking-tight text-primary"><span className="sr-only">現在免費</span>NT$0</span>
           </p>
         </div>
         <span className="rounded-md bg-primary/10 px-2.5 py-1.5 text-xs font-black text-primary">限時免費</span>
       </div>
-      <StaffWebinarButton testId="card-register" label="報名免費體驗課" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-cyan-500 px-4 py-3 font-black text-white shadow-lg shadow-primary/20 transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" />
+      <StaffWebinarButton testId="card-register" label="報名免費說明會" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-cyan-500 px-4 py-3 font-black text-white shadow-lg shadow-primary/20 transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" />
       <p className={`flex items-center gap-1.5 text-[11px] ${MUTED}`}><ShieldCheck aria-hidden className="h-3.5 w-3.5 text-primary" />不保證收入或獲利；AI 員工執行，關鍵決定由你審核。</p>
     </div>
   </div>;

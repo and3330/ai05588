@@ -362,7 +362,11 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
     const changes = { expiresAt, updatedAt: new Date(), ...(input.state === "failed" ? { status: "cancelled" as const, paymentStatus: "failed" as const } : {}) };
     await tx.update(bundles).set(changes).where(eq(bundles.id,row.id));
     if (seatIds.length) await tx.update(registrations).set(changes).where(inArray(registrations.id,seatIds));
-    if (input.state === "failed") await tx.update(ordersTable).set({status:"failed",updatedAt:new Date()}).where(eq(ordersTable.id,row.orderId));
+    if (input.state === "failed" && row.orderId) {
+      const changed = await tx.update(ordersTable).set({ status: "failed", updatedAt: new Date() })
+        .where(and(eq(ordersTable.id,row.orderId),inArray(ordersTable.status,["pending","failed"]))).returning({id:ordersTable.id});
+      if (!changed.length) throw new CohortCheckoutError("付款紀錄不一致，請勿再次付款，請聯絡客服核對。",409);
+    }
     return true;
   }
   const lines = await tx.select().from(orderLinesTable).where(eq(orderLinesTable.orderId,row.orderId));

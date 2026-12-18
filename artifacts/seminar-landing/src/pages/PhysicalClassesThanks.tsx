@@ -68,13 +68,13 @@ function Eyebrow({ children }: { children: string }) {
 
 export function PhysicalClassesThanksView({ state, entrepreneur = false, course }: { state: ThanksState; entrepreneur?: boolean; course?: { name: string; href: string } }) {
   let body: ReactNode;
-  const session = course ? "免費說明會" : "免費體驗課";
+  const session = "免費 75 分鐘線上說明會";
   if (state.kind === "instant") {
     const url = state.watchUrl ? safeWatchUrl(state.watchUrl) : null;
     body = <>
       <Eyebrow>{`${session}・報名完成`}</Eyebrow>
       <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]">報名完成{url && <>，<br />現在就可以開始觀看</>}</h1>
-      <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]" data-testid="text-thanks-title">{state.title}</p>
+      <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]" data-testid="text-thanks-title">{state.title.replace(/50\s*分鐘/g, "75 分鐘").replace(/體驗課/g, "說明會")}</p>
       {url ? <a href={url} target="_blank" rel="noopener noreferrer" data-testid="link-watch-now"
         className={`mt-8 inline-flex min-h-14 w-full items-center justify-center rounded-full bg-[hsl(240_50%_16%)] px-8 text-lg font-bold text-[hsl(40_40%_97%)] shadow-[0_10px_30px_-12px_hsl(258_60%_30%/0.6)] transition-transform hover:-translate-y-0.5 sm:w-auto ${focus}`}>
         立即觀看<span className="sr-only">（另開新分頁）</span>
@@ -88,7 +88,7 @@ export function PhysicalClassesThanksView({ state, entrepreneur = false, course 
     body = <>
       <Eyebrow>{`${session}・預約完成`}</Eyebrow>
       <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]">報名完成，<br />{course ? "我們說明會見" : "我們上課見"}</h1>
-      <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]" data-testid="text-thanks-title">{state.title}</p>
+      <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]" data-testid="text-thanks-title">{state.title.replace(/50\s*分鐘/g, "75 分鐘").replace(/體驗課/g, "說明會")}</p>
       {when && <div className="mt-6 rounded-2xl border-l-4 border-[hsl(258_60%_55%)] bg-[hsl(258_45%_96%)] px-5 py-4">
         <p className="text-xs font-semibold tracking-[0.18em] text-[hsl(258_40%_40%)]">{course ? "說明會時間" : "上課時間"}</p>
         <p className="mt-1 text-lg font-bold text-[hsl(240_50%_14%)]" data-testid="text-starts-at">{when}</p>
@@ -106,7 +106,7 @@ export function PhysicalClassesThanksView({ state, entrepreneur = false, course 
     </>;
   } else {
     body = <>
-      <Eyebrow>{course ? `${course.name}・免費說明會` : entrepreneur ? "AI 創業家・免費說明會" : "AI 超級員工・免費體驗課"}</Eyebrow>
+      <Eyebrow>{`${course?.name || (entrepreneur ? "AI 創業家" : "AI 超級員工")}・${session}`}</Eyebrow>
       <h1 className="mt-4 text-[clamp(1.9rem,5vw,3rem)] font-black leading-[1.15] text-[hsl(240_50%_14%)]" data-testid="status-unavailable">未能確認報名資訊</h1>
       <p className="mt-4 text-[17px] leading-8 text-[hsl(240_20%_30%)]">請查看報名通知信中的觀看連結，或聯絡客服協助。</p>
       <a href={course ? course.href : entrepreneur ? "/" : "/physical-classes"} data-testid="link-back-course"

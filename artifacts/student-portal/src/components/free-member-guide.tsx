@@ -5,7 +5,7 @@ type Step = { title: string; note: string; icon: LucideIcon; href: string; exter
 
 /** What someone with a free account can do today, before buying any course. */
 const STEPS: Step[] = [
-  { title: "報名免費說明會", note: "50 分鐘看懂 AI 能替你做什麼", icon: Ticket, href: "/seminar", external: true },
+  { title: "報名免費說明會", note: "75 分鐘線上說明會，看懂 AI 能替你做什麼", icon: Ticket, href: "/seminar", external: true },
   { title: "試看課程單元", note: "到課程總覽找標示免費試看的單元", icon: PlayCircle, href: "/my-courses?tab=all" },
   { title: "讀公告與知識文章", note: "每週更新的 AI 實戰心得", icon: Megaphone, href: "/announcements" },
   { title: "逛社群討論區", note: "看學員怎麼把 AI 用在生意上", icon: MessageCircle, href: "/forum" },

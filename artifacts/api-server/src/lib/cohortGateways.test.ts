@@ -54,6 +54,10 @@ function harness() {
         if (id in overrides) return overrides[id];
         if (id === "crypto" || id === "node:crypto") return crypto;
         if (id === "express") return { Router: () => router };
+        if (id.includes("localCheckoutRetry")) return {
+          guardLocalCheckout: async () => {}, withLocalRetry: (fn: () => unknown) => fn(),
+          localForm: (gateway: string) => ["ecpay", "newebpay"].includes(gateway),
+        };
         if (id.includes("cohortCommerce")) return core;
         if (id.includes("stripeClient")) return {
           getStripeClient: () => ({
@@ -480,4 +484,30 @@ test("five gateway checkout adapters reuse persisted refs, numeric TWD and safe 
   const count = h.providerCalls.length;
   await assert.rejects(module.exports.createCohortGatewayCheckout({ ...input, gateway: "stripe" }), /persisted/);
   assert.equal(h.providerCalls.length, count);
+});
+test("local query: ECPay rejects wrong MAC/amount and does not release unconfirmed bank authorizations",async()=>{
+  const {readEcpay}=await import("./localTradeQuery");
+  const ec=harness().load("routes/ecpay.ts").exports;
+  const t={reference,amountTwd:5000,gateway:"ecpay",createdAt:new Date(),expiresAt:new Date()};
+  const sign=(data:Record<string,string>)=>ec.buildCheckMacValue(data,"test-key","test-iv");
+  function check(TradeStatus:string,TradeAmt="5000",bad=false){
+    const data={MerchantID:"123",MerchantTradeNo:reference,TradeStatus,TradeAmt};
+    return readEcpay(t,"123",new URLSearchParams({...data,CheckMacValue:bad?"bad":sign(data)}).toString(),sign).state;
+  }
+  assert.equal(check("0"),"unknown"); assert.equal(check("1"),"paid");
+  assert.equal(check("10200095"),"closed"); assert.equal(check("10200095","1"),"unknown");
+  assert.equal(check("10200095","5000",true),"unknown");
+});
+
+test("NewebPay NPA-B02: only matching verified records; ATM issuance is not payment",async()=>{
+  const {readNewebpay}=await import("./localTradeQuery");
+  const t={reference,amountTwd:5000,gateway:"newebpay",createdAt:new Date(),expiresAt:new Date("2099-12-31")};
+  const cfg={hashIv:"iv",hashKey:"key",merchantId:"123"};
+  const CheckCode=crypto.createHash("sha256").update(`HashIV=iv&Amt=5000&MerchantID=123&MerchantOrderNo=${reference}&TradeNo=456&HashKey=key`).digest("hex").toUpperCase();
+  const check=(params:Record<string,unknown>)=>readNewebpay(t,cfg,{Status:"SUCCESS",Result:{MerchantID:"123",MerchantOrderNo:reference,TradeNo:"456",Amt:5000,CheckCode,...params}});
+  assert.equal(check({TradeStatus:"1"}).state,"paid");
+  for(const TradeStatus of ["2","3"]) assert.equal(check({TradeStatus}).state,"closed");
+  for(const fields of [{TradeStatus:"0"},{TradeStatus:"2",OrderStatus:9},{TradeStatus:"3",CheckCode:"invalid"},{TradeStatus:2,Amt:1},{TradeStatus:2,PayTime:"2026-01-01"}]) assert.equal(check(fields).state,"unknown");
+  const atm={TradeStatus:0,PaymentType:"VACC",PayInfo:"(031)1234567890",ExpireDate:"2099-01-01 23:59:59"};
+  assert.equal(check(atm).state,"atm"); assert.equal(check({...atm,ExpireDate:"2000-01-01 23:59:59"}).state,"unknown");
 });

@@ -868,8 +868,8 @@ export default function Global() {
               <Globe className="w-3.5 h-3.5 text-primary" />
               <span>
                 {lang === "en"
-                  ? "Seminar spoken in Traditional Chinese · Simplified Chinese & English subtitles available"
-                  : "说明会以繁体中文进行，提供简体中文与英文字幕"}
+                  ? "75-minute online seminar in Traditional Chinese · Simplified Chinese & English subtitles available"
+                  : "75 分钟线上说明会以繁体中文进行，提供简体中文与英文字幕"}
               </span>
             </div>
           </div>
