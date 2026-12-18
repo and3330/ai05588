@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, ChevronDown, MessageCircle } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { ClassCalendar } from "../components/ClassCalendar";
@@ -17,20 +17,12 @@ import { courseFunnel, seminarRegistrationUrl, useCourseSeminar } from "../lib/c
  */
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-const LINE_URL = "https://lin.ee/xTi1XBz";
 const img = (name: string) => `${base}/images/ai-starter/${name}.webp`;
 /**
  * The SellCase series of in-person sessions (台北、台中、高雄) people can sign up for from
  * this page. Its sign-up form is shown above the FAQ; set to "" to take the section away.
  */
 const IN_PERSON_SERIES = "ai-future";
-/** Under every sign-up block: jump to the session picker above the FAQ. */
-const SessionsLink = () => IN_PERSON_SERIES ? (
-  <a href="#in-person" data-testid="starter-sessions-link" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-lg font-bold text-primary underline underline-offset-4">
-    想到現場聽？選地區與梯次報名實體講座<ArrowRight className="h-5 w-5" aria-hidden="true" />
-  </a>
-) : null;
-
 const SHOWCASE_VIDEOS = [
   { title: "橘貓主廚牛肉麵", note: "讓想像中的角色，成為影片主角。", file: "orange-cat-chef" },
   { title: "重機山道", note: "把速度感與場景，變成動態畫面。", file: "motorcycle-mountain" },
@@ -120,10 +112,8 @@ function Actions({ className = "", plans = [], seminar = null }: { className?: s
       <div className={className}>
         <div className="flex flex-col gap-3 sm:flex-row">
           <button type="button" onClick={seminar.open} aria-haspopup="dialog" className={primary} data-testid="starter-seminar">免費報名說明會<ArrowRight className="h-5 w-5" /></button>
-          <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={secondary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問我們</a>
         </div>
         <p className="mt-3 text-base text-muted-foreground">先免費參加 75 分鐘線上說明會，了解課程內容與開課時間，再決定要不要報名。</p>
-        <SessionsLink />
       </div>
     );
   }
@@ -135,20 +125,11 @@ function Actions({ className = "", plans = [], seminar = null }: { className?: s
           <a href={checkoutHref(first.code)} className={primary} data-testid="starter-buy">{planLabel(first, true)}<ArrowRight className="h-5 w-5" /></a>
           {second && <a href={checkoutHref(second.code)} className={secondary} data-testid="starter-buy-second">{planLabel(second, false)}<ArrowRight className="h-5 w-5" /></a>}
         </div>
-        <p className="mt-3 text-base text-muted-foreground">付款後到學員後台選上課梯次。還有問題？<a href={LINE_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-primary underline" data-testid="starter-line">加 LINE 問我們</a></p>
-        <SessionsLink />
+        <p className="mt-3 text-base text-muted-foreground">付款後到學員後台選上課梯次。</p>
       </div>
     );
   }
-  return (
-    <div className={className}>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={primary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問開課時間</a>
-        <a href="/student-portal/register" className={secondary} data-testid="starter-register">先免費註冊<ArrowRight className="h-5 w-5" /></a>
-      </div>
-      <SessionsLink />
-    </div>
-  );
+  return null;
 }
 
 function FloatingBar() {
