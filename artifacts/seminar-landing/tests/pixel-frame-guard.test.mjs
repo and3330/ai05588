@@ -53,7 +53,8 @@ const count = (calls, event) => calls.filter(c => c[0] === "track" && c[1] === e
 const gaConfigs = dl => dl.filter(e => Array.isArray(e) && e[0] === "config").length;
 const gaPageViews = dl => dl.filter(e => Array.isArray(e) && e[0] === "event" && e[1] === "page_view").length;
 const gtmStarts = dl => dl.filter(e => e && !Array.isArray(e) && e.event === "gtm.js").length;
-const THANKS = ["/physical-classes/thanks", "/physical-classes/thanks/vibecoding", "/physical-classes/thanks/vibecoding/", "/thank-you", "/seminar-thanks/ai-starter"];
+const THANKS = ["/physical-classes/thanks", "/physical-classes/thanks/vibecoding", "/physical-classes/thanks/vibecoding/", "/thank-you", "/seminar-thanks/ai-starter",
+  "/seminar-thanks/ai-starter-kids", "/seminar-thanks/ai-starter-kids/"];
 
 for (const path of THANKS) {
   for (const framed of [true, "throws"]) {

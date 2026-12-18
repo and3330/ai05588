@@ -29,6 +29,7 @@ const AiTeam = lazy(() => import("./pages/AiTeam"));
 const ReplitCredits = lazy(() => import("./pages/ReplitCredits"));
 const AiVideoCourse = lazy(() => import("./pages/AiVideoCourse"));
 const AiStarter = lazy(() => import("./pages/AiStarter"));
+const AiStarterKidsThanks = lazy(() => import("./pages/AiStarterKidsThanks"));
 const AiLiteracyInstructor = lazy(() => import("./pages/AiLiteracyInstructor"));
 const CourseCheckout = lazy(() => import("./pages/CourseCheckout"));
 const SharedCheckout = lazy(() => import("./pages/SharedCheckout"));
@@ -104,6 +105,9 @@ function Router() {
           {() => <Redirect to={`/${window.location.search}${window.location.hash}`} replace />}
         </Route>
         <Route path="/thank-you" component={ThankYou} />
+        {/* AI 大學幼幼班 in-person seminar (SellCase Event Series, no handoff). Keep before /seminar-thanks/:slug. */}
+        <Route path="/seminar-thanks/ai-starter-kids" component={AiStarterKidsThanks} />
+        <Route path="/seminar-thanks/ai-starter-kids/" component={AiStarterKidsThanks} />
         <Route path="/seminar-thanks/:slug">{(params) => <PhysicalClassesThanks courseSlug={params.slug} />}</Route>
         <Route path="/services" component={Services} />
         <Route path="/showcase" component={Showcase} />
