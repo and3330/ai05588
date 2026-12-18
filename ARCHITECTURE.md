@@ -86,3 +86,5 @@ pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAP
 - 其他值或未設定：維持原本直接呼叫 BytePlus 的做法，每張 3 積分。
 
 影片工具（`routes/ark-videos.ts`）沒有改，仍走原本的路。價格由 `GET /api/ark/images/config` 提供給頁面，頁面不自己寫死。
+
+幼幼班頁「免費實體講座時間」使用 `GET /api/public/starter-calendar`（`routes/cohorts.ts`、`lib/starterCalendar.ts`），唯讀指定 Google 日曆，按需快取 5 分鐘，報名交由 SellCase；學院首頁的付費梯次仍從 `class-calendar` 讀取。

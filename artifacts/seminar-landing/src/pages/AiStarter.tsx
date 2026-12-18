@@ -154,8 +154,9 @@ function FloatingBar() {
 
 export default function AiStarter() {
   useEffect(() => {
-    if (window.location.hash === "#in-person") {
-      document.getElementById("in-person")?.scrollIntoView({ behavior: "instant" });
+    const target = window.location.hash.slice(1);
+    if (target === "in-person" || target === "schedule") {
+      document.getElementById(target)?.scrollIntoView({ behavior: "instant" });
     }
   }, []);
   useEffect(() => { document.title = "AI大學幼幼班｜一年級：帶你認識 AI｜AI大學|AI University"; }, []);
@@ -233,7 +234,7 @@ export default function AiStarter() {
 
         <section id="schedule" className="scroll-mt-24 border-t border-border/60 py-12 sm:py-16" data-testid="starter-schedule">
           <div className={box}>
-            <Head eyebrow="Schedule" title="開課時間" note="北、中、南都有班，也有夜間班。點有課的日期，就能看當天的課、剩幾個位子，直接報名。" />
+            <Head eyebrow="Schedule" title="免費實體講座時間" note="點選日期查看北、中、南場次，再到下方報名表選擇地區與梯次。名額以報名表為準。" />
             <ClassCalendar courseSlug="ai-starter" />
           </div>
         </section>

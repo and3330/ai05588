@@ -1,3 +1,4 @@
+import { starterCalendar } from "../lib/starterCalendar";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -67,6 +68,14 @@ async function listCohorts(adminView: boolean, courseSlug?: string) {
     });
   });
 }
+router.get("/public/starter-calendar", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.json({ classes: await starterCalendar() });
+  } catch {
+    res.status(503).json({ error: "講座場次暫時無法載入" });
+  }
+});
 /**
  * The public class calendar on the home page: open classes before their signup deadline
  * whose sessions run from a month ago onwards. Read-only and lock-free, unlike /cohorts, because
