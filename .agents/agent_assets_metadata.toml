@@ -332,3 +332,17 @@ mtime_ms = 1796088099060
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/6cca6777-e912-4999-945a-fe10d46615c0/62b4a814-cf19-4490-ac16-780a680ec820"
 storage_version_token = "1796088149603980"
 content_type = "image/png"
+
+[[outputs]]
+id = "CVWmFYT0ESWLuqDOZ6sFX"
+uri = "file://generated-artifacts/starter-schedule-preview.jpg"
+type = "image"
+title = "幼幼班｜實際預覽畫面"
+description = "12 月月曆下半部可看到北、中、南的講座時間。"
+logical_id = "ea8abefd-16a5-4d85-8cbe-f8aa1a98c0d5"
+content_hash = "sha256:06b91bcb9de3739bd4b213d67d78512648d45478a40fd7615cad97668bf5c10b"
+size = 76309
+mtime_ms = 1797574262512
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:e230f6ea-fe56-41a1-a3c3-4e31b4c213e7/ea8abefd-16a5-4d85-8cbe-f8aa1a98c0d5/4107dfb9-16f8-4dcb-96c5-138d5b50ef4a"
+storage_version_token = "1797574272089692"
+content_type = "image/jpeg"
