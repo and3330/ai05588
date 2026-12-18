@@ -215,6 +215,7 @@ const NOINDEX_ROUTES: string[] = [
   "/academy", // 舊學院入口轉回首頁，避免重複收錄
   "/physical-classes/thanks",
   "/physical-classes/thanks/vibecoding", // AI 創業家報名完成（共用直播間），網址需含 /physical-classes/thanks 給 Meta 自訂轉換
+  "/seminar-thanks/ai-starter-kids", // AI 大學幼幼班實體說明會報名完成
   "/physical-classes/checkout",
   "/vsl", // 重播銷售頁保留 noindex
   "/checkout",
