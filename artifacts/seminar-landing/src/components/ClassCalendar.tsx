@@ -108,7 +108,7 @@ export function ClassCalendar({ courseSlug }: { courseSlug?: string } = {}) {
       const response = await fetch("/api/public/class-calendar", { cache: "no-store", signal });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(data.classes)) throw new Error("calendar");
-      return (data.classes as CalendarClass[]).filter(cls => cls.status === "open" || cls.status === "closed");
+      return (data.classes as CalendarClass[]).filter(cls => cls.status === "open" && Date.parse(cls.signupDeadline) > Date.now());
     },
     staleTime: 0,
     refetchInterval: 30_000,
