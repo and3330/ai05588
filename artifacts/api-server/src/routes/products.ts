@@ -324,7 +324,7 @@ router.get("/admin/products/plans-list", requireAdminOrSubAdmin, async (_req, re
     const {readCommercePricing}=await import("../lib/commercePricing");
     const pricing=await readCommercePricing();
     res.json([...rows,...(["live","physical"] as const).map(mode=>({
-      code:`entrepreneur-staff-${mode}`,title:`創業家＋主理人合購（${mode==="live"?"直播":"實體"}）`,
+      code:`entrepreneur-staff-${mode}`,title:`創業家＋超級員工合購（${mode==="live"?"直播":"實體"}）`,
       price:pricing.bundle.priceTwd ?? 0,productSlug:"staff-bundle",productTitle:"雙課合購",isActive:pricing.bundle.enabled,
     }))]);
   } catch (err) {

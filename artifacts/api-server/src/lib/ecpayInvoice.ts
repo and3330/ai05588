@@ -3,6 +3,7 @@ import { purchasesTable, usersTable, invoicesTable } from "@workspace/db/schema"
 import { eq, and, isNull } from "drizzle-orm";
 import crypto from "crypto";
 import { loadPaidCourseOrder, claimOrderInvoice, releaseOrderInvoice, orderInvoiceKey } from "./orderAfterSales";
+import { digitalSaleInvoiceBlock, isDigitalFinanceSale } from "./digitalProductPolicy";
 
 export function getEcpayConfig() {
   const merchantId = process.env.ECPAY_MERCHANT_ID || "";
@@ -117,6 +118,13 @@ export async function issueEcpayInvoice(input: EcpayInvoiceInput): Promise<{ sta
     return { status: 404, body: { message: "找不到此訂單" } };
   }
 
+  // A digital product paid overseas (USD) gets the HK invoice instead. Only those sales stop
+  // here, before anything is claimed or sent to ECPay; everything else goes on as before.
+  const digitalBlock = legacyPurchase ? digitalSaleInvoiceBlock(legacyPurchase) : null;
+  if (digitalBlock) {
+    return { status: 400, body: { message: digitalBlock, code: "DIGITAL_NO_INVOICE" } };
+  }
+
   if (purchase.ecpayInvoiceNo) {
     return { status: 400, body: { message: `此訂單已開過發票: ${purchase.ecpayInvoiceNo}` } };
   }
@@ -164,6 +172,7 @@ export async function issueEcpayInvoice(input: EcpayInvoiceInput): Promise<{ sta
   const customerAddrVal = customerAddr?.trim() || "";
   const finalPrint = (shouldPrint === "1" && !customerAddrVal) ? "0" : shouldPrint;
 
+  const itemName = legacyPurchase && isDigitalFinanceSale(legacyPurchase) ? "數位商品" : "課程費用";
   const invoiceData: Record<string, unknown> = {
     MerchantID: merchantId,
     RelateNumber: relateNumber,
@@ -182,7 +191,7 @@ export async function issueEcpayInvoice(input: EcpayInvoiceInput): Promise<{ sta
     Items: [
       {
         ItemSeq: 1,
-        ItemName: "課程費用",
+        ItemName: itemName,
         ItemCount: 1,
         ItemWord: "式",
         ItemPrice: amountInTWD,
@@ -304,7 +313,7 @@ export async function issueEcpayInvoice(input: EcpayInvoiceInput): Promise<{ sta
         buyerName: (customerName?.trim() || purchaseUser?.name || ""),
         buyerEmail: (customerEmail?.trim() || purchaseUser?.email || ""),
         buyerIdentifier: hasIdentifier ? customerIdentifier!.trim() : null,
-        itemName: "課程費用",
+        itemName,
         amount: amountInTWD,
         currency: "TWD",
         source: "ecpay" as const,

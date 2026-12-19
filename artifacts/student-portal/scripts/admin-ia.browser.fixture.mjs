@@ -8,7 +8,7 @@ const baseUrl = (process.env.STUDENT_PORTAL_E2E_URL || "http://127.0.0.1:80/stud
 const browser = await puppeteer.launch({ headless: true, executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || "/repl/tools/bin/chromium", args: ["--no-sandbox"] });
 const errors = [];
 const course = (id, slug, title) => ({ id, slug, title, subtitle: null, description: null, coverImageUrl: null, landingUrl: null, comingSoon: false, comingSoonMessage: null, sortOrder: id, isActive: true, upsellPriceUsd: null, createdAt: "2099-01-01", updatedAt: "2099-01-01" });
-const courses = [course(10, "vibecoding", "AI創業家"), course(30, "ai-staff-gorkbot", "AI 超級主理人")];
+const courses = [course(10, "vibecoding", "AI創業家"), course(30, "ai-staff-gorkbot", "AI 超級員工")];
 
 function handler(role) {
   return (req) => {

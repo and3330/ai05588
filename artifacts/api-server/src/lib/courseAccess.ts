@@ -670,6 +670,19 @@ export async function assertScopedPlanConfiguration(planCode: string, executor?:
   return true;
 }
 
+/**
+ * Owner's rule (2026-12-17): whoever has bought a course is a full member by default.
+ * Only an account still at "none" is raised, and never one that holds an entry-level
+ * (starter) edition of a course, because the full account tier would open the rest of it.
+ * Scoped enrollments are unaffected either way: they never read the account tier.
+ */
+export async function promoteBuyerToFull(userId: number, executor?: DbExecutor): Promise<void> {
+  await (executor ?? db).update(usersTable).set({ courseTier: "full" }).where(and(
+    eq(usersTable.id, userId), eq(usersTable.courseTier, "none"),
+    sql`NOT EXISTS (SELECT 1 FROM course_enrollments e WHERE e.user_id = ${userId} AND (e.tier = 'starter' OR e.snapshot_tier = 'starter'))`,
+  ));
+}
+
 export type UserCourseAccess = {
   enrolled: boolean;
   mode: CourseAccessMode | null;

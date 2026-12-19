@@ -1,11 +1,12 @@
 import app from "./app";
-import { migrateCohortDelivery } from "./lib/migrateCohortDelivery";
+import { migrateCohortDelivery, migrateReplaysAndSeminars } from "./lib/migrateCohortDelivery";
 import { migrateNewsletterApproval } from "./lib/newsletterSend";
 import { db, pool } from "@workspace/db";
 import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { seedLessons } from "./seed-lessons";
 import { seedProducts } from "./seed-products";
+import { seedDigitalProducts } from "./seed-digital-products";
 import { applyConfirmedCatalog } from "./lib/applyConfirmedCatalog";
 import { seedCourses } from "./seed-courses";
 import bcrypt from "bcryptjs";
@@ -140,6 +141,7 @@ async function startup() {
   // Production schema changes use managed publishing, never runtime DDL.
   if (process.env.NODE_ENV !== "production") {
     await migrateCohortDelivery();
+    await migrateReplaysAndSeminars();
     await migrateNewsletterApproval();
   }
   await ensureAdmin();
@@ -147,6 +149,7 @@ async function startup() {
   await seedLessons();
   await seedCourses();
   await seedProducts();
+  await seedDigitalProducts();
   await migrateEmbeddingDimension();
   await migrateCourseAccessLevels();
   await applyConfirmedCatalog();

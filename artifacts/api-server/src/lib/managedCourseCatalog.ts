@@ -7,7 +7,7 @@ export const COURSE_MANAGED_PLANS = ["ai-staff-package-physical", "ai-staff-pack
 export const COURSE_CATALOG_EDITOR = "/student-portal/admin/courses?course=ai-staff-gorkbot&tab=sales";
 export const managedCatalogConflict = {
   code: "COURSE_MANAGED_CATALOG",
-  message: "此方案由課程中心統一管理，請到「AI 超級主理人 → 販售方案」調整，避免覆蓋套裝價格與權益設定。",
+  message: "此方案由課程中心統一管理，請到「AI 超級員工 → 販售方案」調整，避免覆蓋套裝價格與權益設定。",
   editUrl: COURSE_CATALOG_EDITOR,
 };
 

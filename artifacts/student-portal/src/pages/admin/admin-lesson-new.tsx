@@ -405,6 +405,7 @@ export default function AdminLessonNew() {
             建立單元
           </button>
         </div>
+        <p className="text-sm text-muted-foreground">建立單元後，可在編輯頁下方「課程內容區塊」新增教材附件下載連結。</p>
       </form>
     </div>
   );

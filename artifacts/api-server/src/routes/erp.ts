@@ -8,10 +8,12 @@ import {
   expensesTable,
   cohortRegistrationsTable,
   courseBundlesTable,
+  invoicesTable,
 } from "@workspace/db/schema";
 import { and, eq, gte, lte, sql, desc, inArray, type SQL } from "drizzle-orm";
 import { collectionChannel } from "../lib/collectionChannel";
 import { isCourseOrder } from "../lib/financeSales";
+import { orderInvoiceKey } from "../lib/orderAfterSales";
 
 const router: IRouter = Router();
 
@@ -184,6 +186,16 @@ router.get("/erp/credit-orders", async (req, res) => {
       db.select({ orderId: courseBundlesTable.orderId, providerId: courseBundlesTable.providerId })
         .from(courseBundlesTable).where(inArray(courseBundlesTable.orderId, ids)),
     ]) : [[], []];
+    // 這類訂單的電子發票記在 invoices 表，用 note 對回訂單。
+    // 開立中的占位（ISSUING-）不算；作廢後 note 會改成 void: 開頭，自然對不到。
+    const invoiceRows = ids.length ? await db
+      .select({ note: invoicesTable.note, invoiceNo: invoicesTable.invoiceNo, invoiceDate: invoicesTable.invoiceDate })
+      .from(invoicesTable).where(inArray(invoicesTable.note, ids.map(orderInvoiceKey))) : [];
+    const invoiceByKey = new Map<string, { invoiceNo: string; invoiceDate: string | null }>();
+    for (const inv of invoiceRows) {
+      if (!inv.note || inv.invoiceNo.startsWith("ISSUING-")) continue;
+      invoiceByKey.set(inv.note, { invoiceNo: inv.invoiceNo, invoiceDate: inv.invoiceDate });
+    }
     const linked = new Set<number>();
     const tradeNo = new Map<number, string>();
     for (const t of [...regs, ...bundles]) {
@@ -199,6 +211,8 @@ router.get("/erp/credit-orders", async (req, res) => {
       return {
         ...r,
         orderCategory,
+        invoiceNo: invoiceByKey.get(orderInvoiceKey(r.id))?.invoiceNo ?? null,
+        invoiceDate: invoiceByKey.get(orderInvoiceKey(r.id))?.invoiceDate ?? null,
         collectionChannel: ch.code,
         collectionChannelLabel: ch.label,
         reconciliationNo: tradeNo.get(r.id) ?? r.airwallexPaymentIntentId ?? r.stripeCheckoutSessionId ?? null,

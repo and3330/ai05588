@@ -361,7 +361,7 @@ export default function AdminFinance() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-3">
           <BarChart3 className="w-8 h-8 text-primary" />
-          損益管理
+          財務報表
         </h1>
         <p className="text-muted-foreground mt-1">記錄專案的收入與支出，掌握營運損益狀況</p>
       </motion.div>

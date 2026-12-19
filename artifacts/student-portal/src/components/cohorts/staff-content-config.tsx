@@ -10,9 +10,9 @@ interface Config { version: number; staffAccessLevelId: number | null; entrepren
 
 const STAFF = "ai-staff-gorkbot";
 const ENTRE = "vibecoding";
-const COURSE_LABEL: Record<string, string> = { [STAFF]: "AI 超級主理人", [ENTRE]: "AI創業家" };
+const COURSE_LABEL: Record<string, string> = { [STAFF]: "AI 超級員工", [ENTRE]: "AI創業家" };
 
-/** Content scope for the AI 超級主理人 package: which recorded lessons are included and which units are monthly-live. */
+/** Content scope for the AI 超級員工 package: which recorded lessons are included and which units are monthly-live. */
 export function StaffContentConfig() {
   const [cfg, setCfg] = React.useState<Config | null>(null);
   const [staffLv, setStaffLv] = React.useState("");
@@ -79,8 +79,8 @@ export function StaffContentConfig() {
     <section aria-labelledby="staff-content-h" className="rounded-2xl border border-border bg-card p-5 space-y-4" data-testid="panel-staff-content">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 id="staff-content-h" className="font-bold text-lg flex items-center gap-2"><Layers className="w-5 h-5 text-primary" />AI 超級主理人內容範圍</h2>
-          <p className="text-xs text-muted-foreground mt-1">套裝含 AI 超級主理人與 AI創業家錄播單元，自付款成功起一年；不含 AI商業影音實戰班與每月直播單元。座位權益不變。</p>
+          <h2 id="staff-content-h" className="font-bold text-lg flex items-center gap-2"><Layers className="w-5 h-5 text-primary" />AI 超級員工內容範圍</h2>
+          <p className="text-xs text-muted-foreground mt-1">套裝含 AI 超級員工與 AI創業家錄播單元，自付款成功起一年；不含 AI商業影音實戰班與每月直播單元。座位權益不變。</p>
         </div>
         <button onClick={() => void load()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs hover:bg-muted" data-testid="button-reload-staff-content"><RefreshCw className="w-3.5 h-3.5" />重新載入</button>
       </div>

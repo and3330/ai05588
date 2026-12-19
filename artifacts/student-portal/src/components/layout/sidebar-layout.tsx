@@ -27,7 +27,7 @@ function itemActive(item: NavItem, location: string) {
 const ADMIN_ICONS: Record<string, React.ElementType> = {
   book: BookOpen, calendar: CalendarDays, check: FileCheck, globe: Globe, flame: Flame, tag: Tag, mail: Mail,
   clipboard: ClipboardList, pie: PieChart, gift: Gift, calendarCheck: CalendarCheck, users: Users, megaphone: Megaphone,
-  wrench: Wrench, sparkles: Sparkles, video: Video, brain: Brain,
+  wrench: Wrench, sparkles: Sparkles, video: Video, brain: Brain, fileDown: FileDown,
 };
 
 interface NavGroup {
@@ -197,6 +197,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   const [hasAnyCourse, setHasAnyCourse] = React.useState(false);
   const [coursesLoaded, setCoursesLoaded] = React.useState(false);
   const [isTaiwan, setIsTaiwan] = React.useState(false);
+  const [hasDigitalDownloads, setHasDigitalDownloads] = React.useState(false);
 
   React.useEffect(() => {
     if (!isLoading && isError) {
@@ -234,6 +235,25 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
       .then((d) => setIsTaiwan(Boolean(d.available)))
       .catch(() => setIsTaiwan(false));
   }, [user]);
+
+  React.useEffect(() => {
+    setHasDigitalDownloads(false);
+    if (!user?.id) return;
+    let controller: AbortController | undefined;
+    // Course gifts granted by staff become visible on navigation or window focus.
+    const refresh = () => {
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      fetch("/api/digital-downloads/summary", { credentials: "include", signal: current.signal })
+        .then(r => r.ok ? r.json() : { count: 0 })
+        .then(d => { if (!current.signal.aborted) setHasDigitalDownloads(Number(d.count) > 0); })
+        .catch(() => { if (!current.signal.aborted) setHasDigitalDownloads(false); });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { controller?.abort(); window.removeEventListener("focus", refresh); };
+  }, [user?.id, location]);
 
   const isStudentRole = user?.role !== "admin" && user?.role !== "sub_admin";
 
@@ -382,8 +402,13 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
     })),
   }));
 
-  const studentGroups: NavGroup[] =
+  const baseStudentGroups: NavGroup[] =
     isStudentRole && !hasAnyCourse ? noCourseGroups : fullStudentGroups;
+  const studentGroups: NavGroup[] = hasDigitalDownloads
+    ? baseStudentGroups.map((group, index) => (index === 0
+      ? { ...group, items: [...group.items, { href: "/my-downloads", label: "我的下載", icon: FileDown }] }
+      : group))
+    : baseStudentGroups;
 
   const allGroups = [...studentGroups, ...adminGroups];
 

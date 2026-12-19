@@ -38,9 +38,9 @@ export function FreeSeminarCard() {
       <div className="border-b border-border bg-gradient-to-br from-primary/10 to-accent/5 p-5 sm:p-6">
         <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-bold text-primary">
           <GraduationCap className="h-3.5 w-3.5" />
-          免費線上體驗課
+          免費 75 分鐘線上說明會
         </div>
-        <h2 className="text-xl font-black leading-tight sm:text-2xl">AI 創業家免費體驗課</h2>
+        <h2 className="text-xl font-black leading-tight sm:text-2xl">AI 創業家線上說明會</h2>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
           把 AI 變成一個可實際運行、產生收入的事業
         </p>
@@ -71,7 +71,7 @@ export function FreeSeminarCard() {
             </div>
             <div className="flex items-start gap-2">
               <Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>時間：50 分鐘</span>
+              <span>時間：75 分鐘</span>
             </div>
             <div className="flex items-start gap-2">
               <MonitorPlay className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
@@ -89,7 +89,7 @@ export function FreeSeminarCard() {
           <div className="rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 to-accent/10 p-3">
             <div className="mb-2 flex items-center justify-center gap-1.5">
               <Clock3 className="h-3.5 w-3.5 text-primary" />
-              <span className="text-xs font-bold text-primary">免費體驗課報名倒數</span>
+              <span className="text-xs font-bold text-primary">免費說明會報名倒數</span>
             </div>
             <div className="flex items-start gap-1">
               <CountdownUnit value={days} label="天" />
@@ -108,7 +108,7 @@ export function FreeSeminarCard() {
 
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold text-muted-foreground">體驗課費用</p>
+            <p className="text-[11px] font-bold text-muted-foreground">說明會費用</p>
             <div className="mt-0.5 flex items-baseline gap-2">
               <span className="text-sm text-muted-foreground line-through">NT$3,200</span>
               <span className="text-3xl font-black leading-none text-primary">NT$0</span>

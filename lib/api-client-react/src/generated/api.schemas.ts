@@ -5,6 +5,133 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type DigitalProductInfoCurrency =
+  (typeof DigitalProductInfoCurrency)[keyof typeof DigitalProductInfoCurrency];
+
+export const DigitalProductInfoCurrency = {
+  USD: "USD",
+} as const;
+
+export type DigitalProductInfoLangsItem =
+  (typeof DigitalProductInfoLangsItem)[keyof typeof DigitalProductInfoLangsItem];
+
+export const DigitalProductInfoLangsItem = {
+  zh: "zh",
+  en: "en",
+} as const;
+
+export type DigitalProductInfoGatewaysItem =
+  (typeof DigitalProductInfoGatewaysItem)[keyof typeof DigitalProductInfoGatewaysItem];
+
+export const DigitalProductInfoGatewaysItem = {
+  airwallex: "airwallex",
+  stripe: "stripe",
+  ecpay: "ecpay",
+  newebpay: "newebpay",
+} as const;
+
+export interface DigitalProductInfo {
+  slug: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  priceUsdCents: number;
+  /** @nullable */
+  priceTwd: number | null;
+  currency: DigitalProductInfoCurrency;
+  langs: DigitalProductInfoLangsItem[];
+  gateways: DigitalProductInfoGatewaysItem[];
+}
+
+export type DigitalCheckoutInputLang =
+  (typeof DigitalCheckoutInputLang)[keyof typeof DigitalCheckoutInputLang];
+
+export const DigitalCheckoutInputLang = {
+  zh: "zh",
+  en: "en",
+} as const;
+
+export type DigitalCheckoutInputGateway =
+  (typeof DigitalCheckoutInputGateway)[keyof typeof DigitalCheckoutInputGateway];
+
+export const DigitalCheckoutInputGateway = {
+  airwallex: "airwallex",
+  stripe: "stripe",
+  ecpay: "ecpay",
+  newebpay: "newebpay",
+} as const;
+
+export type DigitalCheckoutInputAttribution = { [key: string]: string };
+
+export interface DigitalCheckoutInput {
+  lang: DigitalCheckoutInputLang;
+  name: string;
+  email: string;
+  /**
+   * @minLength 6
+   * @maxLength 200
+   */
+  password: string;
+  gateway?: DigitalCheckoutInputGateway;
+  referralCode?: string;
+  attribution?: DigitalCheckoutInputAttribution;
+}
+
+/**
+ * Signed form fields, only for a local hosted checkout. Never log.
+ */
+export type DigitalCheckoutLinkFields = { [key: string]: string };
+
+export interface DigitalCheckoutLink {
+  url: string;
+  orderNo: string;
+  /** Signed form fields, only for a local hosted checkout. Never log. */
+  fields?: DigitalCheckoutLinkFields;
+}
+
+export type DigitalOrderStatusStatus =
+  (typeof DigitalOrderStatusStatus)[keyof typeof DigitalOrderStatusStatus];
+
+export const DigitalOrderStatusStatus = {
+  pending: "pending",
+  paid: "paid",
+  refunded: "refunded",
+  duplicate: "duplicate",
+} as const;
+
+export type DigitalOrderStatusLang =
+  (typeof DigitalOrderStatusLang)[keyof typeof DigitalOrderStatusLang];
+
+export const DigitalOrderStatusLang = {
+  zh: "zh",
+  en: "en",
+} as const;
+
+export type DigitalOrderStatusCurrency =
+  (typeof DigitalOrderStatusCurrency)[keyof typeof DigitalOrderStatusCurrency];
+
+export const DigitalOrderStatusCurrency = {
+  USD: "USD",
+  TWD: "TWD",
+} as const;
+
+export interface DigitalOrderStatus {
+  status: DigitalOrderStatusStatus;
+  orderNo: string;
+  productName: string;
+  lang: DigitalOrderStatusLang;
+  priceUsdCents: number;
+  /** @nullable */
+  priceTwd: number | null;
+  currency: DigitalOrderStatusCurrency;
+  /** @nullable */
+  accountExisting: boolean | null;
+}
+
+export interface DigitalLocalNotification {
+  [key: string]: string;
+}
+
 export type NotificationEmailStatus =
   (typeof NotificationEmailStatus)[keyof typeof NotificationEmailStatus];
 
@@ -629,6 +756,7 @@ export const LessonContentItemType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;
 
 export interface LessonContentItem {
@@ -767,6 +895,7 @@ export const AdminContentType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;
 
 export interface AdminContent {
@@ -816,6 +945,7 @@ export const AdminContentInputType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;
 
 export interface AdminContentInput {

@@ -52,6 +52,8 @@ interface Order {
   } | null;
   /** Single purchases by existing members: the queued welcome letter's status. */
   welcomeEmail?: string | null;
+  /** A course order marked paid by hand whose courses were never opened: offer 補開通. */
+  needsFulfillment?: boolean;
 }
 
 const AUTO_INVOICE_GATEWAYS = ["ecpay", "newebpay"];
@@ -147,11 +149,12 @@ function isTWD(currency?: string): boolean {
 }
 
 import { inferCourse, isCourseOrder, type ResolvedCourse } from "../../lib/adminOrderCourse";
+import { canIssueInvoice, NO_INVOICE_LABEL } from "@/lib/adminOrderInvoice";
 
 import { ListPagination } from "../../components/admin/list-pagination";
 
 const COURSE_BADGE: Record<Exclude<ResolvedCourse, null>, { label: string; cls: string }> = {
-  "ai-staff-gorkbot": { label: "AI 超級主理人", cls: "bg-blue-100 text-blue-700 border-blue-200" },
+  "ai-staff-gorkbot": { label: "AI 超級員工", cls: "bg-blue-100 text-blue-700 border-blue-200" },
   vibecoding: { label: "AI創業家", cls: "bg-violet-100 text-violet-700 border-violet-200" },
   "ai-video": { label: "AI商業影音實戰", cls: "bg-orange-100 text-orange-700 border-orange-200" },
   "ai-starter": { label: "AI大學幼幼班", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
@@ -1519,6 +1522,7 @@ export default function AdminOrders() {
   const [search, setSearch] = React.useState("");
   const [page,setPage]=React.useState(1);
   const [total,setTotal]=React.useState(0);
+  const [paidTotal,setPaidTotal]=React.useState<number|null>(null);
   const [loadError,setLoadError]=React.useState<string|null>(null);
   const requestId=React.useRef(0);
   const [statusFilter, setStatusFilter] = React.useState("all");
@@ -1666,6 +1670,8 @@ export default function AdminOrders() {
         const data = await res.json();
         if(request!==requestId.current)return;
         setTotal(Number(res.headers.get("X-Total-Count")??0));
+        const paidHeader=res.headers.get("X-Paid-Count");
+        setPaidTotal(paidHeader===null?null:Number(paidHeader));
         setPage(Number(res.headers.get("X-Page")??page));
         setOrders(data);
       }
@@ -1875,6 +1881,25 @@ export default function AdminOrders() {
     setRemindingId(null);
   };
 
+  // An order marked paid by hand before that opened anything: open its courses and vouchers now.
+  const handleFulfillPaid = async (order: Order) => {
+    if (!window.confirm(`補開通訂單 ${order.orderNumber}？\n會開通這筆訂單買的全部課程、發上課券、送 500 積分並寄歡迎信。已經給過的不會重複給。`)) return;
+    const key = `${order.source}-${order.id}`;
+    setResendingId(key);
+    setResendMsg(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/fulfill-paid`, { method: "POST", credentials: "include" });
+      const data = await res.json().catch(() => ({}));
+      setResendMsg({ id: key, ok: res.ok, text: res.ok
+        ? (data.settlement?.needsReview ? "已開通；保留的梯次名額已過期，請到梯次管理確認座位" : "已開通全部課程與上課券")
+        : (data.message || `開通失敗（${res.status}）`) });
+      if (res.ok) await fetchOrders();
+    } catch {
+      setResendMsg({ id: key, ok: false, text: "開通失敗，請檢查網路後再試" });
+    }
+    setResendingId(null);
+  };
+
   const handleResendWelcome = async (order: Order) => {
     if (!window.confirm(`補寄歡迎信至 ${order.userEmail || "此學員的登入信箱"}？此操作不會重複發課。`)) return;
     const id = order.id;
@@ -1965,18 +1990,22 @@ export default function AdminOrders() {
     <div>
       <div className="flex items-center gap-4 mb-6">
         {user?.role === "admin" && (
-          <Link href="/admin/lessons" aria-label="返回單元管理">
+          <Link href="/admin/courses" aria-label="返回課程中心">
             <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
               <ArrowLeft className="w-5 h-5 text-muted-foreground" />
             </span>
           </Link>
         )}
         <div className="flex-1">
-          <h1 className="text-2xl font-display font-bold text-foreground">訂單管理</h1>
+          <h1 className="text-2xl font-display font-bold text-foreground">訂單中心</h1>
           <NotificationEmailDialog />
           <p className="text-sm text-muted-foreground mt-1">查看並管理所有學員訂單</p>
         </div>
         <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-green-50 border border-green-100" data-testid="text-orders-filter-total">
+            <Package className="w-4 h-4 text-green-700" />
+            <span className="font-bold text-green-700 text-sm">符合條件共 {total} 筆{paidTotal!==null && `，已付款 ${paidTotal} 筆`}</span>
+          </div>
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-purple-50 border border-purple-100">
             <ShoppingCart className="w-4 h-4 text-purple-600" />
             <span className="font-bold text-purple-600 text-sm">本頁 {purchaseCount} 筆課程</span>
@@ -2146,7 +2175,7 @@ export default function AdminOrders() {
       )}
 
       <ListPagination page={page} total={total} loading={loading} onPage={setPage}/>
-      <p className="text-xs text-muted-foreground mb-3">搜尋與篩選涵蓋全部訂單；列表、金額小計、CSV 與批次勾選為本頁資料。整體收支請至財務報表查看。</p>
+      <p className="text-xs text-muted-foreground mb-3">搜尋與篩選涵蓋全部訂單，上方「符合條件」的筆數是全部分頁加總；列表、金額小計、CSV 與批次勾選為本頁資料。整體收支請至財務報表查看。</p>
       {loadError && <div role="alert" className="text-red-600">{loadError}<button onClick={()=>void fetchOrders()} className="ml-3 underline">重新載入</button></div>}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
@@ -2188,7 +2217,7 @@ export default function AdminOrders() {
             <option value="all">全部課程</option>
             <option value="vibecoding">AI創業家</option>
             <option value="ai-video">AI商業影音實戰</option>
-            <option value="ai-staff-gorkbot">AI 超級主理人</option>
+            <option value="ai-staff-gorkbot">AI 超級員工</option>
             <option value="ai-starter">AI大學幼幼班</option>
             <option value="unknown">未分類</option>
           </select>
@@ -2475,7 +2504,9 @@ export default function AdminOrders() {
                     <td className="px-3 py-3 text-center">
                       {order.ecpayInvoiceNo ? <span className="text-xs text-primary">
                         {order.ecpayInvoiceNo.startsWith("ISSUING-") ? "開票結果待確認" : order.ecpayInvoiceNo}
-                      </span> : isPurchase ? (
+                      </span> : !canIssueInvoice(order) ? (
+                        <span className="text-xs text-muted-foreground">{NO_INVOICE_LABEL}</span>
+                      ) : isPurchase ? (
                         order.invoiceRequired ? (
                           <div className="flex flex-col items-center">
                             <Receipt className="w-3.5 h-3.5 text-amber-600" />
@@ -2521,6 +2552,17 @@ export default function AdminOrders() {
                           <GrantStatusBadge grantStatus={order.grantStatus} />
                           {order.welcomeEmail && <WelcomeBadge status={order.welcomeEmail} />}
                         </button>
+                      ) : order.needsFulfillment ? (
+                        <div className="flex flex-col items-center gap-1" data-testid="order-needs-fulfillment">
+                          <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-700">已付款，尚未開通</span>
+                          <button type="button" onClick={() => handleFulfillPaid(order)} disabled={resendingId === `${order.source}-${order.id}`}
+                            className="px-2 py-1 rounded text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50" data-testid="button-fulfill-paid">
+                            {resendingId === `${order.source}-${order.id}` ? "開通中…" : "補開通"}
+                          </button>
+                          {resendMsg && resendMsg.id === `${order.source}-${order.id}` && (
+                            <span role="status" className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>{resendMsg.text}</span>
+                          )}
+                        </div>
                       ) : order.fulfillment ? (
                         <OrderFulfillmentCell fulfillment={order.fulfillment} />
                       ) : (
@@ -2575,7 +2617,13 @@ export default function AdminOrders() {
                                 </>
                               )}
                             </button>}
-                            {(isPurchase || courseOrder) && (
+                            {!canIssueInvoice(order) && (
+                              <span title="海外收款的數位商品寄 HK Invoice，不開台灣發票" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted text-muted-foreground">
+                                <Receipt className="w-3 h-3" />
+                                {NO_INVOICE_LABEL}
+                              </span>
+                            )}
+                            {(isPurchase || courseOrder) && canIssueInvoice(order) && (
                               <>
                                 <button
                                   onClick={() => setEcpayInvoiceOrder(order)}
@@ -2827,7 +2875,7 @@ export default function AdminOrders() {
         />
       )}
 
-      {ecpayInvoiceOrder && (
+      {ecpayInvoiceOrder && canIssueInvoice(ecpayInvoiceOrder) && (
         <EcpayInvoiceModal
           order={ecpayInvoiceOrder}
           onClose={() => setEcpayInvoiceOrder(null)}

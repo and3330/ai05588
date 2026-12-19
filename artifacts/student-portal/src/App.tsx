@@ -7,6 +7,7 @@ import Register from "./pages/register";
 import Dashboard from "./pages/dashboard";
 import MyCourses from "./pages/my-courses";
 import CourseDetail from "./pages/course-detail";
+import CohortReplays from "./pages/cohort-replays";
 import AdminCourses from "./pages/admin/admin-courses";
 import AdminCohorts from "./pages/admin/admin-cohorts";
 import MyCohorts from "./pages/my-cohorts";
@@ -39,6 +40,8 @@ import Announcements from "./pages/announcements";
 import ResourceDownloads from "./pages/resource-downloads";
 import AdminAnnouncements from "./pages/admin/admin-announcements";
 import AdminResources from "./pages/admin/admin-resources";
+import AdminDigitalProducts from "./pages/admin/admin-digital-products";
+import MyDownloads from "./pages/my-downloads";
 import AdminPromoCodes from "./pages/admin/admin-promo-codes";
 import AdminAgreements from "./pages/admin/admin-agreements";
 import AdminShowcase from "./pages/admin/admin-showcase";
@@ -151,6 +154,9 @@ function Router() {
       <Route path="/courses/:slug">
         <ProtectedRoute component={CourseDetail} />
       </Route>
+      <Route path="/cohort-replays/:cohortId">
+        <ProtectedRoute component={CohortReplays} />
+      </Route>
       <Route path="/lessons/:slug">
         <ProtectedRoute component={LessonDetail} />
       </Route>
@@ -231,6 +237,12 @@ function Router() {
       </Route>
       <Route path="/my-cohorts">
         <ProtectedRoute component={MyCohorts} />
+      </Route>
+      <Route path="/my-downloads">
+        <ProtectedRoute component={MyDownloads} />
+      </Route>
+      <Route path="/admin/digital-products">
+        <ProtectedRoute component={AdminDigitalProducts} />
       </Route>
       <Route path="/admin/orders">
         <ProtectedRoute component={AdminOrders} />

@@ -31,6 +31,79 @@ tags:
   - name: stripe
     description: Payment and checkout operations
 paths:
+  /digital-products/{slug}:
+    get:
+      tags: [payments]
+      operationId: getDigitalProduct
+      summary: Active digital product and server-owned USD/TWD prices
+      parameters:
+        - { in: path, name: slug, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Available product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DigitalProductInfo" }
+        "404": { description: Product not on sale }
+  /digital-products/{slug}/checkout:
+    post:
+      tags: [payments]
+      operationId: startDigitalProductCheckout
+      summary: One-time payment, with server-owned price and immutable currency
+      parameters:
+        - { in: path, name: slug, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DigitalCheckoutInput" }
+      responses:
+        "200":
+          description: Redirect or signed hosted-payment form
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DigitalCheckoutLink" }
+        "400": { description: Invalid input or TWD unavailable }
+        "404": { description: Product not on sale }
+        "409": { description: Already owned }
+        "429": { description: Rate limited }
+        "503": { description: Gateway unavailable or live payment blocked in development }
+  /digital-products/orders/{orderNo}:
+    get:
+      tags: [payments]
+      operationId: getDigitalProductOrder
+      parameters:
+        - { in: path, name: orderNo, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Recorded order state; redirects alone do not imply payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DigitalOrderStatus" }
+        "404": { description: Order missing }
+  /digital-products/payments/{gateway}/{kind}:
+    post:
+      tags: [payments]
+      operationId: receiveDigitalLocalPayment
+      summary: Signed gateway notification or browser return; only notify may fulfill
+      parameters:
+        - { in: path, name: gateway, required: true, schema: { type: string, enum: [ecpay, newebpay] } }
+        - { in: path, name: kind, required: true, schema: { type: string, enum: [notify, return] } }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/DigitalLocalNotification" }
+      responses:
+        "200":
+          description: Gateway acknowledgement
+          content:
+            text/plain:
+              schema: { type: string }
+        "303": { description: "Redirect to existing order success page, without granting rights" }
+        "400": { description: Signature or amount mismatch }
+        "404": { description: Order missing }
+        "500": { description: Retryable settlement failure }
   /admin/orders/{id}/archive:
     patch:
       tags: [admin]
@@ -1504,6 +1577,60 @@ components:
         enum: [staff, entrepreneur]
         default: staff
   schemas:
+    DigitalProductInfo:
+      type: object
+      required: [slug, name, nameEn, priceUsdCents, priceTwd, currency, langs, gateways]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        nameEn: { type: [string, "null"] }
+        priceUsdCents: { type: integer }
+        priceTwd: { type: [integer, "null"] }
+        currency: { type: string, enum: [USD] }
+        langs:
+          type: array
+          items: { type: string, enum: [zh, en] }
+        gateways:
+          type: array
+          items: { type: string, enum: [airwallex, stripe, ecpay, newebpay] }
+    DigitalCheckoutInput:
+      type: object
+      required: [lang, name, email, password]
+      properties:
+        lang: { type: string, enum: [zh, en] }
+        name: { type: string }
+        email: { type: string }
+        password: { type: string, minLength: 6, maxLength: 200 }
+        gateway: { type: string, enum: [airwallex, stripe, ecpay, newebpay] }
+        referralCode: { type: string }
+        attribution:
+          type: object
+          additionalProperties: { type: string }
+    DigitalCheckoutLink:
+      type: object
+      required: [url, orderNo]
+      properties:
+        url: { type: string }
+        orderNo: { type: string }
+        fields:
+          description: Signed form fields, only for a local hosted checkout. Never log.
+          type: object
+          additionalProperties: { type: string }
+    DigitalOrderStatus:
+      type: object
+      required: [status, orderNo, productName, lang, priceUsdCents, priceTwd, currency, accountExisting]
+      properties:
+        status: { type: string, enum: [pending, paid, refunded, duplicate] }
+        orderNo: { type: string }
+        productName: { type: string }
+        lang: { type: string, enum: [zh, en] }
+        priceUsdCents: { type: integer }
+        priceTwd: { type: [integer, "null"] }
+        currency: { type: string, enum: [USD, TWD] }
+        accountExisting: { type: [boolean, "null"] }
+    DigitalLocalNotification:
+      type: object
+      additionalProperties: { type: string }
     NotificationEmail:
       type: object
       required: [id, kind, reference, recipient, subject, status, attempts, errorCode, createdAt, nextAttemptAt, sentAt]
@@ -2095,7 +2222,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [subtitle, keypoint, image]
+          enum: [subtitle, keypoint, image, attachment]
         orderIndex:
           type: integer
         title:
@@ -2429,7 +2556,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [subtitle, keypoint, image]
+          enum: [subtitle, keypoint, image, attachment]
         orderIndex:
           type: integer
         title:
@@ -2473,7 +2600,7 @@ components:
       properties:
         type:
           type: string
-          enum: [subtitle, keypoint, image]
+          enum: [subtitle, keypoint, image, attachment]
         orderIndex:
           type: integer
         title:

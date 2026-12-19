@@ -128,6 +128,18 @@ export class ObjectStorageService {
     });
   }
 
+  /** Short-lived signed PUT for one named object under the private directory. */
+  async getPrivateObjectUploadURL(objectName: string, ttlSec: number = 900): Promise<string> {
+    const { bucketName, objectName: fullName } = parseObjectPath(`${this.getPrivateObjectDir().replace(/\/+$/, "")}/${objectName}`);
+    return signObjectURL({ bucketName, objectName: fullName, method: "PUT", ttlSec });
+  }
+
+  /** Handle to one named object under the private directory. Callers do their own access check. */
+  getPrivateObjectFile(objectName: string): File {
+    const { bucketName, objectName: fullName } = parseObjectPath(`${this.getPrivateObjectDir().replace(/\/+$/, "")}/${objectName}`);
+    return objectStorageClient.bucket(bucketName).file(fullName);
+  }
+
   async getObjectEntityFile(objectPath: string): Promise<File> {
     if (!objectPath.startsWith("/objects/")) {
       throw new ObjectNotFoundError();

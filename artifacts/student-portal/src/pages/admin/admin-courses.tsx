@@ -10,6 +10,7 @@ import { CohortsManager } from "./admin-cohorts";
 import { CourseSalesOverview } from "@/components/courses/course-sales-overview";
 import { AdminCourseVouchers } from "@/components/cohorts/admin-course-vouchers";
 import { CourseStudentsPanel } from "@/components/courses/course-students-panel";
+import { CourseSeminarSetting } from "@/components/courses/course-seminar-setting";
 import { COURSE_TABS, courseTabsForRole, courseWorkspaceHref, type CourseTab } from "@/lib/course-center";
 
 interface Course {
@@ -322,6 +323,7 @@ function CourseWorkspace({ course, tab, onTab, onSaved, editable }: { course: Co
         {tab === "sales" && (
           <div className="space-y-6">
             <CourseSalesOverview courseSlug={course.slug} courseTitle={course.title} />
+            {editable && <CourseSeminarSetting key={course.slug} courseSlug={course.slug} courseTitle={course.title} />}
             <VoucherRedemptionSetting key={course.id} courseId={course.id} />
             <LegacyUpsellEditor course={course} onSaved={onSaved} />
           </div>

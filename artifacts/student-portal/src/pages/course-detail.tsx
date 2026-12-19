@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { PhysicalClassLink } from "@/components/cohorts/physical-class-link";
+import { CohortReplayLinks } from "@/components/cohorts/cohort-replay-links";
 import { motion } from "framer-motion";
 import {
   PlayCircle,
@@ -206,6 +207,7 @@ export default function CourseDetail() {
       </motion.div>
 
       {course.enrolled && <PhysicalClassLink courseSlug={course.slug} variant="banner" />}
+      <CohortReplayLinks courseSlug={course.slug} />
 
       {!course.enrolled && !course.comingSoon && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:p-6" data-testid="course-buy-notice">

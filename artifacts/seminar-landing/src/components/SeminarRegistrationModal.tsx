@@ -5,7 +5,7 @@ import { OPEN_SEMINAR_REGISTRATION } from "../lib/seminar";
 /** One shared dialog for all entrepreneur seminar CTAs, including SPA routes. */
 export function SeminarRegistrationModal() {
   const [open, setOpen] = useState(false);
-  const [registration, setRegistration] = useState<{ url: string; webinarId?: string; title?: string } | null>(null);
+  const [registration, setRegistration] = useState<{ url: string; webinarId?: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [reason, setReason] = useState<string>();
   useEffect(() => {
@@ -16,7 +16,7 @@ export function SeminarRegistrationModal() {
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    const fallback = "體驗課報名尚未開放，請稍後再試。";
+    const fallback = "線上說明會報名尚未開放，請稍後再試。";
     setPending(true); setRegistration(null); setReason(undefined);
     const timeout = window.setTimeout(() => {
       controller.abort(); setPending(false); setReason(fallback);
@@ -36,7 +36,7 @@ export function SeminarRegistrationModal() {
           const value = params.get(key);
           if (value) url.searchParams.set(key, value.slice(0, 500));
         }
-        setRegistration({ url: url.href, webinarId: data.webinarId, title: data.webinarTitle });
+        setRegistration({ url: url.href, webinarId: data.webinarId });
       })
       .catch(() => { if (!controller.signal.aborted) setReason(fallback); })
       .finally(() => { clearTimeout(timeout); if (!controller.signal.aborted) setPending(false); });
@@ -45,5 +45,6 @@ export function SeminarRegistrationModal() {
   return <SellCaseRegistrationModal open={open} onOpenChange={setOpen}
     registrationUrl={registration?.url || ""} webinarId={registration?.webinarId}
     pending={pending} unavailableReason={reason}
-    title={registration?.title || "免費報名 AI 超級主理人體驗課"} funnel="staff" />;
+    title={"AI 創業家｜75 分鐘線上說明會"} funnel="staff"
+    staffThanksPath="/physical-classes/thanks/vibecoding" />;
 }

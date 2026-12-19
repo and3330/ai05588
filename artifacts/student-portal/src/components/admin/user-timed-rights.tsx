@@ -39,7 +39,7 @@ export function UserTimedRights({userId,onChanged}:{userId:number;onChanged:()=>
       </li>)}</ul>}
     <button disabled={busy||rows===null} className="rounded-lg border px-3 py-2 text-sm font-semibold" onClick={()=>{setReason("");setAction({type:"grant_monthly_year",key:crypto.randomUUID()});}}>補發每月直播一年</button>
     {action&&<form className="space-y-2 rounded-lg bg-muted p-3" onSubmit={e=>{e.preventDefault();void save();}}>
-      <p className="text-sm font-semibold">{action.type==="revoke"?"確認立即收回此筆期間權益？歷史紀錄保留。":"確認補發每月直播一年？已有效時會接續現有期限，涵蓋主理人及創業家直播單元。"}</p>
+      <p className="text-sm font-semibold">{action.type==="revoke"?"確認立即收回此筆期間權益？歷史紀錄保留。":"確認補發每月直播一年？已有效時會接續現有期限，涵蓋 AI 超級員工及創業家直播單元。"}</p>
       <label className="block text-sm">操作原因<textarea required maxLength={500} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)} className="mt-1 block w-full rounded border bg-background p-2" /></label>
       <div className="flex gap-2"><button disabled={busy||!reason.trim()} className="rounded bg-primary px-3 py-2 text-primary-foreground">{busy?"處理中…":"確認"}</button>
         <button type="button" disabled={busy} className="rounded border px-3 py-2" onClick={()=>setAction(null)}>取消</button></div>

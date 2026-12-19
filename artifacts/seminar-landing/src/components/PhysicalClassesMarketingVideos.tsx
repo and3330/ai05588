@@ -3,15 +3,26 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PHYSICAL_CLASSES_SALES_CONFIG as CFG } from "../lib/physicalClassesSalesConfig";
 
 const VIDEOS = [
-  { title: "V1 痛點", file: "aisp-v1-pain.mp4" },
-  { title: "V2 會聊天 vs 會做事", file: "aisp-v2-chat-vs-work.mp4" },
-  { title: "V3 AI 會亂做", file: "aisp-v3-ai-chaos.mp4" },
-  { title: "V4 散落的工具", file: "aisp-v4-scattered-tools.mp4" },
-  { title: "形象片 v2", file: "noncodingai-showreel-v2.mp4" },
+  { title: "一個 AI 管理 50 個專案", file: "2026-12-02-ai-university-employee-pack-2-ad.mp4" },
+  { title: "做社群變簡單了", file: "2026-12-02-ai-university-employee-pack-3-ad.mp4" },
+  { title: "沒時間經營社群", file: "2026-12-02-ai-university-employee-pack-4-ad.mp4" },
+  { title: "我的員工也都在用 AI 員工", file: "2026-12-02-ai-university-employee-pack-5-ad.mp4" },
+  { title: "兩萬美金的坑", file: "2026-12-02-ai-university-employee-pack-1-ad.mp4" },
 ];
-const VIDEO_BASE = "https://gork.b-cdn.net/ads/ai-super-owner/";
+const VIDEO_BASE = "https://gork.b-cdn.net/staff/";
 
-export function PhysicalClassesMarketingVideos() {
+type Copy = { kicker: string; title: string; lead?: string; note: string; className: string; idPrefix: string };
+
+const PHYSICAL_COPY: Copy = {
+  kicker: "先看實際成果",
+  title: `我用 ${CFG.toolName}，取代了團隊裡的剪輯師`,
+  lead: "每支影片從 NT$6,000 降到 NT$300，交片更快，品質更好。",
+  note: `這些影片都是${CFG.toolName}自主企劃腳本出來的結果`,
+  className: "pc-panel min-w-0",
+  idPrefix: "marketing-videos",
+};
+
+export function PhysicalClassesMarketingVideos({ copy = PHYSICAL_COPY }: { copy?: Copy } = {}) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<Record<string, boolean>>({});
   const scroll = (direction: number) => {
@@ -24,18 +35,12 @@ export function PhysicalClassesMarketingVideos() {
   };
 
   return (
-    <section className="pc-panel min-w-0" aria-labelledby="marketing-videos-h" data-testid="marketing-videos">
+    <section className={copy.className} aria-labelledby={`${copy.idPrefix}-h`} data-testid={copy.idPrefix}>
       <div className="mb-5 sm:mb-6">
-        <p className="font-mono text-[11px] font-bold tracking-[0.2em] text-primary">先看實際成果</p>
-        <h2 id="marketing-videos-h" className="mt-2 text-2xl font-black leading-tight sm:text-3xl">
-          我用 {CFG.toolName}，取代了團隊裡的剪輯師
-        </h2>
-        <p className="mt-4 text-base font-bold leading-relaxed text-primary">
-          每支影片從 NT$6,000 降到 NT$300，交片更快，品質更好。
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-[hsl(240_10%_32%)]">
-          這些影片都是{CFG.toolName}自主企劃腳本出來的結果
-        </p>
+        <p className="font-mono text-[11px] font-bold tracking-[0.2em] text-primary">{copy.kicker}</p>
+        <h2 id={`${copy.idPrefix}-h`} className="mt-2 text-2xl font-black leading-tight sm:text-3xl">{copy.title}</h2>
+        {copy.lead && <p className="mt-4 text-base font-bold leading-relaxed text-primary">{copy.lead}</p>}
+        <p className="mt-2 text-sm leading-relaxed text-[hsl(240_10%_32%)]">{copy.note}</p>
       </div>
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">向左滑動看更多影片，點擊播放</p>
@@ -46,7 +51,7 @@ export function PhysicalClassesMarketingVideos() {
               type="button"
               onClick={() => scroll(direction)}
               aria-label={direction < 0 ? "向左瀏覽行銷影片" : "向右瀏覽行銷影片"}
-              aria-controls="marketing-videos-track"
+              aria-controls={`${copy.idPrefix}-track`}
               className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             >
               {direction < 0 ? <ChevronLeft aria-hidden className="h-4 w-4" /> : <ChevronRight aria-hidden className="h-4 w-4" />}
@@ -55,7 +60,7 @@ export function PhysicalClassesMarketingVideos() {
         </div>
       </div>
       <div
-        id="marketing-videos-track"
+        id={`${copy.idPrefix}-track`}
         ref={trackRef}
         role="region"
         aria-label={`${CFG.toolName} 行銷成果影片，共五部`}

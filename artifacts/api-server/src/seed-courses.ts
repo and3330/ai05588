@@ -28,7 +28,7 @@ export async function seedCourses(writer: Pick<typeof db, "insert"> = db) {
     // Insert once so publishing creates the same course; future admin edits win.
     await writer.insert(coursesTable).values({
       slug: "ai-staff-gorkbot",
-      title: "AI 超級主理人｜打造你的第一支 AI 數位軍團",
+      title: "AI 超級員工｜打造你的第一支 AI 數位軍團",
       subtitle: "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！",
       description: "Zoom 中文一日實戰課，台北時間 09:30–16:30。從商業模式、AI 員工工作說明書到任務流程，規劃未來 30–90 天的短期目標；直播後提供後台影音學習。",
       landingUrl: "/physical-classes",

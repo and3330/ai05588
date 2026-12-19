@@ -1,3 +1,4 @@
+import { hkInvoiceMoney, hkInvoiceNumber, type HkInvoiceCurrency, type HkInvoiceItem } from "./hkInvoiceRules";
 import { Resend } from "resend";
 import {
   resolveTemplateForPlan,
@@ -937,12 +938,36 @@ export async function sendHkInvoiceEmail(options: {
   createdAt: string;
   paymentChannel?: string | null;
   paymentGateway?: string | null;
+  /** Defaults to TWD. USD is used for overseas and digital sales. */
+  currency?: HkInvoiceCurrency;
+  /** The lines to print. Without them the invoice shows the single course line it always has. */
+  items?: HkInvoiceItem[];
 }): Promise<boolean> {
+  const currency = options.currency ?? "TWD";
+  const currencySign = currency === "USD" ? "US$" : "NT$";
+  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  const cell = "padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0;";
+  const itemRows = options.items?.length
+    ? options.items.map(item => `
+            <tr>
+              <td style="${cell}"><strong>${escapeHtml(item.name)}</strong></td>
+              <td style="${cell} text-align: center;">1</td>
+              <td style="${cell} text-align: right; font-weight: 600;">${hkInvoiceNumber(item.amount, currency)}</td>
+            </tr>`).join("")
+    : `
+            <tr>
+              <td style="${cell}">
+                <strong>${options.productName}</strong><br/>
+                <span style="font-size: 11px; color: #888;">Online Course 線上課程（365 天觀看 365-Day Access）</span>
+              </td>
+              <td style="${cell} text-align: center;">1</td>
+              <td style="${cell} text-align: right; font-weight: 600;">${hkInvoiceNumber(options.amount, currency)}</td>
+            </tr>`;
   const invoiceDate = new Date(options.createdAt);
   const formattedDate = invoiceDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   const invoiceNumber = `INV-${options.orderNumber}`;
   const paymentMethod = CHANNEL_NAME_MAP[options.paymentChannel || ""] || CHANNEL_NAME_MAP[options.paymentGateway || ""] || "Online Payment";
-  const amountStr = `NT$ ${options.amount.toLocaleString()}`;
+  const amountStr = hkInvoiceMoney(options.amount, currency);
 
   const htmlBody = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 680px; margin: 0 auto; color: #1a1a1a;">
@@ -985,18 +1010,10 @@ export async function sendHkInvoiceEmail(options: {
             <tr>
               <th style="background: #f3f0ff; padding: 10px 14px; text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Description 項目說明</th>
               <th style="background: #f3f0ff; padding: 10px 14px; text-align: center; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Qty</th>
-              <th style="background: #f3f0ff; padding: 10px 14px; text-align: right; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Amount (NT$)</th>
+              <th style="background: #f3f0ff; padding: 10px 14px; text-align: right; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Amount (${currencySign})</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0;">
-                <strong>${options.productName}</strong><br/>
-                <span style="font-size: 11px; color: #888;">Online Course 線上課程（365 天觀看 365-Day Access）</span>
-              </td>
-              <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0; text-align: center;">1</td>
-              <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0; text-align: right; font-weight: 600;">${options.amount.toLocaleString()}</td>
-            </tr>
+          <tbody>${itemRows}
           </tbody>
         </table>
 

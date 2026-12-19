@@ -24,18 +24,46 @@ const ORGANIZATION = {
   url: SITE_URL,
 };
 
+// 每一筆都要在 .replit-artifact/artifact.toml 有對應的 rewrite（有無結尾斜線各一條），
+// 否則正式站會退回首頁的 index.html，分享預覽就變成首頁的標題和圖。tests/share-rewrites.test.mjs 會檢查。
 const ROUTE_META: RouteMeta[] = [
   {
     path: "/course/vibecoding",
     title: "AI 創業家｜Vibe Coding 無代碼寫程式 — AI大學|AI University",
-    description: "AI 創業家課程：用 Vibe Coding 無代碼寫程式，從零打造網站、自動收款、LINE Bot 與 AI 客服。了解課程內容並報名免費說明會。",
+    description: "AI 創業家課程：用 Vibe Coding 無代碼寫程式，從零打造網站、自動收款、LINE Bot 與 AI 客服。了解課程內容並免費報名 75 分鐘線上說明會。",
+    // 與學院首頁課程卡同一張圖（src/config/academy.ts）。
+    ogImage: "https://ictapro.b-cdn.net/ChatGPT%20Image%202026%E5%B9%B49%E6%9C%8816%E6%97%A5%20%E4%B8%8A%E5%8D%8802_05_01.png",
+  },
+  {
+    path: "/course/ai-starter",
+    title: "AI大學幼幼班｜一年級：帶你認識 AI — AI大學|AI University",
+    description:
+      "3 小時實體小班，認識 ChatGPT、Gemini、Claude 三大 AI，再用自己的照片做出一張 AI 人物三視圖帶回家。專為 AI 零基礎、50 歲以上的朋友設計，帶手機就好。",
+    // 分享預覽用 JPG（由 images/ai-starter/banner.webp 轉出），部分通訊軟體不顯示 WebP。
+    ogImage: `${SITE_URL}/og-ai-starter.jpg`,
+  },
+  {
+    path: "/ai-employee-pack",
+    title: "Grok Bot 員工包｜AI大學",
+    description: "寫貼文、做圖、排程、回留言私訊（進階還會找客戶、做影片、投廣告），都交給你自己的 Grok Bot 員工。",
+  },
+  {
+    path: "/ai-team",
+    title: "你的行業需要哪些 AI 員工？｜AI大學|AI University",
+    description: "說出你的行業和每天最花時間的事，看看哪些工作可以交給 AI 員工。",
+  },
+  {
+    path: "/course/ai-literacy-instructor",
+    title: "華人 AI 國際講師培訓班｜拿 AI 大學的教材，開你的第一堂 AI 課 — AI大學|AI University",
+    description: "拿 AI 大學的教材，開你的第一堂 AI 課。六大模組帶你成為能教孩子與家長用 AI 的講師。",
   },
   {
     path: "/physical-classes",
-    title: "AI 超級主理人｜打造你的第一支 AI 數位軍團 — AI大學|AI University",
+    title: "AI 超級員工｜打造你的第一支 AI 數位軍團 — AI大學|AI University",
     description:
-      "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！參加 50 分鐘限時免費體驗課，認識 Grok Bot AI 員工。正式課程可選線上直播或實體到場，小安老師親自陪跑，帶你建立 AI 員工工作流。",
-    ogImage: PHYSICAL_CLASSES_BANNER.src,
+      "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！免費參加 75 分鐘線上說明會，認識 Grok Bot AI 員工。正式課程可選線上直播或實體到場，小安老師親自陪跑，帶你建立 AI 員工工作流。",
+    // 分享縮圖用 JPG：部分通訊軟體不顯示 WebP。
+    ogImage: `${SITE_URL}${PHYSICAL_CLASSES_BANNER.src.replace(/\.webp$/, ".jpg")}`,
   },
   {
     path: "/physical-classes/register",
@@ -52,16 +80,16 @@ const ROUTE_META: RouteMeta[] = [
   },
   {
     path: "/seminar",
-    title: "免費說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統",
+    title: "免費 75 分鐘線上說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統",
     description:
-      "不用寫程式，以前要花上百萬的系統，現在用 AI 就能自己做出來。50 分鐘免費線上說明會，帶你看懂形象網站、自動收款、LINE Bot、AI 客服怎麼用 AI 打造。",
+      "不用寫程式，以前要花上百萬的系統，現在用 AI 就能自己做出來。免費 75 分鐘線上說明會，帶你看懂形象網站、自動收款、LINE Bot、AI 客服怎麼用 AI 打造。",
     ogImage: `${SITE_URL}/og-image.jpg`,
     schema: {
       "@context": "https://schema.org",
       "@type": "Event",
-      name: "AI 創業家免費線上說明會",
+      name: "AI 創業家 75 分鐘線上說明會",
       description:
-        "50 分鐘免費線上直播說明會：不用寫程式，用 AI 打造你的第一個賺錢系統。",
+        "免費 75 分鐘線上說明會：不用寫程式，用 AI 打造你的第一個賺錢系統。",
       eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
       organizer: ORGANIZATION,
       inLanguage: "zh-TW",
@@ -186,6 +214,8 @@ const ROUTE_META: RouteMeta[] = [
 const NOINDEX_ROUTES: string[] = [
   "/academy", // 舊學院入口轉回首頁，避免重複收錄
   "/physical-classes/thanks",
+  "/physical-classes/thanks/vibecoding", // AI 創業家報名完成（共用直播間），網址需含 /physical-classes/thanks 給 Meta 自訂轉換
+  "/seminar-thanks/ai-starter-kids", // AI 大學幼幼班實體說明會報名完成
   "/physical-classes/checkout",
   "/vsl", // 重播銷售頁保留 noindex
   "/checkout",
@@ -195,6 +225,7 @@ const NOINDEX_ROUTES: string[] = [
   "/capture",
   "/course/ai-video/checkout",
   "/global/checkout",
+  "/seminar-offer", // 說明會限定方案收單頁，只靠連結進來
 ];
 
 function escapeHtmlAttr(value: string): string {
@@ -290,7 +321,7 @@ function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
       return injectMeta(html, {
         path: "/",
         title: "AI 大學｜全齡華人的 AI 商業教育學院",
-        description: "探索 AI 創業家、AI 超級主理人、AI 商業影音與 AI 入門課程，瀏覽學員作品與最新 AI 知識，找到適合自己的學習路線。",
+        description: "探索 AI 創業家、AI 超級員工、AI 商業影音與 AI 入門課程，瀏覽學員作品與最新 AI 知識，找到適合自己的學習路線。",
         schema: {
           "@context": "https://schema.org",
           "@type": "WebSite",

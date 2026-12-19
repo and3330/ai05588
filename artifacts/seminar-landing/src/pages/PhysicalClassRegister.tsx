@@ -14,7 +14,7 @@ import { staffPixel } from "../lib/staffPixel";
 // Contract: .local/physical-public-contract.md (mode "standalone").
 
 const COURSES = [
-  { slug: "ai-staff-gorkbot", title: "AI 超級主理人", sub: "打造你的第一支 AI 數位軍團", tag: "AI 員工・任務流程・一日實作" },
+  { slug: "ai-staff-gorkbot", title: "AI 超級員工", sub: "打造你的第一支 AI 數位軍團", tag: "AI 員工・任務流程・一日實作" },
   { slug: "vibecoding", title: "AI 創業家", sub: "Vibe Coding 實作班", tag: "建站・自動化・收款" },
   { slug: "ai-video", title: "AI 影音實戰", sub: "商業影片實作班", tag: "腳本・生成・剪輯" },
 ] as const;
@@ -48,7 +48,7 @@ const full = (s: string) => new Date(s).toLocaleString("zh-TW", { timeZone: "Asi
 async function readJson(r: Response) { try { return await r.json(); } catch { return {}; } }
 
 export default function PhysicalClassRegister() {
-  // AI 超級主理人 is sold as a package (online + one class, date now or later).
+  // AI 超級員工 is sold as a package (online + one class, date now or later).
   if (new URLSearchParams(window.location.search).get("courseSlug") === "ai-staff-gorkbot") return <StaffPackageRegister />;
   return <GenericRegister />;
 }
@@ -190,7 +190,7 @@ function GenericRegister() {
           <button type="button" onClick={state.retry} className="mt-4 rounded-xl bg-[hsl(240_20%_12%)] px-5 py-2.5 font-bold text-[hsl(36_40%_96%)]">重新載入</button>
         </div> : !open.length ? <div className="rounded-2xl border border-dashed border-[hsl(240_20%_12%/0.25)] p-10 text-center" data-testid="no-cohorts">
           <p className="text-2xl font-black">目前沒有開放報名的梯次</p>
-          <p className="mx-auto mt-3 max-w-md text-[hsl(240_10%_35%)]">新梯次確認日期與授課方式後才會上架。可先參加免費說明會，或到學員後台查看已報名的課程。</p>
+          <p className="mx-auto mt-3 max-w-md text-[hsl(240_10%_35%)]">新梯次確認日期與授課方式後才會上架。可先免費參加 75 分鐘線上說明會，或到學員後台查看已報名的課程。</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <a href="/seminar" className="rounded-xl bg-primary px-5 py-2.5 font-bold text-primary-foreground">免費說明會</a>
             <a href="/student-portal/my-cohorts" className="rounded-xl border border-[hsl(240_20%_12%/0.3)] px-5 py-2.5 font-bold">我的報名梯次</a>
