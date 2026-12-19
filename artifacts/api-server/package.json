@@ -19,6 +19,7 @@
     "test:api-contract": "node --import tsx --test src/lib/send-checked.test.ts",
     "test:course-students": "node --import tsx --test src/lib/coursePaidBuyers.integration.test.ts src/lib/courseStudentRoster.integration.test.ts",
     "test:newsletter-mcp": "node --import tsx --test src/lib/integrations/mcp-newsletter.test.ts",
+    "test:newsletter-unsubscribe": "node --import tsx --test src/lib/newsletterUnsubscribe.test.ts src/lib/newsletterUnsubscribe.integration.test.ts",
     "test:newsletter-course-audience": "node --import tsx --test src/lib/newsletterCourseAudience.integration.test.ts",
     "test:course-seminar": "node --import tsx --test src/lib/courseSeminar.test.ts src/lib/courseSeminar.integration.test.ts src/lib/sellcaseHandoff.test.ts src/lib/sellcaseHandoff.route.test.ts",
     "test:cohort-replays": "node --import tsx --test src/lib/cohortReplays.test.ts src/lib/cohortReplays.integration.test.ts",

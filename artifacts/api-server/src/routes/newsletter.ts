@@ -12,6 +12,7 @@ import {
 import { eq, and, desc, sql, inArray, like, or } from "drizzle-orm";
 import { syncCourseStudentTags } from "../lib/courseStudentTags";
 import { campaignAudience, cronSecretMatches, driveCampaign, getResend, runNewsletterTick } from "../lib/newsletterSend";
+import { unsubscribePage, unsubscribeToken, verifyUnsubscribeToken } from "../lib/newsletterUnsubscribe";
 import { courseAudienceMembers, existingCourseIds, listAudienceCourses, parseCourseIds, splitCourseAudience } from "../lib/newsletterCourseAudience";
 
 const router: IRouter = Router();
@@ -24,6 +25,41 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+
+/**
+ * Public unsubscribe link from a newsletter. No login: the signed token names the subscriber.
+ * GET only shows a confirm page, because mail scanners open every link in a message;
+ * POST does the unsubscribe, both from that page and from a mail app's one-click button.
+ */
+function sendUnsubscribePage(res: Response, status: number, html: string) {
+  res.status(status).set({
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
+  }).send(html);
+}
+
+router.get("/newsletter/unsubscribe", (req, res) => {
+  const id = verifyUnsubscribeToken(req.query.t);
+  if (id === null) { sendUnsubscribePage(res, 400, unsubscribePage("invalid")); return; }
+  sendUnsubscribePage(res, 200, unsubscribePage("confirm", unsubscribeToken(id)));
+});
+
+router.post("/newsletter/unsubscribe", async (req, res) => {
+  const id = verifyUnsubscribeToken(req.query.t);
+  if (id === null) { sendUnsubscribePage(res, 400, unsubscribePage("invalid")); return; }
+  try {
+    // Someone already unsubscribed keeps their original date; a deleted subscriber is simply gone.
+    await db.update(newsletterSubscribersTable)
+      .set({ status: "unsubscribed", unsubscribedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(newsletterSubscribersTable.id, id), sql`${newsletterSubscribersTable.status} <> 'unsubscribed'`));
+    sendUnsubscribePage(res, 200, unsubscribePage("done"));
+  } catch (err) {
+    console.error("Newsletter unsubscribe error:", err instanceof Error ? err.name : "UnknownError");
+    res.status(500).set("Content-Type", "text/plain; charset=utf-8").send("暫時無法處理，請稍後再試。");
+  }
+});
 
 router.get("/newsletter/subscribers", requireAdmin, async (req, res) => {
   try {

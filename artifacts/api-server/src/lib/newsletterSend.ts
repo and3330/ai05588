@@ -3,6 +3,7 @@ import { db, pool } from "@workspace/db";
 import { newsletterSubscribersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { Resend } from "resend";
+import { unsubscribeHeaders, unsubscribeUrl, withUnsubscribeLink } from "./newsletterUnsubscribe";
 import { courseAudienceMembers, splitCourseAudience } from "./newsletterCourseAudience";
 
 /**
@@ -114,9 +115,14 @@ export async function driveCampaign(id: number, deadline = Number.POSITIVE_INFIN
       await renewLease(id);
       await Promise.allSettled(pending.slice(i, i + BATCH_SIZE).map(async (sub) => {
         try {
+          // Every subscriber gets their own unsubscribe link. A course member who was never on
+          // the subscriber list has no record to unsubscribe, so their letter goes out without one.
+          const unsubscribe = sub.id === null ? null : unsubscribeUrl(sub.id);
           const result = await resend.emails.send({
             from: fromStr, to: [sub.email], replyTo: campaign.replyTo || undefined,
-            subject: campaign.subject, html: campaign.htmlContent,
+            subject: campaign.subject,
+            html: unsubscribe ? withUnsubscribeLink(campaign.htmlContent, unsubscribe) : campaign.htmlContent,
+            ...(unsubscribe ? { headers: unsubscribeHeaders(unsubscribe) } : {}),
           });
           if (result.error) throw new Error(result.error.message);
           await db.insert(newsletterSendLogsTable).values({
