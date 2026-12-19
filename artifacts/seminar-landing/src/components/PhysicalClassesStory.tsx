@@ -38,7 +38,7 @@ export function RegisterHeader() {
       </nav>
       <p className="mt-10 font-mono text-xs uppercase tracking-[0.22em] text-primary">課程報名 · 直播／實體</p>
       <h1 className={`mt-3 text-3xl font-black leading-tight md:text-5xl ${INK}`}>選擇課程與授課方式。</h1>
-      <p className={`mt-3 max-w-2xl text-sm leading-relaxed ${MUTED}`}>各梯次分別標示直播課或實體課，請確認梯次名稱、授課方式與日期後再報名；不是所有梯次都採 Zoom 直播。時間皆為台北時間。原價為一般報名價；學員優惠價需登入驗證。AI 超級主理人開放持有任一後台課程的學員享加購價，其他課程依各自的學員資格認定。</p>
+      <p className={`mt-3 max-w-2xl text-sm leading-relaxed ${MUTED}`}>各梯次分別標示直播課或實體課，請確認梯次名稱、授課方式與日期後再報名；不是所有梯次都採 Zoom 直播。時間皆為台北時間。原價為一般報名價；學員優惠價需登入驗證。AI 超級員工開放持有任一後台課程的學員享加購價，其他課程依各自的學員資格認定。</p>
     </div>
   </header>;
 }

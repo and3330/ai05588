@@ -52,11 +52,11 @@ try {
     await page.goto(`${base}/physical-classes?cohortId=42&utm=x`, { waitUntil: "networkidle0" });
     await page.waitForSelector("h1");
     const text = await page.evaluate(() => document.body.innerText);
-    for (const s of ["AI 超級主理人", "AI創業家學員成果", "10,516", "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！", "GORKBOT", "09:30–16:30", "Zoom", "學員後台", "30–90", "不保證收入或獲利", "已經做好的網站",
+    for (const s of ["AI 超級員工", "AI創業家學員成果", "10,516", "一人指揮 AI 大軍，從埋頭苦幹到帶隊開賺！", "GORKBOT", "09:30–16:30", "Zoom", "學員後台", "30–90", "不保證收入或獲利", "已經做好的網站",
       "了解商業模式", "設定自己員工的工作說明書", "帶走一套完全可行的員工架設內容", "完成 30 天到 90 天短期目標"]) assert.ok(text.includes(s), `${w}: missing ${s}`);
-    const h1 = await page.$eval("h1", e => e.textContent); assert.equal(h1.replace(/\s/g, ""), "AI超級主理人｜打造你的第一支AI數位軍團");
+    const h1 = await page.$eval("h1", e => e.textContent); assert.equal(h1.replace(/\s/g, ""), "AI超級員工｜打造你的第一支AI數位軍團");
     assert.ok(!text.includes("印鈔機") && !text.includes("印鈔數"), `${w}: stale title text`);
-    assert.ok((await page.title()).startsWith("AI 超級主理人"));
+    assert.ok((await page.title()).startsWith("AI 超級員工"));
     assert.equal(await page.$$eval("[data-testid=student-work-card]", c => c.length), 2, "showcase cards");
     if (w >= 1280) {
       const sticky = await page.evaluate(async () => { const a = document.querySelector("[data-testid=pc-registration-sidebar] > div"); for (let el = a.parentElement; el; el = el.parentElement) { const o = getComputedStyle(el); if (/(hidden|auto|scroll)/.test(o.overflowY + o.overflowX)) return "bad ancestor " + el.className; } window.scrollTo({ top: 3000, behavior: "instant" }); await new Promise(r => setTimeout(r, 300)); if (window.scrollY < 2900) return "not scrolled " + window.scrollY; return a.getBoundingClientRect().top; });

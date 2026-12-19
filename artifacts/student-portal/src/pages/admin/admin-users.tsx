@@ -1456,7 +1456,7 @@ export default function AdminUsers() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-bold text-foreground">學員用戶管理</h1>
+          <h1 className="text-2xl font-display font-bold text-foreground">學員中心</h1>
           <p className="text-muted-foreground mt-1">查看和管理所有註冊學員</p>
         </div>
         <div className="flex items-center gap-2">

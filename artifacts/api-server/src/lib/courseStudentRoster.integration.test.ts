@@ -26,6 +26,11 @@ test("course roster respects actual access, independent periods, scoping and pag
         email: `roster-${i}-${tag}@example.invalid`, passwordHash: "fixture-not-real", courseTier: "full" as const,
         membershipExpiresAt: new Date("2000-01-01"),
       }))).returning();
+      // The roster lists paying students only, so everyone expected on it has a completed purchase of the course.
+      await tx.insert(s.purchasesTable).values([
+        ...people.slice(0, 23).map(p => ({ userId: p.id, productName: "Fixture", amount: 100, status: "completed" as const, planCode: course.slug })),
+        { userId: people[23].id, productName: "Fixture", amount: 100, status: "completed" as const, planCode: other.slug },
+      ]);
       // 20 permanent students; expired membership date must NOT disable course rights.
       await tx.insert(s.courseEnrollmentsTable).values(people.slice(0, 20).map(p => ({ courseId: course.id, userId: p.id })));
       await tx.insert(s.courseEnrollmentsTable).values({ courseId: other.id, userId: people[23].id });

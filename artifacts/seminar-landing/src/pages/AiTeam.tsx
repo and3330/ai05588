@@ -12,7 +12,7 @@ const MAX_TURNS = 6;
 const EXAMPLES = ["美甲美睫工作室", "房屋仲介", "線上英文家教", "早午餐店", "保險業務", "電商賣家"];
 
 // Chat advisor: the visitor names their industry and gets a report on which
-// AI employees (built on Grok Bot) the business needs, then the AI 超級主理人
+// AI employees (built on Grok Bot) the business needs, then the AI 超級員工
 // course is introduced below.
 export default function AiTeam() {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -167,7 +167,7 @@ export default function AiTeam() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center">
             <p className="text-primary font-semibold mb-3">有了配置藍圖，下一步是把 AI 員工真的架起來</p>
-            <h2 className="text-2xl md:text-4xl font-black text-foreground mb-4">AI 超級主理人｜打造你的第一支 AI 數位軍團</h2>
+            <h2 className="text-2xl md:text-4xl font-black text-foreground mb-4">AI 超級員工｜打造你的第一支 AI 數位軍團</h2>
             <p className="text-muted-foreground text-lg mb-10 max-w-2xl mx-auto">
               小安老師帶你用 Grok Bot 建立有職務、有工作說明書的 AI 員工，由你指揮、由你把關。
             </p>
@@ -186,7 +186,7 @@ export default function AiTeam() {
           </div>
           <div className="text-center">
             <a href={`${basePath}/physical-classes`} data-testid="ai-team-course-cta" className="group inline-flex items-center gap-2 px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 text-lg">
-              看 AI 超級主理人課程介紹
+              看 AI 超級員工課程介紹
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </a>
             <p className="mt-4 text-xs text-muted-foreground">不保證收入或獲利；AI 員工執行，關鍵決定由你審核。</p>

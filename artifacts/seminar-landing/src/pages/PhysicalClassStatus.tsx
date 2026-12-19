@@ -4,7 +4,7 @@ import { staffPixel } from "../lib/staffPixel";
 
 type Registration = {
   deliveryMode?: "physical" | "live";
-  id: string; status: string; paymentStatus: string; needsReview?: boolean; reviewReason?: string;
+  localPayment?: boolean; id: string; status: string; paymentStatus: string; needsReview?: boolean; reviewReason?: string;
   cohortName?: string; courseTitle?: string; location?: string; amountTwd?: number; expiresAt?: string;
   sessions?: { startsAt: string; endsAt: string }[]; checkout?: CohortPayment; discountTwd?: number;
   items?: { planCode: string; contentAccessKind?: "recordings" | "monthly_live"; contentValidityMonths?: number; seatDeliveryMode?: "physical" | "live" | null; courseTitle?: string; planTitle?: string; onlineAmountTwd?: number; physicalAmountTwd?: number; addonAmountTwd?: number; includesPhysicalClass?: boolean;
@@ -28,6 +28,7 @@ export default function PhysicalClassStatus() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [stopped, setStopped] = useState(false);
+  const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     document.title = "梯次報名狀態｜AI 大學";
@@ -42,18 +43,23 @@ export default function PhysicalClassStatus() {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     let attempts = 0;
-    setError(""); setStopped(false); setLoading(true); setCheckout(undefined);
+    setError(""); setNotice(""); setStopped(false); setLoading(true); setCheckout(undefined);
     async function poll() {
       if (!id) { setError("缺少報名編號，請從付款通知或我的實體課開啟"); setLoading(false); return; }
       try {
         const base = bundleId ? `/api/course-bundles/${encodeURIComponent(id)}/status` : `/api/cohort-registrations/${encodeURIComponent(id)}/status`;
-        const response = await fetch(`${base}${token ? `?token=${encodeURIComponent(token)}` : ""}`, { credentials: "include", cache: "no-store", referrerPolicy: "no-referrer", signal: controller.signal });
+        const query = new URLSearchParams();
+        if (token) query.set("token", token);
+        if (revision > 0 && attempts === 0) query.set("checkPayment", "1");
+        const response = await fetch(`${base}?${query}`, { credentials: "include", cache: "no-store", referrerPolicy: "no-referrer", signal: controller.signal });
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || "無法讀取報名狀態，請登入原購課帳號或使用付款返回連結");
         const raw = bundleId ? data.bundle : data.registration;
         if (!raw || typeof raw.status !== "string") throw new Error("報名狀態資料格式錯誤");
         const row: Registration = bundleId ? { ...raw, id: String(raw.bundleId ?? raw.id) } : raw;
+        if (controller.signal.aborted) return;
         setRegistration(row);
+        if (data.paymentNotice) setNotice(data.paymentNotice);
         const held = row.status === "held" && row.paymentStatus === "pending" && !!row.expiresAt && Date.parse(row.expiresAt) > Date.now();
         setCheckout(held ? data.checkout || row.checkout : undefined);
         attempts += 1;
@@ -69,8 +75,8 @@ export default function PhysicalClassStatus() {
   const confirmed = !review && registration?.status === "confirmed" && registration.paymentStatus === "paid";
   useEffect(() => {
     if (!confirmed || !registration || !Number.isFinite(registration.amountTwd) || registration.amountTwd! <= 0) return;
-    const staff = registration.items?.some(item => item.planCode.startsWith("ai-staff-") || item.courseTitle?.includes("超級主理人"))
-      || registration.courseTitle?.includes("超級主理人");
+    const staff = registration.items?.some(item => item.planCode.startsWith("ai-staff-") || /超級員工|超級主理人/.test(item.courseTitle ?? ""))
+      || /超級員工|超級主理人/.test(registration.courseTitle ?? "");
     if (!staff) return;
     staffPixel("Purchase", { value: registration.amountTwd, currency: "TWD", order_id: `${bundleId ? "bundle" : "cohort"}:${registration.id}` }, `${bundleId ? "bundle" : "cohort"}:${registration.id}`);
   }, [confirmed, registration, bundleId]);
@@ -105,6 +111,9 @@ export default function PhysicalClassStatus() {
       {registration.amountTwd != null && <p>訂單金額：{twd(registration.amountTwd)}</p>}
       {registration.sessions?.map((s, i) => <p key={i}>{taipeiDate(s.startsAt)} ～ {taipeiDate(s.endsAt)}（Asia/Taipei）</p>)}
       {pending && registration.expiresAt && <p>名額保留至 {taipeiDate(registration.expiresAt)}（Asia/Taipei）</p>}
+      {registration.localPayment && registration.paymentStatus === "pending" && <p role="status" className="rounded-lg bg-amber-50 p-3 text-amber-950 break-words">
+        {notice || "請勿重新送出付款表單。按「重新查詢」確認原交易或查看藍新 ATM 取號資訊。若已付款，請勿重複付款。"}
+      </p>}
       {checkout && <button onClick={resume} className="rounded-lg bg-primary text-white p-3">繼續原訂單付款</button>}
     </section>}
     {stopped && <p>自動查詢已暫停，金流可能仍在處理。請稍後重新查詢，不要重複付款。</p>}

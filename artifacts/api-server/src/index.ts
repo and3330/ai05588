@@ -1,5 +1,5 @@
 import app from "./app";
-import { migrateCohortDelivery } from "./lib/migrateCohortDelivery";
+import { migrateCohortDelivery, migrateReplaysAndSeminars } from "./lib/migrateCohortDelivery";
 import { migrateNewsletterApproval } from "./lib/newsletterSend";
 import { db, pool } from "@workspace/db";
 import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@workspace/db/schema";
@@ -141,6 +141,7 @@ async function startup() {
   // Production schema changes use managed publishing, never runtime DDL.
   if (process.env.NODE_ENV !== "production") {
     await migrateCohortDelivery();
+    await migrateReplaysAndSeminars();
     await migrateNewsletterApproval();
   }
   await ensureAdmin();

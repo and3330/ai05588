@@ -99,6 +99,21 @@ log 使用獨立隨機 trace 關聯同一次流程；稽核在交易結束、連
 解除連接會移除本地加密 token、待處理 state 與公開選擇。由於 SellCase 尚未提供 revocation endpoint，
 這不等於撤銷 SellCase 端授權，必要時也在 SellCase 移除授權。
 
+## 各課程自己的說明會直播間
+
+主理人／創業家那一場走上面的 OAuth 連線。其他課程（目前是幼幼班 `ai-starter`）不走 OAuth：
+管理員在後台課程「銷售方案 → 報名方式」選「說明會（SellCase）」並貼上該直播間的連結或 ID，存進 `course_seminars`。
+銷售頁用 `https://icta-webinar.com/embed/register/<直播間 ID>` 開頁內報名表單。
+報名完成的交接沿用 `/api/sellcase/handoff/*`，`funnel=course:<課程代碼>`，伺服器查設定取得預期直播間再核對，
+回傳的直播間不符就拒絕；課程改回直接購買後不再受理交接。交接金鑰仍是 `SELLCASE_EXTERNAL_SECRET`。
+
+SellCase 端每個直播間要另外設定，本站無法代設：
+
+- 允許 `https://noncodingai.com` 嵌入報名表單，並列入嵌入訊息來源名單。
+- 報名完成後的外部導回網址設為 `https://noncodingai.com/seminar-thanks/<課程代碼>`（幼幼班是 `/seminar-thanks/ai-starter`）。
+
+沒設好時表單仍可能顯示，但報名者會停在 SellCase 內建的成功畫面，不會回到本站感謝頁。
+
 ## 文件憑證清理
 
 專案說明中的明文 Stripe 測試 API key／webhook secret 與測試帳密已移除。

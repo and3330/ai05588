@@ -1,4 +1,4 @@
-// Mocked API browser regression for the AI 超級主理人 package flow.
+// Mocked API browser regression for the AI 超級員工 package flow.
 // All /api/* calls are intercepted; nothing reaches backend or payment gateways.
 // Run: node tests/staff-package.browser.test.mjs  (seminar-landing served on localhost:80)
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import puppeteer from "puppeteer";
 const base = process.env.COHORT_TEST_URL || "http://localhost:80";
 const browser = await puppeteer.launch({ headless: true, executablePath: "/repl/tools/bin/chromium", args: ["--no-sandbox"] });
 const cohort = (id, deliveryMode, location) => ({
-  id, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級主理人", name: `梯次 ${id}`, deliveryMode, location,
+  id, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級員工", name: `梯次 ${id}`, deliveryMode, location,
   status: "open", remainingSeats: 10, newStudentPriceTwd: 1, alumniPriceTwd: 1, priceTwd: 1,
   signupDeadline: "2099-01-01T00:00:00Z", sessions: [{ startsAt: "2099-02-01T01:30:00Z", endsAt: "2099-02-01T08:30:00Z" }],
 });
@@ -155,7 +155,7 @@ try {
       const u = new URL(r.url());
       if (!u.pathname.startsWith("/api/")) return r.continue();
       const body = u.pathname === "/api/course-bundles/b1/status" ? { bundle: { bundleId: "b1", status: "confirmed", paymentStatus: "paid", amountTwd: 8000,
-        items: [{ planCode: "staff-live", seatDeliveryMode: "live", courseTitle: "AI 超級主理人", planTitle: "直播套裝", cohort: null }] } } : {};
+        items: [{ planCode: "staff-live", seatDeliveryMode: "live", courseTitle: "AI 超級員工", planTitle: "直播套裝", cohort: null }] } } : {};
       return r.respond({ contentType: "application/json", body: JSON.stringify(body) });
     });
     await page.goto(`${base}/physical-class/status?bundleId=b1`, { waitUntil: "networkidle0" });

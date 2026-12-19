@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import puppeteer from "puppeteer";
 const browser=await puppeteer.launch({executablePath:"/repl/tools/bin/chromium",headless:true,args:["--no-sandbox"]});
 const catalog=[{id:1,slug:"vibecoding",title:"AI 創業家"},{id:2,slug:"ai-video",title:"AI 影音"},
-  {id:3,slug:"ai-staff-gorkbot",title:"AI 超級主理人"},{id:4,slug:"future-course",title:"未來新增課程"}];
+  {id:3,slug:"ai-staff-gorkbot",title:"AI 超級員工"},{id:4,slug:"future-course",title:"未來新增課程"}];
 const user={id:42,name:"測試學員",email:"fixture@example.invalid",role:"student",credits:0,isActive:true,
   createdAt:"2026-01-01",courses:[{courseId:1,slug:"vibecoding",title:"AI 創業家",totalLessons:0,completedLessons:0}],
   monthlyLiveExpiresAt:"2027-01-01"};
-let rights=[{id:"right-1",title:"AI 超級主理人",kind:"monthly_live",startsAt:"2026-01-01",expiresAt:"2027-01-01",status:"active"}];
+let rights=[{id:"right-1",title:"AI 超級員工",kind:"monthly_live",startsAt:"2026-01-01",expiresAt:"2027-01-01",status:"active"}];
 const calls=[];
 try{
  for(const width of [1280,390]){
@@ -37,7 +37,7 @@ try{
     const b=[...document.querySelectorAll("button")].find(b=>b.textContent.includes(text)&&!b.disabled&&b.getBoundingClientRect().width>0);
     if(!b)throw new Error(`Missing ${text}`);b.click();
   },text);};
-  await click("AI 超級主理人");await new Promise(r=>setTimeout(r,250));
+  await click("AI 超級員工");await new Promise(r=>setTimeout(r,250));
   assert.ok(calls.some(c=>c.course?.endsWith("/ai-staff-gorkbot")));
   await click("每月直播年度");
   await page.waitForFunction(()=>document.body.innerText.includes("補發每月直播一年"));

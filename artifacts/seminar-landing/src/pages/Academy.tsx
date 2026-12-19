@@ -386,12 +386,12 @@ function HeaderSearch({ keyword, onKeyword, onSearch }: { keyword: string; onKey
  * say; anything that differs per course (refunds, access) points to that course's contract.
  */
 const ACADEMY_FAQS: { q: string; a: string }[] = [
-  { q: "我該從哪一門課開始？", a: "看你現在在哪一步。AI 還不太會用，頂多問問問題：從「AI 大學幼幼班」開始，先會用。工具買了一堆，還沒做出屬於自己的東西：上「AI 創業家」，把它做出來。已經有網站或系統，想讓 AI 接手每天的工作：上「AI 超級主理人」，把工作交出去。想靠影片接案或做內容，另外有「AI 商業影音課」。" },
+  { q: "我該從哪一門課開始？", a: "看你現在在哪一步。AI 還不太會用，頂多問問問題：從「AI 大學幼幼班」開始，先會用。工具買了一堆，還沒做出屬於自己的東西：上「AI 創業家」，把它做出來。已經有網站或系統，想讓 AI 接手每天的工作：上「AI 超級員工」，把工作交出去。想靠影片接案或做內容，另外有「AI 商業影音課」。" },
   { q: "我不會寫程式，也沒有技術背景，可以學嗎？", a: "可以。課程全程用中文，不用寫程式，只要會打字、會上網就能跟著做。" },
   { q: "我怕跟不上怎麼辦？", a: "那就從「AI 大學幼幼班」開始，一階一階往上走。幼幼班全年齡都能上，用手機就能學。" },
   { q: "我很忙，沒有時間學。", a: "正因為沒時間，才需要 AI。每天投入 1 個小時就好，持續做，成果才會慢慢出來。" },
   { q: "除了學費，AI 工具還要另外付錢嗎？", a: "要，這點不騙你，有些 AI 工具需要自己訂閱。不過很多工具一開始都有免費額度，建議先想清楚要拿 AI 做什麼，再去買工具；還沒想清楚之前，用免費的就好。" },
-  { q: "上完課可以賺多少錢？", a: "AI 不是印鈔機，我們不保證你上完課會賺多少錢。能保證的是做得出成果：幼幼班上完會用 AI、手上有自己的作品；AI 創業家上完一定能架出屬於你的網站；AI 超級主理人上完一定會畫出你的組織圖，建好至少一位能上工的 AI 員工。" },
+  { q: "上完課可以賺多少錢？", a: "AI 不是印鈔機，我們不保證你上完課會賺多少錢。能保證的是做得出成果：幼幼班上完會用 AI、手上有自己的作品；AI 創業家上完一定能架出屬於你的網站；AI 超級員工上完一定會畫出你的組織圖，建好至少一位能上工的 AI 員工。" },
   { q: "可以先看看再決定嗎？", a: "可以。免費註冊後就能試看課程、讀教學文章、逛學員討論區，準備好了再買課。" },
   { q: "買了之後多久可以開始上課？", a: "線上課完成付款後立即開通，你會收到 Email 通知，登入學員後台就能開始看。實體與直播課依該梯次的開課日期。" },
   { q: "付款方式有哪些？", a: "支援信用卡（Visa／Master／JCB／American Express）、Apple Pay、Google Pay、PAY4U、ATM 轉帳等多種方式，海外學員也可以付款。" },
@@ -428,7 +428,7 @@ type Teacher = { name: string; role: string; bio: string; photo: string; links: 
 const FACULTY: Teacher[] = [
   {
     name: "ANDY 小安老師",
-    role: "AI 大學創辦人・AI 創業家、AI 超級主理人主講",
+    role: "AI 大學創辦人・AI 創業家、AI 超級員工主講",
     bio: "真正走過創業現場，才懂你卡在哪裡。從商業模式到系統上線，帶你把 AI 用在會賺錢的地方。",
     photo: `${import.meta.env.BASE_URL}images/instructor.jpg?v=2`,
     links: mediaItems.map(item => ({ label: `${item.name} 報導`, href: item.url })),
@@ -715,7 +715,7 @@ export default function Academy() {
             <div className="rounded-3xl bg-gradient-to-br from-primary to-accent p-6 text-white sm:p-8">
               <Sparkles className="mb-3 h-7 w-7" aria-hidden="true" />
               <h2 className="text-xl font-black sm:text-2xl">不知道從哪一門開始？</h2>
-              <p className="mt-2 text-sm leading-relaxed text-white/85 sm:text-base">先上 50 分鐘免費說明會，看完再決定要上哪一門課。</p>
+              <p className="mt-2 text-sm leading-relaxed text-white/85 sm:text-base">先免費參加 75 分鐘線上說明會，看完再決定要上哪一門課。</p>
               <a href={link("/seminar")} className="mt-4 inline-flex items-center gap-1 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-primary hover:bg-white/90">報名免費說明會<ArrowRight className="h-4 w-4" /></a>
             </div>
           </div>

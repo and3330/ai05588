@@ -88,3 +88,19 @@ export const cohortRegistrationsTable = pgTable("cohort_registrations", {
 
 export type PhysicalCohort = typeof physicalCohortsTable.$inferSelect;
 export type CohortRegistration = typeof cohortRegistrationsTable.$inferSelect;
+// Class recordings shown only to learners with a confirmed seat in that cohort.
+// Only the Vimeo link is stored; the video itself stays on Vimeo.
+export const cohortReplaysTable = pgTable("cohort_replays", {
+  id: serial("id").primaryKey(),
+  cohortId: integer("cohort_id").notNull().references(() => physicalCohortsTable.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  vimeoUrl: text("vimeo_url").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isPublished: boolean("is_published").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  cohortIdx: index("cohort_replays_cohort_idx").on(t.cohortId, t.sortOrder),
+}));
+
+export type CohortReplay = typeof cohortReplaysTable.$inferSelect;

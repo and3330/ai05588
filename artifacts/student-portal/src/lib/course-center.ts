@@ -1,7 +1,7 @@
 /** Shared constants for the course-centered admin (phase 1 consolidation). */
 export const STAFF_COURSE_SLUG = "ai-staff-gorkbot";
 
-/** Plans whose price/title/status are owned by the AI 超級主理人 course sale settings. */
+/** Plans whose price/title/status are owned by the AI 超級員工 course sale settings. */
 export const MANAGED_PLAN_CODES = [
   "ai-staff-package-physical",
   "ai-staff-package-live",

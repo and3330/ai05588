@@ -3,7 +3,8 @@
   <head>
     <!-- Consume the one-time handoff before analytics sees the URL. Never persist it. -->
     <script>
-      if (/\/(?:physical-classes\/thanks|thank-you)\/?$/.test(window.location.pathname)) {
+      var aiuThanksPage = /\/(?:physical-classes\/thanks(?:\/vibecoding)?|thank-you|seminar-thanks\/[a-z0-9-]+)\/?$/.test(window.location.pathname);
+      if (aiuThanksPage) {
         (function () {
           var handoff = new URLSearchParams(window.location.search).get("handoff");
           window.takeSellCaseHandoff = function () {
@@ -19,18 +20,24 @@
         thanksReferrer.content = "no-referrer";
         document.head.appendChild(thanksReferrer);
       }
+      // A thanks page inside the SellCase iframe loads no analytics at all (Meta Pixel, GA4, GTM):
+      // the parent window navigates to the same thanks URL and counts it there, once.
+      var aiuFramed;
+      try { aiuFramed = window.self !== window.top; } catch (e) { aiuFramed = true; }
     </script>
-    <!-- Google Tag Manager -->
-    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+    <!-- Google Tag Manager (not loaded in a framed thanks page, see above) -->
+    <script>if (!(aiuFramed && aiuThanksPage)) {
+    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
     new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
     j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-5NBLHJMK');</script>
+    })(window,document,'script','dataLayer','GTM-5NBLHJMK');
+    }</script>
     <!-- End Google Tag Manager -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <title>AI 創業家｜Vibe Coding 無代碼寫程式，打造你的自動賺錢系統 — AI大學|AI University</title>
-    <meta name="description" content="AI 創業家課程：用 Vibe Coding 無代碼寫程式，不用懂技術也能打造網站、自動收款、LINE Bot、AI 客服。17 堂課從零建立自動賺錢系統，免費說明會報名中。ANDY 小安老師手把手實作。" />
+    <meta name="description" content="AI 創業家課程：用 Vibe Coding 無代碼寫程式，不用懂技術也能打造網站、自動收款、LINE Bot、AI 客服。17 堂課從零建立自動賺錢系統，免費 75 分鐘線上說明會報名中。ANDY 小安老師手把手實作。" />
     <meta name="keywords" content="AI創業家,Vibe Coding,無代碼寫程式,Vibe Coding課程,Vibe Coding教學,無代碼建站,AI寫程式,AI課程,AI創業,被動收入,AI自動化,線上課程,ANDY小安老師,AI大學|AI University,AI賺錢,自動收款系統,LINE Bot,AI客服,免費說明會" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="ANDY 小安老師 — AI大學|AI University" />
@@ -81,7 +88,7 @@
       "hasCourseInstance": {
         "@type": "CourseInstance",
         "courseMode": "online",
-        "name": "免費線上說明會"
+        "name": "免費 75 分鐘線上說明會"
       },
       "offers": [
         {
@@ -109,7 +116,7 @@
         {
           "@type": "Question",
           "name": "說明會是免費的嗎？",
-          "acceptedAnswer": { "@type": "Answer", "text": "是的，說明會完全免費，沒有任何隱藏費用。我們會在 50 分鐘內為你拆解 AI 創業家的完整賺錢系統和商業模式。" }
+          "acceptedAnswer": { "@type": "Answer", "text": "是的，說明會完全免費，沒有任何隱藏費用。我們會在 75 分鐘線上說明會中，為你拆解 AI 創業家的完整賺錢系統和商業模式。" }
         },
         {
           "@type": "Question",
@@ -133,26 +140,40 @@
     <link rel="icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:title" content="AI 創業家｜Vibe Coding 無代碼寫程式，打造你的自動賺錢系統" />
-    <meta property="og:description" content="用 Vibe Coding 無代碼寫程式，不用懂技術也能打造網站、自動收款、LINE Bot、AI 客服。17 堂課從零建立自動賺錢系統，免費說明會報名中。" />
+    <meta property="og:description" content="用 Vibe Coding 無代碼寫程式，不用懂技術也能打造網站、自動收款、LINE Bot、AI 客服。17 堂課從零建立自動賺錢系統，免費 75 分鐘線上說明會報名中。" />
     <meta property="og:image" content="https://noncodingai.com/og-image.jpg" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="zh_TW" />
     <meta property="og:site_name" content="AI大學|AI University" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="AI 創業家｜Vibe Coding 無代碼寫程式，打造你的自動賺錢系統" />
-    <meta name="twitter:description" content="用 Vibe Coding 無代碼寫程式，17 堂課從零建立自動賺錢系統。免費說明會報名中。" />
+    <meta name="twitter:description" content="用 Vibe Coding 無代碼寫程式，17 堂課從零建立自動賺錢系統。免費 75 分鐘線上說明會報名中。" />
     <meta name="twitter:image" content="https://noncodingai.com/og-image.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-GHFET5ZYF3"></script>
+    <!-- GA4. In a framed thanks page: no gtag.js, no config/page_view; window.gtag is a no-op so SPA calls are safe and send nothing. -->
     <script>
       window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-GHFET5ZYF3');
+      if (aiuFramed && aiuThanksPage) {
+        window.gtag = function () {};
+      } else {
+        (function (d) {
+          var g = d.createElement('script');
+          g.async = true;
+          g.src = 'https://www.googletagmanager.com/gtag/js?id=G-GHFET5ZYF3';
+          d.head.appendChild(g);
+        })(document);
+        window.gtag = function () { dataLayer.push(arguments); };
+        gtag('js', new Date());
+        gtag('config', 'G-GHFET5ZYF3');
+      }
     </script>
+    <!-- One registration = one PageView on the thanks URL (custom conversion 1479981350706465).
+         A thanks page loaded inside the SellCase iframe sends no Meta Pixel events at all: the parent
+         window navigates to the same thanks URL and counts it there. Direct visits are unchanged. -->
     <script>
+      if (!(aiuFramed && aiuThanksPage)) {
       !function(f,b,e,v,n,t,s)
       {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
       n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -163,6 +184,7 @@
       'https://connect.facebook.net/en_US/fbevents.js');
       fbq('init', '800026856512330');
       fbq('track', 'PageView');
+      }
     </script>
     <style>
       [class*="GdprBanner"], [class*="gdpr"], [class*="Gdpr"],
@@ -189,7 +211,7 @@
       src="https://www.facebook.com/tr?id=800026856512330&ev=PageView&noscript=1"
     /></noscript>
     <div id="root"></div>
-    <noscript><p><a href="https://icta-webinar.com/register/f9c686d9-1a2c-47aa-bccf-8bcc3af2dc98">報名 AI 創業家免費說明會</a></p></noscript>
+    <noscript><p><a href="https://icta-webinar.com/register/f9c686d9-1a2c-47aa-bccf-8bcc3af2dc98">免費報名 AI 創業家 75 分鐘線上說明會</a></p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

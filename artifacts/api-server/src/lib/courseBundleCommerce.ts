@@ -9,17 +9,21 @@ import {
 } from "@workspace/db/schema";
 import { CohortCheckoutError, lockCohort, lockCohortBuyer, sessionsOverlap, expireCohortHolds, occupied, snapshotPlan, reserveDiscount,
   type CohortGateway, type CohortPaymentInput } from "./cohortCommerce";
-import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
+import { grantCoursesFromSnapshot, promoteBuyerToFull, type CourseGrantSnapshot } from "./courseAccess";
 import { founderPrice, readCommercePricing } from "./commercePricing";
 import { MONTHLY_LIVE_PLAN, readStaffContent, timedSnapshot, hasStudentHistory, nextAccessYear } from "./timedCourseAccess";
 import { resolveStaffBundle, readStaffBundleOffers } from "./staffBundleOffers";
 import { STAFF_PACKAGE_CODES } from "./staffPackageCatalog";
+import { STARTER_COURSE, starterPriceInOrderTwd } from "./multiCoursePricing";
+import { SEMINAR_OFFER_CODE, SEMINAR_OFFER_KEY, SEMINAR_ENTREPRENEUR_PLAN, seminarCard, seminarOfferTerms, seminarStaffPriceTwd } from "./seminarOffer";
 import { hasCurrentAttendanceConsent, attendanceConsentSnapshot, type AttendanceConsentInput } from "./staffAttendancePolicy";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type Bundle = typeof bundles.$inferSelect;
 export type BundleInput = AttendanceConsentInput & {
   bundleOfferCode?: string;
+  /** Asks for the after-seminar prices; only the page /seminar-offer sends it. */
+  seminarOfferCode?: string;
   items: { planCode: string; cohortId?: number; addonIds?: number[]; companions?: { name: string; email: string }[] }[];
   userId: number; gateway: CohortGateway; installment?: number; paymentMethod?: string;
   contractVersion: string; source?: string; referralCode?: string; partnerCode?: string; coupon?: string; couponCode?: string; discountCode?: string;
@@ -31,9 +35,39 @@ export async function readDualCourseOffer(tx: Tx | typeof db = db) {
 }
 /**
  * A cart has no business limit on how many courses it holds; this is only a guard against
- * absurd requests. AI 超級主理人 packages keep their own, stricter rule.
+ * absurd requests. AI 超級員工 packages keep their own, stricter rule.
  */
 export const MAX_ORDER_COURSES = 20;
+/** The after-seminar prices as stored, with defaults for anything not set. */
+export async function readSeminarOffer(tx: Tx | typeof db = db) {
+  const [row] = await tx.select().from(commerceSettingsTable).where(eq(commerceSettingsTable.key, SEMINAR_OFFER_KEY));
+  return seminarOfferTerms(row?.value);
+}
+/** One course given free with the seminar's big package: its cheapest online plan, as an order line at 0. */
+/**
+ * Which plan a seminar gift borrows. A course that sells class vouchers (e.g. 幼幼班) is gifted
+ * with one voucher of its own; other courses are gifted as course access only.
+ */
+export async function seminarGiftPlan(tx: Tx | typeof db, slug: string) {
+  const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, slug));
+  const [product] = await tx.select().from(productsTable).where(eq(productsTable.slug, slug));
+  const candidates = product ? await tx.select().from(productPlansTable).where(eq(productPlansTable.productId, product.id)) : [];
+  // A gift does not need the plan to be on sale; it only borrows what the plan unlocks.
+  const single = candidates.filter(p => p.grantsCourseCodes.length === 1 && p.grantsCourseCodes[0] === slug && (p.partySize ?? 1) <= 1);
+  const order = (a: typeof single[number], b: typeof single[number]) => Number(b.isActive) - Number(a.isActive) || a.price - b.price || a.id - b.id;
+  const [voucherPlan] = single.filter(p => p.includesPhysicalClass && (p.seatDeliveryMode === "physical" || p.seatDeliveryMode === "live")).sort(order);
+  const [plan] = voucherPlan ? [voucherPlan] : single.filter(p => !p.includesPhysicalClass && !p.seatDeliveryMode).sort(order);
+  return { course: course?.isActive ? course : null, plan: plan ?? null,
+    voucherMode: voucherPlan ? voucherPlan.seatDeliveryMode as "physical" | "live" : null };
+}
+async function seminarGiftItem(tx: Tx, slug: string): Promise<CourseBundleItem> {
+  const { course, plan, voucherMode } = await seminarGiftPlan(tx, slug);
+  if (!course || !plan) throw new CohortCheckoutError("說明會方案的贈送課程尚未設定完成，暫時無法付款", 409);
+  return { planId: plan.id, planCode: plan.code, planTitle: `說明會贈送｜${plan.title}`, courseSlug: course.slug, courseTitle: course.title,
+    ...(voucherMode ? { seatDeliveryMode: voucherMode, seatValidityMonths: 12 as const, isAlumni: false } : {}),
+    onlineAmountTwd: 0, physicalAmountTwd: 0, addonAmountTwd: 0, addons: [], includesPhysicalClass: !!voucherMode, cohortId: null, registrationId: null,
+    grant: await snapshotPlan(tx, plan), cohort: null };
+}
 /**
  * What buying several courses in one order takes off, by how many courses it holds:
  * discountTwd for two, tripleDiscountTwd for three, quadDiscountTwd for four or more
@@ -74,6 +108,11 @@ export function validateBundleInput(input: BundleInput) {
   if (!["stripe", "ecpay", "newebpay", "airwallex", "pay4u"].includes(input.gateway)) throw new CohortCheckoutError("付款方式無效");
   if (!["v1.0", "v1.1", "v1.2"].includes(input.contractVersion)) throw new CohortCheckoutError("請同意有效的購課合約");
   if ([input.coupon,input.couponCode,input.discountCode].some(code=>code?.trim())) throw new CohortCheckoutError("請使用優惠碼欄位，不可併用多種折扣");
+  if (input.seminarOfferCode !== undefined) {
+    if (input.seminarOfferCode !== SEMINAR_OFFER_CODE) throw new CohortCheckoutError("方案代碼無效");
+    // Single-course cards may take a discount code on top of the seminar price; the big package may not.
+    if (input.partnerCode?.trim() && input.bundleOfferCode !== undefined) throw new CohortCheckoutError("大套裝已是優惠價，不可再併用優惠碼");
+  }
   if (input.items.length >= 2 && !input.bundleOfferCode &&
     !input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(c=>c===i.planCode)) && input.partnerCode?.trim()) throw new CohortCheckoutError("雙課優惠不可與優惠碼併用");
   const method = (input.paymentMethod ?? "").toLowerCase().replace(/[_ -]/g, "");
@@ -101,7 +140,14 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(hashtext('catalog_pricing'))`);
   const pricing = await readCommercePricing(tx);
   const bundlePricing = await readStaffBundleOffers(tx);
-  const staffBundle = resolveStaffBundle(input.bundleOfferCode, input.items, bundlePricing.config);
+  // After-seminar prices: the order must be exactly one of the page's three cards.
+  const seminar = input.seminarOfferCode ? await readSeminarOffer(tx) : null;
+  if (seminar && !seminar.enabled) throw new CohortCheckoutError("說明會方案目前未開放", 409);
+  const seminarKind = seminar ? seminarCard(input.items, input.bundleOfferCode) : null;
+  if (seminar && !seminarKind) throw new CohortCheckoutError("說明會方案內容不符，請回到方案頁重新選擇");
+  const seminarBundle = { enabled: true, priceTwd: seminar?.bundlePriceTwd ?? null };
+  const staffBundle = resolveStaffBundle(input.bundleOfferCode, input.items,
+    seminarKind === "bundle" ? { physical: seminarBundle, live: seminarBundle } : bundlePricing.config);
   const needsAttendanceConsent = input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(code => code === i.planCode));
   if (needsAttendanceConsent && !hasCurrentAttendanceConsent(input)) {
     throw new CohortCheckoutError("請勾選並確認最新的實體名額與線上同步直播參加條款");
@@ -112,6 +158,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     pricingVersion: pricing.version,
     ...(needsAttendanceConsent ? { attendancePolicyVersion: input.attendancePolicyVersion } : {}),
     ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
+    ...(seminar ? { seminarOffer: { kind: seminarKind, ...seminar } } : {}),
     items: input.items.map(i => ({ planCode: i.planCode, cohortId: i.cohortId ?? null, addonIds: [...(i.addonIds ?? [])].sort((a,b) => a-b),
       ...(i.companions?.length ? { companions: normalizeCompanions(i.companions) } : {}) })).sort((a,b) => a.planCode.localeCompare(b.planCode)),
     gateway: input.gateway, installment: input.installment ?? null, paymentMethod: input.paymentMethod ?? null,
@@ -151,18 +198,18 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     // Other courses may sell class vouchers of their own; only the package itself is limited to one.
     if (staffOffer && (plans.filter(p => !!p.seatDeliveryMode && p.grantsCourseCodes.includes("ai-staff-gorkbot")).length > 1 ||
       new Set(input.items.map(i => i.planCode)).size !== input.items.length ||
-      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("請選擇一種超級主理人套裝，可另加購每月直播年費，不適用其他優惠");
+      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("請選擇一種超級員工套裝，可另加購每月直播年費，不適用其他優惠");
     if (monthlyLive && (selected.cohortId || plan.includesPhysicalClass || !Number.isSafeInteger(plan.price) || plan.price <= 0 ||
       !(await readStaffContent(tx)).monthlyLiveEnabled ||
       (!plans.some(p => !!p.seatDeliveryMode) && !await hasStudentHistory(user.id, tx)))) {
-      throw new CohortCheckoutError("每月直播年費僅供學員加購，或搭配超級主理人套裝；不包含實戰班座位");
+      throw new CohortCheckoutError("每月直播年費僅供學員加購，或搭配超級員工套裝；不包含實戰班座位");
     }
     const grant = staffOffer ? await timedSnapshot(tx, plan.code, monthlyLive ? "monthly_live" : "recordings", !!staffBundle) : await snapshotPlan(tx, plan);
     const slugs = grant.mode === "legacy" ? grant.courseSlugs : grant.courses.map(c => c.courseSlug);
     if (staffPackage && (!plan.includesPhysicalClass ||
       !["physical", "live"].includes(plan.seatDeliveryMode ?? "") ||
       !Number.isSafeInteger(plan.alumniPriceTwd) || plan.alumniPriceTwd! <= 0 ||
-      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("AI 超級主理人須購買有效套裝，不適用服務加購");
+      (selected.addonIds?.length ?? 0) > 0)) throw new CohortCheckoutError("AI 超級員工須購買有效套裝，不適用服務加購");
     if (!staffOffer && (slugs.length !== 1 || items.some(i => i.courseSlug === slugs[0]))) throw new CohortCheckoutError("請選擇不同的目標課程，每個方案須授權一個課程");
     if (plan.seatDeliveryMode && (!plan.includesPhysicalClass || !["physical", "live"].includes(plan.seatDeliveryMode))) throw new CohortCheckoutError("選課券方案設定不完整");
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, staffOffer ? "ai-staff-gorkbot" : slugs[0]));
@@ -205,9 +252,12 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
       .where(and(eq(productPlanServicesTable.productPlanId, plan.id), inArray(servicesTable.id, ids), eq(servicesTable.isActive, true))) : [];
     if (addons.length !== ids.length || addons.some(a => a.currency.toUpperCase() !== "TWD" || !Number.isSafeInteger(a.amountMinor) || a.amountMinor < 0 || a.amountMinor % 100)) throw new CohortCheckoutError("加購服務不適用此方案或金額無效");
     const monthlyGift = monthlyLive && includesStaffGift;
-    const onlineAmountTwd = monthlyGift ? 0 : staffBundle ? (monthlyLive ? 0 : staffBundle.priceTwd) : staffPackage && isAlumni ? plan.alumniPriceTwd!
+    const onlineAmountTwd = monthlyGift ? 0 : staffBundle ? (monthlyLive ? 0 : staffBundle.priceTwd)
+      : seminar && seminarKind === "staff" && staffPackage ? seminarStaffPriceTwd(seminar, isAlumni, plan.alumniPriceTwd)
+      : seminar && seminarKind === "entrepreneur" && plan.code === SEMINAR_ENTREPRENEUR_PLAN ? seminar.entrepreneurPriceTwd
+      : staffPackage && isAlumni ? plan.alumniPriceTwd!
       : plan.code === "seminar" && !plan.includesPhysicalClass ? await founderPrice(tx) : plan.price;
-    items.push({ planId: plan.id, planCode: plan.code, planTitle: monthlyGift ? "超級主理人贈品｜每月直播一年" : staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,
+    items.push({ planId: plan.id, planCode: plan.code, planTitle: monthlyGift ? "超級員工贈品｜每月直播一年" : staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,
       ...(staffOffer ? { contentAccessKind: monthlyLive ? "monthly_live" as const : "recordings" as const, contentValidityMonths: 12 } : {}),
       ...(plan.seatDeliveryMode ? { seatDeliveryMode: plan.seatDeliveryMode, seatValidityMonths: 12 as const, isAlumni } : {}),
       ...(partySize > 1 ? { partySize, companions } : {}),
@@ -230,11 +280,20 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   if (mixedOrder && input.partnerCode?.trim()) throw new CohortCheckoutError("一次買多門課不可與優惠碼併用");
   if (input.partnerCode?.trim() && !staffBundle && items.some(i=>i.contentAccessKind === "recordings" && i.isAlumni) &&
     !pricing.discounts.allowAlumniCouponStack) throw new CohortCheckoutError("已套用舊生價，不可再併用優惠碼");
+  // The entry course is an add-on next to other courses: it has its own price there and
+  // does not count toward the multi-course discount tiers.
+  const starter = items.find(i => i.courseSlug === STARTER_COURSE && !i.contentAccessKind && (i.partySize ?? 1) <= 1);
+  if (starter && courseCount >= 2) starter.onlineAmountTwd = starterPriceInOrderTwd(offer, courseCount, starter.onlineAmountTwd);
+  const tierCourses = courseCount - (starter ? 1 : 0);
   const partner = items.length === 1 || (staffOrder && !mixedOrder)
     ? await reserveDiscount(tx, input.partnerCode, items[0].onlineAmountTwd, staffBundle?.code ?? items[0].planCode) : null;
   if (partner) items[0].onlineAmountTwd = partner.finalPrice;
+  // The big package of the seminar comes with free courses, each its own line at 0.
+  if (seminar && seminarKind === "bundle") {
+    for (const slug of seminar.giftCourseSlugs) items.push(await seminarGiftItem(tx, slug));
+  }
   const subtotal = items.reduce((n,i) => n+i.onlineAmountTwd+i.physicalAmountTwd+i.addonAmountTwd, 0);
-  const discountTwd = courseCount >= 2 ? Math.min(multiCourseDiscountTwd(offer, courseCount), items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;
+  const discountTwd = tierCourses >= 2 ? Math.min(multiCourseDiscountTwd(offer, tierCourses), items.reduce((n,i) => n+i.onlineAmountTwd, 0)) : 0;
   const amountTwd = subtotal-discountTwd;
   if (!items.every(i => [i.onlineAmountTwd,i.physicalAmountTwd,i.addonAmountTwd].every(n => Number.isSafeInteger(n) && n >= 0)) ||
     !Number.isSafeInteger(amountTwd) || amountTwd <= 0 || amountTwd > 20_000_000) throw new CohortCheckoutError("付款金額無效");
@@ -245,6 +304,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   const consent = needsAttendanceConsent ? attendanceConsentSnapshot(user.id, input.ipAddress) : undefined;
   const checkoutData = { ...(consent ? { attendanceConsent: consent } : {}),
     ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
+    ...(seminar ? { seminarOffer: seminarKind } : {}),
     source: input.source ?? null, referralCode: input.referralCode ?? null, contractVersion: input.contractVersion, partner,
     paymentMethod: input.paymentMethod ?? null, installment: input.installment ?? null };
   const [order] = await tx.insert(ordersTable).values({ userId: user.id, orderNumber: reference,
@@ -302,7 +362,11 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
     const changes = { expiresAt, updatedAt: new Date(), ...(input.state === "failed" ? { status: "cancelled" as const, paymentStatus: "failed" as const } : {}) };
     await tx.update(bundles).set(changes).where(eq(bundles.id,row.id));
     if (seatIds.length) await tx.update(registrations).set(changes).where(inArray(registrations.id,seatIds));
-    if (input.state === "failed") await tx.update(ordersTable).set({status:"failed",updatedAt:new Date()}).where(eq(ordersTable.id,row.orderId));
+    if (input.state === "failed" && row.orderId) {
+      const changed = await tx.update(ordersTable).set({ status: "failed", updatedAt: new Date() })
+        .where(and(eq(ordersTable.id,row.orderId),inArray(ordersTable.status,["pending","failed"]))).returning({id:ordersTable.id});
+      if (!changed.length) throw new CohortCheckoutError("付款紀錄不一致，請勿再次付款，請聯絡客服核對。",409);
+    }
     return true;
   }
   const lines = await tx.select().from(orderLinesTable).where(eq(orderLinesTable.orderId,row.orderId));
@@ -378,6 +442,7 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
     ...(partyMembers.length ? { checkoutData: { ...row.checkoutData, partyMembers } } : {})}).where(eq(bundles.id,row.id));
   await tx.update(ordersTable).set({status:"paid",updatedAt:now}).where(eq(ordersTable.id,row.orderId));
   await tx.update(usersTable).set({isActive:true,lifecycleStage:"paid"}).where(eq(usersTable.id,row.userId));
+  for (const userId of new Set([row.userId, ...partyMembers.map(m => m.userId)])) await promoteBuyerToFull(userId, tx);
   await (await import("./learnerNotifications")).queuePaidOrderNotice(tx, row.orderId);
   await (await import("./entrepreneurFulfillment")).fulfillEntrepreneurOrderSafely(tx, row.orderId);
   await claimPartyInvites(tx, input.gateway, input.reference);

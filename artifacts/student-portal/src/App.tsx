@@ -7,6 +7,7 @@ import Register from "./pages/register";
 import Dashboard from "./pages/dashboard";
 import MyCourses from "./pages/my-courses";
 import CourseDetail from "./pages/course-detail";
+import CohortReplays from "./pages/cohort-replays";
 import AdminCourses from "./pages/admin/admin-courses";
 import AdminCohorts from "./pages/admin/admin-cohorts";
 import MyCohorts from "./pages/my-cohorts";
@@ -152,6 +153,9 @@ function Router() {
       </Route>
       <Route path="/courses/:slug">
         <ProtectedRoute component={CourseDetail} />
+      </Route>
+      <Route path="/cohort-replays/:cohortId">
+        <ProtectedRoute component={CohortReplays} />
       </Route>
       <Route path="/lessons/:slug">
         <ProtectedRoute component={LessonDetail} />

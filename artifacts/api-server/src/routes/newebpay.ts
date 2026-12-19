@@ -21,6 +21,7 @@ import { getBaseUrl } from "../lib/base-url";
 import { notifyCoursePurchase } from "../lib/slack";
 import { lineNotifyCoursePurchase } from "../lib/line";
 import { manychatNotifyCoursePurchase } from "../lib/manychat-api";
+import { landingPurchaseInfo } from "../lib/landingPurchaseInfo";
 
 const router: IRouter = Router();
 
@@ -326,20 +327,8 @@ router.get("/newebpay/purchase-info", async (req, res) => {
     }).from(productPlansTable).innerJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
       .where(eq(productPlansTable.code, row.planCode)).limit(1) : [];
 
-    res.json({
-      status: row.status === "completed" ? "paid" : row.status,
-      email: row.userEmail || "",
-      name: row.userName || "",
-      amount: String(row.amount ?? ""),
-      currency: row.currency || "TWD",
-      sessionId: tradeNo,
-      plan: row.planCode || "",
-      planCode: product?.planCode || row.planCode || "",
-      planTitle: product?.planTitle || null,
-      productName: row.productName || "",
-      productSlug: product?.slug || null,
-      productTitle: product?.title || null,
-    });
+    // purchases.amount is TWD × 100; the success page and its pixels get whole TWD.
+    res.json(landingPurchaseInfo(row, product, tradeNo));
   } catch (err) {
     console.error("NewebPay purchase-info error:", err);
     res.status(500).json({ message: "無法查詢訂單" });

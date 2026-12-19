@@ -1,3 +1,4 @@
+import { guardLocalCheckout, localForm, paymentNotice, withLocalRetry } from "../lib/localCheckoutRetry";
 import crypto from "node:crypto";
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
@@ -28,7 +29,7 @@ function limitCheckout(ip: string, email?: string) {
 }
 function serialize(row: typeof registrations.$inferSelect) {
   return { id: row.id, registrationId: row.id, cohortId: row.cohortId, mode: row.mode,
-    status: row.status, paymentStatus: row.paymentStatus, amountTwd: row.amountTwd, currency: row.currency,
+    status: row.status, paymentStatus: row.paymentStatus, localPayment: localForm(row.gateway), amountTwd: row.amountTwd, currency: row.currency,
     snapshot: row.snapshot, courseSlug: row.snapshot.courseSlug, courseTitle: row.snapshot.courseTitle,
     cohortName: row.snapshot.cohortName, deliveryMode: row.snapshot.deliveryMode ?? "physical", location: row.snapshot.location, sessions: row.snapshot.sessions,
     bundleId: row.checkoutData.bundleId ?? null,
@@ -53,7 +54,7 @@ router.post("/cohorts/checkout", requireSameOrigin, async (req, res) => {
       passwordHash = await (await import("bcryptjs")).hash(b.password, 10);
     }
     const statusToken = crypto.randomBytes(32).toString("hex");
-    const registration = await db.transaction(async tx => {
+    const registration = await withLocalRetry(() => db.transaction(async tx => {
       let userId = req.session.userId;
       if (!userId) {
         // Serialize case-insensitive identity preparation. Existing emails never authenticate a buyer.
@@ -81,12 +82,14 @@ router.post("/cohorts/checkout", requireSameOrigin, async (req, res) => {
           eq(usersTable.id, userId), sql`${usersTable.referredBy} IS NULL`,
         ));
       }
+      await guardLocalCheckout(tx, userId, b.cohortId);
       return reserveCohort(tx, { ...b, userId, gateway: b.gateway as CohortGateway,
         source: b.mode === "standalone" ? "physical-public" : b.source,
         statusTokenHash: hash(statusToken), ipAddress: req.ip ?? null });
-    });
+    }));
     const previousCheckout = registration.checkoutData.checkout;
     if (previousCheckout && typeof previousCheckout === "object") {
+      if (localForm(registration.gateway)) throw new CohortCheckoutError("原訂單付款狀態待確認，請勿重複付款。",409);
       res.json({ registrationId: registration.id, statusToken, expiresAt: registration.expiresAt,
         resumed: true, ...previousCheckout, amountTwd: registration.amountTwd, checkout: previousCheckout });
       return;
@@ -155,8 +158,8 @@ router.get(["/cohorts/:id/status", "/cohort-registrations/:id/status"], async (r
       return updated;
     });
     res.setHeader("Cache-Control", "no-store");
-    const canResume = current.status === "held" && current.paymentStatus === "pending" && current.expiresAt.getTime() > Date.now();
-    res.json({ registration: serialize(current), ...(canResume && current.checkoutData.checkout ? { checkout: current.checkoutData.checkout } : {}) });
+    const canResume = !localForm(current.gateway) && current.status === "held" && current.paymentStatus === "pending" && current.expiresAt.getTime() > Date.now();
+    res.json({ registration: serialize(current), paymentNotice: req.query.checkPayment === "1" ? await paymentNotice(current) : undefined, ...(canResume && current.checkoutData.checkout ? { checkout: current.checkoutData.checkout } : {}) });
   } catch { res.status(500).json({ message: "無法載入付款狀態" }); }
 });
 export default router;

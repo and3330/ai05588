@@ -414,15 +414,18 @@ export function financeSaleRow(sale: {
   };
 }
 
-/** What the invoice button and the issuing API say for a digital product sale. */
-export const DIGITAL_NO_INVOICE_MESSAGE = "數位商品不開發票";
+/** What the invoice button and the issuing API say for a digital product sale paid overseas. */
+export const DIGITAL_NO_INVOICE_MESSAGE = "海外收款的數位商品寄 HK Invoice，不開台灣發票";
 
 /**
- * Digital products are not invoiced (owner's decision, 2026-11-27). Every sale booked by this
- * module is refused, whatever its currency; nothing else in `purchases` is affected.
+ * Owner's rule (2026-12-17, replacing "digital products are not invoiced" of 2026-11-27):
+ * a digital sale collected in Taiwan (TWD, by ECPay or NewebPay) gets a Taiwan invoice like
+ * any other sale; one collected by Stripe or Airwallex (USD) gets the HK invoice by email
+ * and is refused here. Nothing else in `purchases` is affected.
  */
-export function digitalSaleInvoiceBlock(purchase: { planCode?: string | null }): string | null {
-  return isDigitalFinanceSale(purchase) ? DIGITAL_NO_INVOICE_MESSAGE : null;
+export function digitalSaleInvoiceBlock(purchase: { planCode?: string | null; currency?: string | null }): string | null {
+  if (!isDigitalFinanceSale(purchase)) return null;
+  return (purchase.currency ?? "").toLowerCase() === "twd" ? null : DIGITAL_NO_INVOICE_MESSAGE;
 }
 
 // ---------- Importing a file that is already on the company CDN ----------

@@ -116,7 +116,7 @@ function buildPlans(region: RegionConfig): PlanCard[] {
       originalPriceLabel: region.originalPrice,
       badge: region.saving,
       desc: "17 堂完整課程 + 自動賺錢系統建置 + 1V1 顧問 + 終身社群",
-      cta: "立即報名說明會",
+      cta: "立即報名線上說明會",
       href: "#register",
       primary: true,
       features: [
@@ -134,11 +134,11 @@ function buildPlans(region: RegionConfig): PlanCard[] {
       title: "先聽免費說明會",
       priceLabel: "",
       badge: "說明會限定隱藏優惠",
-      desc: "50 分鐘線上直播，現場示範系統搭建，會後拿最低價",
+      desc: "75 分鐘線上說明會，現場示範系統搭建，會後拿最低價",
       cta: "先免費聽說明會",
       href: "#register",
       features: [
-        "50 分鐘線上直播",
+        "75 分鐘線上說明會",
         "AI 創業家完整藍圖",
         "現場示範系統搭建",
         "說明會獨享隱藏優惠價",

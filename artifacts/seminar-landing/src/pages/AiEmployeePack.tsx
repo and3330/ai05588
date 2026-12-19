@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { PACK } from "@/config/aiEmployeePack";
 import { Navbar } from "@/components/Navbar";
 import { WorkStandards } from "@/components/employee-pack/WorkStandards";
-import { track, trackView, viewParams } from "@/components/employee-pack/tracking";
+import { track, trackCheckout, trackView, viewParams } from "@/components/employee-pack/tracking";
+import { CheckoutModal } from "@/components/employee-pack/CheckoutModal";
+import type { PlanKey } from "@/config/aiEmployeePack";
 import { BuyLink, Collapse, FlowGrid, JumpLink, PageImage, Points, SectionHead, SkillGrid, priceLabel, trackSelect } from "@/components/employee-pack/parts";
 import {
   ADV_FLOWS, ADV_SKILLS, BASIC_FLOWS, BASIC_SKILLS, COMPARE_ROWS, FAQ, FOOTER_LINES, GET_ITEMS,
@@ -11,6 +13,7 @@ import {
 import { EarlyDelivery, IntroVideo, PlanCards } from "@/components/employee-pack/ConversionSections";
 import { PlatformCapabilities } from "@/components/employee-pack/PlatformCapabilities";
 import { OfficialContact } from "@/components/employee-pack/OfficialContact";
+import { PhysicalClassesMarketingVideos } from "@/components/PhysicalClassesMarketingVideos";
 import { useSimplified } from "@/lib/useSimplified";
 import { prefersSimplifiedChinese } from "@/lib/employeePackLanguage";
 import "@/components/employee-pack/employee-pack.css";
@@ -139,6 +142,8 @@ export default function AiEmployeePack() {
     && prefersSimplifiedChinese(navigator.languages?.length ? navigator.languages : [navigator.language]));
   useSimplified(simplified, true);
   useTracking(root);
+  const [checkoutPlan, setCheckoutPlan] = useState<PlanKey | null>(null);
+  const openCheckout = (plan: PlanKey) => { trackCheckout(plan, "mobile_bar"); setCheckoutPlan(plan); };
 
   return (
     <div className="ep" ref={root}>
@@ -178,6 +183,18 @@ export default function AiEmployeePack() {
         </section>
 
         <PlatformCapabilities />
+        {/* 示範影片：與 AI 主理人頁同一組五支短影片 */}
+        <div className="ep-sec ep-alt">
+          <div className="ep-wrap">
+            <PhysicalClassesMarketingVideos copy={{
+              kicker: "示範影片",
+              title: "AI 員工自己企劃、做出來的短影片",
+              note: "以下五支是 AI 員工用 Grok Bot 自主企劃腳本、製作完成的示範；實際成果會依你的平台與設定而不同。",
+              className: "min-w-0",
+              idPrefix: "employee-pack-demo-videos",
+            }} />
+          </div>
+        </div>
         <EarlyDelivery />
         <section className="ep-sec ep-video-sec" aria-labelledby="pack-covers-title">
           <div className="ep-wrap ep-narrow">
@@ -346,9 +363,10 @@ export default function AiEmployeePack() {
 
       {/* 手機底部固定列 */}
       <div className="ep-mbar" data-testid="bar-mobile-plans">
-        <p><strong>AI 經營員工包</strong><span>初階 {priceLabel("basic")}・進階 {priceLabel("advanced")}</span></p>
-        <JumpLink to="compare" testId="button-mobile-plans" className="ep-btn ep-btn-primary ep-btn-sm">看方案</JumpLink>
+        <button type="button" className="ep-btn ep-btn-ghost ep-btn-sm" data-testid="button-mobile-buy-basic" onClick={() => openCheckout("basic")}>買初階 {priceLabel("basic")}</button>
+        <button type="button" className="ep-btn ep-btn-primary ep-btn-sm" data-testid="button-mobile-buy-advanced" onClick={() => openCheckout("advanced")}>買進階版 {priceLabel("advanced")}</button>
       </div>
+      <CheckoutModal plan={checkoutPlan} onClose={() => setCheckoutPlan(null)} />
     </div>
   );
 }

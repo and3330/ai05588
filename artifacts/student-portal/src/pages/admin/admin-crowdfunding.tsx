@@ -98,7 +98,7 @@ export default function AdminCrowdfunding() {
               本頁僅供查閱，無法新增、編輯、停用或刪除。所有修改請至
               <Link href="/admin/products" className="mx-1 font-medium text-primary hover:underline" data-testid="link-canonical-products">銷售方案</Link>
               ；訂單明細請至
-              <Link href="/admin/orders" className="mx-1 font-medium text-primary hover:underline" data-testid="link-canonical-orders">訂單管理</Link>。
+              <Link href="/admin/orders" className="mx-1 font-medium text-primary hover:underline" data-testid="link-canonical-orders">訂單中心</Link>。
             </p>
           </div>
           <button type="button" onClick={load} disabled={loading} className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50" data-testid="button-reload">

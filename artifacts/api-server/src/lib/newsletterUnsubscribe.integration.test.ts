@@ -29,7 +29,7 @@ test("the unsubscribe link works without login and only on POST", async (t) => {
   cleanup.push(() => new Promise(resolve => server.close(resolve)));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/newsletter/unsubscribe`;
   const row = async () => (await db.select().from(newsletterSubscribersTable).where(eq(newsletterSubscribersTable.id, sub.id)))[0];
-  const inAudience = async () => (await campaignAudience({ id: -1, targetTags: [tag] })).total;
+  const inAudience = async () => (await campaignAudience({ id: -1, targetTags: [tag], targetCourseIds: [] })).total;
 
   assert.equal(await inAudience(), 1);
 

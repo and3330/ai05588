@@ -66,7 +66,8 @@ const T = {
   },
 } as const;
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, embedded = false }: { children: React.ReactNode; embedded?: boolean }) {
+  if (embedded) return <div className="bg-white">{children}</div>;
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4">
       <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">{children}</div>
@@ -85,9 +86,15 @@ function Terms({ lang }: { lang: Lang }) {
   );
 }
 
+/** 也可嵌在銷售頁的付款視窗裡：傳入商品代碼與預設語言版本，付款流程與獨立結帳頁完全相同。 */
 export default function DigitalCheckout() {
-  const { slug = "" } = useParams<{ slug: string }>();
-  const [lang, setLang] = useState<Lang>(langFromUrl);
+  return <DigitalCheckoutForm />;
+}
+
+export function DigitalCheckoutForm({ slug: slugProp, initialLang, embedded = false }: { slug?: string; initialLang?: Lang; embedded?: boolean }) {
+  const params = useParams<{ slug: string }>();
+  const slug = slugProp ?? params.slug ?? "";
+  const [lang, setLang] = useState<Lang>(() => initialLang ?? langFromUrl());
   const [product, setProduct] = useState<ProductInfo | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [name, setName] = useState("");
@@ -133,7 +140,7 @@ export default function DigitalCheckout() {
     if (stored) { setReferralInput(stored); setHasReferral(true); }
   }, []);
 
-  useEffect(() => { document.title = product ? `${lang === "en" && product.nameEn ? product.nameEn : product.name}｜${t.title}` : t.title; }, [product, lang, t.title]);
+  useEffect(() => { if (embedded) return; document.title = product ? `${lang === "en" && product.nameEn ? product.nameEn : product.name}｜${t.title}` : t.title; }, [product, lang, t.title, embedded]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -177,9 +184,9 @@ export default function DigitalCheckout() {
     } catch { setError(t.networkError); setSubmitting(false); }
   }
 
-  if (loadState === "loading") return <Shell><div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div></Shell>;
+  if (loadState === "loading") return <Shell embedded={embedded}><div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div></Shell>;
   if (loadState !== "ready" || !product) {
-    return <Shell><p role="alert" className="text-center text-slate-700 py-10">{loadState === "missing" ? t.notFound : t.loadError}</p><Terms lang={lang} /></Shell>;
+    return <Shell embedded={embedded}><p role="alert" className="text-center text-slate-700 py-10">{loadState === "missing" ? t.notFound : t.loadError}</p><Terms lang={lang} /></Shell>;
   }
 
   const productName = lang === "en" && product.nameEn ? product.nameEn : product.name;
@@ -187,9 +194,11 @@ export default function DigitalCheckout() {
   const amountLabel = isLocal(gateway) && product.priceTwd ? twd(product.priceTwd) : usd(product.priceUsdCents);
   const input = "mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500";
   return (
-    <Shell>
+    <Shell embedded={embedded}>
       <p className="text-sm text-violet-700 font-medium">{t.title}</p>
-      <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">{productName}</h1>
+      {embedded
+        ? <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1 pr-8">{productName}</h2>
+        : <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">{productName}</h1>}
       <p className="text-3xl font-bold text-slate-900 mt-3" data-testid="digital-checkout-amount">{amountLabel}</p>
       {lang === "zh" && product.priceTwd && <p className="text-sm text-slate-600 mt-2">國際信用卡 {usd(product.priceUsdCents)}；綠界／藍新 {twd(product.priceTwd)}，一次付清、不分期。</p>}
       <p className="text-sm text-slate-600 mt-3">{t.delivery}</p>

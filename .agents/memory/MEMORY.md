@@ -4,7 +4,7 @@
 - [後台代選實體課](admin-voucher-booking-policy.md) — 僅使用學員現有有效選課券，不開放無券入班，也不捏造付款。
 - [子管理員教務權限](sub-admin-teaching-policy.md) — 開放梯次、報名、學員權益及發券；課程單元與定價維持管理員專屬。
 - [Admin pagination boundaries](admin-list-pagination.md) — search all records before paging; page-local selections and financial summaries must be explicit.
-- [Production CHECK synchronization](production-check-constraint-sync.md) — publishing alone does not prove voucher constraints migrated; verify production definitions before declaring fixed.
+- [Production schema sync](production-check-constraint-sync.md) — publishing does not prove CHECK changes or new columns reached production; verify production schema after publish.
 - [SellCase conversion evidence](sellcase-pixel-boundary.md) — parent origin and thank-you settings affect completion messages; iframe loading never proves registration.
 - [Email case-insensitive lookups](email-case-insensitive-lookups.md) — emails stored verbatim; always match with lower(email) or lookups silently miss (broke forgot-password + login).
 - [Checkout success & email delivery](checkout-success-and-email-delivery.md) — recorded paid status governs success; historical ECPay context loss and Resend throttling incidents.
@@ -57,7 +57,7 @@
 - [Course level legacy preservation](course-level-legacy-preservation.md) — new levels are opt-in; never reclassify old learners or reduce their rights when introducing new offers.
 - [Commerce snapshot completeness](commerce-snapshot-completeness.md) — delayed payment callbacks must fulfill purchased rights, not current catalog rules; commit only when all lines succeed.
 - [Seminar count display](seminar-count-display.md) — checkout offset and always-full progress are intentional; existing enrollment statistics are not an audited paid-buyer count.
-- [說明會時長](seminar-duration-policy.md) — 所有說明會文案統一 50 分鐘；不連帶改動付費課程時數、諮詢時間或外部場次設定。
+- [說明會時長](seminar-duration-policy.md) — 線上說明會統一 75 分鐘；幼幼班沒有線上說明會；不連帶改動付費課程時數、諮詢時間或外部場次設定。
 - [Physical cohort policy](physical-cohort-policy.md) — confirmed dates, all-gateway seat reservations, late-payment review, and separate USD/TWD checkout boundaries.
 - [Course catalog direction](course-catalog-direction.md) — four current offerings; simplify course administration without conflating free livestreams and paid monthly live.
 - [Drizzle correlated selects](drizzle-correlated-selects.md) — explicitly qualify nested projection SQL; interpolated columns can lose prefixes and bind to the wrong table.
@@ -70,3 +70,5 @@
 - [員工包版本保留](employee-pack-preservation.md) — 同步測試版本時保留已核准中英文落地頁與導航；同時保留新數位商品及 PDF 下載功能。
 - [員工包本地金流](employee-pack-local-payments.md) — 中文綠界／藍新僅一次付清，初階 NT$890、進階 NT$1,980；英文與原有美金付款保留。
 - [Course bundle finance policy](course-bundle-finance-policy.md) — 組合包是課程訂單，不是積分儲值；整單營收只能計一次，未核定分攤規則前獨立列示。
+- [發布版本核對](published-revision-verification.md) — 工作區發布標記不代表正式站版本一致；功能消失先核對建置來源與路由，勿回滾已核准頁面。
+- [說明會方案優惠碼與選課券](seminar-offer-coupon.md) — 單堂可用優惠碼、大套裝不可；大套裝含超級員工＋幼幼班兩張選課券。

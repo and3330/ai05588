@@ -1,13 +1,14 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
 import { Link, useLocation, useSearch } from "wouter";
-import { CalendarDays, Copy, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert, ArrowLeft, Layers, ChevronDown } from "lucide-react";
+import { CalendarDays, Copy, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert, ArrowLeft, Layers, ChevronDown, Video } from "lucide-react";
 import { CohortBatchDialog } from "@/components/cohorts/cohort-batch-dialog";
 import { type RegionId, REGION_LABEL, REGION_ORDER, regionOf } from "@/lib/cohort-regions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CohortForm, type CourseOption } from "@/components/cohorts/cohort-form";
 import { STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref } from "@/lib/course-center";
 import { CohortRoster } from "@/components/cohorts/cohort-roster";
+import { CohortReplaysAdmin } from "@/components/cohorts/cohort-replays-admin";
 import {
   type Cohort, type CohortFormValues, type CohortStatus, ApiError, COHORT_STATUS_LABEL, apiJson,
   cohortToForm, emptyCohortForm, newPhysicalCohortForm, formToInput, formatSession, formatTaipeiDateTime, formatTwd, validateCohortForm,
@@ -68,6 +69,14 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
   const [saving, setSaving] = React.useState(false);
   const [formErr, setFormErr] = React.useState<string | null>(null);
   const [roster, setRoster] = React.useState<Cohort | null>(null);
+  const [replaysOf, setReplaysOf] = React.useState<Cohort | null>(null);
+  const [replayCounts, setReplayCounts] = React.useState<Record<string, number>>({});
+  // The button label only; a failure here must not block the cohort list.
+  const loadReplayCounts = React.useCallback(() => {
+    apiJson<{ counts: Record<string, number> }>("/api/admin/cohort-replay-counts", { cache: "no-store" })
+      .then(d => setReplayCounts(d.counts || {})).catch(() => undefined);
+  }, []);
+  React.useEffect(loadReplayCounts, [loadReplayCounts, refreshVersion]);
   const [pending, setPending] = React.useState<Pending>(null);
   const [actionErr, setActionErr] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -177,7 +186,7 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
             <Link href={courseWorkspaceHref(filterCourse.slug, "cohorts")} className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-back-course-workspace"><ArrowLeft className="w-4 h-4" />返回課程工作區</Link>
           )}
           {embedded ? <h2 className="text-lg font-display font-bold flex items-center gap-2"><CalendarDays className="w-5 h-5 text-primary" />梯次與報名</h2>
-            : <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />梯次與報名</h1>}
+            : <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />{filterCourse ? "梯次與報名" : "全課程排程"}</h1>}
           <p className="text-sm text-muted-foreground mt-1">直播／實體梯次的日期、名額與報名名單。所有時間皆以台北時間（UTC+8）顯示與輸入。</p>
         </div>
         <div className="flex gap-2">
@@ -199,7 +208,7 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
 
       {!readOnlyPricing && filterCourse?.slug === STAFF_COURSE_SLUG && (
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm" data-testid="note-staff-pricing">
-          AI 超級主理人的套裝價格、內容範圍與每月直播年度加購，由課程的
+          AI 超級員工的套裝價格、內容範圍與每月直播年度加購，由課程的
           <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-staff-sales">銷售方案</Link>
           設定。此處只管理日期、名額與名單。
         </div>
@@ -295,6 +304,7 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
                         <ActionBtn icon={Edit} onClick={() => { setFormErr(null); setEditing({ mode: "edit", cohort: c }); }}>編輯</ActionBtn>
                       )}
                       <ActionBtn icon={Users} onClick={() => setRoster(c)}>名單</ActionBtn>
+                      <ActionBtn icon={Video} onClick={() => setReplaysOf(c)}>課堂重播{replayCounts[c.id] ? `（${replayCounts[c.id]}）` : ""}</ActionBtn>
                       <ActionBtn icon={Copy} onClick={() => { setFormErr(null); setEditing({ mode: "copy", cohort: c }); }}>複製</ActionBtn>
                       {c.sessions.length > 0 && <ActionBtn icon={Layers} onClick={() => setBatchTemplate(c)}>批次建立</ActionBtn>}
                       {(c.status === "draft" || c.status === "closed") && <ActionBtn icon={PlayCircle} onClick={() => { setActionErr(null); setPending({ cohort: c, action: "open" }); }}>{c.status === "draft" ? "開放報名" : "重新開放"}</ActionBtn>}
@@ -354,6 +364,13 @@ export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion
         <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{roster?.name} ・ 報名名單</DialogTitle></DialogHeader>
           {roster && <CohortRoster cohort={cohorts?.find(c => c.id === roster.id) ?? roster} onChanged={() => void load()} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!replaysOf} onOpenChange={(o) => !o && setReplaysOf(null)}>
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{replaysOf?.name} ・ 課堂重播</DialogTitle></DialogHeader>
+          {replaysOf && <CohortReplaysAdmin cohort={replaysOf} onChanged={loadReplayCounts} />}
         </DialogContent>
       </Dialog>
 
