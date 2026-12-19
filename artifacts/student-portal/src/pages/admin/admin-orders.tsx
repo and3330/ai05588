@@ -2618,7 +2618,7 @@ export default function AdminOrders() {
                               )}
                             </button>}
                             {!canIssueInvoice(order) && (
-                              <span title="數位商品不開發票" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted text-muted-foreground">
+                              <span title="海外收款的數位商品寄 HK Invoice，不開台灣發票" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted text-muted-foreground">
                                 <Receipt className="w-3 h-3" />
                                 {NO_INVOICE_LABEL}
                               </span>

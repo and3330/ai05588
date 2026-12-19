@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { canIssueInvoice, isDigitalProductOrder, DIGITAL_PRODUCT_PLAN_CODE, NO_INVOICE_LABEL } from "../src/lib/adminOrderInvoice.ts";
 
-test("a digital product sale gets no invoice button", () => {
+test("an overseas digital product sale gets no Taiwan invoice button; one collected in Taiwan does", () => {
   const sale = { source: "purchase", planCode: "digital-products" };
   assert.equal(isDigitalProductOrder(sale), true);
   assert.equal(canIssueInvoice(sale), false);
-  assert.equal(NO_INVOICE_LABEL, "不開發票（數位商品）");
+  assert.equal(canIssueInvoice({ ...sale, currency: "usd" }), false);
+  assert.equal(canIssueInvoice({ ...sale, currency: "twd" }), true);
+  assert.equal(canIssueInvoice({ ...sale, currency: "TWD" }), true);
+  assert.equal(NO_INVOICE_LABEL, "寄 HK Invoice（海外數位商品）");
 });
 
 test("every other row keeps the invoice button", () => {
@@ -35,7 +38,7 @@ test("every other row keeps the invoice button", () => {
 test("the plan code and message are the ones the API uses", () => {
   const policy = fs.readFileSync(new URL("../../api-server/src/lib/digitalProductPolicy.ts", import.meta.url), "utf8");
   assert.ok(policy.includes(`DIGITAL_FINANCE_PLAN_CODE = "${DIGITAL_PRODUCT_PLAN_CODE}"`));
-  assert.ok(policy.includes('DIGITAL_NO_INVOICE_MESSAGE = "數位商品不開發票"'));
+  assert.ok(policy.includes('DIGITAL_NO_INVOICE_MESSAGE = "海外收款的數位商品寄 HK Invoice，不開台灣發票"'));
 });
 
 test("the order centre uses the rule for the button, the modal and the invoice column", () => {

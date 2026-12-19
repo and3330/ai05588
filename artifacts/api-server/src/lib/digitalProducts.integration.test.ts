@@ -173,7 +173,7 @@ test("digital products on the development database", async (t) => {
       const invoice = await issueEcpayInvoice({ purchaseId: line.id });
       assert.ok(invoice.status === 400 || invoice.status === 503, `refused without calling the provider (got ${invoice.status})`);
       // 503 only when this environment has no ECPay settings at all; otherwise the digital refusal.
-      if (invoice.status === 400) assert.equal(invoice.body.message, "數位商品不開發票");
+      if (invoice.status === 400) assert.equal(invoice.body.message, "海外收款的數位商品寄 HK Invoice，不開台灣發票");
     } finally {
       globalThis.fetch = realFetch;
     }

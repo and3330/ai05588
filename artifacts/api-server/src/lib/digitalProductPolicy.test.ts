@@ -314,17 +314,20 @@ test("finance classification: the plan code is no course's plan, and no course r
   }
 });
 
-test("invoices: a digital sale is never invoiced, in any currency; everything else is untouched", () => {
-  for (const currency of ["usd", "USD", "twd", "TWD", null, undefined]) {
-    assert.equal(digitalSaleInvoiceBlock({ planCode: "digital-products", currency } as { planCode: string }), "數位商品不開發票", String(currency));
+test("invoices: a digital sale collected in Taiwan (TWD) is invoiced, an overseas one is not; everything else is untouched", () => {
+  for (const currency of ["twd", "TWD"]) {
+    assert.equal(digitalSaleInvoiceBlock({ planCode: "digital-products", currency }), null, String(currency));
   }
-  assert.equal(DIGITAL_NO_INVOICE_MESSAGE, "數位商品不開發票");
+  for (const currency of ["usd", "USD", "", null, undefined]) {
+    assert.equal(digitalSaleInvoiceBlock({ planCode: "digital-products", currency }), DIGITAL_NO_INVOICE_MESSAGE, String(currency));
+  }
+  assert.equal(DIGITAL_NO_INVOICE_MESSAGE, "海外收款的數位商品寄 HK Invoice，不開台灣發票");
   for (const planCode of ["seminar", "ai-video-full", "global-full", "course-bundle", "digital-products-x", "DIGITAL-PRODUCTS", null, undefined, ""]) {
     assert.equal(digitalSaleInvoiceBlock({ planCode }), null, String(planCode));
   }
 });
 
-test("invoices: the issuing function refuses a digital sale before it claims the order or builds a request", () => {
+test("invoices: the issuing function refuses an overseas digital sale before it claims the order or builds a request", () => {
   const text = fs.readFileSync(new URL("ecpayInvoice.ts", import.meta.url), "utf8");
   const block = text.indexOf("digitalSaleInvoiceBlock(legacyPurchase)");
   assert.ok(block > 0);
@@ -337,8 +340,10 @@ test("invoices: the issuing function refuses a digital sale before it claims the
   assert.match(text.slice(block, block + 300), /status: 400/);
   const auto = fs.readFileSync(new URL("entrepreneurFulfillment.ts", import.meta.url), "utf8");
   assert.match(auto, /await issueEcpayInvoice\(\{ \.\.\.target, carrierType: "1" \}\)/, "automatic issuing still goes through issueEcpayInvoice");
-  // Automatic issuing is limited to ECPay/NewebPay payments; digital products are paid by Stripe or Airwallex.
-  assert.match(auto, /AUTO_INVOICE_GATEWAYS = new Set\(\["ecpay", "newebpay"\]\)/);
+  // Automatic issuing is limited to payments collected in Taiwan; Stripe and Airwallex get the HK invoice.
+  assert.match(auto, /AUTO_INVOICE_GATEWAYS = TAIWAN_INVOICE_GATEWAYS/);
+  const rules = fs.readFileSync(new URL("hkInvoiceRules.ts", import.meta.url), "utf8");
+  assert.match(rules, /TAIWAN_INVOICE_GATEWAYS = new Set\(\["ecpay", "newebpay", "pay4u"\]\)/);
   assert.match(auto, /if \(!AUTO_INVOICE_GATEWAYS\.has\(gateway\)\) return;/);
 });
 

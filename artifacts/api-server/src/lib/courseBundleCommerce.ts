@@ -9,7 +9,7 @@ import {
 } from "@workspace/db/schema";
 import { CohortCheckoutError, lockCohort, lockCohortBuyer, sessionsOverlap, expireCohortHolds, occupied, snapshotPlan, reserveDiscount,
   type CohortGateway, type CohortPaymentInput } from "./cohortCommerce";
-import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
+import { grantCoursesFromSnapshot, promoteBuyerToFull, type CourseGrantSnapshot } from "./courseAccess";
 import { founderPrice, readCommercePricing } from "./commercePricing";
 import { MONTHLY_LIVE_PLAN, readStaffContent, timedSnapshot, hasStudentHistory, nextAccessYear } from "./timedCourseAccess";
 import { resolveStaffBundle, readStaffBundleOffers } from "./staffBundleOffers";
@@ -442,6 +442,7 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
     ...(partyMembers.length ? { checkoutData: { ...row.checkoutData, partyMembers } } : {})}).where(eq(bundles.id,row.id));
   await tx.update(ordersTable).set({status:"paid",updatedAt:now}).where(eq(ordersTable.id,row.orderId));
   await tx.update(usersTable).set({isActive:true,lifecycleStage:"paid"}).where(eq(usersTable.id,row.userId));
+  for (const userId of new Set([row.userId, ...partyMembers.map(m => m.userId)])) await promoteBuyerToFull(userId, tx);
   await (await import("./learnerNotifications")).queuePaidOrderNotice(tx, row.orderId);
   await (await import("./entrepreneurFulfillment")).fulfillEntrepreneurOrderSafely(tx, row.orderId);
   await claimPartyInvites(tx, input.gateway, input.reference);
