@@ -23,7 +23,7 @@ export const PLANS = {
     skills: 17,
     roles: 10,
     steps: "第 00–06 步",
-    pdfPages: 89,
+    pdfPages: 90,
   },
   advanced: {
     key: "advanced" as const,
@@ -35,7 +35,7 @@ export const PLANS = {
     skills: 44,
     roles: 27,
     steps: "第 00–12 步",
-    pdfPages: 178,
+    pdfPages: 168,
   },
 };
 
