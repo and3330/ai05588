@@ -9,7 +9,7 @@ import {
   type CourseStudentRegistration,
 } from "@workspace/api-client-react";
 import {
-  AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Info, RefreshCw, Search, ShieldCheck, Users, X,
+  AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Info, Mail, RefreshCw, Search, ShieldCheck, Users, X,
 } from "lucide-react";
 
 const fmtDate = (s: string | null | undefined) => {
@@ -67,6 +67,24 @@ export function CourseStudentsPanel({ courseId }: { courseId: number; courseSlug
     if (data && !isFetching && data.total > 0 && page > pageCount) update({ page: pageCount });
   }, [data, isFetching, page, pageCount, update]);
 
+  // 發電子報：先同步課程學員標籤（名單才是最新的），再帶著這門課的標籤到電子報編輯頁。寄出仍要在那邊按。
+  const [, navigate] = useLocation();
+  const [mailing, setMailing] = React.useState(false);
+  const mailStudents = async () => {
+    setMailing(true);
+    try {
+      const r = await fetch("/api/newsletter/subscribers/sync-course-students", { method: "POST", credentials: "include" });
+      if (!r.ok) throw new Error();
+      const body: { courses: { courseId: number; tag: string }[] } = await r.json();
+      const tag = body.courses.find(c => c.courseId === courseId)?.tag;
+      if (!tag) throw new Error();
+      navigate(`/admin/newsletter/campaigns?tag=${encodeURIComponent(tag)}`);
+    } catch {
+      alert("準備學員名單失敗，請稍後再試。");
+      setMailing(false);
+    }
+  };
+
   const submit = (e: React.FormEvent) => { e.preventDefault(); update({ q: draft.trim().slice(0, 100), page: 1 }); };
   const errMsg = error instanceof Error ? error.message : "讀取學員名單失敗";
 
@@ -78,9 +96,14 @@ export function CourseStudentsPanel({ courseId }: { courseId: number; courseSlug
             <Users className="h-5 w-5 text-primary" />學員與權益
             {data && <span className="text-sm font-normal text-muted-foreground" data-testid="text-students-total">（{data.total} 人）</span>}
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">唯讀名單：列出有這門課權益紀錄（含已到期）或梯次報名的人。調整名額與報名請到梯次管理。</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">唯讀名單：只列買過這門課的人（本人付款，或同行方案裡的同行者）。後台手動開通、贈送、沒付款或已退款的不列。</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void mailStudents()} disabled={mailing || !data?.total} data-testid="button-mail-students"
+            title="先更新這門課的學員標籤，再開一封只寄給這門課學員的電子報草稿"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Mail className={`h-4 w-4 ${mailing ? "animate-pulse" : ""}`} />{mailing ? "準備名單中" : "發電子報給這門課學員"}
+          </button>
           <Link href="/admin/users" className="rounded-xl border px-3 py-2 text-sm font-bold text-primary focus-visible:ring-2 focus-visible:ring-ring">管理學員權益</Link>
           <button type="button" onClick={() => void refetch()} disabled={isFetching} data-testid="button-refresh-students"
             className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

@@ -121,6 +121,22 @@ export default function AdminNewsletterSubscribers() {
     setSyncing(null);
   };
 
+  const handleSyncCourses = async () => {
+    setSyncing("courses");
+    try {
+      const r = await fetch("/api/newsletter/subscribers/sync-course-students", { method: "POST", credentials: "include" });
+      if (!r.ok) throw new Error();
+      const data: { courses: { tag: string; students: number }[] } = await r.json();
+      const lines = data.courses.filter(c => c.students > 0).map(c => `${c.tag}：${c.students} 位`);
+      alert(lines.length ? `同步完成！各課程付款學員：\n${lines.join("\n")}` : "同步完成，目前沒有任何課程有付款學員。");
+      fetchSubscribers();
+      fetchTags();
+    } catch {
+      alert("同步失敗");
+    }
+    setSyncing(null);
+  };
+
   const toggleSelect = (id: number) => {
     const next = new Set(selectedIds);
     if (next.has(id)) next.delete(id);
@@ -246,6 +262,11 @@ export default function AdminNewsletterSubscribers() {
           className="flex items-center gap-1.5 px-3 py-2 bg-orange-600 text-white rounded-lg text-sm font-medium hover:bg-orange-700 transition-colors disabled:opacity-50">
           {syncing === "seminar" ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
           同步說明會
+        </button>
+        <button onClick={handleSyncCourses} disabled={syncing !== null} title="幫每門課的付款學員貼上「學員：課程名稱」標籤"
+          className="flex items-center gap-1.5 px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
+          {syncing === "courses" ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+          同步各課程學員
         </button>
       </div>
 
