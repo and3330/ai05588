@@ -10,6 +10,8 @@ import { cancelDigitalReferralOnRefund, type CoreUser, type DigitalStore, type D
 import { recordDigitalFinanceSale, refundDigitalFinanceSale } from "./digitalProductFinance";
 import { digitalRefundLedger, digitalReferralTx, lookupTrackedReferralCode } from "./digitalProductReferral";
 import { DIGITAL_SUPPORT_EMAIL, enabledLangs, type DigitalLang } from "./digitalProductPolicy";
+import { notifyDigitalPurchase } from "./slack";
+import { isStaffBonusProduct, readStaffBonusGrant, STAFF_BONUS_PRODUCTS, withStaffBonusDownloads } from "./digitalProductCourseBonus";
 
 /**
  * Database side of digital products. Reads and writes only the digital_* tables, plus
@@ -41,6 +43,11 @@ export function mailFrom(): string {
 }
 
 export const digitalStore: DigitalStore = {
+  notifyPaidPurchase: async notice => {
+    // After the payment has committed: Taiwan invoice or HK invoice, by where the money was collected.
+    void (await import("./digitalProductInvoice")).invoiceDigitalSale(notice);
+    await notifyDigitalPurchase(notice);
+  },
   transaction: fn => db.transaction(async tx => {
     const scoped: DigitalTx = {
       async lockPurchase(id) {
@@ -107,7 +114,7 @@ export const digitalStore: DigitalStore = {
   lookupTrackedReferral: email => lookupTrackedReferralCode(db, email),
   hasPaidPurchase: (userId, productId, lang) => hasPaidPurchase(db, userId, productId, lang),
   async createPendingPurchase(input) {
-    const [row] = await db.insert(purchases).values({ ...input, currency: "USD", status: "pending" }).returning();
+    const [row] = await db.insert(purchases).values({ ...input, currency: input.currency ?? "USD", status: "pending" }).returning();
     return row;
   },
   async attachGatewayPayment(purchaseId, gatewayPaymentId) {
@@ -133,6 +140,11 @@ export const digitalStore: DigitalStore = {
       .limit(1);
     return row ?? null;
   },
+  async findCourseDownloadGrant(userId, productId) {
+    const [product] = await db.select({ slug: products.slug }).from(products).where(eq(products.id, productId)).limit(1);
+    if (!product || !isStaffBonusProduct(product.slug)) return null;
+    return readStaffBonusGrant(db, userId);
+  },
   async logDownload(input) {
     await db.insert(downloadLogs).values(input);
   },
@@ -140,11 +152,20 @@ export const digitalStore: DigitalStore = {
 
 // ---------- Member area ----------
 
-export async function listMyDownloads(userId: number) {
+async function listDownloadOwnership(userId: number) {
   const owned = await db.select({
     purchaseId: purchases.id, orderNo: purchases.orderNo, productId: purchases.productId, lang: purchases.lang,
     productName: purchases.productName, paidAt: purchases.paidAt,
   }).from(purchases).where(and(eq(purchases.userId, userId), eq(purchases.status, "paid"))).orderBy(desc(purchases.paidAt));
+  const grant = await readStaffBonusGrant(db, userId);
+  const bonusProducts = grant
+    ? await db.select().from(products).where(inArray(products.slug, [...STAFF_BONUS_PRODUCTS]))
+    : [];
+  return withStaffBonusDownloads(owned, bonusProducts, grant);
+}
+
+export async function listMyDownloads(userId: number) {
+  const owned = await listDownloadOwnership(userId);
   if (owned.length === 0) return [];
   const rows = await db.select({
     id: files.id, productId: files.productId, lang: files.lang, displayName: files.displayName,
@@ -154,15 +175,14 @@ export async function listMyDownloads(userId: number) {
   // Only the files of the language edition that was bought.
   return owned.map(o => ({
     orderNo: o.orderNo, lang: o.lang, productName: o.productName, paidAt: o.paidAt,
+    source: o.source ?? "purchase", grantedAt: o.grantedAt ?? null, courseTitle: o.courseTitle ?? null,
     files: rows.filter(f => f.productId === o.productId && f.lang === o.lang)
       .map(f => ({ id: f.id, displayName: f.displayName, fileName: f.fileName, sizeBytes: f.sizeBytes })),
   }));
 }
 
 export async function countMyDownloads(userId: number) {
-  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(purchases)
-    .where(and(eq(purchases.userId, userId), eq(purchases.status, "paid")));
-  return row?.count ?? 0;
+  return (await listDownloadOwnership(userId)).length;
 }
 
 // ---------- Admin ----------
@@ -197,6 +217,7 @@ export async function adminGetProduct(id: number) {
 
 export type ProductInput = {
   slug: string; name: string; nameEn: string | null; priceUsdCents: number;
+  priceTwd?: number | null;
   langZhEnabled: boolean; langEnEnabled: boolean; sortOrder: number;
 };
 
@@ -286,7 +307,7 @@ export async function adminReorderFiles(productId: number, lang: DigitalLang, or
 export async function adminListPurchases(productId: number) {
   return db.select({
     id: purchases.id, orderNo: purchases.orderNo, lang: purchases.lang, status: purchases.status,
-    priceUsdCents: purchases.priceUsdCents, gateway: purchases.gateway, buyerName: purchases.buyerName,
+    priceUsdCents: purchases.priceUsdCents, priceTwd: purchases.priceTwd, currency: purchases.currency, gateway: purchases.gateway, buyerName: purchases.buyerName,
     buyerEmail: purchases.buyerEmail, userId: purchases.userId, accountExisting: purchases.accountExisting,
     paidAt: purchases.paidAt, refundedAt: purchases.refundedAt, createdAt: purchases.createdAt,
     emailQueuedAt: purchases.emailQueuedAt, emailStatus: notifications.status, emailSentAt: notifications.sentAt,

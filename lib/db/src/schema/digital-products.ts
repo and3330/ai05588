@@ -24,6 +24,8 @@ export const digitalProductsTable = pgTable("digital_products", {
   nameEn: text("name_en"),
   /** Integer US cents. The only price the checkout trusts. */
   priceUsdCents: integer("price_usd_cents").notNull(),
+  /** Optional independent TWD price, in whole dollars. */
+  priceTwd: integer("price_twd"),
   currency: text("currency").notNull().default("USD"),
   status: text("status", { enum: DIGITAL_PRODUCT_STATUSES }).notNull().default("draft"),
   langZhEnabled: boolean("lang_zh_enabled").notNull().default(true),
@@ -71,8 +73,10 @@ export const digitalPurchasesTable = pgTable("digital_purchases", {
   lang: text("lang", { enum: DIGITAL_PRODUCT_LANGS }).notNull(),
   productName: text("product_name").notNull(),
   priceUsdCents: integer("price_usd_cents").notNull(),
+  /** Immutable amount charged for a TWD order; USD orders leave this null. */
+  priceTwd: integer("price_twd"),
   currency: text("currency").notNull().default("USD"),
-  gateway: text("gateway", { enum: ["airwallex", "stripe"] }).notNull(),
+  gateway: text("gateway", { enum: ["airwallex", "stripe", "ecpay", "newebpay"] }).notNull(),
   /** Provider payment id. Unique so a replayed callback always lands on the same row. */
   gatewayPaymentId: text("gateway_payment_id").unique(),
   status: text("status", { enum: DIGITAL_PURCHASE_STATUSES }).notNull().default("pending"),

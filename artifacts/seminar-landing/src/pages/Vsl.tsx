@@ -104,7 +104,7 @@ export default function Vsl() {
           >
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-4">
               <Play className="w-3.5 h-3.5" />
-              說明會完整影片
+              75 分鐘線上說明會完整影片
             </div>
             <h1 className="text-3xl md:text-5xl font-black text-foreground mb-3 leading-tight">
               AI 創業家｜
@@ -129,7 +129,7 @@ export default function Vsl() {
                 allow="autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write"
                 allowFullScreen
                 style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }}
-                title="AI 創業家說明會"
+                title="AI 創業家 75 分鐘線上說明會"
               />
             </div>
           </motion.div>

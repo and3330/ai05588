@@ -10,6 +10,8 @@ import {
 } from "./digitalProductCore";
 import { createDigitalPublicRouter } from "./digitalProductPublicRoutes";
 import { DIGITAL_PAYMENT_KIND, type DigitalGatewayName, type DigitalLang } from "./digitalProductPolicy";
+import { createDigitalLocalCallbackRouter } from "./digitalProductLocalCallbacks";
+import { digitalLocalReference, localGatewayPayment, type LocalGateway } from "./digitalProductLocalPayments";
 
 /**
  * The real checkout, settlement and download code against an in-memory store and a fake
@@ -25,7 +27,7 @@ function world() {
   const state = {
     products: [] as CoreProduct[], users: [] as StoredUser[], purchases: [] as CorePurchase[],
     files: [] as CoreFile[], templates: [] as Array<{ productId: number; lang: DigitalLang; subject: string; body: string }>,
-    mails: [] as Mail[], downloads: [] as Array<{ userId: number; purchaseId: number; fileId: number; fileName: string }>,
+    mails: [] as Mail[], downloads: [] as Array<{ userId: number; purchaseId: number | null; fileId: number; fileName: string }>,
     intents: new Map<string, { id: string; provider: DigitalGatewayName; status: string; amount: number; currency: string; merchantOrderId: string | null; metadata: Record<string, string> }>(),
     providerReads: 0,
     // What the order centre and the finance reports would see.
@@ -168,6 +170,189 @@ function world() {
   };
   return { state, store, gateway, stripe, gateways, deps, addProduct, addUser, addFile, checkout, pay, settle, buy, failCommissionInsert };
 }
+
+function localWorld(gateway: LocalGateway, priceTwd = 890) {
+  const w = world();
+  const product = w.addProduct({ priceTwd });
+  w.gateways[gateway] = {
+    isConfigured: () => true,
+    async createPayment(input) {
+      assert.equal(input.amountTwd, priceTwd);
+      return { id: digitalLocalReference(input.orderNo), url: "https://gateway.example.invalid/", fields: { credit: "1" } };
+    },
+    async retrievePayment() { throw new Error("Local payments must not poll or query an external provider"); },
+  };
+  const settle = (amount = priceTwd) => {
+    const p = w.state.purchases[0];
+    return settleDigitalPayment({
+      store: w.store, gateways: w.gateways, baseUrl: BASE,
+      verifiedLocalPayment: localGatewayPayment({ reference: p.gatewayPaymentId!, amountTwd: amount, paid: true, tradeNo: "provider-trade-fixture" }, p.orderNo),
+    }, { gateway, gatewayPaymentId: p.gatewayPaymentId! });
+  };
+  return { ...w, product, settleLocal: settle };
+}
+
+test("digital Slack: concurrent USD callbacks notify once, only after commit, without credentials", async () => {
+  for (const gateway of ["stripe", "airwallex"] as const) {
+    const w = world();
+    w.addProduct();
+    const notices: unknown[] = [];
+    w.store.notifyPaidPurchase = async notice => {
+      assert.equal(w.state.purchases[0].status, "paid");
+      assert.equal(w.state.sales.length, 1);
+      assert.equal(w.state.mails.length, 1);
+      assert.equal("buyerPasswordHash" in notice, false);
+      notices.push(notice);
+    };
+    const id = await w.buy({ gateway, lang: "en" });
+    const results = await Promise.all([w.settle(id), w.settle(id), w.settle(id)]);
+    assert.equal(results.filter(r => r.outcome === "paid").length, 1);
+    assert.equal(notices.length, 1);
+    assert.equal((await w.settle(id)).outcome, "already");
+    assert.equal(notices.length, 1);
+  }
+});
+
+test("digital Slack: local gateways notify only after verified payment, never mismatch or replay", async () => {
+  for (const gateway of ["ecpay", "newebpay"] as const) {
+    const w = localWorld(gateway);
+    const notices: unknown[] = [];
+    w.store.notifyPaidPurchase = async notice => { notices.push(notice); };
+    await w.checkout({ gateway });
+    assert.equal((await w.settleLocal(1)).outcome, "mismatch");
+    assert.equal(notices.length, 0);
+    assert.equal((await w.settleLocal()).outcome, "paid");
+    assert.equal((await w.settleLocal()).outcome, "already");
+    assert.equal(notices.length, 1);
+  }
+});
+
+test("digital Slack: outage cannot revoke a paid buyer's downloads", async () => {
+  const w = world();
+  const product = w.addProduct();
+  const file = w.addFile(product, "zh", "fixture.pdf");
+  let attempts = 0;
+  w.store.notifyPaidPurchase = async () => { attempts++; throw new Error("mock Slack unavailable"); };
+  const id = await w.buy();
+  assert.equal((await w.settle(id)).outcome, "paid");
+  const purchase = w.state.purchases[0];
+  assert.equal((await authorizeDigitalDownload(w.store, { userId: purchase.userId!, fileId: file.id })).ok, true);
+  assert.equal((await w.settle(id)).outcome, "already");
+  assert.equal(attempts, 1);
+});
+
+test("digital Slack: pending and duplicate purchases never send a new sale notice", async () => {
+  const w = world();
+  w.addProduct();
+  let notices = 0;
+  w.store.notifyPaidPurchase = async () => { notices++; };
+  await w.checkout();
+  const firstId = w.state.purchases[0].gatewayPaymentId!;
+  assert.equal((await w.settle(firstId)).outcome, "not_paid");
+  assert.equal(notices, 0);
+  // Both orders open before ownership exists; the second payment must be flagged duplicate.
+  const secondId = await w.buy();
+  w.pay(firstId);
+  assert.equal((await w.settle(firstId)).outcome, "paid");
+  assert.equal((await w.settle(secondId)).outcome, "duplicate");
+  assert.equal(notices, 1);
+});
+
+test("digital Slack: failed transaction never notifies", async () => {
+  const w = world();
+  w.addProduct();
+  let notices = 0;
+  w.store.notifyPaidPurchase = async () => { notices++; };
+  const id = await w.buy();
+  w.store.transaction = async () => { throw new Error("mock transaction rollback"); };
+  await assert.rejects(() => w.settle(id), /mock transaction rollback/);
+  assert.equal(notices, 0);
+});
+
+test("local TWD: both gateways snapshot the approved price and fulfill exactly once", async () => {
+  for (const gateway of ["ecpay", "newebpay"] as const) for (const priceTwd of [890, 1980]) {
+    const w = localWorld(gateway, priceTwd);
+    const referrer = w.addUser({ email: "referrer@example.invalid", referralCode: "LOCAL10" });
+    const checkout = await w.checkout({ gateway, referralCode: "LOCAL10", priceTwd: 1 });
+    assert.ok(checkout.ok && checkout.fields);
+    const p = w.state.purchases[0];
+    assert.equal(p.currency, "TWD"); assert.equal(p.priceTwd, priceTwd);
+    // Price changes after checkout cannot change the bought amount.
+    w.product.priceTwd = priceTwd + 100;
+    assert.equal((await w.settleLocal(priceTwd - 1)).outcome, "mismatch");
+    assert.equal(w.state.mails.length, 0); assert.equal(w.state.sales.length, 0);
+    assert.equal((await w.settleLocal()).outcome, "paid");
+    assert.equal((await w.settleLocal()).outcome, "already");
+    assert.equal(w.state.mails.length, 1); assert.equal(w.state.sales.length, 1);
+    assert.equal(w.state.sales[0].currency, "TWD"); assert.equal(w.state.sales[0].priceTwd, priceTwd);
+    assert.equal(w.state.sales[0].gatewayTradeNo, "provider-trade-fixture");
+    assert.equal(w.state.commissions[0].referrerId, referrer.id);
+    assert.equal(w.state.commissions[0].orderAmountTwd, priceTwd);
+    assert.equal(w.state.commissions[0].commissionTwd, Math.floor(priceTwd * .1));
+    const file = w.addFile(w.product, "zh", "fixture.pdf");
+    assert.equal((await authorizeDigitalDownload(w.store, { userId: p.userId!, fileId: String(file.id) })).ok, true);
+    const stranger = w.addUser({ email: "stranger@example.invalid" });
+    const denied = await authorizeDigitalDownload(w.store, { userId: stranger.id, fileId: String(file.id) });
+    assert.ok(!denied.ok && denied.status === 403);
+  }
+});
+
+test("local TWD: English edition, missing price, drafts and development live gateways cannot create orders", async () => {
+  for (const gateway of ["ecpay", "newebpay"] as const) {
+    const w = localWorld(gateway);
+    assert.equal((await w.checkout({ gateway, lang: "en" })).ok, false);
+    w.product.priceTwd = null;
+    assert.equal((await w.checkout({ gateway })).ok, false);
+    w.product.priceTwd = 890; w.product.status = "draft";
+    assert.equal((await w.checkout({ gateway })).ok, false);
+    w.product.status = "active";
+    const blocked = await startDigitalCheckout({ ...w.deps, blockedInDev: () => true }, {
+      slug: w.product.slug, lang: "zh", name: "Test", email: "test@example.invalid", password: "fixture-password", gateway,
+    });
+    assert.ok(!blocked.ok && blocked.code === "LIVE_GATEWAY_IN_DEV");
+    assert.equal(w.state.purchases.length, 0);
+  }
+});
+
+test("local TWD: unsigned polling never grants downloads; concurrent notifications remain atomic", async () => {
+  const w = localWorld("ecpay");
+  await w.checkout({ gateway: "ecpay" });
+  const p = w.state.purchases[0];
+  assert.equal((await w.settle(p.gatewayPaymentId!, "ecpay")).outcome, "not_paid");
+  const results = await Promise.all([w.settleLocal(), w.settleLocal()]);
+  assert.deepEqual(results.map(r => r.outcome).sort(), ["already", "paid"]);
+  assert.equal(w.state.sales.length, 1);
+});
+
+test("local TWD HTTP: return does not fulfill; invalid callbacks fail, valid notify grants once", async () => {
+  for (const gateway of ["ecpay", "newebpay"] as const) {
+    const w = localWorld(gateway); await w.checkout({ gateway });
+    const p = w.state.purchases[0];
+    const app = express();
+    app.use("/api", createDigitalLocalCallbackRouter({
+      store: w.store, gateways: w.gateways, baseUrl: () => BASE,
+      verify: async (_gateway, body) => {
+        const form = body as Record<string, string>;
+        return form.fixture === "verified"
+          ? { reference: p.gatewayPaymentId!, paid: true, amountTwd: Number(form.amount), tradeNo: "fixture-trade" } : null;
+      },
+    }));
+    const server = app.listen(0, "127.0.0.1"); await new Promise<void>(resolve => server.once("listening", resolve));
+    const port = (server.address() as { port: number }).port;
+    const send = (kind: string, body: string) => fetch(`http://127.0.0.1:${port}/api/digital-products/payments/${gateway}/${kind}`, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body, redirect: "manual",
+    });
+    try {
+      assert.equal((await send("notify", "fixture=forged&amount=890")).status, 400);
+      assert.equal((await send("return", "fixture=verified&amount=890")).status, 303);
+      assert.equal(p.status, "pending");
+      assert.equal((await send("notify", "fixture=verified&amount=1")).status, 400);
+      assert.equal((await send("notify", "fixture=verified&amount=890")).status, 200);
+      assert.equal((await send("notify", "fixture=verified&amount=890")).status, 200);
+      assert.equal(p.status, "paid"); assert.equal(w.state.sales.length, 1); assert.equal(w.state.mails.length, 1);
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+  }
+});
 
 test("draft and archived products cannot be bought, and look exactly like missing ones", async () => {
   for (const status of ["draft", "archived"] as const) {
@@ -355,6 +540,70 @@ test("a failure while recording rolls everything back, so the retry still sends 
   assert.deepEqual([w.state.purchases[0].status, w.state.users.length, w.state.mails.length], ["paid", 1, 1]);
 });
 
+test("staff course gifts: four language editions stream and log without creating purchases or notifications", async () => {
+  const w = world();
+  const basic = w.addProduct({ status: "draft" });
+  const advanced = w.addProduct({ slug: "ai-employee-pack-advanced", status: "draft" });
+  const unrelated = w.addProduct({ slug: "unrelated-ebook" });
+  const giftFiles = [basic, advanced].flatMap(p => ["zh", "en"].map(lang => w.addFile(p, lang as DigitalLang, `${p.slug}-${lang}.pdf`)));
+  const unrelatedFile = w.addFile(unrelated, "zh", "other.pdf");
+  const student = w.addUser();
+  let eligible = true;
+  w.store.findCourseDownloadGrant = async (userId, productId) =>
+    eligible && userId === student.id && [basic.id, advanced.id].includes(productId)
+      ? { courseSlug: "ai-staff-gorkbot", grantedAt: new Date() } : null;
+  const app = express();
+  app.use((req, _res, next) => {
+    (req as any).session = { userId: Number(req.get("x-test-user")) || undefined }; next();
+  });
+  const opened: string[] = [];
+  app.use("/api", createDigitalPublicRouter({
+    store: w.store, gateways: w.gateways, hashPassword: w.deps.hashPassword, baseUrl: () => BASE,
+    settle: (gateway, id) => w.settle(id, gateway),
+    listMyDownloads: async () => [], countMyDownloads: async () => 0,
+    openFile: path => { opened.push(path); return Readable.from(["GIFT-PDF"]); },
+  }));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>(resolve => server.once("listening", resolve));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/digital-downloads/files`;
+  const get = (fileId: number, userId?: number) => fetch(`${url}/${fileId}`, {
+    headers: userId ? { "x-test-user": String(userId) } : {},
+  });
+  try {
+    for (const file of giftFiles) {
+      const response = await get(file.id, student.id);
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), "GIFT-PDF");
+    }
+    assert.equal(w.state.downloads.length, 4);
+    assert.ok(w.state.downloads.every(log => log.purchaseId === null && log.userId === student.id));
+    assert.equal((await get(giftFiles[0].id)).status, 401);
+    assert.equal((await get(giftFiles[0].id, student.id + 100)).status, 403);
+    assert.equal((await get(unrelatedFile.id, student.id)).status, 403);
+    eligible = false;
+    assert.equal((await get(giftFiles[0].id, student.id)).status, 403, "revoked course gift cannot download");
+    assert.equal(opened.length, 4);
+    assert.equal(w.state.purchases.length, 0); assert.equal(w.state.mails.length, 0);
+    assert.equal(w.state.sales.length, 0); assert.equal(w.state.commissions.length, 0);
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+test("staff gifts block redundant checkout, but paid ownership survives course revocation", async () => {
+  const w = world();
+  const product = w.addProduct();
+  const file = w.addFile(product, "zh", "paid.pdf");
+  const user = w.addUser({ email: "owner@example.invalid" });
+  w.store.findCourseDownloadGrant = async () => ({ courseSlug: "ai-staff-gorkbot", grantedAt: new Date() });
+  const blocked = await w.checkout({ email: user.email });
+  assert.ok(!blocked.ok && blocked.code === "ALREADY_OWNED");
+  assert.equal(w.state.purchases.length, 0);
+  assert.equal(w.state.intents.size, 0);
+  w.store.findCourseDownloadGrant = async () => null;
+  await w.settle(await w.buy({ email: user.email }));
+  const result = await authorizeDigitalDownload(w.store, { userId: user.id, fileId: file.id });
+  assert.ok(result.ok && result.source === "purchase" && result.purchase);
+});
+
 test("download rule: signed in AND a paid purchase of that product in that language", async () => {
   const w = world();
   const product = w.addProduct();
@@ -420,7 +669,7 @@ test("over HTTP: download answers 401 / 403 / file, logs each download, and the 
     // Public product info.
     const info = await get("/digital-products/ai-employee-pack-basic");
     assert.equal(info.status, 200);
-    assert.deepEqual(await info.json(), { slug: "ai-employee-pack-basic", name: "員工包初階", nameEn: "Employee Pack Basic", priceUsdCents: 2900, currency: "USD", langs: ["zh", "en"], gateways: ["airwallex", "stripe"] });
+    assert.deepEqual(await info.json(), { slug: "ai-employee-pack-basic", name: "員工包初階", nameEn: "Employee Pack Basic", priceUsdCents: 2900, priceTwd: null, currency: "USD", langs: ["zh", "en"], gateways: ["airwallex", "stripe"] });
 
     // The development brake answers 503 with its own code and opens nothing.
     blocked.add("stripe");

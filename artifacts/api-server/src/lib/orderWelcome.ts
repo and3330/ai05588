@@ -33,7 +33,7 @@ export function renderOrderWelcome(data: Awaited<ReturnType<typeof loadPaidCours
   const banner = data.coverImageUrl?.startsWith("https://")
     ? `<img src="${escape(data.coverImageUrl)}" alt="課程介紹" style="display:block;width:100%;height:auto;border-radius:12px">` : "";
   return {
-    subject: `${staff ? "AI 超級主理人" : "課程"}｜購買成功與上課指引`,
+    subject: `${staff ? "AI 超級員工" : "課程"}｜購買成功與上課指引`,
     html: `<div style="background:#f4f2fc;padding:24px;font-family:Arial,sans-serif;color:#242038"><div style="max-width:640px;margin:auto;background:white;padding:28px;border-radius:16px">
       ${banner}<h1 style="color:#6338c9">購買成功，歡迎開始學習</h1>
       <p>${escape(name)} 您好：</p><p>您的訂單 <strong>${escape(data.order.orderNumber)}</strong> 已確認付款。</p>

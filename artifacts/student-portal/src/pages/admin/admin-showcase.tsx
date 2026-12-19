@@ -175,7 +175,7 @@ export default function AdminShowcase() {
             <Globe className="w-6 h-6 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-display font-bold text-foreground">夥伴網頁管理</h1>
+            <h1 className="text-2xl font-display font-bold text-foreground">學員作品</h1>
             <p className="text-sm text-muted-foreground">
               管理官方推薦網頁和學員提交的作品
               {pendingCount > 0 && (

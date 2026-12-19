@@ -1,30 +1,16 @@
 ---
-name: AI upgrade industry analyzer (seminar-landing)
-description: /ai-upgrade/analyze returns a single big JSON consumed 1:1 by AiUpgrade.tsx; backend validation and the frontend interface must change together.
+name: Public industry and staffing advisors
+description: Provider policy and content boundaries for the public industry-upgrade and AI employee-staffing analysis.
 ---
 
-The seminar-landing "AI 產業轉型分析" page (`pages/AiUpgrade.tsx`) posts a free-text
-industry to `POST /api/ai-upgrade/analyze` (api-server `routes/ai-upgrade.ts`,
-ARK/Doubao chat, returns one strict JSON object). The route hard-validates required
-fields and returns 500 "AI 回應格式不完整" if any are missing.
+公開的「產業升級」與「員工配置」分析也統一使用既有 Claude API 連線，不使用或回退 ARK／GPT。「Claude Code」在此需求指 Claude 模型服務，不是把開發工具放進網站。
 
-**Why:** the JSON shape is a tight contract — the route's prompt schema, its
-validation block, and the `AnalysisResult` TypeScript interface in AiUpgrade.tsx
-are three copies of the same shape. Adding/removing a field means editing all
-three, or you get either spurious 500s or blank UI.
+**Why:** 使用者回報訪客無法分析，並明確要求這兩個入口也改成 Claude；先前學員工具的遷移沒有涵蓋這些公開分析入口。
 
-**How to apply:**
-- When adding a sub-object, validate only presence + non-empty arrays (not every
-  nested key) to avoid false 500s; make truly optional fields (e.g. headline,
-  note) optional in both validation and the TS interface with UI fallbacks.
-- Content policy: rule 6 globally forbids fabricated outcome numbers (income,
-  customer counts, growth %). The revenueBlueprint ("100天賺到100萬拆解書") is the
-  one scoped exception — its 100萬 target and product-ladder price tiers are a
-  *teaching framework/公式*, allowed, but it must still avoid claiming the user's
-  past results and must include a "results vary" disclaimer.
+**How to apply:** 保留兩個入口各自的文案、分析與追問規則、請求限制和後台紀錄。檢查目前前後端契約，不要套用舊 JSON 報告結構；舊記憶曾描述已不適用的多區塊 JSON。測試以模擬供應商驗證，沒有授權不要自行做付費實測或發布。
 
-**Output truncation:** the Traditional-Chinese JSON can exceed 8192 output
-tokens (finish_reason=length) → truncated JSON → SyntaxError → intermittent
-"AI 回應格式錯誤". The ARK endpoint accepts max_tokens=16384; keep both the
-initial and retry calls at that budget, and log finish_reason + text length on
-every parse failure so truncation vs malformed output is distinguishable.
+內容禁止捏造已達成收入、客戶數及成長率。「100 萬變現公式」屬教學目標框架，可包含產品分級與計算，但必須清楚表示實際成果因執行與市場而異。
+
+**Why:** 使用者允許目標公式，不代表允許虛構個人或學員成果。
+
+**How to apply:** 保留框架與成果宣稱的區別，不把建議說成保證。

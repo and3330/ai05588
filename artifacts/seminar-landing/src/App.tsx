@@ -29,6 +29,7 @@ const AiTeam = lazy(() => import("./pages/AiTeam"));
 const ReplitCredits = lazy(() => import("./pages/ReplitCredits"));
 const AiVideoCourse = lazy(() => import("./pages/AiVideoCourse"));
 const AiStarter = lazy(() => import("./pages/AiStarter"));
+const AiStarterKidsThanks = lazy(() => import("./pages/AiStarterKidsThanks"));
 const AiLiteracyInstructor = lazy(() => import("./pages/AiLiteracyInstructor"));
 const CourseCheckout = lazy(() => import("./pages/CourseCheckout"));
 const SharedCheckout = lazy(() => import("./pages/SharedCheckout"));
@@ -36,9 +37,11 @@ const Global = lazy(() => import("./pages/Global"));
 const GlobalCheckout = lazy(() => import("./pages/GlobalCheckout"));
 const Showcase = lazy(() => import("./pages/Showcase"));
 const SeminarAd = lazy(() => import("./pages/SeminarAd"));
+const SeminarOffer = lazy(() => import("./pages/SeminarOffer"));
 const Index2 = lazy(() => import("./pages/Index2"));
 const Academy = lazy(() => import("./pages/Academy"));
 const AiEmployeePack = lazy(() => import("./pages/AiEmployeePack"));
+const AiEmployeePackEn = lazy(() => import("./pages/AiEmployeePackEn"));
 const DigitalCheckout = lazy(() => import("./pages/DigitalCheckout"));
 const DigitalCheckoutSuccess = lazy(() => import("./pages/DigitalCheckout").then((m) => ({ default: m.DigitalCheckoutSuccess })));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -68,9 +71,13 @@ function Router() {
         <Route path="/checkout/success" component={CheckoutSuccess} />
         <Route path="/checkout" component={SharedCheckout} />
         <Route path="/physical-class" component={PhysicalClass} />
+        {/* AI 創業家 shares the AI 超級員工 live room; its own thanks content lives under the
+            /physical-classes/thanks prefix that the Meta custom conversion matches. Keep before the staff route. */}
+        <Route path="/physical-classes/thanks/vibecoding">{() => <PhysicalClassesThanks vibecoding />}</Route>
+        <Route path="/physical-classes/thanks/vibecoding/">{() => <PhysicalClassesThanks vibecoding />}</Route>
         <Route path="/physical-classes/thanks">{() => <PhysicalClassesThanks />}</Route>
         <Route path="/physical-classes/thanks/">{() => <PhysicalClassesThanks />}</Route>
-        {/* AI 超級主理人 is bought on the shared checkout with a class voucher. The older sign-up
+        {/* AI 超級員工 is bought on the shared checkout with a class voucher. The older sign-up
             page only remains for the monthly-live notice it shows to existing students. */}
         <Route path="/physical-classes/checkout">
           {() => {
@@ -88,6 +95,8 @@ function Router() {
         <Route path="/webout" component={CourseCheckout} />
         <Route path="/vsl" component={Vsl} />
         <Route path="/seminar" component={SeminarAd} />
+        {/* 說明會限定方案：三張卡片的收單頁，只靠連結進來。 */}
+        <Route path="/seminar-offer" component={SeminarOffer} />
         <Route path="/index2" component={Index2} />
         <Route path="/academy">
           {() => <Redirect to={`/${window.location.search}${window.location.hash}`} replace />}
@@ -96,6 +105,10 @@ function Router() {
           {() => <Redirect to={`/${window.location.search}${window.location.hash}`} replace />}
         </Route>
         <Route path="/thank-you" component={ThankYou} />
+        {/* AI 大學幼幼班 in-person seminar (SellCase Event Series, no handoff). Keep before /seminar-thanks/:slug. */}
+        <Route path="/seminar-thanks/ai-starter-kids" component={AiStarterKidsThanks} />
+        <Route path="/seminar-thanks/ai-starter-kids/" component={AiStarterKidsThanks} />
+        <Route path="/seminar-thanks/:slug">{(params) => <PhysicalClassesThanks courseSlug={params.slug} />}</Route>
         <Route path="/services" component={Services} />
         <Route path="/showcase" component={Showcase} />
         <Route path="/ai-upgrade" component={AiUpgrade} />
@@ -106,6 +119,7 @@ function Router() {
         <Route path="/articles/:slug" component={Article} />
         <Route path="/replit-credits" component={ReplitCredits} />
         <Route path="/ai-employee-pack" component={AiEmployeePack} />
+        <Route path="/ai-employee-pack-en" component={AiEmployeePackEn} />
         <Route path="/digital/:slug/checkout" component={DigitalCheckout} />
         <Route path="/digital/:slug/success" component={DigitalCheckoutSuccess} />
         <Route path="/course/ai-starter" component={AiStarter} />

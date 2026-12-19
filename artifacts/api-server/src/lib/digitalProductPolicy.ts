@@ -261,11 +261,11 @@ export function parseAttribution(input: unknown): string | null {
 
 // ---------- The two products sold from /ai-employee-pack, and how the seed keeps them current ----------
 
-export type SeedProduct = { slug: string; name: string; nameEn: string; priceUsdCents: number; sortOrder: number };
+export type SeedProduct = { slug: string; name: string; nameEn: string; priceUsdCents: number; priceTwd: number; sortOrder: number };
 
 export const DIGITAL_SEED_PRODUCTS: SeedProduct[] = [
-  { slug: "ai-employee-pack-basic", name: "AI Agent 員工包｜初階版", nameEn: "AI Agent Employee Pack - Basic", priceUsdCents: 2900, sortOrder: 1 },
-  { slug: "ai-employee-pack-advanced", name: "AI Agent 員工包｜進階版", nameEn: "AI Agent Employee Pack - Advanced", priceUsdCents: 6900, sortOrder: 2 },
+  { slug: "ai-employee-pack-basic", name: "AI Agent 員工包｜初階版", nameEn: "AI Agent Employee Pack - Basic", priceUsdCents: 2900, priceTwd: 890, sortOrder: 1 },
+  { slug: "ai-employee-pack-advanced", name: "AI Agent 員工包｜進階版", nameEn: "AI Agent Employee Pack - Advanced", priceUsdCents: 6900, priceTwd: 1980, sortOrder: 2 },
 ];
 
 /** What the first round's seed wrote. A value still equal to one of these was never edited by an admin. */
@@ -303,12 +303,15 @@ export function seedTemplateUpdates(lang: DigitalLang, current: { subject: strin
 
 // ---------- Payment gateways, and the brake against real charges in development ----------
 
-export const DIGITAL_GATEWAYS = ["airwallex", "stripe"] as const;
+export const DIGITAL_GATEWAYS = ["airwallex", "stripe", "ecpay", "newebpay"] as const;
 export type DigitalGatewayName = (typeof DIGITAL_GATEWAYS)[number];
 
 export function isDigitalGatewayName(value: unknown): value is DigitalGatewayName {
-  return value === "airwallex" || value === "stripe";
+  return value === "airwallex" || value === "stripe" || value === "ecpay" || value === "newebpay";
 }
+
+export const isDigitalLocalGateway = (value: unknown): value is "ecpay" | "newebpay" =>
+  value === "ecpay" || value === "newebpay";
 
 type Env = Record<string, string | undefined>;
 
@@ -351,6 +354,8 @@ export function digitalGatewayModes(env: Env): DigitalGatewayModes {
  */
 export function liveGatewayBlockedInDev(gateway: DigitalGatewayName, env: Env): boolean {
   if (!isDevelopmentWorkspace(env)) return false;
+  // Local gateways are production-only in this project. Never open a real local payment in dev.
+  if (isDigitalLocalGateway(gateway)) return true;
   return gateway === "stripe" ? stripeKeyMode(env.STRIPE_SECRET_KEY) === "live" : airwallexMode(env) === "prod";
 }
 
@@ -379,25 +384,29 @@ export function financeSaleName(input: { productName: string; lang: DigitalLang;
  */
 export function financeSaleRow(sale: {
   userId: number; orderNo: string; productName: string; productSlug: string | null; lang: DigitalLang;
-  priceUsdCents: number; gateway: DigitalGatewayName; gatewayPaymentId: string; paidAt: Date;
+  priceUsdCents: number; priceTwd?: number | null; currency?: string; gateway: DigitalGatewayName; gatewayPaymentId: string; gatewayTradeNo?: string; paidAt: Date;
 }) {
-  const feeRate = sale.gateway === "stripe" ? 0.06 : 0.036;
-  const channelFeeAmount = Math.round(sale.priceUsdCents * feeRate);
+  const local = sale.currency === "TWD";
+  // Shared purchases/finance uses minor units for every currency, including TWD.
+  const amount = local && sale.priceTwd != null ? sale.priceTwd * 100 : local ? null : sale.priceUsdCents;
+  if (!Number.isSafeInteger(amount) || amount! <= 0) throw new Error("Invalid digital sale amount");
+  const feeRate = local ? 0 : sale.gateway === "stripe" ? 0.06 : 0.036;
+  const channelFeeAmount = Math.round(amount! * feeRate);
   return {
     userId: sale.userId,
     productName: financeSaleName(sale),
-    amount: sale.priceUsdCents,
-    currency: "usd",
+    amount: amount!,
+    currency: local ? "twd" : "usd",
     status: "completed" as const,
     paymentGateway: sale.gateway,
     paymentChannel: sale.gateway,
-    channelFeeRate: sale.gateway === "stripe" ? "6%" : "3.6%",
+    channelFeeRate: local ? "待對帳" : sale.gateway === "stripe" ? "6%" : "3.6%",
     channelFeeAmount,
     invoiceRequired: false,
     taxAmount: 0,
-    netAmount: sale.priceUsdCents - channelFeeAmount,
+    netAmount: amount! - channelFeeAmount,
     // The provider's own id for the payment, which is what the books are reconciled against.
-    gatewayTradeNo: sale.gatewayPaymentId,
+    gatewayTradeNo: sale.gatewayTradeNo ?? sale.gatewayPaymentId,
     planCode: DIGITAL_FINANCE_PLAN_CODE,
     source: `digital_product:${sale.productSlug ?? "unknown"}`,
     createdAt: sale.paidAt,
@@ -405,15 +414,18 @@ export function financeSaleRow(sale: {
   };
 }
 
-/** What the invoice button and the issuing API say for a digital product sale. */
-export const DIGITAL_NO_INVOICE_MESSAGE = "數位商品不開發票";
+/** What the invoice button and the issuing API say for a digital product sale paid overseas. */
+export const DIGITAL_NO_INVOICE_MESSAGE = "海外收款的數位商品寄 HK Invoice，不開台灣發票";
 
 /**
- * Digital products are not invoiced (owner's decision, 2026-11-27). Every sale booked by this
- * module is refused, whatever its currency; nothing else in `purchases` is affected.
+ * Owner's rule (2026-12-17, replacing "digital products are not invoiced" of 2026-11-27):
+ * a digital sale collected in Taiwan (TWD, by ECPay or NewebPay) gets a Taiwan invoice like
+ * any other sale; one collected by Stripe or Airwallex (USD) gets the HK invoice by email
+ * and is refused here. Nothing else in `purchases` is affected.
  */
-export function digitalSaleInvoiceBlock(purchase: { planCode?: string | null }): string | null {
-  return isDigitalFinanceSale(purchase) ? DIGITAL_NO_INVOICE_MESSAGE : null;
+export function digitalSaleInvoiceBlock(purchase: { planCode?: string | null; currency?: string | null }): string | null {
+  if (!isDigitalFinanceSale(purchase)) return null;
+  return (purchase.currency ?? "").toLowerCase() === "twd" ? null : DIGITAL_NO_INVOICE_MESSAGE;
 }
 
 // ---------- Importing a file that is already on the company CDN ----------
@@ -470,7 +482,12 @@ export const DIGITAL_REFERRAL_ORDER_TYPE = "digital_product";
  * cents x 32 / 100 rounded down to a dollar, then 10% of that rounded down.
  * US$29 -> 928 / 92, US$69 -> 2208 / 220. Null when there is nothing to pay.
  */
-export function digitalReferralAmounts(priceUsdCents: number): { orderAmountTwd: number; commissionTwd: number } | null {
+export function digitalReferralAmounts(priceUsdCents: number, priceTwd?: number | null): { orderAmountTwd: number; commissionTwd: number } | null {
+  if (priceTwd != null) {
+    if (!Number.isSafeInteger(priceTwd) || priceTwd <= 0) return null;
+    const commissionTwd = Math.floor(priceTwd * DIGITAL_REFERRAL_PERCENT / 100);
+    return commissionTwd > 0 ? { orderAmountTwd: priceTwd, commissionTwd } : null;
+  }
   if (!Number.isSafeInteger(priceUsdCents) || priceUsdCents <= 0) return null;
   const orderAmountTwd = Math.floor((priceUsdCents * DIGITAL_REFERRAL_USD_TWD_RATE) / 100);
   const commissionTwd = Math.floor((orderAmountTwd * DIGITAL_REFERRAL_PERCENT) / 100);
@@ -478,7 +495,8 @@ export function digitalReferralAmounts(priceUsdCents: number): { orderAmountTwd:
 }
 
 /** Wording of the ledger line, in the style the US-dollar course add-ons already use. */
-export function digitalReferralDescription(input: { buyerName: string; productName: string; priceUsdCents: number; orderAmountTwd: number; orderNo: string }): string {
+export function digitalReferralDescription(input: { buyerName: string; productName: string; priceUsdCents: number; priceTwd?: number | null; orderAmountTwd: number; orderNo: string }): string {
+  if (input.priceTwd != null) return `${input.buyerName} 購買數位商品 ${input.productName} NT$${input.priceTwd} 佣金 ${DIGITAL_REFERRAL_PERCENT}% (${input.orderNo})`;
   const usd = input.priceUsdCents % 100 === 0 ? String(input.priceUsdCents / 100) : (input.priceUsdCents / 100).toFixed(2);
   return `${input.buyerName} 購買數位商品 ${input.productName} US$${usd} (~NT$${input.orderAmountTwd}) 佣金 ${DIGITAL_REFERRAL_PERCENT}% (${input.orderNo})`;
 }

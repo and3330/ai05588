@@ -12,7 +12,7 @@ type Lang = "zh" | "en";
 type Status = "draft" | "active" | "archived";
 
 interface ProductRow {
-  id: number; slug: string; name: string; nameEn: string | null; priceUsdCents: number; status: Status;
+  id: number; slug: string; name: string; nameEn: string | null; priceUsdCents: number; priceTwd?: number | null; status: Status;
   langZhEnabled: boolean; langEnEnabled: boolean; sortOrder: number; soldCount: number; fileCounts: Record<Lang, number>;
 }
 interface FileRow { id: number; lang: Lang; displayName: string; fileName: string; sizeBytes: number }
@@ -28,8 +28,8 @@ interface Detail {
 }
 interface GatewayMode { stripe: "test" | "live" | "missing"; airwallex: "demo" | "prod" | "missing"; environment: "development" | "production" }
 interface PurchaseRow {
-  id: number; orderNo: string; lang: Lang; status: "paid" | "refunded" | "duplicate"; priceUsdCents: number;
-  buyerName: string; buyerEmail: string; accountExisting: boolean | null; paidAt: string | null; gateway?: "airwallex" | "stripe";
+  id: number; orderNo: string; lang: Lang; status: "paid" | "refunded" | "duplicate"; priceUsdCents: number; priceTwd?: number | null; currency?: string;
+  buyerName: string; buyerEmail: string; accountExisting: boolean | null; paidAt: string | null; gateway?: "airwallex" | "stripe" | "ecpay" | "newebpay";
   emailStatus: string | null; emailSentAt: string | null;
 }
 
@@ -61,7 +61,7 @@ async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> 
   return data as T;
 }
 
-const emptyForm = { name: "", nameEn: "", slug: "", priceUsd: "", langZhEnabled: true, langEnEnabled: false };
+const emptyForm = { name: "", nameEn: "", slug: "", priceUsd: "", priceTwd: "", langZhEnabled: true, langEnEnabled: false };
 
 const STRIPE_MODE: Record<GatewayMode["stripe"], string> = { test: "測試金鑰", live: "正式金鑰（會扣真錢）", missing: "未設定" };
 const AIRWALLEX_MODE: Record<GatewayMode["airwallex"], string> = { demo: "測試環境（demo）", prod: "正式環境（會扣真錢）", missing: "未設定" };
@@ -166,7 +166,7 @@ export default function AdminDigitalProducts() {
                     <div className="font-medium text-foreground">{p.name}</div>
                     <div className="text-xs text-muted-foreground">{p.slug}</div>
                   </td>
-                  <td className="px-4 py-3">{usd(p.priceUsdCents)}</td>
+                  <td className="px-4 py-3">{usd(p.priceUsdCents)}{p.priceTwd && <div className="text-xs text-muted-foreground">NT${p.priceTwd.toLocaleString()}</div>}</td>
                   <td className="px-4 py-3">
                     {([["zh", p.langZhEnabled], ["en", p.langEnEnabled]] as Array<[Lang, boolean]>).filter(([, on]) => on)
                       .map(([lang]) => `${LANG_LABEL[lang]}（${p.fileCounts[lang]}）`).join("、")}
@@ -206,6 +206,7 @@ function Editor({ id, maxFileBytes, onCreated, onBack }: {
       setForm({
         name: data.product.name, nameEn: data.product.nameEn || "", slug: data.product.slug,
         priceUsd: (data.product.priceUsdCents / 100).toString(),
+        priceTwd: data.product.priceTwd?.toString() ?? "",
         langZhEnabled: data.product.langZhEnabled, langEnEnabled: data.product.langEnEnabled,
       });
       const sales = await api<{ purchases: PurchaseRow[] }>(`/api/admin/digital-products/${id}/purchases`);
@@ -275,6 +276,9 @@ function Editor({ id, maxFileBytes, onCreated, onBack }: {
           <label className="block text-sm font-medium text-foreground">價格（美金 USD）
             <input className={`${INPUT} mt-1`} inputMode="decimal" value={form.priceUsd} onChange={(e) => setForm({ ...form, priceUsd: e.target.value })} placeholder="29" />
           </label>
+          <label className="block text-sm font-medium">台幣售價（綠界／藍新一次付清）
+            <input className={`${INPUT} mt-1`} inputMode="numeric" value={form.priceTwd} onChange={(e) => setForm({ ...form, priceTwd: e.target.value })} placeholder="留空停用台幣付款" />
+          </label>
         </div>
         <div>
           <div className="text-sm font-medium text-foreground mb-2">語言版本</div>
@@ -310,8 +314,8 @@ function Editor({ id, maxFileBytes, onCreated, onBack }: {
                       <td className="py-2 pr-4 whitespace-nowrap">{dateTime(p.paidAt)}</td>
                       <td className="py-2 pr-4"><div>{p.buyerName}</div><div className="text-xs text-muted-foreground">{p.buyerEmail}</div><div className="text-xs text-muted-foreground font-mono">{p.orderNo}</div></td>
                       <td className="py-2 pr-4">{LANG_LABEL[p.lang]}</td>
-                      <td className="py-2 pr-4">{usd(p.priceUsdCents)}</td>
-                      <td className="py-2 pr-4">{PURCHASE_LABEL[p.status]}{p.gateway && <div className="text-xs text-muted-foreground">{p.gateway === "stripe" ? "Stripe" : "Airwallex"}</div>}</td>
+                      <td className="py-2 pr-4">{p.currency === "TWD" && p.priceTwd != null ? `NT$${p.priceTwd.toLocaleString()}` : usd(p.priceUsdCents)}</td>
+                      <td className="py-2 pr-4">{PURCHASE_LABEL[p.status]}{p.gateway && <div className="text-xs text-muted-foreground">{{ stripe: "Stripe", airwallex: "Airwallex", ecpay: "綠界", newebpay: "藍新" }[p.gateway]}</div>}</td>
                       <td className="py-2 pr-4">{p.emailStatus ? `${MAIL_LABEL[p.emailStatus] || p.emailStatus}${p.emailSentAt ? `（${dateTime(p.emailSentAt)}）` : ""}` : "—"}</td>
                       <td className="py-2 text-right">
                         {p.status !== "refunded" && (

@@ -9,12 +9,13 @@ import { loadPaidCourseOrder } from "./orderAfterSales";
 import { mailEnvelope } from "./learnerNotifications";
 import { buildWelcomeEmail } from "./email";
 import { getBaseUrl } from "./base-url";
+import { TAIWAN_INVOICE_GATEWAYS } from "./hkInvoiceRules";
 
 /** 「AI創業家」課程。買到它（單買或在組合／班級訂單裡）就送積分、寄老闆的歡迎信。 */
 export const ENTREPRENEUR_COURSE_SLUG = "vibecoding";
 export const ENTREPRENEUR_BONUS_CREDITS = 500;
-/** 綠界、藍新付款成功後自動開綠界發票。 */
-export const AUTO_INVOICE_GATEWAYS = new Set(["ecpay", "newebpay"]);
+/** 台灣收款（綠界、藍新、和潤）付款成功後自動開綠界發票。Stripe／Airwallex 改寄 HK Invoice（hkInvoice.ts）。 */
+export const AUTO_INVOICE_GATEWAYS = TAIWAN_INVOICE_GATEWAYS;
 
 export const orderBonusDescription = (orderNumber: string) =>
   `購買 AI創業家贈送 ${ENTREPRENEUR_BONUS_CREDITS} 點積分（訂單 ${orderNumber}）`;
@@ -99,7 +100,7 @@ export async function queueExistingMemberWelcome(input: {
   }
 }
 
-/** After an ECPay/NewebPay payment commits: issue the ECPay invoice. A failure only logs;
+/** After a payment collected in Taiwan (ECPay/NewebPay/Pay4U) commits: issue the ECPay invoice. A failure only logs;
  * the order shows "發票未開" in the back office and staff can issue it by hand. */
 export async function autoIssueInvoice(gateway: string, target: { orderId?: number; purchaseId?: number }) {
   if (!AUTO_INVOICE_GATEWAYS.has(gateway)) return;
@@ -150,6 +151,9 @@ export async function afterLandingPurchase(input: {
     if (!input.isNewUser && entrepreneur) {
       await queueExistingMemberWelcome({ purchaseId: purchase.id, userId: input.userId, email: input.email, name: input.name, planCode: input.planCode });
     }
+    // Anyone who has bought a course is a full member, unless they hold an entry-level edition.
+    await (await import("./courseAccess")).promoteBuyerToFull(input.userId)
+      .catch(err => console.error(`Buyer tier not raised (user ${input.userId}):`, err));
     if (AUTO_INVOICE_GATEWAYS.has(input.gateway)) void autoIssueInvoice(input.gateway, { purchaseId: purchase.id });
   } catch (err) {
     console.error(`afterLandingPurchase failed (${input.gateway} ${input.sessionId ?? input.airwallexIntentId}):`, err);

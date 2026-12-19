@@ -272,3 +272,10 @@ that it should look like AI創業家, not just share its two-column layout.
 
 **How to apply:** favor short summaries, white/pale cards and clear grouping;
 retain factual qualifications and real student-work attribution when shortening.
+## Local payment retries
+
+Never replay ECPay or NewebPay forms for a pending class or bundle order, including after a payment-method switch. Stop if the parent order and enrollment disagree; verify both before advising another payment.
+
+**Why:** A real ATM order was marked paid in the order ledger while its linked bundle remained pending. Neither the local hold timeout nor an unpaid response proves the original transaction cannot settle.
+
+**How to apply:** Require confirmed terminal failure or cancellation before replacing a submitted reference. Keep ATM issuance separate from settlement and route inconsistent records to manual reconciliation.

@@ -33,7 +33,7 @@ test("course Slack uses the full purchased plan, correct minor units and nested 
   });
   const input = {
     customerName: "Test", customerEmail: "test@example.invalid", amount: 1880000, currency: "TWD",
-    plan: "bundle", planTitle: "AI 創業家 + AI 超級主理人", orderNumber: "COH-TEST", gateway: "ecpay",
+    plan: "bundle", planTitle: "AI 創業家 + AI 超級員工", orderNumber: "COH-TEST", gateway: "ecpay",
   };
   await exports.notifyCoursePurchase(input);
   await exports.notifyCoursePurchase(input);

@@ -33,7 +33,7 @@ const fmt = (s: string | null | undefined) => {
   const d = new Date(s);
   return isNaN(d.getTime()) ? "—" : d.toLocaleString("zh-TW", { dateStyle: "medium", timeStyle: "short" });
 };
-const SCOPE_LABEL: Record<string, string> = { "forum:read": "讀取論壇", "forum:draft": "撰寫論壇回覆草稿", "courses:read": "讀取課程資訊", "finance:read": "讀取支出、課程損益與 ROAS", "finance:write": "新增支出記錄" };
+const SCOPE_LABEL: Record<string, string> = { "forum:read": "讀取論壇", "forum:draft": "撰寫論壇回覆草稿", "courses:read": "讀取課程資訊", "finance:read": "讀取支出、課程損益與 ROAS", "finance:write": "新增支出記錄", "lessons:read": "讀取課程單元", "lessons:write": "新增／修改課程單元（不能解鎖或刪除）" };
 const scopeText = (s: string) => s.split(/[\s,]+/).filter(Boolean).map((x) => SCOPE_LABEL[x] || x).join("、");
 const STATUS_LABEL: Record<string, string> = { pending: "待確認", confirmed: "已發布", published: "已發布", rejected: "已拒絕", connected: "已連線", active: "已連線", error: "連線異常", expired: "授權已過期", disconnected: "已中斷" };
 
@@ -217,7 +217,7 @@ export default function AdminIntegrations() {
       )}
 
       {isAdmin && (
-        <Panel id="sellcase" title="SellCase 說明會連線" desc="連結 SellCase 帳號後，可選定一場說明會作為「AI 超級主理人」銷售頁的報名按鈕。不會影響其他頁面或付款。">
+        <Panel id="sellcase" title="SellCase 說明會連線" desc="連結 SellCase 帳號後，可選定一場說明會作為「AI 超級員工」銷售頁的報名按鈕。不會影響其他頁面或付款。">
           {sc.loading ? <Loading label="正在載入 SellCase 狀態" /> : sc.error ? <ErrorBox msg={sc.error} onRetry={sc.load} testId="error-sellcase" /> : sc.data && (
             <div className="space-y-4">
               {scErr && <ErrorBox msg={scErr} testId="error-sellcase-action" />}
@@ -249,7 +249,7 @@ export default function AdminIntegrations() {
                     <button type="button" className={btnPrimary} disabled={!!scBusy || !conn.canRegister} data-testid="button-sellcase-publish"
                       aria-describedby={!conn.canRegister ? "publish-hint" : undefined}
                       onClick={() => setConfirm({
-                        title: "設為公開報名按鈕？", body: `「${conn.webinarTitle || "此說明會"}」將成為「AI 超級主理人」銷售頁上唯一的報名按鈕，訪客點擊後會前往 SellCase 報名頁。其他頁面不受影響。`, action: "確認公開",
+                        title: "設為公開報名按鈕？", body: `「${conn.webinarTitle || "此說明會"}」將成為「AI 超級員工」銷售頁上唯一的報名按鈕，訪客點擊後會前往 SellCase 報名頁。其他頁面不受影響。`, action: "確認公開",
                         run: async () => { await api("/api/admin/sellcase/publish", "POST"); await sc.load(); setNotice({ ok: true, text: "已設為公開報名按鈕。" }); },
                       })}><ShieldCheck aria-hidden className="h-4 w-4" />設為公開報名</button>
                     <button type="button" className={btnGhost} disabled={!!scBusy} onClick={refreshSellCase} data-testid="button-sellcase-refresh">

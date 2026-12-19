@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import { CONTRACT_VERSION, PurchaseAgreementContent } from "../components/PurchaseAgreement";
 import { Footer } from "../components/Footer";
-import { AddCoursesPanel, sellableAlone, VOUCHER_COURSE, type AddableCourse, type AddedCourse, type CoursePlans } from "../components/AddCoursesPanel";
+import { AddCoursesPanel, sellableAlone, STARTER_COURSE, VOUCHER_COURSE, type AddableCourse, type AddedCourse, type CoursePlans } from "../components/AddCoursesPanel";
 import { addToCart, clearCart, readCart, removeFromCart, useCart } from "../lib/cart";
 import { DEPARTMENTS } from "../config/academy";
 import { Pay4uTutorial } from "../components/Pay4uTutorial";
@@ -41,7 +41,7 @@ const SHOW_ECPAY_INSTALLMENTS = true;
 const VIBE_PLAN_CODE = "ai-video-startup";
 /**
  * Courses a cart can hold together, with the name, line and banner the academy home uses.
- * AI 超級主理人 is not among them: its packages carry class vouchers and the order endpoint
+ * AI 超級員工 is not among them: its packages carry class vouchers and the order endpoint
  * keeps them in an order of their own, so the cart links to its own sign-up instead.
  */
 const department = (courseSlug: string) => DEPARTMENTS.find((item) => item.courseSlug === courseSlug)!;
@@ -50,7 +50,7 @@ const COMBINABLE: AddableCourse[] = ["ai-starter", "vibecoding", "ai-video"].map
   return { slug, label: dept.name, tagline: dept.tagline, image: dept.image };
 });
 /**
- * AI 超級主理人 is bought as a package with a class voucher, the date picked later in the
+ * AI 超級員工 is bought as a package with a class voucher, the date picked later in the
  * student portal. That is the only way it is sold now.
  */
 const STAFF_COURSE = department(VOUCHER_COURSE);
@@ -58,7 +58,7 @@ const STAFF_ADDABLE: AddableCourse = {
   slug: VOUCHER_COURSE, label: STAFF_COURSE.name, tagline: STAFF_COURSE.tagline, image: STAFF_COURSE.image,
   note: "含一張選課券，付款後到學員後台選上課日期，不另收費。",
 };
-/** The product that holds the AI 超級主理人 packages; the course itself is VOUCHER_COURSE. */
+/** The product that holds the AI 超級員工 packages; the course itself is VOUCHER_COURSE. */
 const STAFF_PRODUCT = "ai-staff-packages";
 /** A course code from a link or the cart, as the product the checkout loads. */
 const productOf = (course: string) => (course === VOUCHER_COURSE || course === STAFF_PRODUCT ? STAFF_PRODUCT : course);
@@ -180,7 +180,7 @@ export default function CourseCheckout() {
         // Voucher packages choose their date after payment, including in a cart.
         // Use the same date requirement as form validation, not the included-seat flag.
         if (requiredCohortMissing) throw new Error("請先選擇開放報名的梯次");
-        if (attendanceMissing) throw new Error("請先勾選 AI 超級主理人的參加條款");
+        if (attendanceMissing) throw new Error("請先勾選 AI 超級員工的參加條款");
         const res = await fetch("/api/course-bundles/checkout", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             items: [
@@ -278,7 +278,7 @@ export default function CourseCheckout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dualEligible, productSlug]);
   // What buying several courses takes off, and whether it is allowed at all; set in the admin.
-  const [pairOffer, setPairOffer] = useState<{ enabled: boolean; discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number } | null>(null);
+  const [pairOffer, setPairOffer] = useState<{ enabled: boolean; discountTwd: number; tripleDiscountTwd: number; quadDiscountTwd: number; starterAddonPriceTwd: number; starterFreeFromCourses: number } | null>(null);
   useEffect(() => {
     if (!dualEligible) return;
     let alive = true;
@@ -289,7 +289,10 @@ export default function CourseCheckout() {
         const two = Math.max(0, Number(data.discountTwd) || 0);
         const three = Number.isSafeInteger(data.tripleDiscountTwd) && data.tripleDiscountTwd >= 0 ? data.tripleDiscountTwd : two;
         const four = Number.isSafeInteger(data.quadDiscountTwd) && data.quadDiscountTwd >= 0 ? data.quadDiscountTwd : three;
-        setPairOffer({ enabled: data.enabled, discountTwd: two, tripleDiscountTwd: three, quadDiscountTwd: four });
+        // The entry course next to other courses: its add-on price, and from how many courses it is free.
+        const starterAddonPriceTwd = Number.isSafeInteger(data.starterAddonPriceTwd) && data.starterAddonPriceTwd >= 0 ? data.starterAddonPriceTwd : 1000;
+        const starterFreeFromCourses = Number.isSafeInteger(data.starterFreeFromCourses) && data.starterFreeFromCourses >= 2 ? data.starterFreeFromCourses : 3;
+        setPairOffer({ enabled: data.enabled, discountTwd: two, tripleDiscountTwd: three, quadDiscountTwd: four, starterAddonPriceTwd, starterFreeFromCourses });
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -520,10 +523,20 @@ export default function CourseCheckout() {
   const attendanceMissing = packageInCart && !(attendancePolicy && attendanceAgreed);
   const extrasTwd = extras.reduce((sum, item) => sum + item.plan.price, 0);
   const courseCount = 1 + extras.length;
+  // 幼幼班 next to other courses is an add-on: it has its own price there (free from a set
+  // number of courses) and does not count toward the multi-course tiers. Same rule as the server.
+  const starterPrimary = firstGrants.length === 1 && firstGrants[0] === STARTER_COURSE;
+  const starterOwnTwd = starterPrimary ? basePrice : extras.find((item) => item.slug === STARTER_COURSE)?.plan.price ?? 0;
+  const starterInOrder = extras.length > 0 && !!pairOffer && (starterPrimary || extras.some((item) => item.slug === STARTER_COURSE));
+  const starterNowTwd = !starterInOrder ? starterOwnTwd
+    : courseCount >= pairOffer!.starterFreeFromCourses ? 0 : Math.min(pairOffer!.starterAddonPriceTwd, starterOwnTwd);
+  const starterSavingTwd = starterOwnTwd - starterNowTwd;
+  const tierCourses = courseCount - (starterInOrder ? 1 : 0);
   // Two, three, and four-or-more courses each have one amount; it never exceeds the plan prices.
-  const pairDiscountTwd = extras.length === 0 || !pairOffer ? 0
-    : Math.min(courseCount >= 4 ? pairOffer.quadDiscountTwd : courseCount === 3 ? pairOffer.tripleDiscountTwd : pairOffer.discountTwd, basePrice + extrasTwd);
-  const orderTotalTwd = payableTotal / 100 + extrasTwd - pairDiscountTwd;
+  const pairDiscountTwd = tierCourses < 2 || !pairOffer ? 0
+    : Math.min(tierCourses >= 4 ? pairOffer.quadDiscountTwd : tierCourses === 3 ? pairOffer.tripleDiscountTwd : pairOffer.discountTwd, basePrice + extrasTwd - starterSavingTwd);
+  const orderTotalTwd = payableTotal / 100 + extrasTwd - starterSavingTwd - pairDiscountTwd;
+  const starterSavingLabel = starterNowTwd === 0 ? "幼幼班免費送" : `幼幼班加購價 ${formatPlanMoney(starterNowTwd)}`;
   const formattedPayableTotal = extras.length > 0
     ? formatPlanMoney(orderTotalTwd)
     : addonTotal > 0
@@ -712,7 +725,7 @@ export default function CourseCheckout() {
       setPartnerError("");
     }
     if (attendanceMissing) {
-      setError("請先勾選 AI 超級主理人的參加條款");
+      setError("請先勾選 AI 超級員工的參加條款");
       return;
     }
     if (typeof window.fbq === "function") {
@@ -1323,7 +1336,9 @@ export default function CourseCheckout() {
                       {item.cohort && <span className="mt-0.5 block text-xs text-muted-foreground">梯次：{item.cohort.name}{item.cohort.place ? `・${item.cohort.place}` : ""}</span>}
                       {item.plan.seatDeliveryMode && <span className="mt-0.5 block text-xs text-muted-foreground">含一張{item.plan.seatDeliveryMode === "live" ? "直播" : "實體"}選課券，付款後到學員後台選日期</span>}
                     </span>
-                    <span className="shrink-0 text-xl font-black text-primary">{formatPlanMoney(item.plan.price)}</span>
+                    {item.slug === STARTER_COURSE && starterSavingTwd > 0
+                      ? <span className="shrink-0 text-right" data-testid="cart-starter-price"><span className="block text-xs text-muted-foreground line-through">{formatPlanMoney(item.plan.price)}</span><span className="block text-xl font-black text-primary">{starterNowTwd === 0 ? "免費" : formatPlanMoney(starterNowTwd)}</span></span>
+                      : <span className="shrink-0 text-xl font-black text-primary">{formatPlanMoney(item.plan.price)}</span>}
                     <button type="button" onClick={() => { removeFromCart(item.slug); setError(""); setShowPaymentModal(false); }} className="shrink-0 text-sm font-bold text-muted-foreground underline hover:text-foreground" data-testid={`cart-remove-${item.slug}`}>移除</button>
                   </div>
                 </li>
@@ -1337,6 +1352,8 @@ export default function CourseCheckout() {
               plans={coursePlans}
               added={extras}
               cartCount={courseCount}
+              tierCount={tierCourses}
+              starterInCart={starterPrimary || extras.some((item) => item.slug === STARTER_COURSE)}
               offer={pairOffer}
               startOpen={true}
               onAdd={(added) => {
@@ -1564,7 +1581,7 @@ export default function CourseCheckout() {
               <label className="flex items-start gap-2 cursor-pointer select-none rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5" data-testid="attendance-terms">
                 <input type="checkbox" checked={attendanceAgreed} onChange={(event) => { setAttendanceAgreed(event.target.checked); setError(""); }}
                   data-testid="checkout-attendance-agreement" className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-border" />
-                <span className="text-xs leading-relaxed text-sky-950"><b>AI 超級主理人參加條款：</b>{attendancePolicy.text}</span>
+                <span className="text-xs leading-relaxed text-sky-950"><b>AI 超級員工參加條款：</b>{attendancePolicy.text}</span>
               </label>
             )}
 
@@ -1712,7 +1729,8 @@ export default function CourseCheckout() {
             {extras.length > 0 && (
               <div className="border-t border-border mt-4 pt-4 space-y-2 text-sm" data-testid="summary-extra-line">
                 {extras.map((item) => <div key={item.slug} className="flex items-baseline justify-between gap-3"><span className="min-w-0">{item.label}・{item.plan.title}</span><span className="shrink-0 font-bold">{formatPlanMoney(item.plan.price)}</span></div>)}
-                {pairDiscountTwd > 0 && <div className="flex items-baseline justify-between gap-3 font-bold text-green-600" data-testid="summary-pair-discount"><span>{courseCount} 門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
+                {starterSavingTwd > 0 && <div className="flex items-baseline justify-between gap-3 font-bold text-green-600" data-testid="summary-starter-saving"><span>{starterSavingLabel}</span><span>- {formatPlanMoney(starterSavingTwd)}</span></div>}
+                {pairDiscountTwd > 0 && <div className="flex items-baseline justify-between gap-3 font-bold text-green-600" data-testid="summary-pair-discount"><span>{tierCourses} 門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
               </div>
             )}
             <div className="border-t border-border mt-4 pt-4 flex items-baseline justify-between" data-testid="checkout-payable-total" aria-live="polite">
@@ -1910,7 +1928,8 @@ export default function CourseCheckout() {
                         </div>
                       )}
                       {extras.map((item) => <div key={item.slug} className="flex justify-between gap-3"><span>{item.label}・{item.plan.title}</span><span>{formatPlanMoney(item.plan.price)}</span></div>)}
-                  {pairDiscountTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>{courseCount} 門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
+                  {starterSavingTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>{starterSavingLabel}</span><span>- {formatPlanMoney(starterSavingTwd)}</span></div>}
+                  {pairDiscountTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>{tierCourses} 門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
                   <div className="border-t border-border pt-2 flex justify-between gap-3 font-black" data-testid="payment-payable-total">
                         <span>應付總額</span>
                         <span>{formattedPayableTotal}</span>
@@ -1949,7 +1968,8 @@ export default function CourseCheckout() {
                   {cohortState.selected && <div className="flex justify-between gap-3"><span>{cohortState.selected.deliveryMode === "live" ? "直播課" : "實體課"}：{cohortState.selected.name}</span><span>{includesPhysicalClass ? "已含於方案" : formatPlanMoney(physicalTotal / 100)}</span></div>}
                   {selectedAddons.map(service => <div key={service.id} className="flex justify-between gap-3"><span>{service.name}</span><span>{formatServiceMoney(service.price)}</span></div>)}
                   {extras.map((item) => <div key={item.slug} className="flex justify-between gap-3"><span>{item.label}・{item.plan.title}</span><span>{formatPlanMoney(item.plan.price)}</span></div>)}
-                  {pairDiscountTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>{courseCount} 門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
+                  {starterSavingTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>{starterSavingLabel}</span><span>- {formatPlanMoney(starterSavingTwd)}</span></div>}
+                  {pairDiscountTwd > 0 && <div className="flex justify-between gap-3 text-green-600"><span>{tierCourses} 門一起買</span><span>- {formatPlanMoney(pairDiscountTwd)}</span></div>}
                   <div className="border-t border-border pt-2 flex justify-between gap-3 font-black" data-testid="payment-payable-total"><span>應付總額</span><span>{formattedPayableTotal}</span></div>
                 </div>
                 <div className="flex flex-col items-center gap-1.5 pb-1">

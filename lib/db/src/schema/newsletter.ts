@@ -24,6 +24,8 @@ export const newsletterCampaignsTable = pgTable("newsletter_campaigns", {
   replyTo: text("reply_to").default("Service@cms-edu.com"),
   htmlContent: text("html_content").notNull().default(""),
   targetTags: text("target_tags").array().default([]),
+  // When set, the campaign goes to the current owners of these courses and the tags are ignored.
+  targetCourseIds: integer("target_course_ids").array().default([]),
   status: text("status", { enum: ["draft", "scheduled", "sending", "sent", "failed", "cancelled"] }).notNull().default("draft"),
   scheduledAt: timestamp("scheduled_at"),
   // A scheduled campaign is only sent once an admin has approved it in the back office.

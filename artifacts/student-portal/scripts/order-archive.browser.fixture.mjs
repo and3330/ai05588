@@ -15,7 +15,7 @@ try {
     await page.setViewport({ width, height: 1000 });
     const errors = [], mutations = [];
     const rows = ["order", "purchase"].map(source => ({ id: 13, source, archivedAt: null,
-      orderNumber: source === "order" ? "COH-ARCHIVE-FIXTURE" : "PUR-000013", productName: "AI 超級主理人｜封存測試",
+      orderNumber: source === "order" ? "COH-ARCHIVE-FIXTURE" : "PUR-000013", productName: "AI 超級員工｜封存測試",
       userId: 2, userName: "測試學員", userEmail: "demo@example.invalid", amount: 12800, amountTWD: 12800,
       currency: "TWD", status: "paid", paymentGateway: "stripe", paymentMethod: "信用卡",
       createdAt: "2026-11-17T08:00:00Z", updatedAt: "2026-11-17T08:00:00Z", grantStatus: { state: "none" } }));

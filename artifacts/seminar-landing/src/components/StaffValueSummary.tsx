@@ -13,7 +13,7 @@ export default function StaffValueSummary() {
     <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
       <div>
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">課程內容與贈品（參考價值）</p>
-        <h2 id="value-h" className="mt-1 text-lg font-black leading-snug md:text-xl">報名 AI 超級主理人，一次帶走這些內容</h2>
+        <h2 id="value-h" className="mt-1 text-lg font-black leading-snug md:text-xl">報名 AI 超級員工，一次帶走這些內容</h2>
         <p className="mt-1 text-xs text-[hsl(240_10%_30%)]">一日實戰課・合約報價範本・Skill/SOP 範本包・四週社群問答，合計參考價值 {twd(STAFF_VALUE_TOTAL_TWD)}（非售價）</p>
       </div>
       <button type="button" aria-expanded={open} aria-controls="value-body" onClick={() => setOpen(o => !o)} data-testid="button-toggle-value-summary"
@@ -35,7 +35,7 @@ export default function StaffValueSummary() {
         </button>
       </DialogTrigger>
       <DialogContent className="max-h-[92dvh] w-[96vw] max-w-5xl overflow-auto bg-[hsl(36_50%_99%)] p-3 sm:p-4">
-        <DialogTitle className="pr-8 text-base font-black">AI 超級主理人總價值總盤點</DialogTitle>
+        <DialogTitle className="pr-8 text-base font-black">AI 超級員工總價值總盤點</DialogTitle>
         <DialogDescription className="text-xs text-[hsl(240_10%_30%)]">此圖為實體課程推廣宣傳與參考價值，實際應付金額以右側訂單所選方案為準。</DialogDescription>
         <img src={img.src} alt={img.alt} width={img.width} height={img.height} className="mt-2 block h-auto w-full rounded-xl" />
       </DialogContent>

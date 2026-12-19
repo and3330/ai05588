@@ -1,4 +1,5 @@
 import { WebClient } from '@slack/web-api';
+import type { DigitalPurchaseNotice } from "./digitalProductCore";
 
 let connectionSettings: any;
 async function getAccessToken() {
@@ -42,6 +43,32 @@ async function getUncachableSlackClient() {
 }
 
 const SLACK_CHANNEL_ID = "C0APF23R3TM";
+
+/** New digital sales only. Development/tests must never message the real channel. */
+export async function notifyDigitalPurchase(opts: DigitalPurchaseNotice) {
+  if (process.env.NODE_ENV !== "production") return;
+  const client = await getUncachableSlackClient();
+  const currency = (opts.currency || "USD").toUpperCase();
+  const amount = currency === "TWD"
+    ? `NT$ ${(opts.priceTwd ?? 0).toLocaleString("en-US")}`
+    : `${currency} ${(opts.priceUsdCents / 100).toFixed(2)}`;
+  const field = (label: string, value: string) => ({
+    type: "plain_text" as const, text: `${label}：\n${value}`.slice(0, 1900),
+  });
+  await client.chat.postMessage({
+    channel: SLACK_CHANNEL_ID,
+    text: `數位商品購買完成｜${opts.orderNo}`,
+    blocks: [
+      { type: "header", text: { type: "plain_text", text: "數位商品／員工包購買完成" } },
+      { type: "section", fields: [
+        field("訂單", opts.orderNo), field("商品", opts.productName),
+        field("姓名", opts.buyerName), field("Email", opts.buyerEmail),
+        field("實付金額", amount), field("語言", opts.lang === "en" ? "英文版" : "中文版"),
+        field("付款管道", opts.gateway),
+      ] },
+    ],
+  });
+}
 
 export async function notifyCoursePurchase(opts: {
   customerName: string;

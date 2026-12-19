@@ -185,6 +185,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@3.25.76)
+      '@replit/connectors-sdk':
+        specifier: ^0.9.0
+        version: 0.9.0
       '@slack/web-api':
         specifier: 7.10.0
         version: 7.10.0
@@ -2066,6 +2069,9 @@ packages:
 
   '@radix-ui/rect@1.1.1':
     resolution: {integrity: sha512-HPwpGIzkl28mWyZqG52jiqDJ12waP11Pa1lGoiyUkIEuMLBP0oeK/C89esbXrxsky5we7dfd8U58nm0SgAWpVw==}
+
+  '@replit/connectors-sdk@0.9.0':
+    resolution: {integrity: sha512-8uc40rb2NGUGOJiMcqztoeO8NPqfM1r5heMpxy8zWw46z66vYZGOzelD63sGHbniaGWnAwkQ5Q1SADRYPZa9Cg==}
 
   '@replit/vite-plugin-cartographer@0.5.0':
     resolution: {integrity: sha512-U1LKR78LU0F/nQFRVzaFSH2tX189oFUNsut25KQh24bFN0N9OJEkrCMiJfMBtLXGabjUX4aw2OWJ0u8TjBlxkg==}
@@ -6202,6 +6208,8 @@ snapshots:
       '@types/react-dom': 19.2.3(@types/react@19.2.14)
 
   '@radix-ui/rect@1.1.1': {}
+
+  '@replit/connectors-sdk@0.9.0': {}
 
   '@replit/vite-plugin-cartographer@0.5.0':
     dependencies:

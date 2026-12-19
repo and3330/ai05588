@@ -13,7 +13,7 @@ type Editor = { mode: "create" | "edit"; product: Product; plan: Plan | null; ke
  * switch it on or off. It writes through the same admin endpoints as the cross-course
  * overview (/admin/products), so the two can never disagree. Every course works the same
  * way here. Two kinds of older plan are still guarded by the server and so link to the
- * overview instead of being edited in place: the fixed AI 超級主理人 packages and the
+ * overview instead of being edited in place: the fixed AI 超級員工 packages and the
  * centrally priced founder plans; they move over when those courses join the shared checkout.
  */
 export function CourseSalesOverview({ courseSlug, courseTitle }: { courseSlug: string; courseTitle: string }) {

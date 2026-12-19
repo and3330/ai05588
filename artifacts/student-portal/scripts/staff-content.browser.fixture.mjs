@@ -18,8 +18,8 @@ const st = {
   ],
 };
 const rights = [
-  { id: 1, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級主理人", kind: "recordings", startsAt: "2025-01-01T00:00:00Z", expiresAt: "2026-01-01T00:00:00Z", expired: false },
-  { id: 2, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級主理人", kind: "monthly_live", startsAt: "2024-01-01T00:00:00Z", expiresAt: "2025-01-01T00:00:00Z", expired: true },
+  { id: 1, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級員工", kind: "recordings", startsAt: "2025-01-01T00:00:00Z", expiresAt: "2026-01-01T00:00:00Z", expired: false },
+  { id: 2, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級員工", kind: "monthly_live", startsAt: "2024-01-01T00:00:00Z", expiresAt: "2025-01-01T00:00:00Z", expired: true },
   { id: 3, courseSlug: "vibecoding", courseTitle: "AI創業家", kind: "recordings", startsAt: "2025-01-01T00:00:00Z", expiresAt: "2026-01-01T00:00:00Z", expired: false },
 ];
 const cfgBody = () => ({ version: st.version, ...st.cfg, levels: st.levels, lessons: st.lessons });
@@ -47,8 +47,8 @@ function handler(req) {
   }
   if (p === "/api/admin/staff-packages") return json({ packages: [], version: 1 });
   if (p === "/api/admin/cohorts") return json({ cohorts: [] });
-  if (p === "/api/admin/courses") return json([{ id: 30, slug: "ai-staff-gorkbot", title: "AI 超級主理人", isActive: true, comingSoon: false, sortOrder: 0, upsellPriceUsd: null }]);
-  if (p === "/api/courses") return json([{ id: 30, slug: "ai-staff-gorkbot", title: "AI 超級主理人", enrolled: true, comingSoon: false, totalLessons: 1, completedLessons: 0 }]);
+  if (p === "/api/admin/courses") return json([{ id: 30, slug: "ai-staff-gorkbot", title: "AI 超級員工", isActive: true, comingSoon: false, sortOrder: 0, upsellPriceUsd: null }]);
+  if (p === "/api/courses") return json([{ id: 30, slug: "ai-staff-gorkbot", title: "AI 超級員工", enrolled: true, comingSoon: false, totalLessons: 1, completedLessons: 0 }]);
   if (p === "/api/course-access/me") return json({ rights });
   if (p === "/api/course-seats/me") return json({ seats: [] });
   if (p === "/api/cohort-registrations/me") return json({ registrations: [] });

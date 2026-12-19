@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "wouter";
 import { CheckCircle, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
+import type { DigitalProductInfo as ProductInfo, DigitalOrderStatus as OrderInfo, DigitalCheckoutLink } from "@workspace/api-client-react";
 
 /**
  * 數位商品（電子書、技能包）的結帳頁與付款結果頁。
@@ -11,15 +12,15 @@ import { CheckCircle, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
  * 買到的是檔案下載權，付款後到會員後台「我的下載」下載。
  */
 type Lang = "zh" | "en";
-type Gateway = "airwallex" | "stripe";
-interface ProductInfo { slug: string; name: string; nameEn: string | null; priceUsdCents: number; currency: string; langs: Lang[]; gateways?: Gateway[] }
-interface OrderInfo { status: "pending" | "paid" | "refunded" | "duplicate"; orderNo: string; productName: string; lang: Lang; priceUsdCents: number; accountExisting: boolean | null }
+type Gateway = ProductInfo["gateways"][number];
 
 const SUPPORT_EMAIL = "service@cms-edu.com";
 const DOWNLOADS_URL = "/student-portal/my-downloads";
 const UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content"] as const;
 const apiBase = () => import.meta.env.VITE_API_BASE_URL || "/api";
 const usd = (cents: number) => `US$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
+const twd = (amount: number) => `NT$${amount.toLocaleString("zh-TW")}`;
+const isLocal = (gateway: Gateway) => gateway === "ecpay" || gateway === "newebpay";
 /** 跟課程結帳頁用同一把 key；讀不到（例如瀏覽器關閉儲存）就當作沒有。 */
 const REFERRAL_KEY = "referral_code";
 const storedReferral = (): string => { try { return localStorage.getItem(REFERRAL_KEY) || ""; } catch { return ""; } };
@@ -32,7 +33,7 @@ const T = {
     memberHint: "如果這個 Email 已經是會員，會直接放進您原本的帳號，請用原本的密碼登入；這裡填的密碼不會取代原本的密碼。",
     referral: "我有好友推薦碼", referralPlaceholder: "請輸入好友推薦碼",
     pay: "前往付款", paying: "正在前往付款頁…", secure: "付款由 Airwallex 或 Stripe 安全處理，以美金計價。",
-    method: "付款方式", airwallex: "信用卡（Airwallex）", stripe: "信用卡（Stripe）", noMethod: "付款功能目前未啟用，請稍後再試或來信客服。",
+    method: "付款方式", airwallex: "信用卡（Airwallex）", stripe: "信用卡（Stripe）", ecpay: "綠界金流・一次付清", newebpay: "藍新金流・一次付清", noMethod: "付款功能目前未啟用，請稍後再試或來信客服。",
     delivery: "付款完成後，到會員後台的「我的下載」下載檔案，同時會寄一封確認信給您。",
     refund: "數位商品一經售出，恕不退款。", license: "本技能包僅授權購買者本人或其公司內部使用，不得轉售。", help: "客服信箱",
     notFound: "找不到這個商品，或目前沒有販售。", loadError: "讀取失敗，請重新整理頁面。", networkError: "連線失敗，請再試一次。",
@@ -50,7 +51,7 @@ const T = {
     memberHint: "If this email is already a member, the product is added to your existing account. Sign in with your current password; the password typed here will not replace it.",
     referral: "I have a friend's referral code", referralPlaceholder: "Enter the referral code",
     pay: "Continue to payment", paying: "Opening the payment page…", secure: "Payments are handled securely by Airwallex or Stripe, in US dollars.",
-    method: "Payment method", airwallex: "Card (Airwallex)", stripe: "Card (Stripe)", noMethod: "Payment is not available right now. Please try again later or email support.",
+    method: "Payment method", airwallex: "Card (Airwallex)", stripe: "Card (Stripe)", ecpay: "ECPay (one-time)", newebpay: "NewebPay (one-time)", noMethod: "Payment is not available right now. Please try again later or email support.",
     delivery: "After payment, download your files from \"My Downloads\" in the member area. A confirmation email will also be sent to you.",
     refund: "Digital product. All sales are final; no refunds.",
     license: "Licensed for the buyer's personal use or internal use within the buyer's own company only. Resale is not permitted.", help: "Support",
@@ -65,7 +66,8 @@ const T = {
   },
 } as const;
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, embedded = false }: { children: React.ReactNode; embedded?: boolean }) {
+  if (embedded) return <div className="bg-white">{children}</div>;
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4">
       <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">{children}</div>
@@ -84,9 +86,15 @@ function Terms({ lang }: { lang: Lang }) {
   );
 }
 
+/** 也可嵌在銷售頁的付款視窗裡：傳入商品代碼與預設語言版本，付款流程與獨立結帳頁完全相同。 */
 export default function DigitalCheckout() {
-  const { slug = "" } = useParams<{ slug: string }>();
-  const [lang, setLang] = useState<Lang>(langFromUrl);
+  return <DigitalCheckoutForm />;
+}
+
+export function DigitalCheckoutForm({ slug: slugProp, initialLang, embedded = false }: { slug?: string; initialLang?: Lang; embedded?: boolean }) {
+  const params = useParams<{ slug: string }>();
+  const slug = slugProp ?? params.slug ?? "";
+  const [lang, setLang] = useState<Lang>(() => initialLang ?? langFromUrl());
   const [product, setProduct] = useState<ProductInfo | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [name, setName] = useState("");
@@ -99,6 +107,12 @@ export default function DigitalCheckout() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const t = T[lang];
+
+  useEffect(() => {
+    if (lang === "en" && isLocal(gateway)) {
+      setGateway(product?.gateways?.find(method => !isLocal(method)) ?? "airwallex");
+    }
+  }, [lang, gateway, product]);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,7 +140,7 @@ export default function DigitalCheckout() {
     if (stored) { setReferralInput(stored); setHasReferral(true); }
   }, []);
 
-  useEffect(() => { document.title = product ? `${lang === "en" && product.nameEn ? product.nameEn : product.name}｜${t.title}` : t.title; }, [product, lang, t.title]);
+  useEffect(() => { if (embedded) return; document.title = product ? `${lang === "en" && product.nameEn ? product.nameEn : product.name}｜${t.title}` : t.title; }, [product, lang, t.title, embedded]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -149,25 +163,44 @@ export default function DigitalCheckout() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lang, name: name.trim(), email: email.trim(), password, gateway, attribution, referralCode }),
       });
-      const data = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
+      const data = (await res.json().catch(() => ({}))) as Partial<DigitalCheckoutLink> & { message?: string };
       if (!res.ok || !data.url) { setError(data.message || t.networkError); setSubmitting(false); return; }
+      if (isLocal(gateway)) {
+        const expectedUrl = gateway === "ecpay" ? "https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5" : "https://core.newebpay.com/MPG/mpg_gateway";
+        if (data.url !== expectedUrl || !data.fields || Object.values(data.fields).some(value => typeof value !== "string")) {
+          setError(t.networkError); setSubmitting(false); return;
+        }
+        const form = document.createElement("form");
+        form.method = "POST"; form.action = data.url;
+        for (const [key, value] of Object.entries(data.fields)) {
+          const input = document.createElement("input");
+          input.type = "hidden"; input.name = key; input.value = value; form.appendChild(input);
+        }
+        document.body.appendChild(form);
+        form.submit();
+        return;
+      }
       window.location.href = data.url;
     } catch { setError(t.networkError); setSubmitting(false); }
   }
 
-  if (loadState === "loading") return <Shell><div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div></Shell>;
+  if (loadState === "loading") return <Shell embedded={embedded}><div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div></Shell>;
   if (loadState !== "ready" || !product) {
-    return <Shell><p role="alert" className="text-center text-slate-700 py-10">{loadState === "missing" ? t.notFound : t.loadError}</p><Terms lang={lang} /></Shell>;
+    return <Shell embedded={embedded}><p role="alert" className="text-center text-slate-700 py-10">{loadState === "missing" ? t.notFound : t.loadError}</p><Terms lang={lang} /></Shell>;
   }
 
   const productName = lang === "en" && product.nameEn ? product.nameEn : product.name;
-  const gateways: Gateway[] = product.gateways ?? ["airwallex"];
+  const gateways: Gateway[] = (product.gateways ?? ["airwallex"]).filter(method => lang === "zh" || !isLocal(method));
+  const amountLabel = isLocal(gateway) && product.priceTwd ? twd(product.priceTwd) : usd(product.priceUsdCents);
   const input = "mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-500";
   return (
-    <Shell>
+    <Shell embedded={embedded}>
       <p className="text-sm text-violet-700 font-medium">{t.title}</p>
-      <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">{productName}</h1>
-      <p className="text-3xl font-bold text-slate-900 mt-3">{usd(product.priceUsdCents)}</p>
+      {embedded
+        ? <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1 pr-8">{productName}</h2>
+        : <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">{productName}</h1>}
+      <p className="text-3xl font-bold text-slate-900 mt-3" data-testid="digital-checkout-amount">{amountLabel}</p>
+      {lang === "zh" && product.priceTwd && <p className="text-sm text-slate-600 mt-2">國際信用卡 {usd(product.priceUsdCents)}；綠界／藍新 {twd(product.priceTwd)}，一次付清、不分期。</p>}
       <p className="text-sm text-slate-600 mt-3">{t.delivery}</p>
 
       <form onSubmit={submit} className="mt-6 space-y-4">
@@ -217,10 +250,11 @@ export default function DigitalCheckout() {
           <fieldset>
             <legend className="text-sm font-medium text-slate-800">{t.method}</legend>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              {gateways.map((option) => (
-                <label key={option} className={`cursor-pointer rounded-xl border px-4 py-3 text-sm text-center ${gateway === option ? "border-violet-600 bg-violet-50 text-violet-800 font-semibold" : "border-slate-300 text-slate-700"}`}>
-                  <input type="radio" name="gateway" className="sr-only" checked={gateway === option} onChange={() => setGateway(option)} />
+              {[...gateways.filter(method => !isLocal(method)), ...gateways.filter(isLocal)].map((option) => (
+                <label key={option} className={`cursor-pointer rounded-xl border px-4 py-3 text-sm text-center focus-within:ring-2 focus-within:ring-violet-500 ${isLocal(option) ? "col-span-2" : ""} ${gateway === option ? "border-violet-600 bg-violet-50 text-violet-800 font-semibold" : "border-slate-300 text-slate-700"}`}>
+                  <input type="radio" name="gateway" value={option} className="sr-only" checked={gateway === option} onChange={() => setGateway(option)} />
                   {t[option]}
+                  {isLocal(option) && product.priceTwd && <span className="ml-2 font-semibold">{twd(product.priceTwd)}</span>}
                 </label>
               ))}
             </div>
@@ -231,9 +265,9 @@ export default function DigitalCheckout() {
         {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">{error}</p>}
 
         <button type="submit" disabled={submitting || gateways.length === 0} className="w-full rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white font-semibold py-3.5 flex items-center justify-center gap-2">
-          {submitting ? <><Loader2 className="w-5 h-5 animate-spin" />{t.paying}</> : `${t.pay} · ${usd(product.priceUsdCents)}`}
+          {submitting ? <><Loader2 className="w-5 h-5 animate-spin" />{t.paying}</> : `${t.pay} · ${amountLabel}`}
         </button>
-        <p className="text-xs text-slate-500 flex items-center justify-center gap-1"><ShieldCheck className="w-4 h-4" />{t.secure}</p>
+        <p className="text-xs text-slate-500 flex items-center justify-center gap-1"><ShieldCheck className="w-4 h-4" />{isLocal(gateway) ? "由金流平台安全處理，以新台幣一次付清；不提供分期。" : t.secure}</p>
       </form>
       <Terms lang={lang} />
     </Shell>
@@ -283,10 +317,12 @@ export function DigitalCheckoutSuccess() {
       if (sessionStorage.getItem(key)) return;
       sessionStorage.setItem(key, "1");
     } catch { /* storage unavailable: still track once per page load */ }
-    const value = order.priceUsdCents / 100;
+    const currency = order.currency === "TWD" ? "TWD" : "USD";
+    const value = currency === "TWD" ? order.priceTwd : order.priceUsdCents / 100;
+    if (typeof value !== "number" || value <= 0) return;
     const w = window as unknown as { fbq?: (...args: unknown[]) => void; gtag?: (...args: unknown[]) => void };
-    try { w.fbq?.("track", "Purchase", { value, currency: "USD", content_ids: [slug], content_type: "product" }); } catch { /* tracking must not break the page */ }
-    try { w.gtag?.("event", "purchase", { transaction_id: order.orderNo, value, currency: "USD", items: [{ item_id: slug, item_name: order.productName, price: value }] }); } catch { /* same */ }
+    try { w.fbq?.("track", "Purchase", { value, currency, content_ids: [slug], content_type: "product" }); } catch { /* tracking must not break the page */ }
+    try { w.gtag?.("event", "purchase", { transaction_id: order.orderNo, value, currency, items: [{ item_id: slug, item_name: order.productName, price: value }] }); } catch { /* same */ }
   }, [order, slug]);
 
   const checkoutHref = `/digital/${encodeURIComponent(slug)}/checkout?lang=${lang}`;

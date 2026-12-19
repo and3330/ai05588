@@ -41,6 +41,8 @@ import { detectCountryFromPhone } from "../lib/phone-country";
 import { FX_RATES_TO_TWD, toTWD, toTaipeiDate, eachDateStr, financeRange, UNKNOWN_PROJECT, SHARED_PROJECT, buildPlanToProjectMap, resolveProject, computeProjectPnl, computeAdRoas, channelFeeFor, channelLabel, computeFinanceSummary, computeChannelPnl, computeCourseStats, computeSourceStats, computeDailyOrders, listIncomeRecords } from "../lib/financeReports";
 import { captureShowcaseScreenshot } from "./board";
 import { requireSameOrigin } from "../lib/require-same-origin";
+import { lessonAttachmentError } from "../lib/lessonAttachment";
+import { CreateAdminContentBody, UpdateAdminContentBody } from "@workspace/api-zod";
 
 
 // 解析損益 API 的自訂日期範圍（startDate / endDate，皆為台北時區 YYYY-MM-DD）。
@@ -345,10 +347,19 @@ router.post("/admin/lessons/:id/contents", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { type, title, body, icon, orderIndex } = req.body;
-
-    if (!type || !title || !body || orderIndex == null) {
+    const parsed = CreateAdminContentBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "內容格式不正確" });
+      return;
+    }
+    const { type, title, body, icon, orderIndex } = parsed.data;
+    if (!title.trim() || !body.trim()) {
       res.status(400).json({ message: "請填寫所有必填欄位" });
+      return;
+    }
+    const attachmentError = lessonAttachmentError({ type, title, body });
+    if (attachmentError) {
+      res.status(400).json({ message: attachmentError });
       return;
     }
 
@@ -379,7 +390,27 @@ router.put("/admin/contents/:id", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { type, title, body, icon, orderIndex } = req.body;
+    const parsed = UpdateAdminContentBody.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "內容格式不正確" });
+      return;
+    }
+    const { type, title, body, icon, orderIndex } = parsed.data;
+    const [existing] = await db.select().from(lessonContentsTable)
+      .where(eq(lessonContentsTable.id, id)).limit(1);
+    if (!existing) {
+      res.status(404).json({ message: "找不到此內容" });
+      return;
+    }
+    const attachmentError = lessonAttachmentError({
+      type: type === undefined ? existing.type : type,
+      title: title === undefined ? existing.title : title,
+      body: body === undefined ? existing.body : body,
+    });
+    if (attachmentError) {
+      res.status(400).json({ message: attachmentError });
+      return;
+    }
 
     const [updated] = await db
       .update(lessonContentsTable)
@@ -482,6 +513,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
     const pagination = await selectAdminPage("orders", _req.query);
     if (pagination) {
       res.setHeader("X-Total-Count", pagination.total);
+      res.setHeader("X-Paid-Count", pagination.paid ?? 0);
       res.setHeader("X-Page", pagination.page);
     }
     const [orders, purchases] = await Promise.all([
@@ -681,9 +713,11 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
     const orderInvoices = orders.length ? await db.select().from(invoicesTable)
       .where(inArray(invoicesTable.note, orders.map(o => orderInvoiceKey(o.id)))) : [];
     const { orderFulfillmentFor, purchaseWelcomeStatus } = await import("../lib/orderFulfillmentStatus");
-    const [fulfillment, purchaseWelcome] = await Promise.all([
+    const [fulfillment, purchaseWelcome, unsettled] = await Promise.all([
       orderFulfillmentFor(orders.map(o => ({ id: o.id, orderNumber: o.orderNumber, userId: o.userId }))),
       purchaseWelcomeStatus(purchases.map(p => p.id)),
+      // Marked paid by hand before that opened anything: the screen offers 補開通 for these.
+      (await import("../lib/manualOrderSettlement")).unsettledPaidOrderIds(orders.map(o => o.id)),
     ]);
     for (const row of purchaseRows) (row as typeof row & { welcomeEmail?: string | null }).welcomeEmail = purchaseWelcome.get(row.id) ?? null;
     // 新式訂單（梯次、組合包）的金流交易序號存在各自的報名表，不在 orders。
@@ -710,6 +744,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         ecpayInvoiceDate: invoice?.invoiceDate ?? null,
         grantStatus: { state: "none" as const },
         fulfillment: fulfillment.get(o.id) ?? null,
+        needsFulfillment: unsettled.has(o.id),
       };
     });
 
@@ -1119,21 +1154,57 @@ router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
         planCode === "" || planCode === null ? null : String(planCode);
     }
 
-    const [updated] = await db
-      .update(ordersTable)
-      .set(updateFields)
-      .where(eq(ordersTable.id, id))
-      .returning();
+    // Marking a course order paid by hand opens everything a gateway payment opens, in the
+    // same transaction: if anything cannot be opened, the order is not marked paid either.
+    const manual = await import("../lib/manualOrderSettlement");
+    const settled = new Set<number>();
+    let settlement: Awaited<ReturnType<typeof manual.settleOrderManuallyInTransaction>> | null = null;
+    const updated = await db.transaction(async (tx) => {
+      if (status === "paid") settlement = await manual.settleOrderManuallyInTransaction(tx, req.session.userId ?? null, id, settled);
+      const [row] = await tx
+        .update(ordersTable)
+        .set(updateFields)
+        .where(eq(ordersTable.id, id))
+        .returning();
+      return row;
+    });
 
     if (!updated) {
       res.status(404).json({ message: "找不到此訂單" });
       return;
     }
+    await manual.notifySettled(settled);
 
-    res.json(updated);
+    res.json({ ...updated, settlement });
   } catch (err) {
+    if (err instanceof Error && err.name === "ManualSettlementError") {
+      res.status((err as Error & { status?: number }).status ?? 409).json({ message: err.message });
+      return;
+    }
     console.error("Admin update order error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+// 補開通: an order already marked paid by hand whose courses were never opened.
+router.post("/admin/orders/:id/fulfill-paid", requireAdminOrSubAdmin, requireSameOrigin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id as string, 10);
+    if (!Number.isSafeInteger(id)) { res.status(400).json({ message: "訂單編號無效" }); return; }
+    const [order] = await db.select({ status: ordersTable.status }).from(ordersTable).where(eq(ordersTable.id, id));
+    if (!order) { res.status(404).json({ message: "找不到此訂單" }); return; }
+    if (order.status !== "paid") { res.status(409).json({ message: "這筆訂單還不是已付款，請先確認收款再改成已付款" }); return; }
+    const manual = await import("../lib/manualOrderSettlement");
+    const settlement = await manual.settleOrderManually(req.session.userId ?? null, id);
+    if (settlement.kind !== "course") { res.status(409).json({ message: "這筆不是課程訂單，沒有要開通的課程" }); return; }
+    res.json({ success: true, settlement });
+  } catch (err) {
+    if (err instanceof Error && err.name === "ManualSettlementError") {
+      res.status((err as Error & { status?: number }).status ?? 409).json({ message: err.message });
+      return;
+    }
+    console.error("Admin fulfill paid order error:", err);
+    res.status(500).json({ message: "開通失敗，沒有任何變更" });
   }
 });
 

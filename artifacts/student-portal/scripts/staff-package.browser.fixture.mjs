@@ -1,4 +1,4 @@
-// Mocked browser fixture: AI 超級主理人 package price config + seat redemption.
+// Mocked browser fixture: AI 超級員工 package price config + seat redemption.
 // All /api/* intercepted; nothing reaches backend, DB or payments.
 // Run: node scripts/staff-package.browser.fixture.mjs  (portal served at localhost:80/student-portal)
 import assert from "node:assert/strict";
@@ -13,11 +13,11 @@ const st = {
     { planCode: "staff-physical", title: "實體", deliveryMode: "physical", newStudentPriceTwd: 0, alumniPriceTwd: 0, isActive: false },
     { planCode: "staff-live", title: "直播", deliveryMode: "live", newStudentPriceTwd: 0, alumniPriceTwd: 0, isActive: false },
   ],
-  seats: [{ id: 7, bundleId: "b1", courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級主理人", deliveryMode: "live", status: "available", registrationId: null, createdAt: "2099-01-01T00:00:00Z" }],
+  seats: [{ id: 7, bundleId: "b1", courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級員工", deliveryMode: "live", status: "available", registrationId: null, createdAt: "2099-01-01T00:00:00Z" }],
   regs: [],
 };
-const cohort = (id, deliveryMode, remainingSeats = 5) => ({ id, courseId: 30, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級主理人", name: `梯次 ${id}`, deliveryMode, location: deliveryMode === "live" ? "Zoom" : "台北", status: "open", capacity: 10, remainingSeats, confirmedCount: 0, heldCount: 0, newStudentPriceTwd: 1, alumniPriceTwd: 1, priceTwd: 1, version: 1, signupDeadline: "2099-06-01T00:00:00Z", sessions: [{ startsAt: "2099-07-01T01:00:00Z", endsAt: "2099-07-01T08:00:00Z" }] });
-const courses = [{ id: 30, slug: "ai-staff-gorkbot", title: "AI 超級主理人", enrolled: true, comingSoon: true, totalLessons: 0, completedLessons: 0 }];
+const cohort = (id, deliveryMode, remainingSeats = 5) => ({ id, courseId: 30, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級員工", name: `梯次 ${id}`, deliveryMode, location: deliveryMode === "live" ? "Zoom" : "台北", status: "open", capacity: 10, remainingSeats, confirmedCount: 0, heldCount: 0, newStudentPriceTwd: 1, alumniPriceTwd: 1, priceTwd: 1, version: 1, signupDeadline: "2099-06-01T00:00:00Z", sessions: [{ startsAt: "2099-07-01T01:00:00Z", endsAt: "2099-07-01T08:00:00Z" }] });
+const courses = [{ id: 30, slug: "ai-staff-gorkbot", title: "AI 超級員工", enrolled: true, comingSoon: true, totalLessons: 0, completedLessons: 0 }];
 
 function handler(req) {
   const u = new URL(req.url());
@@ -43,7 +43,7 @@ function handler(req) {
     st.redeems.push({ id: Number(mm[1]), ...body });
     if (body.cohortId === 1) return json({ message: "full" }, 409);
     st.seats = st.seats.map(s => ({ ...s, status: "redeemed", registrationId: "r9" }));
-    st.regs = [{ id: "r9", cohortId: 3, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級主理人", cohortName: "梯次 3", location: "Zoom", deliveryMode: "live", sessions: [], status: "confirmed", paymentStatus: "paid", amountTwd: 0, expiresAt: null, createdAt: "2099-01-02T00:00:00Z", needsReview: false }];
+    st.regs = [{ id: "r9", cohortId: 3, courseSlug: "ai-staff-gorkbot", courseTitle: "AI 超級員工", cohortName: "梯次 3", location: "Zoom", deliveryMode: "live", sessions: [], status: "confirmed", paymentStatus: "paid", amountTwd: 0, expiresAt: null, createdAt: "2099-01-02T00:00:00Z", needsReview: false }];
     return json({ registrationId: "r9" });
   }
   if (p === "/api/cohorts") return json({ cohorts: [cohort(1, "live"), cohort(2, "physical"), cohort(3, "live"), cohort(4, "live", 0)] });

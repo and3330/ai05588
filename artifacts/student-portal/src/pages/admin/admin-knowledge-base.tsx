@@ -254,7 +254,7 @@ export default function AdminKnowledgeBase() {
   return (
     <div>
       <div className="flex items-center gap-4 mb-6">
-        <Link href="/admin/lessons">
+        <Link href="/admin/all-tools" aria-label="返回 AI 工具中心">
           <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
             <ArrowLeft className="w-5 h-5 text-muted-foreground" />
           </span>
@@ -262,7 +262,7 @@ export default function AdminKnowledgeBase() {
         <div className="flex-1">
           <h1 className="text-2xl font-display font-bold text-foreground flex items-center gap-2">
             <Brain className="w-7 h-7 text-primary" />
-            AI 記憶庫（RAG）
+            AI 知識庫
           </h1>
           <p className="text-sm text-muted-foreground mt-1">管理 AI 機器人的知識庫，所有內容會自動轉換為向量供 AI 檢索使用</p>
         </div>

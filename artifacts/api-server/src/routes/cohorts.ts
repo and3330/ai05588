@@ -1,5 +1,6 @@
+import { starterCalendar } from "../lib/starterCalendar";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { cohortRegistrationsTable as registrations, physicalCohortsTable as cohorts, coursesTable, usersTable } from "@workspace/db/schema";
 import { requireSameOrigin } from "../lib/require-same-origin";
@@ -67,15 +68,23 @@ async function listCohorts(adminView: boolean, courseSlug?: string) {
     });
   });
 }
+router.get("/public/starter-calendar", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.json({ classes: await starterCalendar() });
+  } catch {
+    res.status(503).json({ error: "講座場次暫時無法載入" });
+  }
+});
 /**
- * The public class calendar on the home page: every open or closed class of an active course
+ * The public class calendar on the home page: open classes before their signup deadline
  * whose sessions run from a month ago onwards. Read-only and lock-free, unlike /cohorts, because
  * every home page visit asks for it; seats left count confirmed and still-held bookings.
  */
 router.get("/public/class-calendar", run(async (_req, res) => {
   const rows = await db.select({ cohort: cohorts, courseSlug: coursesTable.slug, courseTitle: coursesTable.title })
     .from(cohorts).innerJoin(coursesTable, eq(cohorts.courseId, coursesTable.id))
-    .where(and(inArray(cohorts.status, ["open", "closed"]), eq(coursesTable.isActive, true)));
+    .where(and(eq(cohorts.status, "open"), gt(cohorts.signupDeadline, new Date()), eq(coursesTable.isActive, true)));
   const since = Date.now() - 31 * 24 * 3600 * 1000;
   const shown = rows.filter(({ cohort }) => cohort.sessions.some((session) => Date.parse(session.endsAt) >= since));
   const ids = shown.map(({ cohort }) => cohort.id);
@@ -84,7 +93,7 @@ router.get("/public/class-calendar", run(async (_req, res) => {
     count: sql<number>`count(*) filter (where ${registrations.status} = 'confirmed' or (${registrations.status} = 'held' and ${registrations.expiresAt} > now()))::int`,
   }).from(registrations).where(inArray(registrations.cohortId, ids)).groupBy(registrations.cohortId) : [];
   const takenBy = new Map(taken.map((row) => [row.cohortId, row.count]));
-  res.set("Cache-Control", "public, max-age=60");
+  res.set("Cache-Control", "no-store");
   res.json({ classes: shown.map(({ cohort, courseSlug, courseTitle }) => ({
     id: cohort.id, courseSlug, courseTitle, name: cohort.name, location: cohort.location, deliveryMode: cohort.deliveryMode,
     status: cohort.status, signupDeadline: cohort.signupDeadline, sessions: cohort.sessions,

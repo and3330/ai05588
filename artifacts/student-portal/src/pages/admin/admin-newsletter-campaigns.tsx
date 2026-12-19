@@ -12,6 +12,7 @@ interface Campaign {
   replyTo: string | null;
   htmlContent: string;
   targetTags: string[];
+  targetCourseIds: number[] | null;
   status: string;
   scheduledAt: string | null;
   approvedAt: string | null;
@@ -22,6 +23,9 @@ interface Campaign {
   totalFailed: number;
   createdAt: string;
 }
+
+interface AudienceCourse { id: number; slug: string; title: string; students: number }
+interface CourseAudience { total: number; optedOut: number; recipients: { userId: number; name: string; email: string }[] }
 
 interface SendLog {
   id: number;
@@ -44,13 +48,20 @@ export default function AdminNewsletterCampaigns() {
   const { data: user } = useGetMe();
   const [campaigns, setCampaigns] = React.useState<Campaign[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState("");
   const [allTags, setAllTags] = React.useState<string[]>([]);
   const [showEditor, setShowEditor] = React.useState(false);
   const [editingCampaign, setEditingCampaign] = React.useState<Campaign | null>(null);
   const [form, setForm] = React.useState({
     name: "", subject: "", fromName: "AI大學|AI University", fromEmail: "onboarding@resend.dev",
-    replyTo: "Service@cms-edu.com", htmlContent: "", targetTags: [] as string[],
+    replyTo: "Service@cms-edu.com", htmlContent: "", targetTags: [] as string[], targetCourseIds: [] as number[],
   });
+  // Recipients are picked either by subscriber tag or by course, never both.
+  const [audienceMode, setAudienceMode] = React.useState<"tags" | "courses">("tags");
+  const [courses, setCourses] = React.useState<AudienceCourse[]>([]);
+  const [courseAudience, setCourseAudience] = React.useState<CourseAudience | null>(null);
+  const [courseAudienceError, setCourseAudienceError] = React.useState(false);
+  const [showRecipients, setShowRecipients] = React.useState(false);
   const [sending, setSending] = React.useState<number | null>(null);
   const [showLogs, setShowLogs] = React.useState<number | null>(null);
   const [logs, setLogs] = React.useState<SendLog[]>([]);
@@ -63,21 +74,60 @@ export default function AdminNewsletterCampaigns() {
 
   const fetchCampaigns = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const r = await fetch("/api/newsletter/campaigns", { credentials: "include" });
-      setCampaigns(await r.json());
-    } catch {}
+      const data = await r.json().catch(() => null);
+      // An error response is not a list; show the message instead of crashing into a blank page.
+      if (r.ok && Array.isArray(data)) setCampaigns(data);
+      else setLoadError(r.status === 401 ? "登入已過期，請重新登入後再試。" : `讀取郵件活動失敗（${r.status}），請稍後再試或聯絡技術人員。`);
+    } catch { setLoadError("連線失敗，請重新整理頁面。"); }
     setLoading(false);
   };
 
   const fetchTags = async () => {
     try {
       const r = await fetch("/api/newsletter/subscriber-tags", { credentials: "include" });
-      setAllTags(await r.json());
+      const data = await r.json().catch(() => null);
+      if (r.ok && Array.isArray(data)) setAllTags(data);
     } catch {}
   };
 
-  React.useEffect(() => { fetchCampaigns(); fetchTags(); }, []);
+  const fetchCourses = async () => {
+    try {
+      const r = await fetch("/api/newsletter/audience-courses", { credentials: "include" });
+      if (r.ok) setCourses(await r.json());
+    } catch {}
+  };
+
+  React.useEffect(() => { fetchCampaigns(); fetchTags(); fetchCourses(); }, []);
+
+  const courseKey = form.targetCourseIds.join(",");
+  React.useEffect(() => {
+    setCourseAudience(null);
+    setCourseAudienceError(false);
+    if (!showEditor || audienceMode !== "courses" || !courseKey) return;
+    let stale = false;
+    fetch(`/api/newsletter/course-audience?courseIds=${courseKey}`, { credentials: "include" })
+      .then(async (r) => { if (!r.ok) throw new Error(); return r.json(); })
+      .then((d: CourseAudience) => { if (!stale) setCourseAudience(d); })
+      .catch(() => { if (!stale) setCourseAudienceError(true); });
+    return () => { stale = true; };
+  }, [showEditor, audienceMode, courseKey]);
+
+  // 從課程中心「發電子報給這門課學員」過來：?tag=學員：課程名稱 → 直接開一封只寄給這個標籤的新草稿。
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tag = (params.get("tag") || "").slice(0, 200);
+    if (!tag) return;
+    setEditingCampaign(null);
+    setForm(f => ({ ...f, name: `${tag.replace(/^學員：/, "")} 學員通知`, targetTags: [tag] }));
+    setAllTags(tags => tags.includes(tag) ? tags : [...tags, tag]);
+    setShowEditor(true);
+    params.delete("tag");
+    const rest = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+  }, []);
 
   const openEditor = (campaign?: Campaign) => {
     if (campaign) {
@@ -87,22 +137,29 @@ export default function AdminNewsletterCampaigns() {
         fromName: campaign.fromName, fromEmail: campaign.fromEmail,
         replyTo: campaign.replyTo || "", htmlContent: campaign.htmlContent,
         targetTags: campaign.targetTags || [],
+        targetCourseIds: campaign.targetCourseIds || [],
       });
+      setAudienceMode((campaign.targetCourseIds || []).length > 0 ? "courses" : "tags");
     } else {
       setEditingCampaign(null);
-      setForm({ name: "", subject: "", fromName: "AI大學|AI University", fromEmail: "onboarding@resend.dev", replyTo: "Service@cms-edu.com", htmlContent: "", targetTags: [] });
+      setForm({ name: "", subject: "", fromName: "AI大學|AI University", fromEmail: "onboarding@resend.dev", replyTo: "Service@cms-edu.com", htmlContent: "", targetTags: [], targetCourseIds: [] });
+      setAudienceMode("tags");
     }
+    setShowRecipients(false);
     setShowEditor(true);
   };
 
   const saveCampaign = async () => {
+    if (audienceMode === "courses" && form.targetCourseIds.length === 0) { alert("請至少選一門課程，或改成依標籤寄送"); return; }
     const method = editingCampaign ? "PATCH" : "POST";
     const url = editingCampaign ? `/api/newsletter/campaigns/${editingCampaign.id}` : "/api/newsletter/campaigns";
     const r = await fetch(url, {
       method,
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify(form),
+      body: JSON.stringify(audienceMode === "courses"
+        ? { ...form, targetTags: [] }
+        : { ...form, targetCourseIds: [] }),
     });
     if (r.ok) { setShowEditor(false); fetchCampaigns(); }
     else { const d = await r.json(); alert(d.message || "儲存失敗"); }
@@ -191,6 +248,15 @@ export default function AdminNewsletterCampaigns() {
     setAiGenerating(false);
   };
 
+  const toggleCourse = (id: number) => {
+    setForm((prev) => ({
+      ...prev,
+      targetCourseIds: prev.targetCourseIds.includes(id)
+        ? prev.targetCourseIds.filter((c) => c !== id)
+        : [...prev.targetCourseIds, id],
+    }));
+  };
+
   const toggleTag = (tag: string) => {
     setForm((prev) => ({
       ...prev,
@@ -221,6 +287,11 @@ export default function AdminNewsletterCampaigns() {
 
       {loading ? (
         <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+      ) : loadError ? (
+        <div role="alert" className="text-center py-20">
+          <p className="text-base text-red-700 mb-3">{loadError}</p>
+          <button onClick={fetchCampaigns} className="px-4 py-2 rounded-lg border text-sm font-medium hover:bg-muted">重新讀取</button>
+        </div>
       ) : campaigns.length === 0 ? (
         <div className="text-center py-20 text-muted-foreground">
           <p className="text-lg mb-2">尚無郵件活動</p>
@@ -251,6 +322,16 @@ export default function AdminNewsletterCampaigns() {
                         <span className="text-xs text-muted-foreground">目標:</span>
                         {(c.targetTags || []).map((t) => (
                           <span key={t} className="px-1.5 py-0.5 bg-primary/10 text-primary text-xs rounded-full">{t}</span>
+                        ))}
+                      </div>
+                    )}
+                    {(c.targetCourseIds || []).length > 0 && (
+                      <div className="flex gap-1 mt-2 flex-wrap">
+                        <span className="text-xs text-muted-foreground">課程學員:</span>
+                        {(c.targetCourseIds || []).map((id) => (
+                          <span key={id} className="px-1.5 py-0.5 bg-emerald-100 text-emerald-700 text-xs rounded-full">
+                            {courses.find((x) => x.id === id)?.title || `課程 #${id}`}
+                          </span>
                         ))}
                       </div>
                     )}
@@ -414,6 +495,69 @@ export default function AdminNewsletterCampaigns() {
                 </div>
               </div>
               <div>
+                <label className="text-sm font-medium block mb-1">收件對象</label>
+                <div className="inline-flex rounded-lg border overflow-hidden text-sm">
+                  <button type="button" onClick={() => setAudienceMode("tags")}
+                    className={`px-3 py-1.5 ${audienceMode === "tags" ? "bg-primary text-white" : "hover:bg-muted"}`}>
+                    電子報訂閱者
+                  </button>
+                  <button type="button" onClick={() => setAudienceMode("courses")}
+                    className={`px-3 py-1.5 border-l ${audienceMode === "courses" ? "bg-primary text-white" : "hover:bg-muted"}`}>
+                    課程學員
+                  </button>
+                </div>
+              </div>
+              {audienceMode === "courses" && (
+                <div>
+                  <label className="text-sm font-medium block mb-1">選擇課程（可複選，擁有任一門的學員都會收到）</label>
+                  <div className="flex gap-2 flex-wrap">
+                    {courses.map((course) => (
+                      <button key={course.id} type="button" onClick={() => toggleCourse(course.id)}
+                        className={`px-3 py-1 rounded-full text-sm border transition-colors ${
+                          form.targetCourseIds.includes(course.id) ? "bg-primary text-white border-primary" : "border-border hover:bg-muted"
+                        }`}>
+                        {course.title}（{course.students} 人）
+                      </button>
+                    ))}
+                    {courses.length === 0 && <span className="text-sm text-muted-foreground">讀不到課程清單，請重新整理</span>}
+                  </div>
+                  {form.targetCourseIds.length > 0 && (
+                    <div className="mt-3 rounded-lg border bg-muted/40 p-3 text-sm">
+                      {courseAudienceError ? (
+                        <p className="text-red-600">讀不到學員名單，請稍後再試</p>
+                      ) : !courseAudience ? (
+                        <p className="text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />計算收件人數…</p>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between gap-3">
+                            <p>
+                              現在寄出會寄給 <b>{courseAudience.total}</b> 位學員
+                              {courseAudience.optedOut > 0 && <span className="text-muted-foreground">（另有 {courseAudience.optedOut} 位已退訂或信箱無效，不會寄）</span>}
+                            </p>
+                            {courseAudience.total > 0 && (
+                              <button type="button" onClick={() => setShowRecipients((v) => !v)} className="text-primary shrink-0 hover:underline">
+                                {showRecipients ? "收起名單" : "查看名單"}
+                              </button>
+                            )}
+                          </div>
+                          {showRecipients && (
+                            <ul className="mt-2 max-h-48 overflow-y-auto divide-y bg-white rounded border">
+                              {courseAudience.recipients.map((m) => (
+                                <li key={m.userId} className="px-3 py-1.5 flex justify-between gap-3">
+                                  <span className="truncate">{m.name}</span>
+                                  <span className="text-muted-foreground truncate">{m.email}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-2">名單在實際寄出時重新計算：之後才買的學員也會收到，已退費的不會。</p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className={audienceMode === "tags" ? "" : "hidden"}>
                 <label className="text-sm font-medium block mb-1">目標標籤（不選則發給所有訂閱者）</label>
                 <div className="flex gap-2 flex-wrap">
                   {allTags.map((tag) => (

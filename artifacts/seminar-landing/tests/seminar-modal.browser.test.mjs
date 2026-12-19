@@ -16,7 +16,7 @@ try {
       if (url.pathname === "/api/sellcase/registration") {
         return request.respond({ contentType: "application/json", body: JSON.stringify({
           canRegister: true, registrationUrl: `https://icta-webinar.com/register/${webinarId}`,
-          webinarId, webinarTitle: "AI 超級主理人體驗課",
+          webinarId, webinarTitle: "AI 超級員工體驗課",
         }) });
       }
       if (url.origin === "https://icta-webinar.com" && url.pathname === `/embed/register/${webinarId}`) {

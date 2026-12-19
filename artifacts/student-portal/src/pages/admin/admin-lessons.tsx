@@ -173,7 +173,7 @@ export default function AdminLessons() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <h1 className="text-2xl font-display font-bold text-foreground flex items-center gap-2">
             <BookOpen className="w-6 h-6 text-primary" />
-            課程單元總表
+            單元總表（跨課程）
           </h1>
           <Link href="/admin/courses" className="text-sm font-medium text-primary hover:underline">前往課程中心</Link>
         </div>

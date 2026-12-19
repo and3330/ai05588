@@ -25,7 +25,7 @@ try{
        userEmail:`student${i+1}@example.invalid`,source:"order",amount:100,currency:"TWD",status:"pending",
        ...(kind==="orders" && i<2 ? {
         orderNumber:i===0?"COH-fixture":"PUR-000002",
-        productName:"AI 超級主理人｜實體班",planCode:i===1?"ai-staff-gorkbot":null,
+        productName:"AI 超級員工｜實體班",planCode:i===1?"ai-staff-gorkbot":null,
         source:i===0?"order":"purchase",
        }:{}),
      })).filter(r=>!search||r.email.includes(search));
@@ -40,9 +40,9 @@ try{
      const text=await page.evaluate(()=>document.body.innerText);
      assert.ok(text.includes("本頁 2 筆課程"));
      assert.ok(text.includes("本頁 8 筆充值"));
-     assert.equal(await page.$eval('option[value="ai-staff-gorkbot"]',e=>e.textContent),"AI 超級主理人");
+     assert.equal(await page.$eval('option[value="ai-staff-gorkbot"]',e=>e.textContent),"AI 超級員工");
      const row=await page.evaluate(()=>[...document.querySelectorAll("tbody tr")].find(r=>r.innerText.includes("COH-fixture"))?.innerText);
-     assert.ok(row.includes("AI 超級主理人"));
+     assert.ok(row.includes("AI 超級員工"));
      assert.ok(!row.includes("充值"));
     }
    await page.evaluate(()=>[...document.querySelectorAll("button")].find(b=>b.textContent==="下一頁").click());
