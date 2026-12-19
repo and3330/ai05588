@@ -1,10 +1,13 @@
+import { guardLocalCheckout, localForm, paymentNotice, withLocalRetry } from "../lib/localCheckoutRetry";
 import crypto from "node:crypto";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db } from "@workspace/db";
-import { and, desc, eq, sql } from "drizzle-orm";
-import { usersTable, courseBundlesTable as bundles, commerceSettingsTable } from "@workspace/db/schema";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { usersTable, courseBundlesTable as bundles, commerceSettingsTable, coursesTable } from "@workspace/db/schema";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
-import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
+import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, readSeminarOffer, seminarGiftPlan, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
+import { starterAddonTerms } from "../lib/multiCoursePricing";
+import { SEMINAR_OFFER_KEY, SEMINAR_GIFT_COURSES, validSeminarPrice, validSeminarGifts } from "../lib/seminarOffer";
 import { createCohortGatewayCheckout } from "../lib/cohortGateways";
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { getBaseUrl } from "../lib/base-url";
@@ -13,7 +16,7 @@ import { generateUniqueReferralCode } from "./referral";
 const router: IRouter = Router();
 const hash = (s:string) => crypto.createHash("sha256").update(s).digest("hex");
 function serialize(row:Bundle) {
-  return { id:row.id,bundleId:row.id,status:row.status,paymentStatus:row.paymentStatus,amountTwd:row.amountTwd,currency:row.currency,
+  return { id:row.id,bundleId:row.id,status:row.status,paymentStatus:row.paymentStatus,localPayment:localForm(row.gateway),amountTwd:row.amountTwd,currency:row.currency,
     items:row.items.map(({grant,...item}) => item),discountTwd:row.discountTwd,expiresAt:row.expiresAt,needsReview:row.needsReview,
     reviewReason:row.reviewReason,paidAt:row.paidAt,createdAt:row.createdAt };
 }
@@ -34,31 +37,59 @@ async function admin(req:Request,res:Response,next:NextFunction) {
 // The offer as the pages need it: the two-course amount as before, plus what three courses take off and the order's limit.
 async function offerPayload() {
   const offer = await readDualCourseOffer();
-  return { enabled: offer.enabled, discountTwd: offer.discountTwd, tripleDiscountTwd: multiCourseDiscountTwd(offer, 3), quadDiscountTwd: multiCourseDiscountTwd(offer, 4), maxCourses: MAX_ORDER_COURSES };
+  const starter = starterAddonTerms(offer);
+  return { enabled: offer.enabled, discountTwd: offer.discountTwd, tripleDiscountTwd: multiCourseDiscountTwd(offer, 3), quadDiscountTwd: multiCourseDiscountTwd(offer, 4), maxCourses: MAX_ORDER_COURSES,
+    starterAddonPriceTwd: starter.addonPriceTwd, starterFreeFromCourses: starter.freeFromCourses };
 }
 router.get("/course-bundles/offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await offerPayload()); }));
 router.get("/admin/dual-course-offer",admin,run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await offerPayload()); }));
 router.put("/admin/dual-course-offer",requireSameOrigin,admin,run(async (req,res) => {
-  const {enabled,discountTwd,tripleDiscountTwd,quadDiscountTwd} = req.body ?? {};
+  const {enabled,discountTwd,tripleDiscountTwd,quadDiscountTwd,starterAddonPriceTwd,starterFreeFromCourses} = req.body ?? {};
   if (typeof enabled !== "boolean" || !Number.isSafeInteger(discountTwd) || discountTwd < 0) throw new CohortCheckoutError("請提供啟用狀態與非負整數折扣金額");
   for (const tier of [tripleDiscountTwd,quadDiscountTwd]) {
     if (tier !== undefined && (!Number.isSafeInteger(tier) || tier < 0)) throw new CohortCheckoutError("三門與四門以上的折扣須為非負整數");
   }
+  if (starterAddonPriceTwd !== undefined && (!Number.isSafeInteger(starterAddonPriceTwd) || starterAddonPriceTwd < 0)) throw new CohortCheckoutError("幼幼班加購價須為非負整數");
+  if (starterFreeFromCourses !== undefined && (!Number.isSafeInteger(starterFreeFromCourses) || starterFreeFromCourses < 2 || starterFreeFromCourses > MAX_ORDER_COURSES)) throw new CohortCheckoutError(`幼幼班免費的門數須為 2 到 ${MAX_ORDER_COURSES} 的整數`);
   // A tier left out of the request keeps whatever was stored before.
-  const previous = await readDualCourseOffer() as { tripleDiscountTwd?: unknown; quadDiscountTwd?: unknown };
+  const previous = await readDualCourseOffer() as { tripleDiscountTwd?: unknown; quadDiscountTwd?: unknown; starterAddonPriceTwd?: unknown; starterFreeFromCourses?: unknown };
   const keep = (sent: unknown, stored: unknown) => sent ?? (Number.isSafeInteger(stored) ? stored : undefined);
   const triple = keep(tripleDiscountTwd, previous.tripleDiscountTwd), quad = keep(quadDiscountTwd, previous.quadDiscountTwd);
-  const value = {enabled,discountTwd,...(triple === undefined ? {} : {tripleDiscountTwd: triple}),...(quad === undefined ? {} : {quadDiscountTwd: quad})} as {enabled:boolean;discountTwd:number};
+  const addon = keep(starterAddonPriceTwd, previous.starterAddonPriceTwd), freeFrom = keep(starterFreeFromCourses, previous.starterFreeFromCourses);
+  const value = {enabled,discountTwd,...(triple === undefined ? {} : {tripleDiscountTwd: triple}),...(quad === undefined ? {} : {quadDiscountTwd: quad}),
+    ...(addon === undefined ? {} : {starterAddonPriceTwd: addon}),...(freeFrom === undefined ? {} : {starterFreeFromCourses: freeFrom})} as {enabled:boolean;discountTwd:number};
   await db.insert(commerceSettingsTable).values({key:"dual_course_offer",value}).onConflictDoUpdate({
     target:commerceSettingsTable.key,set:{value,updatedAt:new Date()},
   });
   res.json(await offerPayload());
 }));
+// The after-seminar prices (說明會限定方案), shown on /seminar-offer and charged only to orders that ask for them.
+async function seminarOfferPayload() {
+  const offer = await readSeminarOffer();
+  const courses = await db.select({slug:coursesTable.slug,title:coursesTable.title}).from(coursesTable).where(inArray(coursesTable.slug,[...SEMINAR_GIFT_COURSES]));
+  const title = (slug:string) => courses.find(c => c.slug === slug)?.title ?? slug;
+  // voucherMode: the gift comes with one class voucher of that mode (null = course access only).
+  const gifts = await Promise.all(offer.giftCourseSlugs.map(async slug => ({slug,title:title(slug),voucherMode:(await seminarGiftPlan(db,slug)).voucherMode})));
+  return { ...offer, gifts,
+    giftChoices: SEMINAR_GIFT_COURSES.map(slug => ({slug,title:title(slug)})) };
+}
+router.get("/seminar-offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await seminarOfferPayload()); }));
+router.get("/admin/seminar-offer",admin,run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await seminarOfferPayload()); }));
+router.put("/admin/seminar-offer",requireSameOrigin,admin,run(async (req,res) => {
+  const {enabled,entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd,giftCourseSlugs} = req.body ?? {};
+  if (typeof enabled !== "boolean" || ![entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd].every(validSeminarPrice)) throw new CohortCheckoutError("請提供啟用狀態與三個正整數價格");
+  if (!validSeminarGifts(giftCourseSlugs)) throw new CohortCheckoutError("贈送課程選項無效");
+  const value = {enabled,entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd,giftCourseSlugs} as unknown as {enabled:boolean;discountTwd:number};
+  await db.insert(commerceSettingsTable).values({key:SEMINAR_OFFER_KEY,value}).onConflictDoUpdate({
+    target:commerceSettingsTable.key,set:{value,updatedAt:new Date()},
+  });
+  res.json(await seminarOfferPayload());
+}));
 router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => {
   let bundleId:string|undefined;
   try {
     const b = req.body ?? {};
-    for (const key of ["attendancePolicyVersion","bundleOfferCode","paymentMethod","name","email","phone","password","contractVersion","partnerCode","coupon","couponCode","discountCode","referralCode","source"]) {
+    for (const key of ["attendancePolicyVersion","bundleOfferCode","seminarOfferCode","paymentMethod","name","email","phone","password","contractVersion","partnerCode","coupon","couponCode","discountCode","referralCode","source"]) {
       if (b[key] !== undefined && (typeof b[key] !== "string" || b[key].length > 500)) throw new CohortCheckoutError("結帳欄位格式無效");
     }
     validateBundleInput(b);
@@ -69,7 +100,7 @@ router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => 
       passwordHash = await (await import("bcryptjs")).hash(b.password,10);
     }
     const statusToken = crypto.randomBytes(32).toString("hex");
-    const row = await db.transaction(async tx => {
+    const row = await withLocalRetry(() => db.transaction(async tx => {
       let userId = req.session.userId;
       if (!userId) {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${email},0))`);
@@ -88,10 +119,12 @@ router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => 
         const [referrer] = await tx.select({id:usersTable.id}).from(usersTable).where(eq(usersTable.referralCode,b.referralCode.trim().toUpperCase()));
         if (referrer && referrer.id !== userId) await tx.update(usersTable).set({referredBy:referrer.id}).where(and(eq(usersTable.id,userId),sql`${usersTable.referredBy} IS NULL`));
       }
+      await guardLocalCheckout(tx, userId, b);
       return reserveCourseBundle(tx,{...b,userId,statusTokenHash:hash(statusToken),ipAddress:req.ip ?? null});
-    });
+    }));
     const previous = row.checkoutData.checkout;
     if (previous && typeof previous === "object") {
+      if (localForm(row.gateway)) throw new CohortCheckoutError("原訂單付款狀態待確認，請勿重複付款。",409);
       res.json({bundleId:row.id,registrationId:row.id,statusToken,expiresAt:row.expiresAt,amountTwd:row.amountTwd,resumed:true,...previous,checkout:previous}); return;
     }
     bundleId = row.id;
@@ -121,7 +154,7 @@ router.get("/course-bundles/:id/status",run(async (req,res) => {
   if (!row || (row.userId !== req.session.userId && (!token || !row.statusTokenHash || hash(token) !== row.statusTokenHash))) throw new CohortCheckoutError("找不到訂單",404);
   const current = await db.transaction(tx => refreshBundle(tx,row));
   res.setHeader("Cache-Control","no-store");
-  res.json({bundle:serialize(current),...(current.status === "held" && current.paymentStatus === "pending" && current.expiresAt > new Date() && current.checkoutData.checkout ? {checkout:current.checkoutData.checkout} : {})});
+  res.json({bundle:serialize(current),paymentNotice:req.query.checkPayment === "1" ? await paymentNotice(current) : undefined,...(!localForm(current.gateway) && current.status === "held" && current.paymentStatus === "pending" && current.expiresAt > new Date() && current.checkoutData.checkout ? {checkout:current.checkoutData.checkout} : {})});
 }));
 router.get("/admin/orders/:orderId/party",admin,run(async (req,res) => {
   const orderId = Number(req.params.orderId);

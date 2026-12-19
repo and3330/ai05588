@@ -6,6 +6,8 @@ import { coursesTable, productsTable, productPlansTable as plans, courseEnrollme
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
 import { redeemCourseSeat } from "../lib/courseSeats";
+import { adminBookVoucher, adminVoucherBookingInput } from "../lib/adminVoucherBooking";
+import { requireCourseOperations } from "../lib/courseOperationsAccess";
 import { hasStudentHistory, MONTHLY_LIVE_PLAN, readStaffContent } from "../lib/timedCourseAccess";
 import { issueCourseVoucher, revokeCourseVoucher, voucherStatus } from "../lib/courseVouchers";
 import { availableStaffBundles, readStaffBundleOffers } from "../lib/staffBundleOffers";
@@ -79,7 +81,7 @@ router.get("/course-seats/me", run(async (req, res) => {
     return {...publicSeat, status:voucherStatus(row)};
   }) });
 }));
-router.get("/admin/course-vouchers", admin, run(async (req, res) => {
+router.get("/admin/course-vouchers", requireCourseOperations, run(async (req, res) => {
   const courseId = Number(req.query.courseId);
   if (!Number.isSafeInteger(courseId) || courseId <= 0 || (req.query.email !== undefined && typeof req.query.email !== "string")) throw new CohortCheckoutError("課程或 Email 格式不正確");
   const email = typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
@@ -89,7 +91,7 @@ router.get("/admin/course-vouchers", admin, run(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json({ vouchers: rows.map(({seat, ...user}) => ({...seat, ...user, status: voucherStatus(seat)})) });
 }));
-router.post("/admin/course-vouchers", requireSameOrigin, admin, run(async (req, res) => {
+router.post("/admin/course-vouchers", requireSameOrigin, requireCourseOperations, run(async (req, res) => {
   const b = req.body;
   if (!b || !Number.isSafeInteger(b.courseId) || b.courseId <= 0 || typeof b.userEmail !== "string" || b.userEmail.length > 254 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.userEmail.trim()) || ![...modes, "any"].includes(b.deliveryMode) ||
@@ -98,10 +100,19 @@ router.post("/admin/course-vouchers", requireSameOrigin, admin, run(async (req, 
   const voucher = await db.transaction(tx => issueCourseVoucher(tx, req.session.userId!, b));
   res.status(201).json({ voucher: {...voucher, status: voucherStatus(voucher)} });
 }));
-router.post("/admin/course-vouchers/:id/revoke", requireSameOrigin, admin, run(async (req, res) => {
+router.post("/admin/course-vouchers/:id/revoke", requireSameOrigin, requireCourseOperations, run(async (req, res) => {
   if (typeof req.body?.reason !== "string") throw new CohortCheckoutError("請填寫收回原因");
   const voucher = await db.transaction(tx => revokeCourseVoucher(tx,req.session.userId!,String(req.params.id),req.body.reason));
   res.json({voucher:{...voucher,status:voucherStatus(voucher)}});
+}));
+router.post("/admin/course-vouchers/:id/redeem", requireSameOrigin, requireCourseOperations, run(async (req, res) => {
+  const parsed = adminVoucherBookingInput.safeParse(req.body);
+  if (!parsed.success || !String(req.params.id).length || String(req.params.id).length > 128) {
+    throw new CohortCheckoutError("請選擇有效實體梯次並填寫代選原因");
+  }
+  res.json(await db.transaction(tx => adminBookVoucher(
+    tx, req.session.userId!, String(req.params.id), parsed.data.cohortId, parsed.data.reason,
+  )));
 }));
 router.post("/course-seats/:id/redeem", requireSameOrigin, run(async (req, res) => {
   if (!req.session.userId) throw new CohortCheckoutError("請先登入", 401);

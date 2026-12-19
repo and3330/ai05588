@@ -53,6 +53,14 @@ export async function handleStripeWebhook(req: Request, res: Response) {
   }
 
   try {
+    // Digital products (e-books, skill packs) are settled by their own flow and go no further.
+    // Every other payment continues below exactly as before.
+    if ((event.data?.object as { metadata?: Record<string, string> | null } | undefined)?.metadata?.kind === "digital_product") {
+      const { handleDigitalProductStripeEvent } = await import("./lib/digitalProductGateway");
+      await handleDigitalProductStripeEvent(event);
+      res.status(200).json({ received: true });
+      return;
+    }
     if (event.type.startsWith("checkout.session.")) {
       const session = event.data.object as Stripe.Checkout.Session;
       const reference = session.metadata?.cohortReference || session.client_reference_id || "";
@@ -99,6 +107,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         } else {
           await handleCheckoutCompleted(session);
         }
+        // Any course purchase this session completed gets the HK invoice by email, once.
+        void (await import("./lib/hkInvoice")).autoSendHkInvoiceForPayment({ stripeSessionId: session.id });
         break;
       }
       case "checkout.session.expired": {
@@ -540,6 +550,10 @@ async function handleLandingPurchaseCompleted(session: Stripe.Checkout.Session) 
   } else {
     console.log(`User already exists (${customerEmail}), purchase recorded. No password email needed.`);
   }
+  if (!isGlobal) await (await import("./lib/entrepreneurFulfillment")).afterLandingPurchase({
+    gateway: "stripe", sessionId: session.id, userId, email: customerEmail, name: customerName,
+    isNewUser, planCode: welcomePlanCode, courseSlugs: welcomeCourseSlugs,
+  });
 
   if (isGlobal) {
     // Skip TW-specific agreement email + LINE/ManyChat for global purchases.

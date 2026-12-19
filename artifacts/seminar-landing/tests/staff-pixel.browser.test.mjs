@@ -16,7 +16,7 @@ try {
     const u = new URL(r.url());
     if (u.origin === "https://icta-webinar.com") return r.respond({ contentType: "text/html", body: "<html><body>Mock registration form</body></html>" });
     if (u.pathname === "/api/sellcase/registration") return r.respond({ contentType: "application/json", body: JSON.stringify({ canRegister: true, webinarId, registrationUrl: `https://icta-webinar.com/register/${webinarId}`, webinarTitle: "測試" }) });
-    if (u.pathname === "/api/course-bundles/pixel-test/status") return r.respond({ contentType: "application/json", body: JSON.stringify({ bundle: { id: "pixel-test", status: paid ? "confirmed" : "held", paymentStatus: paid ? "paid" : "pending", amountTwd: 12800, items: [{ planCode: "ai-staff-package-live", courseTitle: "AI 超級主理人" }] } }) });
+    if (u.pathname === "/api/course-bundles/pixel-test/status") return r.respond({ contentType: "application/json", body: JSON.stringify({ bundle: { id: "pixel-test", status: paid ? "confirmed" : "held", paymentStatus: paid ? "paid" : "pending", amountTwd: 12800, items: [{ planCode: "ai-staff-package-live", courseTitle: "AI 超級員工" }] } }) });
     if (u.pathname.startsWith("/api/")) return r.respond({ contentType: "application/json", body: "{}" });
     if (u.hostname.includes("facebook")) return r.abort();
     return r.continue();

@@ -5,6 +5,267 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type DigitalProductInfoCurrency =
+  (typeof DigitalProductInfoCurrency)[keyof typeof DigitalProductInfoCurrency];
+
+export const DigitalProductInfoCurrency = {
+  USD: "USD",
+} as const;
+
+export type DigitalProductInfoLangsItem =
+  (typeof DigitalProductInfoLangsItem)[keyof typeof DigitalProductInfoLangsItem];
+
+export const DigitalProductInfoLangsItem = {
+  zh: "zh",
+  en: "en",
+} as const;
+
+export type DigitalProductInfoGatewaysItem =
+  (typeof DigitalProductInfoGatewaysItem)[keyof typeof DigitalProductInfoGatewaysItem];
+
+export const DigitalProductInfoGatewaysItem = {
+  airwallex: "airwallex",
+  stripe: "stripe",
+  ecpay: "ecpay",
+  newebpay: "newebpay",
+} as const;
+
+export interface DigitalProductInfo {
+  slug: string;
+  name: string;
+  /** @nullable */
+  nameEn: string | null;
+  priceUsdCents: number;
+  /** @nullable */
+  priceTwd: number | null;
+  currency: DigitalProductInfoCurrency;
+  langs: DigitalProductInfoLangsItem[];
+  gateways: DigitalProductInfoGatewaysItem[];
+}
+
+export type DigitalCheckoutInputLang =
+  (typeof DigitalCheckoutInputLang)[keyof typeof DigitalCheckoutInputLang];
+
+export const DigitalCheckoutInputLang = {
+  zh: "zh",
+  en: "en",
+} as const;
+
+export type DigitalCheckoutInputGateway =
+  (typeof DigitalCheckoutInputGateway)[keyof typeof DigitalCheckoutInputGateway];
+
+export const DigitalCheckoutInputGateway = {
+  airwallex: "airwallex",
+  stripe: "stripe",
+  ecpay: "ecpay",
+  newebpay: "newebpay",
+} as const;
+
+export type DigitalCheckoutInputAttribution = { [key: string]: string };
+
+export interface DigitalCheckoutInput {
+  lang: DigitalCheckoutInputLang;
+  name: string;
+  email: string;
+  /**
+   * @minLength 6
+   * @maxLength 200
+   */
+  password: string;
+  gateway?: DigitalCheckoutInputGateway;
+  referralCode?: string;
+  attribution?: DigitalCheckoutInputAttribution;
+}
+
+/**
+ * Signed form fields, only for a local hosted checkout. Never log.
+ */
+export type DigitalCheckoutLinkFields = { [key: string]: string };
+
+export interface DigitalCheckoutLink {
+  url: string;
+  orderNo: string;
+  /** Signed form fields, only for a local hosted checkout. Never log. */
+  fields?: DigitalCheckoutLinkFields;
+}
+
+export type DigitalOrderStatusStatus =
+  (typeof DigitalOrderStatusStatus)[keyof typeof DigitalOrderStatusStatus];
+
+export const DigitalOrderStatusStatus = {
+  pending: "pending",
+  paid: "paid",
+  refunded: "refunded",
+  duplicate: "duplicate",
+} as const;
+
+export type DigitalOrderStatusLang =
+  (typeof DigitalOrderStatusLang)[keyof typeof DigitalOrderStatusLang];
+
+export const DigitalOrderStatusLang = {
+  zh: "zh",
+  en: "en",
+} as const;
+
+export type DigitalOrderStatusCurrency =
+  (typeof DigitalOrderStatusCurrency)[keyof typeof DigitalOrderStatusCurrency];
+
+export const DigitalOrderStatusCurrency = {
+  USD: "USD",
+  TWD: "TWD",
+} as const;
+
+export interface DigitalOrderStatus {
+  status: DigitalOrderStatusStatus;
+  orderNo: string;
+  productName: string;
+  lang: DigitalOrderStatusLang;
+  priceUsdCents: number;
+  /** @nullable */
+  priceTwd: number | null;
+  currency: DigitalOrderStatusCurrency;
+  /** @nullable */
+  accountExisting: boolean | null;
+}
+
+export interface DigitalLocalNotification {
+  [key: string]: string;
+}
+
+export type NotificationEmailStatus =
+  (typeof NotificationEmailStatus)[keyof typeof NotificationEmailStatus];
+
+export const NotificationEmailStatus = {
+  pending: "pending",
+  processing: "processing",
+  retry: "retry",
+  sent: "sent",
+  failed: "failed",
+  needs_review: "needs_review",
+} as const;
+
+export interface NotificationEmail {
+  id: string;
+  kind: string;
+  /** @nullable */
+  reference: string | null;
+  recipient: string;
+  subject: string;
+  status: NotificationEmailStatus;
+  attempts: number;
+  /** @nullable */
+  errorCode: string | null;
+  createdAt: string;
+  nextAttemptAt: string;
+  /** @nullable */
+  sentAt: string | null;
+}
+
+export interface NotificationEmailPage {
+  items: NotificationEmail[];
+  total: number;
+  page: number;
+  pageSize: number;
+  deliveryEnabled: boolean;
+}
+
+export interface NotificationEmailRetryResult {
+  message: string;
+}
+
+export type AdminOrderArchiveInputSource =
+  (typeof AdminOrderArchiveInputSource)[keyof typeof AdminOrderArchiveInputSource];
+
+export const AdminOrderArchiveInputSource = {
+  order: "order",
+  purchase: "purchase",
+} as const;
+
+export interface AdminOrderArchiveInput {
+  source: AdminOrderArchiveInputSource;
+  archived: boolean;
+}
+
+export type AdminOrderArchiveResultSource =
+  (typeof AdminOrderArchiveResultSource)[keyof typeof AdminOrderArchiveResultSource];
+
+export const AdminOrderArchiveResultSource = {
+  order: "order",
+  purchase: "purchase",
+} as const;
+
+export interface AdminOrderArchiveResult {
+  success: boolean;
+  id: number;
+  source: AdminOrderArchiveResultSource;
+  archived: boolean;
+  /** @nullable */
+  archivedAt: string | null;
+}
+
+export type CohortScheduleInputDeliveryMode =
+  (typeof CohortScheduleInputDeliveryMode)[keyof typeof CohortScheduleInputDeliveryMode];
+
+export const CohortScheduleInputDeliveryMode = {
+  physical: "physical",
+  live: "live",
+} as const;
+
+export type CohortScheduleInputStatus =
+  (typeof CohortScheduleInputStatus)[keyof typeof CohortScheduleInputStatus];
+
+export const CohortScheduleInputStatus = {
+  draft: "draft",
+  open: "open",
+  closed: "closed",
+  cancelled: "cancelled",
+} as const;
+
+export interface CohortScheduleSession {
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface CohortScheduleInput {
+  /** @minimum 1 */
+  courseId: number;
+  name: string;
+  location: string;
+  deliveryMode?: CohortScheduleInputDeliveryMode;
+  /** @minimum 0 */
+  newStudentPriceTwd?: number;
+  /** @minimum 0 */
+  alumniPriceTwd?: number;
+  /** @minimum 0 */
+  priceTwd?: number;
+  /** @minimum 1 */
+  capacity: number;
+  signupDeadline: string;
+  sessions: CohortScheduleSession[];
+  status: CohortScheduleInputStatus;
+  /** @nullable */
+  notes?: string | null;
+  /**
+   * 子管理員建立新梯次時必填，價格、課程與授課方式取自此梯次
+   * @minimum 1
+   */
+  templateCohortId?: number;
+}
+
+export interface AdminVoucherBookingInput {
+  /** @minimum 1 */
+  cohortId: number;
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  reason: string;
+}
+
+export interface VoucherBookingResult {
+  registrationId: string;
+}
+
 export interface FinanceForeignCurrency {
   count: number;
   total: number;
@@ -495,6 +756,7 @@ export const LessonContentItemType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;
 
 export interface LessonContentItem {
@@ -633,6 +895,7 @@ export const AdminContentType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;
 
 export interface AdminContent {
@@ -682,6 +945,7 @@ export const AdminContentInputType = {
   subtitle: "subtitle",
   keypoint: "keypoint",
   image: "image",
+  attachment: "attachment",
 } as const;
 
 export interface AdminContentInput {
@@ -1110,3 +1374,24 @@ export type GetAdminFinanceAdRoasParams = {
    */
   days?: number;
 };
+
+export type ListNotificationEmailsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
+  page?: number;
+  status?: ListNotificationEmailsStatus;
+};
+
+export type ListNotificationEmailsStatus =
+  (typeof ListNotificationEmailsStatus)[keyof typeof ListNotificationEmailsStatus];
+
+export const ListNotificationEmailsStatus = {
+  pending: "pending",
+  processing: "processing",
+  retry: "retry",
+  sent: "sent",
+  failed: "failed",
+  needs_review: "needs_review",
+} as const;

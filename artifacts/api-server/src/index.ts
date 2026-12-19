@@ -1,5 +1,5 @@
 import app from "./app";
-import { migrateCohortDelivery } from "./lib/migrateCohortDelivery";
+import { migrateCohortDelivery, migrateReplaysAndSeminars } from "./lib/migrateCohortDelivery";
 import { migrateNewsletterApproval } from "./lib/newsletterSend";
 import { migrateNewsletterSequences } from "./lib/newsletterSequence";
 import { db, pool } from "@workspace/db";
@@ -7,6 +7,7 @@ import { usersTable, newsletterCampaignsTable, newsletterSendLogsTable } from "@
 import { eq, and, sql } from "drizzle-orm";
 import { seedLessons } from "./seed-lessons";
 import { seedProducts } from "./seed-products";
+import { seedDigitalProducts } from "./seed-digital-products";
 import { applyConfirmedCatalog } from "./lib/applyConfirmedCatalog";
 import { seedCourses } from "./seed-courses";
 import bcrypt from "bcryptjs";
@@ -141,6 +142,7 @@ async function startup() {
   // Production schema changes use managed publishing, never runtime DDL.
   if (process.env.NODE_ENV !== "production") {
     await migrateCohortDelivery();
+    await migrateReplaysAndSeminars();
     await migrateNewsletterApproval();
     await migrateNewsletterSequences();
   }
@@ -149,6 +151,7 @@ async function startup() {
   await seedLessons();
   await seedCourses();
   await seedProducts();
+  await seedDigitalProducts();
   await migrateEmbeddingDimension();
   await migrateCourseAccessLevels();
   await applyConfirmedCatalog();
@@ -178,5 +181,6 @@ startup().then(() => {
       setInterval(confirmPendingCommissions, 60 * 60 * 1000);
     });
     import("./lib/newsletterSend").then(({ startNewsletterScheduler }) => startNewsletterScheduler());
+    import("./lib/notificationWorker").then(({ startNotificationWorker }) => startNotificationWorker());
   });
 });

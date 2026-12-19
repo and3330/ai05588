@@ -1,7 +1,6 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { pool } from "@workspace/db";
-import { getBaseUrl } from "./base-url";
 import { getResend } from "./newsletterSend";
+import { unsubscribeHeaders, unsubscribeUrl } from "./newsletterUnsubscribe";
 
 /**
  * Automatic email sequences.
@@ -30,23 +29,8 @@ export type SequenceSender = (mail: SequenceMail) => Promise<string | null>;
 
 function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)); }
 
-function unsubscribeSecret() {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) throw new Error("SESSION_SECRET is required for unsubscribe links");
-  return secret;
-}
-export function unsubscribeToken(subscriberId: number) {
-  return createHmac("sha256", unsubscribeSecret()).update(`newsletter-unsubscribe:${subscriberId}`).digest("base64url").slice(0, 32);
-}
-export function unsubscribeTokenMatches(subscriberId: number, presented: string | undefined) {
-  if (!presented || !Number.isInteger(subscriberId) || subscriberId <= 0) return false;
-  const expected = Buffer.from(unsubscribeToken(subscriberId));
-  const given = Buffer.from(presented);
-  return expected.length === given.length && timingSafeEqual(expected, given);
-}
-export function unsubscribeUrl(subscriberId: number) {
-  return `${getBaseUrl()}/api/newsletter/unsubscribe?s=${subscriberId}&t=${unsubscribeToken(subscriberId)}`;
-}
+// One unsubscribe link for the whole newsletter system: see newsletterUnsubscribe.ts.
+export { unsubscribeUrl };
 
 const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" };
 export function escapeHtml(value: string) {
@@ -72,7 +56,7 @@ export const resendSender: SequenceSender = async (mail) => {
   const result = await resend.emails.send({
     from: process.env.RESEND_FROM_EMAIL || "AI大學|AI University <onboarding@resend.dev>",
     to: [mail.to], replyTo: REPLY_TO, subject: mail.subject, html: mail.html,
-    headers: { "List-Unsubscribe": `<${mail.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    headers: unsubscribeHeaders(mail.unsubscribeUrl),
   });
   if (result.error) throw new Error(result.error.message);
   return result.data?.id ?? null;

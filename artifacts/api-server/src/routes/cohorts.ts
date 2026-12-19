@@ -1,5 +1,6 @@
+import { starterCalendar } from "../lib/starterCalendar";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { cohortRegistrationsTable as registrations, physicalCohortsTable as cohorts, coursesTable, usersTable } from "@workspace/db/schema";
 import { requireSameOrigin } from "../lib/require-same-origin";
@@ -7,6 +8,7 @@ import { assertSafeCohortEdit, CANCELLED_COHORT_REVIEW_REASON, CohortInputError,
 import { transferCohort } from "../lib/cohortTransfer";
 import { cancelCohortHold } from "../lib/cancelCohortHold";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
+import { requireCourseOperations, assertUnchangedCohortPricing } from "../lib/courseOperationsAccess";
 
 const router: IRouter = Router();
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -17,17 +19,7 @@ const run = (fn: (req: Request, res: Response) => Promise<unknown>) => async (re
     next(error);
   }
 };
-const requireAdmin = run(async (req, res) => {
-  // Used as a separate route handler below; next is intentionally not used in run.
-  if (!req.session.userId) throw new CohortInputError("未登入", 401);
-  const [user] = await db.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, req.session.userId));
-  if (user?.role !== "admin") throw new CohortInputError("沒有管理員權限", 403);
-  res.locals.cohortAdmin = true;
-});
-async function admin(req: Request, res: Response, next: NextFunction) {
-  await requireAdmin(req, res, next);
-  if (res.locals.cohortAdmin) next();
-}
+const admin = requireCourseOperations;
 
 function routeId(req: Request) { return positiveInteger(Number(req.params.id), "班次 ID"); }
 async function lockCohort(tx: Tx, id: number): Promise<Cohort> {
@@ -76,15 +68,23 @@ async function listCohorts(adminView: boolean, courseSlug?: string) {
     });
   });
 }
+router.get("/public/starter-calendar", async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.json({ classes: await starterCalendar() });
+  } catch {
+    res.status(503).json({ error: "講座場次暫時無法載入" });
+  }
+});
 /**
- * The public class calendar on the home page: every open or closed class of an active course
+ * The public class calendar on the home page: open classes before their signup deadline
  * whose sessions run from a month ago onwards. Read-only and lock-free, unlike /cohorts, because
  * every home page visit asks for it; seats left count confirmed and still-held bookings.
  */
 router.get("/public/class-calendar", run(async (_req, res) => {
   const rows = await db.select({ cohort: cohorts, courseSlug: coursesTable.slug, courseTitle: coursesTable.title })
     .from(cohorts).innerJoin(coursesTable, eq(cohorts.courseId, coursesTable.id))
-    .where(and(inArray(cohorts.status, ["open", "closed"]), eq(coursesTable.isActive, true)));
+    .where(and(eq(cohorts.status, "open"), gt(cohorts.signupDeadline, new Date()), eq(coursesTable.isActive, true)));
   const since = Date.now() - 31 * 24 * 3600 * 1000;
   const shown = rows.filter(({ cohort }) => cohort.sessions.some((session) => Date.parse(session.endsAt) >= since));
   const ids = shown.map(({ cohort }) => cohort.id);
@@ -93,7 +93,7 @@ router.get("/public/class-calendar", run(async (_req, res) => {
     count: sql<number>`count(*) filter (where ${registrations.status} = 'confirmed' or (${registrations.status} = 'held' and ${registrations.expiresAt} > now()))::int`,
   }).from(registrations).where(inArray(registrations.cohortId, ids)).groupBy(registrations.cohortId) : [];
   const takenBy = new Map(taken.map((row) => [row.cohortId, row.count]));
-  res.set("Cache-Control", "public, max-age=60");
+  res.set("Cache-Control", "no-store");
   res.json({ classes: shown.map(({ cohort, courseSlug, courseTitle }) => ({
     id: cohort.id, courseSlug, courseTitle, name: cohort.name, location: cohort.location, deliveryMode: cohort.deliveryMode,
     status: cohort.status, signupDeadline: cohort.signupDeadline, sessions: cohort.sessions,
@@ -109,8 +109,17 @@ router.get("/admin/cohorts", admin, run(async (_req, res) => {
   res.json({ cohorts: await listCohorts(true) });
 }));
 router.post("/admin/cohorts", admin, requireSameOrigin, run(async (req, res) => {
-  const input = parseCohortInput(req.body);
   const result = await db.transaction(async (tx) => {
+    let body = req.body;
+    if (res.locals.courseOperatorRole === "sub_admin") {
+      const templateId = positiveInteger(req.body?.templateCohortId, "價格參考梯次 ID");
+      const template = await lockCohort(tx, templateId);
+      assertUnchangedCohortPricing(req.body, template);
+      if (req.body.status !== "draft") throw new CohortCheckoutError("子管理員新增或複製梯次須先儲存為草稿", 403);
+      body = { ...req.body, courseId: template.courseId, deliveryMode: template.deliveryMode,
+        newStudentPriceTwd: template.newStudentPriceTwd, alumniPriceTwd: template.alumniPriceTwd };
+    }
+    const input = parseCohortInput(body);
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.id, input.courseId));
     if (!course) throw new CohortInputError("找不到課程", 404);
     if (input.status === "open" && !course.isActive) throw new CohortInputError("課程尚未開放");
@@ -125,6 +134,7 @@ router.patch("/admin/cohorts/:id", admin, requireSameOrigin, run(async (req, res
   const result = await db.transaction(async (tx) => {
     const current = await lockCohort(tx, id);
     if (current.version !== version) throw new CohortInputError("班次已由其他管理員更新，請重新整理", 409);
+    if (res.locals.courseOperatorRole === "sub_admin") assertUnchangedCohortPricing(req.body, current);
     const next = parseCohortInput({
       ...current, priceTwd: current.newStudentPriceTwd, signupDeadline: current.signupDeadline.toISOString(), ...req.body,
       // A legacy price-only PATCH must override the merged current new price.

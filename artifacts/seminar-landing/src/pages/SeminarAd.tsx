@@ -17,7 +17,7 @@ const INCLUDES = [
   "不用寫程式，如何用 AI 做出「以前要花上百萬」的系統",
   "從零打造：形象網站、自動收款、LINE Bot、AI 客服",
   "拆解真實案例，看學員如何做出自己的賺錢系統",
-  "免費線上直播說明會，聽完再決定要不要學",
+  "免費 75 分鐘線上說明會，聽完再決定要不要學",
 ];
 
 function SignupCard({ compact = false }: { compact?: boolean }) {
@@ -32,7 +32,7 @@ function SignupCard({ compact = false }: { compact?: boolean }) {
         <span className="text-lg text-muted-foreground line-through mb-1">NT$500</span>
       </div>
       <p className="text-sm text-muted-foreground mb-6">
-        30 分鐘線上直播・報名後透過 Email / LINE 提供上課連結
+        75 分鐘線上說明會・報名後透過 Email / LINE 提供上課連結
       </p>
       <button
         onClick={() => openSeminarRegistration("seminar-ad")}
@@ -142,8 +142,8 @@ function StudentShowcaseSection() {
 
 export default function SeminarAd() {
   useEffect(() => {
-    document.title = "免費說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統";
-    // 30 分鐘線上直播，與首頁報名同一場 SellCase 說明會
+    document.title = "免費 75 分鐘線上說明會｜AI 創業家 — 不用寫程式，用 AI 做出賺錢系統";
+    // 75 分鐘線上說明會，與首頁報名同一場 SellCase 說明會
     tracking.viewContent("seminar-ad");
     window.scrollTo(0, 0);
   }, []);
@@ -189,7 +189,7 @@ export default function SeminarAd() {
             電商網站 × 課程網站 × CRM 系統 × LINE BOT 串接 × 課程報名頁 × AI 夥伴
           </p>
           <p className="text-sm md:text-base text-muted-foreground">
-            AI 創業家｜免費線上說明會，30 分鐘帶你看懂怎麼做
+            AI 創業家｜免費 75 分鐘線上說明會，帶你看懂怎麼做
           </p>
         </motion.div>
 

@@ -12,7 +12,7 @@ const field = "w-full rounded-xl border border-border bg-background px-3 py-2 te
 const label = "block text-xs font-bold text-muted-foreground mb-1";
 
 export function CohortForm({
-  initial, courses, saving, serverError, isNew, draftOnly = false, hasBookings = false, onSubmit, onCancel,
+  initial, courses, saving, serverError, isNew, draftOnly = false, hasBookings = false, readOnlyPricing = false, onSubmit, onCancel,
 }: {
   initial: CohortFormValues;
   courses: CourseOption[];
@@ -21,6 +21,7 @@ export function CohortForm({
   isNew: boolean;
   draftOnly?: boolean;
   hasBookings?: boolean;
+  readOnlyPricing?: boolean;
   onSubmit: (v: CohortFormValues) => void;
   onCancel: () => void;
 }) {
@@ -43,7 +44,7 @@ export function CohortForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="cohort-course" className={label}>課程</label>
-          <select id="cohort-course" className={field} value={v.courseId} onChange={(e) => set("courseId", e.target.value)} disabled={hasBookings}>
+          <select id="cohort-course" className={field} value={v.courseId} onChange={(e) => set("courseId", e.target.value)} disabled={hasBookings || readOnlyPricing}>
             <option value="">選擇線上課程</option>
             {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
@@ -55,7 +56,7 @@ export function CohortForm({
         </div>
         <div>
           <label htmlFor="cohort-delivery" className={label}>授課方式</label>
-          <select id="cohort-delivery" className={field} value={v.deliveryMode ?? "physical"} disabled={hasBookings} onChange={(e) => set("deliveryMode", e.target.value as "physical" | "live")}>
+          <select id="cohort-delivery" className={field} value={v.deliveryMode ?? "physical"} disabled={hasBookings || readOnlyPricing} onChange={(e) => set("deliveryMode", e.target.value as "physical" | "live")}>
             <option value="physical">實體課</option>
             <option value="live">直播課</option>
           </select>
@@ -66,9 +67,11 @@ export function CohortForm({
           <input id="cohort-location" className={field} value={v.location} onChange={(e) => set("location", e.target.value)} placeholder={v.deliveryMode === "live" ? "例如：Zoom" : "台北市中山區..."} />
           {v.deliveryMode === "live" && <p className="mt-1 text-xs text-muted-foreground">請填平台名稱，勿填私人會議連結或密碼；切換授課方式後請確認此欄。</p>}
         </div>
-        {isStaff ? (
+        {readOnlyPricing ? (
+          <p className="sm:col-span-2 rounded-xl border p-3 text-sm" data-testid="note-cohort-locked-pricing">價格沿用原梯次，由管理員設定，子管理員不能變更。</p>
+        ) : isStaff ? (
           <div className="sm:col-span-2 rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs" data-testid="note-cohort-staff-pricing">
-            AI 超級主理人的梯次不另設單獨售價，學員費用由套裝與年度加購決定。請至
+            AI 超級員工的梯次不另設單獨售價，學員費用由套裝與年度加購決定。請至
             <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-cohort-staff-sales">銷售方案專屬設定</Link>
             調整。原有梯次價格欄位會原樣保留送出，不會被修改。
           </div>

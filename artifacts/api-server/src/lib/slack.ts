@@ -1,9 +1,10 @@
 import { WebClient } from '@slack/web-api';
+import type { DigitalPurchaseNotice } from "./digitalProductCore";
 
 let connectionSettings: any;
 async function getAccessToken() {
   if (connectionSettings && connectionSettings.settings.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
-    return connectionSettings.settings.access_token;
+    return connectionSettings.settings.access_token || connectionSettings.settings.oauth?.credentials?.access_token;
   }
 
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
@@ -23,7 +24,8 @@ async function getAccessToken() {
       headers: {
         'Accept': 'application/json',
         'X-Replit-Token': xReplitToken
-      }
+      },
+      signal: AbortSignal.timeout(8000),
     }
   ).then(res => res.json()).then((data: any) => data.items?.[0]);
 
@@ -37,10 +39,36 @@ async function getAccessToken() {
 
 async function getUncachableSlackClient() {
   const token = await getAccessToken();
-  return new WebClient(token);
+  return new WebClient(token, { timeout: 10000, retryConfig: { retries: 0 } });
 }
 
 const SLACK_CHANNEL_ID = "C0APF23R3TM";
+
+/** New digital sales only. Development/tests must never message the real channel. */
+export async function notifyDigitalPurchase(opts: DigitalPurchaseNotice) {
+  if (process.env.NODE_ENV !== "production") return;
+  const client = await getUncachableSlackClient();
+  const currency = (opts.currency || "USD").toUpperCase();
+  const amount = currency === "TWD"
+    ? `NT$ ${(opts.priceTwd ?? 0).toLocaleString("en-US")}`
+    : `${currency} ${(opts.priceUsdCents / 100).toFixed(2)}`;
+  const field = (label: string, value: string) => ({
+    type: "plain_text" as const, text: `${label}：\n${value}`.slice(0, 1900),
+  });
+  await client.chat.postMessage({
+    channel: SLACK_CHANNEL_ID,
+    text: `數位商品購買完成｜${opts.orderNo}`,
+    blocks: [
+      { type: "header", text: { type: "plain_text", text: "數位商品／員工包購買完成" } },
+      { type: "section", fields: [
+        field("訂單", opts.orderNo), field("商品", opts.productName),
+        field("姓名", opts.buyerName), field("Email", opts.buyerEmail),
+        field("實付金額", amount), field("語言", opts.lang === "en" ? "英文版" : "中文版"),
+        field("付款管道", opts.gateway),
+      ] },
+    ],
+  });
+}
 
 export async function notifyCoursePurchase(opts: {
   customerName: string;
@@ -49,6 +77,8 @@ export async function notifyCoursePurchase(opts: {
   currency: string;
   plan: string;
   gateway: string;
+  planTitle?: string;
+  orderNumber?: string;
 }) {
   try {
     const client = await getUncachableSlackClient();
@@ -56,7 +86,7 @@ export async function notifyCoursePurchase(opts: {
     const amountDisplay = cur === "TWD"
       ? `NT$ ${(opts.amount / 100).toLocaleString()}`
       : `${cur} ${(opts.amount / 100).toFixed(2)}`;
-    const planLabel =
+    const planLabel = opts.planTitle?.slice(0, 1800) || (
       opts.plan === "global-starter"
         ? "[GLOBAL] Starter ($99 USD)"
         : opts.plan === "global-full"
@@ -67,12 +97,12 @@ export async function notifyCoursePurchase(opts: {
               ? "[GLOBAL]"
               : opts.plan === "seminar"
                 ? "說明會限定優惠"
-                : "直接購買";
+                : "直接購買");
     const gatewayLabel = opts.gateway === "airwallex" ? "Airwallex" : opts.gateway === "stripe" ? "Stripe" : opts.gateway;
 
     await client.chat.postMessage({
       channel: SLACK_CHANNEL_ID,
-      text: `🎉 新課程購買完成`,
+      text: `🎉 新課程購買完成${opts.orderNumber ? `｜${opts.orderNumber}` : ""}`,
       blocks: [
         {
           type: "header",
@@ -90,9 +120,10 @@ export async function notifyCoursePurchase(opts: {
         },
       ],
     });
-    console.log(`Slack: course purchase notification sent for ${opts.customerEmail}`);
+    console.info("Slack course purchase notification accepted");
   } catch (err) {
-    console.error("Slack course purchase notification error:", err);
+    const code = (err as { data?: { error?: string } })?.data?.error;
+    console.error("Slack course purchase notification failed", { code: code || "SLACK_SEND_FAILED" });
   }
 }
 

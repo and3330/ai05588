@@ -1,14 +1,17 @@
 import React from "react";
 import { useGetMe } from "@workspace/api-client-react";
 import { Link, useLocation, useSearch } from "wouter";
-import { CalendarDays, Copy, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert, ArrowLeft } from "lucide-react";
+import { CalendarDays, Copy, Plus, MapPin, Edit, Trash2, Users, RefreshCw, AlertTriangle, Lock, PlayCircle, Ban, ShieldAlert, ArrowLeft, Layers, ChevronDown, Video } from "lucide-react";
+import { CohortBatchDialog } from "@/components/cohorts/cohort-batch-dialog";
+import { type RegionId, REGION_LABEL, REGION_ORDER, regionOf } from "@/lib/cohort-regions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CohortForm, type CourseOption } from "@/components/cohorts/cohort-form";
 import { STAFF_COURSE_SLUG, STAFF_SALES_HREF, courseWorkspaceHref } from "@/lib/course-center";
 import { CohortRoster } from "@/components/cohorts/cohort-roster";
+import { CohortReplaysAdmin } from "@/components/cohorts/cohort-replays-admin";
 import {
   type Cohort, type CohortFormValues, type CohortStatus, ApiError, COHORT_STATUS_LABEL, apiJson,
-  cohortToForm, emptyCohortForm, formToInput, formatSession, formatTaipeiDateTime, formatTwd, validateCohortForm,
+  cohortToForm, emptyCohortForm, newPhysicalCohortForm, formToInput, formatSession, formatTaipeiDateTime, formatTwd, validateCohortForm,
 } from "@/lib/cohorts";
 
 const STATUS_STYLE: Record<CohortStatus, string> = {
@@ -24,12 +27,12 @@ type Pending = { cohort: Cohort; action: "open" | "closed" | "cancelled" | "dele
 export default function AdminCohorts() {
   const { data: me, isLoading: meLoading } = useGetMe();
   if (meLoading) return <div className="h-40 rounded-2xl bg-muted animate-pulse" />;
-  if ((me as any)?.role !== "admin") {
+  if (!["admin", "sub_admin"].includes((me as any)?.role)) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">
         <ShieldAlert className="w-10 h-10 text-muted-foreground" />
         <h1 className="text-xl font-display font-bold">沒有權限</h1>
-        <p className="text-sm text-muted-foreground">梯次與報名管理僅限管理員使用。</p>
+        <p className="text-sm text-muted-foreground">梯次與報名管理僅限管理員或子管理員使用。</p>
       </div>
     );
   }
@@ -37,7 +40,9 @@ export default function AdminCohorts() {
 }
 
 /** Cross-course calendar/roster. When scopeCourseId is given (course workspace), the list is locked to that course. */
-export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCourseId?: number; embedded?: boolean } = {}) {
+export function CohortsManager({ scopeCourseId, embedded = false, refreshVersion = 0 }: { scopeCourseId?: number; embedded?: boolean; refreshVersion?: number } = {}) {
+  const { data: me } = useGetMe();
+  const readOnlyPricing = me?.role !== "admin";
   const search = useSearch();
   const [, setLocation] = useLocation();
   const urlCourseId = React.useMemo(() => {
@@ -57,14 +62,28 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
   const [loadErr, setLoadErr] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<CohortStatus | "all">("all");
+  const [region, setRegion] = React.useState<RegionId | "all">("all");
+  const [batchTemplate, setBatchTemplate] = React.useState<Cohort | null>(null);
   const [editing, setEditing] = React.useState<Editing>(null);
+  const [newTemplateId, setNewTemplateId] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [formErr, setFormErr] = React.useState<string | null>(null);
   const [roster, setRoster] = React.useState<Cohort | null>(null);
+  const [replaysOf, setReplaysOf] = React.useState<Cohort | null>(null);
+  const [replayCounts, setReplayCounts] = React.useState<Record<string, number>>({});
+  // The button label only; a failure here must not block the cohort list.
+  const loadReplayCounts = React.useCallback(() => {
+    apiJson<{ counts: Record<string, number> }>("/api/admin/cohort-replay-counts", { cache: "no-store" })
+      .then(d => setReplayCounts(d.counts || {})).catch(() => undefined);
+  }, []);
+  React.useEffect(loadReplayCounts, [loadReplayCounts, refreshVersion]);
   const [pending, setPending] = React.useState<Pending>(null);
   const [actionErr, setActionErr] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
   const loadSequence = React.useRef(0);
+  const physicalTemplates = (cohorts ?? []).filter(c =>
+    (c.deliveryMode ?? "physical") === "physical" && (courseFilter == null || c.courseId === courseFilter));
+  const newTemplate = physicalTemplates.find(c => String(c.id) === newTemplateId);
 
   const load = React.useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -87,7 +106,7 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
       if (sequence === loadSequence.current) setRefreshing(false);
     }
   }, []);
-  React.useEffect(() => { void load(); }, [load]);
+  React.useEffect(() => { void load(); }, [load, refreshVersion]);
 
   const handleConflict = (e: unknown) => {
     if (e instanceof ApiError && e.status === 409) {
@@ -104,7 +123,13 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
       if (editing?.mode === "edit") {
         await apiJson(`/api/admin/cohorts/${editing.cohort.id}`, { method: "PATCH", body: JSON.stringify(formToInput(v, editing.cohort.version)) });
       } else {
-        await apiJson("/api/admin/cohorts", { method: "POST", body: JSON.stringify(formToInput(editing?.mode === "copy" ? { ...v, status: "draft" } : v)) });
+        const template = editing?.mode === "copy" ? editing.cohort : newTemplate;
+        if (readOnlyPricing && !template) throw new Error("請先選擇管理員已設定價格的實體梯次");
+        await apiJson("/api/admin/cohorts", { method: "POST", body: JSON.stringify({
+          ...formToInput(editing?.mode === "copy" || readOnlyPricing ? { ...v, status: "draft" } : v),
+          ...(readOnlyPricing && template ? { templateCohortId: template.id } : {}),
+        }) });
+        setFilter(editing?.mode === "copy" || readOnlyPricing ? "draft" : v.status);
       }
       setEditing(null); setNotice("已儲存梯次。");
       void load();
@@ -142,7 +167,13 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
   };
 
   const scoped = (cohorts || []).filter((c) => courseFilter == null || c.courseId === courseFilter);
-  const visible = scoped.filter((c) => filter === "all" || c.status === filter);
+  const firstStart = (c: Cohort) => c.sessions.length ? Math.min(...c.sessions.map((s) => Date.parse(s.startsAt))) : Number.POSITIVE_INFINITY;
+  const byStatus = scoped.filter((c) => filter === "all" || c.status === filter);
+  const regionsPresent = REGION_ORDER.filter((id) => byStatus.some((c) => regionOf(c) === id));
+  const visible = byStatus.filter((c) => region === "all" || regionOf(c) === region);
+  // Classes grouped by where they are held, each group in date order.
+  const groups = REGION_ORDER.map((id) => ({ id, items: visible.filter((c) => regionOf(c) === id).sort((a, b) => firstStart(a) - firstStart(b)) }))
+    .filter((group) => group.items.length > 0);
   const filterCourse = courses.find((c) => c.id === courseFilter) || null;
   const isStaffCourse = (courseId: number | string) => courses.find((c) => String(c.id) === String(courseId))?.slug === STAFF_COURSE_SLUG;
   const newForm = () => ({ ...emptyCohortForm(), courseId: courseFilter ? String(courseFilter) : "" });
@@ -155,12 +186,12 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
             <Link href={courseWorkspaceHref(filterCourse.slug, "cohorts")} className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-back-course-workspace"><ArrowLeft className="w-4 h-4" />返回課程工作區</Link>
           )}
           {embedded ? <h2 className="text-lg font-display font-bold flex items-center gap-2"><CalendarDays className="w-5 h-5 text-primary" />梯次與報名</h2>
-            : <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />梯次與報名</h1>}
+            : <h1 className="text-2xl sm:text-3xl font-display font-bold flex items-center gap-2"><CalendarDays className="w-7 h-7 text-primary" />{filterCourse ? "梯次與報名" : "全課程排程"}</h1>}
           <p className="text-sm text-muted-foreground mt-1">直播／實體梯次的日期、名額與報名名單。所有時間皆以台北時間（UTC+8）顯示與輸入。</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => void load()} disabled={refreshing || saving} aria-busy={refreshing} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm hover:bg-muted disabled:opacity-50"><RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />{refreshing ? "更新中…" : "重新整理"}</button>
-          <button onClick={() => { setFormErr(null); setEditing({ mode: "new" }); }} data-testid="button-new-cohort" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90"><Plus className="w-4 h-4" />新增梯次</button>
+          <button onClick={() => { setFormErr(null); setNewTemplateId(""); setEditing({ mode: "new" }); }} disabled={saving || refreshing} data-testid="button-new-cohort" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 disabled:opacity-50"><Plus className="w-4 h-4" />{readOnlyPricing ? "新增實體梯次" : "新增梯次"}</button>
         </div>
       </div>
 
@@ -175,9 +206,9 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
         </div>
       )}
 
-      {filterCourse?.slug === STAFF_COURSE_SLUG && (
+      {!readOnlyPricing && filterCourse?.slug === STAFF_COURSE_SLUG && (
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm" data-testid="note-staff-pricing">
-          AI 超級主理人的套裝價格、內容範圍與每月直播年度加購，由課程的
+          AI 超級員工的套裝價格、內容範圍與每月直播年度加購，由課程的
           <Link href={STAFF_SALES_HREF} className="mx-1 font-bold text-primary underline" data-testid="link-staff-sales">銷售方案</Link>
           設定。此處只管理日期、名額與名單。
         </div>
@@ -192,6 +223,19 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
           </button>
         ))}
       </div>
+
+      {regionsPresent.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="上課地區" data-testid="cohort-region-filter">
+          <span className="mr-1 text-xs font-bold text-muted-foreground">地區</span>
+          {(["all", ...regionsPresent] as const).map((id) => (
+            <button key={id} onClick={() => setRegion(id)} aria-pressed={region === id}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${region === id ? "bg-primary text-white border-primary" : "border-border text-muted-foreground hover:bg-muted"}`}>
+              {id === "all" ? "全部地區" : REGION_LABEL[id]}
+              <span className="ml-1 opacity-60">{id === "all" ? byStatus.length : byStatus.filter((c) => regionOf(c) === id).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {notice && (
         <div className="flex items-start justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
@@ -217,60 +261,97 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
         </div>
       )}
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        {visible.map((c) => {
-          const used = c.confirmedCount + c.heldCount;
-          const pct = c.capacity > 0 ? Math.min(100, (used / c.capacity) * 100) : 0;
-          const unused = c.confirmedCount + c.heldCount === 0;
-          return (
-            <div key={c.id} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground truncate">{c.courseTitle}</p>
-                  <h3 className="font-bold text-lg leading-snug">{c.name}</h3>
-                </div>
-                <span className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded ${STATUS_STYLE[c.status]}`}>{COHORT_STATUS_LABEL[c.status]}</span>
-              </div>
-              <div className="mt-3 space-y-1 text-sm">
-                <p className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="w-3.5 h-3.5" />{c.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{c.location}</p>
-                {c.sessions.length === 0 ? <p className="text-xs text-amber-700">尚未設定場次</p> :
-                  c.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{i + 1}. {formatSession(s)}</p>)}
-                <p className="text-xs text-muted-foreground">報名截止 {formatTaipeiDateTime(c.signupDeadline)}</p>
-                {isStaffCourse(c.courseId) ? <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>價格由銷售方案的專屬設定管理</p>
-                  : <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>舊版梯次價：新生 {formatTwd(c.newStudentPriceTwd)} ・ 舊生 {formatTwd(c.alumniPriceTwd)}</p>}
-              </div>
-              <div className="mt-3">
-                <div className="flex justify-between text-[11px] text-muted-foreground mb-1">
-                  <span>已確認 {c.confirmedCount} ・ 保留 {c.heldCount}</span><span>剩 {c.remainingSeats} / {c.capacity}</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-muted overflow-hidden"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {c.status !== "cancelled" && (
-                  <ActionBtn icon={Edit} onClick={() => { setFormErr(null); setEditing({ mode: "edit", cohort: c }); }}>編輯</ActionBtn>
-                )}
-                <ActionBtn icon={Users} onClick={() => setRoster(c)}>名單</ActionBtn>
-                <ActionBtn icon={Copy} onClick={() => { setFormErr(null); setEditing({ mode: "copy", cohort: c }); }}>複製</ActionBtn>
-                {(c.status === "draft" || c.status === "closed") && <ActionBtn icon={PlayCircle} onClick={() => { setActionErr(null); setPending({ cohort: c, action: "open" }); }}>{c.status === "draft" ? "開放報名" : "重新開放"}</ActionBtn>}
-                {c.status === "open" && <ActionBtn icon={Lock} onClick={() => { setActionErr(null); setPending({ cohort: c, action: "closed" }); }}>截止報名</ActionBtn>}
-                {(c.status === "open" || c.status === "closed") && <ActionBtn icon={Ban} danger onClick={() => { setActionErr(null); setPending({ cohort: c, action: "cancelled" }); }}>取消梯次</ActionBtn>}
-                {c.status === "draft" && unused && <ActionBtn icon={Trash2} danger onClick={() => { setActionErr(null); setPending({ cohort: c, action: "delete" }); }}>刪除</ActionBtn>}
-              </div>
-            </div>
-          );
-        })}
+      <div className="space-y-6">
+        {groups.map((group) => (
+          <section key={group.id} className="space-y-2" data-testid={`cohort-region-${group.id}`}>
+            <h3 className="flex items-center gap-2 text-sm font-bold">{REGION_LABEL[group.id]}<span className="text-xs font-medium text-muted-foreground">{group.items.length} 個梯次</span></h3>
+            {group.items.map((c) => {
+              const used = c.confirmedCount + c.heldCount;
+              const pct = c.capacity > 0 ? Math.min(100, (used / c.capacity) * 100) : 0;
+              const unused = used === 0;
+              const first = c.sessions[0], last = c.sessions[c.sessions.length - 1];
+              const day = (s: typeof first) => formatSession(s).split(" ")[0];
+              const dateRange = !first ? "尚未設定場次" : c.sessions.length === 1 ? formatSession(first) : `${day(first)} 起・共 ${c.sessions.length} 堂（至 ${day(last)}）`;
+              return (
+                <details key={c.id} data-testid={`cohort-card-${c.id}`} className="group rounded-2xl border border-border bg-card shadow-sm open:shadow-md">
+                  <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded ${STATUS_STYLE[c.status]}`}>{COHORT_STATUS_LABEL[c.status]}</span>
+                        <h4 className="font-bold leading-snug">{c.name}</h4>
+                        {courseFilter == null && <span className="text-xs text-muted-foreground truncate">{c.courseTitle}</span>}
+                      </div>
+                      <p className={`mt-1 text-xs tabular-nums ${first ? "text-muted-foreground" : "text-amber-700"}`}>{dateRange}</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground truncate"><MapPin className="w-3 h-3 shrink-0" />{c.location}</p>
+                    </div>
+                    <div className="hidden sm:block w-28 shrink-0 text-right">
+                      <p className="text-xs font-bold tabular-nums">剩 {c.remainingSeats} / {c.capacity}</p>
+                      <div className="mt-1 h-1.5 rounded-full bg-muted overflow-hidden"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div>
+                    </div>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="border-t border-border/70 px-4 pb-4 pt-3">
+                    <div className="space-y-1 text-sm">
+                      <p className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="w-3.5 h-3.5" />{c.deliveryMode === "live" ? "直播課 · 平台：" : "實體課 · 地點："}{c.location}</p>
+                      {c.sessions.map((s, i) => <p key={i} className="text-xs tabular-nums">{i + 1}. {formatSession(s)}</p>)}
+                      <p className="text-xs text-muted-foreground">報名截止 {formatTaipeiDateTime(c.signupDeadline)}</p>
+                      {isStaffCourse(c.courseId) ? <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>價格由銷售方案的專屬設定管理</p>
+                        : <p className="text-xs text-muted-foreground" data-testid={`text-cohort-prices-${c.id}`}>舊版梯次價：新生 {formatTwd(c.newStudentPriceTwd)} ・ 舊生 {formatTwd(c.alumniPriceTwd)}</p>}
+                      <p className="text-[11px] text-muted-foreground">已確認 {c.confirmedCount} ・ 保留 {c.heldCount} ・ 剩 {c.remainingSeats} / {c.capacity}</p>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {c.status !== "cancelled" && (
+                        <ActionBtn icon={Edit} onClick={() => { setFormErr(null); setEditing({ mode: "edit", cohort: c }); }}>編輯</ActionBtn>
+                      )}
+                      <ActionBtn icon={Users} onClick={() => setRoster(c)}>名單</ActionBtn>
+                      <ActionBtn icon={Video} onClick={() => setReplaysOf(c)}>課堂重播{replayCounts[c.id] ? `（${replayCounts[c.id]}）` : ""}</ActionBtn>
+                      <ActionBtn icon={Copy} onClick={() => { setFormErr(null); setEditing({ mode: "copy", cohort: c }); }}>複製</ActionBtn>
+                      {c.sessions.length > 0 && <ActionBtn icon={Layers} onClick={() => setBatchTemplate(c)}>批次建立</ActionBtn>}
+                      {(c.status === "draft" || c.status === "closed") && <ActionBtn icon={PlayCircle} onClick={() => { setActionErr(null); setPending({ cohort: c, action: "open" }); }}>{c.status === "draft" ? "開放報名" : "重新開放"}</ActionBtn>}
+                      {c.status === "open" && <ActionBtn icon={Lock} onClick={() => { setActionErr(null); setPending({ cohort: c, action: "closed" }); }}>截止報名</ActionBtn>}
+                      {(c.status === "open" || c.status === "closed") && <ActionBtn icon={Ban} danger onClick={() => { setActionErr(null); setPending({ cohort: c, action: "cancelled" }); }}>取消梯次</ActionBtn>}
+                      {c.status === "draft" && unused && <ActionBtn icon={Trash2} danger onClick={() => { setActionErr(null); setPending({ cohort: c, action: "delete" }); }}>刪除</ActionBtn>}
+                    </div>
+                  </div>
+                </details>
+              );
+            })}
+          </section>
+        ))}
       </div>
 
+      <CohortBatchDialog template={batchTemplate} readOnlyPricing={readOnlyPricing} onClose={() => setBatchTemplate(null)}
+        onCreated={(count) => { setBatchTemplate(null); setFilter("draft"); setNotice(`已建立 ${count} 個草稿梯次，確認後再逐一開放報名。`); void load(); }} />
+
+      {readOnlyPricing && <p className="text-xs text-muted-foreground">子管理員可編輯排程、名額與報名，或複製既有梯次建立新草稿；價格、課程與授課方式固定沿用，不能改價。首個梯次請由管理員建立。</p>}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editing?.mode === "edit" ? "編輯梯次" : editing?.mode === "copy" ? "複製梯次為新草稿" : "新增梯次"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.mode === "edit" ? "編輯梯次" : editing?.mode === "copy" ? "複製梯次為新草稿" : readOnlyPricing ? "新增實體梯次" : "新增梯次"}</DialogTitle></DialogHeader>
           {editing?.mode === "copy" && <p className="text-sm text-muted-foreground">已帶入原梯次設定，請確認名稱、上課日期與截止時間。只會建立新草稿，不會複製學員、訂單或付款紀錄。</p>}
-          {editing && (
+          {editing?.mode === "new" && readOnlyPricing && (
+            <div className="space-y-2">
+              <label htmlFor="cohort-new-template" className="text-sm font-medium">課程與價格依據</label>
+              <select id="cohort-new-template" data-testid="select-new-cohort-template" aria-describedby="cohort-template-help"
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                value={newTemplateId} onChange={e => { setNewTemplateId(e.target.value); setFormErr(null); }} disabled={saving}>
+                <option value="">請選擇既有的實體課設定</option>
+                {physicalTemplates.map(c => <option key={c.id} value={c.id}>
+                  {c.courseTitle}・{c.name}（新生 {formatTwd(c.newStudentPriceTwd)}／舊生 {formatTwd(c.alumniPriceTwd)}）
+                </option>)}
+              </select>
+              <p id="cohort-template-help" className="text-sm text-muted-foreground">
+                {physicalTemplates.length ? "沿用管理員設定的課程與售價；請填寫新的名稱、日期與截止時間。先存為草稿，再開放報名。不複製學員、訂單或付款紀錄。"
+                  : "目前沒有可沿用價格的實體梯次，請先由管理員建立第一個實體梯次及售價。"}
+              </p>
+            </div>
+          )}
+          {editing && (!readOnlyPricing || editing.mode !== "new" || newTemplate) && (
             <CohortForm
-              key={editing.mode !== "new" ? `${editing.mode}${editing.cohort.id}-${editing.cohort.version}` : "new"}
-              initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : editing.mode === "copy" ? { ...cohortToForm(editing.cohort), name: `${editing.cohort.name.slice(0, 194)}（副本）`, status: "draft" } : newForm()}
+              key={editing.mode !== "new" ? `${editing.mode}${editing.cohort.id}-${editing.cohort.version}` : `new-${readOnlyPricing ? newTemplate?.id : "admin"}`}
+              initial={editing.mode === "edit" ? cohortToForm(editing.cohort) : editing.mode === "copy" ? { ...cohortToForm(editing.cohort), name: `${editing.cohort.name.slice(0, 194)}（副本）`, status: "draft" } : readOnlyPricing && newTemplate ? newPhysicalCohortForm(newTemplate) : newForm()}
               isNew={editing.mode !== "edit"}
-              draftOnly={editing.mode === "copy"}
+              readOnlyPricing={readOnlyPricing}
+              draftOnly={editing.mode === "copy" || (readOnlyPricing && editing.mode === "new")}
               hasBookings={editing.mode === "edit" && (editing.cohort.registrationCount ?? (editing.cohort.confirmedCount + editing.cohort.heldCount)) > 0}
               courses={courses} saving={saving} serverError={formErr}
               onSubmit={save} onCancel={() => setEditing(null)}
@@ -283,6 +364,13 @@ export function CohortsManager({ scopeCourseId, embedded = false }: { scopeCours
         <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{roster?.name} ・ 報名名單</DialogTitle></DialogHeader>
           {roster && <CohortRoster cohort={cohorts?.find(c => c.id === roster.id) ?? roster} onChanged={() => void load()} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!replaysOf} onOpenChange={(o) => !o && setReplaysOf(null)}>
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{replaysOf?.name} ・ 課堂重播</DialogTitle></DialogHeader>
+          {replaysOf && <CohortReplaysAdmin cohort={replaysOf} onChanged={loadReplayCounts} />}
         </DialogContent>
       </Dialog>
 

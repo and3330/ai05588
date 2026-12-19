@@ -43,14 +43,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         id: "courses", label: "課程中心", icon: "book",
         carry: ["courseId"],
         children: [
-          { href: "/admin/courses", label: "課程中心", roles: A },
+          { href: "/admin/courses", label: "課程中心", roles: AS },
           { href: "/admin/lessons", label: "單元總表（跨課程）", roles: A },
         ],
       },
       {
         id: "cohorts", label: "全課程排程", icon: "calendar",
         note: "跨課程檢視：所有課程的梯次與報名。單一課程請從課程中心的「梯次與報名」分頁管理。",
-        children: [{ href: "/admin/cohorts", label: "全課程排程（跨課程）", roles: A }],
+        children: [{ href: "/admin/cohorts", label: "全課程排程（跨課程）", roles: AS }],
       },
       {
         id: "learning", label: "學習管理", icon: "check",
@@ -72,6 +72,11 @@ export const ADMIN_NAV: AdminNavGroup[] = [
           { href: "/admin/products", label: "方案總覽（跨課程）", roles: A },
           { href: "/admin/crowdfunding", label: "舊版募資活動", roles: A },
         ],
+      },
+      {
+        id: "digital-products", label: "數位商品／電子書", icon: "fileDown",
+        note: "賣檔案下載，不是課程：在這裡新增商品不會多出課程。買家付款後到會員後台「我的下載」下載。",
+        children: [{ href: "/admin/digital-products", label: "數位商品／電子書", roles: A }],
       },
       { id: "promo", label: "優惠碼管理", icon: "tag", children: [{ href: "/admin/promo-codes", label: "優惠碼管理", roles: A }] },
       {

@@ -21,7 +21,7 @@ export default function PhysicalClasses() {
     };
     document.addEventListener("click", click);
     document.addEventListener("play", video, true);
-    document.title = "AI 超級主理人｜打造你的第一支 AI 數位軍團 — AI大學|AI University";
+    document.title = "AI 超級員工｜打造你的第一支 AI 數位軍團 — AI大學|AI University";
     if (window.location.hash) {
       const el = document.getElementById(window.location.hash.slice(1));
       if (el) requestAnimationFrame(() => el.scrollIntoView());

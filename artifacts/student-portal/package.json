@@ -15,6 +15,7 @@
     "test:physical-addon": "node --test scripts/admin-plan-physical-class.test.mjs",
     "test:physical-addon-fixture": "node scripts/admin-plan-physical-class.browser.fixture.mjs",
     "test:cohorts": "node --test scripts/cohorts.test.ts",
+    "test:order-invoice": "node --test scripts/admin-order-invoice.test.ts",
     "test:cohorts-fixture": "node scripts/cohorts.browser.fixture.mjs",
     "test:course-center-fixture": "node scripts/course-center.browser.fixture.mjs",
     "test:legacy-crowdfunding-fixture": "node scripts/admin-legacy-crowdfunding.browser.fixture.mjs",

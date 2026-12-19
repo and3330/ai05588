@@ -154,7 +154,7 @@ export default function AiUpgrade() {
                   {reply}
                 </p>
                 <div className="mt-8 pt-6 border-t border-border text-center">
-                  <p className="text-muted-foreground mb-4">想知道具體怎麼做？來聽免費說明會</p>
+                  <p className="text-muted-foreground mb-4">想知道具體怎麼做？免費參加 75 分鐘線上說明會</p>
                   <a
                     href={`${basePath}/#register`}
                     className="group inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all duration-300 hover:-translate-y-0.5"
@@ -181,7 +181,7 @@ export default function AiUpgrade() {
               準備好讓 AI 幫你的產業升級了嗎？
             </h2>
             <p className="text-muted-foreground text-lg mb-8">
-              報名免費說明會，了解如何用 AI 打造你的第一個賺錢系統
+              免費報名 75 分鐘線上說明會，了解如何用 AI 打造你的第一個賺錢系統
             </p>
             <a
               href={`${basePath}/#register`}

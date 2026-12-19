@@ -95,6 +95,9 @@ ERP 端**寫入前必須先檢查冪等鍵**，已存在則 `skip` 或 `update`�
 
 回傳欄位：`orderNumber`、`amount`（TWD）、`status`、`paymentGateway`、`customerEmail` ...
 
+這張表不只有積分充值：梯次報名與課程組合包也在這裡，用 `orderCategory`（`course` / `credit_topup` / `service`）區分。
+課程訂單若已開電子發票，會帶 `invoiceNo`（發票號碼）與 `invoiceDate`（發票日期）；還沒開或已作廢則為 `null`。
+
 ### 3.4 `GET /erp/consultations` ─ 顧問諮詢預約
 額外參數：`status`（pending / paid / confirmed / completed / cancelled）、`gateway`
 

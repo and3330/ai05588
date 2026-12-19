@@ -1,10 +1,12 @@
 import React from "react";
 import { Link } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin, FileDown, Check } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Search, Filter, ShoppingCart, Coins, Mail, CheckSquare, Square, Receipt, FileText, Columns3, Eye, EyeOff, Trash2, Archive, ArchiveRestore, Bell, User, Phone, X, Globe, ChevronDown, ChevronUp, MapPin, FileDown, Check } from "lucide-react";
 import { HkInvoice } from "./hk-invoice";
+import { NotificationEmailDialog } from "@/components/notification-email-dialog";
 
 interface Order {
+  archivedAt?: string | null;
   id: number;
   orderNumber: string;
   gatewayTradeNo?: string | null;
@@ -41,6 +43,57 @@ interface Order {
     | { state: "granted"; grantedAt: string; revokedAt: string | null; courseSlugs: string[] }
     | { state: "revoked"; revokedAt: string; courseSlugs: string[] }
     | { state: "none" };
+  /** Course orders: whether the course, 500 credits, welcome letter and class vouchers were delivered. */
+  fulfillment?: {
+    coursesOpened: boolean;
+    bonusCredits: boolean;
+    welcomeEmail: string | null;
+    vouchers: { issued: number; redeemed: number; available: number; expired: number; revoked: number };
+  } | null;
+  /** Single purchases by existing members: the queued welcome letter's status. */
+  welcomeEmail?: string | null;
+  /** A course order marked paid by hand whose courses were never opened: offer 補開通. */
+  needsFulfillment?: boolean;
+}
+
+const AUTO_INVOICE_GATEWAYS = ["ecpay", "newebpay"];
+const WELCOME_LABELS: Record<string, { label: string; cls: string }> = {
+  sent: { label: "歡迎信已寄", cls: "bg-emerald-100 text-emerald-700" },
+  pending: { label: "歡迎信待寄", cls: "bg-amber-100 text-amber-700" },
+  processing: { label: "歡迎信寄送中", cls: "bg-amber-100 text-amber-700" },
+  retry: { label: "歡迎信重試中", cls: "bg-amber-100 text-amber-700" },
+  failed: { label: "歡迎信失敗", cls: "bg-rose-100 text-rose-700" },
+  needs_review: { label: "歡迎信待確認", cls: "bg-rose-100 text-rose-700" },
+};
+
+function WelcomeBadge({ status }: { status: string | null | undefined }) {
+  if (!status) return null;
+  const w = WELCOME_LABELS[status] ?? { label: `歡迎信：${status}`, cls: "bg-gray-100 text-gray-600" };
+  return <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${w.cls}`}>{w.label}</span>;
+}
+
+/** 組合／班級訂單：課程是否開通、選課券發了幾張用了幾張、積分與歡迎信。 */
+function OrderFulfillmentCell({ fulfillment }: { fulfillment: NonNullable<Order["fulfillment"]> }) {
+  const v = fulfillment.vouchers;
+  return (
+    <div className="flex flex-col items-center gap-1" data-testid="order-fulfillment">
+      <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${fulfillment.coursesOpened ? "bg-violet-100 text-violet-700" : "bg-rose-100 text-rose-700"}`}>
+        {fulfillment.coursesOpened ? "課程已開通" : "課程未開通"}
+      </span>
+      {v.issued > 0 ? (
+        <span
+          className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium ${v.available > 0 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}
+          title={`已發 ${v.issued}｜已選課 ${v.redeemed}｜未使用 ${v.available}${v.expired ? `｜過期 ${v.expired}` : ""}${v.revoked ? `｜已收回 ${v.revoked}` : ""}`}
+        >
+          選課券 發{v.issued}／用{v.redeemed}／剩{v.available}
+        </span>
+      ) : (
+        <span className="text-[11px] text-muted-foreground">無選課券</span>
+      )}
+      {fulfillment.bonusCredits && <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-sky-100 text-sky-700">500 積分已送</span>}
+      <WelcomeBadge status={fulfillment.welcomeEmail} />
+    </div>
+  );
 }
 
 function GrantStatusBadge({ grantStatus }: { grantStatus: Order["grantStatus"] }) {
@@ -96,11 +149,12 @@ function isTWD(currency?: string): boolean {
 }
 
 import { inferCourse, isCourseOrder, type ResolvedCourse } from "../../lib/adminOrderCourse";
+import { canIssueInvoice, NO_INVOICE_LABEL } from "@/lib/adminOrderInvoice";
 
 import { ListPagination } from "../../components/admin/list-pagination";
 
 const COURSE_BADGE: Record<Exclude<ResolvedCourse, null>, { label: string; cls: string }> = {
-  "ai-staff-gorkbot": { label: "AI 超級主理人", cls: "bg-blue-100 text-blue-700 border-blue-200" },
+  "ai-staff-gorkbot": { label: "AI 超級員工", cls: "bg-blue-100 text-blue-700 border-blue-200" },
   vibecoding: { label: "AI創業家", cls: "bg-violet-100 text-violet-700 border-violet-200" },
   "ai-video": { label: "AI商業影音實戰", cls: "bg-orange-100 text-orange-700 border-orange-200" },
   "ai-starter": { label: "AI大學幼幼班", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
@@ -242,6 +296,7 @@ function ManualOrderModal({
     setError(null);
     if (!selectedUserId) { setError("請先選擇學員"); return; }
     if (amount <= 0) { setError("請輸入金額"); return; }
+    if (!paymentChannel) { setError("請選擇付款通路"); return; }
     setSaving(true);
     try {
       const body: Record<string, any> = {
@@ -1035,7 +1090,7 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
   }, []);
 
   async function handleClean() {
-    if (!window.confirm(`確定要清除 ${totalRemovable} 筆重複訂單？\n只會刪除「待付款 / 失敗」的重複紀錄，已付款訂單不受影響。此操作不可復原。`)) return;
+    if (!window.confirm(`確定要封存 ${totalRemovable} 筆未付款重複訂單？\n只會從一般列表隱藏，可至「已封存」還原。付款、發票、報名及學員權益全部保留，不會退款或取消報名。`)) return;
     setCleaning(true);
     setResult(null);
     try {
@@ -1045,15 +1100,15 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setResult({ ok: false, text: data.message || `清除失敗 (${r.status})` });
+        setResult({ ok: false, text: data.message || `封存失敗 (${r.status})` });
       } else {
-        setResult({ ok: true, text: data.message || "已清除" });
+        setResult({ ok: true, text: data.message || "已封存" });
         setGroups([]);
         setTotalRemovable(0);
         onCleaned();
       }
     } catch (e) {
-      setResult({ ok: false, text: e instanceof Error ? e.message : "清除失敗" });
+      setResult({ ok: false, text: e instanceof Error ? e.message : "封存失敗" });
     } finally {
       setCleaning(false);
     }
@@ -1063,9 +1118,9 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="px-6 pt-6 pb-3">
-          <h3 className="text-lg font-bold text-foreground">清除重複訂單</h3>
+          <h3 className="text-lg font-bold text-foreground">封存重複訂單</h3>
           <p className="text-sm text-muted-foreground mt-1">
-            同一位學員 + 同一方案有多筆紀錄時視為重複。有已付款就保留已付款那筆，否則保留最新一筆待付款；只刪除多餘的「待付款 / 失敗」紀錄。
+            同一位學員 + 同一方案有多筆紀錄時視為重複。有已付款就保留已付款那筆，否則保留最新一筆待付款；只封存多餘的「待付款 / 失敗」紀錄，不刪除資料，可至「已封存」還原。
           </p>
         </div>
         <div className="flex-1 overflow-y-auto px-6 pb-3">
@@ -1092,7 +1147,7 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
                   </div>
                   {g.remove.map((r) => (
                     <div key={`${r.source}-${r.id}`} className="text-xs bg-red-50 text-red-600 rounded-lg px-3 py-2 mb-1.5">
-                      刪除：#{r.id}（{dupStatusLabel(r.status)}・NT$ {(r.amount / 100).toLocaleString()}・{r.createdAt ? new Date(r.createdAt).toLocaleString("zh-TW") : "—"}）
+                      封存：#{r.id}（{dupStatusLabel(r.status)}・NT$ {(r.amount / 100).toLocaleString()}・{r.createdAt ? new Date(r.createdAt).toLocaleString("zh-TW") : "—"}）
                     </div>
                   ))}
                 </div>
@@ -1116,11 +1171,11 @@ function DuplicatesModal({ isAdmin, onClose, onCleaned }: {
             <button
               onClick={handleClean}
               disabled={cleaning || !isAdmin}
-              title={isAdmin ? undefined : "僅主管理員可執行清除"}
+              title={isAdmin ? undefined : "僅主管理員可執行批次封存"}
               className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {cleaning ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              確認清除 {totalRemovable} 筆
+              確認封存 {totalRemovable} 筆
             </button>
           )}
         </div>
@@ -1467,12 +1522,16 @@ export default function AdminOrders() {
   const [search, setSearch] = React.useState("");
   const [page,setPage]=React.useState(1);
   const [total,setTotal]=React.useState(0);
+  const [paidTotal,setPaidTotal]=React.useState<number|null>(null);
   const [loadError,setLoadError]=React.useState<string|null>(null);
   const requestId=React.useRef(0);
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [courseFilter, setCourseFilter] = React.useState<"all" | Exclude<ResolvedCourse, null> | "unknown">("all");
   const [sourceFilter, setSourceFilter] = React.useState("all");
   const [invoiceFilter, setInvoiceFilter] = React.useState("all");
+  const [archiveFilter, setArchiveFilter] = React.useState("active");
+  const [archiveNotice, setArchiveNotice] = React.useState("");
+  const [archiveError, setArchiveError] = React.useState("");
   const [editOrder, setEditOrder] = React.useState<Order | null>(null);
   const [invoiceOrder, setInvoiceOrder] = React.useState<Order | null>(null);
   const [ecpayInvoiceOrder, setEcpayInvoiceOrder] = React.useState<Order | null>(null);
@@ -1604,13 +1663,15 @@ export default function AdminOrders() {
     const request=++requestId.current;
     try {
       setLoading(true);setLoadError(null);
-      const params=new URLSearchParams({page:String(page),search,status:statusFilter,course:courseFilter,source:sourceFilter,invoice:invoiceFilter});
+      const params=new URLSearchParams({page:String(page),search,status:statusFilter,course:courseFilter,source:sourceFilter,invoice:invoiceFilter,archive:archiveFilter});
       const res = await fetch(`/api/admin/orders?${params}`, { credentials: "include" });
       if(!res.ok)throw new Error(`訂單載入失敗（${res.status}）`);
       {
         const data = await res.json();
         if(request!==requestId.current)return;
         setTotal(Number(res.headers.get("X-Total-Count")??0));
+        const paidHeader=res.headers.get("X-Paid-Count");
+        setPaidTotal(paidHeader===null?null:Number(paidHeader));
         setPage(Number(res.headers.get("X-Page")??page));
         setOrders(data);
       }
@@ -1622,9 +1683,9 @@ export default function AdminOrders() {
     } finally {
       if(request===requestId.current)setLoading(false);
     }
-  }, [page,search,statusFilter,courseFilter,sourceFilter,invoiceFilter]);
+  }, [page,search,statusFilter,courseFilter,sourceFilter,invoiceFilter,archiveFilter]);
 
-  React.useEffect(()=>{setPage(1);setSelectedIds(new Set());},[search,statusFilter,courseFilter,sourceFilter,invoiceFilter]);
+  React.useEffect(()=>{setPage(1);setSelectedIds(new Set());},[search,statusFilter,courseFilter,sourceFilter,invoiceFilter,archiveFilter]);
   React.useEffect(()=>{setSelectedIds(new Set());},[page]);
 
   const fetchRegionStats = React.useCallback(async () => {
@@ -1677,27 +1738,35 @@ export default function AdminOrders() {
   const manualOrders = filteredOrders.filter((o) => o.source === "order" && (o.status === "completed" || o.status === "paid"));
   const totalManualAmount = manualOrders.reduce((s, o) => s + o.amount, 0);
 
-  const [deletingId, setDeletingId] = React.useState<number | null>(null);
+  const [deletingId, setDeletingId] = React.useState<string | null>(null);
+  const archiveBusy = React.useRef(false);
 
   const handleDelete = async (order: Order) => {
-    if (!window.confirm(`確定要刪除訂單 ${order.orderNumber}？\n此操作不可復原，但不會影響學員資格。`)) return;
-    setDeletingId(order.id);
+    if (archiveBusy.current) return;
+    const archived = !order.archivedAt;
+    if (!window.confirm(archived
+      ? `確定封存訂單 ${order.orderNumber}？\n一般列表將隱藏，可至「已封存」還原。付款、發票、合約、報名與學員權益均保留；不退款、不取消報名。`
+      : `將訂單 ${order.orderNumber} 還原至一般列表？\n此操作不會重新收款、寄信或發課。`)) return;
+    archiveBusy.current = true;
+    setArchiveNotice(""); setArchiveError("");
+    setDeletingId(`${order.source}:${order.id}`);
     try {
       const source = order.source === "purchase" ? "purchase" : "order";
-      const res = await fetch(`/api/admin/orders/${order.id}?source=${source}`, {
-        method: "DELETE",
+      const res = await fetch(`/api/admin/orders/${order.id}/archive`, {
+        method: "PATCH",
         credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source, archived }),
       });
-      if (res.ok) {
-        setOrders((prev) => prev.filter((o) => !(o.id === order.id && o.source === order.source)));
-      } else {
-        const data = await res.json();
-        alert(data.message || "刪除失敗");
-      }
-    } catch {
-      alert("刪除失敗");
-    }
-    setDeletingId(null);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || `封存狀態更新失敗（${res.status}）`);
+      if (data.id !== order.id || data.source !== source || data.archived !== archived) throw new Error("伺服器回應不符，請重新整理確認訂單狀態");
+      setSelectedIds(new Set());
+      setArchiveNotice(archived ? "訂單已封存，所有付款與學員權益紀錄均保留。" : "訂單已還原至一般列表。");
+      await fetchOrders();
+    } catch (error) {
+      setArchiveError(error instanceof Error ? error.message : "封存狀態更新失敗");
+    } finally { archiveBusy.current = false; setDeletingId(null); }
   };
 
   const handleExportCsv = () => {
@@ -1721,9 +1790,8 @@ export default function AdminOrders() {
     const rows = filteredOrders.map((o) => {
       const resolved = inferCourse(o.productName, o.planCode);
       const courseLabel = resolved ? COURSE_BADGE[resolved].label : "";
-      const channel = o.paymentChannel
-        ? (o.paymentChannelLabel || channelLabels[o.paymentChannel] || o.paymentChannel)
-        : "";
+      const channel = o.paymentChannelLabel
+        || (o.paymentChannel ? (channelLabels[o.paymentChannel] || o.paymentChannel) : "");
       return [
         o.orderNumber,
         isCourseOrder(o) ? "課程" : "充值",
@@ -1811,6 +1879,25 @@ export default function AdminOrders() {
       setRemindMsg({ id: order.id, ok: false, text: "發送失敗" });
     }
     setRemindingId(null);
+  };
+
+  // An order marked paid by hand before that opened anything: open its courses and vouchers now.
+  const handleFulfillPaid = async (order: Order) => {
+    if (!window.confirm(`補開通訂單 ${order.orderNumber}？\n會開通這筆訂單買的全部課程、發上課券、送 500 積分並寄歡迎信。已經給過的不會重複給。`)) return;
+    const key = `${order.source}-${order.id}`;
+    setResendingId(key);
+    setResendMsg(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/fulfill-paid`, { method: "POST", credentials: "include" });
+      const data = await res.json().catch(() => ({}));
+      setResendMsg({ id: key, ok: res.ok, text: res.ok
+        ? (data.settlement?.needsReview ? "已開通；保留的梯次名額已過期，請到梯次管理確認座位" : "已開通全部課程與上課券")
+        : (data.message || `開通失敗（${res.status}）`) });
+      if (res.ok) await fetchOrders();
+    } catch {
+      setResendMsg({ id: key, ok: false, text: "開通失敗，請檢查網路後再試" });
+    }
+    setResendingId(null);
   };
 
   const handleResendWelcome = async (order: Order) => {
@@ -1903,17 +1990,22 @@ export default function AdminOrders() {
     <div>
       <div className="flex items-center gap-4 mb-6">
         {user?.role === "admin" && (
-          <Link href="/admin/lessons" aria-label="返回單元管理">
+          <Link href="/admin/courses" aria-label="返回課程中心">
             <span className="p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer">
               <ArrowLeft className="w-5 h-5 text-muted-foreground" />
             </span>
           </Link>
         )}
         <div className="flex-1">
-          <h1 className="text-2xl font-display font-bold text-foreground">訂單管理</h1>
+          <h1 className="text-2xl font-display font-bold text-foreground">訂單中心</h1>
+          <NotificationEmailDialog />
           <p className="text-sm text-muted-foreground mt-1">查看並管理所有學員訂單</p>
         </div>
         <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-green-50 border border-green-100" data-testid="text-orders-filter-total">
+            <Package className="w-4 h-4 text-green-700" />
+            <span className="font-bold text-green-700 text-sm">符合條件共 {total} 筆{paidTotal!==null && `，已付款 ${paidTotal} 筆`}</span>
+          </div>
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-purple-50 border border-purple-100">
             <ShoppingCart className="w-4 h-4 text-purple-600" />
             <span className="font-bold text-purple-600 text-sm">本頁 {purchaseCount} 筆課程</span>
@@ -1925,10 +2017,10 @@ export default function AdminOrders() {
           <button
             onClick={() => setDupOpen(true)}
             className="px-3 py-2 rounded-xl border border-red-200 bg-white text-sm font-medium text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2"
-            title="找出並清除同一學員同一方案的重複訂單"
+            title="找出並封存同一學員同一方案的重複訂單"
           >
             <Trash2 className="w-4 h-4" />
-            清除重複訂單
+            封存重複訂單
           </button>
           <button
             onClick={handleExportCsv}
@@ -2083,7 +2175,7 @@ export default function AdminOrders() {
       )}
 
       <ListPagination page={page} total={total} loading={loading} onPage={setPage}/>
-      <p className="text-xs text-muted-foreground mb-3">搜尋與篩選涵蓋全部訂單；列表、金額小計、CSV 與批次勾選為本頁資料。整體收支請至財務報表查看。</p>
+      <p className="text-xs text-muted-foreground mb-3">搜尋與篩選涵蓋全部訂單，上方「符合條件」的筆數是全部分頁加總；列表、金額小計、CSV 與批次勾選為本頁資料。整體收支請至財務報表查看。</p>
       {loadError && <div role="alert" className="text-red-600">{loadError}<button onClick={()=>void fetchOrders()} className="ml-3 underline">重新載入</button></div>}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
@@ -2125,7 +2217,7 @@ export default function AdminOrders() {
             <option value="all">全部課程</option>
             <option value="vibecoding">AI創業家</option>
             <option value="ai-video">AI商業影音實戰</option>
-            <option value="ai-staff-gorkbot">AI 超級主理人</option>
+            <option value="ai-staff-gorkbot">AI 超級員工</option>
             <option value="ai-starter">AI大學幼幼班</option>
             <option value="unknown">未分類</option>
           </select>
@@ -2138,6 +2230,12 @@ export default function AdminOrders() {
             <option value="yes">要開發票</option>
             <option value="no">不開發票</option>
           </select>
+          <select aria-label="訂單封存狀態" data-testid="select-order-archive" value={archiveFilter} onChange={e => setArchiveFilter(e.target.value)}
+            className="px-3 py-2.5 rounded-xl border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+            <option value="active">未封存</option>
+            <option value="archived">已封存</option>
+            <option value="all">全部含封存</option>
+          </select>
           <ColumnToggleDropdown
             visibleColumns={visibleColumns}
             onToggle={toggleColumn}
@@ -2145,6 +2243,10 @@ export default function AdminOrders() {
           />
         </div>
       </div>
+
+      {archiveNotice && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{archiveNotice}</p>}
+      {archiveError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{archiveError}</p>}
+      <p className="mb-4 text-xs text-muted-foreground">封存僅隱藏訂單，可篩選「已封存」還原；付款、發票、合約、報名及學員權益均保留。財務報表仍計入原紀錄。</p>
 
       {selectedIds.size > 0 && (
         <div className="flex items-center gap-3 mb-4 px-4 py-3 bg-purple-50 border border-purple-200 rounded-xl">
@@ -2248,8 +2350,15 @@ export default function AdminOrders() {
                             wechat: { label: "WeChat", bg: "bg-green-100", text: "text-green-700" },
                             alipay: { label: "Alipay", bg: "bg-blue-100", text: "text-blue-700" },
                             bank_transfer: { label: "銀行轉帳", bg: "bg-gray-100", text: "text-gray-700" },
+                            ecpay: { label: "綠界", bg: "bg-emerald-100", text: "text-emerald-700" },
+                            newebpay: { label: "藍新", bg: "bg-sky-100", text: "text-sky-700" },
+                            newebpay_credit: { label: "藍新", bg: "bg-sky-100", text: "text-sky-700" },
+                            newebpay_cvs: { label: "藍新超商", bg: "bg-sky-100", text: "text-sky-700" },
+                            pay4u: { label: "無卡分期", bg: "bg-amber-100", text: "text-amber-700" },
+                            manual: { label: "手動", bg: "bg-gray-100", text: "text-gray-700" },
                           };
-                          const info = map[ch];
+                          const info = map[ch]
+                            ?? (ch.startsWith("ecpay_installment_") ? { label: "綠界分期", bg: "bg-emerald-100", text: "text-emerald-700" } : undefined);
                           if (!info) return null;
                           return (
                             <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium ${info.bg} ${info.text}`}>
@@ -2368,13 +2477,13 @@ export default function AdminOrders() {
                     )}
                     {col("channel") && (
                     <td className="px-3 py-3">
-                      {isPurchase && order.paymentChannelLabel ? (
+                      {order.paymentChannelLabel ? (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-xs bg-gray-100 text-gray-700 font-medium">
                           {order.paymentChannelLabel}
                         </span>
-                      ) : isPurchase ? (
+                      ) : (
                         <span className="text-xs text-muted-foreground">—</span>
-                      ) : null}
+                      )}
                     </td>
                     )}
                     {col("fee") && (
@@ -2395,16 +2504,24 @@ export default function AdminOrders() {
                     <td className="px-3 py-3 text-center">
                       {order.ecpayInvoiceNo ? <span className="text-xs text-primary">
                         {order.ecpayInvoiceNo.startsWith("ISSUING-") ? "開票結果待確認" : order.ecpayInvoiceNo}
-                      </span> : isPurchase ? (
+                      </span> : !canIssueInvoice(order) ? (
+                        <span className="text-xs text-muted-foreground">{NO_INVOICE_LABEL}</span>
+                      ) : isPurchase ? (
                         order.invoiceRequired ? (
                           <div className="flex flex-col items-center">
                             <Receipt className="w-3.5 h-3.5 text-amber-600" />
                             <span className="text-[10px] text-red-600 font-medium">-{order.taxAmount?.toLocaleString()}</span>
                           </div>
+                        ) : order.status === "paid" && AUTO_INVOICE_GATEWAYS.includes(order.paymentGateway || "") ? (
+                          <span className="text-xs font-medium text-rose-600">發票未開</span>
                         ) : (
                           <span className="text-xs text-muted-foreground">否</span>
                         )
-                      ) : courseOrder ? <span className="text-xs text-muted-foreground">尚未開票</span> : null}
+                      ) : courseOrder ? (
+                        order.status === "paid" && AUTO_INVOICE_GATEWAYS.includes(order.paymentGateway || "")
+                          ? <span className="text-xs font-medium text-rose-600">發票未開</span>
+                          : <span className="text-xs text-muted-foreground">尚未開票</span>
+                      ) : null}
                     </td>
                     )}
                     {col("net") && (
@@ -2433,7 +2550,21 @@ export default function AdminOrders() {
                           title={enrollmentsOpenId === order.id ? "收合" : "查看發課明細"}
                         >
                           <GrantStatusBadge grantStatus={order.grantStatus} />
+                          {order.welcomeEmail && <WelcomeBadge status={order.welcomeEmail} />}
                         </button>
+                      ) : order.needsFulfillment ? (
+                        <div className="flex flex-col items-center gap-1" data-testid="order-needs-fulfillment">
+                          <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-700">已付款，尚未開通</span>
+                          <button type="button" onClick={() => handleFulfillPaid(order)} disabled={resendingId === `${order.source}-${order.id}`}
+                            className="px-2 py-1 rounded text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50" data-testid="button-fulfill-paid">
+                            {resendingId === `${order.source}-${order.id}` ? "開通中…" : "補開通"}
+                          </button>
+                          {resendMsg && resendMsg.id === `${order.source}-${order.id}` && (
+                            <span role="status" className={`text-[11px] ${resendMsg.ok ? "text-green-600" : "text-red-600"}`}>{resendMsg.text}</span>
+                          )}
+                        </div>
+                      ) : order.fulfillment ? (
+                        <OrderFulfillmentCell fulfillment={order.fulfillment} />
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
@@ -2486,7 +2617,13 @@ export default function AdminOrders() {
                                 </>
                               )}
                             </button>}
-                            {(isPurchase || courseOrder) && (
+                            {!canIssueInvoice(order) && (
+                              <span title="海外收款的數位商品寄 HK Invoice，不開台灣發票" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-muted text-muted-foreground">
+                                <Receipt className="w-3 h-3" />
+                                {NO_INVOICE_LABEL}
+                              </span>
+                            )}
+                            {(isPurchase || courseOrder) && canIssueInvoice(order) && (
                               <>
                                 <button
                                   onClick={() => setEcpayInvoiceOrder(order)}
@@ -2552,15 +2689,16 @@ export default function AdminOrders() {
                         )}
                         <button
                           onClick={() => handleDelete(order)}
-                          disabled={deletingId === order.id}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
+                          disabled={deletingId !== null}
+                          data-testid={`button-archive-${order.source}-${order.id}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary"
                         >
-                          {deletingId === order.id ? (
+                          {deletingId === `${order.source}:${order.id}` ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
                           ) : (
-                            <Trash2 className="w-3 h-3" />
+                            order.archivedAt ? <ArchiveRestore className="w-3 h-3" /> : <Archive className="w-3 h-3" />
                           )}
-                          刪除
+                          {order.archivedAt ? "還原" : "封存"}
                         </button>
                       </div>
                     </td>
@@ -2737,7 +2875,7 @@ export default function AdminOrders() {
         />
       )}
 
-      {ecpayInvoiceOrder && (
+      {ecpayInvoiceOrder && canIssueInvoice(ecpayInvoiceOrder) && (
         <EcpayInvoiceModal
           order={ecpayInvoiceOrder}
           onClose={() => setEcpayInvoiceOrder(null)}

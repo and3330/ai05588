@@ -91,6 +91,7 @@ export function CohortSelector({ state, onlineTotal = 0, required = false, inclu
 }
 
 export type CohortPayment = { type: string; url?: string; action?: string; fields?: Record<string, string>; registrationId?: string | number; statusToken?: string };
+const submittedForms = new WeakSet<object>();
 export function dispatchCohortPayment(data: CohortPayment) {
   const destination = data.type === "redirect" ? data.url : data.type === "form" ? data.action : undefined;
   if (!destination) throw new Error("付款回應缺少有效網址");
@@ -102,6 +103,7 @@ export function dispatchCohortPayment(data: CohortPayment) {
   }
   if (data.type === "redirect") { window.location.assign(url.href); return; }
   if (!data.fields || typeof data.fields !== "object" || Object.values(data.fields).some(v => typeof v !== "string")) throw new Error("付款表單格式錯誤");
+  if (submittedForms.has(data.fields)) throw new Error("已送出原付款表單，請先確認交易狀態，勿重複付款。");
   const form = document.createElement("form");
   form.method = "POST"; form.action = url.href;
   for (const [name, value] of Object.entries(data.fields)) {
@@ -109,6 +111,7 @@ export function dispatchCohortPayment(data: CohortPayment) {
     input.type = "hidden"; input.name = name; input.value = value; form.appendChild(input);
   }
   document.body.appendChild(form);
+  submittedForms.add(data.fields);
   HTMLFormElement.prototype.submit.call(form);
 }
 

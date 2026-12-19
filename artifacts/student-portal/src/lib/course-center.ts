@@ -1,7 +1,7 @@
 /** Shared constants for the course-centered admin (phase 1 consolidation). */
 export const STAFF_COURSE_SLUG = "ai-staff-gorkbot";
 
-/** Plans whose price/title/status are owned by the AI 超級主理人 course sale settings. */
+/** Plans whose price/title/status are owned by the AI 超級員工 course sale settings. */
 export const MANAGED_PLAN_CODES = [
   "ai-staff-package-physical",
   "ai-staff-package-live",
@@ -29,6 +29,10 @@ export const COURSE_TABS: Array<{ id: CourseTab; label: string }> = [
   { id: "cohorts", label: "梯次與報名" },
   { id: "students", label: "學員與權益" },
 ];
+export function courseTabsForRole(role: string | null | undefined) {
+  return role === "admin" ? COURSE_TABS
+    : role === "sub_admin" ? COURSE_TABS.filter(t => t.id === "cohorts" || t.id === "students") : [];
+}
 
 export function courseWorkspaceHref(courseSlug: string, tab: CourseTab = "basic") {
   return `/admin/courses?course=${encodeURIComponent(courseSlug)}&tab=${tab}`;

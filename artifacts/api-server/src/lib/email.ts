@@ -1,3 +1,4 @@
+import { hkInvoiceMoney, hkInvoiceNumber, type HkInvoiceCurrency, type HkInvoiceItem } from "./hkInvoiceRules";
 import { Resend } from "resend";
 import {
   resolveTemplateForPlan,
@@ -99,10 +100,42 @@ export async function sendRawEmail(options: {
   html: string;
   replyTo?: string;
 }): Promise<boolean> {
+  // Explicit test/custom-send endpoints retain synchronous provider validation.
+  return sendDirectEmail(options);
+}
+
+/** Durable custom transactional mail. Explicit template-test endpoints use sendRawEmail instead. */
+export async function queueRawEmail(options: {
+  to: string; subject: string; html: string; replyTo?: string;
+}): Promise<boolean> {
   return sendEmail(options);
 }
 
 async function sendEmail(options: {
+  to: string;
+  subject: string;
+  html: string;
+  replyTo?: string;
+}): Promise<boolean> {
+  // Normal transactional templates are durable. True means queued, not delivered.
+  try {
+    const { db } = await import("@workspace/db");
+    const { enqueueNotification } = await import("./notificationOutbox");
+    const { randomUUID } = await import("node:crypto");
+    await db.transaction(tx => enqueueNotification(tx, {
+      eventKey: `transactional:${randomUUID()}`, kind: "transactional",
+      payload: { ...options, from: FROM_EMAIL, replyTo: options.replyTo || REPLY_TO,
+        headers: { "List-Unsubscribe": `<${UNSUBSCRIBE_URL}>`, "X-Mailer": "Nocoding-AI-University" } },
+    }));
+    return true;
+  } catch (error) {
+    // Do not log SQL, message bodies, recipients or encrypted credentials.
+    console.error("Transactional email could not be queued", error instanceof Error ? error.name : "UnknownError");
+    return false;
+  }
+}
+
+async function sendDirectEmail(options: {
   to: string;
   subject: string;
   html: string;
@@ -161,7 +194,7 @@ const FOOTER_BILINGUAL = `
           </p>
 `;
 
-export async function sendWelcomeEmail(options: {
+export type WelcomeEmailOptions = {
   to: string;
   name: string;
   loginUrl: string;
@@ -169,7 +202,17 @@ export async function sendWelcomeEmail(options: {
   userSetPassword?: boolean;
   planCode?: string | null;
   courseSlugs?: string[];
-}): Promise<boolean> {
+};
+
+export async function sendWelcomeEmail(options: WelcomeEmailOptions): Promise<boolean> {
+  const mail = await buildWelcomeEmail(options);
+  const ok = await sendEmail({ to: options.to, subject: mail.subject, html: mail.html });
+  if (ok) console.log(`Welcome email sent (template=${mail.templateCode ?? "legacy"}, plan=${options.planCode ?? "none"}) to:`, options.to);
+  return ok;
+}
+
+/** Renders the welcome letter: the plan's template, else "default-welcome", else the built-in letter. */
+export async function buildWelcomeEmail(options: WelcomeEmailOptions): Promise<{ subject: string; html: string; templateCode: string | null }> {
   const credentialsBlock = options.userSetPassword
     ? `
             <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0;">
@@ -252,18 +295,7 @@ export async function sendWelcomeEmail(options: {
       };
       const renderedHtml = renderTemplate(templateHtml, vars);
       const renderedSubject = renderTemplate(templateSubject, vars);
-      const ok = await sendEmail({
-        to: options.to,
-        subject: renderedSubject,
-        html: renderedHtml,
-      });
-      if (ok) {
-        console.log(
-          `Welcome email sent (template=${templateCode}, plan=${options.planCode ?? "none"}) to:`,
-          options.to,
-        );
-      }
-      return ok;
+      return { subject: renderedSubject, html: renderedHtml, templateCode };
     }
   } catch (err) {
     console.error(
@@ -410,16 +442,11 @@ export async function sendWelcomeEmail(options: {
         </div>
   `;
 
-  const result = await sendEmail({
-    to: options.to,
+  return {
     subject: "歡迎加入 AI大學|AI University — 你的課程已開通 | Welcome — Your Course Is Now Active",
     html: htmlBody,
-  });
-
-  if (result) {
-    console.log("Welcome email sent to:", options.to);
-  }
-  return result;
+    templateCode: null,
+  };
 }
 
 export async function sendAdminPurchaseNotification(options: {
@@ -781,7 +808,8 @@ export async function sendPasswordResetEmail(options: {
         </div>
   `;
 
-  const result = await sendEmail({
+  // Reset links expire quickly: retain the existing synchronous delivery path.
+  const result = await sendDirectEmail({
     to: options.to,
     subject: "AI大學|AI University — 密碼重設 | Password Reset",
     html: htmlBody,
@@ -877,7 +905,8 @@ export async function sendPendingPaymentReminderEmail(options: {
         </div>
   `;
 
-  const result = await sendEmail({
+  // A queued reminder could arrive after the customer has already paid.
+  const result = await sendDirectEmail({
     to: options.to,
     subject: `${options.name}，你的課程報名還差最後一步 | Just One Step Left to Complete Your Registration`,
     html: htmlBody,
@@ -909,12 +938,36 @@ export async function sendHkInvoiceEmail(options: {
   createdAt: string;
   paymentChannel?: string | null;
   paymentGateway?: string | null;
+  /** Defaults to TWD. USD is used for overseas and digital sales. */
+  currency?: HkInvoiceCurrency;
+  /** The lines to print. Without them the invoice shows the single course line it always has. */
+  items?: HkInvoiceItem[];
 }): Promise<boolean> {
+  const currency = options.currency ?? "TWD";
+  const currencySign = currency === "USD" ? "US$" : "NT$";
+  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  const cell = "padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0;";
+  const itemRows = options.items?.length
+    ? options.items.map(item => `
+            <tr>
+              <td style="${cell}"><strong>${escapeHtml(item.name)}</strong></td>
+              <td style="${cell} text-align: center;">1</td>
+              <td style="${cell} text-align: right; font-weight: 600;">${hkInvoiceNumber(item.amount, currency)}</td>
+            </tr>`).join("")
+    : `
+            <tr>
+              <td style="${cell}">
+                <strong>${options.productName}</strong><br/>
+                <span style="font-size: 11px; color: #888;">Online Course 線上課程（365 天觀看 365-Day Access）</span>
+              </td>
+              <td style="${cell} text-align: center;">1</td>
+              <td style="${cell} text-align: right; font-weight: 600;">${hkInvoiceNumber(options.amount, currency)}</td>
+            </tr>`;
   const invoiceDate = new Date(options.createdAt);
   const formattedDate = invoiceDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   const invoiceNumber = `INV-${options.orderNumber}`;
   const paymentMethod = CHANNEL_NAME_MAP[options.paymentChannel || ""] || CHANNEL_NAME_MAP[options.paymentGateway || ""] || "Online Payment";
-  const amountStr = `NT$ ${options.amount.toLocaleString()}`;
+  const amountStr = hkInvoiceMoney(options.amount, currency);
 
   const htmlBody = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 680px; margin: 0 auto; color: #1a1a1a;">
@@ -957,18 +1010,10 @@ export async function sendHkInvoiceEmail(options: {
             <tr>
               <th style="background: #f3f0ff; padding: 10px 14px; text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Description 項目說明</th>
               <th style="background: #f3f0ff; padding: 10px 14px; text-align: center; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Qty</th>
-              <th style="background: #f3f0ff; padding: 10px 14px; text-align: right; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Amount (NT$)</th>
+              <th style="background: #f3f0ff; padding: 10px 14px; text-align: right; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #7c3aed; border-bottom: 2px solid #e8e0ff;">Amount (${currencySign})</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0;">
-                <strong>${options.productName}</strong><br/>
-                <span style="font-size: 11px; color: #888;">Online Course 線上課程（365 天觀看 365-Day Access）</span>
-              </td>
-              <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0; text-align: center;">1</td>
-              <td style="padding: 12px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #f0f0f0; text-align: right; font-weight: 600;">${options.amount.toLocaleString()}</td>
-            </tr>
+          <tbody>${itemRows}
           </tbody>
         </table>
 

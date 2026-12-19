@@ -10,11 +10,14 @@ import {
   newsletterSequenceEnrollmentsTable,
 } from "@workspace/db/schema";
 import { eq, and, desc, sql, inArray, like, or } from "drizzle-orm";
+import { syncCourseStudentTags } from "../lib/courseStudentTags";
 import { campaignAudience, cronSecretMatches, driveCampaign, getResend, runNewsletterTick } from "../lib/newsletterSend";
 import {
   enrollSubscribers, escapeHtml, renderSequenceHtml, renderSequenceSubject, resendSender,
-  unsubscribeTokenMatches, unsubscribeUrl, type EnrollTarget,
+  unsubscribeUrl, type EnrollTarget,
 } from "../lib/newsletterSequence";
+import { unsubscribePage, unsubscribeToken, verifyUnsubscribeToken } from "../lib/newsletterUnsubscribe";
+import { courseAudienceMembers, existingCourseIds, listAudienceCourses, parseCourseIds, splitCourseAudience } from "../lib/newsletterCourseAudience";
 
 const router: IRouter = Router();
 
@@ -26,6 +29,44 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+
+/**
+ * Public unsubscribe link from a newsletter. No login: the signed token names the subscriber.
+ * GET only shows a confirm page, because mail scanners open every link in a message;
+ * POST does the unsubscribe, both from that page and from a mail app's one-click button.
+ */
+function sendUnsubscribePage(res: Response, status: number, html: string) {
+  res.status(status).set({
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
+  }).send(html);
+}
+
+router.get("/newsletter/unsubscribe", (req, res) => {
+  const id = verifyUnsubscribeToken(req.query.t);
+  if (id === null) { sendUnsubscribePage(res, 400, unsubscribePage("invalid")); return; }
+  sendUnsubscribePage(res, 200, unsubscribePage("confirm", unsubscribeToken(id)));
+});
+
+router.post("/newsletter/unsubscribe", async (req, res) => {
+  const id = verifyUnsubscribeToken(req.query.t);
+  if (id === null) { sendUnsubscribePage(res, 400, unsubscribePage("invalid")); return; }
+  try {
+    // Someone already unsubscribed keeps their original date; a deleted subscriber is simply gone.
+    await db.update(newsletterSubscribersTable)
+      .set({ status: "unsubscribed", unsubscribedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(newsletterSubscribersTable.id, id), sql`${newsletterSubscribersTable.status} <> 'unsubscribed'`));
+    // Unsubscribing also takes the person out of every automatic sequence at once.
+    await db.update(newsletterSequenceEnrollmentsTable).set({ status: "cancelled", nextSendAt: null })
+      .where(and(eq(newsletterSequenceEnrollmentsTable.subscriberId, id), inArray(newsletterSequenceEnrollmentsTable.status, ["active", "paused"])));
+    sendUnsubscribePage(res, 200, unsubscribePage("done"));
+  } catch (err) {
+    console.error("Newsletter unsubscribe error:", err instanceof Error ? err.name : "UnknownError");
+    res.status(500).set("Content-Type", "text/plain; charset=utf-8").send("暫時無法處理，請稍後再試。");
+  }
+});
 
 router.get("/newsletter/subscribers", requireAdmin, async (req, res) => {
   try {
@@ -281,6 +322,16 @@ router.post("/newsletter/subscribers/sync-students", requireAdmin, async (_req, 
   }
 });
 
+// 幫每門課的付款學員貼上「學員：<課程名稱>」標籤，發電子報時可以只選某門課的學員。
+router.post("/newsletter/subscribers/sync-course-students", requireAdmin, async (_req, res) => {
+  try {
+    res.json(await db.transaction(tx => syncCourseStudentTags(tx)));
+  } catch (err) {
+    console.error("Sync course students error:", err instanceof Error ? err.message : err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
 router.post("/newsletter/subscribers/sync-seminar", requireAdmin, async (_req, res) => {
   try {
     const { referralTrackingTable } = await import("@workspace/db/schema");
@@ -342,6 +393,41 @@ router.get("/newsletter/subscriber-tags", requireAdmin, async (_req, res) => {
   }
 });
 
+/** Courses a campaign can be aimed at, with how many members own each right now. */
+router.get("/newsletter/audience-courses", requireAdmin, async (_req, res) => {
+  try {
+    res.json(await listAudienceCourses());
+  } catch (err) {
+    console.error("Audience courses error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+/** Who a "by course" campaign would reach if it were sent now. */
+router.get("/newsletter/course-audience", requireAdmin, async (req, res) => {
+  try {
+    const courseIds = parseCourseIds(req.query.courseIds);
+    if (!courseIds) { res.status(400).json({ message: "課程格式不正確" }); return; }
+    const { recipients, optedOut } = splitCourseAudience(await courseAudienceMembers(courseIds));
+    res.json({
+      total: recipients.length,
+      optedOut: optedOut.length,
+      recipients: recipients.map(m => ({ userId: m.userId, name: m.name, email: m.email })),
+    });
+  } catch (err) {
+    console.error("Course audience error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+/** Course ids from a campaign form: null when malformed or naming a course that does not exist. */
+async function campaignCourseIds(value: unknown): Promise<number[] | null> {
+  const ids = parseCourseIds(value);
+  if (!ids) return null;
+  if (ids.length && (await existingCourseIds(ids)).length !== ids.length) return null;
+  return ids;
+}
+
 router.get("/newsletter/campaigns", requireAdmin, async (_req, res) => {
   try {
     const campaigns = await db.select().from(newsletterCampaignsTable)
@@ -357,6 +443,8 @@ router.post("/newsletter/campaigns", requireAdmin, async (req, res) => {
   try {
     const { name, subject, fromName, fromEmail, replyTo, htmlContent, targetTags } = req.body;
     if (!name || !subject) { res.status(400).json({ message: "名稱和主旨為必填" }); return; }
+    const targetCourseIds = await campaignCourseIds(req.body.targetCourseIds);
+    if (!targetCourseIds) { res.status(400).json({ message: "選擇的課程不存在" }); return; }
 
     const [campaign] = await db.insert(newsletterCampaignsTable).values({
       name,
@@ -365,7 +453,9 @@ router.post("/newsletter/campaigns", requireAdmin, async (req, res) => {
       fromEmail: fromEmail || "onboarding@resend.dev",
       replyTo: replyTo || "Service@cms-edu.com",
       htmlContent: htmlContent || "",
-      targetTags: targetTags || [],
+      // Courses and tags are two separate ways to pick recipients; courses win.
+      targetTags: targetCourseIds.length ? [] : targetTags || [],
+      targetCourseIds,
     }).returning();
 
     res.json(campaign);
@@ -400,6 +490,12 @@ router.patch("/newsletter/campaigns/:id", requireAdmin, async (req, res) => {
     if (replyTo !== undefined) updates.replyTo = replyTo;
     if (htmlContent !== undefined) updates.htmlContent = htmlContent;
     if (targetTags !== undefined) updates.targetTags = targetTags;
+    if (req.body.targetCourseIds !== undefined) {
+      const targetCourseIds = await campaignCourseIds(req.body.targetCourseIds);
+      if (!targetCourseIds) { res.status(400).json({ message: "選擇的課程不存在" }); return; }
+      updates.targetCourseIds = targetCourseIds;
+      if (targetCourseIds.length) updates.targetTags = [];
+    }
 
     const [updated] = await db.update(newsletterCampaignsTable)
       .set(updates).where(eq(newsletterCampaignsTable.id, id)).returning();
@@ -780,42 +876,6 @@ router.post("/newsletter/sequences/steps/:id/test", requireAdmin, async (req, re
   } catch (err) {
     console.error("Test sequence step error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
-  }
-});
-
-function unsubscribePage(title: string, body: string) {
-  return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${escapeHtml(title)}</title></head>
-<body style="margin:0;font-family:system-ui,-apple-system,'Noto Sans TC',sans-serif;background:#f9fafb;color:#111827;">
-<main style="max-width:420px;margin:12vh auto;padding:32px 24px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;text-align:center;">
-<h1 style="font-size:20px;margin:0 0 12px;">${escapeHtml(title)}</h1>${body}</main></body></html>`;
-}
-const INVALID_LINK = `<p style="color:#6b7280;">這個取消訂閱連結無效。</p>`;
-
-/** The link in every sequence mail. Opening it only shows a confirm button, so mail scanners cannot unsubscribe people. */
-router.get("/newsletter/unsubscribe", (req, res) => {
-  const id = parseInt(String(req.query.s));
-  const token = String(req.query.t ?? "");
-  res.setHeader("Cache-Control", "no-store");
-  if (!unsubscribeTokenMatches(id, token)) { res.status(400).type("html").send(unsubscribePage("連結無效", INVALID_LINK)); return; }
-  res.type("html").send(unsubscribePage("取消訂閱電子報", `<p style="color:#6b7280;">確定不再收到 AI大學 的電子報嗎？</p>
-<form method="post" action="/api/newsletter/unsubscribe?s=${id}&amp;t=${encodeURIComponent(token)}">
-<button type="submit" style="margin-top:12px;padding:12px 24px;border:0;border-radius:10px;background:#7c3aed;color:#fff;font-size:15px;font-weight:700;cursor:pointer;">確認取消訂閱</button></form>`));
-});
-
-/** The confirm button, and the one-click unsubscribe that mail clients post to. */
-router.post("/newsletter/unsubscribe", async (req, res) => {
-  try {
-    const id = parseInt(String(req.query.s));
-    if (!unsubscribeTokenMatches(id, String(req.query.t ?? ""))) { res.status(400).type("html").send(unsubscribePage("連結無效", INVALID_LINK)); return; }
-    await db.update(newsletterSubscribersTable).set({ status: "unsubscribed", unsubscribedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(newsletterSubscribersTable.id, id), eq(newsletterSubscribersTable.status, "subscribed")));
-    await db.update(newsletterSequenceEnrollmentsTable).set({ status: "cancelled", nextSendAt: null })
-      .where(and(eq(newsletterSequenceEnrollmentsTable.subscriberId, id), inArray(newsletterSequenceEnrollmentsTable.status, ["active", "paused"])));
-    res.type("html").send(unsubscribePage("已取消訂閱", `<p style="color:#6b7280;">你不會再收到 AI大學 的電子報。</p>`));
-  } catch (err) {
-    console.error("Unsubscribe error:", err);
-    res.status(500).type("html").send(unsubscribePage("發生錯誤", `<p style="color:#6b7280;">請稍後再試。</p>`));
   }
 });
 

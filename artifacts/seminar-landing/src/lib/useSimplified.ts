@@ -11,7 +11,7 @@ const HAS_HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
  * runs only while the component using it is mounted (e.g. the /malaysia page),
  * and disconnects on unmount so other Traditional routes are untouched.
  */
-export function useSimplified(enabled: boolean = true) {
+export function useSimplified(enabled: boolean = true, convertAttributes: boolean = false) {
   useEffect(() => {
     if (!enabled) return;
     if (typeof window === "undefined") return;
@@ -40,10 +40,24 @@ export function useSimplified(enabled: boolean = true) {
         current = treeWalker.nextNode();
       }
       nodes.forEach(convertTextNode);
+      if (convertAttributes && root instanceof Element) {
+        root.querySelectorAll<HTMLElement>("[alt], [aria-label], [title], [placeholder]").forEach(element => {
+          if (SKIP_TAGS.has(element.tagName) || element.isContentEditable) return;
+          for (const attribute of ["alt", "aria-label", "title", "placeholder"]) {
+            const original = element.getAttribute(attribute);
+            if (!original || !HAS_HAN.test(original)) continue;
+            const converted = converter!(original);
+            if (converted !== original) element.setAttribute(attribute, converted);
+          }
+        });
+      }
     };
 
     const startObserving = () => {
-      observer?.observe(document.body, { childList: true, subtree: true, characterData: true });
+      observer?.observe(document.body, {
+        childList: true, subtree: true, characterData: true,
+        ...(convertAttributes ? { attributes: true, attributeFilter: ["alt", "aria-label", "title", "placeholder"] } : {}),
+      });
     };
 
     const scheduleConvert = () => {
@@ -67,6 +81,12 @@ export function useSimplified(enabled: boolean = true) {
         converter = ConverterFactory({ from: "tw", to: "cn" });
         document.documentElement.lang = "zh-CN";
         walk(document.body);
+        if (convertAttributes) {
+          document.title = converter(document.title);
+          document.head.querySelectorAll<HTMLMetaElement>('meta[name="description"], meta[property="og:title"], meta[property="og:description"]').forEach(meta => {
+            meta.content = converter!(meta.content);
+          });
+        }
         observer = new MutationObserver(() => scheduleConvert());
         startObserving();
       })
@@ -80,5 +100,5 @@ export function useSimplified(enabled: boolean = true) {
       if (rafId !== null) cancelAnimationFrame(rafId);
       document.documentElement.lang = "zh-Hant";
     };
-  }, [enabled]);
+  }, [enabled, convertAttributes]);
 }

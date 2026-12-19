@@ -1,3 +1,5 @@
+import { currentAdAttribution } from "./adAttribution";
+
 export type HandoffResult = {
   kind: "instant" | "scheduled"; registrationId: string; webinarId: string;
   title: string; startsAt?: string; watchUrl?: string;
@@ -5,13 +7,14 @@ export type HandoffResult = {
 declare global { interface Window { takeSellCaseHandoff?: () => string | null; } }
 // One promise per document: React StrictMode cannot consume a handoff twice.
 const pending = new Map<string, Promise<HandoffResult>>();
-export function loadHandoff(funnel: "staff" | "entrepreneur" = "staff"): Promise<HandoffResult> {
+export type HandoffFunnel = "staff" | "entrepreneur" | `course:${string}`;
+export function loadHandoff(funnel: HandoffFunnel = "staff"): Promise<HandoffResult> {
   const existing = pending.get(funnel);
   if (existing) return existing;
   const handoff = window.takeSellCaseHandoff?.();
   const promise = (async () => {
     const request = async (path: string, body?: object) => {
-      const response = await fetch(`/api/sellcase/handoff/${path}?funnel=${funnel}`, {
+      const response = await fetch(`/api/sellcase/handoff/${path}?funnel=${encodeURIComponent(funnel)}`, {
         method: body ? "POST" : "GET", credentials: "include", cache: "no-store",
         ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
       });
@@ -23,7 +26,10 @@ export function loadHandoff(funnel: "staff" | "entrepreneur" = "staff"): Promise
     };
     if (handoff) {
       await request("session", {});
-      return request("exchange", { handoff });
+      // Ad attribution (utm_*, fbclid, fbc, fbp) is stored with the verified registration.
+      let attribution: Record<string, string> = {};
+      try { attribution = currentAdAttribution(); } catch { /* analytics only */ }
+      return request("exchange", Object.keys(attribution).length ? { handoff, attribution } : { handoff });
     }
     return request("result");
   })();

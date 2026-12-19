@@ -266,7 +266,7 @@ function MarketTruth() {
 
 const previewTopics = [
   { icon: BookOpen, title: { en: "The AI Entrepreneur revenue logic", zh: "AI 创业家的赚钱逻辑" }, desc: { en: "Break down how one person uses AI to replace an entire team and build a complete business loop from zero to automated income.", zh: "拆解一个人如何用 AI 取代整个团队，打造从 0 到自动收入的完整商业闭环。" } },
-  { icon: MonitorPlay, title: { en: "Build a revenue system live in 30 minutes", zh: "30 分钟现场打造赚钱系统" }, desc: { en: "Watch a complete platform — membership system + auto-payment — built from scratch without writing a single line of code.", zh: "现场示范从无到有，不写一行程式，打造包含会员系统、自动收款的完整商业平台。" } },
+  { icon: MonitorPlay, title: { en: "Build a revenue system live in 50 minutes", zh: "50 分钟现场打造赚钱系统" }, desc: { en: "Watch a complete platform — membership system + auto-payment — built from scratch without writing a single line of code.", zh: "现场示范从无到有，不写一行程式，打造包含会员系统、自动收款的完整商业平台。" } },
   { icon: Bot, title: { en: "A complete AI automation system", zh: "一套完整的 AI 自动化系统" }, desc: { en: "While others patch n8n + Make together, we hand you a complete AI business system so you can focus on making money.", zh: "别人还在用 n8n、Make 东拼西凑，我们直接给你一套完整的 AI 商业系统，让你专注在赚钱这件事上。" } },
   { icon: Headphones, title: { en: "AI customer service = 24-hour salesperson", zh: "AI 自动客服 = 24 小时业务员" }, desc: { en: "Build an AI agent that never sleeps — auto-replies, auto-closes deals, auto-collects payments while you rest.", zh: "打造永不下班的 AI 客服，自动回覆、自动成交、自动收款 —— 你睡觉时它帮你做生意。" } },
   { icon: Trophy, title: { en: "Real student revenue case studies", zh: "真实变现案例拆解" }, desc: { en: "How students went from zero to thousands in monthly passive income using the AI Entrepreneur model.", zh: "分享学员如何从零开始，用 AI 创业家模式实现月入数万的被动收入。" } },
@@ -868,8 +868,8 @@ export default function Global() {
               <Globe className="w-3.5 h-3.5 text-primary" />
               <span>
                 {lang === "en"
-                  ? "Seminar spoken in Traditional Chinese · Simplified Chinese & English subtitles available"
-                  : "说明会以繁体中文进行，提供简体中文与英文字幕"}
+                  ? "75-minute online seminar in Traditional Chinese · Simplified Chinese & English subtitles available"
+                  : "75 分钟线上说明会以繁体中文进行，提供简体中文与英文字幕"}
               </span>
             </div>
           </div>

@@ -1,11 +1,14 @@
 - [Public knowledge policy](public-knowledge-policy.md) — explicitly public knowledge articles join AI 知識庫; exclude announcements and never bulk-publish learner-only content.
 - [SellCase handoff contract](sellcase-handoff-contract.md) — one-time ten-minute credentials, no retry after ambiguous consumption; iframe redirect requires verified parent handoff.
 - [Voucher pause policy](voucher-redemption-toggle.md) — disabling pauses all unused vouchers, including issued ones; never cancels existing bookings.
+- [後台代選實體課](admin-voucher-booking-policy.md) — 僅使用學員現有有效選課券，不開放無券入班，也不捏造付款。
+- [子管理員教務權限](sub-admin-teaching-policy.md) — 開放梯次、報名、學員權益及發券；課程單元與定價維持管理員專屬。
 - [Admin pagination boundaries](admin-list-pagination.md) — search all records before paging; page-local selections and financial summaries must be explicit.
-- [Production CHECK synchronization](production-check-constraint-sync.md) — publishing alone does not prove voucher constraints migrated; verify production definitions before declaring fixed.
+- [Production schema sync](production-check-constraint-sync.md) — publishing does not prove CHECK changes or new columns reached production; verify production schema after publish.
 - [SellCase conversion evidence](sellcase-pixel-boundary.md) — parent origin and thank-you settings affect completion messages; iframe loading never proves registration.
 - [Email case-insensitive lookups](email-case-insensitive-lookups.md) — emails stored verbatim; always match with lower(email) or lookups silently miss (broke forgot-password + login).
-- [Checkout success & email delivery](checkout-success-and-email-delivery.md) — success page must read recorded paid status; ECPay pending context is in-memory only; Resend free tier is 2 req/s with no retry.
+- [Checkout success & email delivery](checkout-success-and-email-delivery.md) — recorded paid status governs success; historical ECPay context loss and Resend throttling incidents.
+- [Notification delivery policy](notification-delivery-policy.md) — new events only, no historical bulk resend; distinguish provider acceptance from delivery and stop unsafe retries.
 - [Drizzle pg error wrapping](drizzle-pg-error-wrapping.md) — drizzle-orm node-postgres wraps pg errors; the Postgres code (e.g. 23505) lives under err.cause.code, not err.code.
 - [lib/db composite declarations](lib-db-composite-declarations.md) — lib/db is a composite TS project; editing its schema enums needs a declaration rebuild or api-server typechecks against stale dist.
 - [api-zod codegen propagation](api-zod-codegen-propagation.md) — how regenerated api-zod types reach api-server, and the duplicate-export trap when rebuilding its dist.
@@ -26,7 +29,7 @@
 - [Plan retirement checkout guard](plan-retirement-checkout-guard.md) — deactivating a plan in seed-products only hides it from listings; checkout endpoints must also reject inactive plan codes or deep links still buy it.
 - [Student-portal 繁/簡 i18n](student-portal-i18n-opencc.md) — Traditional↔Simplified done via runtime OpenCC DOM conversion (reload-on-switch), NOT translation files; covers UI + API content.
 - [Video tools admin parity](video-tools-admin-toggle.md) — VIDEO_COURSE_TOOLS are a separate registry; admin toggle/override logic must check both it and AI_TOOLS, and enforce enabled in both available + resolveToolForUser.
-- [AI tools vision provider split](ai-tools-vision-provider.md) — /ai-tools/generate uses ARK for text, Claude for image input; gate provider keys per-branch, not for the whole route.
+- [AI tools Claude policy](ai-tools-vision-provider.md) — 學員 AI 工具的文字與圖片統一走 Claude，不回退 ARK；其他生圖／影片服務不在此次替換範圍。
 - [AI upgrade industry analyzer](ai-upgrade-analyzer.md) — /ai-upgrade/analyze JSON shape is a 3-way contract (prompt schema + validation + AiUpgrade.tsx interface); change all together; revenueBlueprint is the scoped exception to the no-numbers rule.
 - [Async ATM fulfillment durability](async-atm-fulfillment-durability.md) — async bank-transfer (NewebPay VACC) must DB-link the order BEFORE charging + strict positive amount match before granting; grant only in NotifyURL on SUCCESS+PayTime.
 - [Landing source attribution](landing-source-attribution.md) — tag conversions by setting purchases.source at pre-order; gateways update that same row by preOrderId so it survives finalization.
@@ -54,6 +57,7 @@
 - [Course level legacy preservation](course-level-legacy-preservation.md) — new levels are opt-in; never reclassify old learners or reduce their rights when introducing new offers.
 - [Commerce snapshot completeness](commerce-snapshot-completeness.md) — delayed payment callbacks must fulfill purchased rights, not current catalog rules; commit only when all lines succeed.
 - [Seminar count display](seminar-count-display.md) — checkout offset and always-full progress are intentional; existing enrollment statistics are not an audited paid-buyer count.
+- [說明會時長](seminar-duration-policy.md) — 線上說明會統一 75 分鐘；幼幼班沒有線上說明會；不連帶改動付費課程時數、諮詢時間或外部場次設定。
 - [Physical cohort policy](physical-cohort-policy.md) — confirmed dates, all-gateway seat reservations, late-payment review, and separate USD/TWD checkout boundaries.
 - [Course catalog direction](course-catalog-direction.md) — four current offerings; simplify course administration without conflating free livestreams and paid monthly live.
 - [Drizzle correlated selects](drizzle-correlated-selects.md) — explicitly qualify nested projection SQL; interpolated columns can lose prefixes and bind to the wrong table.
@@ -63,3 +67,8 @@
 - [Academy homepage direction](academy-home-direction.md) — owner chose the academy overview as homepage; retain the founder course sales and checkout flows.
 - [Payment wallet opt-in](gateway-wallet-opt-in.md) — generic NewebPay checkout must not request unverified wallet services; an inactive wallet can block ordinary card checkout.
 - [Cart add-on reminder](cart-addon-reminder.md) — 24-hour countdown is reminder-only; expiry must not change discounts or block checkout.
+- [員工包版本保留](employee-pack-preservation.md) — 同步測試版本時保留已核准中英文落地頁與導航；同時保留新數位商品及 PDF 下載功能。
+- [員工包本地金流](employee-pack-local-payments.md) — 中文綠界／藍新僅一次付清，初階 NT$890、進階 NT$1,980；英文與原有美金付款保留。
+- [Course bundle finance policy](course-bundle-finance-policy.md) — 組合包是課程訂單，不是積分儲值；整單營收只能計一次，未核定分攤規則前獨立列示。
+- [發布版本核對](published-revision-verification.md) — 工作區發布標記不代表正式站版本一致；功能消失先核對建置來源與路由，勿回滾已核准頁面。
+- [說明會方案優惠碼與選課券](seminar-offer-coupon.md) — 單堂可用優惠碼、大套裝不可；大套裝含超級員工＋幼幼班兩張選課券。

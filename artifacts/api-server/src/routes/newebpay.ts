@@ -21,6 +21,7 @@ import { getBaseUrl } from "../lib/base-url";
 import { notifyCoursePurchase } from "../lib/slack";
 import { lineNotifyCoursePurchase } from "../lib/line";
 import { manychatNotifyCoursePurchase } from "../lib/manychat-api";
+import { landingPurchaseInfo } from "../lib/landingPurchaseInfo";
 
 const router: IRouter = Router();
 
@@ -326,20 +327,8 @@ router.get("/newebpay/purchase-info", async (req, res) => {
     }).from(productPlansTable).innerJoin(productsTable, eq(productPlansTable.productId, productsTable.id))
       .where(eq(productPlansTable.code, row.planCode)).limit(1) : [];
 
-    res.json({
-      status: row.status === "completed" ? "paid" : row.status,
-      email: row.userEmail || "",
-      name: row.userName || "",
-      amount: String(row.amount ?? ""),
-      currency: row.currency || "TWD",
-      sessionId: tradeNo,
-      plan: row.planCode || "",
-      planCode: product?.planCode || row.planCode || "",
-      planTitle: product?.planTitle || null,
-      productName: row.productName || "",
-      productSlug: product?.slug || null,
-      productTitle: product?.title || null,
-    });
+    // purchases.amount is TWD × 100; the success page and its pixels get whole TWD.
+    res.json(landingPurchaseInfo(row, product, tradeNo));
   } catch (err) {
     console.error("NewebPay purchase-info error:", err);
     res.status(500).json({ message: "無法查詢訂單" });
@@ -546,28 +535,25 @@ async function fulfillNewebpayOrder(
   const isFirstPurchase = (user.credits ?? 0) === 0;
 
   // ----- Credits + activation -----
+  // Every completed purchase earns the bonus once (same as Stripe/ECPay/Airwallex), not only a
+  // member's first: this path returns above when the purchase is already completed.
+  await db
+    .update(usersTable)
+    .set({
+      credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`,
+      isActive: true,
+    })
+    .where(eq(usersTable.id, user.id));
+  await db.insert(creditTransactionsTable).values({
+    userId: user.id,
+    amount: PURCHASE_BONUS_CREDITS,
+    type: "topup",
+    description: "購買課程贈送 500 點積分",
+  });
   if (isFirstPurchase) {
-    await db
-      .update(usersTable)
-      .set({
-        credits: sql`${usersTable.credits} + ${PURCHASE_BONUS_CREDITS}`,
-        isActive: true,
-      })
-      .where(eq(usersTable.id, user.id));
-    await db.insert(creditTransactionsTable).values({
-      userId: user.id,
-      amount: PURCHASE_BONUS_CREDITS,
-      type: "topup",
-      description: "購買課程贈送 500 點積分",
-    });
     addContactToAudience({ email, firstName: customerName }).catch((err) =>
       console.error("Resend contact sync error (NewebPay):", err),
     );
-  } else {
-    await db
-      .update(usersTable)
-      .set({ isActive: true })
-      .where(eq(usersTable.id, user.id));
   }
 
   const { planHasScopedAccessLevels } = await import("../lib/courseAccess");
@@ -633,6 +619,10 @@ async function fulfillNewebpayOrder(
       courseSlugs: welcomeCourseSlugs,
     }).catch((err) => console.error("Welcome email error (NewebPay):", err));
   }
+  await (await import("../lib/entrepreneurFulfillment")).afterLandingPurchase({
+    gateway: "newebpay", sessionId: merchantOrderNo, userId: user.id, email, name: customerName,
+    isNewUser: isFirstPurchase, planCode: welcomePlanCode ?? purchase.planCode, courseSlugs: welcomeCourseSlugs,
+  });
 
   const plan = "seminar";
   const gatewayLabel = "藍新金流 銀行ATM轉帳";

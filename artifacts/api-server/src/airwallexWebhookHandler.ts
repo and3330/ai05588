@@ -75,6 +75,14 @@ export async function handleAirwallexWebhook(req: Request, res: Response) {
   console.log(`Airwallex webhook: ${event.name}, intent: ${event.data?.object?.id}`);
 
   try {
+    // Digital products (e-books, skill packs) are settled by their own flow and go no further.
+    // Every other payment continues below exactly as before.
+    if (event.data?.object?.metadata?.kind === "digital_product") {
+      const { handleDigitalProductAirwallexEvent } = await import("./lib/digitalProductGateway");
+      await handleDigitalProductAirwallexEvent(event);
+      res.status(200).json({ received: true });
+      return;
+    }
     const object = event.data?.object;
     const reference = object?.merchant_order_id || object?.metadata?.cohortReference || "";
     const { finalizeCohortPayment, getCohortIntentByReference } = await import("./lib/cohortCommerce");
@@ -115,6 +123,8 @@ export async function handleAirwallexWebhook(req: Request, res: Response) {
       } else {
         console.log(`Unknown Airwallex payment type: ${metadata.type}`);
       }
+      // Any course purchase this payment completed gets the HK invoice by email, once.
+      void (await import("./lib/hkInvoice")).autoSendHkInvoiceForPayment({ airwallexIntentId: intent.id });
     }
 
     res.status(200).json({ received: true });
@@ -435,6 +445,10 @@ async function handleAirwallexLandingPurchase(intent: AirwallexPaymentObject) {
       });
     }
   }
+  if (!isGlobal) await (await import("./lib/entrepreneurFulfillment")).afterLandingPurchase({
+    gateway: "airwallex", airwallexIntentId: intent.id, userId, email: customerEmail, name: customerName,
+    isNewUser, planCode: welcomePlanCode, courseSlugs: welcomeCourseSlugs,
+  });
 
   if (isGlobal) {
     // Skip TW-specific agreement email + LINE/ManyChat for global purchases.

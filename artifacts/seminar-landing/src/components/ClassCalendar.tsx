@@ -5,9 +5,9 @@ import { DEPARTMENTS } from "../config/academy";
 
 /** One class (梯次) as the home page calendar shows it. */
 type CalendarClass = {
-  id: number; courseSlug: string; courseTitle: string; name: string; location: string;
+  id: number | string; lecture?: boolean; courseSlug: string; courseTitle: string; name: string; location: string;
   deliveryMode: "physical" | "live"; status: "open" | "closed"; signupDeadline: string;
-  sessions: { startsAt: string; endsAt: string }[]; remainingSeats: number;
+  sessions: { startsAt: string; endsAt: string }[]; remainingSeats?: number;
 };
 /** One session of a class on one day. */
 type CalendarEvent = { key: string; day: string; start: string; end: string; startsAt: number; cls: CalendarClass; part: number; parts: number };
@@ -26,7 +26,7 @@ const COURSE_TONE: Record<string, { dot: string; chip: string; ring: string }> =
 const OTHER_TONE = { dot: "bg-slate-500", chip: "bg-slate-100 text-slate-900 dark:bg-slate-500/20 dark:text-slate-200", ring: "border-slate-300" };
 const toneOf = (slug: string) => COURSE_TONE[slug] ?? OTHER_TONE;
 /** The course's short name as the rest of the site uses it. */
-const courseName = (cls: CalendarClass) => DEPARTMENTS.find((dept) => dept.courseSlug === cls.courseSlug)?.name ?? cls.courseTitle;
+const courseName = (cls: CalendarClass) => cls.lecture ? cls.location.split("・")[0] + "講座" : DEPARTMENTS.find((dept) => dept.courseSlug === cls.courseSlug)?.name ?? cls.courseTitle;
 
 // Dates are Taipei calendar days, written YYYY-MM-DD, whatever the visitor's own time zone.
 const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
@@ -42,8 +42,30 @@ const addMonths = (key: string, months: number) => { const date = keyDate(monthS
 const monthLabel = (key: string) => `${key.slice(0, 4)} 年 ${Number(key.slice(5, 7))} 月`;
 const shortDay = (key: string) => `${Number(key.slice(5, 7))}/${Number(key.slice(8, 10))}`;
 
+/** Where an in-person class is held, read from the city at the start of its address. */
+const REGIONS = [
+  { id: "north", label: "北部", cities: ["台北", "臺北", "新北", "基隆", "桃園", "新竹", "宜蘭"] },
+  { id: "central", label: "中部", cities: ["苗栗", "台中", "臺中", "彰化", "南投", "雲林"] },
+  { id: "south", label: "南部", cities: ["嘉義", "台南", "臺南", "高雄", "屏東"] },
+] as const;
+type RegionId = (typeof REGIONS)[number]["id"];
+export function regionOf(location: string): RegionId | null {
+  const head = location.replace(/^\s+/, "").slice(0, 6);
+  return REGIONS.find((region) => head.startsWith(region.label) || region.cities.some((city) => head.includes(city)))?.id ?? null;
+}
+/** A live class can be joined from anywhere, so every region shows it. */
+const inRegion = (cls: CalendarClass, region: RegionId | "all") =>
+  region === "all" || cls.deliveryMode === "live" || regionOf(cls.location) === region;
+
+function calendarTone(cls: CalendarClass) {
+  if (cls.lecture && regionOf(cls.location) === "north") return COURSE_TONE["ai-staff-gorkbot"];
+  if (cls.lecture && regionOf(cls.location) === "south") return COURSE_TONE["ai-video"];
+  return toneOf(cls.courseSlug);
+}
+
 function seatsLabel(cls: CalendarClass, now: number) {
   if (cls.status !== "open" || Date.parse(cls.signupDeadline) <= now) return { text: "報名已截止", tone: "text-muted-foreground" };
+  if (cls.lecture || cls.remainingSeats == null) return { text: "名額以報名表為準", tone: "text-muted-foreground" };
   if (cls.remainingSeats <= 0) return { text: "已額滿", tone: "text-rose-600" };
   if (cls.remainingSeats <= 5) return { text: `最後 ${cls.remainingSeats} 席`, tone: "text-amber-600 font-black" };
   return { text: `剩 ${cls.remainingSeats} 席`, tone: "text-emerald-600" };
@@ -51,10 +73,10 @@ function seatsLabel(cls: CalendarClass, now: number) {
 
 function EventCard({ event, now }: { event: CalendarEvent; now: number }) {
   const { cls } = event;
-  const tone = toneOf(cls.courseSlug);
+  const tone = calendarTone(cls);
   const seats = seatsLabel(cls, now);
   const past = Date.parse(cls.sessions[event.part - 1]?.endsAt ?? "") < now;
-  const bookable = !past && cls.status === "open" && cls.remainingSeats > 0 && Date.parse(cls.signupDeadline) > now;
+  const bookable = !past && cls.status === "open" && (cls.lecture || (cls.remainingSeats ?? 0) > 0) && Date.parse(cls.signupDeadline) > now;
   return (
     <article className={`rounded-2xl border bg-card p-4 shadow-sm ${tone.ring} ${past ? "opacity-60" : ""}`} data-testid="calendar-event">
       <div className="flex items-start justify-between gap-3">
@@ -72,9 +94,9 @@ function EventCard({ event, now }: { event: CalendarEvent; now: number }) {
         {!past && <li className={`flex items-center gap-2 ${seats.tone}`}><Users className="h-4 w-4 shrink-0" />{seats.text}</li>}
       </ul>
       {bookable && (
-        <a href={`/checkout?course=${encodeURIComponent(cls.courseSlug)}`} data-testid="calendar-signup"
+        <a href={cls.lecture ? "#in-person" : `/checkout?course=${encodeURIComponent(cls.courseSlug)}`} data-testid="calendar-signup"
           className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-primary to-accent px-4 py-2.5 text-sm font-black text-white shadow-md shadow-primary/25 transition-opacity hover:opacity-90">
-          報名 {courseName(cls)}
+          {cls.lecture ? "選地區與梯次，免費報名" : `報名 ${courseName(cls)}`}
         </a>
       )}
     </article>
@@ -84,24 +106,32 @@ function EventCard({ event, now }: { event: CalendarEvent; now: number }) {
 /**
  * When the in-person and live classes run, as a month or a week. Each session of a class is
  * one entry; picking a day lists its classes with seats left and a sign-up button.
+ * `courseSlug` limits it to one course, for that course's own page.
  */
-export function ClassCalendar() {
+export function ClassCalendar({ courseSlug }: { courseSlug?: string } = {}) {
+  const lectures = courseSlug === "ai-starter";
   const query = useQuery({
-    queryKey: ["academy", "class-calendar"],
-    queryFn: async () => {
-      const response = await fetch("/api/public/class-calendar");
+    queryKey: ["academy", lectures ? "starter-calendar" : "class-calendar"],
+    queryFn: async ({ signal }) => {
+      const response = await fetch(lectures ? "/api/public/starter-calendar" : "/api/public/class-calendar", { cache: "no-store", signal });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(data.classes)) throw new Error("calendar");
-      return data.classes as CalendarClass[];
+      return (data.classes as CalendarClass[]).filter(cls => cls.status === "open" && Date.parse(cls.signupDeadline) > Date.now()).map(cls => ({ ...cls, lecture: lectures }));
     },
-    staleTime: 60_000, retry: 1,
+    staleTime: 0,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
+    retry: 1,
   });
   const now = Date.now();
   const today = taipeiDay(now);
 
+  const [region, setRegion] = useState<RegionId | "all">("all");
   const events = useMemo(() => {
     const list: CalendarEvent[] = [];
-    for (const cls of query.data ?? []) {
+    if (query.isError) return list;
+    for (const cls of (query.data ?? []).filter((item) => inRegion(item, region) && (!courseSlug || item.courseSlug === courseSlug))) {
       const sessions = [...cls.sessions].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
       sessions.forEach((session, index) => {
         const startsAt = Date.parse(session.startsAt);
@@ -111,7 +141,7 @@ export function ClassCalendar() {
       });
     }
     return list.sort((a, b) => a.startsAt - b.startsAt);
-  }, [query.data]);
+  }, [query.data, query.isError, region, courseSlug]);
   const byDay = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     for (const event of events) map.set(event.day, [...(map.get(event.day) ?? []), event]);
@@ -122,15 +152,16 @@ export function ClassCalendar() {
   const [view, setView] = useState<"month" | "week">("month");
   const [anchor, setAnchor] = useState(today);
   const [selected, setSelected] = useState<string | null>(null);
-  // Open on the month (and day) of the next class, so the first look is never an empty month.
+  // Open on the month of the next class, so the first look is never an empty month.
+  // No day is picked until the visitor picks one; the day's classes show only then.
   const [jumped, setJumped] = useState(false);
   useEffect(() => {
     if (jumped || !query.data) return;
     setJumped(true);
-    if (nextEvent) { setAnchor(nextEvent.day); setSelected(nextEvent.day); }
+    if (nextEvent) setAnchor(nextEvent.day);
   }, [jumped, query.data, nextEvent]);
 
-  const courses = useMemo(() => [...new Map(events.map((event) => [event.cls.courseSlug, event.cls])).values()], [events]);
+  const courses = useMemo(() => [...new Map(events.map(({ cls }) => [cls.lecture ? courseName(cls) : cls.courseSlug, cls])).values()], [events]);
 
   const step = (direction: number) => {
     const next = view === "month" ? addMonths(anchor, direction) : addDays(anchor, direction * 7);
@@ -150,11 +181,7 @@ export function ClassCalendar() {
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(weekStart(anchor), index)), [anchor]);
 
   const title = view === "month" ? monthLabel(anchor) : `${shortDay(weekDays[0])} – ${shortDay(weekDays[6])}`;
-  const selectedEvents = selected ? byDay.get(selected) ?? [] : [];
-  // Without a picked day the month lists what is still ahead in it.
-  const monthAhead = events.filter((event) => event.day.slice(0, 7) === anchor.slice(0, 7) && event.day >= today);
-  const inWeek = events.filter((event) => event.day >= weekDays[0] && event.day <= weekDays[6]);
-  const listed = selected ? selectedEvents : view === "month" ? monthAhead : inWeek;
+  const listed = selected ? byDay.get(selected) ?? [] : [];
 
   return (
     <div className="rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6" data-testid="class-calendar">
@@ -176,13 +203,25 @@ export function ClassCalendar() {
         </div>
       </div>
 
+      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="上課地區" data-testid="calendar-region">
+        {([["all", "全部地區"], ...REGIONS.map((item) => [item.id, item.label])] as [RegionId | "all", string][]).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={region === id} onClick={() => { setRegion(id); setSelected(null); }}
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${region === id ? "border-primary bg-primary text-white" : "border-border hover:border-primary/50 hover:text-primary"}`}>
+            {label}
+          </button>
+        ))}
+        {!lectures && region !== "all" && <span className="self-center text-[11px] text-muted-foreground">線上直播班各地都能上，一併列出</span>}
+      </div>
+
       {courses.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-          {courses.map((cls) => <span key={cls.courseSlug} className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${toneOf(cls.courseSlug).dot}`} />{courseName(cls)}</span>)}
+          {courses.map((cls) => <span key={cls.lecture ? courseName(cls) : cls.courseSlug} className="inline-flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${calendarTone(cls).dot}`} />{courseName(cls)}</span>)}
         </div>
       )}
 
-      {query.isError && <p className="mt-6 rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">開班時間暫時載入不了，請稍後再試，或 <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-primary underline">加 LINE 詢問</a>。</p>}
+      {lectures && query.isLoading && <p role="status" className="mt-4 text-sm">正在載入講座場次…</p>}
+      {lectures && query.isError && <p role="alert" className="mt-4 text-sm">暫時無法載入講座時間，請到<a href="#in-person" className="font-bold underline">實體講座報名區</a>查看。</p>}
+      {!lectures && query.isError && <p className="mt-6 rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">開班時間暫時載入不了，請稍後再試，或 <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-primary underline">加 LINE 詢問</a>。</p>}
 
       {view === "month" ? (
         <div className="mt-4">
@@ -205,10 +244,10 @@ export function ClassCalendar() {
                   {/* Phone: one dot per class. Wider screens: the classes themselves. */}
                   {dayEvents.length > 0 && (
                     <>
-                      <span className="mt-1 flex justify-center gap-0.5 sm:hidden">{dayEvents.slice(0, 3).map((event) => <span key={event.key} className={`h-1.5 w-1.5 rounded-full ${toneOf(event.cls.courseSlug).dot}`} />)}</span>
+                      <span className="mt-1 flex justify-center gap-0.5 sm:hidden">{dayEvents.slice(0, 3).map((event) => <span key={event.key} className={`h-1.5 w-1.5 rounded-full ${calendarTone(event.cls).dot}`} />)}</span>
                       <span className="mt-1 hidden space-y-1 sm:block">
                         {dayEvents.slice(0, 2).map((event) => (
-                          <span key={event.key} className={`block truncate rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-tight ${toneOf(event.cls.courseSlug).chip}`}>
+                          <span key={event.key} className={`block truncate rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-tight ${calendarTone(event.cls).chip}`}>
                             {event.start} {courseName(event.cls)}
                           </span>
                         ))}
@@ -235,7 +274,7 @@ export function ClassCalendar() {
                   {dayEvents.length === 0 && <p className="px-1 text-xs text-muted-foreground/70">—</p>}
                   {dayEvents.map((event) => (
                     <button key={event.key} type="button" onClick={() => setSelected(day)} data-testid="calendar-week-item"
-                      className={`block w-full rounded-lg px-2 py-1.5 text-left text-xs leading-snug transition-opacity hover:opacity-80 ${toneOf(event.cls.courseSlug).chip}`}>
+                      className={`block w-full rounded-lg px-2 py-1.5 text-left text-xs leading-snug transition-opacity hover:opacity-80 ${calendarTone(event.cls).chip}`}>
                       <span className="block font-black tabular-nums">{event.start}–{event.end}</span>
                       <span className="block font-bold">{courseName(event.cls)}</span>
                       <span className="block truncate opacity-80">{event.cls.deliveryMode === "live" ? "線上直播" : event.cls.location}</span>
@@ -248,20 +287,29 @@ export function ClassCalendar() {
         </div>
       )}
 
-      {/* The picked day's classes, or what is still ahead in the month or week on show. */}
+      {/* The picked day's classes; before a day is picked, a one-line hint. */}
       {!query.isLoading && !query.isError && (
-        <div className="mt-5 border-t border-border/70 pt-5">
-          <p className="mb-3 flex items-center gap-2 text-sm font-black"><CalendarDays className="h-4 w-4 text-primary" />{selected ? `${shortDay(selected)}（${WEEKDAYS[keyDate(selected).getUTCDay()]}）的課` : view === "month" ? "這個月接下來的課" : "這一週的課"}</p>
-          {listed.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{listed.map((event) => <EventCard key={event.key} event={event} now={now} />)}</div>
-          ) : (
-            <p className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
-              {selected ? "這天沒有排課。" : !events.length ? "新的梯次正在安排中。" : view === "month" ? "這個月沒有接下來的課。" : "這一週沒有排課。"}
-              {nextEvent && <> 下一堂是 <button type="button" onClick={() => { setAnchor(nextEvent.day); setSelected(nextEvent.day); }} className="font-bold text-primary underline">{shortDay(nextEvent.day)} {courseName(nextEvent.cls)}</button>。</>}
-              {!nextEvent && <> 想第一時間知道開班，<a href={LINE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-primary underline"><MessageCircle className="h-3.5 w-3.5" />加 LINE</a>。</>}
-            </p>
-          )}
-        </div>
+        selected ? (
+          <div className="mt-5 border-t border-border/70 pt-5" data-testid="calendar-day-classes">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="flex items-center gap-2 text-sm font-black"><CalendarDays className="h-4 w-4 text-primary" />{shortDay(selected)}（{WEEKDAYS[keyDate(selected).getUTCDay()]}）的課</p>
+              <button type="button" onClick={() => setSelected(null)} className="text-xs font-bold text-muted-foreground hover:text-foreground">收起</button>
+            </div>
+            {listed.length > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{listed.map((event) => <EventCard key={event.key} event={event} now={now} />)}</div>
+            ) : (
+              <p className="rounded-2xl bg-muted/50 p-4 text-sm text-muted-foreground">
+                這天沒有排課。
+                {nextEvent && <> 下一堂是 <button type="button" onClick={() => { setAnchor(nextEvent.day); setSelected(nextEvent.day); }} className="font-bold text-primary underline">{shortDay(nextEvent.day)} {courseName(nextEvent.cls)}</button>。</>}
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="mt-4 text-center text-xs text-muted-foreground" data-testid="calendar-hint">
+            {lectures ? (events.length ? "點選有標記的日期，查看講座時間和地點。" : "目前沒有符合的講座場次。") : events.length ? "點有課的日期，就能看當天的課、剩幾席並直接報名。" : region !== "all" ? "這個地區目前沒有排課，可以看看其他地區或線上直播班。" : "新的梯次正在安排中。"}
+            {!lectures && !nextEvent && <> 想第一時間知道開班，<a href={LINE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-bold text-primary underline"><MessageCircle className="h-3.5 w-3.5" />加 LINE</a>。</>}
+          </p>
+        )
       )}
     </div>
   );

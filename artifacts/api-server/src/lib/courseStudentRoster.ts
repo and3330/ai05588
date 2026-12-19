@@ -2,26 +2,23 @@ import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import {
   usersTable as users, courseEnrollmentsTable as enrollments, timedCourseAccessTable as timed,
   courseSeatEntitlementsTable as seats, cohortRegistrationsTable as registrations,
-  physicalCohortsTable as cohorts, courseAccessEntitlementsTable as levels, lessonsTable as lessons,
+  physicalCohortsTable as cohorts, courseAccessEntitlementsTable as levels, lessonsTable as lessons, coursesTable as courses,
 } from "@workspace/db/schema";
 import type { CourseStudentRoster } from "@workspace/api-zod";
 import type { db } from "@workspace/db";
 import { getUserCourseAccess, isLessonAllowedByCourseAccess } from "./courseAccess";
+import { paidCourseBuyer } from "./coursePaidBuyers";
 
-/** No membership-expiry inference: use the same course/lesson authority as playback. */
+/** 名單只含付款學員與同行者（coursePaidBuyers）；每個人的權益欄位仍照播放用的同一套判斷，不從會員到期日推測。 */
 export async function getCourseStudentRoster(
   reader: Pick<typeof db, "select">, courseId: number, q: string, page: number,
 ): Promise<CourseStudentRoster> {
   const pageSize = 20;
   const [{ now }] = await reader.select({ now: sql<Date>`clock_timestamp()` }).from(sql`(SELECT 1) AS clock_source`);
   const asOf = new Date(now);
-  const scope = sql`(
-    EXISTS (SELECT 1 FROM ${enrollments} WHERE ${enrollments.userId} = ${users.id} AND ${enrollments.courseId} = ${courseId})
-    OR EXISTS (SELECT 1 FROM ${timed} WHERE ${timed.userId} = ${users.id} AND ${timed.courseId} = ${courseId})
-    OR EXISTS (SELECT 1 FROM ${seats} WHERE ${seats.userId} = ${users.id} AND ${seats.courseId} = ${courseId})
-    OR EXISTS (SELECT 1 FROM ${registrations} JOIN ${cohorts} ON ${cohorts.id} = ${registrations.cohortId}
-      WHERE ${registrations.userId} = ${users.id} AND ${cohorts.courseId} = ${courseId})
-  )`;
+  const [course] = await reader.select({ slug: courses.slug }).from(courses).where(eq(courses.id, courseId)).limit(1);
+  // 只列買過這門課的人：本人付款，或付款訂單裡的同行者。手動開通、贈送、沒付款的報名都不列。
+  const scope = course ? paidCourseBuyer(sql`${users.id}`, courseId, course.slug) : sql`false`;
   // Treat %/_ as literal search characters, not SQL wildcards.
   const pattern = `%${q.trim().replace(/[\\%_]/g, "\\$&")}%`;
   const filter = and(scope, q.trim() ? or(ilike(users.name, pattern), ilike(users.email, pattern)) : undefined);

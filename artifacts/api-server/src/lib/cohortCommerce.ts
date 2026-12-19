@@ -8,7 +8,7 @@ import {
   purchaseAgreementsTable, partnerCodesTable, servicesTable, productPlanServicesTable,
   orderLinesTable, servicePurchasesTable,
 } from "@workspace/db/schema";
-import { grantCoursesFromSnapshot, type CourseGrantSnapshot } from "./courseAccess";
+import { grantCoursesFromSnapshot, promoteBuyerToFull, type CourseGrantSnapshot } from "./courseAccess";
 import { founderPrice } from "./commercePricing";
 import { normalizeDiscountPlan, type AppliedPartnerCode } from "../routes/partner";
 import { isEligibleCourseAddonSelection } from "./serviceCommercePolicy";
@@ -161,7 +161,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
   const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, input.userId));
   if (!course?.isActive || !user) throw new CohortCheckoutError("課程或帳號無效");
   if (course.slug === "ai-staff-gorkbot" && !hasCurrentAttendanceConsent(input)) {
-    throw new CohortCheckoutError("請至主理人專用報名頁勾選最新的實體名額與線上同步直播參加條款");
+    throw new CohortCheckoutError("請至 AI 超級員工專用報名頁勾選最新的實體名額與線上同步直播參加條款");
   }
   // AI staff cohorts welcome alumni of any course; other courses retain
   // matching-course eligibility. An account alone never establishes alumni rights.
@@ -191,7 +191,7 @@ export async function reserveCohort(tx: Tx, input: ReserveCohortInput) {
     await tx.execute(sql`SELECT id FROM product_plans WHERE code = ${code} FOR UPDATE`);
     const [plan] = await tx.select().from(productPlansTable).where(eq(productPlansTable.code, code));
     if (plan) {
-      if (plan.seatDeliveryMode || plan.code === "ai-staff-monthly-live-year") throw new CohortCheckoutError("此套裝請由 AI 超級主理人報名頁購買，以保留正確授課方式與選班權益");
+      if (plan.seatDeliveryMode || plan.code === "ai-staff-monthly-live-year") throw new CohortCheckoutError("此套裝請由 AI 超級員工報名頁購買，以保留正確授課方式與選班權益");
       await tx.execute(sql`SELECT id FROM products WHERE id = ${plan.productId} FOR UPDATE`);
       const [product] = await tx.select().from(productsTable).where(eq(productsTable.id, plan.productId));
       if (!plan.isActive || !product?.isActive || product.currency.toUpperCase() !== "TWD") throw new CohortCheckoutError("方案未開放或幣別不是 TWD");
@@ -279,8 +279,8 @@ export interface CohortPaymentInput {
   gateway: string; reference: string; amountTwd: number; currency: string;
   providerPaymentId?: string; state: "paid" | "pending" | "failed"; providerExpiresAt?: Date | string;
 }
-export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPaymentInput): Promise<boolean> {
-  if (await (await import("./courseBundleCommerce")).finalizeBundlePaymentInTransaction(tx, input)) return true;
+export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPaymentInput, settledOrderIds?: Set<number>): Promise<boolean> {
+  if (await (await import("./courseBundleCommerce")).finalizeBundlePaymentInTransaction(tx, input, settledOrderIds)) return true;
   const [found] = await tx.select().from(registrations).where(and(
     eq(registrations.gateway, input.gateway as CohortGateway), eq(registrations.reference, input.reference),
   ));
@@ -304,7 +304,11 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
       ...(input.state === "failed" ? { paymentStatus: "failed" as const, status: "cancelled" as const } : {}),
       expiresAt: new Date(Math.min(expiry.getTime(), row.expiresAt.getTime())), updatedAt: new Date(),
     }).where(eq(registrations.id, row.id));
-    if (input.state === "failed" && row.orderId) await tx.update(ordersTable).set({ status: "failed", updatedAt: new Date() }).where(eq(ordersTable.id, row.orderId));
+    if (input.state === "failed" && row.orderId) {
+      const changed = await tx.update(ordersTable).set({ status: "failed", updatedAt: new Date() })
+        .where(and(eq(ordersTable.id,row.orderId),inArray(ordersTable.status,["pending","failed"]))).returning({id:ordersTable.id});
+      if (!changed.length) throw new CohortCheckoutError("付款紀錄不一致，請勿再次付款，請聯絡客服核對。",409);
+    }
     return true;
   }
   const now = new Date();
@@ -327,6 +331,7 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
     }))).onConflictDoNothing({ target: servicePurchasesTable.orderLineId });
   }
   await tx.update(usersTable).set({ isActive: true, lifecycleStage: "paid" }).where(eq(usersTable.id, row.userId));
+  await promoteBuyerToFull(row.userId, tx);
   await tx.update(registrations).set({
     paymentStatus: "paid", status: validHold ? "confirmed" : "needs_review", needsReview: !validHold,
     reviewReason: validHold ? null : "付款已收到，但保留名額已失效或班次異動；需人工確認座位，尚未退款",
@@ -334,16 +339,34 @@ export async function finalizeCohortPaymentInTransaction(tx: Tx, input: CohortPa
     paidAt: now, updatedAt: now,
   }).where(eq(registrations.id, row.id));
   if (row.orderId) await tx.update(ordersTable).set({ status: "paid", updatedAt: now }).where(eq(ordersTable.id, row.orderId));
+  const notices = await import("./learnerNotifications");
+  if (row.orderId) await notices.queuePaidOrderNotice(tx, row.orderId);
+  else await notices.queueBookingNotice(tx, row.id, true);
+  if (row.orderId) await (await import("./entrepreneurFulfillment")).fulfillEntrepreneurOrderSafely(tx, row.orderId);
+  if (row.orderId) settledOrderIds?.add(row.orderId);
   return true;
 }
 export async function finalizeCohortPayment(input: CohortPaymentInput): Promise<boolean> {
-  const done = await db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input));
-  // Party orders email their companions once the payment has committed; never fails the notice.
-  if (done && input.state === "paid") {
-    await (await import("./courseBundleCommerce")).sendPartyInvites(input.gateway, input.reference)
-      .catch(() => console.error("Party invites could not be sent"));
+  // Per-transaction collection: only a new paid transition may emit, after commit.
+  const settledOrderIds = new Set<number>();
+  const handled = await db.transaction(tx => finalizeCohortPaymentInTransaction(tx, input, settledOrderIds));
+  for (const orderId of settledOrderIds) {
+    await (await import("./coursePurchaseSlack")).notifyPaidCourseOrder(orderId);
   }
-  return done;
+  if (handled && input.state === "paid") {
+    const fulfillment = await import("./entrepreneurFulfillment");
+    if (fulfillment.AUTO_INVOICE_GATEWAYS.has(input.gateway)) {
+      void fulfillment.orderIdForCohortReference(input.gateway, input.reference)
+        .then(orderId => orderId ? fulfillment.autoIssueInvoice(input.gateway, { orderId }) : undefined)
+        .catch(err => console.error("Auto invoice lookup failed:", err));
+    } else {
+      // Stripe / Airwallex: the HK invoice by email, once per order.
+      void fulfillment.orderIdForCohortReference(input.gateway, input.reference)
+        .then(async orderId => orderId ? (await import("./hkInvoice")).autoSendHkInvoice(input.gateway, { orderId }) : undefined)
+        .catch(err => console.error("Auto HK invoice lookup failed:", err));
+    }
+  }
+  return handled;
 }
 export async function attachCohortCheckoutInTransaction(tx: Tx, id: string, checkout: {
   type: string; providerId?: string; [key: string]: unknown;

@@ -1,60 +1,65 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpen, ChevronDown, Film, Gift, Image as ImageIcon, MessageCircle, MessageSquareText, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
+import { ClassCalendar } from "../components/ClassCalendar";
+import { EventSeriesSignup } from "../components/EventSeriesSignup";
+import { useCourseSeminar } from "../lib/courseSeminar";
 
 /**
- * AI 大學幼幼班 (/course/ai-starter): the first of the three stages — 會用 → 做出來 → 交出去.
- * While its plans are off sale the calls to action are "ask on LINE" and "register for free";
- * once a plan is switched on in the admin, the page shows the plans and links to the shared checkout.
+ * AI 大學幼幼班 (/course/ai-starter): 一年級「帶你認識 AI」, a 3-hour in-person class for
+ * people new to AI, mostly 50+. The page is the designed artwork (banner, eight panels in
+ * reading order, then one card per teacher) with real sign-up buttons and a text FAQ between
+ * them, because the buttons painted on the artwork cannot be clicked. Every sign-up button
+ * goes straight to the shared checkout with a plan already chosen; while no plan is on sale
+ * the page falls back to "ask on LINE" and "register for free".
  */
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-const LINE_URL = "https://lin.ee/xTi1XBz";
-const COVER = `${base}/images/ai-starter-cover.svg`;
-
-const WORDS = [
-  { term: "LLM（大型語言模型）", plain: "讀過非常多文字的「超級文字腦」，ChatGPT 背後就是它。" },
-  { term: "提示詞", plain: "你交代 AI 做事的那句話。講得越清楚，它做得越好。" },
-  { term: "Token", plain: "AI 算字數、算費用的單位，像是「AI 的字數計費器」。" },
+const img = (name: string) => `${base}/images/ai-starter/${name}.webp`;
+/**
+ * The SellCase series of in-person sessions (台北、台中、高雄) people can sign up for from
+ * this page. Its sign-up form is shown above the FAQ; set to "" to take the section away.
+ */
+const IN_PERSON_SERIES = "ai-future";
+const SHOWCASE_VIDEOS = [
+  { title: "橘貓主廚牛肉麵", note: "讓想像中的角色，成為影片主角。", file: "orange-cat-chef" },
+  { title: "重機山道", note: "把速度感與場景，變成動態畫面。", file: "motorcycle-mountain" },
+  { title: "一人穿越四個時代", note: "同一個主角，體驗不同年代的造型。", file: "four-eras" },
+  { title: "老照片動起來", note: "讓靜態照片，多一種說故事的方式。", file: "old-photo" },
 ];
 
-const TOOLS = [
-  { icon: MessageSquareText, name: "ChatGPT", what: "幫你寫字、整理資料。" },
-  { icon: ImageIcon, name: "Canva", what: "幫你做卡片和海報。" },
-  { icon: Film, name: "CapCut", what: "把照片變影片、自動上字幕。" },
-  { icon: BookOpen, name: "NotebookLM", what: "把一堆資料變成重點。" },
+/** Square panels, in the order they are read. The alt text carries the words painted on each one. */
+const PANELS = [
+  { name: "01-hero", alt: "AI 大學幼幼班，一年級：帶你認識 AI。3 小時，認識 ChatGPT、Gemini、Claude 三大 AI，再用自己的照片做出一張 AI 人物三視圖帶回家。3 小時、每班 6–8 人、帶手機就好、帶走一張作品。0 基礎也能上手。" },
+  { name: "02-for-you", alt: "這堂課是給這樣的你：特別為 50 歲以上、AI 零基礎的朋友設計。常聽到 AI 卻不知道從哪裡開始；ChatGPT、Gemini、Claude 分不清楚；怕自己年紀大學不會，想有人在旁邊一步一步帶。3 小時一個上午就上完，每班 6–8 人，帶手機就好，帶走自己的 AI 人物三視圖。" },
+  { name: "03-tools", alt: "AI 軟體牆：這堂課會先認識 ChatGPT（最常用的萬事通）、Gemini（跟 Google 是一家人）、Claude（會讀書、會寫文章的秘書）；後續延伸會接觸 Canva、CapCut、NotebookLM。" },
+  { name: "03b-nine-tools", alt: "一次認識 9 個好用的 AI 工具：聊天問答用 ChatGPT、Gemini、Claude、Grok；設計做圖用 Canva；剪輯影片用 CapCut；AI 作曲用 Suno；整理資料用 NotebookLM；動口做網站用 Replit。零基礎也能快速上手。" },
+  { name: "04-words", alt: "AI 名詞用生活比喻講一次就懂：生成式 AI 像什麼都會做的師傅；LLM 是 ChatGPT、Gemini、Claude 背後的大腦；提示詞是你對 AI 下的指令，講越清楚做越好；多模態是 AI 看得懂圖、聽得懂聲音；AI 幻覺是 AI 一本正經地說錯的事。" },
+  { name: "05-schedule", alt: "3 小時怎麼上：第一節 55 分鐘知識分享；休息 5 分鐘；第二節 90 分鐘實作，用自己的照片做出 AI 人物和三視圖；第三節 30 分鐘回顧與課程地圖。實作流程：拍照、生成 AI 人物、換角度還是同一個人、合成一張三視圖、存檔分享。提示詞公式：誰＋什麼風格＋長相特徵＋穿什麼＋在哪裡＋畫面要求。" },
+  { name: "06-instructors", alt: "AI 講師群，帶你一步一步認識 AI：Wilson 老師（播思文化傳媒／BGA BOX 創辦人）、Eddie 老師（育邦文化集團營運長、國際兒童才藝協會教育總監）、雲停老師（雲停駐品牌主理人、教育設計師、繪本故事家）。" },
+  { name: "07-next-step", alt: "從 AI 人物到自己的影片：拍照上傳照片、生成 AI 人物、做出三視圖、延伸製作成影片。手機就能操作，帶走一張作品，之後可延伸學影片實戰。" },
 ];
 
-const OUTLINE = [
-  { title: "聽懂 AI 在講什麼", note: "LLM、提示詞、Token 這些名詞，用白話講一次就懂。" },
-  { title: "四個工具，一支手機", note: "ChatGPT、Canva、CapCut、NotebookLM，一個一個帶你用。" },
-  { title: "5 個實作", note: "跟著做，每一個都會留下一件可以分享的作品。" },
-  { title: "你的第一支 AI 影片", note: "用 AI 創意工坊，把自己的照片做成形象照，再讓它動起來。" },
-];
-
-const USES = [
-  { title: "幫巷口的小店", note: "寫貼文、做促銷圖，很多店家就缺一個會的人。" },
-  { title: "做自己的小作品", note: "LINE 貼圖、電子書，都可以從這裡開始。" },
-  { title: "教身邊的人", note: "很多人只想學最簡單的，願意找身邊會的人教。" },
-];
-
-const PATH = [
-  { step: "第一階", verb: "會用", name: "AI 大學幼幼班", note: "AI 還不太會用，頂多問問問題。", href: null },
-  { step: "第二階", verb: "做出來", name: "AI 創業家", note: "工具買了一堆，還沒做出屬於自己的東西。", href: "/" },
-  { step: "第三階", verb: "交出去", name: "AI 超級主理人", note: "已經有網站或系統，想讓 AI 接手每天的工作。", href: "/physical-classes" },
+/** One card per teacher, after the panels. */
+const TEACHERS = [
+  { name: "teacher-eddie", alt: "Eddie 老師，AI 大學講師，北部班講師。擅長企業 AI 轉型、AI 系統建置、行銷規劃與品牌經營。" },
+  { name: "teacher-wilson", alt: "Wilson 老師，AI 大學講師，南部班講師。擅長 AI 應用、實作教學、影片製作。" },
+  { name: "teacher-yunting", alt: "雲停老師，AI 大學講師，中部班講師。擅長 AI 應用教學、高效學習方法、AI 影片製作。" },
 ];
 
 const FAQS = [
-  { q: "我完全不會 AI，年紀也不小了，學得來嗎？", a: "學得來。這門課全年齡都能上，用手機就能學，從最基本的名詞開始講，不需要任何基礎。" },
-  { q: "一定要有電腦嗎？", a: "不用，一支手機就夠了。" },
-  { q: "要另外付工具的錢嗎？", a: "課程用到的工具大多有免費額度，還沒想清楚要拿 AI 做什麼之前，先用免費的就好。" },
-  { q: "上完會賺錢嗎？", a: "AI 不是印鈔機，我們不保證你上完課會賺多少錢。能確定的是：上完你會用 AI，手上有好幾件自己做的作品。" },
-  { q: "上完之後呢？", a: "想把 AI 變成自己的網站或系統，下一步是「AI 創業家」；之後想讓 AI 接手每天的工作，再上「AI 超級主理人」。一階一階往上走就好。" },
+  { q: "實體班要帶電腦嗎？", a: "不用帶電腦，一支手機就能上課！從拍照到製作 AI 人物圖，都能跟著老師在手機上一步一步完成。" },
+  { q: "在哪裡上課？怎麼報名免費實體講座？", a: "台北、台中、高雄都有場次。點下方「立即報名」，選擇地區與梯次，再填寫姓名、手機和 Email，就能完成免費講座報名。" },
+  { q: "我完全不會 AI，年紀也不小了，學得來嗎？", a: "學得來。這堂課就是為 AI 零基礎、特別是 50 歲以上的朋友設計的。每個操作老師先示範一次，全班做完、助教確認後才進下一步。" },
+  { q: "不想拍自己的照片可以嗎？", a: "可以。不會強迫任何人拍自己，你可以改用老師準備的示範照片，或用自己寵物的照片。" },
+  { q: "我的照片會不會被別人看到？", a: "上課一開始會先說明照片存在哪裡、誰看得到、課後怎麼刪除，並請你簽肖像使用同意書。只用你本人的照片，不上傳家人或朋友的照片。" },
+  { q: "已購買幼幼班實體課，怎麼選上課時間？", a: "付款後，請到學員後台選擇方便的地區與上課梯次。上方的報名表是免費實體講座專用。" },
+  { q: "上完之後呢？", a: "想讓你的 AI 人物動起來拍成影片，下一步是二年級「AI 商業影音實戰班」；想做自己的品牌網站，上三年級「AI 創業家」；想讓 AI 幫你工作，上四年級「AI 超級員工」。一階一階往上走就好。" },
 ];
 
-const primary = "inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-primary to-accent px-6 text-base font-bold text-white shadow-lg shadow-primary/25 hover:opacity-95";
-const secondary = "inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-6 text-base font-bold text-foreground hover:border-primary/50 hover:text-primary";
+const primary = "inline-flex min-h-14 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-primary to-accent px-7 text-lg font-bold text-white shadow-lg shadow-primary/25 hover:opacity-95";
+const secondary = "inline-flex min-h-14 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-7 text-lg font-bold text-foreground hover:border-primary/50 hover:text-primary";
 
 function Head({ eyebrow, title, note }: { eyebrow: string; title: string; note?: string }) {
   return (
@@ -66,7 +71,7 @@ function Head({ eyebrow, title, note }: { eyebrow: string; title: string; note?:
   );
 }
 
-type Plan = { code: string; title: string; description: string | null; price: number; features: string[] };
+type Plan = { code: string; title: string; description: string | null; price: number; features: string[]; includesPhysicalClass?: boolean; partySize?: number | null };
 
 /** Plans on sale, read from the same endpoint the checkout uses; empty while the course is not on sale. */
 function usePlans(): Plan[] {
@@ -82,220 +87,183 @@ function usePlans(): Plan[] {
   return plans;
 }
 
-const checkoutHref = (code?: string) => `${base}/checkout?course=ai-starter${code ? `&plan=${encodeURIComponent(code)}` : ""}`;
+const checkoutHref = (code: string) => `${base}/checkout?course=ai-starter&plan=${encodeURIComponent(code)}`;
 const twd = (value: number) => `NT$${value.toLocaleString("zh-TW")}`;
 
-function Actions({ className = "", plans = [] }: { className?: string; plans?: Plan[] }) {
+/** The one-person class goes first; a group plan (三人同行) is the second button. */
+function orderPlans(plans: Plan[]): Plan[] {
+  const solo = (plan: Plan) => (plan.partySize ?? 1) <= 1;
+  return [...plans].sort((a, b) => Number(solo(b)) - Number(solo(a)) || Number(!!b.includesPhysicalClass) - Number(!!a.includesPhysicalClass) || a.price - b.price);
+}
+
+/** What the buttons say: the one-person class is "直接購買", a three-person plan is "三人同行，一人免費". */
+function planLabel(plan: Plan, isFirst: boolean): string {
+  if ((plan.partySize ?? 1) >= 3) return `三人同行，一人免費 ${twd(plan.price)}`;
+  return isFirst ? `直接購買 ${twd(plan.price)}` : `${plan.title} ${twd(plan.price)}`;
+}
+
+function Actions({ plans }: { plans: Plan[] }) {
   if (plans.length > 0) {
-    const from = Math.min(...plans.map(plan => plan.price));
+    const [first, second] = orderPlans(plans);
     return (
-      <div className={`flex flex-col gap-3 sm:flex-row ${className}`}>
-        <a href={checkoutHref()} className={primary} data-testid="starter-buy">立即報名 {twd(from)}<ArrowRight className="h-4 w-4" /></a>
-        <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={secondary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />先問問題</a>
+      <div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <a href={checkoutHref(first.code)} className={primary} data-testid="starter-buy">{planLabel(first, true)}<ArrowRight className="h-5 w-5" /></a>
+          {second && <a href={checkoutHref(second.code)} className={secondary} data-testid="starter-buy-second">{planLabel(second, false)}<ArrowRight className="h-5 w-5" /></a>}
+        </div>
+        <p className="mt-3 text-base text-muted-foreground">付款後到學員後台選上課梯次。</p>
       </div>
     );
   }
+  return null;
+}
+
+function FloatingBar() {
   return (
-    <div className={`flex flex-col gap-3 sm:flex-row ${className}`}>
-      <a href={LINE_URL} target="_blank" rel="noopener noreferrer" className={primary} data-testid="starter-line"><MessageCircle className="h-5 w-5" />加 LINE 問開課時間</a>
-      <a href="/student-portal/register" className={secondary} data-testid="starter-register">先免費註冊<ArrowRight className="h-4 w-4" /></a>
-    </div>
+    <>
+      <div aria-hidden="true" className="h-[calc(7rem+env(safe-area-inset-bottom))] min-[360px]:h-[calc(5.6rem+env(safe-area-inset-bottom))]" />
+      <nav aria-label="幼幼班實體講座報名" data-testid="starter-floating-bar" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 shadow-[0_-4px_24px_rgba(109,40,217,0.18)] backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          <p className="font-bold leading-snug">
+            <span className="block text-sm text-primary sm:text-base">北中南同步開班</span>
+            <span className="text-xs sm:text-base">原價一千五百塊錢的課程，限時免費，只要零塊錢</span>
+          </p>
+          <a href="#in-person" data-testid="starter-floating-sessions" aria-label="報名限時免費體驗課，選擇實體講座地區與梯次"
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl bg-violet-700 px-3 text-sm font-bold text-white hover:bg-violet-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-700 sm:px-7 sm:text-lg">
+            報名限時免費體驗課<ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </a>
+        </div>
+      </nav>
+    </>
   );
 }
 
 export default function AiStarter() {
-  useEffect(() => { document.title = "AI大學幼幼班｜全齡學AI的入門必修課｜AI大學|AI University"; }, []);
+  useEffect(() => {
+    const target = window.location.hash.slice(1);
+    if (target === "in-person" || target === "schedule") {
+      document.getElementById(target)?.scrollIntoView({ behavior: "instant" });
+    }
+  }, []);
+  useEffect(() => { document.title = "AI大學幼幼班｜一年級：帶你認識 AI｜AI大學|AI University"; }, []);
   const box = "container mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8";
+  // The square panels stay at a size where the painted words read comfortably, not stretched to the full width.
+  const narrow = "container mx-auto max-w-[760px] px-4 sm:px-6";
   const plans = usePlans();
+  const { seminar } = useCourseSeminar("ai-starter");
+
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-primary/30">
       <Navbar />
       <main>
-        <section className="relative overflow-hidden pt-28 pb-12 sm:pt-32 sm:pb-16">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-gradient-to-b from-primary/10 via-background to-background" />
-          <div className={`${box} relative grid items-center gap-8 lg:grid-cols-2 lg:gap-12`}>
-            <div className="min-w-0">
-              <p className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary">
-                <Sparkles className="h-3.5 w-3.5" />三階學習的第一階：會用
-              </p>
-              <h1 className="text-4xl font-black leading-[1.15] tracking-tight sm:text-5xl">
-                AI 大學幼幼班
-                <span className="mt-2 block bg-gradient-to-r from-primary via-accent to-primary bg-clip-text text-2xl leading-snug text-transparent sm:text-3xl">全齡學 AI 的入門必修課</span>
-              </h1>
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                全年齡都能上，一支手機就能學。14 支短影片，從 AI 名詞、四個工具到 5 個實作，最後做出你自己的第一支 AI 影片。上完，你手上就有好幾件作品可以分享。
-              </p>
-              <ul className="mt-5 flex flex-wrap gap-2 text-sm font-bold">
-                {["14 支短影片", "4 個工具", "5 個實作", "不用電腦"].map(item => <li key={item} className="rounded-full bg-primary/10 px-3.5 py-1.5 text-primary">{item}</li>)}
-              </ul>
-              <Actions className="mt-7" plans={plans} />
+        <section className="pt-24 pb-6 sm:pt-28 sm:pb-8">
+          <div className={box}>
+            <h1 className="sr-only">AI 大學幼幼班｜一年級：帶你認識 AI</h1>
+            <img src={img("banner")} alt="AI 幼幼班：0 基礎，只要 180 分鐘帶你進入 AI 的世界！AI 講師群 Wilson 老師、Eddie 老師、雲停老師。" width={1672} height={941} fetchPriority="high" className="w-full rounded-3xl shadow-xl shadow-primary/15" data-testid="starter-banner" />
+          </div>
+        </section>
+
+        <section className="border-y border-border/60 bg-primary/[0.03] py-10 sm:py-14" aria-labelledby="starter-showcase-title" data-testid="starter-showcase">
+          <div className={box}>
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              aria-label="AI 幼幼班課程介紹影片"
+              className="mb-8 aspect-video w-full rounded-3xl border-4 border-blue-500 bg-black shadow-xl shadow-blue-500/15 sm:mb-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+              data-testid="starter-intro-video"
+            >
+              <source src="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4" type="video/mp4" />
+              您的瀏覽器不支援影片播放，請
+              <a href="https://gork.b-cdn.net/videos/2026-11-30-ai-starter-hero-variety-landscape.mp4">開啟 AI 幼幼班介紹影片</a>。
+            </video>
+            <div className="mb-6 sm:mb-8">
+              <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.18em] text-primary">Course Showcase</p>
+              <h2 id="starter-showcase-title" className="text-2xl font-black leading-tight sm:text-3xl">先看看，AI 能做出什麼作品</h2>
+              <p className="mt-2 text-base leading-relaxed text-muted-foreground">從角色創作到老照片動起來，點開影片，看看課程作品的不同玩法。</p>
             </div>
-            <img src={COVER} alt="AI 大學幼幼班：全齡學 AI 的入門必修課" className="aspect-[16/9] w-full rounded-3xl border border-border object-cover shadow-2xl shadow-primary/15" />
+            <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
+              {SHOWCASE_VIDEOS.map((video, index) => (
+                <figure key={video.file} className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg shadow-primary/5">
+                  <video
+                    controls
+                    playsInline
+                    preload="metadata"
+                    aria-label={`${video.title}：課程作品影片`}
+                    className="aspect-video w-full rounded-t-2xl border-4 border-blue-500 bg-black object-contain focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary"
+                    data-testid={`starter-showcase-video-${index + 1}`}
+                  >
+                    <source src={`https://gork.b-cdn.net/staff/2026-11-25-ai-starter-${video.file}.mp4`} type="video/mp4" />
+                    您的瀏覽器不支援影片播放，請
+                    <a href={`https://gork.b-cdn.net/staff/2026-11-25-ai-starter-${video.file}.mp4`}>開啟{video.title}影片</a>。
+                  </video>
+                  <figcaption className="p-5">
+                    <h3 className="text-lg font-bold">{video.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{video.note}</p>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="pt-8 pb-6 sm:pt-12" aria-label="課程介紹">
+          <div className={narrow}>
+            {PANELS.map((panel, index) => (
+              <img key={panel.name} src={img(panel.name)} alt={panel.alt} width={1254} height={1254} loading={index === 0 ? "eager" : "lazy"} decoding="async" className="mb-5 w-full rounded-3xl border border-border shadow-lg shadow-primary/10 sm:mb-6" data-testid={`starter-panel-${index + 1}`} />
+            ))}
+            <img src={img("classrooms-north-central-south")} alt="AI 大學北・中・南三大教室：新北板橋教室（板橋區民權路）、台中西屯教室（西屯區文心路）、高雄左營教室（左營區文學路）的教室環境" width={1080} height={1080} loading="lazy" decoding="async" className="mb-5 w-full rounded-3xl border border-border shadow-lg shadow-primary/10 sm:mb-6" data-testid="starter-classrooms" />
+            {!seminar && <Actions plans={plans} />}
+          </div>
+        </section>
+
+        <section id="schedule" className="scroll-mt-24 border-t border-border/60 py-12 sm:py-16" data-testid="starter-schedule">
+          <div className={box}>
+            <Head eyebrow="Schedule" title="免費實體講座時間" note="點選日期查看北、中、南場次，再到下方報名表選擇地區與梯次。名額以報名表為準。" />
+            <ClassCalendar courseSlug="ai-starter" />
           </div>
         </section>
 
         <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
           <div className={box}>
-            <Head eyebrow="For you" title="這門課是給這樣的你" />
-            <div className="grid gap-4 sm:grid-cols-3">
-              {["AI 你還不太會用，頂多拿來問問問題。", "看大家都在用 AI，自己卻不知道從哪裡開始。", "想教爸媽、長輩或同事用 AI，需要一套最簡單的教法。"].map(text => (
-                <p key={text} className="rounded-2xl border border-border bg-card p-5 text-base font-bold leading-relaxed">{text}</p>
+            <Head eyebrow="Teachers" title="認識你的老師" note="北、中、南各有一位老師帶班。" />
+            <div className="grid gap-5 md:grid-cols-3">
+              {TEACHERS.map(teacher => (
+                <img key={teacher.name} src={img(teacher.name)} alt={teacher.alt} width={1254} height={1254} loading="lazy" decoding="async" className="w-full rounded-3xl border border-border shadow-lg shadow-primary/10" data-testid={`starter-${teacher.name}`} />
               ))}
             </div>
           </div>
         </section>
 
-        <section className="py-12 sm:py-16">
-          <div className={box}>
-            <Head eyebrow="Plain words" title="先把三個名詞講白話" note="聽不懂名詞，不是你的問題，是沒有人用白話講過。" />
-            <dl className="grid gap-4 sm:grid-cols-3">
-              {WORDS.map(item => (
-                <div key={item.term} className="rounded-2xl border border-border bg-card p-5">
-                  <dt className="text-lg font-black text-primary">{item.term}</dt>
-                  <dd className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{item.plain}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>
-
-        <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
-          <div className={box}>
-            <Head eyebrow="Tools" title="一支手機，四個工具" note="會用 AI，其實一支手機就夠了。請 ChatGPT 寫一段祝福只要 10 秒，丟進 Canva 做成卡片只要 1 分鐘。" />
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              {TOOLS.map(tool => (
-                <article key={tool.name} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-                  <tool.icon className="mb-3 h-7 w-7 text-primary" aria-hidden="true" />
-                  <h3 className="text-lg font-black">{tool.name}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{tool.what}</p>
-                </article>
-              ))}
-            </div>
-            <p className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-muted-foreground"><Smartphone className="h-4 w-4 text-primary" />全部都能在手機上操作，不需要電腦。</p>
-          </div>
-        </section>
-
-        <section className="py-12 sm:py-16">
-          <div className={box}>
-            <Head eyebrow="Curriculum" title="14 支短影片，學這四件事" />
-            <ol className="grid gap-4 sm:grid-cols-2">
-              {OUTLINE.map((item, index) => (
-                <li key={item.title} className="flex gap-4 rounded-2xl border border-border bg-card p-5">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-base font-black text-white">{index + 1}</span>
-                  <div className="min-w-0">
-                    <h3 className="text-lg font-black">{item.title}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground sm:text-base">{item.note}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
-          <div className={box}>
-            <Head eyebrow="After class" title="會用 AI，可以拿來做什麼" note="學會這些不只是好玩。你會從「不會 AI 的人」，變成身邊的人都來問你的那個人。" />
-            <div className="grid gap-4 sm:grid-cols-3">
-              {USES.map(item => (
-                <article key={item.title} className="rounded-2xl border border-border bg-card p-5">
-                  <h3 className="text-lg font-black">{item.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground sm:text-base">{item.note}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="py-12 sm:py-16">
-          <div className={box}>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <article className="rounded-3xl border border-primary/30 bg-primary/5 p-6 sm:p-8">
-                <Gift className="mb-3 h-8 w-8 text-primary" aria-hidden="true" />
-                <h2 className="text-2xl font-black">上完，送你 AI 創意工坊</h2>
-                <p className="mt-3 text-base leading-relaxed text-muted-foreground">這是我們自己每天在用的工具。上傳一張自己的照片，它幫你生成形象照，再讓照片動起來變成一支 AI 短片。課程結束後，你可以繼續用它做形象照和 AI 影片。</p>
-                <p className="mt-3 text-sm text-muted-foreground">使用期限與額度，於開課時公告。</p>
-              </article>
-              <article className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-                <ShieldCheck className="mb-3 h-8 w-8 text-primary" aria-hidden="true" />
-                <h2 className="text-2xl font-black">用照片的三個規矩</h2>
-                <ul className="mt-3 space-y-2 text-base leading-relaxed text-muted-foreground">
-                  <li>只用你自己的照片，或拿到本人同意的照片。</li>
-                  <li>未成年人的照片不做。</li>
-                  <li>發到社群的時候，標示 AI 生成。</li>
-                </ul>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        <section className="border-y border-border/60 bg-muted/30 py-12 sm:py-16">
-          <div className={box}>
-            <Head eyebrow="Three stages" title="會用 → 做出來 → 交出去" note="三門課是同一條路。不管你現在在哪一階，都知道下一步是什麼。" />
-            <ol className="grid gap-4 lg:grid-cols-3">
-              {PATH.map(item => (
-                <li key={item.name} className={`flex flex-col rounded-2xl border p-5 ${item.href ? "border-border bg-card" : "border-primary/50 bg-primary/5"}`}>
-                  <p className="text-xs font-bold text-primary">{item.step}・{item.verb}</p>
-                  <h3 className="mt-1 text-xl font-black">{item.name}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">適合：{item.note}</p>
-                  {item.href
-                    ? <a href={`${base}${item.href}`} className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-primary hover:underline">看課程介紹<ArrowRight className="h-4 w-4" /></a>
-                    : <p className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-foreground">你現在看的這門課</p>}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {plans.length > 0 && (
-          <section className="py-12 sm:py-16" data-testid="starter-plans">
-            <div className={box}>
-              <Head eyebrow="Plans" title="選一種上課方式" note="線上或實體都是同一個價格，選你方便的就好。" />
-              <div className="grid gap-4 md:grid-cols-2">
-                {plans.map(plan => (
-                  <article key={plan.code} className="flex flex-col rounded-3xl border border-border bg-card p-6 sm:p-8">
-                    <h3 className="text-xl font-black">{plan.title}</h3>
-                    {plan.description && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{plan.description}</p>}
-                    <p className="mt-4 text-4xl font-black">{twd(plan.price)}</p>
-                    <ul className="mt-4 flex-1 space-y-2 text-sm leading-relaxed text-muted-foreground">
-                      {(plan.features ?? []).map(feature => <li key={feature} className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />{feature}</li>)}
-                    </ul>
-                    <a href={checkoutHref(plan.code)} className={`${primary} mt-6`} data-testid={`starter-buy-${plan.code}`}>報名這個方案<ArrowRight className="h-4 w-4" /></a>
-                  </article>
-                ))}
-              </div>
+        {IN_PERSON_SERIES && (
+          <section id="in-person" tabIndex={-1} className="scroll-mt-24 border-t border-border/60 bg-primary/[0.03] py-12 sm:py-16" data-testid="starter-in-person">
+            <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+              <Head eyebrow="In person" title="實體講座：選地區與梯次報名" note="台北、台中、高雄都有場次。先選地區，再選你方便的日期，填姓名、手機和 Email 就完成報名。" />
+              <EventSeriesSignup slug={IN_PERSON_SERIES} />
             </div>
           </section>
         )}
 
         <section className="py-12 sm:py-16">
           <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-            <Head eyebrow="FAQ" title="常見問題" />
+            <Head eyebrow="FAQ" title="實體班常見問題" note="一支手機就能上課！不用帶電腦。" />
             <div className="space-y-3">
               {FAQS.map(item => (
                 <details key={item.q} className="group rounded-2xl border border-border bg-card open:border-primary/30">
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-bold [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-lg font-bold [&::-webkit-details-marker]:hidden">
                     {item.q}
-                    <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground group-open:rotate-180 group-open:text-primary" aria-hidden="true" />
+                    <ChevronDown className="h-6 w-6 shrink-0 text-muted-foreground group-open:rotate-180 group-open:text-primary" aria-hidden="true" />
                   </summary>
-                  <p className="px-5 pb-5 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
+                  <p className="px-5 pb-5 text-base leading-relaxed text-muted-foreground sm:text-lg">{item.a}</p>
                 </details>
               ))}
             </div>
           </div>
         </section>
-
-        <section className="pb-16 sm:pb-24">
-          <div className={box}>
-            <div className="rounded-3xl bg-gradient-to-br from-[#1a1147] via-[#3b1d9a] to-[#0b6fa8] p-8 text-center text-white sm:p-12">
-              <h2 className="text-2xl font-black sm:text-4xl">先會用，後面的路才走得下去</h2>
-              <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-white/80">{plans.length > 0 ? "線上或實體都可以，選好方案就能報名。有問題先加 LINE 問我們。" : "開課時間與報名方式，加 LINE 問我們最快。也可以先免費註冊，試看課程、讀教學文章。"}</p>
-              <Actions className="mt-7 justify-center" plans={plans} />
-            </div>
-          </div>
-        </section>
       </main>
       <Footer />
+      {IN_PERSON_SERIES && <FloatingBar />}
     </div>
   );
 }

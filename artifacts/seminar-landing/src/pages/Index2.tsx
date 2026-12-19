@@ -97,11 +97,11 @@ function Index2Sidebar() {
       title: "先聽免費說明會",
       price: "免費",
       badge: "說明會限定隱藏優惠",
-      description: "30 分鐘線上直播，現場示範系統搭建，會後拿最低價",
+      description: "75 分鐘線上說明會，現場示範系統搭建，會後拿最低價",
       cta: "先免費聽說明會",
       href: "/#register",
       features: [
-        "30 分鐘線上直播",
+        "75 分鐘線上說明會",
         "AI 創業家完整藍圖",
         "現場示範系統搭建",
         "說明會獨享隱藏優惠價",
@@ -227,7 +227,7 @@ function FloatingCta() {
               className="bg-background text-foreground border-2 border-primary/30 font-black text-center py-3 rounded-xl text-sm active:scale-95 transition-all flex items-center justify-center gap-2 hover:border-primary hover:text-primary"
             >
               <Play className="w-4 h-4" />
-              免費參加講座
+              免費參加線上說明會
             </a>
           </div>
         </div>

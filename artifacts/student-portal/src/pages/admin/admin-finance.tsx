@@ -361,7 +361,7 @@ export default function AdminFinance() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-3">
           <BarChart3 className="w-8 h-8 text-primary" />
-          損益管理
+          財務報表
         </h1>
         <p className="text-muted-foreground mt-1">記錄專案的收入與支出，掌握營運損益狀況</p>
       </motion.div>
@@ -837,7 +837,7 @@ function ChannelPnlTab({ data }: { data: ChannelPnL | null }) {
         {hasEstimated && (
           <p>・標示「＊估算」的管道，部分交易未記錄手續費，系統以該管道的標準費率估算（Stripe 6%、信用卡分期 2.5%、中租 2.6%、Airwallex 3.6%、綠界分期 3 期 2.65% / 6 期 3.65%）。</p>
         )}
-        <p>・此頁僅統計「線上購買（課程）」，點數儲值訂單不列入。</p>
+        <p>・包含課程單買、組合包與實體課訂單，不包含積分儲值。組合包以整單列入「課程組合包」，不將全額重複算進各門課。</p>
       </div>
     </motion.div>
   );

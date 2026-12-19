@@ -22,6 +22,9 @@ import type {
   AdminLesson,
   AdminLessonDetail,
   AdminLessonInput,
+  AdminOrderArchiveInput,
+  AdminOrderArchiveResult,
+  AdminVoucherBookingInput,
   AfterSalesInvoiceInput,
   AfterSalesInvoiceResult,
   AfterSalesResult,
@@ -37,6 +40,7 @@ import type {
   CheckoutRequest,
   CheckoutResponse,
   CheckoutSessionStatus,
+  CohortScheduleInput,
   CompleteLesson200,
   ConfirmMcpDraft200,
   ConnectSellcase200,
@@ -44,6 +48,11 @@ import type {
   CreateOpenaiConversationBody,
   CreditTransaction,
   CreditsBalance,
+  DigitalCheckoutInput,
+  DigitalCheckoutLink,
+  DigitalLocalNotification,
+  DigitalOrderStatus,
+  DigitalProductInfo,
   DisconnectSellcase200,
   ErrorResponse,
   ExchangeSellcaseRegistrationBody,
@@ -75,8 +84,11 @@ import type {
   InitializeSellcaseHandoffParams,
   LessonDetail,
   LessonSummary,
+  ListNotificationEmailsParams,
   LoginRequest,
   MessageResponse,
+  NotificationEmailPage,
+  NotificationEmailRetryResult,
   OpenaiConversation,
   OpenaiConversationWithMessages,
   OpenaiMessage,
@@ -90,6 +102,7 @@ import type {
   SelectPublicSellcase200,
   SellcaseVerifiedRegistration,
   SendOpenaiMessageBody,
+  VoucherBookingResult,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -100,6 +113,647 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Active digital product and server-owned USD/TWD prices
+ */
+export const getGetDigitalProductUrl = (slug: string) => {
+  return `/api/digital-products/${slug}`;
+};
+
+export const getDigitalProduct = async (
+  slug: string,
+  options?: RequestInit,
+): Promise<DigitalProductInfo> => {
+  return customFetch<DigitalProductInfo>(getGetDigitalProductUrl(slug), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDigitalProductQueryKey = (slug: string) => {
+  return [`/api/digital-products/${slug}`] as const;
+};
+
+export const getGetDigitalProductQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDigitalProduct>>,
+  TError = ErrorType<void>,
+>(
+  slug: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDigitalProduct>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDigitalProductQueryKey(slug);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDigitalProduct>>
+  > = ({ signal }) => getDigitalProduct(slug, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!slug,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDigitalProduct>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDigitalProductQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDigitalProduct>>
+>;
+export type GetDigitalProductQueryError = ErrorType<void>;
+
+/**
+ * @summary Active digital product and server-owned USD/TWD prices
+ */
+
+export function useGetDigitalProduct<
+  TData = Awaited<ReturnType<typeof getDigitalProduct>>,
+  TError = ErrorType<void>,
+>(
+  slug: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDigitalProduct>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDigitalProductQueryOptions(slug, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary One-time payment, with server-owned price and immutable currency
+ */
+export const getStartDigitalProductCheckoutUrl = (slug: string) => {
+  return `/api/digital-products/${slug}/checkout`;
+};
+
+export const startDigitalProductCheckout = async (
+  slug: string,
+  digitalCheckoutInput: DigitalCheckoutInput,
+  options?: RequestInit,
+): Promise<DigitalCheckoutLink> => {
+  return customFetch<DigitalCheckoutLink>(
+    getStartDigitalProductCheckoutUrl(slug),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(digitalCheckoutInput),
+    },
+  );
+};
+
+export const getStartDigitalProductCheckoutMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+    TError,
+    { slug: string; data: BodyType<DigitalCheckoutInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+  TError,
+  { slug: string; data: BodyType<DigitalCheckoutInput> },
+  TContext
+> => {
+  const mutationKey = ["startDigitalProductCheckout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+    { slug: string; data: BodyType<DigitalCheckoutInput> }
+  > = (props) => {
+    const { slug, data } = props ?? {};
+
+    return startDigitalProductCheckout(slug, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StartDigitalProductCheckoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startDigitalProductCheckout>>
+>;
+export type StartDigitalProductCheckoutMutationBody =
+  BodyType<DigitalCheckoutInput>;
+export type StartDigitalProductCheckoutMutationError = ErrorType<void>;
+
+/**
+ * @summary One-time payment, with server-owned price and immutable currency
+ */
+export const useStartDigitalProductCheckout = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+    TError,
+    { slug: string; data: BodyType<DigitalCheckoutInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof startDigitalProductCheckout>>,
+  TError,
+  { slug: string; data: BodyType<DigitalCheckoutInput> },
+  TContext
+> => {
+  return useMutation(getStartDigitalProductCheckoutMutationOptions(options));
+};
+
+export const getGetDigitalProductOrderUrl = (orderNo: string) => {
+  return `/api/digital-products/orders/${orderNo}`;
+};
+
+export const getDigitalProductOrder = async (
+  orderNo: string,
+  options?: RequestInit,
+): Promise<DigitalOrderStatus> => {
+  return customFetch<DigitalOrderStatus>(
+    getGetDigitalProductOrderUrl(orderNo),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetDigitalProductOrderQueryKey = (orderNo: string) => {
+  return [`/api/digital-products/orders/${orderNo}`] as const;
+};
+
+export const getGetDigitalProductOrderQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDigitalProductOrder>>,
+  TError = ErrorType<void>,
+>(
+  orderNo: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDigitalProductOrder>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDigitalProductOrderQueryKey(orderNo);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDigitalProductOrder>>
+  > = ({ signal }) =>
+    getDigitalProductOrder(orderNo, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!orderNo,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDigitalProductOrder>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDigitalProductOrderQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDigitalProductOrder>>
+>;
+export type GetDigitalProductOrderQueryError = ErrorType<void>;
+
+export function useGetDigitalProductOrder<
+  TData = Awaited<ReturnType<typeof getDigitalProductOrder>>,
+  TError = ErrorType<void>,
+>(
+  orderNo: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDigitalProductOrder>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDigitalProductOrderQueryOptions(orderNo, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Signed gateway notification or browser return; only notify may fulfill
+ */
+export const getReceiveDigitalLocalPaymentUrl = (
+  gateway: "ecpay" | "newebpay",
+  kind: "notify" | "return",
+) => {
+  return `/api/digital-products/payments/${gateway}/${kind}`;
+};
+
+export const receiveDigitalLocalPayment = async (
+  gateway: "ecpay" | "newebpay",
+  kind: "notify" | "return",
+  digitalLocalNotification: DigitalLocalNotification,
+  options?: RequestInit,
+): Promise<string> => {
+  const formUrlEncoded = new URLSearchParams();
+
+  return customFetch<string>(getReceiveDigitalLocalPaymentUrl(gateway, kind), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      ...options?.headers,
+    },
+    body: formUrlEncoded,
+  });
+};
+
+export const getReceiveDigitalLocalPaymentMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+    TError,
+    {
+      gateway: "ecpay" | "newebpay";
+      kind: "notify" | "return";
+      data: BodyType<DigitalLocalNotification>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+  TError,
+  {
+    gateway: "ecpay" | "newebpay";
+    kind: "notify" | "return";
+    data: BodyType<DigitalLocalNotification>;
+  },
+  TContext
+> => {
+  const mutationKey = ["receiveDigitalLocalPayment"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+    {
+      gateway: "ecpay" | "newebpay";
+      kind: "notify" | "return";
+      data: BodyType<DigitalLocalNotification>;
+    }
+  > = (props) => {
+    const { gateway, kind, data } = props ?? {};
+
+    return receiveDigitalLocalPayment(gateway, kind, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReceiveDigitalLocalPaymentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof receiveDigitalLocalPayment>>
+>;
+export type ReceiveDigitalLocalPaymentMutationBody =
+  BodyType<DigitalLocalNotification>;
+export type ReceiveDigitalLocalPaymentMutationError = ErrorType<void>;
+
+/**
+ * @summary Signed gateway notification or browser return; only notify may fulfill
+ */
+export const useReceiveDigitalLocalPayment = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+    TError,
+    {
+      gateway: "ecpay" | "newebpay";
+      kind: "notify" | "return";
+      data: BodyType<DigitalLocalNotification>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof receiveDigitalLocalPayment>>,
+  TError,
+  {
+    gateway: "ecpay" | "newebpay";
+    kind: "notify" | "return";
+    data: BodyType<DigitalLocalNotification>;
+  },
+  TContext
+> => {
+  return useMutation(getReceiveDigitalLocalPaymentMutationOptions(options));
+};
+
+/**
+ * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+ */
+export const getSetAdminOrderArchiveUrl = (id: number) => {
+  return `/api/admin/orders/${id}/archive`;
+};
+
+export const setAdminOrderArchive = async (
+  id: number,
+  adminOrderArchiveInput: AdminOrderArchiveInput,
+  options?: RequestInit,
+): Promise<AdminOrderArchiveResult> => {
+  return customFetch<AdminOrderArchiveResult>(getSetAdminOrderArchiveUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminOrderArchiveInput),
+  });
+};
+
+export const getSetAdminOrderArchiveMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAdminOrderArchive>>,
+    TError,
+    { id: number; data: BodyType<AdminOrderArchiveInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setAdminOrderArchive>>,
+  TError,
+  { id: number; data: BodyType<AdminOrderArchiveInput> },
+  TContext
+> => {
+  const mutationKey = ["setAdminOrderArchive"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setAdminOrderArchive>>,
+    { id: number; data: BodyType<AdminOrderArchiveInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return setAdminOrderArchive(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetAdminOrderArchiveMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setAdminOrderArchive>>
+>;
+export type SetAdminOrderArchiveMutationBody = BodyType<AdminOrderArchiveInput>;
+export type SetAdminOrderArchiveMutationError = ErrorType<void>;
+
+/**
+ * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+ */
+export const useSetAdminOrderArchive = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setAdminOrderArchive>>,
+    TError,
+    { id: number; data: BodyType<AdminOrderArchiveInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setAdminOrderArchive>>,
+  TError,
+  { id: number; data: BodyType<AdminOrderArchiveInput> },
+  TContext
+> => {
+  return useMutation(getSetAdminOrderArchiveMutationOptions(options));
+};
+
+/**
+ * @summary 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用
+ */
+export const getCreateAdminCohortUrl = () => {
+  return `/api/admin/cohorts`;
+};
+
+export const createAdminCohort = async (
+  cohortScheduleInput: CohortScheduleInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getCreateAdminCohortUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(cohortScheduleInput),
+  });
+};
+
+export const getCreateAdminCohortMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminCohort>>,
+    TError,
+    { data: BodyType<CohortScheduleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAdminCohort>>,
+  TError,
+  { data: BodyType<CohortScheduleInput> },
+  TContext
+> => {
+  const mutationKey = ["createAdminCohort"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAdminCohort>>,
+    { data: BodyType<CohortScheduleInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAdminCohort(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAdminCohortMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAdminCohort>>
+>;
+export type CreateAdminCohortMutationBody = BodyType<CohortScheduleInput>;
+export type CreateAdminCohortMutationError = ErrorType<void>;
+
+/**
+ * @summary 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用
+ */
+export const useCreateAdminCohort = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminCohort>>,
+    TError,
+    { data: BodyType<CohortScheduleInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAdminCohort>>,
+  TError,
+  { data: BodyType<CohortScheduleInput> },
+  TContext
+> => {
+  return useMutation(getCreateAdminCohortMutationOptions(options));
+};
+
+/**
+ * @summary 管理員使用學員既有選課券代選實體班，不建立付款訂單
+ */
+export const getAdminRedeemCourseVoucherUrl = (id: string) => {
+  return `/api/admin/course-vouchers/${id}/redeem`;
+};
+
+export const adminRedeemCourseVoucher = async (
+  id: string,
+  adminVoucherBookingInput: AdminVoucherBookingInput,
+  options?: RequestInit,
+): Promise<VoucherBookingResult> => {
+  return customFetch<VoucherBookingResult>(getAdminRedeemCourseVoucherUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminVoucherBookingInput),
+  });
+};
+
+export const getAdminRedeemCourseVoucherMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+    TError,
+    { id: string; data: BodyType<AdminVoucherBookingInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+  TError,
+  { id: string; data: BodyType<AdminVoucherBookingInput> },
+  TContext
+> => {
+  const mutationKey = ["adminRedeemCourseVoucher"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+    { id: string; data: BodyType<AdminVoucherBookingInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return adminRedeemCourseVoucher(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminRedeemCourseVoucherMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminRedeemCourseVoucher>>
+>;
+export type AdminRedeemCourseVoucherMutationBody =
+  BodyType<AdminVoucherBookingInput>;
+export type AdminRedeemCourseVoucherMutationError = ErrorType<void>;
+
+/**
+ * @summary 管理員使用學員既有選課券代選實體班，不建立付款訂單
+ */
+export const useAdminRedeemCourseVoucher = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+    TError,
+    { id: string; data: BodyType<AdminVoucherBookingInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminRedeemCourseVoucher>>,
+  TError,
+  { id: string; data: BodyType<AdminVoucherBookingInput> },
+  TContext
+> => {
+  return useMutation(getAdminRedeemCourseVoucherMutationOptions(options));
+};
 
 /**
  * @summary 補寄已付款課程套裝或梯次訂單歡迎信
@@ -5407,3 +6061,196 @@ export function useGetAdminFinanceAdRoas<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Admin or sub-admin transactional notification log (no message bodies).
+ */
+export const getListNotificationEmailsUrl = (
+  params?: ListNotificationEmailsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/notification-emails?${stringifiedParams}`
+    : `/api/admin/notification-emails`;
+};
+
+export const listNotificationEmails = async (
+  params?: ListNotificationEmailsParams,
+  options?: RequestInit,
+): Promise<NotificationEmailPage> => {
+  return customFetch<NotificationEmailPage>(
+    getListNotificationEmailsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListNotificationEmailsQueryKey = (
+  params?: ListNotificationEmailsParams,
+) => {
+  return [
+    `/api/admin/notification-emails`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListNotificationEmailsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listNotificationEmails>>,
+  TError = ErrorType<void>,
+>(
+  params?: ListNotificationEmailsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listNotificationEmails>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListNotificationEmailsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listNotificationEmails>>
+  > = ({ signal }) =>
+    listNotificationEmails(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listNotificationEmails>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListNotificationEmailsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listNotificationEmails>>
+>;
+export type ListNotificationEmailsQueryError = ErrorType<void>;
+
+/**
+ * @summary Admin or sub-admin transactional notification log (no message bodies).
+ */
+
+export function useListNotificationEmails<
+  TData = Awaited<ReturnType<typeof listNotificationEmails>>,
+  TError = ErrorType<void>,
+>(
+  params?: ListNotificationEmailsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listNotificationEmails>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListNotificationEmailsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Retry a failed notification without changing its recipient, content or idempotency key.
+ */
+export const getRetryNotificationEmailUrl = (id: string) => {
+  return `/api/admin/notification-emails/${id}/retry`;
+};
+
+export const retryNotificationEmail = async (
+  id: string,
+  options?: RequestInit,
+): Promise<NotificationEmailRetryResult> => {
+  return customFetch<NotificationEmailRetryResult>(
+    getRetryNotificationEmailUrl(id),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getRetryNotificationEmailMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof retryNotificationEmail>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof retryNotificationEmail>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["retryNotificationEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof retryNotificationEmail>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return retryNotificationEmail(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RetryNotificationEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof retryNotificationEmail>>
+>;
+
+export type RetryNotificationEmailMutationError = ErrorType<void>;
+
+/**
+ * @summary Retry a failed notification without changing its recipient, content or idempotency key.
+ */
+export const useRetryNotificationEmail = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof retryNotificationEmail>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof retryNotificationEmail>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getRetryNotificationEmailMutationOptions(options));
+};

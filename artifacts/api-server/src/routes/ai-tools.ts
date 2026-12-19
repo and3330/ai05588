@@ -1,6 +1,5 @@
 import { Router, type IRouter } from "express";
-import { getArkChatClient, ARK_CHAT_MODEL } from "../lib/ark-client";
-import { getAnthropicClient, CLAUDE_VISION_MODEL } from "../lib/anthropic-client";
+import { getAnthropicClient, isAnthropicConfigured, CLAUDE_VISION_MODEL as CLAUDE_TOOLS_MODEL } from "../lib/anthropic-client";
 import { db } from "@workspace/db";
 import { aiToolResultsTable, customAiToolsTable, aiToolOverridesTable, lessonsTable, usersTable } from "@workspace/db/schema";
 import { eq, and, desc } from "drizzle-orm";
@@ -141,14 +140,9 @@ router.post("/ai-tools/generate", async (req, res) => {
     return;
   }
 
-  // Image recognition runs on Claude (vision); text-only runs on ARK.
-  // Require only the provider that will actually handle this request.
-  if (useVision) {
-    if (!process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL || !process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY) {
-      res.status(500).json({ message: "AI 服務尚未設定" });
-      return;
-    }
-  } else if (!process.env.ARK_API_KEY) {
+  // All learner AI tools use Claude, for both text-only and image input.
+  // Check availability before reserving any learner credits. No ARK fallback.
+  if (!isAnthropicConfigured()) {
     res.status(500).json({ message: "AI 服務尚未設定" });
     return;
   }
@@ -169,88 +163,58 @@ router.post("/ai-tools/generate", async (req, res) => {
     let tokenUsage: TokenUsage | null = null;
 
     try {
-      if (useVision) {
-        // Image recognition is delegated to Claude (vision), which is more
-        // reliable for image-to-prompt tasks than the default text model.
-        const imageBlocks = images
-          .map((url) => {
-            const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(url);
-            if (!match) return null;
-            return {
-              type: "image" as const,
-              source: {
-                type: "base64" as const,
-                media_type: match[1] as
-                  | "image/jpeg"
-                  | "image/png"
-                  | "image/gif"
-                  | "image/webp",
-                data: match[2],
-              },
-            };
-          })
-          .filter((b): b is NonNullable<typeof b> => b !== null);
-
-        const stream = getAnthropicClient().messages.stream({
-          model: CLAUDE_VISION_MODEL,
-          max_tokens: 8192,
-          system: tool.systemPrompt,
-          messages: [
-            {
-              role: "user",
-              content: [
-                { type: "text" as const, text: userMessage },
-                ...imageBlocks,
-              ],
+      const imageBlocks = (useVision ? images : [])
+        .map((url) => {
+          const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(url);
+          if (!match) return null;
+          return {
+            type: "image" as const,
+            source: {
+              type: "base64" as const,
+              media_type: match[1] as
+                | "image/jpeg"
+                | "image/png"
+                | "image/gif"
+                | "image/webp",
+              data: match[2],
             },
-          ],
-        });
+          };
+        })
+        .filter((b): b is NonNullable<typeof b> => b !== null);
 
-        for await (const event of stream) {
-          if (
-            event.type === "content_block_delta" &&
-            event.delta.type === "text_delta"
-          ) {
-            fullResponse += event.delta.text;
-            res.write(`data: ${JSON.stringify({ content: event.delta.text })}\n\n`);
-          }
-        }
+      const stream = getAnthropicClient().messages.stream({
+        model: CLAUDE_TOOLS_MODEL,
+        max_tokens: 8192,
+        system: tool.systemPrompt,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text" as const, text: userMessage },
+              ...imageBlocks,
+            ],
+          },
+        ],
+      });
 
-        const finalMsg = await stream.finalMessage();
-        tokenUsage = {
-          promptTokens: finalMsg.usage.input_tokens ?? 0,
-          completionTokens: finalMsg.usage.output_tokens ?? 0,
-          totalTokens:
-            (finalMsg.usage.input_tokens ?? 0) +
-            (finalMsg.usage.output_tokens ?? 0),
-        };
-      } else {
-        const stream = await getArkChatClient().chat.completions.create({
-          model: ARK_CHAT_MODEL,
-          max_completion_tokens: 8192,
-          messages: [
-            { role: "system", content: tool.systemPrompt },
-            { role: "user", content: userMessage },
-          ],
-          stream: true,
-          stream_options: { include_usage: true },
-        });
-
-        for await (const chunk of stream) {
-          const content = chunk.choices[0]?.delta?.content;
-          if (content) {
-            fullResponse += content;
-            res.write(`data: ${JSON.stringify({ content })}\n\n`);
-          }
-          if (chunk.usage) {
-            tokenUsage = {
-              promptTokens: chunk.usage.prompt_tokens ?? 0,
-              completionTokens: chunk.usage.completion_tokens ?? 0,
-              totalTokens: chunk.usage.total_tokens ?? 0,
-            };
-          }
+      for await (const event of stream) {
+        if (
+          event.type === "content_block_delta" &&
+          event.delta.type === "text_delta"
+        ) {
+          fullResponse += event.delta.text;
+          res.write(`data: ${JSON.stringify({ content: event.delta.text })}\n\n`);
         }
       }
+
+      const finalMsg = await stream.finalMessage();
+      tokenUsage = {
+        promptTokens: finalMsg.usage.input_tokens ?? 0,
+        completionTokens: finalMsg.usage.output_tokens ?? 0,
+        totalTokens:
+          (finalMsg.usage.input_tokens ?? 0) +
+          (finalMsg.usage.output_tokens ?? 0),
+      };
     } catch (streamErr) {
       console.error("AI tool stream error:", streamErr);
       await refundReservation(req.session.userId);

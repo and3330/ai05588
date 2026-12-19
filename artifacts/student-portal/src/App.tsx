@@ -1,10 +1,13 @@
-import { Switch, Route, Router as WouterRouter, Redirect, useParams } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect, useParams, useLocation } from "wouter";
+import { useGetMe } from "@workspace/api-client-react";
+import { findAdminChild } from "./lib/admin-nav";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Login from "./pages/login";
 import Register from "./pages/register";
 import Dashboard from "./pages/dashboard";
 import MyCourses from "./pages/my-courses";
 import CourseDetail from "./pages/course-detail";
+import CohortReplays from "./pages/cohort-replays";
 import AdminCourses from "./pages/admin/admin-courses";
 import AdminCohorts from "./pages/admin/admin-cohorts";
 import MyCohorts from "./pages/my-cohorts";
@@ -37,6 +40,8 @@ import Announcements from "./pages/announcements";
 import ResourceDownloads from "./pages/resource-downloads";
 import AdminAnnouncements from "./pages/admin/admin-announcements";
 import AdminResources from "./pages/admin/admin-resources";
+import AdminDigitalProducts from "./pages/admin/admin-digital-products";
+import MyDownloads from "./pages/my-downloads";
 import AdminPromoCodes from "./pages/admin/admin-promo-codes";
 import AdminAgreements from "./pages/admin/admin-agreements";
 import AdminShowcase from "./pages/admin/admin-showcase";
@@ -104,9 +109,16 @@ function NotFound() {
 }
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  const { data: me, isLoading } = useGetMe();
+  const [location] = useLocation();
+  const hit = findAdminChild(location);
+  const isStaff = me?.role === "admin" || me?.role === "sub_admin";
+  const forbidden = location.startsWith("/admin") && me && (!isStaff ||
+    (hit && !hit.child.roles.includes(me.role as "admin" | "sub_admin")));
   return (
     <SidebarLayout>
-      <Component />
+      {isLoading ? <p role="status">讀取權限中…</p> : forbidden ?
+        <div role="alert" className="rounded-xl border p-6"><h1 className="text-xl font-bold">沒有權限</h1><p>此功能僅開放給管理員。</p></div> : <Component />}
     </SidebarLayout>
   );
 }
@@ -141,6 +153,9 @@ function Router() {
       </Route>
       <Route path="/courses/:slug">
         <ProtectedRoute component={CourseDetail} />
+      </Route>
+      <Route path="/cohort-replays/:cohortId">
+        <ProtectedRoute component={CohortReplays} />
       </Route>
       <Route path="/lessons/:slug">
         <ProtectedRoute component={LessonDetail} />
@@ -222,6 +237,12 @@ function Router() {
       </Route>
       <Route path="/my-cohorts">
         <ProtectedRoute component={MyCohorts} />
+      </Route>
+      <Route path="/my-downloads">
+        <ProtectedRoute component={MyDownloads} />
+      </Route>
+      <Route path="/admin/digital-products">
+        <ProtectedRoute component={AdminDigitalProducts} />
       </Route>
       <Route path="/admin/orders">
         <ProtectedRoute component={AdminOrders} />

@@ -4,6 +4,7 @@ import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
+import { isDigitalStoragePath } from "../lib/digitalProductPolicy";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -78,6 +79,11 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
   try {
     const raw = req.params.path;
     const wildcardPath = Array.isArray(raw) ? raw.join("/") : raw;
+    // Paid digital-product files are served only by their own ownership-checked route.
+    if (isDigitalStoragePath(wildcardPath)) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
     const objectPath = `/objects/${wildcardPath}`;
     const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
 

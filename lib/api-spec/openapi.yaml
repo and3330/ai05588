@@ -31,6 +31,143 @@ tags:
   - name: stripe
     description: Payment and checkout operations
 paths:
+  /digital-products/{slug}:
+    get:
+      tags: [payments]
+      operationId: getDigitalProduct
+      summary: Active digital product and server-owned USD/TWD prices
+      parameters:
+        - { in: path, name: slug, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Available product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DigitalProductInfo" }
+        "404": { description: Product not on sale }
+  /digital-products/{slug}/checkout:
+    post:
+      tags: [payments]
+      operationId: startDigitalProductCheckout
+      summary: One-time payment, with server-owned price and immutable currency
+      parameters:
+        - { in: path, name: slug, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DigitalCheckoutInput" }
+      responses:
+        "200":
+          description: Redirect or signed hosted-payment form
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DigitalCheckoutLink" }
+        "400": { description: Invalid input or TWD unavailable }
+        "404": { description: Product not on sale }
+        "409": { description: Already owned }
+        "429": { description: Rate limited }
+        "503": { description: Gateway unavailable or live payment blocked in development }
+  /digital-products/orders/{orderNo}:
+    get:
+      tags: [payments]
+      operationId: getDigitalProductOrder
+      parameters:
+        - { in: path, name: orderNo, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Recorded order state; redirects alone do not imply payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DigitalOrderStatus" }
+        "404": { description: Order missing }
+  /digital-products/payments/{gateway}/{kind}:
+    post:
+      tags: [payments]
+      operationId: receiveDigitalLocalPayment
+      summary: Signed gateway notification or browser return; only notify may fulfill
+      parameters:
+        - { in: path, name: gateway, required: true, schema: { type: string, enum: [ecpay, newebpay] } }
+        - { in: path, name: kind, required: true, schema: { type: string, enum: [notify, return] } }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/DigitalLocalNotification" }
+      responses:
+        "200":
+          description: Gateway acknowledgement
+          content:
+            text/plain:
+              schema: { type: string }
+        "303": { description: "Redirect to existing order success page, without granting rights" }
+        "400": { description: Signature or amount mismatch }
+        "404": { description: Order missing }
+        "500": { description: Retryable settlement failure }
+  /admin/orders/{id}/archive:
+    patch:
+      tags: [admin]
+      operationId: setAdminOrderArchive
+      summary: 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminOrderArchiveInput" }
+      responses:
+        "200":
+          description: 顯示狀態已更新
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOrderArchiveResult" }
+        "400": { description: 訂單來源或參數錯誤 }
+        "401": { description: 未登入 }
+        "403": { description: 非管理員或子管理員，或跨站請求 }
+        "404": { description: 找不到此來源的訂單 }
+  /admin/cohorts:
+    post:
+      tags: [admin]
+      operationId: createAdminCohort
+      summary: 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CohortScheduleInput" }
+      responses:
+        "201": { description: 梯次已建立 }
+        "400": { description: 梯次或複製來源格式錯誤 }
+        "401": { description: 未登入 }
+        "403": { description: 無教務權限或子管理員嘗試改價 }
+        "404": { description: 找不到課程或複製來源梯次 }
+  /admin/course-vouchers/{id}/redeem:
+    post:
+      tags: [admin]
+      operationId: adminRedeemCourseVoucher
+      summary: 管理員使用學員既有選課券代選實體班，不建立付款訂單
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminVoucherBookingInput" }
+      responses:
+        "200":
+          description: 選課成功；重送同一張券與梯次不重複佔位
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VoucherBookingResult" }
+        "400": { description: 輸入或課程、授課方式不符 }
+        "401": { description: 未登入 }
+        "403": { description: 非管理員或子管理員 }
+        "404": { description: 找不到選課券或梯次 }
+        "409": { description: 券失效、暫停兌換、已使用、梯次截止、額滿或時間衝突 }
   /admin/orders/{id}/resend-welcome:
     post:
       operationId: resendCourseOrderWelcome
@@ -1378,6 +1515,47 @@ paths:
           description: Login required
         "403":
           description: Admin or sub-admin required
+  /admin/notification-emails:
+    get:
+      operationId: listNotificationEmails
+      tags: [admin]
+      summary: Admin or sub-admin transactional notification log (no message bodies).
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, processing, retry, sent, failed, needs_review] }
+      responses:
+        "200":
+          description: Ten records per page. Sent means provider acceptance, not inbox delivery.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationEmailPage" }
+        "401": { description: Login required }
+        "403": { description: Admin or sub-admin required }
+  /admin/notification-emails/{id}/retry:
+    post:
+      operationId: retryNotificationEmail
+      tags: [admin]
+      summary: Retry a failed notification without changing its recipient, content or idempotency key.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Queued for retry.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationEmailRetryResult" }
+        "400": { description: Invalid input }
+        "401": { description: Login required }
+        "403": { description: "Admin, sub-admin and trusted origin required" }
+        "404": { description: Record missing }
+        "409": { description: Not safe to retry }
 components:
   parameters:
     FinanceStartDate:
@@ -1399,6 +1577,147 @@ components:
         enum: [staff, entrepreneur]
         default: staff
   schemas:
+    DigitalProductInfo:
+      type: object
+      required: [slug, name, nameEn, priceUsdCents, priceTwd, currency, langs, gateways]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        nameEn: { type: [string, "null"] }
+        priceUsdCents: { type: integer }
+        priceTwd: { type: [integer, "null"] }
+        currency: { type: string, enum: [USD] }
+        langs:
+          type: array
+          items: { type: string, enum: [zh, en] }
+        gateways:
+          type: array
+          items: { type: string, enum: [airwallex, stripe, ecpay, newebpay] }
+    DigitalCheckoutInput:
+      type: object
+      required: [lang, name, email, password]
+      properties:
+        lang: { type: string, enum: [zh, en] }
+        name: { type: string }
+        email: { type: string }
+        password: { type: string, minLength: 6, maxLength: 200 }
+        gateway: { type: string, enum: [airwallex, stripe, ecpay, newebpay] }
+        referralCode: { type: string }
+        attribution:
+          type: object
+          additionalProperties: { type: string }
+    DigitalCheckoutLink:
+      type: object
+      required: [url, orderNo]
+      properties:
+        url: { type: string }
+        orderNo: { type: string }
+        fields:
+          description: Signed form fields, only for a local hosted checkout. Never log.
+          type: object
+          additionalProperties: { type: string }
+    DigitalOrderStatus:
+      type: object
+      required: [status, orderNo, productName, lang, priceUsdCents, priceTwd, currency, accountExisting]
+      properties:
+        status: { type: string, enum: [pending, paid, refunded, duplicate] }
+        orderNo: { type: string }
+        productName: { type: string }
+        lang: { type: string, enum: [zh, en] }
+        priceUsdCents: { type: integer }
+        priceTwd: { type: [integer, "null"] }
+        currency: { type: string, enum: [USD, TWD] }
+        accountExisting: { type: [boolean, "null"] }
+    DigitalLocalNotification:
+      type: object
+      additionalProperties: { type: string }
+    NotificationEmail:
+      type: object
+      required: [id, kind, reference, recipient, subject, status, attempts, errorCode, createdAt, nextAttemptAt, sentAt]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        reference: { type: [string, "null"] }
+        recipient: { type: string }
+        subject: { type: string }
+        status: { type: string, enum: [pending, processing, retry, sent, failed, needs_review] }
+        attempts: { type: integer }
+        errorCode: { type: [string, "null"] }
+        createdAt: { type: string }
+        nextAttemptAt: { type: string }
+        sentAt: { type: [string, "null"] }
+    NotificationEmailPage:
+      type: object
+      required: [items, total, page, pageSize, deliveryEnabled]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/NotificationEmail" }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        deliveryEnabled: { type: boolean }
+    NotificationEmailRetryResult:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    AdminOrderArchiveInput:
+      type: object
+      additionalProperties: false
+      required: [source, archived]
+      properties:
+        source: { type: string, enum: [order, purchase] }
+        archived: { type: boolean }
+    AdminOrderArchiveResult:
+      type: object
+      required: [success, id, source, archived, archivedAt]
+      properties:
+        success: { type: boolean }
+        id: { type: integer }
+        source: { type: string, enum: [order, purchase] }
+        archived: { type: boolean }
+        archivedAt: { type: ["string", "null"], format: date-time }
+    CohortScheduleInput:
+      type: object
+      required: [courseId, name, location, capacity, signupDeadline, sessions, status]
+      properties:
+        courseId: { type: integer, minimum: 1 }
+        name: { type: string }
+        location: { type: string }
+        deliveryMode: { type: string, enum: [physical, live] }
+        newStudentPriceTwd: { type: integer, minimum: 0 }
+        alumniPriceTwd: { type: integer, minimum: 0 }
+        priceTwd: { type: integer, minimum: 0 }
+        capacity: { type: integer, minimum: 1 }
+        signupDeadline: { type: string, format: date-time }
+        sessions:
+          type: array
+          items: { $ref: "#/components/schemas/CohortScheduleSession" }
+        status: { type: string, enum: [draft, open, closed, cancelled] }
+        notes: { type: ["string", "null"] }
+        templateCohortId:
+          type: integer
+          minimum: 1
+          description: 子管理員建立新梯次時必填，價格、課程與授課方式取自此梯次
+    CohortScheduleSession:
+      type: object
+      required: [startsAt, endsAt]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+    AdminVoucherBookingInput:
+      type: object
+      additionalProperties: false
+      required: [cohortId, reason]
+      properties:
+        cohortId: { type: integer, minimum: 1 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    VoucherBookingResult:
+      type: object
+      required: [registrationId]
+      properties:
+        registrationId: { type: string }
     FinanceForeignCurrency:
       type: object
       required: [count, total, totalTWD]
@@ -1903,7 +2222,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [subtitle, keypoint, image]
+          enum: [subtitle, keypoint, image, attachment]
         orderIndex:
           type: integer
         title:
@@ -2237,7 +2556,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [subtitle, keypoint, image]
+          enum: [subtitle, keypoint, image, attachment]
         orderIndex:
           type: integer
         title:
@@ -2281,7 +2600,7 @@ components:
       properties:
         type:
           type: string
-          enum: [subtitle, keypoint, image]
+          enum: [subtitle, keypoint, image, attachment]
         orderIndex:
           type: integer
         title:

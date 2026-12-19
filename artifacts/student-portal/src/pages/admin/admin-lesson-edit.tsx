@@ -27,6 +27,7 @@ import {
   useReorderAdminContents,
   getGetAdminLessonQueryKey,
   getGetAdminLessonsQueryKey,
+  getGetLessonBySlugQueryKey,
 } from "@workspace/api-client-react";
 import type { AdminContent } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -269,7 +270,7 @@ export default function AdminLessonEdit() {
   }, []);
 
   const [contentForm, setContentForm] = React.useState({
-    type: "subtitle" as "subtitle" | "keypoint" | "image",
+    type: "subtitle" as "subtitle" | "keypoint" | "image" | "attachment",
     title: "",
     body: "",
     icon: "",
@@ -278,6 +279,7 @@ export default function AdminLessonEdit() {
   const contentImageRef = React.useRef<HTMLInputElement>(null);
   const [editingContentId, setEditingContentId] = React.useState<number | null>(null);
   const [showContentForm, setShowContentForm] = React.useState(false);
+  const [contentError, setContentError] = React.useState("");
   const [customTools, setCustomTools] = React.useState<{ id: number; name: string; description: string }[]>([]);
 
   React.useEffect(() => {
@@ -326,10 +328,15 @@ export default function AdminLessonEdit() {
     },
   });
 
+  const refreshContents = () => {
+    queryClient.invalidateQueries({ queryKey: getGetAdminLessonQueryKey(lessonId) });
+    if (lesson) queryClient.invalidateQueries({ queryKey: getGetLessonBySlugQueryKey(lesson.slug) });
+  };
   const createContentMutation = useCreateAdminContent({
     mutation: {
+      onError: (err: any) => setContentError(err?.data?.message || "儲存失敗，請確認登入狀態後重試"),
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetAdminLessonQueryKey(lessonId) });
+        refreshContents();
         resetContentForm();
       },
     },
@@ -337,8 +344,9 @@ export default function AdminLessonEdit() {
 
   const updateContentMutation = useUpdateAdminContent({
     mutation: {
+      onError: (err: any) => setContentError(err?.data?.message || "儲存失敗，請確認登入狀態後重試"),
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetAdminLessonQueryKey(lessonId) });
+        refreshContents();
         resetContentForm();
       },
     },
@@ -346,8 +354,9 @@ export default function AdminLessonEdit() {
 
   const deleteContentMutation = useDeleteAdminContent({
     mutation: {
+      onError: (err: any) => setContentError(err?.data?.message || "刪除失敗，請稍後重試"),
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: getGetAdminLessonQueryKey(lessonId) });
+        refreshContents();
       },
     },
   });
@@ -361,6 +370,7 @@ export default function AdminLessonEdit() {
   });
 
   const resetContentForm = () => {
+    setContentError("");
     setContentForm({ type: "subtitle", title: "", body: "", icon: "" });
     setEditingContentId(null);
     setShowContentForm(false);
@@ -421,10 +431,20 @@ export default function AdminLessonEdit() {
   };
 
   const handleSaveContent = () => {
+    setContentError("");
+    if (contentForm.type === "attachment") {
+      try {
+        const url = new URL(contentForm.body.trim());
+        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error();
+      } catch {
+        setContentError("請輸入不含帳號密碼的完整 HTTP 或 HTTPS 下載網址");
+        return;
+      }
+    }
     const data = {
-      type: contentForm.type as "subtitle" | "keypoint" | "image",
-      title: contentForm.title,
-      body: contentForm.body,
+      type: contentForm.type,
+      title: contentForm.title.trim(),
+      body: contentForm.type === "attachment" ? contentForm.body.trim() : contentForm.body,
       icon: contentForm.icon || null,
       orderIndex: editingContentId
         ? (lesson?.contents.find((c) => c.id === editingContentId)?.orderIndex ?? 1)
@@ -439,8 +459,9 @@ export default function AdminLessonEdit() {
   };
 
   const handleEditContent = (content: AdminContent) => {
+    setContentError("");
     setContentForm({
-      type: content.type as "subtitle" | "keypoint" | "image",
+      type: content.type,
       title: content.title,
       body: content.body,
       icon: content.icon ?? "",
@@ -810,6 +831,18 @@ export default function AdminLessonEdit() {
       <div className="bg-card rounded-2xl p-6 border border-border/50 shadow-sm space-y-5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-foreground">課程內容區塊</h2>
+          <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              resetContentForm();
+              setContentForm({ type: "attachment", title: "", body: "", icon: "" });
+              setShowContentForm(true);
+            }}
+            className="min-h-11 px-3 py-2 text-sm bg-primary/10 text-primary rounded-lg font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            新增下載連結
+          </button>
           <button
             onClick={() => {
               resetContentForm();
@@ -820,7 +853,10 @@ export default function AdminLessonEdit() {
             <Plus className="w-3.5 h-3.5" />
             新增區塊
           </button>
+          </div>
         </div>
+        <p className="text-sm text-muted-foreground">教材附件：先將檔案上傳至你的儲存空間，再新增檔案名稱與分享／下載網址。學員會在單元下方看到下載入口；外部檔案的存取權限仍由儲存平台管理。</p>
+        {contentError && <p role="alert" className="text-sm text-destructive">{contentError}</p>}
 
         {showContentForm && (
           <motion.div
@@ -842,11 +878,12 @@ export default function AdminLessonEdit() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">類型</label>
+                <label htmlFor="lesson-content-type" className="block text-xs font-medium text-muted-foreground mb-1">類型</label>
                 <select
+                  id="lesson-content-type"
                   value={contentForm.type}
                   onChange={(e) => {
-                    const newType = e.target.value as "subtitle" | "keypoint" | "image";
+                    const newType = e.target.value as typeof contentForm.type;
                     setContentForm({
                       ...contentForm,
                       type: newType,
@@ -859,9 +896,10 @@ export default function AdminLessonEdit() {
                   <option value="subtitle">次標題</option>
                   <option value="keypoint">重點</option>
                   <option value="image">參考圖片</option>
+                  <option value="attachment">附件下載連結</option>
                 </select>
               </div>
-              {contentForm.type !== "image" && (
+              {contentForm.type !== "image" && contentForm.type !== "attachment" && (
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">圖示 (icon)</label>
                   <input
@@ -876,11 +914,13 @@ export default function AdminLessonEdit() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                {contentForm.type === "image" ? "圖片說明（標題）" : "標題"}
+              <label htmlFor="lesson-content-title" className="block text-xs font-medium text-muted-foreground mb-1">
+                {contentForm.type === "attachment" ? "附件名稱" : contentForm.type === "image" ? "圖片說明（標題）" : "標題"}
               </label>
               <input
+                id="lesson-content-title"
                 type="text"
+                maxLength={contentForm.type === "attachment" ? 200 : undefined}
                 value={contentForm.title}
                 onChange={(e) => setContentForm({ ...contentForm, title: e.target.value })}
                 className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
@@ -888,7 +928,22 @@ export default function AdminLessonEdit() {
               />
             </div>
 
-            {contentForm.type === "image" ? (
+            {contentForm.type === "attachment" ? (
+              <div>
+                <label htmlFor="lesson-attachment-url" className="block text-xs font-medium text-muted-foreground mb-1">下載連結</label>
+                <input
+                  id="lesson-attachment-url"
+                  type="url"
+                  maxLength={4096}
+                  value={contentForm.body}
+                  onChange={e => setContentForm({ ...contentForm, body: e.target.value })}
+                  placeholder="https://..."
+                  aria-describedby="lesson-attachment-help"
+                  className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                />
+                <p id="lesson-attachment-help" className="mt-2 text-xs text-muted-foreground">可使用 PDF、ZIP 或雲端硬碟分享網址。請確認學員有權開啟；跨網站連結可能開啟預覽，再由學員下載。</p>
+              </div>
+            ) : contentForm.type === "image" ? (
               <div className="space-y-3">
                 <label className="block text-xs font-medium text-muted-foreground mb-1">上傳圖片</label>
                 <input
@@ -1013,7 +1068,7 @@ export default function AdminLessonEdit() {
                         ? "bg-orange-100 text-orange-600"
                         : "bg-secondary/10 text-secondary"
                     }`}>
-                      {content.type === "subtitle" ? "次標題" : content.type === "image" ? "圖片" : "重點"}
+                      {content.type === "attachment" ? "附件" : content.type === "subtitle" ? "次標題" : content.type === "image" ? "圖片" : "重點"}
                     </span>
                     <span className="text-sm font-medium text-foreground truncate">
                       {content.title}
@@ -1031,14 +1086,16 @@ export default function AdminLessonEdit() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex items-center gap-1 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                   <button
+                    aria-label={`編輯 ${content.title}`}
                     onClick={() => handleEditContent(content)}
                     className="p-1.5 rounded text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
                   >
                     <Edit className="w-3.5 h-3.5" />
                   </button>
                   <button
+                    aria-label={`刪除 ${content.title}`}
                     onClick={() => handleDeleteContent(content.id, content.title)}
                     className="p-1.5 rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
                   >

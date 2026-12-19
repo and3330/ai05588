@@ -1,4 +1,5 @@
 import { pool } from "@workspace/db";
+import { orderArchiveView } from "./adminOrderArchives";
 
 /** Optional pagination preserves existing array consumers; admin screens always opt in. */
 export function listPage(query: Record<string, unknown>) {
@@ -27,12 +28,14 @@ export async function selectAdminPage(kind: "users" | "orders", query: Record<st
     if (query.status === "inactive") filters.push("is_active=false");
     if (query.lifecycle && query.lifecycle !== "all") filters.push(`lifecycle=${param(query.lifecycle)}`);
   } else {
+    const archive = orderArchiveView(query.archive);
+    if (archive !== "all") filters.push(`${archive === "active" ? "NOT " : ""}EXISTS (SELECT 1 FROM admin_order_archives a WHERE a.source=rows.source AND a.record_id=rows.id)`);
     base = `SELECT *, CASE
       WHEN plan_code LIKE 'ai-staff%' THEN 'ai-staff-gorkbot'
       WHEN plan_code LIKE 'ai-video%' THEN 'ai-video'
       WHEN plan_code LIKE 'ai-starter%' THEN 'ai-starter'
       WHEN plan_code IN ('vibecoding','seminar') THEN 'vibecoding'
-      WHEN lower(product_name) LIKE ANY(ARRAY['%ai-staff%','%超級主理人%','%ai 主理人%','%ai主理人%']) THEN 'ai-staff-gorkbot'
+      WHEN lower(product_name) LIKE ANY(ARRAY['%ai-staff%','%超級員工%','%超級主理人%','%ai 主理人%','%ai主理人%']) THEN 'ai-staff-gorkbot'
       WHEN lower(product_name) LIKE ANY(ARRAY['%ai-video%','%ai 影音%','%商業影片%','%影音實戰%']) THEN 'ai-video'
       WHEN lower(product_name) LIKE ANY(ARRAY['%ai-starter%','%幼幼班%']) THEN 'ai-starter'
       WHEN lower(product_name) LIKE ANY(ARRAY['%vibecoding%','%nocoding%','%ai創業家%','%ai 創業家%','%賺錢系統%','%創業套餐%']) THEN 'vibecoding'
@@ -60,12 +63,15 @@ export async function selectAdminPage(kind: "users" | "orders", query: Record<st
   }
   const cte = `WITH rows AS (${base}) SELECT`;
   const where = filters.length ? ` WHERE ${filters.join(" AND ")}` : "";
-  const count = await executor.query(`${cte} count(*)::int AS total FROM rows${where}`, values);
+  const paidCount = kind === "orders" ? ", (count(*) FILTER (WHERE status='paid'))::int AS paid" : "";
+  const count = await executor.query(`${cte} count(*)::int AS total${paidCount} FROM rows${where}`, values);
   const total = Number(count.rows[0].total);
   const page = Math.min(paging.page, Math.max(1, Math.ceil(total / paging.size)));
   const result = await executor.query(
     `${cte} id${kind === "orders" ? ",source" : ""} FROM rows${where}
      ORDER BY created_at DESC,id DESC${kind === "orders" ? ",source DESC" : ""}
      LIMIT 10 OFFSET ${param((page - 1) * paging.size)}`, values);
-  return { page, total, rows: result.rows as {id:number;source?:string}[] };
+  // paid: 符合目前篩選條件、狀態為已付款的筆數（跨所有分頁），只有訂單列表有。
+  const paid = kind === "orders" ? Number(count.rows[0].paid ?? 0) : undefined;
+  return { page, total, paid, rows: result.rows as {id:number;source?:string}[] };
 }

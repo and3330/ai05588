@@ -5,6 +5,7 @@ Disallow: /checkout/success
 Disallow: /webout
 Disallow: /malaysia
 Disallow: /thank-you
+Disallow: /physical-classes/thanks/vibecoding
 Disallow: /capture
 Disallow: /global/checkout
 Disallow: /course/ai-video/checkout

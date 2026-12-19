@@ -4,8 +4,9 @@ import test, { after, before } from "node:test";
 import { pool } from "@workspace/db";
 import {
   autoEnroll, enrollSubscribers, MAX_ATTEMPTS, migrateNewsletterSequences, renderSequenceHtml, sendDueSteps,
-  unsubscribeToken, unsubscribeTokenMatches, type SequenceMail,
+  type SequenceMail,
 } from "./newsletterSequence";
+import { unsubscribeToken, verifyUnsubscribeToken } from "./newsletterUnsubscribe";
 
 const key = `seq-test-${crypto.randomUUID()}`;
 const sequenceIds: number[] = [];
@@ -56,11 +57,11 @@ const run = (send: (mail: SequenceMail) => Promise<string | null>) => sendDueSte
 
 test("unsubscribe links are tied to one subscriber", () => {
   const token = unsubscribeToken(42);
-  assert.equal(unsubscribeTokenMatches(42, token), true);
-  assert.equal(unsubscribeTokenMatches(43, token), false);
-  assert.equal(unsubscribeTokenMatches(42, `${token}x`), false);
-  assert.equal(unsubscribeTokenMatches(0, unsubscribeToken(0)), false, "the link in a test mail unsubscribes nobody");
-  assert.equal(unsubscribeTokenMatches(42, undefined), false);
+  assert.equal(verifyUnsubscribeToken(token), 42);
+  assert.equal(verifyUnsubscribeToken(token.replace(/^42/, "43")), null);
+  assert.equal(verifyUnsubscribeToken(`${token}x`), null);
+  assert.equal(verifyUnsubscribeToken(unsubscribeToken(0)), null, "the link in a test mail unsubscribes nobody");
+  assert.equal(verifyUnsubscribeToken(undefined), null);
 });
 
 test("names are escaped and every mail carries the unsubscribe link", () => {
@@ -88,7 +89,7 @@ test("a sequence sends each step once, in order, after its delay, and stops for 
   await run(box.send);
   assert.deepEqual(box.sent.map(m => m.to).sort(), [a.email, b.email].sort());
   assert.equal(box.sent[0].subject, `第 1 封 ${box.sent[0].to === a.email ? "a" : "b"}`);
-  assert.ok(box.sent[0].html.includes("/api/newsletter/unsubscribe?s="));
+  assert.ok(box.sent[0].html.includes("/api/newsletter/unsubscribe?t="));
   let ea = await enrollment(id, a.id);
   assert.equal(ea.current_step, 1);
   const { rows: [wait] } = await pool.query(

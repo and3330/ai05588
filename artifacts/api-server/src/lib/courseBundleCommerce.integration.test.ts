@@ -65,8 +65,12 @@ test("all four baskets × five gateways: immutable lines, zero surcharge, atomic
         await assert.rejects(finalizeBundlePaymentInTransaction(tx,{...payment,providerPaymentId:undefined}),/交易編號/);
         if (gateway === "stripe" || gateway === "airwallex") await assert.rejects(finalizeBundlePaymentInTransaction(tx,{...payment,providerPaymentId:"wrong"}),/交易編號/);
         // Unified callback dispatcher, not a bespoke untested fulfillment path.
-        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment),true);
-        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment),true);
+        const firstNotices = new Set<number>();
+        const replayNotices = new Set<number>();
+        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment,firstNotices),true);
+        assert.equal(await finalizeCohortPaymentInTransaction(tx,payment,replayNotices),true);
+        assert.deepEqual([...firstNotices], [row.orderId], "only newly paid orders request a post-commit Slack notice");
+        assert.equal(replayNotices.size, 0, "paid callback replays must not notify Slack again");
         await finalizeCohortPaymentInTransaction(tx,{...payment,state:"failed"});
         await assert.rejects(attachBundleCheckout(tx,row.id,{type:"redirect",providerId:"wrong-provider",url:"https://example.invalid/wrong"}),/交易不符/);
         if (row.items.some(i=>i.cohort)) {
@@ -532,5 +536,43 @@ test("any course can sell a class voucher: bought with a package in one order, e
     await assert.rejects(redeemCourseSeat(tx,user.id,starterVoucher.id,cohorts[1].id),/.+/,"a voucher is not good for another course's class");
     const seat=await redeemCourseSeat(tx,user.id,starterVoucher.id,cohorts[0].id);
     assert.ok(seat,"the voucher books a class of its own course");
+  });
+});
+
+test("local form retries: double click, switch method, delayed success and terminal replacement (rollback)",async () => {
+  const {guardLocalCheckout,withLocalRetry} = await import("./localCheckoutRetry");
+  await rollback(async tx => {
+    const f = await fixture(tx);
+    for (const [i,gw] of (["ecpay","newebpay"] as const).entries()) {
+      const input = f.input(i,[false,false],gw);
+      const reserve = async () => {
+        await guardLocalCheckout(tx,input.userId,input);
+        return reserveCourseBundle(tx,input);
+      };
+      const row = await reserve();
+      await assert.rejects(reserve(), /正在建立/);
+      await attachBundleCheckout(tx,row.id,{type:"form",fields:{}});
+      input.gateway = gw === "ecpay" ? "newebpay" : "ecpay";
+      await tx.update(s.ordersTable).set({status:"paid"}).where(eq(s.ordersTable.id,row.orderId));
+      await assert.rejects(reserve(), /不一致/);
+      await tx.update(s.ordersTable).set({status:"pending"}).where(eq(s.ordersTable.id,row.orderId));
+      const settle = (payment: Parameters<typeof finalizeCohortPaymentInTransaction>[1]) => finalizeCohortPaymentInTransaction(tx,payment);
+      await assert.rejects(withLocalRetry(reserve,async()=>({state:"unknown"}),settle),/勿/);
+      await assert.rejects(withLocalRetry(reserve,async()=>({state:"paid"}),settle),/已付款/);
+      if (gw === "newebpay") {
+        await assert.rejects(withLocalRetry(reserve,async()=>({state:"atm",bank:"012",account:"1234567890",deadline:"2099-01-01"}),settle),/原訂單.*1234567890/);
+        const next = await withLocalRetry(reserve,async()=>({state:"closed"}),settle);
+        assert.notEqual(next.reference,row.reference);
+        assert.equal(next.gateway,"ecpay");
+        await assert.rejects(reserve(),/正在建立/);
+      } else {
+        await assert.rejects(withLocalRetry(reserve,async()=>{
+          await settle({gateway:gw,reference:row.reference,amountTwd:row.amountTwd,currency:"TWD",state:"paid",providerPaymentId:"fixture-"+row.id});
+          return {state:"closed"};
+        },settle),/已付款/);
+        const rows = await tx.select().from(s.courseBundlesTable).where(eq(s.courseBundlesTable.userId,input.userId));
+        assert.equal(rows.length,1); assert.equal(rows[0].paymentStatus,"paid");
+      }
+    }
   });
 });

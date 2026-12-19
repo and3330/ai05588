@@ -71,5 +71,6 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
       signupDeadline: cohort.signupDeadline.toISOString(), version: cohort.version },
   });
   await tx.update(seats).set({ registrationId: id, redeemedAt: now }).where(eq(seats.id, seat.id));
+  await (await import("./learnerNotifications")).queueBookingNotice(tx, id);
   return { registrationId: id };
 }

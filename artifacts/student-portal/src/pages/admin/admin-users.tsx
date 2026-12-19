@@ -1,5 +1,6 @@
 import React from "react";
 import { UserTimedRights } from "../../components/admin/user-timed-rights";
+import { UserVouchers } from "../../components/admin/user-vouchers";
 import { useGetMe } from "@workspace/api-client-react";
 import { Loader2, Search, Users, Filter, AlertCircle, UserPlus, X, Check, Coins, ShieldCheck, ShieldOff, CheckSquare, Square, MinusSquare, KeyRound, Link2, UserCog, FileSpreadsheet, Globe, Trash2, Pencil, Sparkles, BookOpen, Lock, Activity, ClipboardList, FileText, ChevronRight } from "lucide-react";
 
@@ -229,6 +230,10 @@ function AddUserModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (purchaseAmount && parseFloat(purchaseAmount) > 0 && !paymentChannel) {
+      setError("有收款的訂單請選擇付款通路");
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -1451,7 +1456,7 @@ export default function AdminUsers() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-display font-bold text-foreground">學員用戶管理</h1>
+          <h1 className="text-2xl font-display font-bold text-foreground">學員中心</h1>
           <p className="text-muted-foreground mt-1">查看和管理所有註冊學員</p>
         </div>
         <div className="flex items-center gap-2">
@@ -2803,6 +2808,7 @@ function UserDetailDrawer({
             </section>
 
             {/* Section: 備註 */}
+            <UserVouchers userId={userId} />
             <UserTimedRights userId={userId} onChanged={()=>{void load();onMutate();}} />
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">

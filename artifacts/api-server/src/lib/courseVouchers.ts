@@ -4,13 +4,13 @@ import { db } from "@workspace/db";
 import { courseSeatEntitlementsTable as seats, coursesTable, usersTable } from "@workspace/db/schema";
 import { CohortCheckoutError } from "./cohortCommerce";
 import { nextAccessYear } from "./timedCourseAccess";
+import { requireCourseOperator } from "./courseOperationsAccess";
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const voucherStatus = (seat: typeof seats.$inferSelect, now = new Date()) =>
   seat.revokedAt ? "revoked" : seat.registrationId ? "redeemed" : seat.expiresAt && seat.expiresAt <= now ? "expired" : "available";
 
 export async function revokeCourseVoucher(tx: Tx, actorId: number, seatId: string, reason: string) {
-  const [actor] = await tx.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, actorId));
-  if (actor?.role !== "admin") throw new CohortCheckoutError("需要管理員權限", 403);
+  await requireCourseOperator(tx, actorId);
   if (!reason.trim() || reason.length > 500) throw new CohortCheckoutError("請填寫收回原因");
   // Serialize with redemption on the same entitlement. No seat or payment mutation.
   await tx.execute(sql`SELECT id FROM course_seat_entitlements WHERE id = ${seatId} FOR UPDATE`);
@@ -26,8 +26,7 @@ export async function revokeCourseVoucher(tx: Tx, actorId: number, seatId: strin
 export async function issueCourseVoucher(tx: Tx, actorId: number, input: {
   courseId: number; userEmail: string; deliveryMode: "physical" | "live" | "any"; reason: string; requestKey: string;
 }) {
-  const [actor] = await tx.select({ role: usersTable.role }).from(usersTable).where(eq(usersTable.id, actorId));
-  if (actor?.role !== "admin") throw new CohortCheckoutError("需要管理員權限", 403);
+  await requireCourseOperator(tx, actorId);
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`voucher:${actorId}:${input.requestKey}`}))`);
   const [user] = await tx.select({ id: usersTable.id }).from(usersTable)
     .where(sql`lower(${usersTable.email}) = ${input.userEmail.trim().toLowerCase()}`).limit(1);
@@ -48,5 +47,6 @@ export async function issueCourseVoucher(tx: Tx, actorId: number, input: {
     deliveryMode: input.deliveryMode, createdAt: now, expiresAt: nextAccessYear(now),
     issuedByActorId: actorId, reason: input.reason.trim(), requestKey: input.requestKey,
   }).returning();
+  await (await import("./learnerNotifications")).queueVoucherNotice(tx, voucher);
   return voucher;
 }

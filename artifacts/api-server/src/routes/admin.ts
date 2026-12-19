@@ -3,9 +3,15 @@ import { sendChecked } from "../lib/send-checked";
 import { Router, type Request, type Response, type NextFunction, type IRouter } from "express";
 import { randomUUID } from "node:crypto";
 import userTimedRightsRouter from "./userTimedRights";
+import { loadFinanceSales } from "../lib/financeSales";
+import { courseBundlesTable } from "@workspace/db/schema";
+import { cohortRegistrationsTable } from "@workspace/db/schema";
+import { collectionChannel, collectionChannelLabel } from "../lib/collectionChannel";
 import { validatedArticleHtml, articleContentRemoved } from "../lib/articleHtml";
 export { requireAdmin };
 import { selectAdminPage } from "../lib/admin-list-page";
+import { OrderArchiveError, orderArchiveView, orderArchivePredicate, archivedOrderDate, setOrderArchived } from "../lib/adminOrderArchives";
+import { SetAdminOrderArchiveBody, SetAdminOrderArchiveParams, SetAdminOrderArchiveResponse } from "@workspace/api-zod";
 import { timedCourseAccessTable } from "@workspace/db/schema";
 import { db, pool } from "@workspace/db";
 import { revokeUserSessions } from "../lib/revoke-sessions";
@@ -20,76 +26,31 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { AI_TOOLS } from "../ai-tools-config";
 import { VIDEO_COURSE_TOOLS, getVideoToolById } from "../video-course-tools-config";
-import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail, sendHkInvoiceEmail, sendRawEmail } from "../lib/email";
+import { sendWelcomeEmail, sendAgreementConfirmationEmail, sendPasswordResetEmail, sendPendingPaymentReminderEmail, sendHkInvoiceEmail, queueRawEmail } from "../lib/email";
 import { getBaseUrl } from "../lib/base-url";
 import { loadPaidCourseOrder, orderInvoiceKey } from "../lib/orderAfterSales";
-import { deliverOrderWelcome } from "../lib/orderWelcome";
 import { generateUniqueReferralCode, processReferralCommission, processReferralReward, lookupReferralByEmail } from "./referral";
+import { bookDigitalReferralsOnManualBind } from "../lib/digitalProductCore";
+import { DIGITAL_FINANCE_PLAN_CODE } from "../lib/digitalProductPolicy";
+import { digitalManualBindLedger } from "../lib/digitalProductReferral";
 import { notifyAdminManualPurchase, notifyCoursePurchase, notifyConsultationBooking } from "../lib/slack";
 import { lineNotifyAdminManualPurchase, lineNotifyCoursePurchase } from "../lib/line";
 import { manychatNotifyCoursePurchase } from "../lib/manychat-api";
 import { syncToGoogleSheets } from "../lib/google-sheets";
 import { detectCountryFromPhone } from "../lib/phone-country";
+import { FX_RATES_TO_TWD, toTWD, toTaipeiDate, eachDateStr, financeRange, UNKNOWN_PROJECT, SHARED_PROJECT, buildPlanToProjectMap, resolveProject, computeProjectPnl, computeAdRoas, channelFeeFor, channelLabel, computeFinanceSummary, computeChannelPnl, computeCourseStats, computeSourceStats, computeDailyOrders, listIncomeRecords } from "../lib/financeReports";
 import { captureShowcaseScreenshot } from "./board";
 import { requireSameOrigin } from "../lib/require-same-origin";
+import { lessonAttachmentError } from "../lib/lessonAttachment";
+import { CreateAdminContentBody, UpdateAdminContentBody } from "@workspace/api-zod";
 
-const FX_RATES_TO_TWD: Record<string, number> = {
-  TWD: 1,
-  USD: 32,
-  MYR: 7.2,
-  SGD: 24,
-  HKD: 4.1,
-};
-
-function toTWD(amount: number, currency?: string | null): number {
-  const cur = (currency || "TWD").toUpperCase();
-  const rate = FX_RATES_TO_TWD[cur] || 1;
-  return Math.round(amount * rate);
-}
-
-// 以台北時區（Asia/Taipei）回傳 YYYY-MM-DD 日期字串。
-// 所有損益相關的「日期分組」一律以此為準，避免每日訂單（原本用 UTC）
-// 與廣告 ROAS（用台北時區）出現跨日不一致、導致總數對不起來的問題。
-function toTaipeiDate(d: Date | string): string {
-  return new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
-}
 
 // 解析損益 API 的自訂日期範圍（startDate / endDate，皆為台北時區 YYYY-MM-DD）。
 // 兩者皆可省略：省略時代表不設下界 / 上界（即「全部」）。
-function parseFinanceRange(req: Request): {
-  startStr: string | null;
-  endStr: string | null;
-  hasRange: boolean;
-  inRange: (d: Date | string) => boolean;
-} {
-  const rawStart = (req.query.startDate as string | undefined)?.trim();
-  const rawEnd = (req.query.endDate as string | undefined)?.trim();
-  const startStr = rawStart && /^\d{4}-\d{2}-\d{2}$/.test(rawStart) ? rawStart : null;
-  const endStr = rawEnd && /^\d{4}-\d{2}-\d{2}$/.test(rawEnd) ? rawEnd : null;
-  const inRange = (d: Date | string) => {
-    const k = toTaipeiDate(d);
-    if (startStr && k < startStr) return false;
-    if (endStr && k > endStr) return false;
-    return true;
-  };
-  return { startStr, endStr, hasRange: !!(startStr || endStr), inRange };
+function parseFinanceRange(req: Request) {
+  return financeRange(req.query.startDate as string | undefined, req.query.endDate as string | undefined);
 }
 
-// 產生 [startStr, endStr] 之間（含端點）的所有 YYYY-MM-DD 字串。
-// 以 UTC 字串遞增，僅作為「日期桶」的鍵，與 toTaipeiDate 產生的鍵格式一致。
-function eachDateStr(startStr: string, endStr: string): string[] {
-  const out: string[] = [];
-  if (!startStr || !endStr || startStr > endStr) return out;
-  const cur = new Date(startStr + "T00:00:00Z");
-  const end = new Date(endStr + "T00:00:00Z");
-  let guard = 0;
-  while (cur <= end && guard < 3660) {
-    out.push(cur.toISOString().split("T")[0]);
-    cur.setUTCDate(cur.getUTCDate() + 1);
-    guard++;
-  }
-  return out;
-}
 
 const router: IRouter = Router();
 
@@ -386,10 +347,19 @@ router.post("/admin/lessons/:id/contents", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { type, title, body, icon, orderIndex } = req.body;
-
-    if (!type || !title || !body || orderIndex == null) {
+    const parsed = CreateAdminContentBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "內容格式不正確" });
+      return;
+    }
+    const { type, title, body, icon, orderIndex } = parsed.data;
+    if (!title.trim() || !body.trim()) {
       res.status(400).json({ message: "請填寫所有必填欄位" });
+      return;
+    }
+    const attachmentError = lessonAttachmentError({ type, title, body });
+    if (attachmentError) {
+      res.status(400).json({ message: attachmentError });
       return;
     }
 
@@ -420,7 +390,27 @@ router.put("/admin/contents/:id", requireAdmin, async (req, res) => {
       return;
     }
 
-    const { type, title, body, icon, orderIndex } = req.body;
+    const parsed = UpdateAdminContentBody.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ message: "內容格式不正確" });
+      return;
+    }
+    const { type, title, body, icon, orderIndex } = parsed.data;
+    const [existing] = await db.select().from(lessonContentsTable)
+      .where(eq(lessonContentsTable.id, id)).limit(1);
+    if (!existing) {
+      res.status(404).json({ message: "找不到此內容" });
+      return;
+    }
+    const attachmentError = lessonAttachmentError({
+      type: type === undefined ? existing.type : type,
+      title: title === undefined ? existing.title : title,
+      body: body === undefined ? existing.body : body,
+    });
+    if (attachmentError) {
+      res.status(400).json({ message: attachmentError });
+      return;
+    }
 
     const [updated] = await db
       .update(lessonContentsTable)
@@ -519,21 +509,26 @@ router.put("/admin/lessons/:id/contents/reorder", requireAdmin, async (req, res)
 
 router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
   try {
+    const archiveView = orderArchiveView(_req.query.archive);
     const pagination = await selectAdminPage("orders", _req.query);
     if (pagination) {
       res.setHeader("X-Total-Count", pagination.total);
+      res.setHeader("X-Paid-Count", pagination.paid ?? 0);
       res.setHeader("X-Page", pagination.page);
     }
     const [orders, purchases] = await Promise.all([
       db
         .select({
           id: ordersTable.id,
+          archivedAt: archivedOrderDate("order", ordersTable.id),
           orderNumber: ordersTable.orderNumber,
           productName: ordersTable.productName,
           amount: ordersTable.amount,
           status: ordersTable.status,
           paymentMethod: ordersTable.paymentMethod,
           paymentGateway: ordersTable.paymentGateway,
+          stripeCheckoutSessionId: ordersTable.stripeCheckoutSessionId,
+          airwallexPaymentIntentId: ordersTable.airwallexPaymentIntentId,
           planCode: ordersTable.planCode,
           note: ordersTable.note,
           createdAt: ordersTable.createdAt,
@@ -547,11 +542,12 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         })
         .from(ordersTable)
         .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
-        .where(pagination ? inArray(ordersTable.id, pagination.rows.filter(r=>r.source==="order").map(r=>r.id)) : undefined)
+        .where(pagination ? inArray(ordersTable.id, pagination.rows.filter(r=>r.source==="order").map(r=>r.id)) : orderArchivePredicate("order", ordersTable.id, archiveView))
         .orderBy(desc(ordersTable.createdAt)),
       db
         .select({
           id: purchasesTable.id,
+          archivedAt: archivedOrderDate("purchase", purchasesTable.id),
           stripeCheckoutSessionId: purchasesTable.stripeCheckoutSessionId,
           airwallexPaymentIntentId: purchasesTable.airwallexPaymentIntentId,
           gatewayTradeNo: purchasesTable.gatewayTradeNo,
@@ -584,23 +580,9 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         })
         .from(purchasesTable)
         .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
-        .where(pagination ? inArray(purchasesTable.id, pagination.rows.filter(r=>r.source==="purchase").map(r=>r.id)) : undefined)
+        .where(pagination ? inArray(purchasesTable.id, pagination.rows.filter(r=>r.source==="purchase").map(r=>r.id)) : orderArchivePredicate("purchase", purchasesTable.id, archiveView))
         .orderBy(desc(purchasesTable.createdAt)),
     ]);
-
-    const channelLabels: Record<string, string> = {
-      stripe: "Stripe",
-      airwallex: "Airwallex",
-      lwallet: "Airwallex",
-      pay4u: "無卡分期",
-      zhongzu: "中租分期",
-      credit_installment: "信用卡分期",
-      wechat: "微信支付",
-      alipay: "支付寶",
-      bank_transfer: "銀行轉帳",
-      newebpay_credit: "藍新信用卡",
-      newebpay_cvs: "藍新超商繳費",
-    };
 
     // Compute grant status per purchase: look up enrollment_events whose
     // grant_reason contains this purchase's gateway id (Stripe session or
@@ -690,6 +672,7 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
       return {
         id: p.id,
         orderNumber: `PUR-${String(p.id).padStart(6, "0")}`,
+        archivedAt: p.archivedAt,
         gatewayTradeNo: p.gatewayTradeNo || null,
         productName: p.productName,
         amount: originalAmount,
@@ -699,10 +682,11 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
         region: p.region ?? null,
         userCourseTier: p.userCourseTier ?? null,
         status: p.status === "completed" ? "paid" : p.status,
-        paymentMethod: p.paymentGateway === "airwallex" ? "Airwallex" : "Stripe",
-        paymentGateway: p.paymentGateway || "stripe",
+        paymentMethod: collectionChannelLabel(p.paymentGateway || "unknown"),
+        paymentGateway: p.paymentGateway || null,
         paymentChannel: p.paymentChannel || null,
-        paymentChannelLabel: p.paymentChannel ? (channelLabels[p.paymentChannel] || p.paymentChannel) : null,
+        // 收款管道：以 payment_channel 為準，沒有才退回 payment_gateway。
+        paymentChannelLabel: collectionChannel(p.paymentGateway, p.paymentChannel).label,
         channelFeeRate: p.channelFeeRate || null,
         channelFeeAmount: p.channelFeeAmount ? p.channelFeeAmount / 100 : 0,
         invoiceRequired: p.invoiceRequired || false,
@@ -728,14 +712,41 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
 
     const orderInvoices = orders.length ? await db.select().from(invoicesTable)
       .where(inArray(invoicesTable.note, orders.map(o => orderInvoiceKey(o.id)))) : [];
-    const orderRows = orders.map((o) => ({
-      ...o,
-      currency: "TWD",
-      source: "order" as const,
-      ecpayInvoiceNo: orderInvoices.find(i => i.note === orderInvoiceKey(o.id))?.invoiceNo ?? null,
-      ecpayInvoiceDate: orderInvoices.find(i => i.note === orderInvoiceKey(o.id))?.invoiceDate ?? null,
-      grantStatus: { state: "none" as const },
-    }));
+    const { orderFulfillmentFor, purchaseWelcomeStatus } = await import("../lib/orderFulfillmentStatus");
+    const [fulfillment, purchaseWelcome, unsettled] = await Promise.all([
+      orderFulfillmentFor(orders.map(o => ({ id: o.id, orderNumber: o.orderNumber, userId: o.userId }))),
+      purchaseWelcomeStatus(purchases.map(p => p.id)),
+      // Marked paid by hand before that opened anything: the screen offers 補開通 for these.
+      (await import("../lib/manualOrderSettlement")).unsettledPaidOrderIds(orders.map(o => o.id)),
+    ]);
+    for (const row of purchaseRows) (row as typeof row & { welcomeEmail?: string | null }).welcomeEmail = purchaseWelcome.get(row.id) ?? null;
+    // 新式訂單（梯次、組合包）的金流交易序號存在各自的報名表，不在 orders。
+    const orderIds = orders.map(o => o.id);
+    const [regTrades, bundleTrades] = orderIds.length ? await Promise.all([
+      db.select({ orderId: cohortRegistrationsTable.orderId, providerId: cohortRegistrationsTable.providerId })
+        .from(cohortRegistrationsTable).where(inArray(cohortRegistrationsTable.orderId, orderIds)),
+      db.select({ orderId: courseBundlesTable.orderId, providerId: courseBundlesTable.providerId })
+        .from(courseBundlesTable).where(inArray(courseBundlesTable.orderId, orderIds)),
+    ]) : [[], []];
+    const orderTradeNo = new Map<number, string>();
+    for (const t of [...regTrades, ...bundleTrades]) if (t.orderId && t.providerId) orderTradeNo.set(t.orderId, t.providerId);
+    const orderRows = orders.map((o) => {
+      // An "ISSUING-…" placeholder means issuing is in progress or awaits reconciliation, not an invoice.
+      const invoice = orderInvoices.find(i => i.note === orderInvoiceKey(o.id));
+      return {
+        ...o,
+        currency: "TWD",
+        source: "order" as const,
+        paymentChannel: null as string | null,
+        paymentChannelLabel: collectionChannel(o.paymentGateway, null).label,
+        gatewayTradeNo: orderTradeNo.get(o.id) ?? o.airwallexPaymentIntentId ?? o.stripeCheckoutSessionId ?? null,
+        ecpayInvoiceNo: invoice?.invoiceNo ?? null,
+        ecpayInvoiceDate: invoice?.invoiceDate ?? null,
+        grantStatus: { state: "none" as const },
+        fulfillment: fulfillment.get(o.id) ?? null,
+        needsFulfillment: unsettled.has(o.id),
+      };
+    });
 
     const combined = [...orderRows, ...purchaseRows].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -743,7 +754,20 @@ router.get("/admin/orders", requireAdminOrSubAdmin, async (_req, res) => {
 
     res.json(pagination ? pagination.rows.map(r=>combined.find(o=>o.id===r.id && o.source===r.source)) : combined);
   } catch (err) {
+    if (err instanceof OrderArchiveError) { res.status(err.status).json({ message: err.message }); return; }
     console.error("Admin get orders error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
+  }
+});
+
+router.get("/admin/users/:id/vouchers", requireAdminOrSubAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ message: "學員編號無效" }); return; }
+  try {
+    const { vouchersForUser } = await import("../lib/orderFulfillmentStatus");
+    res.json(await vouchersForUser(id));
+  } catch (err) {
+    console.error("Admin user vouchers error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
@@ -909,7 +933,8 @@ async function computeDuplicateGroups(): Promise<Array<{
         userEmail: usersTable.email,
       })
       .from(purchasesTable)
-      .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id)),
+      .leftJoin(usersTable, eq(purchasesTable.userId, usersTable.id))
+      .where(orderArchivePredicate("purchase", purchasesTable.id)),
     db
       .select({
         id: ordersTable.id,
@@ -923,7 +948,8 @@ async function computeDuplicateGroups(): Promise<Array<{
         userEmail: usersTable.email,
       })
       .from(ordersTable)
-      .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id)),
+      .leftJoin(usersTable, eq(ordersTable.userId, usersTable.id))
+      .where(orderArchivePredicate("order", ordersTable.id)),
   ]);
 
   const rows: DupRow[] = [
@@ -993,9 +1019,9 @@ router.get("/admin/orders/duplicates", requireAdminOrSubAdmin, async (_req, res)
   }
 });
 
-router.post("/admin/orders/duplicates/clean", requireAdmin, async (_req, res) => {
+router.post("/admin/orders/duplicates/clean", requireAdmin, requireSameOrigin, async (_req, res) => {
   try {
-    // Recompute server-side at deletion time — never trust client-provided ids.
+    // Recompute server-side; archive only unpaid duplicates, never delete records.
     const groups = await computeDuplicateGroups();
     const purchaseIds: number[] = [];
     const orderIds: number[] = [];
@@ -1008,36 +1034,12 @@ router.post("/admin/orders/duplicates/clean", requireAdmin, async (_req, res) =>
 
     let deletedPurchases = 0;
     let deletedOrders = 0;
-    if (purchaseIds.length) {
-      const deleted = await db
-        .delete(purchasesTable)
-        .where(
-          and(
-            inArray(purchasesTable.id, purchaseIds),
-            inArray(purchasesTable.status, ["pending", "failed"] as const),
-          ),
-        )
-        .returning({ id: purchasesTable.id });
-      deletedPurchases = deleted.length;
-    }
-    if (orderIds.length) {
-      const deleted = await db
-        .delete(ordersTable)
-        .where(
-          and(
-            inArray(ordersTable.id, orderIds),
-            inArray(ordersTable.status, ["pending", "failed"] as const),
-          ),
-        )
-        .returning({ id: ordersTable.id });
-      deletedOrders = deleted.length;
-    }
-
-    console.log(
-      `Admin duplicate cleanup: deleted ${deletedPurchases} purchases + ${deletedOrders} orders across ${groups.length} groups`,
-    );
+    await db.transaction(async tx => {
+      for (const id of purchaseIds) if (await setOrderArchived(tx, "purchase", id, true, _req.session.userId!, true)) deletedPurchases++;
+      for (const id of orderIds) if (await setOrderArchived(tx, "order", id, true, _req.session.userId!, true)) deletedOrders++;
+    });
     res.json({
-      message: `已清除 ${deletedPurchases + deletedOrders} 筆重複訂單（保留 ${groups.length} 筆）`,
+      message: `已封存 ${deletedPurchases + deletedOrders} 筆未付款重複訂單；付款、發票、報名及權益紀錄均保留`,
       deletedPurchases,
       deletedOrders,
       groupCount: groups.length,
@@ -1152,51 +1154,84 @@ router.put("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
         planCode === "" || planCode === null ? null : String(planCode);
     }
 
-    const [updated] = await db
-      .update(ordersTable)
-      .set(updateFields)
-      .where(eq(ordersTable.id, id))
-      .returning();
+    // Marking a course order paid by hand opens everything a gateway payment opens, in the
+    // same transaction: if anything cannot be opened, the order is not marked paid either.
+    const manual = await import("../lib/manualOrderSettlement");
+    const settled = new Set<number>();
+    let settlement: Awaited<ReturnType<typeof manual.settleOrderManuallyInTransaction>> | null = null;
+    const updated = await db.transaction(async (tx) => {
+      if (status === "paid") settlement = await manual.settleOrderManuallyInTransaction(tx, req.session.userId ?? null, id, settled);
+      const [row] = await tx
+        .update(ordersTable)
+        .set(updateFields)
+        .where(eq(ordersTable.id, id))
+        .returning();
+      return row;
+    });
 
     if (!updated) {
       res.status(404).json({ message: "找不到此訂單" });
       return;
     }
+    await manual.notifySettled(settled);
 
-    res.json(updated);
+    res.json({ ...updated, settlement });
   } catch (err) {
+    if (err instanceof Error && err.name === "ManualSettlementError") {
+      res.status((err as Error & { status?: number }).status ?? 409).json({ message: err.message });
+      return;
+    }
     console.error("Admin update order error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
 });
 
-router.delete("/admin/orders/:id", requireAdminOrSubAdmin, async (req, res) => {
+// 補開通: an order already marked paid by hand whose courses were never opened.
+router.post("/admin/orders/:id/fulfill-paid", requireAdminOrSubAdmin, requireSameOrigin, async (req, res) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    const { source } = req.query as { source?: string };
-
-    if (source === "purchase") {
-      const [deleted] = await db
-        .delete(purchasesTable)
-        .where(eq(purchasesTable.id, id))
-        .returning();
-      if (!deleted) {
-        res.status(404).json({ message: "找不到此訂單" });
-        return;
-      }
-    } else {
-      const [deleted] = await db
-        .delete(ordersTable)
-        .where(eq(ordersTable.id, id))
-        .returning();
-      if (!deleted) {
-        res.status(404).json({ message: "找不到此訂單" });
-        return;
-      }
-    }
-
-    res.json({ success: true });
+    if (!Number.isSafeInteger(id)) { res.status(400).json({ message: "訂單編號無效" }); return; }
+    const [order] = await db.select({ status: ordersTable.status }).from(ordersTable).where(eq(ordersTable.id, id));
+    if (!order) { res.status(404).json({ message: "找不到此訂單" }); return; }
+    if (order.status !== "paid") { res.status(409).json({ message: "這筆訂單還不是已付款，請先確認收款再改成已付款" }); return; }
+    const manual = await import("../lib/manualOrderSettlement");
+    const settlement = await manual.settleOrderManually(req.session.userId ?? null, id);
+    if (settlement.kind !== "course") { res.status(409).json({ message: "這筆不是課程訂單，沒有要開通的課程" }); return; }
+    res.json({ success: true, settlement });
   } catch (err) {
+    if (err instanceof Error && err.name === "ManualSettlementError") {
+      res.status((err as Error & { status?: number }).status ?? 409).json({ message: err.message });
+      return;
+    }
+    console.error("Admin fulfill paid order error:", err);
+    res.status(500).json({ message: "開通失敗，沒有任何變更" });
+  }
+});
+
+router.patch("/admin/orders/:id/archive", requireAdminOrSubAdmin, requireSameOrigin, async (req, res, next) => {
+  const params = SetAdminOrderArchiveParams.safeParse(req.params);
+  const input = SetAdminOrderArchiveBody.strict().safeParse(req.body);
+  if (!params.success || !Number.isSafeInteger(params.data.id) || !input.success) {
+    res.status(400).json({ message: "請提供有效訂單編號、來源及封存狀態" }); return;
+  }
+  try {
+    const result = await db.transaction(tx => setOrderArchived(tx, input.data.source, params.data.id, input.data.archived, req.session.userId!));
+    res.json(SetAdminOrderArchiveResponse.parse(result));
+  } catch (error) {
+    if (error instanceof OrderArchiveError) { res.status(error.status).json({ message: error.message }); return; }
+    next(error);
+  }
+});
+
+// Compatibility for older open browser tabs: DELETE now only archives.
+router.delete("/admin/orders/:id", requireAdminOrSubAdmin, requireSameOrigin, async (req, res) => {
+  try {
+    const source = req.query.source ?? "order";
+    if (source !== "order" && source !== "purchase") throw new OrderArchiveError("訂單來源錯誤");
+    const result = await db.transaction(tx => setOrderArchived(tx, source, Number(req.params.id), true, req.session.userId!));
+    res.json(SetAdminOrderArchiveResponse.parse(result));
+  } catch (err) {
+    if (err instanceof OrderArchiveError) { res.status(err.status).json({ message: err.message }); return; }
     console.error("Admin delete order error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
   }
@@ -1403,6 +1438,20 @@ router.put("/admin/purchases/:id", requireAdminOrSubAdmin, async (req, res) => {
     }
 
     if (updated && status === "completed" && purchase.status === "pending") {
+      // Confirming a pending payment also opens the course, like every payment gateway does.
+      try {
+        const { grantCoursesByPlanCode, grantCoursesToUser } = await import("../lib/courseAccess");
+        const planCode = updated.planCode ?? purchase.planCode;
+        const grantedByPlan = planCode
+          ? await grantCoursesByPlanCode(purchase.userId, planCode, `admin_manual:purchase:${purchase.id}`)
+          : false;
+        const productName = updated.productName ?? purchase.productName ?? "";
+        if (!grantedByPlan && productName.includes("創業家")) {
+          await grantCoursesToUser(purchase.userId, ["vibecoding"], `admin_manual:purchase:${purchase.id}`);
+        }
+      } catch (err) {
+        console.error(`Admin confirmation: course grant failed for purchase ${purchase.id}`, err);
+      }
       try {
         const [user] = await db
           .select({ name: usersTable.name, email: usersTable.email })
@@ -1557,6 +1606,10 @@ router.post("/admin/purchases/manual", requireAdminOrSubAdmin, async (req: Reque
 
     if (paymentChannel && !VALID_PAYMENT_CHANNELS.includes(paymentChannel)) {
       res.status(400).json({ message: "無效的付款通路" });
+      return;
+    }
+    if (amt > 0 && !paymentChannel) {
+      res.status(400).json({ message: "有收款的訂單請選擇付款通路" });
       return;
     }
 
@@ -1844,7 +1897,7 @@ router.post("/admin/purchases/:id/resend-welcome", requireAdminOrSubAdmin, async
     }
 
     console.log(`Admin resent welcome email to ${user.email} for purchase ${id} (plan=${purchase.planCode ?? "none"})`);
-    res.json({ message: "歡迎信已補發成功" });
+    res.json({ message: "歡迎信已加入寄送佇列，可至通知信紀錄查看狀態" });
   } catch (err) {
     console.error("Admin resend welcome email error:", err);
     res.status(500).json({ message: "補發歡迎信失敗" });
@@ -1861,8 +1914,11 @@ router.post("/admin/orders/:id/resend-welcome", requireAdminOrSubAdmin, async (r
     const [user] = await db.select({ name: usersTable.name, email: usersTable.email }).from(usersTable)
       .where(eq(usersTable.id, data.order.userId));
     if (!user) { res.status(404).json({ message: "找不到學員" }); return; }
-    await deliverOrderWelcome(data, user, getBaseUrl(), sendRawEmail);
-    res.json({ message: "歡迎信已交由郵件服務寄送" });
+    await db.transaction(async tx => {
+      const { queuePaidOrderNotice } = await import("../lib/learnerNotifications");
+      await queuePaidOrderNotice(tx, id, true);
+    });
+    res.json({ message: "歡迎信已加入寄送佇列，可至通知信紀錄查看狀態" });
   } catch {
     res.status(502).json({ message: "郵件未確認寄送成功，請確認寄送紀錄後再試" });
   }
@@ -2492,32 +2548,6 @@ const PURCHASE_BONUS_CREDITS = 500;
 
 const VALID_PAYMENT_CHANNELS = ["stripe", "airwallex", "lwallet", "pay4u", "zhongzu", "credit_installment", "wechat", "alipay", "bank_transfer", "newebpay_credit", "newebpay_cvs"];
 
-// 各收款管道手續費的單一計算來源（amount 與回傳值皆為「分」cents）。
-// 設定費率時務必同步更新 PAYMENT_CHANNEL_FEE_LABELS 顯示字串。
-function channelFeeFor(channel: string | undefined, amountCents: number): number {
-  switch (channel) {
-    case "stripe":
-      return Math.round(amountCents * 0.06);
-    case "airwallex":
-    case "lwallet":
-      return Math.round(10 * 100 + amountCents * 0.036);
-    case "pay4u":
-      return Math.round(amountCents * 0.025);
-    case "zhongzu":
-      return Math.round(amountCents * 0.026);
-    case "credit_installment":
-      return Math.round(amountCents * 0.025 + 1 * 100);
-    case "ecpay_installment_3":
-      return Math.round(amountCents * 0.0265);
-    case "ecpay_installment_6":
-      return Math.round(amountCents * 0.0365);
-    default:
-      if (channel && channel.startsWith("ecpay_installment_")) return Math.round(amountCents * 0.05);
-      // bank_transfer / wechat / alipay / ecpay 一次付清 / unknown / 未指定
-      return 0;
-  }
-}
-
 const PAYMENT_CHANNEL_FEE_LABELS: Record<string, string> = {
   stripe: "6%",
   airwallex: "10NTD+3.6%",
@@ -2542,32 +2572,6 @@ function calculateSettlement(amount: number, channel: string | undefined, invoic
   const netAmount = amt - feeAmount - taxAmount;
 
   return { feeRate, feeAmount, taxAmount, netAmount };
-}
-
-// 收款管道顯示名稱（payment_channel -> 中文標籤）
-const PAYMENT_CHANNEL_LABELS: Record<string, string> = {
-  stripe: "Stripe 信用卡",
-  airwallex: "Airwallex",
-  lwallet: "Airwallex（lwallet）",
-  credit_installment: "信用卡分期",
-  zhongzu: "中租分期",
-  pay4u: "現金分期（Pay4U 無卡）",
-  ecpay_installment_3: "綠界分期（3 期）",
-  ecpay_installment_6: "綠界分期（6 期）",
-  ecpay_installment_12: "綠界分期（12 期）",
-  ecpay_installment_18: "綠界分期（18 期）",
-  ecpay_installment_24: "綠界分期（24 期）",
-  ecpay: "綠界（一次付清）",
-  bank_transfer: "銀行轉帳",
-  newebpay_credit: "藍新信用卡",
-  newebpay_cvs: "藍新超商繳費",
-  wechat: "微信支付",
-  alipay: "支付寶",
-  unknown: "未標記",
-};
-
-function channelLabel(channel: string): string {
-  return PAYMENT_CHANNEL_LABELS[channel] || channel;
 }
 
 router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
@@ -2596,6 +2600,10 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
 
   if (paymentChannel && !VALID_PAYMENT_CHANNELS.includes(paymentChannel)) {
     res.status(400).json({ message: "無效的付款通路" });
+    return;
+  }
+  if (purchaseAmount && purchaseAmount > 0 && !paymentChannel) {
+    res.status(400).json({ message: "有收款的訂單請選擇付款通路" });
     return;
   }
 
@@ -2672,6 +2680,7 @@ router.post("/admin/users", requireAdminOrSubAdmin, async (req: Request, res: Re
       amount: realAmount,
       currency: "twd",
       status: "completed",
+      paymentGateway: "manual",
       paymentChannel: paymentChannel || null,
       channelFeeRate: settlement.feeRate || null,
       channelFeeAmount: settlement.feeAmount,
@@ -3564,11 +3573,7 @@ router.delete("/admin/finance/expenses/:id", requireAdmin, async (req, res) => {
 router.get("/admin/finance/income", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { inRange } = parseFinanceRange(req);
-    const income = await db
-      .select()
-      .from(incomeRecordsTable)
-      .orderBy(desc(incomeRecordsTable.date));
-    res.json(income.filter((i) => inRange(i.date)));
+    res.json(await listIncomeRecords({ inRange }));
   } catch (err) {
     console.error("Admin get income error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -3667,153 +3672,7 @@ router.delete("/admin/finance/income/:id", requireAdmin, async (req, res) => {
 router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { hasRange, inRange } = parseFinanceRange(req);
-    const [allExpenses, allIncome, allPurchases, allOrders] = await Promise.all([
-      db.select().from(expensesTable),
-      db.select().from(incomeRecordsTable),
-      db.select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        status: purchasesTable.status,
-        createdAt: purchasesTable.createdAt,
-        invoiceRequired: purchasesTable.invoiceRequired,
-        taxAmount: purchasesTable.taxAmount,
-      }).from(purchasesTable),
-      db.select({
-        amount: ordersTable.amount,
-        status: ordersTable.status,
-        createdAt: ordersTable.createdAt,
-      }).from(ordersTable),
-    ]);
-
-    // 「總計」區塊套用自訂日期範圍（台北時區）；未帶範圍時即為全部（維持原行為）。
-    // 「本月」區塊維持以當月為準，與是否帶範圍無關。
-    const expenses = hasRange ? allExpenses.filter((e) => inRange(e.date)) : allExpenses;
-    const income = hasRange ? allIncome.filter((i) => inRange(i.date)) : allIncome;
-    const purchases = hasRange ? allPurchases.filter((p) => inRange(p.createdAt)) : allPurchases;
-    const orders = hasRange ? allOrders.filter((o) => inRange(o.createdAt)) : allOrders;
-
-    const STRIPE_FEE_RATE = 0.06;
-    const TAX_RATE = 0.05;
-
-    const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
-    const totalManualIncome = income.reduce((sum, i) => sum + i.amount, 0);
-    const totalManualFees = income.reduce((sum, i) => sum + i.amount * ((i.feeRate || 0) / 100), 0);
-
-    const completedPurchases = purchases.filter((p) => p.status === "completed");
-    const isTwd = (p: { currency?: string | null }) => !p.currency || p.currency.toUpperCase() === "TWD";
-    const foreignPurchases = completedPurchases.filter((p) => !isTwd(p));
-
-    // 本月區塊一律以「全部資料」為基礎，避免自訂日期範圍把本月資料濾掉。
-    const allCompletedPurchases = allPurchases.filter((p) => p.status === "completed");
-    const allPaidOrders = allOrders.filter((o) => o.status === "paid");
-    const allForeignPurchases = allCompletedPurchases.filter((p) => !isTwd(p));
-
-    const foreignByCurrency: Record<string, { count: number; total: number; totalTWD: number }> = {};
-    for (const p of foreignPurchases) {
-      const cur = (p.currency || "").toUpperCase();
-      if (!foreignByCurrency[cur]) foreignByCurrency[cur] = { count: 0, total: 0, totalTWD: 0 };
-      foreignByCurrency[cur].count++;
-      foreignByCurrency[cur].total += p.amount / 100;
-      foreignByCurrency[cur].totalTWD += toTWD(p.amount / 100, cur);
-    }
-
-    const paidOrders = orders.filter((o) => o.status === "paid");
-    const totalPurchaseIncome = completedPurchases.reduce((sum, p) => {
-      const amt = p.amount / 100;
-      return sum + (isTwd(p) ? amt : toTWD(amt, p.currency));
-    }, 0);
-    const totalOrderIncome = paidOrders.reduce((sum, o) => sum + o.amount, 0);
-    const totalAutoIncome = totalPurchaseIncome + totalOrderIncome;
-    const totalStripeFees = totalAutoIncome * STRIPE_FEE_RATE;
-
-    const totalInvoiceTax = completedPurchases
-      .filter((p) => p.invoiceRequired)
-      .reduce((sum, p) => {
-        if (p.taxAmount && p.taxAmount > 0) return sum + p.taxAmount / 100;
-        const amt = isTwd(p) ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
-        return sum + amt * TAX_RATE;
-      }, 0);
-
-    const totalIncome = totalManualIncome + totalAutoIncome;
-    const totalFees = totalStripeFees + totalManualFees;
-    const totalNetIncome = totalIncome - totalFees - totalInvoiceTax;
-    const netProfit = totalNetIncome - totalExpenses;
-
-    const now = new Date();
-    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thisMonthExpenses = allExpenses
-      .filter((e) => new Date(e.date) >= thisMonthStart)
-      .reduce((sum, e) => sum + e.amount, 0);
-    const thisMonthManualIncome = allIncome
-      .filter((i) => new Date(i.date) >= thisMonthStart)
-      .reduce((sum, i) => sum + i.amount, 0);
-    const thisMonthManualFees = allIncome
-      .filter((i) => new Date(i.date) >= thisMonthStart)
-      .reduce((sum, i) => sum + i.amount * ((i.feeRate || 0) / 100), 0);
-    const thisMonthPurchaseIncome = allCompletedPurchases
-      .filter((p) => new Date(p.createdAt) >= thisMonthStart)
-      .reduce((sum, p) => {
-        const amt = p.amount / 100;
-        return sum + (isTwd(p) ? amt : toTWD(amt, p.currency));
-      }, 0);
-    const thisMonthOrderIncome = allPaidOrders
-      .filter((o) => new Date(o.createdAt) >= thisMonthStart)
-      .reduce((sum, o) => sum + o.amount, 0);
-    const thisMonthAutoIncome = thisMonthPurchaseIncome + thisMonthOrderIncome;
-    const thisMonthStripeFees = thisMonthAutoIncome * STRIPE_FEE_RATE;
-
-    const thisMonthInvoiceTax = allCompletedPurchases
-      .filter((p) => p.invoiceRequired && new Date(p.createdAt) >= thisMonthStart)
-      .reduce((sum, p) => {
-        if (p.taxAmount && p.taxAmount > 0) return sum + p.taxAmount / 100;
-        const amt = isTwd(p) ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
-        return sum + amt * TAX_RATE;
-      }, 0);
-
-    const thisMonthForeignByCurrency: Record<string, { count: number; total: number; totalTWD: number }> = {};
-    for (const p of allForeignPurchases.filter((fp) => new Date(fp.createdAt) >= thisMonthStart)) {
-      const cur = (p.currency || "").toUpperCase();
-      if (!thisMonthForeignByCurrency[cur]) thisMonthForeignByCurrency[cur] = { count: 0, total: 0, totalTWD: 0 };
-      thisMonthForeignByCurrency[cur].count++;
-      thisMonthForeignByCurrency[cur].total += p.amount / 100;
-      thisMonthForeignByCurrency[cur].totalTWD += toTWD(p.amount / 100, cur);
-    }
-
-    const thisMonthIncome = thisMonthManualIncome + thisMonthAutoIncome;
-    const thisMonthFees = thisMonthStripeFees + thisMonthManualFees;
-    const thisMonthNetIncome = thisMonthIncome - thisMonthFees - thisMonthInvoiceTax;
-
-    const invoicedPurchaseCount = completedPurchases.filter((p) => p.invoiceRequired).length;
-
-    sendChecked(res, GetAdminFinanceSummaryResponse, {
-      totalExpenses,
-      totalIncome,
-      totalManualIncome,
-      totalAutoIncome,
-      totalPurchaseIncome,
-      totalOrderIncome,
-      totalFees,
-      totalStripeFees,
-      totalManualFees,
-      totalInvoiceTax,
-      totalNetIncome,
-      netProfit,
-      thisMonthExpenses,
-      thisMonthIncome,
-      thisMonthFees,
-      thisMonthInvoiceTax,
-      thisMonthNetIncome,
-      thisMonthProfit: thisMonthNetIncome - thisMonthExpenses,
-      expenseCount: expenses.length,
-      incomeCount: income.length,
-      purchaseCount: completedPurchases.length,
-      foreignPurchaseCount: foreignPurchases.length,
-      orderCount: paidOrders.length,
-      invoicedPurchaseCount,
-      foreignByCurrency,
-      thisMonthForeignByCurrency,
-      fxRates: FX_RATES_TO_TWD,
-    });
+    sendChecked(res, GetAdminFinanceSummaryResponse, await computeFinanceSummary({ hasRange, inRange }));
   } catch (err) {
     console.error("Admin finance summary error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -3826,99 +3685,7 @@ router.get("/admin/finance/summary", requireAdminOrSubAdmin, async (req, res) =>
 router.get("/admin/finance/channel-pnl", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { hasRange, inRange } = parseFinanceRange(req);
-    const purchases = await db
-      .select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        status: purchasesTable.status,
-        createdAt: purchasesTable.createdAt,
-        paymentGateway: purchasesTable.paymentGateway,
-        paymentChannel: purchasesTable.paymentChannel,
-        channelFeeAmount: purchasesTable.channelFeeAmount,
-        taxAmount: purchasesTable.taxAmount,
-        invoiceRequired: purchasesTable.invoiceRequired,
-      })
-      .from(purchasesTable);
-
-    const TAX_RATE = 0.05;
-    const completed = purchases.filter(
-      (p) => p.status === "completed" && (!hasRange || inRange(p.createdAt)),
-    );
-
-    type ChannelAgg = {
-      channel: string;
-      label: string;
-      count: number;
-      revenue: number;
-      fees: number;
-      tax: number;
-      grossProfit: number;
-      feeEstimated: boolean;
-    };
-    const byChannel = new Map<string, ChannelAgg>();
-
-    for (const p of completed) {
-      // payment_channel 為主；缺漏時退回 payment_gateway，再退回 unknown
-      const channel = (p.paymentChannel || p.paymentGateway || "unknown").trim() || "unknown";
-      const revenue = toTWD(p.amount / 100, p.currency);
-
-      // 手續費：優先採用資料庫實際記錄，未記錄時以與結算相同的公式估算
-      let fee: number;
-      let estimated = false;
-      if (p.channelFeeAmount && p.channelFeeAmount > 0) {
-        fee = toTWD(p.channelFeeAmount / 100, p.currency);
-      } else {
-        // channelFeeFor 以「分」計算，輸入為原幣金額（分），再換算為新台幣
-        const feeCents = channelFeeFor(channel, p.amount);
-        fee = toTWD(feeCents / 100, p.currency);
-        if (feeCents > 0) estimated = true;
-      }
-
-      // 稅金：優先採用實際記錄，需開發票但未記錄時以 5% 估算
-      let tax = 0;
-      if (p.taxAmount && p.taxAmount > 0) {
-        tax = toTWD(p.taxAmount / 100, p.currency);
-      } else if (p.invoiceRequired) {
-        tax = Math.round(revenue * TAX_RATE);
-      }
-
-      let agg = byChannel.get(channel);
-      if (!agg) {
-        agg = {
-          channel,
-          label: channelLabel(channel),
-          count: 0,
-          revenue: 0,
-          fees: 0,
-          tax: 0,
-          grossProfit: 0,
-          feeEstimated: false,
-        };
-        byChannel.set(channel, agg);
-      }
-      agg.count += 1;
-      agg.revenue += revenue;
-      agg.fees += fee;
-      agg.tax += tax;
-      if (estimated) agg.feeEstimated = true;
-    }
-
-    const channels = Array.from(byChannel.values())
-      .map((c) => ({ ...c, grossProfit: c.revenue - c.fees - c.tax }))
-      .sort((a, b) => b.revenue - a.revenue);
-
-    const totals = channels.reduce(
-      (t, c) => ({
-        count: t.count + c.count,
-        revenue: t.revenue + c.revenue,
-        fees: t.fees + c.fees,
-        tax: t.tax + c.tax,
-        grossProfit: t.grossProfit + c.grossProfit,
-      }),
-      { count: 0, revenue: 0, fees: 0, tax: 0, grossProfit: 0 },
-    );
-
-    sendChecked(res, GetAdminFinanceChannelPnlResponse, { channels, totals });
+    sendChecked(res, GetAdminFinanceChannelPnlResponse, await computeChannelPnl({ hasRange, inRange }));
   } catch (err) {
     console.error("Admin finance channel-pnl error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -3929,93 +3696,6 @@ router.get("/admin/finance/channel-pnl", requireAdminOrSubAdmin, async (req, res
 // Per-course revenue & P&L
 // ============================================================================
 
-const UNKNOWN_PROJECT = "unknown";
-const SHARED_PROJECT = "shared";
-
-// 即使 products 沒有 vibecoding 主課的紀錄，也要把它列為一個專案，
-// 否則 232 筆「AI 創業家」訂單（plan_code 為空）會全部跑去未分類。
-const BUILTIN_PROJECTS: Array<{ code: string; label: string }> = [
-  { code: "vibecoding", label: "AI 創業家｜Vibecoding" },
-  { code: "ai-video", label: "AI 影音實戰" },
-];
-
-async function buildPlanToProjectMap(): Promise<{
-  planToProject: Map<string, string>;
-  projects: Array<{ code: string; label: string }>;
-}> {
-  const plans = await db
-    .select({
-      planCode: productPlansTable.code,
-      campaignSlug: productsTable.slug,
-      campaignTitle: productsTable.title,
-    })
-    .from(productPlansTable)
-    .innerJoin(
-      productsTable,
-      eq(productPlansTable.productId, productsTable.id),
-    );
-  const planToProject = new Map<string, string>();
-  const projectMap = new Map<string, string>();
-  for (const builtin of BUILTIN_PROJECTS) {
-    projectMap.set(builtin.code, builtin.label);
-    planToProject.set(builtin.code, builtin.code);
-  }
-  for (const p of plans) {
-    planToProject.set(p.planCode, p.campaignSlug);
-    if (!projectMap.has(p.campaignSlug)) {
-      projectMap.set(p.campaignSlug, p.campaignTitle);
-      // 讓 plan_code 直接等於 campaign slug 的訂單（例如跨課程加購記錄）
-      // 也能歸到正確專案。
-      planToProject.set(p.campaignSlug, p.campaignSlug);
-    }
-  }
-  const projects = Array.from(projectMap.entries()).map(([code, label]) => ({ code, label }));
-  projects.push({ code: SHARED_PROJECT, label: "公共 / 未分攤" });
-  return { planToProject, projects };
-}
-
-// 從商品名稱猜出專案——當 plan_code 為空時的 fallback。
-// 涵蓋目前所有歷史訂單的命名規則：
-//   - "AI 影音實戰..." / "ai-video" / "商業影片" → ai-video
-//   - "AI創業家" / "AI大學|AI University" / "賺錢系統" → vibecoding
-function inferProjectFromName(productName: string | null | undefined): string | null {
-  if (!productName) return null;
-  const n = productName.toLowerCase();
-  if (
-    n.includes("ai-video") ||
-    n.includes("ai 影音") ||
-    n.includes("商業影片") ||
-    productName.includes("AI 影音") ||
-    productName.includes("影音實戰")
-  ) {
-    return "ai-video";
-  }
-  if (
-    n.includes("vibecoding") ||
-    n.includes("nocoding") ||
-    productName.includes("AI創業家") ||
-    productName.includes("AI 創業家") ||
-    productName.includes("賺錢系統") ||
-    productName.includes("創業套餐")
-  ) {
-    return "vibecoding";
-  }
-  return null;
-}
-
-function resolveProject(
-  planCode: string | null | undefined,
-  planToProject: Map<string, string>,
-  productName?: string | null,
-): string {
-  if (planCode) {
-    const hit = planToProject.get(planCode);
-    if (hit) return hit;
-  }
-  const guessed = inferProjectFromName(productName);
-  if (guessed) return guessed;
-  return UNKNOWN_PROJECT;
-}
 
 router.get("/admin/finance/projects", requireAdminOrSubAdmin, async (_req, res) => {
   try {
@@ -4030,89 +3710,7 @@ router.get("/admin/finance/projects", requireAdminOrSubAdmin, async (_req, res) 
 router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { hasRange, inRange } = parseFinanceRange(req);
-    const { planToProject, projects } = await buildPlanToProjectMap();
-    const projectLabels = new Map<string, string>();
-    for (const p of projects) projectLabels.set(p.code, p.label);
-    projectLabels.set(UNKNOWN_PROJECT, "未分類 (無 plan code)");
-
-    const allPurchases = await db
-      .select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        status: purchasesTable.status,
-        createdAt: purchasesTable.createdAt,
-        planCode: purchasesTable.planCode,
-        productName: purchasesTable.productName,
-      })
-      .from(purchasesTable)
-      .where(eq(purchasesTable.status, "completed"));
-    // 主要數據（訂單數 / 營收 / 累計）依自訂日期範圍過濾；
-    // 近 7 天 / 近 30 天欄位仍以「相對今日」計算。
-    const purchases = hasRange ? allPurchases.filter((p) => inRange(p.createdAt)) : allPurchases;
-
-    const now = new Date();
-    const d7 = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const d30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-
-    type Bucket = {
-      project: string;
-      label: string;
-      orderCount: number;
-      revenue: number;
-      revenue7d: number;
-      revenue30d: number;
-      count7d: number;
-      count30d: number;
-    };
-    const buckets = new Map<string, Bucket>();
-    const getBucket = (proj: string): Bucket => {
-      let b = buckets.get(proj);
-      if (!b) {
-        b = {
-          project: proj,
-          label: projectLabels.get(proj) || proj,
-          orderCount: 0,
-          revenue: 0,
-          revenue7d: 0,
-          revenue30d: 0,
-          count7d: 0,
-          count30d: 0,
-        };
-        buckets.set(proj, b);
-      }
-      return b;
-    };
-
-    for (const p of purchases) {
-      const proj = resolveProject(p.planCode, planToProject, p.productName);
-      const b = getBucket(proj);
-      const isTwd = !p.currency || p.currency.toUpperCase() === "TWD";
-      const amt = isTwd ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
-      b.orderCount += 1;
-      b.revenue += amt;
-      const created = new Date(p.createdAt);
-      if (created >= d30) {
-        b.revenue30d += amt;
-        b.count30d += 1;
-      }
-      if (created >= d7) {
-        b.revenue7d += amt;
-        b.count7d += 1;
-      }
-    }
-
-    const rows = Array.from(buckets.values())
-      .map((b) => ({
-        ...b,
-        avgOrderValue: b.orderCount > 0 ? b.revenue / b.orderCount : 0,
-      }))
-      .sort((a, b) => b.revenue - a.revenue);
-
-    sendChecked(res, GetAdminFinanceCourseStatsResponse, {
-      projects: rows,
-      totalRevenue: rows.reduce((s, r) => s + r.revenue, 0),
-      totalOrders: rows.reduce((s, r) => s + r.orderCount, 0),
-    });
+    sendChecked(res, GetAdminFinanceCourseStatsResponse, await computeCourseStats({ hasRange, inRange }));
   } catch (err) {
     console.error("Admin course stats error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4122,37 +3720,7 @@ router.get("/admin/finance/course-stats", requireAdminOrSubAdmin, async (req, re
 router.get("/admin/finance/source-stats", requireAdminOrSubAdmin, async (req, res) => {
   try {
     const { hasRange, inRange } = parseFinanceRange(req);
-    const all = await db
-      .select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        createdAt: purchasesTable.createdAt,
-        source: purchasesTable.source,
-      })
-      .from(purchasesTable)
-      .where(eq(purchasesTable.status, "completed"));
-    const purchases = hasRange ? all.filter((p) => inRange(p.createdAt)) : all;
-
-    const buckets = new Map<string, { source: string; orderCount: number; revenue: number }>();
-    for (const p of purchases) {
-      const key = p.source && p.source.trim() ? p.source.trim() : "(未標記)";
-      let b = buckets.get(key);
-      if (!b) {
-        b = { source: key, orderCount: 0, revenue: 0 };
-        buckets.set(key, b);
-      }
-      const isTwd = !p.currency || p.currency.toUpperCase() === "TWD";
-      const amt = isTwd ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
-      b.orderCount += 1;
-      b.revenue += amt;
-    }
-
-    const rows = Array.from(buckets.values()).sort((a, b) => b.orderCount - a.orderCount);
-    sendChecked(res, GetAdminFinanceSourceStatsResponse, {
-      sources: rows,
-      totalOrders: rows.reduce((s, r) => s + r.orderCount, 0),
-      totalRevenue: rows.reduce((s, r) => s + r.revenue, 0),
-    });
+    sendChecked(res, GetAdminFinanceSourceStatsResponse, await computeSourceStats({ hasRange, inRange }));
   } catch (err) {
     console.error("Admin source stats error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4163,131 +3731,7 @@ router.get("/admin/finance/project-pnl", requireAdminOrSubAdmin, async (req, res
   try {
     const allocateShared = req.query.allocateShared !== "false"; // default true
     const { hasRange, inRange } = parseFinanceRange(req);
-    const { planToProject, projects } = await buildPlanToProjectMap();
-    const projectLabels = new Map<string, string>();
-    for (const p of projects) projectLabels.set(p.code, p.label);
-    projectLabels.set(UNKNOWN_PROJECT, "未分類 (無 plan code)");
-
-    const [allPurchases, allExpenses] = await Promise.all([
-      db
-        .select({
-          amount: purchasesTable.amount,
-          currency: purchasesTable.currency,
-          status: purchasesTable.status,
-          createdAt: purchasesTable.createdAt,
-          planCode: purchasesTable.planCode,
-          productName: purchasesTable.productName,
-        })
-        .from(purchasesTable)
-        .where(eq(purchasesTable.status, "completed")),
-      db.select().from(expensesTable),
-    ]);
-
-    // 營收（購買）與支出皆依自訂日期範圍過濾（台北時區）。
-    const purchases = hasRange ? allPurchases.filter((p) => inRange(p.createdAt)) : allPurchases;
-    const expenses = hasRange ? allExpenses.filter((e) => inRange(e.date)) : allExpenses;
-
-    const STRIPE_FEE_RATE = 0.06;
-
-    type PnL = {
-      project: string;
-      label: string;
-      orderCount: number;
-      revenue: number;
-      channelFees: number;
-      adSpend: number;
-      otherDirectExpense: number;
-      directExpense: number;
-      allocatedShared: number;
-      totalCost: number;
-      netProfit: number;
-      roas: number;
-    };
-    const buckets = new Map<string, PnL>();
-    const ensure = (proj: string): PnL => {
-      let b = buckets.get(proj);
-      if (!b) {
-        b = {
-          project: proj,
-          label: projectLabels.get(proj) || proj,
-          orderCount: 0,
-          revenue: 0,
-          channelFees: 0,
-          adSpend: 0,
-          otherDirectExpense: 0,
-          directExpense: 0,
-          allocatedShared: 0,
-          totalCost: 0,
-          netProfit: 0,
-          roas: 0,
-        };
-        buckets.set(proj, b);
-      }
-      return b;
-    };
-
-    for (const p of purchases) {
-      const proj = resolveProject(p.planCode, planToProject, p.productName);
-      const b = ensure(proj);
-      const isTwd = !p.currency || p.currency.toUpperCase() === "TWD";
-      const amt = isTwd ? p.amount / 100 : toTWD(p.amount / 100, p.currency);
-      b.orderCount += 1;
-      b.revenue += amt;
-      b.channelFees += amt * STRIPE_FEE_RATE;
-    }
-
-    let sharedExpense = 0;
-    let sharedAdSpend = 0;
-    for (const e of expenses) {
-      const code = e.projectCode;
-      const isAd = e.category === "ad_spend";
-      if (!code || code === SHARED_PROJECT) {
-        sharedExpense += e.amount;
-        if (isAd) sharedAdSpend += e.amount;
-      } else {
-        const b = ensure(code);
-        b.directExpense += e.amount;
-        if (isAd) b.adSpend += e.amount;
-        else b.otherDirectExpense += e.amount;
-      }
-    }
-
-    const totalRevenue = Array.from(buckets.values()).reduce((s, b) => s + b.revenue, 0);
-    // Only allocate when (1) caller wants it AND (2) there is revenue to allocate against.
-    // Otherwise the shared cost stays unallocated and is deducted at the totals level.
-    const canAllocate = allocateShared && totalRevenue > 0;
-    if (canAllocate) {
-      for (const b of buckets.values()) {
-        b.allocatedShared = sharedExpense * (b.revenue / totalRevenue);
-      }
-    }
-
-    for (const b of buckets.values()) {
-      b.totalCost = b.channelFees + b.directExpense + b.allocatedShared;
-      b.netProfit = b.revenue - b.totalCost;
-      b.roas = b.adSpend > 0 ? b.revenue / b.adSpend : 0;
-    }
-
-    const rows = Array.from(buckets.values()).sort((a, b) => b.revenue - a.revenue);
-    const unallocatedShared = canAllocate ? 0 : sharedExpense;
-
-    sendChecked(res, GetAdminFinanceProjectPnlResponse, {
-      projects: rows,
-      sharedExpense,
-      sharedAdSpend,
-      sharedAllocated: canAllocate,
-      unallocatedShared,
-      totals: {
-        revenue: totalRevenue,
-        channelFees: rows.reduce((s, b) => s + b.channelFees, 0),
-        adSpend: rows.reduce((s, b) => s + b.adSpend, 0) + sharedAdSpend,
-        directAdSpend: rows.reduce((s, b) => s + b.adSpend, 0),
-        sharedAdSpend,
-        directExpense: rows.reduce((s, b) => s + b.directExpense, 0),
-        sharedExpense,
-        netProfit: rows.reduce((s, b) => s + b.netProfit, 0) - unallocatedShared,
-      },
-    });
+    sendChecked(res, GetAdminFinanceProjectPnlResponse, await computeProjectPnl({ hasRange, inRange, allocateShared }));
   } catch (err) {
     console.error("Admin project pnl error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4298,108 +3742,7 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
   try {
     // 日期分組一律以台北時區（與廣告 ROAS 一致），避免兩個分頁總數對不起來。
     const { startStr: rangeStart, endStr: rangeEnd, hasRange } = parseFinanceRange(req);
-    let startStr: string;
-    let endStr: string;
-    if (hasRange) {
-      endStr = rangeEnd || toTaipeiDate(new Date());
-      startStr = rangeStart || endStr;
-    } else {
-      const days = parseInt((req.query.days as string) || "30", 10);
-      endStr = toTaipeiDate(new Date());
-      const start = new Date(endStr + "T00:00:00Z");
-      start.setUTCDate(start.getUTCDate() - days + 1);
-      startStr = start.toISOString().split("T")[0];
-    }
-
-    const [purchases, orders, manualIncome] = await Promise.all([
-      db.select({
-        amount: purchasesTable.amount,
-        status: purchasesTable.status,
-        currency: purchasesTable.currency,
-        createdAt: purchasesTable.createdAt,
-      }).from(purchasesTable),
-      db.select({
-        amount: ordersTable.amount,
-        status: ordersTable.status,
-        createdAt: ordersTable.createdAt,
-      }).from(ordersTable),
-      db.select({
-        amount: incomeRecordsTable.amount,
-        date: incomeRecordsTable.date,
-        feeRate: incomeRecordsTable.feeRate,
-      }).from(incomeRecordsTable),
-    ]);
-
-    const completedPurchases = purchases.filter((p) => p.status === "completed");
-    const isTwdP = (p: { currency?: string | null }) => !p.currency || p.currency.toUpperCase() === "TWD";
-    const paidOrders = orders.filter((o) => o.status === "paid");
-
-    const dailyMap = new Map<string, {
-      date: string;
-      purchaseCount: number;
-      purchaseAmount: number;
-      foreignPurchases: Record<string, { count: number; total: number; totalTWD: number }>;
-      orderCount: number;
-      orderAmount: number;
-      manualCount: number;
-      manualAmount: number;
-    }>();
-
-    for (const key of eachDateStr(startStr, endStr)) {
-      dailyMap.set(key, {
-        date: key,
-        purchaseCount: 0,
-        purchaseAmount: 0,
-        foreignPurchases: {},
-        orderCount: 0,
-        orderAmount: 0,
-        manualCount: 0,
-        manualAmount: 0,
-      });
-    }
-
-    for (const p of completedPurchases) {
-      const key = toTaipeiDate(p.createdAt);
-      const entry = dailyMap.get(key);
-      if (entry) {
-        const amt = p.amount / 100;
-        if (isTwdP(p)) {
-          entry.purchaseCount++;
-          entry.purchaseAmount += amt;
-        } else {
-          const cur = (p.currency || "").toUpperCase();
-          const amtTWD = toTWD(amt, cur);
-          if (!entry.foreignPurchases[cur]) entry.foreignPurchases[cur] = { count: 0, total: 0, totalTWD: 0 };
-          entry.foreignPurchases[cur].count++;
-          entry.foreignPurchases[cur].total += amt;
-          entry.foreignPurchases[cur].totalTWD += amtTWD;
-          entry.purchaseCount++;
-          entry.purchaseAmount += amtTWD;
-        }
-      }
-    }
-
-    for (const o of paidOrders) {
-      const key = toTaipeiDate(o.createdAt);
-      const entry = dailyMap.get(key);
-      if (entry) {
-        entry.orderCount++;
-        entry.orderAmount += o.amount;
-      }
-    }
-
-    for (const m of manualIncome) {
-      const key = toTaipeiDate(m.date);
-      const entry = dailyMap.get(key);
-      if (entry) {
-        entry.manualCount++;
-        entry.manualAmount += m.amount;
-      }
-    }
-
-    const daily = Array.from(dailyMap.values()).sort((a, b) => b.date.localeCompare(a.date));
-
-    sendChecked(res, GetAdminFinanceDailyOrdersResponse, daily);
+    sendChecked(res, GetAdminFinanceDailyOrdersResponse, await computeDailyOrders({ startStr: rangeStart, endStr: rangeEnd, hasRange, days: parseInt((req.query.days as string) || "30", 10) }));
   } catch (err) {
     console.error("Admin daily orders error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4408,150 +3751,9 @@ router.get("/admin/finance/daily-orders", requireAdminOrSubAdmin, async (req: Re
 
 router.get("/admin/finance/ad-roas", requireAdminOrSubAdmin, async (req: Request, res: Response) => {
   try {
-    // 日期分組以台北時區（與每日訂單一致）。支援自訂日期範圍，否則沿用 days fallback。
-    const { startStr: rangeStart, endStr: rangeEnd, hasRange } = parseFinanceRange(req);
-    const todayStr = toTaipeiDate(new Date());
-    let startStr: string;
-    let endStr: string;
-    if (hasRange) {
-      endStr = rangeEnd || todayStr;
-      startStr = rangeStart || endStr;
-    } else {
-      const days = parseInt((req.query.days as string) || "30", 10);
-      endStr = todayStr;
-      const start = new Date(endStr + "T00:00:00Z");
-      start.setUTCDate(start.getUTCDate() - days + 1);
-      startStr = start.toISOString().split("T")[0];
-    }
-
-    const [allPurchases, allExpenses, manualIncome] = await Promise.all([
-      db.select({
-        amount: purchasesTable.amount,
-        currency: purchasesTable.currency,
-        status: purchasesTable.status,
-        createdAt: purchasesTable.createdAt,
-        userId: purchasesTable.userId,
-      }).from(purchasesTable).where(eq(purchasesTable.status, "completed")),
-      db.select({
-        amount: expensesTable.amount,
-        category: expensesTable.category,
-        date: expensesTable.date,
-      }).from(expensesTable),
-      db.select({
-        amount: incomeRecordsTable.amount,
-        date: incomeRecordsTable.date,
-        purchaseId: incomeRecordsTable.purchaseId,
-      }).from(incomeRecordsTable),
-    ]);
-
-    const expenses = allExpenses.filter(e => e.category === "ad_spend");
-    const purchases = allPurchases;
-
-    const userIds = [...new Set(purchases.map(p => p.userId))];
-    let userCountryMap = new Map<number, string>();
-    if (userIds.length > 0) {
-      const users = await db.select({ id: usersTable.id, country: usersTable.country, phone: usersTable.phone })
-        .from(usersTable)
-        .where(inArray(usersTable.id, userIds));
-      userCountryMap = new Map(users.map(u => {
-        if (u.country) return [u.id, u.country];
-        if (u.phone) {
-          const detected = detectCountryFromPhone(u.phone);
-          if (detected) return [u.id, detected];
-        }
-        return [u.id, "未知"];
-      }));
-    }
-
-    const dailyMap = new Map<string, {
-      date: string;
-      revenue: number;
-      purchaseCount: number;
-      adSpend: number;
-      byCountry: Record<string, { revenue: number; count: number }>;
-    }>();
-
-    for (const key of eachDateStr(startStr, endStr)) {
-      dailyMap.set(key, { date: key, revenue: 0, purchaseCount: 0, adSpend: 0, byCountry: {} });
-    }
-
-    for (const p of purchases) {
-      const key = toTaipeiDate(p.createdAt);
-      const entry = dailyMap.get(key);
-      if (entry) {
-        const rawAmt = p.amount / 100;
-        const isTwdCur = !p.currency || p.currency.toUpperCase() === "TWD";
-        const amt = isTwdCur ? rawAmt : toTWD(rawAmt, p.currency);
-        entry.revenue += amt;
-        entry.purchaseCount++;
-        const country = userCountryMap.get(p.userId) || "未知";
-        if (!entry.byCountry[country]) entry.byCountry[country] = { revenue: 0, count: 0 };
-        entry.byCountry[country].revenue += amt;
-        entry.byCountry[country].count++;
-      }
-    }
-
-    const linkedPurchaseIds = new Set(
-      manualIncome.filter(i => i.purchaseId !== null).map(i => i.purchaseId)
-    );
-    for (const inc of manualIncome) {
-      if (inc.purchaseId !== null) continue;
-      const key = toTaipeiDate(inc.date);
-      const entry = dailyMap.get(key);
-      if (entry) {
-        entry.revenue += inc.amount;
-        entry.purchaseCount++;
-        if (!entry.byCountry["手動收入"]) entry.byCountry["手動收入"] = { revenue: 0, count: 0 };
-        entry.byCountry["手動收入"].revenue += inc.amount;
-        entry.byCountry["手動收入"].count++;
-      }
-    }
-
-    for (const e of expenses) {
-      const key = toTaipeiDate(e.date);
-      const entry = dailyMap.get(key);
-      if (entry) {
-        entry.adSpend += e.amount;
-      }
-    }
-
-    const daily = Array.from(dailyMap.values()).sort((a, b) => b.date.localeCompare(a.date));
-
-    const countryTotals: Record<string, { revenue: number; count: number }> = {};
-    let totalRevenue = 0;
-    let totalAdSpend = 0;
-    let totalPurchaseCount = 0;
-
-    for (const d of daily) {
-      totalRevenue += d.revenue;
-      totalAdSpend += d.adSpend;
-      totalPurchaseCount += d.purchaseCount;
-      for (const [country, data] of Object.entries(d.byCountry)) {
-        if (!countryTotals[country]) countryTotals[country] = { revenue: 0, count: 0 };
-        countryTotals[country].revenue += data.revenue;
-        countryTotals[country].count += data.count;
-      }
-    }
-
-    let totalAllExpenses = 0;
-    for (const e of allExpenses) {
-      const key = toTaipeiDate(e.date);
-      const entry = dailyMap.get(key);
-      if (entry) {
-        totalAllExpenses += e.amount;
-      }
-    }
-
-    sendChecked(res, GetAdminFinanceAdRoasResponse, {
-      daily,
-      countryTotals,
-      totalRevenue,
-      totalAdSpend,
-      totalAllExpenses,
-      totalPurchaseCount,
-      roas: totalAdSpend > 0 ? totalRevenue / totalAdSpend : 0,
-      roi: totalAllExpenses > 0 ? ((totalRevenue - totalAllExpenses) / totalAllExpenses) * 100 : 0,
-    });
+    const { startStr, endStr, hasRange } = parseFinanceRange(req);
+    const days = parseInt((req.query.days as string) || "30", 10);
+    sendChecked(res, GetAdminFinanceAdRoasResponse, await computeAdRoas({ startStr, endStr, hasRange, days }));
   } catch (err) {
     console.error("Admin ad-roas error:", err);
     res.status(500).json({ message: "伺服器錯誤" });
@@ -4583,28 +3785,10 @@ router.get("/admin/finance/transactions", requireAdminOrSubAdmin, async (req: Re
 
     const [purchases, orders, manualIncome] = await Promise.all([
       wantType("purchase")
-        ? db.select({
-            id: purchasesTable.id,
-            amount: purchasesTable.amount,
-            currency: purchasesTable.currency,
-            createdAt: purchasesTable.createdAt,
-            planCode: purchasesTable.planCode,
-            productName: purchasesTable.productName,
-            paymentChannel: purchasesTable.paymentChannel,
-            paymentGateway: purchasesTable.paymentGateway,
-            userId: purchasesTable.userId,
-          }).from(purchasesTable).where(eq(purchasesTable.status, "completed"))
+        ? loadFinanceSales().then(({ sales }) => sales.filter(p => p.status === "completed"))
         : Promise.resolve([] as any[]),
       wantType("order")
-        ? db.select({
-            id: ordersTable.id,
-            amount: ordersTable.amount,
-            createdAt: ordersTable.createdAt,
-            planCode: ordersTable.planCode,
-            productName: ordersTable.productName,
-            paymentGateway: ordersTable.paymentGateway,
-            userId: ordersTable.userId,
-          }).from(ordersTable).where(eq(ordersTable.status, "paid"))
+        ? loadFinanceSales().then(({ creditOrders }) => creditOrders.filter(o => o.status === "paid"))
         : Promise.resolve([] as any[]),
       wantType("manual")
         ? db.select({
@@ -4673,7 +3857,7 @@ router.get("/admin/finance/transactions", requireAdminOrSubAdmin, async (req: Re
       const amountTWD = isTwd ? amount : toTWD(amount, currency);
       const user = userMap.get(p.userId);
       rows.push({
-        id: `purchase-${p.id}`,
+        id: p.financeId,
         type: "purchase",
         date: new Date(p.createdAt).toISOString(),
         customerName: user?.name || "",
@@ -5336,7 +4520,7 @@ router.put("/admin/consultations/:id", requireAdminOrSubAdmin, requireSameOrigin
         const formattedTime = confirmedScheduleStart.toLocaleString("zh-TW", { timeZone: tz, dateStyle: "full", timeStyle: "short" });
         const escName = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-        await sendRawEmail({
+        await queueRawEmail({
           to: bookingUser.email,
           subject: "[AI大學|AI University] 您的諮詢時間已確認",
           html: `
@@ -5761,12 +4945,28 @@ router.post("/admin/users/:id/bind-referral", requireAdminOrSubAdmin, async (req
     const [purchaseSum] = await db
       .select({ total: sql<number>`COALESCE(SUM(${purchasesTable.amount}), 0)` })
       .from(purchasesTable)
-      .where(and(eq(purchasesTable.userId, userId), eq(purchasesTable.status, "completed")));
+      .where(and(
+        eq(purchasesTable.userId, userId), eq(purchasesTable.status, "completed"),
+        // 數位商品的列是美分，不混進這一筆課程加總；下面逐筆換算成台幣另外記。
+        sql`${purchasesTable.planCode} IS DISTINCT FROM ${DIGITAL_FINANCE_PLAN_CODE}`,
+      ));
     const totalAmount = Number(purchaseSum?.total || 0);
     if (totalAmount > 0) {
       processReferralCommission(userId, totalAmount / 100, "course_purchase").catch((err) =>
         console.error("推薦佣金錯誤:", err),
       );
+    }
+
+    // 數位商品：每一筆已付款訂單各記一筆（order_type = digital_product、order_id = 數位訂單 id），
+    // 金額與入帳時同一個函式；該訂單已有佣金就跳過。失敗不影響已完成的綁定。
+    try {
+      const digital = await db.transaction(async tx =>
+        bookDigitalReferralsOnManualBind(digitalManualBindLedger(tx), { userId, referrerId: referrer.id }));
+      if (digital.bookedCount > 0 || digital.skippedCount > 0) {
+        console.log(`手動綁定推薦人：會員 ${userId} 的數位商品補記 ${digital.bookedCount} 筆佣金共 ${digital.commissionTwd} 元，跳過 ${digital.skippedCount} 筆`);
+      }
+    } catch (err) {
+      console.error("數位商品推薦佣金補記錯誤:", err);
     }
 
     res.json({

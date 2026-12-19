@@ -1,4 +1,5 @@
 import React from "react";
+import { useGetMe } from "@workspace/api-client-react";
 import { Link, useLocation, useSearch } from "wouter";
 import { motion } from "framer-motion";
 import {
@@ -9,7 +10,8 @@ import { CohortsManager } from "./admin-cohorts";
 import { CourseSalesOverview } from "@/components/courses/course-sales-overview";
 import { AdminCourseVouchers } from "@/components/cohorts/admin-course-vouchers";
 import { CourseStudentsPanel } from "@/components/courses/course-students-panel";
-import { COURSE_TABS, courseWorkspaceHref, type CourseTab } from "@/lib/course-center";
+import { CourseSeminarSetting } from "@/components/courses/course-seminar-setting";
+import { COURSE_TABS, courseTabsForRole, courseWorkspaceHref, type CourseTab } from "@/lib/course-center";
 
 interface Course {
   id: number;
@@ -74,6 +76,9 @@ function useCourses() {
 }
 
 export default function AdminCourses() {
+  const { data: me } = useGetMe();
+  const editable = me?.role === "admin";
+  const tabs = courseTabsForRole(me?.role);
   const search = useSearch();
   const [, setLocation] = useLocation();
   const params = React.useMemo(() => new URLSearchParams(search), [search]);
@@ -83,7 +88,7 @@ export default function AdminCourses() {
   const courseParam = params.get("course") || "";
   const legacyId = Number(params.get("courseId"));
   const tabParam = params.get("tab") as CourseTab | null;
-  const tab: CourseTab = tabParam && TAB_IDS.includes(tabParam) ? tabParam : "basic";
+  const tab: CourseTab = tabParam && tabs.some(t => t.id === tabParam) ? tabParam : editable ? "basic" : "cohorts";
 
   const selected = React.useMemo(() => {
     if (!courses) return null;
@@ -109,6 +114,7 @@ export default function AdminCourses() {
     return (
       <CourseWorkspace
         course={selected}
+        editable={editable}
         tab={tab}
         onTab={(t) => {
           const keep = new URLSearchParams();
@@ -121,10 +127,10 @@ export default function AdminCourses() {
     );
   }
 
-  return <CourseList courses={courses} err={err} reload={reload} params={params} />;
+  return <CourseList courses={courses} err={err} reload={reload} params={params} editable={editable} />;
 }
 
-function CourseList({ courses, err, reload, params }: { courses: Course[] | null; err: string | null; reload: () => Promise<void>; params: URLSearchParams }) {
+function CourseList({ courses, err, reload, params, editable }: { courses: Course[] | null; err: string | null; reload: () => Promise<void>; params: URLSearchParams; editable: boolean }) {
   const [, setLocation] = useLocation();
   const [creating, setCreating] = React.useState(false);
   const q = params.get("q") || "";
@@ -154,12 +160,12 @@ function CourseList({ courses, err, reload, params }: { courses: Course[] | null
           <h1 className="mt-1 text-2xl sm:text-3xl font-display font-bold flex items-center gap-2">
             <BookOpen className="w-7 h-7 text-primary" />課程中心
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground max-w-xl">每門課程的內容、單元與梯次都在同一個工作區；售價與方案統一在「銷售方案」頁編輯，工作區只顯示摘要。</p>
+          <p className="mt-1 text-sm text-muted-foreground max-w-xl">{editable ? "每門課程的內容、單元與梯次都在同一個工作區；售價與方案統一在「銷售方案」頁編輯，工作區只顯示摘要。" : "管理各課程梯次、報名、學員權益與選課券；課程設定、單元與定價僅限管理員。"}</p>
         </div>
-        <button type="button" onClick={() => setCreating(true)} data-testid="button-create-course"
+        {editable && <button type="button" onClick={() => setCreating(true)} data-testid="button-create-course"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           <Plus className="w-4 h-4" />新增課程
-        </button>
+        </button>}
       </div>
 
       <form role="search" className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); update({ q: qDraft.trim() }); }}>
@@ -195,18 +201,18 @@ function CourseList({ courses, err, reload, params }: { courses: Course[] | null
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link href={courseWorkspaceHref(c.slug)} className="text-base font-bold text-foreground hover:text-primary focus-visible:outline-none focus-visible:underline" data-testid={`link-course-${c.slug}`}>{c.title}</Link>
+                    <Link href={courseWorkspaceHref(c.slug, editable ? "basic" : "cohorts")} className="text-base font-bold text-foreground hover:text-primary focus-visible:outline-none focus-visible:underline" data-testid={`link-course-${c.slug}`}>{c.title}</Link>
                     <span className="font-mono text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">{c.slug}</span>
                     <StatusChips course={c} />
                   </div>
                   {c.subtitle && <p className="text-sm text-muted-foreground mt-1">{c.subtitle}</p>}
                 </div>
-                <Link href={courseWorkspaceHref(c.slug)} aria-label={`開啟 ${c.title} 工作區`} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-bold text-primary hover:bg-primary/10">
+                <Link href={courseWorkspaceHref(c.slug, editable ? "basic" : "cohorts")} aria-label={`開啟 ${c.title} 工作區`} className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-bold text-primary hover:bg-primary/10">
                   開啟<ChevronRight className="h-4 w-4" />
                 </Link>
               </div>
               <nav aria-label={`${c.title} 快速入口`} className="mt-3 flex flex-wrap gap-1.5">
-                {COURSE_TABS.filter((t) => t.id !== "basic").map((t) => (
+                {courseTabsForRole(editable ? "admin" : "sub_admin").filter((t) => t.id !== "basic").map((t) => (
                   <Link key={t.id} href={courseWorkspaceHref(c.slug, t.id)} data-testid={`link-course-${c.slug}-${t.id}`}
                     className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:border-primary/40 hover:text-primary">{t.label}</Link>
                 ))}
@@ -229,7 +235,7 @@ function CourseList({ courses, err, reload, params }: { courses: Course[] | null
         </div>
       </section>
 
-      {creating && (
+      {editable && creating && (
         <CourseFormDialog
           onClose={() => setCreating(false)}
           onSaved={(c) => { setCreating(false); void reload(); setLocation(courseWorkspaceHref(c.slug)); }}
@@ -265,12 +271,14 @@ function WorkspaceSkeleton() {
 
 const TAB_ICON: Record<CourseTab, React.ElementType> = { basic: Edit, lessons: Layers, sales: Tag, cohorts: CalendarDays, students: Users };
 
-function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab: CourseTab; onTab: (t: CourseTab) => void; onSaved: (c: Course) => void }) {
+function CourseWorkspace({ course, tab, onTab, onSaved, editable }: { course: Course; tab: CourseTab; onTab: (t: CourseTab) => void; onSaved: (c: Course) => void; editable: boolean }) {
+  const tabs = courseTabsForRole(editable ? "admin" : "sub_admin");
+  const [bookingVersion, setBookingVersion] = React.useState(0);
   const tabRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   const onKey = (e: React.KeyboardEvent, idx: number) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
-    const next = COURSE_TABS[(idx + (e.key === "ArrowRight" ? 1 : COURSE_TABS.length - 1)) % COURSE_TABS.length];
+    const next = tabs[(idx + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
     onTab(next.id);
     tabRefs.current[next.id]?.focus();
   };
@@ -289,7 +297,7 @@ function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab:
       </div>
 
       <div role="tablist" aria-label="課程工作區" className="flex gap-1 overflow-x-auto border-b border-border">
-        {COURSE_TABS.map((t, idx) => {
+        {tabs.map((t, idx) => {
           const Icon = TAB_ICON[t.id];
           const active = t.id === tab;
           return (
@@ -315,17 +323,19 @@ function CourseWorkspace({ course, tab, onTab, onSaved }: { course: Course; tab:
         {tab === "sales" && (
           <div className="space-y-6">
             <CourseSalesOverview courseSlug={course.slug} courseTitle={course.title} />
+            {editable && <CourseSeminarSetting key={course.slug} courseSlug={course.slug} courseTitle={course.title} />}
             <VoucherRedemptionSetting key={course.id} courseId={course.id} />
             <LegacyUpsellEditor course={course} onSaved={onSaved} />
           </div>
         )}
         {tab === "cohorts" && (
           <div className="space-y-3">
+            {!editable && <VoucherRedemptionSetting key={course.id} courseId={course.id} />}
             <div className="flex justify-end">
               <Link href={`/admin/cohorts?courseId=${course.id}`} className="text-sm font-medium text-primary hover:underline" data-testid="link-cohorts-overview">在全課程排程（跨課程）開啟</Link>
             </div>
-            <CohortsManager scopeCourseId={course.id} embedded />
-            <AdminCourseVouchers key={course.id} courseId={course.id} courseTitle={course.title} />
+            <CohortsManager scopeCourseId={course.id} embedded refreshVersion={bookingVersion} />
+            <AdminCourseVouchers key={course.id} courseId={course.id} courseTitle={course.title} onBooked={() => setBookingVersion(v => v + 1)} />
           </div>
         )}
         {tab === "students" && <CourseStudentsPanel key={course.id} courseId={course.id} courseSlug={course.slug} />}

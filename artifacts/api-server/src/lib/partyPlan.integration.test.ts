@@ -87,10 +87,14 @@ test("paying a party order gives every person the course and a voucher once; com
     assert.equal(members.length, 2);
     assert.deepEqual(members.map(m => m.created).sort(), [false, true]);
 
-    const claimed = await claimPartyInvites(tx, "stripe", row.reference);
-    assert.equal(claimed?.pending.length, 2);
-    assert.equal(claimed?.tokens.size, 1, "only the new account gets a set-password link");
-    assert.ok(claimed?.tokens.has(created.id));
+    const queued = await tx.select().from(s.notificationEmailsTable).where(and(
+      eq(s.notificationEmailsTable.kind, "party_invite"), eq(s.notificationEmailsTable.reference, row.id)));
+    assert.equal(queued.length, 2, "payment atomically queues each companion's invitation");
+    assert.ok(queued.every(n => n.status === "pending" && n.payloadEncrypted && !n.sentAt));
+    assert.ok(members.every(m => !m.invitedAt), "queued is not the same as sent");
+    const welcome = await tx.select().from(s.notificationEmailsTable).where(eq(
+      s.notificationEmailsTable.eventKey, `order-paid:${row.orderId}`));
+    assert.equal(welcome.length, 1, "repeated payment confirmation cannot duplicate the buyer's welcome");
     const [withToken] = await tx.select().from(s.usersTable).where(eq(s.usersTable.id, created.id));
     assert.ok(withToken.resetToken && withToken.resetTokenExpiresAt && withToken.resetTokenExpiresAt.getTime() > Date.now() + 13 * 86400_000);
     assert.equal(await claimPartyInvites(tx, "stripe", row.reference), null, "each companion is emailed once");

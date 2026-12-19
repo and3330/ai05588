@@ -8,6 +8,163 @@
 import * as zod from "zod";
 
 /**
+ * @summary Active digital product and server-owned USD/TWD prices
+ */
+export const GetDigitalProductParams = zod.object({
+  slug: zod.coerce.string(),
+});
+
+export const GetDigitalProductResponse = zod.object({
+  slug: zod.string(),
+  name: zod.string(),
+  nameEn: zod.string().nullable(),
+  priceUsdCents: zod.number(),
+  priceTwd: zod.number().nullable(),
+  currency: zod.enum(["USD"]),
+  langs: zod.array(zod.enum(["zh", "en"])),
+  gateways: zod.array(zod.enum(["airwallex", "stripe", "ecpay", "newebpay"])),
+});
+
+/**
+ * @summary One-time payment, with server-owned price and immutable currency
+ */
+export const StartDigitalProductCheckoutParams = zod.object({
+  slug: zod.coerce.string(),
+});
+
+export const startDigitalProductCheckoutBodyPasswordMin = 6;
+export const startDigitalProductCheckoutBodyPasswordMax = 200;
+
+export const StartDigitalProductCheckoutBody = zod.object({
+  lang: zod.enum(["zh", "en"]),
+  name: zod.string(),
+  email: zod.string(),
+  password: zod
+    .string()
+    .min(startDigitalProductCheckoutBodyPasswordMin)
+    .max(startDigitalProductCheckoutBodyPasswordMax),
+  gateway: zod.enum(["airwallex", "stripe", "ecpay", "newebpay"]).optional(),
+  referralCode: zod.string().optional(),
+  attribution: zod.record(zod.string(), zod.string()).optional(),
+});
+
+export const StartDigitalProductCheckoutResponse = zod.object({
+  url: zod.string(),
+  orderNo: zod.string(),
+  fields: zod
+    .record(zod.string(), zod.string())
+    .optional()
+    .describe(
+      "Signed form fields, only for a local hosted checkout. Never log.",
+    ),
+});
+
+export const GetDigitalProductOrderParams = zod.object({
+  orderNo: zod.coerce.string(),
+});
+
+export const GetDigitalProductOrderResponse = zod.object({
+  status: zod.enum(["pending", "paid", "refunded", "duplicate"]),
+  orderNo: zod.string(),
+  productName: zod.string(),
+  lang: zod.enum(["zh", "en"]),
+  priceUsdCents: zod.number(),
+  priceTwd: zod.number().nullable(),
+  currency: zod.enum(["USD", "TWD"]),
+  accountExisting: zod.boolean().nullable(),
+});
+
+/**
+ * @summary Signed gateway notification or browser return; only notify may fulfill
+ */
+export const ReceiveDigitalLocalPaymentParams = zod.object({
+  gateway: zod.enum(["ecpay", "newebpay"]),
+  kind: zod.enum(["notify", "return"]),
+});
+
+/**
+ * @summary 封存或還原訂單列表顯示，不刪除訂單或變更付款及學員權益
+ */
+
+export const SetAdminOrderArchiveParams = zod.object({
+  id: zod.coerce.number().min(1),
+});
+
+export const SetAdminOrderArchiveBody = zod.object({
+  source: zod.enum(["order", "purchase"]),
+  archived: zod.boolean(),
+});
+
+export const SetAdminOrderArchiveResponse = zod.object({
+  success: zod.boolean(),
+  id: zod.number(),
+  source: zod.enum(["order", "purchase"]),
+  archived: zod.boolean(),
+  archivedAt: zod.date().nullable(),
+});
+
+/**
+ * @summary 建立梯次；子管理員僅可複製既有梯次為草稿，價格與課程、授課方式固定沿用
+ */
+
+export const createAdminCohortBodyNewStudentPriceTwdMin = 0;
+
+export const createAdminCohortBodyAlumniPriceTwdMin = 0;
+
+export const createAdminCohortBodyPriceTwdMin = 0;
+
+export const CreateAdminCohortBody = zod.object({
+  courseId: zod.number().min(1),
+  name: zod.string(),
+  location: zod.string(),
+  deliveryMode: zod.enum(["physical", "live"]).optional(),
+  newStudentPriceTwd: zod
+    .number()
+    .min(createAdminCohortBodyNewStudentPriceTwdMin)
+    .optional(),
+  alumniPriceTwd: zod
+    .number()
+    .min(createAdminCohortBodyAlumniPriceTwdMin)
+    .optional(),
+  priceTwd: zod.number().min(createAdminCohortBodyPriceTwdMin).optional(),
+  capacity: zod.number().min(1),
+  signupDeadline: zod.date(),
+  sessions: zod.array(
+    zod.object({
+      startsAt: zod.date(),
+      endsAt: zod.date(),
+    }),
+  ),
+  status: zod.enum(["draft", "open", "closed", "cancelled"]),
+  notes: zod.string().nullish(),
+  templateCohortId: zod
+    .number()
+    .min(1)
+    .optional()
+    .describe("子管理員建立新梯次時必填，價格、課程與授課方式取自此梯次"),
+});
+
+/**
+ * @summary 管理員使用學員既有選課券代選實體班，不建立付款訂單
+ */
+export const adminRedeemCourseVoucherPathIdMax = 128;
+
+export const AdminRedeemCourseVoucherParams = zod.object({
+  id: zod.coerce.string().min(1).max(adminRedeemCourseVoucherPathIdMax),
+});
+
+export const adminRedeemCourseVoucherBodyReasonMax = 500;
+
+export const AdminRedeemCourseVoucherBody = zod.object({
+  cohortId: zod.number().min(1),
+  reason: zod.string().min(1).max(adminRedeemCourseVoucherBodyReasonMax),
+});
+
+export const AdminRedeemCourseVoucherResponse = zod.object({
+  registrationId: zod.string(),
+});
+
+/**
  * @summary 補寄已付款課程套裝或梯次訂單歡迎信
  */
 
@@ -328,7 +485,7 @@ export const GetLessonBySlugResponse = zod.object({
   contents: zod.array(
     zod.object({
       id: zod.number(),
-      type: zod.enum(["subtitle", "keypoint", "image"]),
+      type: zod.enum(["subtitle", "keypoint", "image", "attachment"]),
       orderIndex: zod.number(),
       title: zod.string(),
       body: zod.string(),
@@ -666,7 +823,7 @@ export const GetAdminLessonResponse = zod.object({
     zod.object({
       id: zod.number(),
       lessonId: zod.number(),
-      type: zod.enum(["subtitle", "keypoint", "image"]),
+      type: zod.enum(["subtitle", "keypoint", "image", "attachment"]),
       orderIndex: zod.number(),
       title: zod.string(),
       body: zod.string(),
@@ -748,7 +905,7 @@ export const CreateAdminContentParams = zod.object({
 });
 
 export const CreateAdminContentBody = zod.object({
-  type: zod.enum(["subtitle", "keypoint", "image"]),
+  type: zod.enum(["subtitle", "keypoint", "image", "attachment"]),
   orderIndex: zod.number(),
   title: zod.string(),
   body: zod.string(),
@@ -769,7 +926,7 @@ export const ReorderAdminContentsBody = zod.object({
 export const ReorderAdminContentsResponseItem = zod.object({
   id: zod.number(),
   lessonId: zod.number(),
-  type: zod.enum(["subtitle", "keypoint", "image"]),
+  type: zod.enum(["subtitle", "keypoint", "image", "attachment"]),
   orderIndex: zod.number(),
   title: zod.string(),
   body: zod.string(),
@@ -787,7 +944,7 @@ export const UpdateAdminContentParams = zod.object({
 });
 
 export const UpdateAdminContentBody = zod.object({
-  type: zod.enum(["subtitle", "keypoint", "image"]),
+  type: zod.enum(["subtitle", "keypoint", "image", "attachment"]),
   orderIndex: zod.number(),
   title: zod.string(),
   body: zod.string(),
@@ -797,7 +954,7 @@ export const UpdateAdminContentBody = zod.object({
 export const UpdateAdminContentResponse = zod.object({
   id: zod.number(),
   lessonId: zod.number(),
-  type: zod.enum(["subtitle", "keypoint", "image"]),
+  type: zod.enum(["subtitle", "keypoint", "image", "attachment"]),
   orderIndex: zod.number(),
   title: zod.string(),
   body: zod.string(),
@@ -1298,4 +1455,61 @@ export const GetAdminFinanceAdRoasResponse = zod.object({
   totalPurchaseCount: zod.number(),
   roas: zod.number(),
   roi: zod.number(),
+});
+
+/**
+ * @summary Admin or sub-admin transactional notification log (no message bodies).
+ */
+export const listNotificationEmailsQueryPageDefault = 1;
+export const listNotificationEmailsQueryPageMax = 100000;
+
+export const ListNotificationEmailsQueryParams = zod.object({
+  page: zod.coerce
+    .number()
+    .min(1)
+    .max(listNotificationEmailsQueryPageMax)
+    .default(listNotificationEmailsQueryPageDefault),
+  status: zod
+    .enum(["pending", "processing", "retry", "sent", "failed", "needs_review"])
+    .optional(),
+});
+
+export const ListNotificationEmailsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.string(),
+      reference: zod.string().nullable(),
+      recipient: zod.string(),
+      subject: zod.string(),
+      status: zod.enum([
+        "pending",
+        "processing",
+        "retry",
+        "sent",
+        "failed",
+        "needs_review",
+      ]),
+      attempts: zod.number(),
+      errorCode: zod.string().nullable(),
+      createdAt: zod.string(),
+      nextAttemptAt: zod.string(),
+      sentAt: zod.string().nullable(),
+    }),
+  ),
+  total: zod.number(),
+  page: zod.number(),
+  pageSize: zod.number(),
+  deliveryEnabled: zod.boolean(),
+});
+
+/**
+ * @summary Retry a failed notification without changing its recipient, content or idempotency key.
+ */
+export const RetryNotificationEmailParams = zod.object({
+  id: zod.coerce.string().uuid(),
+});
+
+export const RetryNotificationEmailResponse = zod.object({
+  message: zod.string(),
 });
