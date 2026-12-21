@@ -3,11 +3,12 @@ import crypto from "node:crypto";
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { db } from "@workspace/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { usersTable, courseBundlesTable as bundles, commerceSettingsTable, coursesTable } from "@workspace/db/schema";
+import { usersTable, courseBundlesTable as bundles, commerceSettingsTable, coursesTable, productsTable } from "@workspace/db/schema";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
 import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, readSeminarOffer, seminarGiftPlan, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
 import { starterAddonTerms } from "../lib/multiCoursePricing";
-import { SEMINAR_OFFER_KEY, SEMINAR_GIFT_COURSES, validSeminarPrice, validSeminarGifts } from "../lib/seminarOffer";
+import { SEMINAR_OFFER_KEY, SEMINAR_GIFT_COURSES, validSeminarPrice, validSeminarGifts, validSeminarHidden } from "../lib/seminarOffer";
+import { STARTER_COURSE } from "../lib/multiCoursePricing";
 import { createCohortGatewayCheckout } from "../lib/cohortGateways";
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { getBaseUrl } from "../lib/base-url";
@@ -70,16 +71,24 @@ async function seminarOfferPayload() {
   const title = (slug:string) => courses.find(c => c.slug === slug)?.title ?? slug;
   // voucherMode: the gift comes with one class voucher of that mode (null = course access only).
   const gifts = await Promise.all(offer.giftCourseSlugs.map(async slug => ({slug,title:title(slug),voucherMode:(await seminarGiftPlan(db,slug)).voucherMode})));
-  return { ...offer, gifts,
+  // 幼幼班's own card: sold as its class-voucher plan. Not on sale (or no voucher plan) = card closed.
+  const s = await seminarGiftPlan(db,STARTER_COURSE);
+  const [product] = s.plan ? await db.select({isActive:productsTable.isActive,currency:productsTable.currency}).from(productsTable).where(eq(productsTable.id,s.plan.productId)) : [];
+  const starter = { planCode: s.plan?.code ?? null, title: s.course?.title ?? "AI 大學幼幼班", voucherMode: s.voucherMode,
+    available: !!(s.course && s.plan && s.voucherMode && s.plan.isActive && product?.isActive && product.currency.toUpperCase() === "TWD") };
+  return { ...offer, gifts, starter,
     giftChoices: SEMINAR_GIFT_COURSES.map(slug => ({slug,title:title(slug)})) };
 }
 router.get("/seminar-offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await seminarOfferPayload()); }));
 router.get("/admin/seminar-offer",admin,run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await seminarOfferPayload()); }));
 router.put("/admin/seminar-offer",requireSameOrigin,admin,run(async (req,res) => {
-  const {enabled,entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd,giftCourseSlugs} = req.body ?? {};
-  if (typeof enabled !== "boolean" || ![entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd].every(validSeminarPrice)) throw new CohortCheckoutError("請提供啟用狀態與三個正整數價格");
+  const current = await readSeminarOffer();
+  // An older admin page does not send the two newer fields; they then stay as they are.
+  const {enabled,entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd,giftCourseSlugs,starterPriceTwd = current.starterPriceTwd,hiddenCards = current.hiddenCards} = req.body ?? {};
+  if (typeof enabled !== "boolean" || ![starterPriceTwd,entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd].every(validSeminarPrice)) throw new CohortCheckoutError("請提供啟用狀態與每個方案的正整數價格");
   if (!validSeminarGifts(giftCourseSlugs)) throw new CohortCheckoutError("贈送課程選項無效");
-  const value = {enabled,entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd,giftCourseSlugs} as unknown as {enabled:boolean;discountTwd:number};
+  if (!validSeminarHidden(hiddenCards)) throw new CohortCheckoutError("隱藏的方案選項無效");
+  const value = {enabled,starterPriceTwd,entrepreneurPriceTwd,staffPriceTwd,bundlePriceTwd,giftCourseSlugs,hiddenCards} as unknown as {enabled:boolean;discountTwd:number};
   await db.insert(commerceSettingsTable).values({key:SEMINAR_OFFER_KEY,value}).onConflictDoUpdate({
     target:commerceSettingsTable.key,set:{value,updatedAt:new Date()},
   });

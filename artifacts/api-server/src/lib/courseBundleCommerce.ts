@@ -143,8 +143,12 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   // After-seminar prices: the order must be exactly one of the page's three cards.
   const seminar = input.seminarOfferCode ? await readSeminarOffer(tx) : null;
   if (seminar && !seminar.enabled) throw new CohortCheckoutError("說明會方案目前未開放", 409);
-  const seminarKind = seminar ? seminarCard(input.items, input.bundleOfferCode) : null;
+  // 幼幼班 is sold here only as its class-voucher plan, so the buyer always gets a voucher.
+  const starterGift = seminar ? await seminarGiftPlan(tx, STARTER_COURSE) : null;
+  const seminarKind = seminar ? seminarCard(input.items, input.bundleOfferCode, starterGift?.voucherMode ? starterGift.plan?.code : null) : null;
   if (seminar && !seminarKind) throw new CohortCheckoutError("說明會方案內容不符，請回到方案頁重新選擇");
+  if (seminar && seminarKind && seminar.hiddenCards.includes(seminarKind)) throw new CohortCheckoutError("此方案目前未開放，請回到方案頁重新選擇", 409);
+  if (seminarKind === "starter" && input.partnerCode?.trim()) throw new CohortCheckoutError("幼幼班已是說明會優惠價，不可再併用優惠碼");
   const seminarBundle = { enabled: true, priceTwd: seminar?.bundlePriceTwd ?? null };
   const staffBundle = resolveStaffBundle(input.bundleOfferCode, input.items,
     seminarKind === "bundle" ? { physical: seminarBundle, live: seminarBundle } : bundlePricing.config);
@@ -255,6 +259,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     const onlineAmountTwd = monthlyGift ? 0 : staffBundle ? (monthlyLive ? 0 : staffBundle.priceTwd)
       : seminar && seminarKind === "staff" && staffPackage ? seminarStaffPriceTwd(seminar, isAlumni, plan.alumniPriceTwd)
       : seminar && seminarKind === "entrepreneur" && plan.code === SEMINAR_ENTREPRENEUR_PLAN ? seminar.entrepreneurPriceTwd
+      : seminar && seminarKind === "starter" ? seminar.starterPriceTwd
       : staffPackage && isAlumni ? plan.alumniPriceTwd!
       : plan.code === "seminar" && !plan.includesPhysicalClass ? await founderPrice(tx) : plan.price;
     items.push({ planId: plan.id, planCode: plan.code, planTitle: monthlyGift ? "超級員工贈品｜每月直播一年" : staffBundle ? (monthlyLive ? "合購專屬贈品｜每月直播一年" : staffBundle.title) : plan.title, courseSlug: course.slug, courseTitle: course.title,

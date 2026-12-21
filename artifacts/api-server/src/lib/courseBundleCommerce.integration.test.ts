@@ -576,3 +576,53 @@ test("local form retries: double click, switch method, delayed success and termi
     }
   });
 });
+
+test("seminar page sells 幼幼班 at its own price with a class voucher; hidden cards are refused (rollback)",async()=>{
+  const {seminarGiftPlan}=await import("./courseBundleCommerce");
+  await rollback(async tx=>{
+    const key=`seminar-starter-${crypto.randomUUID()}`;
+    const [course]=await tx.select().from(s.coursesTable).where(eq(s.coursesTable.slug,"ai-starter"));
+    const [product]=await tx.select().from(s.productsTable).where(eq(s.productsTable.slug,"ai-starter"));
+    assert.ok(course&&product,"幼幼班 course and product must exist");
+    await tx.update(s.coursesTable).set({isActive:true}).where(eq(s.coursesTable.id,course.id));
+    await tx.update(s.productsTable).set({isActive:true}).where(eq(s.productsTable.id,product.id));
+    await tx.update(s.productPlansTable).set({isActive:true}).where(eq(s.productPlansTable.productId,product.id));
+    const setOffer=(value:Record<string,unknown>)=>tx.insert(s.commerceSettingsTable).values({key:"seminar_offer",value:value as never})
+      .onConflictDoUpdate({target:s.commerceSettingsTable.key,set:{value:value as never}});
+    await setOffer({enabled:true});
+    const gift=await seminarGiftPlan(tx,"ai-starter");
+    assert.ok(gift.plan&&gift.voucherMode,"幼幼班 needs a class-voucher plan");
+    const [onlinePlan]=(await tx.select().from(s.productPlansTable).where(eq(s.productPlansTable.productId,product.id))).filter(p=>!p.includesPhysicalClass);
+    const users=await tx.insert(s.usersTable).values([0,1,2].map(i=>({name:"Disposable fixture",email:`${key}-${i}@example.invalid`,passwordHash:"not-a-password",isActive:false}))).returning();
+    const base=(i:number)=>({userId:users[i].id,gateway:"stripe" as const,contractVersion:"v1.2" as const,statusTokenHash:"fixture-token"});
+
+    // Hidden by default: the two single-course cards. Not a card: the online plan.
+    await assert.rejects(reserveCourseBundle(tx,{...base(0),seminarOfferCode:"seminar",items:[{planCode:"vibe02"}]}),/未開放/);
+    if (onlinePlan) await assert.rejects(reserveCourseBundle(tx,{...base(0),seminarOfferCode:"seminar",items:[{planCode:onlinePlan.code}]}),/內容不符/);
+    await assert.rejects(reserveCourseBundle(tx,{...base(0),seminarOfferCode:"seminar",partnerCode:"ANYCODE",items:[{planCode:gift.plan!.code}]}),/優惠碼/);
+
+    const order=await reserveCourseBundle(tx,{...base(0),seminarOfferCode:"seminar",source:"seminar_offer:starter",items:[{planCode:gift.plan!.code}]});
+    assert.equal(order.amountTwd,2000);
+    assert.equal(order.items.length,1);
+    assert.equal(order.items[0].seatDeliveryMode,gift.voucherMode);
+    const payment={gateway:"stripe" as const,reference:order.reference,amountTwd:order.amountTwd,currency:"TWD",providerPaymentId:`fixture-${order.id}`,state:"paid" as const};
+    await attachBundleCheckout(tx,order.id,{type:"redirect",url:"https://example.invalid/never-called",providerId:payment.providerPaymentId});
+    await finalizeBundlePaymentInTransaction(tx,payment);
+    await finalizeBundlePaymentInTransaction(tx,payment);
+    const vouchers=await tx.select().from(s.courseSeatEntitlementsTable).where(eq(s.courseSeatEntitlementsTable.bundleId,order.id));
+    assert.equal(vouchers.length,1,"exactly one class voucher, also after a repeated payment notice");
+    assert.equal(vouchers[0].userId,users[0].id);
+    assert.equal(vouchers[0].courseSlug,"ai-starter");
+    const enrolled=await tx.select().from(s.courseEnrollmentsTable).where(and(eq(s.courseEnrollmentsTable.userId,users[0].id),eq(s.courseEnrollmentsTable.courseId,course.id)));
+    assert.equal(enrolled.length,1,"the course is opened");
+
+    // The same plan without the seminar code keeps its own price.
+    const publicOrder=await reserveCourseBundle(tx,{...base(1),items:[{planCode:gift.plan!.code}]});
+    assert.equal(publicOrder.amountTwd,gift.plan!.price);
+    // The owner's price and switches are what counts.
+    await setOffer({enabled:true,starterPriceTwd:1500,hiddenCards:["starter"]});
+    await assert.rejects(reserveCourseBundle(tx,{...base(2),seminarOfferCode:"seminar",items:[{planCode:gift.plan!.code}]}),/未開放/);
+    await setOffer({enabled:true,starterPriceTwd:1500,hiddenCards:[]});
+    assert.equal((await reserveCourseBundle(tx,{...base(2),seminarOfferCode:"seminar",items:[{planCode:gift.plan!.code}]})).amountTwd,1500);
+  });
+});
