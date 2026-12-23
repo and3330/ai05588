@@ -2,6 +2,7 @@ import React from "react";
 import { Link, useLocation } from "wouter";
 import { BookOpen, ChevronLeft, Home, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useEasyText } from "@/hooks/use-easy-text";
 import type { TextSize } from "@/lib/easy-mode";
 
 const TABS = [
@@ -12,14 +13,11 @@ const TABS = [
 
 /**
  * Frame of 簡易版. Pages made for it are one narrow column; every other student page is shown as it is,
- * enlarged through the root font size (index.css, html[data-easy]), with a way back to the home page.
+ * enlarged through the root font size (useEasyText and index.css, html[data-easy]), with a way back to the home page.
  */
 export function EasyShell({ size, easyPage, children }: { size: TextSize; easyPage: boolean; children: React.ReactNode }) {
   const [location] = useLocation();
-  React.useLayoutEffect(() => {
-    document.documentElement.dataset.easy = size;
-    return () => { delete document.documentElement.dataset.easy; };
-  }, [size]);
+  useEasyText(size);
   React.useEffect(() => { window.scrollTo(0, 0); }, [location]);
   const active = (paths: string[]) => paths.some((path) => location === path || location.startsWith(`${path}/`));
   const hasOwnWayBack = TABS.some((tab) => tab.href === location) || location.startsWith("/lessons/");

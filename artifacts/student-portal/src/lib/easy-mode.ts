@@ -45,6 +45,18 @@ export function subscribeView(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+/**
+ * Body text size of 簡易版 in CSS px. `phonePx` is what the phone makes of normal text (16 unless the student has
+ * enlarged it). Our size replaces the phone's instead of adding to it: never smaller than the phone's own up to 24,
+ * and limited by the screen width so that a line still holds enough characters.
+ */
+export function easyTextPx(phonePx: number, screenWidth: number, size: TextSize): number {
+  const phone = Number.isFinite(phonePx) && phonePx > 0 ? phonePx : 16;
+  const large = Math.min(Math.max(phone, 20), 24);
+  const [wanted, perLine] = size === "xlarge" ? [large * 1.15, 13] : [large, 15];
+  return Math.max(16, Math.min(wanted, screenWidth / perLine));
+}
+
 export interface EasyCourse {
   completedLessons: number;
   totalLessons: number;

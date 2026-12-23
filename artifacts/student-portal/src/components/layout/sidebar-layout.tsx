@@ -68,13 +68,13 @@ function MobileBottomTabs({ free = false }: { free?: boolean }) {
               key={tab.href} 
               href={tab.href}
               className={cn(
-                "flex flex-col items-center justify-center w-full h-full min-w-[64px] transition-colors relative",
+                "flex flex-col items-center justify-center w-full h-full min-w-0 transition-colors relative",
                 active ? "text-primary" : "text-muted-foreground hover:text-foreground"
               )}
               aria-current={active ? "page" : undefined}
             >
               <tab.icon className={cn("w-6 h-6 mb-0.5 transition-all duration-200", active && "scale-110")} strokeWidth={active ? 2.5 : 2} />
-              <span className="text-[13px] font-medium leading-none">{tab.label}</span>
+              <span className="whitespace-nowrap text-[13px] font-medium leading-none">{tab.label}</span>
             </Link>
           );
         })}

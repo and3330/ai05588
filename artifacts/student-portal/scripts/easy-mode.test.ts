@@ -1,7 +1,7 @@
 // Run: node --test scripts/easy-mode.test.ts  (pure functions, no network/DB)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { courseProgress, courseToResume, lessonStep, parseView, spokenDay, spokenRange, spokenTime } from "../src/lib/easy-mode.ts";
+import { courseProgress, courseToResume, easyTextPx, lessonStep, parseView, spokenDay, spokenRange, spokenTime } from "../src/lib/easy-mode.ts";
 
 test("a missing, broken or unknown preference asks again and never throws", () => {
   for (const raw of [null, "", "{", "null", "[]", '{"mode":"other"}']) assert.deepEqual(parseView(raw), { mode: null, size: "large" });
@@ -40,4 +40,17 @@ test("class times are said in Taipei time", () => {
   assert.equal(spokenRange("2027-01-16T06:00:00Z", "2027-01-16T09:00:00Z"), "下午 2:00 到 5:00");
   assert.equal(spokenRange("2027-01-16T01:30:00Z", "2027-01-16T08:30:00Z"), "上午 9:30 到 下午 4:30");
   assert.match(spokenDay("2027-01-15T17:00:00Z"), /1月16日.*星期六/);
+});
+
+test("our text size replaces the phone's own enlargement and always fits the screen", () => {
+  assert.equal(easyTextPx(16, 375, "large"), 20);
+  assert.equal(easyTextPx(16, 375, "xlarge"), 23);
+  assert.equal(easyTextPx(20.8, 360, "large"), 20.8);
+  assert.equal(easyTextPx(32, 360, "large"), 24);
+  for (const phone of [16, 20.8, 25.6, 32, 48]) for (const width of [240, 320, 360, 412, 1280]) {
+    const large = easyTextPx(phone, width, "large"), xlarge = easyTextPx(phone, width, "xlarge");
+    assert.ok(large >= 16 && large <= 24 && xlarge > large && xlarge < 28, `${phone}/${width}: ${large}, ${xlarge}`);
+  }
+  assert.equal(easyTextPx(0, 375, "large"), 20);
+  assert.equal(easyTextPx(NaN, 375, "large"), 20);
 });

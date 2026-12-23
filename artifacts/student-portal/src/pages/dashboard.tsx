@@ -121,7 +121,7 @@ function MobileDashboard() {
             <div className={cn("w-10 h-10 rounded-full flex items-center justify-center shrink-0", (isLowCredits && !isUserLoading) ? "bg-orange-100" : "bg-primary/10")}>
               <Coins className={cn("w-5 h-5", (isLowCredits && !isUserLoading) ? "text-orange-600" : "text-primary")} />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-baseline gap-1">
                 {isUserLoading ? (
                   <span className="w-12 h-6 bg-muted rounded animate-pulse inline-block" />
@@ -132,10 +132,10 @@ function MobileDashboard() {
                 )}
                 <span className="text-xs text-muted-foreground font-medium">積分</span>
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5 whitespace-nowrap">1 積分 = NT$1，用於 AI 工具與進階功能</p>
+              <p className="text-xs text-muted-foreground mt-0.5">1 積分 = NT$1，用於 AI 工具與進階功能</p>
             </div>
           </div>
-          <Link href="/topup" className={cn("px-3 py-1.5 rounded-full text-xs font-bold transition-transform active:scale-95 whitespace-nowrap", (isLowCredits && !isUserLoading) ? "bg-gradient-to-r from-primary to-accent text-white" : "bg-muted text-muted-foreground hover:bg-muted/80")}>
+          <Link href="/topup" className={cn("shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition-transform active:scale-95 whitespace-nowrap", (isLowCredits && !isUserLoading) ? "bg-gradient-to-r from-primary to-accent text-white" : "bg-muted text-muted-foreground hover:bg-muted/80")}>
             充值
           </Link>
         </div>
