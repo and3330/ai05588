@@ -81,6 +81,15 @@
   }
 }
 
+/* 簡易版：放大整個畫面的基準字級；寫死像素的小字也一起放大，沿用的舊頁面才不會有看不清的字 */
+/* 基準字級由 use-easy-text.ts 依手機實際顯示的大小設定，避免和手機本身的大字設定疊加 */
+.easy-probe-phone, .easy-probe-rem { position: absolute; visibility: hidden; white-space: nowrap; letter-spacing: 0; }
+.easy-probe-phone { font-size: medium; }
+.easy-probe-rem { font-size: 1rem; }
+html[data-easy] body { font-size: 1rem; }
+html[data-easy] :is(.text-xs, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\]) { font-size: 0.85rem; line-height: 1.5; }
+html[data-easy] .text-sm { font-size: 0.95rem; line-height: 1.55; }
+
 @layer utilities {
   .glass-panel {
     @apply bg-white/70 backdrop-blur-xl border border-white/50 shadow-xl shadow-primary/5;

@@ -384,7 +384,7 @@ function AiChatInner() {
   const hasMessages = localMessages.length > 0;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8rem)] md:h-[calc(100vh-5rem)] relative">
+    <div className="flex flex-col h-[calc(100vh-8rem)] md:h-[calc(100vh-5rem)] [html[data-easy]_&]:h-[calc(100dvh-10.5rem)] [html[data-easy]_&]:min-h-[33rem] relative">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
           <Link href="/dashboard">

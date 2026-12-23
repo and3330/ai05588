@@ -4,7 +4,7 @@ import { useGetMe } from "@workspace/api-client-react";
 import { 
   BookOpen, Wand2, FileDown, 
   Gift, History, Coins, MessageCircle, HelpCircle, CalendarCheck, Settings as SettingsIcon,
-  Loader2, AlertCircle, Megaphone, Users
+  Loader2, AlertCircle, Megaphone, Users, ALargeSmall
 } from "lucide-react";
 import { ProfileHeader } from "../components/settings/profile-header";
 import { LearningStats } from "../components/settings/learning-stats";
@@ -13,6 +13,7 @@ import { AccountSettings } from "../components/settings/account-settings";
 import { CommunityDialog } from "../components/community-dialog";
 import { useLocation } from "wouter";
 import { useMembership } from "@/hooks/use-membership";
+import { usePortalView } from "@/hooks/use-portal-view";
 
 // Fetch courses
 function useCourses() {
@@ -66,6 +67,7 @@ function useReferralMy() {
 export default function Settings() {
   const { data: user, isLoading: userLoading } = useGetMe();
   const { isFree } = useMembership();
+  const { view: portalView, update: updatePortalView } = usePortalView();
   const { data: courses = [], isLoading: coursesLoading, isError: coursesError, refetch: refetchCourses } = useCourses();
   const { data: referral } = useReferralMy();
   const [view, setView] = React.useState<"main" | "account">("main");
@@ -139,6 +141,7 @@ export default function Settings() {
     {
       title: "其他與支援",
       items: [
+        ...(portalView ? [{ icon: ALargeSmall, label: "換成大字簡易版", onClick: () => updatePortalView({ mode: "easy" }), iconColor: "text-violet-600", iconBg: "bg-violet-500/10" }] : []),
         { icon: Users, label: "社群討論區", href: "/forum", iconColor: "text-cyan-500", iconBg: "bg-cyan-500/10" },
         { icon: MessageCircle, label: "社群 & 聯繫", onClick: () => setCommunityOpen(true), iconColor: "text-sky-500", iconBg: "bg-sky-500/10" },
         { icon: HelpCircle, label: "常見問答", href: "/faq", iconColor: "text-indigo-500", iconBg: "bg-indigo-500/10" },

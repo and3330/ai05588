@@ -14,6 +14,7 @@
     "test:service-addons-fixture": "node scripts/service-addons.browser.fixture.mjs",
     "test:physical-addon": "node --test scripts/admin-plan-physical-class.test.mjs",
     "test:physical-addon-fixture": "node scripts/admin-plan-physical-class.browser.fixture.mjs",
+    "test:easy-mode": "node --test scripts/easy-mode.test.ts",
     "test:cohorts": "node --test scripts/cohorts.test.ts",
     "test:order-invoice": "node --test scripts/admin-order-invoice.test.ts",
     "test:cohorts-fixture": "node scripts/cohorts.browser.fixture.mjs",

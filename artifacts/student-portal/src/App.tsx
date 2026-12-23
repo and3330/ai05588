@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Switch, Route, Router as WouterRouter, Redirect, useParams, useLocation } from "wouter";
 import { useGetMe } from "@workspace/api-client-react";
 import { findAdminChild } from "./lib/admin-nav";
@@ -81,6 +82,15 @@ import ForumPost from "./pages/forum-post";
 import ForgotPassword from "./pages/forgot-password";
 import ResetPassword from "./pages/reset-password";
 import { SidebarLayout } from "./components/layout/sidebar-layout";
+import { EasyShell } from "./components/easy/easy-shell";
+import { ViewChooser } from "./components/easy/view-chooser";
+import { usePortalView } from "./hooks/use-portal-view";
+import EasyHome from "./pages/easy/easy-home";
+import EasyCourses from "./pages/easy/easy-courses";
+import EasyLesson from "./pages/easy/easy-lesson";
+import EasyMe from "./pages/easy/easy-me";
+import ClassDates from "./pages/easy/class-dates";
+import AskTeacher from "./pages/easy/ask-teacher";
 import { LangProvider } from "./lib/i18n";
 import { AlertCircle } from "lucide-react";
 
@@ -108,13 +118,32 @@ function NotFound() {
   );
 }
 
+// Pages with their own 簡易版 layout. Any other student page is shown as it is, enlarged, inside EasyShell.
+const EASY_PAGES: Record<string, React.ComponentType> = {
+  "/dashboard": EasyHome, "/my-courses": EasyCourses, "/settings": EasyMe,
+  "/class-dates": ClassDates, "/ask": AskTeacher,
+};
+
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const { data: me, isLoading } = useGetMe();
   const [location] = useLocation();
+  const { view } = usePortalView();
+  // Coming back from a course purchase, the regular page confirms that access has arrived. That page removes
+  // ?upsell= at once, so remember it until the student goes somewhere else.
+  const [purchasePath, setPurchasePath] = useState(() => new URLSearchParams(window.location.search).has("upsell") ? location : null);
+  useEffect(() => { if (purchasePath && purchasePath !== location) setPurchasePath(null); }, [purchasePath, location]);
   const hit = findAdminChild(location);
   const isStaff = me?.role === "admin" || me?.role === "sub_admin";
   const forbidden = location.startsWith("/admin") && me && (!isStaff ||
     (hit && !hit.child.roles.includes(me.role as "admin" | "sub_admin")));
+  if (view && !location.startsWith("/admin")) {
+    const purchaseReturn = purchasePath === location;
+    if (view.mode === null && !purchaseReturn && (location === "/dashboard" || location === "/my-courses")) return <ViewChooser />;
+    if (view.mode === "easy") {
+      const EasyPage = purchaseReturn ? undefined : location.startsWith("/lessons/") ? EasyLesson : EASY_PAGES[location];
+      return <EasyShell size={view.size} easyPage={!!EasyPage}>{EasyPage ? <EasyPage /> : <Component />}</EasyShell>;
+    }
+  }
   return (
     <SidebarLayout>
       {isLoading ? <p role="status">讀取權限中…</p> : forbidden ?
@@ -237,6 +266,12 @@ function Router() {
       </Route>
       <Route path="/my-cohorts">
         <ProtectedRoute component={MyCohorts} />
+      </Route>
+      <Route path="/class-dates">
+        <ProtectedRoute component={ClassDates} />
+      </Route>
+      <Route path="/ask">
+        <ProtectedRoute component={AskTeacher} />
       </Route>
       <Route path="/my-downloads">
         <ProtectedRoute component={MyDownloads} />
