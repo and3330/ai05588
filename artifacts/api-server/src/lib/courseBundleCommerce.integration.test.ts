@@ -557,7 +557,8 @@ test("local form retries: double click, switch method, delayed success and termi
       await assert.rejects(reserve(), /不一致/);
       await tx.update(s.ordersTable).set({status:"pending"}).where(eq(s.ordersTable.id,row.orderId));
       const settle = (payment: Parameters<typeof finalizeCohortPaymentInTransaction>[1]) => finalizeCohortPaymentInTransaction(tx,payment);
-      await assert.rejects(withLocalRetry(reserve,async()=>({state:"unknown"}),settle),/勿/);
+      await assert.rejects(withLocalRetry(reserve,async()=>({state:"unknown"}),settle),/不要重複付款/);
+      await assert.rejects(withLocalRetry(reserve,async()=>({state:"wait",until:Date.now()+290_000}),settle),/約 5 分鐘/);
       await assert.rejects(withLocalRetry(reserve,async()=>({state:"paid"}),settle),/已付款/);
       if (gw === "newebpay") {
         await assert.rejects(withLocalRetry(reserve,async()=>({state:"atm",bank:"012",account:"1234567890",deadline:"2099-01-01"}),settle),/原訂單.*1234567890/);
@@ -565,6 +566,11 @@ test("local form retries: double click, switch method, delayed success and termi
         assert.notEqual(next.reference,row.reference);
         assert.equal(next.gateway,"ecpay");
         await assert.rejects(reserve(),/正在建立/);
+        // The released order is paid after all (old tab): it is still booked, and a third payment is stopped.
+        await settle({gateway:gw,reference:row.reference,amountTwd:row.amountTwd,currency:"TWD",state:"paid",providerPaymentId:"fixture-late-"+row.id});
+        const [late] = await tx.select().from(s.courseBundlesTable).where(eq(s.courseBundlesTable.id,row.id));
+        assert.equal(late.paymentStatus,"paid");
+        await assert.rejects(reserve(),/已付款/);
       } else {
         await assert.rejects(withLocalRetry(reserve,async()=>{
           await settle({gateway:gw,reference:row.reference,amountTwd:row.amountTwd,currency:"TWD",state:"paid",providerPaymentId:"fixture-"+row.id});

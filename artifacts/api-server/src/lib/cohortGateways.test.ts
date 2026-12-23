@@ -485,7 +485,7 @@ test("five gateway checkout adapters reuse persisted refs, numeric TWD and safe 
   await assert.rejects(module.exports.createCohortGatewayCheckout({ ...input, gateway: "stripe" }), /persisted/);
   assert.equal(h.providerCalls.length, count);
 });
-test("local query: ECPay rejects wrong MAC/amount and does not release unconfirmed bank authorizations",async()=>{
+test("local query: ECPay releases unpaid and unknown orders, rejects wrong MAC/amount",async()=>{
   const {readEcpay}=await import("./localTradeQuery");
   const ec=harness().load("routes/ecpay.ts").exports;
   const t={reference,amountTwd:5000,gateway:"ecpay",createdAt:new Date(),expiresAt:new Date()};
@@ -494,7 +494,10 @@ test("local query: ECPay rejects wrong MAC/amount and does not release unconfirm
     const data={MerchantID:"123",MerchantTradeNo:reference,TradeStatus,TradeAmt};
     return readEcpay(t,"123",new URLSearchParams({...data,CheckMacValue:bad?"bad":sign(data)}).toString(),sign).state;
   }
-  assert.equal(check("0"),"unknown"); assert.equal(check("1"),"paid");
+  assert.equal(check("0"),"closed"); assert.equal(check("1"),"paid");
+  assert.equal(check("0","1"),"unknown"); assert.equal(check("0","5000",true),"unknown");
+  assert.equal(check("10200047","0"),"missing"); assert.equal(check("10200047","0",true),"unknown");
+  assert.equal(check("10200999"),"unknown");
   assert.equal(check("10200095"),"closed"); assert.equal(check("10200095","1"),"unknown");
   assert.equal(check("10200095","5000",true),"unknown");
 });
@@ -507,7 +510,24 @@ test("NewebPay NPA-B02: only matching verified records; ATM issuance is not paym
   const check=(params:Record<string,unknown>)=>readNewebpay(t,cfg,{Status:"SUCCESS",Result:{MerchantID:"123",MerchantOrderNo:reference,TradeNo:"456",Amt:5000,CheckCode,...params}});
   assert.equal(check({TradeStatus:"1"}).state,"paid");
   for(const TradeStatus of ["2","3"]) assert.equal(check({TradeStatus}).state,"closed");
-  for(const fields of [{TradeStatus:"0"},{TradeStatus:"2",OrderStatus:9},{TradeStatus:"3",CheckCode:"invalid"},{TradeStatus:2,Amt:1},{TradeStatus:2,PayTime:"2026-01-01"}]) assert.equal(check(fields).state,"unknown");
+  // Unpaid: a card page that was opened and left is released, an unrecognised type is not.
+  for(const PaymentType of [undefined,"","CREDIT","LINEPAY"]) assert.equal(check({TradeStatus:"0",PaymentType,PayTime:"0000-00-00 00:00:00"}).state,"closed");
+  assert.equal(check({TradeStatus:"0",PaymentType:"CVS"}).state,"unknown");
+  for(const fields of [{TradeStatus:"0",Amt:1},{TradeStatus:"0",PayTime:"2026-01-01 10:00:00"},{TradeStatus:"6"},{TradeStatus:"2",OrderStatus:9},{TradeStatus:"3",CheckCode:"invalid"},{TradeStatus:2,Amt:1},{TradeStatus:2,PayTime:"2026-01-01"}]) assert.equal(check(fields).state,"unknown");
   const atm={TradeStatus:0,PaymentType:"VACC",PayInfo:"(031)1234567890",ExpireDate:"2099-01-01 23:59:59"};
-  assert.equal(check(atm).state,"atm"); assert.equal(check({...atm,ExpireDate:"2000-01-01 23:59:59"}).state,"unknown");
+  assert.equal(check(atm).state,"atm"); assert.equal(check({...atm,ExpireDate:"2000-01-01 23:59:59"}).state,"closed");
+  assert.equal(check({...atm,PayInfo:""}).state,"unknown");
+  assert.equal(readNewebpay(t,cfg,{Status:"TRA10021",Result:[]}).state,"missing");
+  assert.equal(readNewebpay(t,cfg,{Status:"TRA10071"}).state,"unknown");
+});
+
+test("an order the gateway does not know is released only after its payment page is dead",async()=>{
+  const {settleMissing,queryLocalTrade}=await import("./localTradeQuery");
+  const now=Date.now(), at=(gateway:string,minutes:number)=>({reference,amountTwd:5000,gateway,createdAt:new Date(now-minutes*60_000),expiresAt:new Date(now+3600_000)});
+  assert.equal(settleMissing(at("newebpay",5),{state:"missing"},now).state,"wait");
+  assert.equal(settleMissing(at("newebpay",17),{state:"missing"},now).state,"closed");
+  assert.equal(settleMissing(at("ecpay",11),{state:"missing"},now).state,"closed");
+  assert.equal(settleMissing(at("newebpay",60),{state:"unknown"},now).state,"unknown");
+  // Under ten minutes ECPay is not asked at all (a network call here would come back as "unknown").
+  assert.equal((await queryLocalTrade(at("ecpay",3))).state,"wait");
 });
