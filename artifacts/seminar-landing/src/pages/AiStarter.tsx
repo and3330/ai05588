@@ -219,7 +219,7 @@ export default function AiStarter() {
             {PANELS.map((panel, index) => (
               <img key={panel.name} src={img(panel.name)} alt={panel.alt} width={1254} height={1254} loading={index === 0 ? "eager" : "lazy"} decoding="async" className="mb-5 w-full rounded-3xl border border-border shadow-lg shadow-primary/10 sm:mb-6" data-testid={`starter-panel-${index + 1}`} />
             ))}
-            <img src={img("classrooms-north-central-south")} alt="AI 大學北・中・南三大教室：新北板橋教室（板橋區民權路）、台中西屯教室（西屯區文心路）、高雄左營教室（左營區文學路）的教室環境" width={1080} height={1080} loading="lazy" decoding="async" className="mb-5 w-full rounded-3xl border border-border shadow-lg shadow-primary/10 sm:mb-6" data-testid="starter-classrooms" />
+            <img src={img("classrooms-three-cities-v2")} alt="AI 大學北・中・南三大教室：新北板橋教室（新北市板橋區文化路二段242號6樓，國際兒童才藝協會訓練教室）、台中西屯教室（台中市西屯區文心路三段241號10樓之一）、高雄左營教室（高雄市左營區文學路330號，BGA BOX）" width={1254} height={1254} loading="lazy" decoding="async" className="mb-5 w-full rounded-3xl border border-border shadow-lg shadow-primary/10 sm:mb-6" data-testid="starter-classrooms" />
             {!seminar && <Actions plans={plans} />}
           </div>
         </section>
