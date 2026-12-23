@@ -166,7 +166,7 @@ export default function AiStarter() {
         <section className="pt-24 pb-6 sm:pt-28 sm:pb-8">
           <div className={box}>
             <h1 className="sr-only">AI 大學幼幼班｜一年級：帶你認識 AI</h1>
-            <img src={img("banner")} alt="AI 幼幼班：0 基礎，只要 180 分鐘帶你進入 AI 的世界！AI 講師群 Wilson 老師、Eddie 老師、雲停老師。" width={1672} height={941} fetchPriority="high" className="w-full rounded-3xl shadow-xl shadow-primary/15" data-testid="starter-banner" />
+            <img src={img("banner-lecturers")} alt="AI 幼幼班：0 基礎，只要 180 分鐘帶你進入 AI 的世界！AI 講師群：小安老師、Wilson 老師、Eddie 老師、雲停老師。" width={2038} height={1134} fetchPriority="high" className="w-full rounded-3xl shadow-xl shadow-primary/15" data-testid="starter-banner" />
           </div>
         </section>
 
