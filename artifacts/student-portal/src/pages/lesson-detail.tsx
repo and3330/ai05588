@@ -47,6 +47,7 @@ import { VimeoPlayer } from "@/components/vimeo-player";
 import { SlideViewer } from "@/components/slide-viewer";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { getToolById } from "@/lib/ai-tools-config";
+import { gammaEmbed, googleSlidesEmbed, resolveImageUrl } from "@/lib/lesson-embeds";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   zap: Zap,
@@ -88,13 +89,6 @@ const itemVariants = {
     transition: { type: "spring" as const, stiffness: 300, damping: 24 },
   },
 };
-
-function resolveImageUrl(imageUrl: string) {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || "";
-  if (imageUrl.startsWith("http")) return imageUrl;
-  if (imageUrl.startsWith("/objects/")) return `${baseUrl}/api/storage${imageUrl}`;
-  return `${baseUrl}/api/storage/objects/${imageUrl}`;
-}
 
 export default function LessonDetail() {
   const params = useParams<{ slug: string }>();
@@ -302,7 +296,7 @@ export default function LessonDetail() {
           </h2>
           <div className="rounded-2xl overflow-hidden border border-border/50 shadow-lg shadow-black/[0.03] bg-card">
             <iframe
-              src={lesson.googleSlidesUrl.includes("/embed") ? lesson.googleSlidesUrl : `${lesson.googleSlidesUrl.replace(/\/edit.*$|\/pub.*$|\/$/, "")}/embed?start=false&loop=false&delayms=3000`}
+              src={googleSlidesEmbed(lesson.googleSlidesUrl)}
               className="w-full aspect-[16/9]"
               allowFullScreen
               title={`${lesson.title} 簡報`}
@@ -324,7 +318,7 @@ export default function LessonDetail() {
           </h2>
           <div className="rounded-2xl overflow-hidden border border-border/50 shadow-lg shadow-black/[0.03] bg-card">
             <iframe
-              src={lesson.gammaUrl.includes("/embed/") ? lesson.gammaUrl : lesson.gammaUrl.replace("/docs/", "/embed/")}
+              src={gammaEmbed(lesson.gammaUrl)}
               className="w-full"
               style={{ aspectRatio: "16/9", minHeight: "500px" }}
               allowFullScreen

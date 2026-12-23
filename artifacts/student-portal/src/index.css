@@ -81,6 +81,13 @@
   }
 }
 
+/* 簡易版：放大整個畫面的基準字級；寫死像素的小字也一起放大，沿用的舊頁面才不會有看不清的字 */
+html[data-easy="large"] { font-size: 125%; }
+html[data-easy="xlarge"] { font-size: 144%; }
+html[data-easy] body { font-size: 1rem; }
+html[data-easy] :is(.text-xs, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\]) { font-size: 0.85rem; line-height: 1.5; }
+html[data-easy] .text-sm { font-size: 0.95rem; line-height: 1.55; }
+
 @layer utilities {
   .glass-panel {
     @apply bg-white/70 backdrop-blur-xl border border-white/50 shadow-xl shadow-primary/5;

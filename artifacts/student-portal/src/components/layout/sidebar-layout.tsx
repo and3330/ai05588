@@ -73,8 +73,8 @@ function MobileBottomTabs({ free = false }: { free?: boolean }) {
               )}
               aria-current={active ? "page" : undefined}
             >
-              <tab.icon className={cn("w-5 h-5 mb-1 transition-all duration-200", active && "scale-110")} strokeWidth={active ? 2.5 : 2} />
-              <span className="text-[10px] font-medium leading-none">{tab.label}</span>
+              <tab.icon className={cn("w-6 h-6 mb-0.5 transition-all duration-200", active && "scale-110")} strokeWidth={active ? 2.5 : 2} />
+              <span className="text-[13px] font-medium leading-none">{tab.label}</span>
             </Link>
           );
         })}
