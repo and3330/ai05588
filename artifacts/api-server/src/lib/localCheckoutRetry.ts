@@ -7,7 +7,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Basket = { items: { planCode: string; cohortId?: number | null; planTitle?: string }[]; bundleOfferCode?: string };
 type Attempt = Trade & { orderId: number | null; paymentStatus: string; status: string; needsReview: boolean; checkoutData: Record<string,unknown> };
 export const localForm = (gateway: string) => gateway === "newebpay" || gateway === "ecpay";
-const wait = "原訂單付款狀態尚未確認，請勿重刷或轉帳。請稍後再查詢，若仍未確認請聯絡客服。";
+const wait = "暫時查不到您上一筆訂單的付款結果，請先不要重複付款。請過一分鐘再按一次，若仍無法付款請聯絡客服。";
 const paid = "此訂單已付款，請勿再次付款。請到學員後台查看課程，若尚未開通請聯絡客服。";
 const processing = "原訂單正在建立，請等待付款頁開啟，勿重複送出。";
 
@@ -42,18 +42,21 @@ export async function guardLocalCheckout(tx: Tx, userId: number, target: Basket 
     }
   }
   if (rows.some(r => r.needsReview)) throw new CohortCheckoutError(wait,409);
-  if (rows.some(r => !r.checkoutData.checkout)) throw new CohortCheckoutError(rows.some(r => Date.now()-r.createdAt.getTime() < 30000) ? processing : wait,409);
+  if (rows.some(r => !r.checkoutData.checkout && Date.now()-r.createdAt.getTime() < 30000)) throw new CohortCheckoutError(processing,409);
   if (rows.length) throw new PendingTrade(rows);
 }
 
 export function retryNotice(t: Attempt, result: Verdict) {
   if (result.state === "paid") return "金流顯示已付款，正在等待入帳確認。請勿再次付款，若尚未開通請聯絡客服。";
-  if (result.state === "closed") return "金流已確認原交易失敗或取消。請回到原結帳頁重新送出。";
+  if (result.state === "closed") return "這筆訂單沒有付款成功的紀錄，請回到原結帳頁重新送出。若您剛剛才付款，請等幾分鐘再查一次。";
+  if (result.state === "wait") {
+    const minutes = Math.max(1, Math.ceil((result.until - Date.now()) / 60_000));
+    return `正在確認您上一筆訂單有沒有付款成功，請約 ${minutes} 分鐘後再按一次。確認沒有付款，就能重新付款。`;
+  }
   if (result.state === "atm" && t.status === "held" && !t.needsReview && t.expiresAt.getTime() > Date.now()) {
     return `藍新已取號。原訂單 NT$${t.amountTwd.toLocaleString("zh-TW")}，銀行代碼 ${result.bank}，虛擬帳號 ${result.account}，期限 ${result.deadline}（台北時間）。若已轉帳或刷卡，請勿再次付款。`;
   }
-  return t.gateway === "ecpay" && Date.now()-t.createdAt.getTime() < 600_000
-    ? "綠界正在確認原交易，請勿再次付款。請於下單 10 分鐘後再查詢。" : wait;
+  return wait;
 }
 
 // No gateway I/O while holding a database transaction. Re-authenticate, re-lock
