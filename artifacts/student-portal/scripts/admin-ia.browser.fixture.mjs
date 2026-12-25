@@ -53,7 +53,7 @@ const noEmoji = (s) => !/\p{Extended_Pictographic}/u.test(s);
 
 // [path, expected sidebar section, expected subnav count (0 = no tabs)]
 const ADMIN_ROUTES = [
-  ["/admin/courses", "courses", 2], ["/admin/lessons", "courses", 2], ["/admin/lessons/new", "courses", 2],
+  ["/admin/courses", "courses", 3], ["/admin/lessons", "courses", 3], ["/admin/lessons/new", "courses", 3], ["/student-new", "courses", 3],
   ["/admin/cohorts", "cohorts", 0], ["/admin/assignments", "learning", 2], ["/admin/progress", "learning", 2],
   ["/admin/sales-pages", "sales-pages", 0], ["/admin/products", "products", 2], ["/admin/crowdfunding", "products", 2],
   ["/admin/promo-codes", "promo", 0], ["/admin/email-templates", "marketing", 5], ["/admin/newsletter", "marketing", 5],

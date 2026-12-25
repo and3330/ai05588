@@ -9,6 +9,7 @@ import Dashboard from "./pages/dashboard";
 import MyCourses from "./pages/my-courses";
 import CourseDetail from "./pages/course-detail";
 import CohortReplays from "./pages/cohort-replays";
+import StudentNew from "./pages/student-new";
 import AdminCourses from "./pages/admin/admin-courses";
 import AdminCohorts from "./pages/admin/admin-cohorts";
 import MyCohorts from "./pages/my-cohorts";
@@ -134,9 +135,11 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   useEffect(() => { if (purchasePath && purchasePath !== location) setPurchasePath(null); }, [purchasePath, location]);
   const hit = findAdminChild(location);
   const isStaff = me?.role === "admin" || me?.role === "sub_admin";
-  const forbidden = location.startsWith("/admin") && me && (!isStaff ||
+  // Admin pages outside /admin (e.g. /student-new) are listed in ADMIN_NAV and get the same checks.
+  const isAdminPage = location.startsWith("/admin") || !!hit;
+  const forbidden = isAdminPage && me && (!isStaff ||
     (hit && !hit.child.roles.includes(me.role as "admin" | "sub_admin")));
-  if (view && !location.startsWith("/admin")) {
+  if (view && !isAdminPage) {
     const purchaseReturn = purchasePath === location;
     if (view.mode === null && !purchaseReturn && (location === "/dashboard" || location === "/my-courses")) return <ViewChooser />;
     if (view.mode === "easy") {
@@ -257,6 +260,9 @@ function Router() {
       </Route>
       <Route path="/admin/lessons">
         <ProtectedRoute component={AdminLessons} />
+      </Route>
+      <Route path="/student-new">
+        <ProtectedRoute component={StudentNew} />
       </Route>
       <Route path="/admin/courses">
         <ProtectedRoute component={AdminCourses} />

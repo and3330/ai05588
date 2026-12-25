@@ -23,6 +23,7 @@
     "test:newsletter-course-audience": "node --import tsx --test src/lib/newsletterCourseAudience.integration.test.ts",
     "test:course-seminar": "node --import tsx --test src/lib/courseSeminar.test.ts src/lib/courseSeminar.integration.test.ts src/lib/sellcaseHandoff.test.ts src/lib/sellcaseHandoff.route.test.ts",
     "test:cohort-replays": "node --import tsx --test src/lib/cohortReplays.test.ts src/lib/cohortReplays.integration.test.ts",
+    "test:lesson-usage": "node --import tsx --test src/lib/lessonUsage.integration.test.ts",
     "test:lessons-mcp": "node --import tsx --test src/lib/integrations/mcp-lessons.test.ts",
     "test:service-commerce": "node --import tsx --test src/lib/serviceCommercePolicy.test.ts src/lib/serviceCommerce.integration.test.ts",
     "test:digital-products": "node --import tsx --test src/lib/digitalProductPolicy.test.ts src/lib/digitalProductCore.test.ts src/lib/digitalProductLocalPayments.test.ts src/lib/digitalProductWebhook.test.ts src/lib/digitalProductStripeWebhook.test.ts src/lib/digitalProductImport.test.ts src/lib/digitalPackImport.test.ts src/lib/digitalProducts.integration.test.ts src/lib/digitalPurchaseSlack.test.ts src/lib/digitalProductCourseBonus.test.ts",
