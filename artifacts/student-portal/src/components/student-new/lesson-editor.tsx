@@ -18,11 +18,13 @@ async function createLessons(course: NewCourse, rows: Array<Record<string, unkno
 }
 
 /** 新增或編輯一堂。lesson 是 null 就是新增。 */
-export function LessonEditor({ course, lesson, onDirty, onClose, onSaved }: {
-  course: NewCourse; lesson: NewLesson | null; onDirty: (dirty: boolean) => void; onClose: () => void; onSaved: (message: string) => Promise<void>;
+export function LessonEditor({ course, lesson, extra, onDirty, onClose, onSaved }: {
+  course: NewCourse; lesson: NewLesson | null; extra?: React.ReactNode; onDirty: (dirty: boolean) => void; onClose: () => void; onSaved: (message: string) => Promise<void>;
 }) {
   const original = React.useRef(lessonForm(lesson));
   const [form, setForm] = React.useState<LessonForm>(original.current);
+  // 已經有設定開放時間或試看的單元，直接展開，免得漏看。
+  const [more, setMore] = React.useState(!!lesson && (!!lesson.releaseDate || lesson.isPublic));
   const [showErrors, setShowErrors] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -58,25 +60,28 @@ export function LessonEditor({ course, lesson, onDirty, onClose, onSaved }: {
 
   return (
     <form onSubmit={save} noValidate className="space-y-4 bg-muted/40 p-4 sm:p-5" aria-label={lesson ? `編輯 ${lesson.title}` : "新增單元"} data-testid={`form-${key}`}>
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_140px]">
-        <Field id={`${key}-title`} label="單元名稱（必填）" error={shownError("title")}><input autoFocus={!lesson} maxLength={200} {...bind("title")} /></Field>
-        <Field id={`${key}-duration`} label="分鐘數（必填）" error={shownError("duration")}><input placeholder="20" {...bind("duration")} /></Field>
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
+        <Field id={`${key}-title`} label="單元名稱" error={shownError("title")}><input autoFocus={!lesson} maxLength={200} {...bind("title")} /></Field>
+        <Field id={`${key}-duration`} label="分鐘數" error={shownError("duration")}><input placeholder="20" {...bind("duration")} /></Field>
       </div>
-      <Field id={`${key}-summary`} label="這堂在教什麼（必填）" error={shownError("summary")}><textarea rows={2} {...bind("summary")} /></Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id={`${key}-vimeoUrl`} label="Vimeo 影片網址" error={shownError("vimeoUrl")} hint="可以先空著，之後再補。"><input type="url" placeholder="https://vimeo.com/123456789" {...bind("vimeoUrl")} /></Field>
-        <Field id={`${key}-releaseDate`} label="開放時間" hint={course.isActive ? "空著的話，存檔後有權限的學員馬上看得到。" : "空著的話，課程公開後就看得到。"}><input type="datetime-local" {...bind("releaseDate")} /></Field>
-      </div>
-      {form.vimeoUrl.trim() && !errors.vimeoUrl && <div className="max-w-sm"><VimeoPlayer url={form.vimeoUrl.trim()} title={form.title || "影片預覽"} /></div>}
-      <label className="flex min-h-11 items-center gap-3 text-sm">
-        <input type="checkbox" className="h-5 w-5 shrink-0 accent-primary" checked={form.isPublic} disabled={!course.isActive && !form.isPublic} onChange={(event) => setForm({ ...form, isPublic: event.target.checked })} />
-        <span><b>免費試看</b>　{course.isActive ? "沒買課的會員也能看這一堂。" : "課程公開後才能打開，免得草稿被看到。"}</span>
-      </label>
+      <Field id={`${key}-summary`} label="這堂在教什麼" error={shownError("summary")}><textarea rows={2} {...bind("summary")} /></Field>
+      <Field id={`${key}-vimeoUrl`} label="Vimeo 影片網址（可以之後再補）" error={shownError("vimeoUrl")}><input type="url" placeholder="https://vimeo.com/123456789" {...bind("vimeoUrl")} /></Field>
+      <details open={more} onToggle={(event) => setMore(event.currentTarget.open)}>
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-bold text-primary">更多設定</summary>
+        <div className="space-y-4 pt-1">
+          <div className="max-w-xs"><Field id={`${key}-releaseDate`} label="開放時間" hint={course.isActive ? "空著：存檔後學員馬上看得到。" : "空著：課程公開後就看得到。"}><input type="datetime-local" {...bind("releaseDate")} /></Field></div>
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input type="checkbox" className="h-5 w-5 shrink-0 accent-primary" checked={form.isPublic} disabled={!course.isActive && !form.isPublic} onChange={(event) => setForm({ ...form, isPublic: event.target.checked })} />
+            <span><b>免費試看</b>　{course.isActive ? "沒買課的會員也能看。" : "課程公開後才能打開。"}</span>
+          </label>
+          {more && form.vimeoUrl.trim() && !errors.vimeoUrl && <div className="max-w-sm"><VimeoPlayer url={form.vimeoUrl.trim()} title={form.title || "影片預覽"} /></div>}
+          {lesson && <div className="flex flex-wrap items-center gap-x-4"><Link href={`/admin/lessons/${lesson.id}?courseId=${course.id}`} className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline">講義和作業（舊後台）</Link>{extra}</div>}
+        </div>
+      </details>
       {error && <ErrorBox message={error} />}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={busy || (!!lesson && !dirty)} className={primaryButton} data-testid={`button-save-${key}`}>{busy ? "儲存中…" : lesson ? "儲存單元" : "新增單元"}</button>
-        <button type="button" disabled={busy} onClick={onClose} className={plainButton}>{lesson ? "收起" : "取消"}</button>
-        {lesson && <Link href={`/admin/lessons/${lesson.id}?courseId=${course.id}`} className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline">講義、作業和其他設定（舊後台）</Link>}
+        <button type="submit" disabled={busy || (!!lesson && !dirty)} className={primaryButton} data-testid={`button-save-${key}`}>{busy ? "儲存中…" : lesson ? "儲存" : "新增"}</button>
+        <button type="button" disabled={busy} onClick={onClose} className={plainButton}>取消</button>
       </div>
     </form>
   );
@@ -117,7 +122,7 @@ export function BulkLessons({ course, onDirty, onClose, onSaved }: { course: New
       <Field id="bulk-lessons" label="一行一堂，後面寫分鐘數" error={without.length ? `這幾行少了分鐘數：${without.slice(0, 3).map((row) => row.title).join("、")}${without.length > 3 ? `，還有 ${without.length - 3} 行` : ""}` : undefined}>
         <textarea autoFocus rows={6} value={text} disabled={busy} onChange={(event) => setText(event.target.value)} placeholder={"整理常見問題 18\n把問題交給 AI 25\n測試回答 20"} className={inputClass} />
       </Field>
-      <div className="max-w-xs"><Field id="bulk-release" label="開放時間（整批一樣）" hint={course.isActive ? "空著的話，加完學員馬上看得到。" : "空著的話，課程公開後就看得到。"}><input type="datetime-local" value={releaseDate} disabled={busy} onChange={(event) => setReleaseDate(event.target.value)} className={inputClass} /></Field></div>
+      {course.isActive && <div className="max-w-xs"><Field id="bulk-release" label="開放時間（整批一樣）" hint="空著：加完學員馬上看得到。"><input type="datetime-local" value={releaseDate} disabled={busy} onChange={(event) => setReleaseDate(event.target.value)} className={inputClass} /></Field></div>}
       {error && <ErrorBox message={error} />}
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={busy || !rows.length || without.length > 0} className={primaryButton} data-testid="button-save-bulk">{busy ? `新增中 ${done}／${rows.length}` : rows.length ? `新增 ${rows.length} 堂` : "新增"}</button>

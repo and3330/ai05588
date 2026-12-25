@@ -1,10 +1,12 @@
 import React from "react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw, X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { STATE_LABEL, type CourseState } from "@/lib/student-new";
 
 export const inputClass = "w-full min-h-11 rounded-xl border border-border bg-background px-3 py-2 text-base focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-[invalid=true]:border-red-500";
 export const primaryButton = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50";
 export const plainButton = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-4 text-sm font-bold hover:bg-muted disabled:opacity-50";
+export const linkButton = "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-primary hover:bg-primary/10 disabled:opacity-40";
 export const iconButton = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30";
 
 const STATE_STYLE: Record<CourseState, string> = {
@@ -36,6 +38,55 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
 }
 
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : "操作失敗，請再試一次");
+
+/** 課程封面；沒有圖就用課名第一個字，清單才不會一排灰框。 */
+export function Cover({ url, title, className = "" }: { url: string | null; title: string; className?: string }) {
+  return url
+    ? <img src={url} alt="" className={`aspect-[16/10] shrink-0 rounded-xl border border-border object-cover ${className}`} />
+    : <span aria-hidden className={`flex aspect-[16/10] shrink-0 items-center justify-center rounded-xl bg-primary/10 text-2xl font-bold text-primary ${className}`}>{[...title.trim()][0] ?? "課"}</span>;
+}
+
+export type Message = { text: string; error?: boolean };
+/** 操作結果固定在畫面下方，捲到哪裡都看得到。成功的會自己消失，錯誤要按掉。 */
+export function MessageBar({ message, onClose }: { message: Message | null; onClose: () => void }) {
+  React.useEffect(() => {
+    if (!message || message.error) return;
+    const timer = window.setTimeout(onClose, 5000);
+    return () => window.clearTimeout(timer);
+  }, [message]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 flex justify-center md:bottom-6">
+      {message && (
+        <div role={message.error ? "alert" : undefined} data-testid={message.error ? "message-error" : "notice"}
+          className={`pointer-events-auto flex max-w-lg items-center gap-2 rounded-xl py-1 pl-4 pr-1 text-sm font-medium text-white shadow-lg ${message.error ? "bg-red-700" : "bg-foreground"}`}>
+          <span>{message.text}</span>
+          <button type="button" onClick={onClose} aria-label="關閉訊息" className="flex h-11 w-11 shrink-0 items-center justify-center"><X className="h-4 w-4" aria-hidden /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type Question = { title: string; text: string; yes: string; danger?: boolean };
+/** 重要動作前的確認視窗：const ok = await ask({...})。 */
+export function useAsk() {
+  const [question, setQuestion] = React.useState<(Question & { answer: (ok: boolean) => void }) | null>(null);
+  const ask = (next: Question) => new Promise<boolean>((resolve) => setQuestion({ ...next, answer: resolve }));
+  const close = (ok: boolean) => { question?.answer(ok); setQuestion(null); };
+  const dialog = (
+    <Dialog open={!!question} onOpenChange={(open) => { if (!open) close(false); }}>
+      <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl" data-testid="ask">
+        <DialogTitle className="pr-6 text-lg leading-snug">{question?.title}</DialogTitle>
+        <DialogDescription className="text-base text-foreground/80">{question?.text}</DialogDescription>
+        <div className="mt-2 flex flex-wrap justify-end gap-2">
+          <button type="button" className={plainButton} onClick={() => close(false)}>取消</button>
+          <button type="button" className={question?.danger ? primaryButton.replace("bg-primary", "bg-red-700").replace("hover:bg-primary/90", "hover:bg-red-800") : primaryButton} onClick={() => close(true)} data-testid="ask-yes">{question?.yes}</button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+  return { ask, dialog };
+}
 
 /** 有沒存的內容時，關分頁或點選單離開都先問一次。 */
 export function useLeaveGuard(dirty: boolean) {
