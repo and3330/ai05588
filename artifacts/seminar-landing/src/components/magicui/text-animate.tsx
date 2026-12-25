@@ -25,6 +25,8 @@ function TextAnimateBase({
   className?: string; once?: boolean; startOnView?: boolean;
 }) {
   const Component = elements[as];
+  // Build-time page text: the plain sentence once, not a second copy cut into letters.
+  if (import.meta.env.SSR) return <Component>{children}</Component>;
   const segments = by === "character" ? Array.from(children) : by === "line" ? children.split("\n") : children.split(/(\s+)/);
   const container: Variants = {
     hidden: { opacity: 1 },

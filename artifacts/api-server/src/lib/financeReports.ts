@@ -5,6 +5,7 @@ import { usersTable, purchasesTable, expensesTable, incomeRecordsTable, productP
 import { desc, eq, inArray } from "drizzle-orm";
 import { detectCountryFromPhone } from "./phone-country";
 import { loadFinanceSales } from "./financeSales";
+import { aiReferralLabel } from "./aiReferralSource";
 import { DIGITAL_FINANCE_PLAN_CODE, DIGITAL_FINANCE_PROJECT_LABEL } from "./digitalProductPolicy";
 
 export const FX_RATES_TO_TWD: Record<string, number> = {
@@ -750,7 +751,7 @@ export async function computeSourceStats({ hasRange, inRange }: { hasRange: bool
 
   const buckets = new Map<string, { source: string; orderCount: number; revenue: number }>();
   for (const p of purchases) {
-    const key = p.source && p.source.trim() ? p.source.trim() : "(未標記)";
+    const key = aiReferralLabel(p.source) ?? (p.source && p.source.trim() ? p.source.trim() : "(未標記)");
     let b = buckets.get(key);
     if (!b) {
       b = { source: key, orderCount: 0, revenue: 0 };

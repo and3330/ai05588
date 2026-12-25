@@ -227,7 +227,7 @@ export default function AiStarter() {
         <section id="schedule" className="scroll-mt-24 border-t border-border/60 py-12 sm:py-16" data-testid="starter-schedule">
           <div className={box}>
             <Head eyebrow="Schedule" title="免費實體講座時間" note="點選日期查看北、中、南場次，再到下方報名表選擇地區與梯次。名額以報名表為準。" />
-            <ClassCalendar courseSlug="ai-starter" />
+            {!import.meta.env.SSR && <ClassCalendar courseSlug="ai-starter" />}
           </div>
         </section>
 

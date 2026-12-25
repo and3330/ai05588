@@ -4,7 +4,13 @@
 
 ## Primary pages
 
-- [Home](https://noncodingai.com/): Main landing page for the Vibe Coding AI course — building your first automated income system.
+- [Home](https://noncodingai.com/): AI 大學 (AI University) — all courses, teachers, class schedule and common questions.
+- [AI 創業家 (AI Entrepreneur)](https://noncodingai.com/course/vibecoding/): 17-lesson online course on building a website, payments and automated sales with Vibe Coding, no programming needed.
+- [AI 大學幼幼班 (AI Starter)](https://noncodingai.com/course/ai-starter/): 3-hour in-person beginner class in Taipei, Taichung and Kaohsiung, Taiwan, designed for people over 50 who are new to AI.
+- [AI 超級員工 (AI Super Employee)](https://noncodingai.com/physical-classes/): one-day hands-on class, in person or live online, on setting up AI employees with Grok Bot.
+- [AI 國際講師培訓班 (AI Instructor Training)](https://noncodingai.com/course/ai-literacy-instructor/): training for people who want to teach AI to children and parents.
+- [AI 員工包 (AI Employee Pack)](https://noncodingai.com/ai-employee-pack/): downloadable guides and skill files for running AI employees yourself.
+- [AI Team Planner](https://noncodingai.com/ai-team/): describe your industry and get a suggested set of AI employees.
 - [Video Sales Letter](https://noncodingai.com/vsl/): In-depth video walkthrough of the Vibe Coding AI creator program.
 - [Global (English)](https://noncodingai.com/global/): English-language version of the main course landing page for international visitors.
 - [AI Video Course](https://noncodingai.com/course/ai-video/): Course page for using AI to produce commercial/marketing video content.

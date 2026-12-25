@@ -1,5 +1,6 @@
 import { db } from "@workspace/db";
 import { purchasesTable, ordersTable, courseBundlesTable, cohortRegistrationsTable } from "@workspace/db/schema";
+import { aiSourceFromOrderNote } from "./aiReferralSource";
 
 type Order = typeof ordersTable.$inferSelect;
 type Purchase = typeof purchasesTable.$inferSelect;
@@ -20,7 +21,7 @@ export function orderAsFinanceSale(order: Order, planCode = order.planCode): Pur
     channelFeeRate: null, channelFeeAmount: null, invoiceRequired: false, taxAmount: null,
     netAmount: null, invoiceSentAt: order.invoiceSentAt, ecpayInvoiceNo: null,
     ecpayInvoiceDate: null, ecpayInvoiceRandomNumber: null, ecpayInvoicedAt: null,
-    customerIdentifier: null, tier: null, region: null, source: null, gatewayTradeNo: null,
+    customerIdentifier: null, tier: null, region: null, source: aiSourceFromOrderNote(order.note), gatewayTradeNo: null,
   };
 }
 

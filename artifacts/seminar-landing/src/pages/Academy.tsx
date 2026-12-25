@@ -562,7 +562,7 @@ export default function Academy() {
         <section id="schedule" className="scroll-mt-24 pb-12 sm:pb-16" data-testid="academy-schedule">
           <div className="container mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <SectionHead eyebrow="Schedule" title="開班行事曆" note="實體班與線上直播班的上課日期。點日期看當天的課、剩幾個位子，可以直接報名。" />
-            <ClassCalendar />
+            {!import.meta.env.SSR && <ClassCalendar />}
           </div>
         </section>
 

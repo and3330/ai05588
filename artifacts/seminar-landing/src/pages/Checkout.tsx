@@ -1,3 +1,4 @@
+import { withAiReferral } from "../lib/aiReferral";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, CheckCircle, ArrowRight, ArrowLeft, ShieldCheck, Loader2, Crown, Star, BookOpen, Cpu, Users, Headphones, RefreshCw, Gift, Eye, EyeOff, MessageCircle, Phone, CreditCard, Banknote, Landmark, X, UserPlus, FileText, ScrollText, Globe } from "lucide-react";
@@ -135,11 +136,11 @@ export default function Checkout({ source, autoPartnerCode }: { source?: string;
     finally { setLoading(false); }
     return true;
   }
-  const checkoutSource =
+  const checkoutSource = withAiReferral(
     source ||
     (typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("src") || undefined
-      : undefined);
+      ? new URLSearchParams(window.location.search).get("src") || ""
+      : "")) || undefined;
   const [simplified, setSimplified] = useState(
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("lang") === "cn",
   );

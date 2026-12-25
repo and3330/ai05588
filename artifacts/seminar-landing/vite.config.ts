@@ -1,10 +1,12 @@
-import { defineConfig, type Plugin } from "vite";
+import { build, defineConfig, type Plugin, type ResolvedConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import fs from "fs";
+import { pathToFileURL } from "url";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import { PHYSICAL_CLASSES_BANNER } from "./src/config/physicalClassesBanner";
+import { injectReadableHtml, readableHtml } from "./prerenderText";
 
 interface RouteMeta {
   path: string;
@@ -272,6 +274,8 @@ function injectMeta(html: string, meta: RouteMeta): string {
     /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/,
     `<meta name="twitter:image" content="${ogImage}" />`,
   );
+  // For crawlers that do not run JavaScript; the inline script in index.html updates this same tag in browsers.
+  out = out.replace(/\s*<link rel="canonical"[^>]*>/, "").replace("</title>", `</title>\n    <link rel="canonical" href="${url}" />`);
   if (/<meta\s+property="og:url"/.test(out)) {
     out = out.replace(
       /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/,
@@ -305,7 +309,7 @@ function injectMeta(html: string, meta: RouteMeta): string {
 }
 
 function injectNoindex(html: string): string {
-  let out = html;
+  let out = html.replace(/\s*<link rel="canonical"[^>]*>/, "");
   out = out.replace(
     /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/,
     `<meta name="robots" content="noindex, nofollow" />`,
@@ -313,9 +317,44 @@ function injectNoindex(html: string): string {
   return out;
 }
 
+/**
+ * Puts the words of the public pages into their HTML files (which pages: src/entry-prerender.tsx).
+ * A page that cannot be rendered keeps its empty shell, exactly as before, so this can never stop a publish.
+ */
+async function writeReadablePages(outDirAbs: string, config: ResolvedConfig) {
+  const tempDir = path.join(outDirAbs, "..", ".prerender");
+  try {
+    await build({
+      configFile: false, root: config.root, base: config.base, mode: config.mode, logLevel: "error",
+      plugins: [react()],
+      resolve: { alias: config.resolve.alias, dedupe: ["react", "react-dom"] },
+      build: { ssr: "src/entry-prerender.tsx", outDir: tempDir, emptyOutDir: true, copyPublicDir: false, rollupOptions: { output: { entryFileNames: "entry.mjs" } } },
+    });
+    const entry = (await import(`${pathToFileURL(path.join(tempDir, "entry.mjs")).href}?t=${Date.now()}`)) as typeof import("./src/entry-prerender");
+    const done: string[] = [];
+    for (const routePath of Object.keys(entry.PRERENDERED_PAGES)) {
+      const target = path.join(outDirAbs, ...routePath.split("/").filter(Boolean), "index.html");
+      try {
+        const text = readableHtml(await entry.renderPage(routePath));
+        fs.writeFileSync(target, injectReadableHtml(fs.readFileSync(target, "utf-8"), text), "utf-8");
+        done.push(routePath);
+      } catch (error) {
+        console.error(`[prerender-text] ${routePath} keeps its empty shell:`, error);
+      }
+    }
+    console.log(`[prerender-text] wrote the text of ${done.length} pages: ${done.join(" ")}`);
+  } catch (error) {
+    console.error("[prerender-text] skipped, pages keep their empty shells:", error);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
 function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
+  let config: ResolvedConfig;
   return {
     name: "prerender-route-meta",
+    configResolved(resolved) { config = resolved; },
     // Both development and production use the academy's metadata as the shared shell.
     transformIndexHtml(html) {
       return injectMeta(html, {
@@ -331,7 +370,7 @@ function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
         },
       });
     },
-    closeBundle() {
+    async closeBundle() {
       const indexPath = path.join(outDirAbs, "index.html");
       if (!fs.existsSync(indexPath)) return;
       const indexHtml = fs.readFileSync(indexPath, "utf-8");
@@ -351,6 +390,8 @@ function prerenderRouteMetaPlugin(outDirAbs: string): Plugin {
       console.log(
         `[prerender-route-meta] wrote ${ROUTE_META.length} per-route HTML files, ${NOINDEX_ROUTES.length} noindex shells`,
       );
+      // Last, because every page above is copied from the home page's shell.
+      await writeReadablePages(outDirAbs, config);
     },
   };
 }

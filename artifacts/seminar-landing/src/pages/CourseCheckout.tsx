@@ -1,3 +1,4 @@
+import { withAiReferral } from "../lib/aiReferral";
 import { useEffect, useRef, useState } from "react";
 import { CartAddonReminder } from "../components/CartAddonReminder";
 import { CheckoutCoursePicker } from "../components/CheckoutCoursePicker";
@@ -162,7 +163,7 @@ export default function CourseCheckout() {
   // Where the buyer came from, kept in the values the older founder page recorded
   // ("webout", or whatever ?src= carried); otherwise the page names itself.
   const entrySource = matchesWebout ? "webout" : (entryParams.get("src") || "").trim().slice(0, 40) || undefined;
-  const checkoutSource = entrySource || `product_checkout:${productSlug || "ai-video"}`;
+  const checkoutSource = withAiReferral(entrySource || `product_checkout:${productSlug || "ai-video"}`);
   useSimplified(entryParams.get("lang") === "cn");
   async function payPhysical(gateway: Gateway, installment?: number) {
     // Every gateway enters here before its online fallback. A missing required
@@ -824,7 +825,7 @@ export default function CourseCheckout() {
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
-          source: isGenericCheckout ? checkoutSource : "ai_video_checkout",
+          source: isGenericCheckout ? checkoutSource : withAiReferral("ai_video_checkout"),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -922,7 +923,7 @@ export default function CourseCheckout() {
         partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
         contractVersion: CONTRACT_VERSION,
       };
-      const pre = await fetch("/api/stripe/pre-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, source: entrySource }) });
+      const pre = await fetch("/api/stripe/pre-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, source: withAiReferral(entrySource ?? "") || undefined }) });
       const preData = await pre.json().catch(() => ({}));
       if (!pre.ok) { setError(preData.message || "建立訂單失敗"); return; }
       const res = await fetch("/api/pay4u/landing-checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, preOrderId: preData.preOrderId }) });
@@ -959,7 +960,7 @@ export default function CourseCheckout() {
           contractVersion: CONTRACT_VERSION,
           referralCode: effectiveReferralCode(),
           partnerCode: hasPartnerCode && partnerApplied ? partnerApplied.code : undefined,
-          source: isGenericCheckout ? checkoutSource : "ai_video_checkout",
+          source: isGenericCheckout ? checkoutSource : withAiReferral("ai_video_checkout"),
         }),
       });
       const data = await res.json();
