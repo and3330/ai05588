@@ -16,6 +16,7 @@ import { levelHasOrderDependencies, RETIREMENT_MESSAGE } from "../lib/catalogRet
 import { requireSameOrigin } from "../lib/require-same-origin";
 import { voucherRedemptionEnabled, setVoucherRedemption } from "../lib/voucher-redemption-policy";
 import { requireCourseOperations } from "../lib/courseOperationsAccess";
+import { countCourseLearners, getCourseLessonUsage, lessonDeleteBlock } from "../lib/lessonUsage";
 
 const router: IRouter = Router();
 
@@ -462,6 +463,19 @@ router.put("/admin/courses/:id", requireAdmin, async (req, res) => {
   } catch (err) {
     console.error("Admin update course error:", err);
     res.status(500).json({ message: "更新失敗" });
+  }
+});
+
+// 新建課後台用（唯讀）：這門課有幾位學員、每一堂能不能刪和原因。
+router.get("/admin/courses/:id/lesson-usage", requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) { res.status(400).json({ message: "無效 ID" }); return; }
+  try {
+    const [learners, usage] = await Promise.all([countCourseLearners(db, id), getCourseLessonUsage(db, id)]);
+    res.json({ learners, lessons: usage.map((row) => ({ ...row, deleteBlock: lessonDeleteBlock(row) })) });
+  } catch (err) {
+    console.error("Admin course lesson usage error:", err);
+    res.status(500).json({ message: "伺服器錯誤" });
   }
 });
 

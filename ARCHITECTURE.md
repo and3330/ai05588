@@ -80,6 +80,7 @@ pnpm monorepo（Node 24、TypeScript、Express 5、PostgreSQL + Drizzle、OpenAP
 - 其他後台 API 已拆在獨立檔：`admin-integrations.ts`、`admin-promo-codes.ts`、`newsletter.ts`、`referral.ts`。
 - 電子報收件對象有兩種：訂閱者標籤（`target_tags`），或課程學員（`newsletter_campaigns.target_course_ids`，名單由 `lib/newsletterCourseAudience.ts` 在寄出當下依課程擁有權計算，排除已退訂者，不會把學員加進訂閱者名單）。
 - 前端後台頁：`artifacts/student-portal/src/pages/admin/admin-<功能>.tsx`，一頁對一個功能。
+- **新建課後台（試用，只給 admin）**：`/student-portal/student-new`（只打 `/student-new` 會由 `seminar-landing` 轉過去），課程和單元在同一頁管理，跟舊課程中心用同一份資料和 API。頁面 `pages/student-new.tsx`、元件 `components/student-new/`、規則 `lib/student-new.ts`。不在 `/admin` 底下，所以權限靠 `lib/admin-nav.ts` 的登記（`App.tsx`、`sidebar-layout.tsx` 都照它擋）。刪除單元走 `DELETE /admin/lessons/:id?onlyIfUnused=1`：有學員進度、作業或權限用到就拒絕，刪完補齊編號（`lib/lessonUsage.ts`）；舊後台不帶參數，行為沒變。
 - 將來若要拆 `admin.ts`，照上面的區塊一次拆一塊成 `routes/admin/<區塊>.ts`，先拆 `finance`、`users`。
 
 ## 四、改東西前要知道的

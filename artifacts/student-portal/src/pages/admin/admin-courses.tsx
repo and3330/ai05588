@@ -449,7 +449,7 @@ function BasicFields({ form, setForm, isNew }: { form: BasicForm; setForm: (f: B
  * Cover image: pick a file and it is uploaded, or paste an address. Uploading reuses the
  * admin image endpoint the articles editor already uses.
  */
-function CoverField({ value, onChange, inputClass }: { value: string; onChange: (url: string) => void; inputClass: string }) {
+export function CoverField({ value, onChange, inputClass }: { value: string; onChange: (url: string) => void; inputClass: string }) {
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   async function upload(file: File | undefined) {

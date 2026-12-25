@@ -10,6 +10,8 @@ export function AdminSectionNav({ role }: { role: AdminRole }) {
   const hit = findAdminChild(location);
   if (!hit) return null;
   if (!hit.child.roles.includes(role)) return null;
+  // 新建課後台打開某一門課時只留「所有課程」返回鍵。
+  if (hit.child.href === "/student-new" && new URLSearchParams(search).has("course")) return null;
   const { group, section, child } = hit;
   const kids = visibleChildren(section, role);
   if (kids.length < 2 && !section.note) return null;
