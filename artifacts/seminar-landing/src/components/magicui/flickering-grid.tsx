@@ -14,6 +14,7 @@ export function FlickeringGrid({
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   const rgba = useMemo(() => {
+    if (import.meta.env.SSR) return "rgba(0,0,0,"; // no canvas while the page text is written at build time
     const c = document.createElement("canvas"); c.width = c.height = 1;
     const ctx = c.getContext("2d"); if (!ctx) return "rgba(0,0,0,";
     ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1);

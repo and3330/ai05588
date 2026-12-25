@@ -267,6 +267,14 @@ from = "/academy/"
 to = "/academy/index.html"
 
 [[services.production.rewrites]]
+from = "/seminar-thanks/ai-starter-kids"
+to = "/seminar-thanks/ai-starter-kids/index.html"
+
+[[services.production.rewrites]]
+from = "/seminar-thanks/ai-starter-kids/"
+to = "/seminar-thanks/ai-starter-kids/index.html"
+
+[[services.production.rewrites]]
 from = "/physical-classes/thanks/vibecoding"
 to = "/physical-classes/thanks/vibecoding/index.html"
 

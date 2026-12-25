@@ -45,10 +45,10 @@ export function FreeSeminarCard() {
           把 AI 變成一個可實際運行、產生收入的事業
         </p>
 
-        <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold">
+        {!import.meta.env.SSR && <div className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold">
           <Flame className="h-4 w-4 text-orange-500" />
           <span>已有 {formatCommunityCount()} 人加入學習</span>
-        </div>
+        </div>}
       </div>
 
       <div className="space-y-4 p-5 sm:p-6">
@@ -85,7 +85,7 @@ export function FreeSeminarCard() {
           <span>請務必加入 LINE 領取 100 萬創業公式</span>
         </div>
 
-        {remaining !== null && (
+        {!import.meta.env.SSR && remaining !== null && (
           <div className="rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 to-accent/10 p-3">
             <div className="mb-2 flex items-center justify-center gap-1.5">
               <Clock3 className="h-3.5 w-3.5 text-primary" />

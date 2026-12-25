@@ -773,7 +773,7 @@ export default function AiVideoCourse() {
               </motion.div>
 
               {/* Mobile-only compact pricing & countdown card */}
-              <motion.div
+              {!import.meta.env.SSR && <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: 0.3 }}
@@ -826,7 +826,7 @@ export default function AiVideoCourse() {
                   立即查看方案 / 結帳
                   <ArrowRight className="w-4 h-4" />
                 </button>
-              </motion.div>
+              </motion.div>}
             </section>
 
             {/* Highlights — 4 大殺手級價值主張 */}

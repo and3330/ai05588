@@ -1,3 +1,4 @@
+import { withAiReferral } from "../lib/aiReferral";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronUp, Loader2, ShieldCheck, Check, Eye, EyeOff, MapPin, Monitor } from "lucide-react";
 import { useCohorts, isBookable, taipeiDate, twd, dispatchCohortPayment, canSelectPhysical, newStudentPrice, alumniPrice, type Gateway, type CohortPayment } from "../lib/cohorts";
@@ -174,7 +175,7 @@ export function DualCourseCheckout({ onBackToSingle, courses = DUAL_COURSES }: {
           items: items.map(i => ({ planCode: i.plan!.code, cohortId: i.hasCohort ? i.cs.selected!.id : undefined, addonIds: i.addons.length ? i.addons.map(a => a.id) : undefined })),
           gateway, installment: option?.installment, paymentMethod: option?.paymentMethod,
           name: name.trim(), email: email.trim(), phone: `${cc}${phone.trim().replace(/^0+/, "")}`, password,
-          contractVersion: CONTRACT_VERSION, referralCode: localStorage.getItem("referral_code") || undefined, source: "dual_course_checkout",
+          contractVersion: CONTRACT_VERSION, referralCode: localStorage.getItem("referral_code") || undefined, source: withAiReferral("dual_course_checkout"),
         }),
       });
       const data = await res.json().catch(() => ({}));

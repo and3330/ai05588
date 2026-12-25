@@ -163,7 +163,7 @@ export function PhysicalClassesStory() {
 export function PhysicalClassesFloatingNav() {
   return <nav aria-label="免費說明會報名入口" data-testid="floating-nav" className="fixed inset-x-0 bottom-0 z-50 lg:hidden border-t border-white/20 bg-violet-700 text-white shadow-[0_-4px_24px_rgba(109,40,217,0.25)]">
     <div className="mx-auto grid max-w-xl grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-center gap-2 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-      <StaffWebinarCountdown compact />
+      {!import.meta.env.SSR && <StaffWebinarCountdown compact />}
       <a href="#experience-register" data-testid="floating-register" onClick={event => {
         const target = document.getElementById("experience-register");
         if (!target) return;
@@ -225,14 +225,14 @@ export function PhysicalClassesRegisterCard() {
   return <div data-testid="register-card" className="pc-card overflow-hidden">
     <div className="pc-card-head px-4 py-3">
       <h2 className="text-lg font-black leading-tight">報名 AI 超級員工</h2>
-      <div className="mt-2" data-testid="staff-registration-count">
+      {!import.meta.env.SSR && <div className="mt-2" data-testid="staff-registration-count">
         <p className={`text-xs font-bold leading-normal ${MUTED}`}>
           已有 <strong className="mx-0.5 text-lg font-black tabular-nums text-primary">{STAFF_WEBINAR_CONFIRMED_REGISTRATIONS.toLocaleString("zh-TW")}</strong> 人報名本次說明會
         </p>
         <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-primary/10">
           <div className="h-full w-full rounded-full bg-gradient-to-r from-primary to-blue-500" />
         </div>
-      </div>
+      </div>}
     </div>
     <div className="space-y-4 p-5">
       <div className="pc-inset p-4">
@@ -245,7 +245,7 @@ export function PhysicalClassesRegisterCard() {
         <Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
         <p className="font-black text-[hsl(var(--pc-deep))]">報名直播即送 {CFG.toolName} 個人助理懶人包！</p>
       </div>
-      <StaffWebinarCountdown />
+      {!import.meta.env.SSR && <StaffWebinarCountdown />}
       <div data-testid="staff-webinar-price" className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div>
           <p className={`text-xs font-bold ${MUTED}`}>說明會費用</p>

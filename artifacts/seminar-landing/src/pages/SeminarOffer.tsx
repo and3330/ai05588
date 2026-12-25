@@ -1,3 +1,4 @@
+import { withAiReferral } from "../lib/aiReferral";
 import { useEffect, useRef, useState } from "react";
 import { Check, Gift, ShieldCheck } from "lucide-react";
 import { Footer } from "../components/Footer";
@@ -229,7 +230,7 @@ export default function SeminarOffer() {
           gateway: gateway!.gateway, installment: gateway!.installment, paymentMethod: gateway!.paymentMethod,
           name: user ? user.name : name.trim(), email: user ? user.email : email.trim(), password: user ? undefined : password, phone,
           partnerCode: code ? code.code : undefined,
-          contractVersion: CONTRACT_VERSION, referralCode: localStorage.getItem("referral_code") || undefined, source: `seminar_offer:${card}`,
+          contractVersion: CONTRACT_VERSION, referralCode: localStorage.getItem("referral_code") || undefined, source: withAiReferral(`seminar_offer:${card}`),
           ...(needsMode ? { attendanceConsent: true, attendancePolicyVersion: catalogue!.policy!.version } : {}),
         }),
       });

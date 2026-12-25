@@ -1,3 +1,4 @@
+import { withAiReferral } from "../lib/aiReferral";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { staffPixel } from "../lib/staffPixel";
 import { useCohorts, isBookable, twd, dispatchCohortPayment, type Cohort, type CohortPayment, type Gateway } from "../lib/cohorts";
@@ -242,7 +243,7 @@ export default function StaffPackageRegister() {
           name: user ? user.name : name.trim(), email: user ? user.email : email.trim(),
           password: user ? undefined : password, phone, contractVersion: CONTRACT_VERSION,
           partnerCode: appliedQuote?.code || undefined,
-          referralCode: localStorage.getItem("referral_code") || undefined, source: isEnt ? "entrepreneur_shared_checkout" : "staff_package_checkout",
+          referralCode: localStorage.getItem("referral_code") || undefined, source: withAiReferral(isEnt ? "entrepreneur_shared_checkout" : "staff_package_checkout"),
           ...(needConsent ? { attendanceConsent: true, attendancePolicyVersion: policy!.version } : {}),
         }),
       });
