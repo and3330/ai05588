@@ -1,5 +1,6 @@
 import app from "./app";
 import { migrateCohortDelivery, migrateReplaysAndSeminars } from "./lib/migrateCohortDelivery";
+import { migrateSocialLogin } from "./lib/migrateSocialLogin";
 import { migrateNewsletterApproval } from "./lib/newsletterSend";
 import { migrateNewsletterSequences } from "./lib/newsletterSequence";
 import { db, pool } from "@workspace/db";
@@ -145,6 +146,7 @@ async function startup() {
     await migrateReplaysAndSeminars();
     await migrateNewsletterApproval();
     await migrateNewsletterSequences();
+    await migrateSocialLogin();
   }
   await ensureAdmin();
   await seedTestAccounts();

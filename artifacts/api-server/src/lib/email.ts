@@ -1246,3 +1246,45 @@ export async function sendUpgradeConfirmationEmail(options: {
   }
   return result;
 }
+
+const escapeForEmail = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+const signInEmail = (title: string, body: string) => `
+        <div style="font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #374151; line-height: 1.8;">
+          <div style="text-align: center; margin-bottom: 32px;">
+            <h1 style="color: #7c3aed; font-size: 22px; margin: 0;">AI大學|AI University</h1>
+            <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">${title}</p>
+          </div>
+          ${body}
+          ${FOOTER_BILINGUAL}
+        </div>
+  `;
+
+/** The code expires in minutes, so it is sent directly. The code itself must never be logged. */
+export async function sendLoginCodeEmail(options: { to: string; code: string }): Promise<boolean> {
+  return sendDirectEmail({
+    to: options.to,
+    subject: `登入驗證碼 ${options.code} | AI大學|AI University`,
+    html: signInEmail("登入驗證碼 / Sign-in Code", `
+          <p style="font-size: 16px;">請在登入畫面輸入這組驗證碼：</p>
+          ${en("Enter this code on the sign-in page:")}
+          <p style="text-align: center; font-size: 36px; font-weight: bold; letter-spacing: 8px; color: #7c3aed; margin: 24px 0;">${options.code}</p>
+          <p>驗證碼 10 分鐘內有效。請不要把它告訴任何人。如果不是您本人要登入，請忽略這封信。</p>
+          ${en("The code is valid for 10 minutes. Never share it. If this wasn't you, please ignore this email.")}`),
+  });
+}
+
+export async function sendSocialLinkedEmail(options: { to: string; name: string; providerName: string; passwordDisabled: boolean }): Promise<boolean> {
+  return sendDirectEmail({
+    to: options.to,
+    subject: `您的帳號已可用 ${options.providerName} 登入 | AI大學|AI University`,
+    html: signInEmail("登入方式更新 / Sign-in Update", `
+          <p style="font-size: 16px;">嗨 ${escapeForEmail(options.name)}，</p>
+          <p>您的帳號已連結 ${options.providerName}，之後按一下就能登入。</p>
+          ${en(`Your account can now be signed in to with ${options.providerName}.`)}
+          ${options.passwordDisabled ? `<p>為了安全，這個帳號原本的密碼已停用。想繼續用密碼登入，請到登入頁按「忘記密碼」重新設定。</p>
+          ${en("For your security, the previous password was turned off. Use \"Forgot password\" to set a new one.")}` : ""}
+          <p>如果這不是您本人的操作，請直接回覆這封信告訴我們。</p>
+          ${en("If this wasn't you, please reply to this email.")}`),
+  });
+}
