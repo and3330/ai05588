@@ -4,6 +4,7 @@ import { useGetMe } from "@workspace/api-client-react";
 import { findAdminChild } from "./lib/admin-nav";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Login from "./pages/login";
+import LoginConnect from "./pages/login-connect";
 import Register from "./pages/register";
 import Dashboard from "./pages/dashboard";
 import MyCourses from "./pages/my-courses";
@@ -170,6 +171,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/login" component={Login} />
+      <Route path="/login/connect" component={LoginConnect} />
       <Route path="/forgot-password" component={ForgotPassword} />
       <Route path="/reset-password" component={ResetPassword} />
       <Route path="/register" component={Register} />

@@ -239,7 +239,7 @@ React + Vite student learning portal for "Nocoding AI 大學".
 
 ### Member Notifications
 - Member push messages only sent if `users.line_user_id` is populated
-- LINE Login integration for member binding (future feature — `line_user_id` column ready)
+- Google and LINE sign-in for students: see `docs/social-login.md`. It uses its own secrets (`GOOGLE_LOGIN_*`, `LINE_LOGIN_*`) and does not fill `line_user_id`
 
 ### LINE AI 客服機器人（小N）
 - **Webhook endpoint**: `POST /api/line/webhook` (registered before JSON parser in app.ts, uses express.raw)
