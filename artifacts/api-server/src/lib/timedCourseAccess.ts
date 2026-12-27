@@ -7,7 +7,7 @@ import type { DbExecutor } from "./userEvents";
 
 export const MONTHLY_LIVE_PLAN = "ai-staff-monthly-live-year";
 export const STAFF_COURSES = ["ai-staff-gorkbot", "vibecoding"];
-/** Courses a one-year right may cover: the package's own, and the ones 大學陪跑班 adds. */
+/** Courses a one-year right may cover: the package's own, and the ones AI 大學全修班 adds. */
 export const TIMED_COURSES = [...STAFF_COURSES, "ai-starter", "ai-middle", "ai-video"];
 export type TimedContentSnapshot = {
   version: 1; mode: "timed"; planCode: string; kind: "recordings" | "monthly_live"; months: 12;
