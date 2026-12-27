@@ -38,11 +38,11 @@ export async function seedCourses(writer: Pick<typeof db, "insert"> = db) {
       sortOrder: 3,
       isActive: true,
     }).onConflictDoNothing({ target: coursesTable.slug });
-    // AI 大學幼幼班: the first of the three stages. Created unopened and with no sale plan;
+    // AI 小學 (sold as 幼幼班 until 2026-12-27; see renameStarterCourse): the first of the three stages. Created unopened and with no sale plan;
     // units, plans and the opening are set in the course centre.
     await writer.insert(coursesTable).values({
       slug: "ai-starter",
-      title: "AI大學幼幼班｜全齡學AI的入門必修課",
+      title: "AI 小學｜全齡學AI的入門必修課",
       subtitle: "全年齡都能上，一支手機就能學",
       description: "14 支短影片，從 AI 名詞、ChatGPT、Canva、CapCut、NotebookLM 四個工具到 5 個實作，最後用 AI 創意工坊做出你自己的第一支 AI 影片。",
       landingUrl: "/course/ai-starter",

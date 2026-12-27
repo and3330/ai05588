@@ -112,7 +112,7 @@ export function SeminarOfferPanel() {
               <Label htmlFor="seminar-offer-enabled">開放這一頁收單（關掉後頁面顯示未開放，也無法用這些價格付款）</Label>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {field("seminar-offer-starter", "小學班（TWD 元）", starter, setStarter, "開通幼幼班課程，另含一張選課券，學員付款後到後台選梯次。")}
+              {field("seminar-offer-starter", "小學班（TWD 元）", starter, setStarter, "開通 AI 小學課程，另含一張選課券，學員付款後到後台選梯次。")}
               {field("seminar-offer-middle", "中學班（TWD 元）", middle, setMiddle, "開通中學班課程與小學班，兩班各一張選課券。")}
               {field("seminar-offer-entrepreneur", "AI 創業家（TWD 元）", entrepreneur, setEntrepreneur, "單買 AI 創業家的價格。")}
               {field("seminar-offer-staff", "AI 超級員工（TWD 元）", staff, setStaff, "單買 AI 超級員工的價格，實體與直播同價。")}
@@ -132,12 +132,12 @@ export function SeminarOfferPanel() {
               <p className="text-xs text-muted-foreground">沒勾的方案不會出現在頁面上，也無法用說明會價格付款。</p>
               {!hidden.includes("starter") && offer.starter?.available !== true && (
                 <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="seminar-offer-starter-warning">
-                  小學班目前無法在這一頁販售：需要一個上架中、含選課券（實體或直播）的幼幼班方案。請到方案管理確認後再回來看；在那之前頁面上的小學班會顯示「目前未開放」。
+                  小學班目前無法在這一頁販售：需要一個上架中、含選課券（實體或直播）的AI 小學方案。請到方案管理確認後再回來看；在那之前頁面上的小學班會顯示「目前未開放」。
                 </p>
               )}
               {!hidden.includes("middle") && offer.middle?.available !== true && (
                 <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="seminar-offer-middle-warning">
-                  中學班目前無法在這一頁販售：需要上架中、含選課券的中學班方案，而且幼幼班也要有含選課券的方案。請到方案管理確認。
+                  中學班目前無法在這一頁販售：需要上架中、含選課券的中學班方案，而且AI 小學也要有含選課券的方案。請到方案管理確認。
                 </p>
               )}
             </fieldset>
@@ -150,7 +150,7 @@ export function SeminarOfferPanel() {
                   {gift.title}
                 </label>
               ))}
-              <p className="text-xs text-muted-foreground">勾選的課付款後一起開通一年，訂單上各列一筆 0 元。小學班就是「幼幼班」課程。</p>
+              <p className="text-xs text-muted-foreground">勾選的課付款後一起開通一年，訂單上各列一筆 0 元。小學班就是「AI 小學」課程。</p>
             </fieldset>
             <Button type="submit" disabled={saving} data-testid="button-save-seminar-offer">{saving ? "儲存中…" : "儲存說明會方案"}</Button>
             {saved && <p role="status" className="text-sm text-muted-foreground" data-testid="seminar-offer-saved">說明會方案已儲存。</p>}

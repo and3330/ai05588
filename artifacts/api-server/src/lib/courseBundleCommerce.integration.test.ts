@@ -687,7 +687,17 @@ test("seminar page sells 中學班 with 小學班, and 大學陪跑班 with ever
     // 大學陪跑班: 39,800, five courses for one year, three vouchers, the meetings on the order.
     const university=await reserveCourseBundle(tx,{...base(1),seminarOfferCode:"seminar",bundleOfferCode:"entrepreneur-staff-physical",
       attendanceConsent:true,attendancePolicyVersion:STAFF_ATTENDANCE_POLICY.version,items:[{planCode:STAFF_PACKAGE_CODES.physical},{planCode:"ai-staff-monthly-live-year"}]});
-    assert.equal(university.amountTwd,39800); assert.equal(university.discountTwd,0);
+    assert.equal(university.amountTwd,39800);
+    // 12 months: ECPay and 大學陪跑班 only.
+    const uni={seminarOfferCode:"seminar",bundleOfferCode:"entrepreneur-staff-physical",attendanceConsent:true,attendancePolicyVersion:STAFF_ATTENDANCE_POLICY.version,items:[{planCode:STAFF_PACKAGE_CODES.physical},{planCode:"ai-staff-monthly-live-year"}]};
+    const twelve=await reserveCourseBundle(tx,{...base(2),...uni,gateway:"ecpay",installment:12});
+    assert.equal(twelve.amountTwd,39800); assert.equal(twelve.checkoutData.installment,12);
+    await assert.rejects(reserveCourseBundle(tx,{...base(2),...uni,gateway:"newebpay",installment:12}),/12 期/);
+    await assert.rejects(reserveCourseBundle(tx,{...base(2),gateway:"ecpay",installment:12,seminarOfferCode:"seminar",items:middleItems}),/12 期/);
+    await assert.rejects(reserveCourseBundle(tx,{...base(2),gateway:"ecpay",installment:12,items:[{planCode:"ai-starter-physical"}]}),/12 期/);
+    await assert.rejects(reserveCourseBundle(tx,{...base(2),gateway:"ecpay",installment:12,seminarOfferCode:"seminar",bundleOfferCode:"entrepreneur-staff-physical",items:middleItems}),/內容不符/);
+    // 中學班 keeps 3 and 6.
+    assert.equal((await reserveCourseBundle(tx,{...base(2),gateway:"ecpay",installment:6,seminarOfferCode:"seminar",items:middleItems})).amountTwd,18800); assert.equal(university.discountTwd,0);
     assert.match(university.items[0].planTitle,/大學陪跑班/);
     assert.deepEqual(university.checkoutData.coaching,{meetings:12,days:180});
     assert.deepEqual(await settle(university),["ai-middle","ai-staff-gorkbot","ai-starter"]);
@@ -701,5 +711,28 @@ test("seminar page sells 中學班 with 小學班, and 大學陪跑班 with ever
       const forGood=await tx.select().from(s.courseEnrollmentsTable).where(and(eq(s.courseEnrollmentsTable.userId,users[1].id),eq(s.courseEnrollmentsTable.courseId,id)));
       assert.equal(forGood.length,0,`${slug} is not opened for good`);
     }
+  });
+});
+
+test("幼幼班 is renamed AI 小學 once; a later admin name is kept (rollback)",async()=>{
+  const {renameStarterCourse,newStarterName}=await import("./renameStarterCourse");
+  assert.equal(newStarterName("AI大學幼幼班｜全齡學AI的入門必修課"),"AI 小學｜全齡學AI的入門必修課");
+  assert.equal(newStarterName("幼幼班實體課(北、中、南）"),"AI 小學實體課(北、中、南）");
+  assert.equal(newStarterName("三人同行實體課(北、中、南）"),"三人同行實體課(北、中、南）");
+  await rollback(async tx=>{
+    const title=async()=>(await tx.select().from(s.coursesTable).where(eq(s.coursesTable.slug,"ai-starter")))[0].title;
+    const set=(value:string)=>tx.update(s.coursesTable).set({title:value}).where(eq(s.coursesTable.slug,"ai-starter"));
+    await tx.delete(s.commerceSettingsTable).where(eq(s.commerceSettingsTable.key,"starter_course_renamed_2026_12_27"));
+    await set("AI大學幼幼班｜全齡學AI的入門必修課");
+    const [product]=await tx.select().from(s.productsTable).where(eq(s.productsTable.slug,"ai-starter"));
+    const before=await tx.select().from(s.productPlansTable).where(eq(s.productPlansTable.productId,product.id));
+    await renameStarterCourse(tx);
+    assert.equal(await title(),"AI 小學｜全齡學AI的入門必修課");
+    const plans=await tx.select().from(s.productPlansTable).where(eq(s.productPlansTable.productId,product.id));
+    assert.ok(plans.every(p=>!p.title.includes("幼幼班")));
+    assert.deepEqual(plans.map(p=>[p.code,p.price,p.isActive]).sort(),before.map(p=>[p.code,p.price,p.isActive]).sort(),"only titles change");
+    await set("幼幼班 admin choice");
+    await renameStarterCourse(tx);
+    assert.equal(await title(),"幼幼班 admin choice");
   });
 });

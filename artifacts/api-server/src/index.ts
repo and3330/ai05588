@@ -10,6 +10,7 @@ import { seedProducts } from "./seed-products";
 import { seedDigitalProducts } from "./seed-digital-products";
 import { applyConfirmedCatalog } from "./lib/applyConfirmedCatalog";
 import { seedCourses } from "./seed-courses";
+import { renameStarterCourse } from "./lib/renameStarterCourse";
 import bcrypt from "bcryptjs";
 
 /** Campaigns left in "sending" by a restart are resumed by the newsletter scheduler, skipping recipients already sent. */
@@ -151,6 +152,8 @@ async function startup() {
   await seedLessons();
   await seedCourses();
   await seedProducts();
+  // A failed rename must not stop the site from starting; it is tried again next time.
+  await db.transaction(renameStarterCourse).catch(err => console.error("[rename-starter] failed:", err));
   await seedDigitalProducts();
   await migrateEmbeddingDimension();
   await migrateCourseAccessLevels();

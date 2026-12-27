@@ -128,9 +128,12 @@ export function validateBundleInput(input: BundleInput) {
   if (input.installment !== undefined && (!Number.isSafeInteger(input.installment) || input.installment <= 0)) throw new CohortCheckoutError("分期期數無效");
   if (["stripe", "airwallex"].includes(input.gateway) && input.installment) throw new CohortCheckoutError("此金流不支援分期");
   if (input.gateway !== "newebpay" && method && !["card", "credit"].includes(method)) throw new CohortCheckoutError("此金流不支援所選付款方式");
-  if (input.gateway === "ecpay" && input.installment && ![3, 6].includes(input.installment)) throw new CohortCheckoutError("綠界僅支援 3 或 6 期");
+  // 12 months is offered for 大學陪跑班 alone: a seminar order with a bundle code is that plan or is refused.
+  const university = input.seminarOfferCode !== undefined && input.bundleOfferCode !== undefined;
+  if (input.installment === 12 && !(input.gateway === "ecpay" && university)) throw new CohortCheckoutError("只有大學陪跑班可用綠界分 12 期，其他方案請選 3 或 6 期");
+  if (input.gateway === "ecpay" && input.installment && ![3, 6, 12].includes(input.installment)) throw new CohortCheckoutError("綠界僅支援 3 或 6 期");
   if (input.gateway === "pay4u" && input.installment && input.installment !== 3) throw new CohortCheckoutError("Pay4U 僅支援 3 期");
-  if (input.gateway === "newebpay" && input.installment && (! [3, 6, 12, 18, 24, 30].includes(input.installment) || (method && !["credit", "card"].includes(method)))) throw new CohortCheckoutError("分期付款條件無效");
+  if (input.gateway === "newebpay" && input.installment && (! [3, 6].includes(input.installment) || (method && !["credit", "card"].includes(method)))) throw new CohortCheckoutError("分期付款條件無效");
 }
 export { sessionsOverlap } from "./cohortCommerce";
 export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<Bundle> {

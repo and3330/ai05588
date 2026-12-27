@@ -50,8 +50,8 @@ router.put("/admin/dual-course-offer",requireSameOrigin,admin,run(async (req,res
   for (const tier of [tripleDiscountTwd,quadDiscountTwd]) {
     if (tier !== undefined && (!Number.isSafeInteger(tier) || tier < 0)) throw new CohortCheckoutError("三門與四門以上的折扣須為非負整數");
   }
-  if (starterAddonPriceTwd !== undefined && (!Number.isSafeInteger(starterAddonPriceTwd) || starterAddonPriceTwd < 0)) throw new CohortCheckoutError("幼幼班加購價須為非負整數");
-  if (starterFreeFromCourses !== undefined && (!Number.isSafeInteger(starterFreeFromCourses) || starterFreeFromCourses < 2 || starterFreeFromCourses > MAX_ORDER_COURSES)) throw new CohortCheckoutError(`幼幼班免費的門數須為 2 到 ${MAX_ORDER_COURSES} 的整數`);
+  if (starterAddonPriceTwd !== undefined && (!Number.isSafeInteger(starterAddonPriceTwd) || starterAddonPriceTwd < 0)) throw new CohortCheckoutError("AI 小學加購價須為非負整數");
+  if (starterFreeFromCourses !== undefined && (!Number.isSafeInteger(starterFreeFromCourses) || starterFreeFromCourses < 2 || starterFreeFromCourses > MAX_ORDER_COURSES)) throw new CohortCheckoutError(`AI 小學免費的門數須為 2 到 ${MAX_ORDER_COURSES} 的整數`);
   // A tier left out of the request keeps whatever was stored before.
   const previous = await readDualCourseOffer() as { tripleDiscountTwd?: unknown; quadDiscountTwd?: unknown; starterAddonPriceTwd?: unknown; starterFreeFromCourses?: unknown };
   const keep = (sent: unknown, stored: unknown) => sent ?? (Number.isSafeInteger(stored) ? stored : undefined);

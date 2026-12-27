@@ -537,7 +537,7 @@ export default function CourseCheckout() {
   const pairDiscountTwd = tierCourses < 2 || !pairOffer ? 0
     : Math.min(tierCourses >= 4 ? pairOffer.quadDiscountTwd : tierCourses === 3 ? pairOffer.tripleDiscountTwd : pairOffer.discountTwd, basePrice + extrasTwd - starterSavingTwd);
   const orderTotalTwd = payableTotal / 100 + extrasTwd - starterSavingTwd - pairDiscountTwd;
-  const starterSavingLabel = starterNowTwd === 0 ? "幼幼班免費送" : `幼幼班加購價 ${formatPlanMoney(starterNowTwd)}`;
+  const starterSavingLabel = starterNowTwd === 0 ? "AI 小學免費送" : `AI 小學加購價 ${formatPlanMoney(starterNowTwd)}`;
   const formattedPayableTotal = extras.length > 0
     ? formatPlanMoney(orderTotalTwd)
     : addonTotal > 0

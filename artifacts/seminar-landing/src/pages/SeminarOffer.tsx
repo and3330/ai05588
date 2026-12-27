@@ -41,12 +41,13 @@ const COUNTRY_CODES = [
   { code: "+81", label: "日本 +81" }, { code: "+1", label: "美國／加拿大 +1" }, { code: "+61", label: "澳洲 +61" },
   { code: "+44", label: "英國 +44" },
 ];
-const GATEWAYS: { region: Region; id: string; gateway: Gateway; paymentMethod?: string; installment?: number; label: string; note: string; min?: number }[] = [
+const GATEWAYS: { region: Region; id: string; gateway: Gateway; paymentMethod?: string; installment?: number; label: string; note: string; min?: number; only?: Card }[] = [
   // Stripe is offered first to buyers in Taiwan too; it is the same checkout as the overseas entry below.
   { region: "tw", id: "stripe-tw", gateway: "stripe", label: "信用卡一次付清（Stripe）", note: "Stripe 安全加密刷卡，以新台幣計價" },
   { region: "tw", id: "newebpay-credit", gateway: "newebpay", paymentMethod: "credit", label: "信用卡一次付清", note: "藍新金流" },
   { region: "tw", id: "ecpay-3", gateway: "ecpay", installment: 3, label: "信用卡分 3 期", note: "綠界，最低 TWD 5,000", min: 5000 },
   { region: "tw", id: "ecpay-6", gateway: "ecpay", installment: 6, label: "信用卡分 6 期", note: "綠界，最低 TWD 5,000", min: 5000 },
+  { region: "tw", id: "ecpay-12", gateway: "ecpay", installment: 12, label: "信用卡分 12 期零利率", note: "綠界，大學陪跑班專用", min: 30000, only: "bundle" },
   { region: "tw", id: "newebpay-atm", gateway: "newebpay", paymentMethod: "atm", label: "ATM 轉帳", note: "藍新金流，取得虛擬帳號後轉帳" },
   { region: "tw", id: "pay4u-3", gateway: "pay4u", installment: 3, label: "無卡分期 3 期", note: "Pay4U，免信用卡，審核後分期" },
   { region: "intl", id: "stripe", gateway: "stripe", label: "Stripe 信用卡", note: "一次付清，以新台幣計價" },
@@ -154,6 +155,8 @@ export default function SeminarOffer() {
 
   function pick(next: Card) {
     setCard(next); setError("");
+    // 12 months belongs to one plan; choosing another drops it.
+    if (GATEWAYS.some((entry) => entry.id === method && entry.only && entry.only !== next)) setMethod("");
     if (next !== "staff" && next !== "bundle") setMode("");
     else if (packages.length === 1) setMode(packages[0].deliveryMode);
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -207,6 +210,7 @@ export default function SeminarOffer() {
     if (!country) return "請選擇手機國碼";
     if (!/^[0-9 \-]{6,15}$/.test(localPhone.trim())) return "請填寫有效手機號碼";
     if (!gateway) return "請選擇付款方式";
+    if (gateway.only && gateway.only !== card) return `${gateway.label}不適用此方案，請選擇其他付款方式`;
     if (gateway.min && expected < gateway.min) return `${gateway.label}最低金額為 ${twd(gateway.min)}，請選擇其他付款方式`;
     if (needsMode && !catalogue.policy) return "參加條款載入失敗，請重新整理後再付款";
     if (needsMode && !consent) return "請勾選同意 AI 超級員工的參加條款";
@@ -277,7 +281,7 @@ export default function SeminarOffer() {
     { id: "staff", name: "AI 超級員工", price: offer.staffPriceTwd, publicPrice: publicStaffTwd,
       lines: ["AI 超級員工錄播課程一年", "一堂實體課或直播課（日期付款後再選）", "每月直播一年"] },
     { id: "bundle", name: "大學陪跑班", price: offer.bundlePriceTwd, publicPrice: offer.starterPriceTwd + offer.middlePriceTwd + UNIVERSITY_ALONE_TWD, best: true,
-      lines: [`${offer.coaching.days} 天內 ${offer.coaching.meetings} 次陪跑會議（工作人員會跟你約時間）`, "大學班：AI 創業家網站課、AI 超級員工", `共 ${bundleVouchers} 張選課券，日期付款後再選`, "線上課可以看一年", "每月直播一年"] },
+      lines: [`${offer.coaching.days} 天內 ${offer.coaching.meetings} 次陪跑會議（工作人員會跟你約時間）`, "大學班：AI 創業家網站課、AI 超級員工", `共 ${bundleVouchers} 張選課券，日期付款後再選`, "線上課可以看一年", "每月直播一年", "可用信用卡分 12 期零利率"] },
   ] : [];
   const cards = allCards.filter((entry) => !offer!.hiddenCards.includes(entry.id));
   const countText = ["", "", "兩個", "三個", "四個", "五個"][cards.length] ?? "";
@@ -429,12 +433,12 @@ export default function SeminarOffer() {
                               ))}
                             </div>
                             <div className="space-y-2">
-                              {GATEWAYS.filter((entry) => entry.region === region).map((entry) => {
+                              {GATEWAYS.filter((entry) => entry.region === region && (!entry.only || entry.only === card)).map((entry) => {
                                 const disabled = !!entry.min && expected < entry.min;
                                 return (
                                   <label key={entry.id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors ${method === entry.id ? "border-primary bg-primary/5" : "border-border"} ${disabled ? "cursor-not-allowed opacity-45" : ""}`}>
                                     <input type="radio" name="so-gateway" className="accent-primary" disabled={disabled} checked={method === entry.id} onChange={() => { setMethod(entry.id); setError(""); }} data-testid={`radio-seminar-gateway-${entry.id}`} />
-                                    <span className="flex-1"><b>{entry.label}</b><span className="block text-xs text-muted-foreground">{entry.note}</span></span>
+                                    <span className="flex-1"><b>{entry.label}</b><span className="block text-xs text-muted-foreground">{entry.note}{entry.installment === 12 ? `，每期約 ${twd(Math.round(expected / 12))}` : ""}</span></span>
                                   </label>
                                 );
                               })}
