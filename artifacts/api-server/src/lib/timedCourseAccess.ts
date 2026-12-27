@@ -7,6 +7,8 @@ import type { DbExecutor } from "./userEvents";
 
 export const MONTHLY_LIVE_PLAN = "ai-staff-monthly-live-year";
 export const STAFF_COURSES = ["ai-staff-gorkbot", "vibecoding"];
+/** Courses a one-year right may cover: the package's own, and the ones 大學陪跑班 adds. */
+export const TIMED_COURSES = [...STAFF_COURSES, "ai-starter", "ai-middle", "ai-video"];
 export type TimedContentSnapshot = {
   version: 1; mode: "timed"; planCode: string; kind: "recordings" | "monthly_live"; months: 12;
   courses: { courseId: number; courseSlug: string; lessonIds: number[] | null }[];
@@ -73,7 +75,7 @@ export async function fulfillTimedContent(reader: DbExecutor, userId: number, sn
   const expiresAt = nextAccessYear(renewalBase);
   for (const target of snapshot.courses) {
     const [course] = await reader.select().from(coursesTable).where(and(eq(coursesTable.id, target.courseId), eq(coursesTable.slug, target.courseSlug)));
-    if (!course || !STAFF_COURSES.includes(target.courseSlug) ||
+    if (!course || !TIMED_COURSES.includes(target.courseSlug) ||
       (target.lessonIds !== null && (!Array.isArray(target.lessonIds) || target.lessonIds.some(id => !Number.isSafeInteger(id) || id <= 0)))) throw new Error("invalid timed access target");
     await reader.insert(rights).values({ id: crypto.randomUUID(), userId, courseId: target.courseId, kind: snapshot.kind,
       lessonIds: target.lessonIds, sourceKey, planCode: snapshot.planCode, startsAt, expiresAt });

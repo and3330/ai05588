@@ -52,6 +52,20 @@ export async function seedCourses(writer: Pick<typeof db, "insert"> = db) {
       sortOrder: 0,
       isActive: true,
     }).onConflictDoNothing({ target: coursesTable.slug });
+    // AI 大學中學班: sold on /seminar-offer. Lessons are added in the course centre as they are ready.
+    await writer.insert(coursesTable).values({
+      slug: "ai-middle",
+      title: "AI大學中學班｜用 AI 助理做出你的第一個網頁",
+      subtitle: "線上課搭配實體課，做出自己的一頁式網站",
+      description: "線上課程搭配一堂實體課，跟著老師用 AI 助理做出自己的一頁式網站。",
+      landingUrl: "/seminar-offer",
+      comingSoon: true,
+      comingSoonMessage: "線上課程陸續開放。已報名的學員會自動取得觀看權限，實體課請到「選課與報名」選日期。",
+      sortOrder: 1,
+      isActive: true,
+      // Off by default for this course: an add-on price would undercut its own price.
+      crossCourseUpsellEnabled: false,
+    }).onConflictDoNothing({ target: coursesTable.slug });
     // Existing titles and publication settings belong to the administrator.
     for (const c of CANONICAL_COURSES) {
         await writer.insert(coursesTable).values({

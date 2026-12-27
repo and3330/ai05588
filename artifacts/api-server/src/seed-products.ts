@@ -82,6 +82,30 @@ const PRODUCTS = [
       },
     ] as Array<any>,
   },
+  // AI 大學中學班. Sold only on /seminar-offer (the shared checkout refuses it), so its plan can start on sale.
+  {
+    slug: "ai-middle",
+    title: "AI大學中學班｜用 AI 助理做出你的第一個網頁",
+    subtitle: "線上課搭配實體課，做出自己的一頁式網站",
+    brandColor: "violet",
+    targetCount: 100,
+    baseCount: 0,
+    deadline: new Date("2099-12-31T23:59:59"),
+    originalPrice: 18800,
+    currency: "TWD",
+    productMatch: "ai-middle",
+    plans: [
+      {
+        code: "ai-middle-physical",
+        title: "中學班線上課＋實體課",
+        description: "線上課陸續開放，另含一堂實體課，付款後到學員後台選上課梯次",
+        price: 18800, sortOrder: 1,
+        grantsCourseCodes: ["ai-middle"],
+        includesPhysicalClass: true, seatDeliveryMode: "physical", allowPhysicalAddon: false,
+        features: ["中學班線上課（陸續開放）", "實體課一堂", "含小學班"],
+      },
+    ] as Array<any>,
+  },
 ];
 
 export async function seedProducts() {

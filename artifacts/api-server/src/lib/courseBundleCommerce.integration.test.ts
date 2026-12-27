@@ -583,7 +583,7 @@ test("local form retries: double click, switch method, delayed success and termi
   });
 });
 
-test("seminar page sells 幼幼班 at its own price with a class voucher; hidden cards are refused (rollback)",async()=>{
+test("seminar page sells 小學班 at its own price with a class voucher; hidden cards are refused (rollback)",async()=>{
   const {seminarGiftPlan}=await import("./courseBundleCommerce");
   await rollback(async tx=>{
     const key=`seminar-starter-${crypto.randomUUID()}`;
@@ -593,7 +593,7 @@ test("seminar page sells 幼幼班 at its own price with a class voucher; hidden
     await tx.update(s.coursesTable).set({isActive:true}).where(eq(s.coursesTable.id,course.id));
     await tx.update(s.productsTable).set({isActive:true}).where(eq(s.productsTable.id,product.id));
     await tx.update(s.productPlansTable).set({isActive:true}).where(eq(s.productPlansTable.productId,product.id));
-    const setOffer=(value:Record<string,unknown>)=>tx.insert(s.commerceSettingsTable).values({key:"seminar_offer",value:value as never})
+    const setOffer=(value:Record<string,unknown>)=>tx.insert(s.commerceSettingsTable).values({key:"seminar_offer_v2",value:value as never})
       .onConflictDoUpdate({target:s.commerceSettingsTable.key,set:{value:value as never}});
     await setOffer({enabled:true});
     const gift=await seminarGiftPlan(tx,"ai-starter");
@@ -608,7 +608,7 @@ test("seminar page sells 幼幼班 at its own price with a class voucher; hidden
     await assert.rejects(reserveCourseBundle(tx,{...base(0),seminarOfferCode:"seminar",partnerCode:"ANYCODE",items:[{planCode:gift.plan!.code}]}),/優惠碼/);
 
     const order=await reserveCourseBundle(tx,{...base(0),seminarOfferCode:"seminar",source:"seminar_offer:starter",items:[{planCode:gift.plan!.code}]});
-    assert.equal(order.amountTwd,2000);
+    assert.equal(order.amountTwd,2980);
     assert.equal(order.items.length,1);
     assert.equal(order.items[0].seatDeliveryMode,gift.voucherMode);
     const payment={gateway:"stripe" as const,reference:order.reference,amountTwd:order.amountTwd,currency:"TWD",providerPaymentId:`fixture-${order.id}`,state:"paid" as const};
@@ -630,5 +630,76 @@ test("seminar page sells 幼幼班 at its own price with a class voucher; hidden
     await assert.rejects(reserveCourseBundle(tx,{...base(2),seminarOfferCode:"seminar",items:[{planCode:gift.plan!.code}]}),/未開放/);
     await setOffer({enabled:true,starterPriceTwd:1500,hiddenCards:[]});
     assert.equal((await reserveCourseBundle(tx,{...base(2),seminarOfferCode:"seminar",items:[{planCode:gift.plan!.code}]})).amountTwd,1500);
+  });
+});
+
+test("seminar page sells 中學班 with 小學班, and 大學陪跑班 with everything for one year (rollback)",async()=>{
+  const {STAFF_PACKAGE_CODES}=await import("./staffPackageCatalog");
+  const {STAFF_ATTENDANCE_POLICY}=await import("./staffAttendancePolicy");
+  const {seedCourses}=await import("../seed-courses");
+  await rollback(async tx=>{
+    const key=`seminar-plans-${crypto.randomUUID()}`;
+    await seedCourses(tx);
+    await tx.update(s.coursesTable).set({isActive:true}).where(inArray(s.coursesTable.slug,["ai-starter","ai-middle","ai-video","vibecoding","ai-staff-gorkbot"]));
+    // The real catalogue rows when the database has them, else rows as the seed creates them.
+    async function plan(slug:string,code:string,price:number,seat:"physical"|null){
+      await tx.insert(s.productsTable).values({slug,title:slug,originalPrice:price,currency:"TWD",deadline:new Date("2099-01-01")}).onConflictDoNothing();
+      const [product]=await tx.update(s.productsTable).set({isActive:true}).where(eq(s.productsTable.slug,slug)).returning();
+      const set={productId:product.id,title:code,price,isActive:true,grantsCourseCodes:[slug],includesPhysicalClass:!!seat,seatDeliveryMode:seat,allowPhysicalAddon:false};
+      await tx.insert(s.productPlansTable).values({code,...set}).onConflictDoUpdate({target:s.productPlansTable.code,set});
+    }
+    await plan("ai-starter","ai-starter-physical",3280,"physical");
+    await plan("ai-middle","ai-middle-physical",18800,"physical");
+    await plan("ai-video",`${key}-video`,1,null);
+    await plan("ai-staff-gorkbot",STAFF_PACKAGE_CODES.physical,12800,"physical");
+    await tx.update(s.productPlansTable).set({alumniPriceTwd:9800}).where(eq(s.productPlansTable.code,STAFF_PACKAGE_CODES.physical));
+    await plan("ai-staff-gorkbot","ai-staff-monthly-live-year",3000,null);
+    const content={staffAccessLevelId:null,entrepreneurAccessLevelId:null,monthlyLiveEnabled:true};
+    await tx.insert(s.staffContentSettingsTable).values({key:"staff",value:content}).onConflictDoUpdate({target:s.staffContentSettingsTable.key,set:{value:content}});
+    // Prices saved for the old plans must not reach the new ones.
+    await tx.delete(s.commerceSettingsTable).where(eq(s.commerceSettingsTable.key,"seminar_offer_v2"));
+    const old={enabled:true,starterPriceTwd:2000,bundlePriceTwd:18800} as never;
+    await tx.insert(s.commerceSettingsTable).values({key:"seminar_offer",value:old}).onConflictDoUpdate({target:s.commerceSettingsTable.key,set:{value:old}});
+    const users=await tx.insert(s.usersTable).values([0,1,2].map(i=>({name:"Disposable fixture",email:`${key}-${i}@example.invalid`,passwordHash:"not-a-password",isActive:false}))).returning();
+    const base=(i:number)=>({userId:users[i].id,gateway:"stripe" as const,contractVersion:"v1.2" as const,statusTokenHash:"fixture-token"});
+    const settle=async(order:Awaited<ReturnType<typeof reserveCourseBundle>>)=>{
+      const payment={gateway:"stripe" as const,reference:order.reference,amountTwd:order.amountTwd,currency:"TWD",providerPaymentId:`fixture-${order.id}`,state:"paid" as const};
+      await attachBundleCheckout(tx,order.id,{type:"redirect",url:"https://example.invalid/never-called",providerId:payment.providerPaymentId});
+      await finalizeBundlePaymentInTransaction(tx,payment);
+      await finalizeBundlePaymentInTransaction(tx,payment);
+      return (await tx.select().from(s.courseSeatEntitlementsTable).where(eq(s.courseSeatEntitlementsTable.bundleId,order.id))).map(v=>v.courseSlug).sort();
+    };
+    const courseId=async(slug:string)=>(await tx.select().from(s.coursesTable).where(eq(s.coursesTable.slug,slug)))[0].id;
+
+    // 中學班: 18,800, both courses for good, one voucher for each.
+    const middleItems=[{planCode:"ai-middle-physical"}];
+    await assert.rejects(reserveCourseBundle(tx,{...base(0),items:middleItems}),/方案頁/,"the shared checkout does not sell it");
+    await assert.rejects(reserveCourseBundle(tx,{...base(0),seminarOfferCode:"seminar",partnerCode:"ANYCODE",items:middleItems}),/優惠碼/);
+    const middle=await reserveCourseBundle(tx,{...base(0),seminarOfferCode:"seminar",items:middleItems});
+    assert.equal(middle.amountTwd,18800); assert.equal(middle.discountTwd,0);
+    assert.deepEqual(middle.items.map(i=>[i.courseSlug,i.onlineAmountTwd]),[["ai-middle",18800],["ai-starter",0]]);
+    assert.deepEqual(await settle(middle),["ai-middle","ai-starter"]);
+    for (const slug of ["ai-middle","ai-starter"]) {
+      const enrolled=await tx.select().from(s.courseEnrollmentsTable).where(and(eq(s.courseEnrollmentsTable.userId,users[0].id),eq(s.courseEnrollmentsTable.courseId,await courseId(slug))));
+      assert.equal(enrolled.length,1,`${slug} is opened`);
+    }
+
+    // 大學陪跑班: 39,800, five courses for one year, three vouchers, the meetings on the order.
+    const university=await reserveCourseBundle(tx,{...base(1),seminarOfferCode:"seminar",bundleOfferCode:"entrepreneur-staff-physical",
+      attendanceConsent:true,attendancePolicyVersion:STAFF_ATTENDANCE_POLICY.version,items:[{planCode:STAFF_PACKAGE_CODES.physical},{planCode:"ai-staff-monthly-live-year"}]});
+    assert.equal(university.amountTwd,39800); assert.equal(university.discountTwd,0);
+    assert.match(university.items[0].planTitle,/大學陪跑班/);
+    assert.deepEqual(university.checkoutData.coaching,{meetings:12,days:180});
+    assert.deepEqual(await settle(university),["ai-middle","ai-staff-gorkbot","ai-starter"]);
+    const rights=(await tx.select().from(s.timedCourseAccessTable).where(eq(s.timedCourseAccessTable.userId,users[1].id))).filter(r=>r.kind==="recordings");
+    for (const slug of ["ai-starter","ai-middle","ai-video","vibecoding","ai-staff-gorkbot"]) {
+      const id=await courseId(slug), mine=rights.filter(r=>r.courseId===id);
+      assert.equal(mine.length,1,`${slug} for one year, once`);
+      const days=(mine[0].expiresAt.getTime()-mine[0].startsAt.getTime())/86400_000;
+      assert.ok(days>=365&&days<=366,`${slug} lasts a year`);
+      assert.equal((await getUserCourseAccess(users[1].id,id,tx as never)).enrolled,true);
+      const forGood=await tx.select().from(s.courseEnrollmentsTable).where(and(eq(s.courseEnrollmentsTable.userId,users[1].id),eq(s.courseEnrollmentsTable.courseId,id)));
+      assert.equal(forGood.length,0,`${slug} is not opened for good`);
+    }
   });
 });
