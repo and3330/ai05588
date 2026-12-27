@@ -38,11 +38,11 @@ export async function seedCourses(writer: Pick<typeof db, "insert"> = db) {
       sortOrder: 3,
       isActive: true,
     }).onConflictDoNothing({ target: coursesTable.slug });
-    // AI 大學幼幼班: the first of the three stages. Created unopened and with no sale plan;
+    // AI 小學 (sold as 幼幼班 until 2026-12-27; see renameStarterCourse): the first of the three stages. Created unopened and with no sale plan;
     // units, plans and the opening are set in the course centre.
     await writer.insert(coursesTable).values({
       slug: "ai-starter",
-      title: "AI大學幼幼班｜全齡學AI的入門必修課",
+      title: "AI 小學｜全齡學AI的入門必修課",
       subtitle: "全年齡都能上，一支手機就能學",
       description: "14 支短影片，從 AI 名詞、ChatGPT、Canva、CapCut、NotebookLM 四個工具到 5 個實作，最後用 AI 創意工坊做出你自己的第一支 AI 影片。",
       landingUrl: "/course/ai-starter",
@@ -51,6 +51,20 @@ export async function seedCourses(writer: Pick<typeof db, "insert"> = db) {
       comingSoonMessage: "課程內容準備中，開課時間請以課程介紹頁公告為準。",
       sortOrder: 0,
       isActive: true,
+    }).onConflictDoNothing({ target: coursesTable.slug });
+    // AI 大學中學班: sold on /seminar-offer. Lessons are added in the course centre as they are ready.
+    await writer.insert(coursesTable).values({
+      slug: "ai-middle",
+      title: "AI大學中學班｜用 AI 助理做出你的第一個網頁",
+      subtitle: "線上課搭配實體課，做出自己的一頁式網站",
+      description: "線上課程搭配一堂實體課，跟著老師用 AI 助理做出自己的一頁式網站。",
+      landingUrl: "/seminar-offer",
+      comingSoon: true,
+      comingSoonMessage: "線上課程陸續開放。已報名的學員會自動取得觀看權限，實體課請到「選課與報名」選日期。",
+      sortOrder: 1,
+      isActive: true,
+      // Off by default for this course: an add-on price would undercut its own price.
+      crossCourseUpsellEnabled: false,
     }).onConflictDoNothing({ target: coursesTable.slug });
     // Existing titles and publication settings belong to the administrator.
     for (const c of CANONICAL_COURSES) {

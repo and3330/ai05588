@@ -96,7 +96,7 @@ export const CATALOG: CatalogCourse[] = [
   {
     id: "ai-starter",
     department: "starter",
-    title: "AI大學幼幼班｜全齡學AI的入門必修課",
+    title: "AI 小學｜全齡學AI的入門必修課",
     summary: "3 小時實體課：認識 ChatGPT、Gemini、Claude，聽懂常見 AI 名詞，用自己的照片做出一張 AI 人物三視圖帶回家。",
     format: "live",
     length: "3 小時・每班 6–8 人",

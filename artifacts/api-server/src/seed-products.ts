@@ -46,11 +46,11 @@ const PRODUCTS = [
     productMatch: "vibecoding",
     plans: [] as Array<any>,
   },
-  // AI 大學幼幼班. Both plans start off sale (isActive: false): the course has no units yet,
+  // AI 小學. Both plans start off sale (isActive: false): the course has no units yet,
   // so the owner switches them on in the admin when it is ready to sell.
   {
     slug: "ai-starter",
-    title: "AI大學幼幼班｜全齡學AI的入門必修課",
+    title: "AI 小學｜全齡學AI的入門必修課",
     subtitle: "全年齡都能上，一支手機就能學",
     brandColor: "violet",
     targetCount: 100,
@@ -62,7 +62,7 @@ const PRODUCTS = [
     plans: [
       {
         code: "ai-starter-online",
-        title: "幼幼班線上課",
+        title: "AI 小學線上課",
         description: "14 支短影片，用手機隨時看、可以重複看",
         price: 3280, sortOrder: 1, isActive: false,
         grantsCourseCodes: ["ai-starter"],
@@ -72,13 +72,37 @@ const PRODUCTS = [
       },
       {
         code: "ai-starter-physical",
-        title: "幼幼班實體課",
+        title: "AI 小學實體課",
         description: "到現場跟著老師一步一步做，付款後到學員後台選上課梯次",
         price: 3280, sortOrder: 2, isActive: false,
         grantsCourseCodes: ["ai-starter"],
         // Sold with a class voucher: pay first, pick the date in the student portal.
         includesPhysicalClass: true, seatDeliveryMode: "physical", allowPhysicalAddon: false,
         features: ["現場實作，老師帶著做", "含線上 14 支短影片", "5 個實作", "結業後開通 AI 創意工坊"],
+      },
+    ] as Array<any>,
+  },
+  // AI 大學中學班. Sold only on /seminar-offer (the shared checkout refuses it), so its plan can start on sale.
+  {
+    slug: "ai-middle",
+    title: "AI大學中學班｜用 AI 助理做出你的第一個網頁",
+    subtitle: "線上課搭配實體課，做出自己的一頁式網站",
+    brandColor: "violet",
+    targetCount: 100,
+    baseCount: 0,
+    deadline: new Date("2099-12-31T23:59:59"),
+    originalPrice: 18800,
+    currency: "TWD",
+    productMatch: "ai-middle",
+    plans: [
+      {
+        code: "ai-middle-physical",
+        title: "中學班線上課＋實體課",
+        description: "線上課陸續開放，另含一堂實體課，付款後到學員後台選上課梯次",
+        price: 18800, sortOrder: 1,
+        grantsCourseCodes: ["ai-middle"],
+        includesPhysicalClass: true, seatDeliveryMode: "physical", allowPhysicalAddon: false,
+        features: ["中學班線上課（陸續開放）", "實體課一堂", "含小學班"],
       },
     ] as Array<any>,
   },

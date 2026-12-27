@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { seminarCard, seminarOfferTerms, seminarStaffPriceTwd, SEMINAR_OFFER_DEFAULTS } from "./seminarOffer";
+import { seminarCard, seminarOfferTerms, seminarStaffPriceTwd, SEMINAR_OFFER_DEFAULTS, SEMINAR_OFFER_KEY } from "./seminarOffer";
 
 test("unset or broken settings fall back to the defaults", () => {
   assert.deepEqual(seminarOfferTerms(undefined), SEMINAR_OFFER_DEFAULTS);
@@ -10,16 +10,20 @@ test("unset or broken settings fall back to the defaults", () => {
   assert.deepEqual(seminarOfferTerms({ giftCourseSlugs: ["ai-starter"] }).giftCourseSlugs, ["ai-starter"]);
 });
 
-test("幼幼班 is 2,000 and the two single-course cards are hidden unless the owner says otherwise", () => {
+test("the three plans are 2,980, 18,800 and 39,800, and the two single-course cards are hidden unless the owner says otherwise", () => {
   // Settings saved before these fields existed get the same defaults.
   const old = seminarOfferTerms({ enabled: true, entrepreneurPriceTwd: 8800, staffPriceTwd: 12800, bundlePriceTwd: 18800, giftCourseSlugs: [] });
-  assert.equal(old.starterPriceTwd, 2000);
+  assert.equal(old.starterPriceTwd, 2980);
+  assert.deepEqual([SEMINAR_OFFER_DEFAULTS.starterPriceTwd, SEMINAR_OFFER_DEFAULTS.middlePriceTwd, SEMINAR_OFFER_DEFAULTS.bundlePriceTwd], [2980, 18800, 39800]);
+  assert.deepEqual(SEMINAR_OFFER_DEFAULTS.giftCourseSlugs, ["ai-starter", "ai-middle", "ai-video"]);
+  // Prices saved for the old plans live under another key and are never read for these.
+  assert.notEqual(SEMINAR_OFFER_KEY, "seminar_offer");
   assert.deepEqual(old.hiddenCards, ["entrepreneur", "staff"]);
   assert.deepEqual(seminarOfferTerms({ hiddenCards: [] }).hiddenCards, []);
   assert.deepEqual(seminarOfferTerms({ hiddenCards: ["starter"], starterPriceTwd: 1500 }), { ...SEMINAR_OFFER_DEFAULTS, hiddenCards: ["starter"], starterPriceTwd: 1500 });
   assert.deepEqual(seminarOfferTerms({ hiddenCards: ["nope"] }).hiddenCards, ["entrepreneur", "staff"]);
   assert.deepEqual(seminarOfferTerms({ hiddenCards: ["staff", "staff"] }).hiddenCards, ["entrepreneur", "staff"]);
-  assert.equal(seminarOfferTerms({ starterPriceTwd: 0 }).starterPriceTwd, 2000);
+  assert.equal(seminarOfferTerms({ starterPriceTwd: 0 }).starterPriceTwd, 2980);
 });
 
 test("the 幼幼班 card is its class-voucher plan alone", () => {
@@ -37,7 +41,18 @@ test("the 幼幼班 card is its class-voucher plan alone", () => {
   assert.equal(seminarCard([{ planCode: "vibe02" }], undefined, plan), "entrepreneur");
 });
 
-test("an order is one of the three cards or nothing", () => {
+test("the 中學班 card is its class-voucher plan alone", () => {
+  const starter = "ai-starter-physical", middle = "ai-middle-physical";
+  assert.equal(seminarCard([{ planCode: middle }], undefined, starter, middle), "middle");
+  assert.equal(seminarCard([{ planCode: middle }], undefined, starter), null);
+  assert.equal(seminarCard([{ planCode: middle, cohortId: 1 }], undefined, starter, middle), null);
+  assert.equal(seminarCard([{ planCode: middle, addonIds: [1] }], undefined, starter, middle), null);
+  assert.equal(seminarCard([{ planCode: middle }, { planCode: starter }], undefined, starter, middle), null);
+  assert.equal(seminarCard([{ planCode: middle }], "entrepreneur-staff-live", starter, middle), null);
+  assert.equal(seminarCard([{ planCode: starter }], undefined, starter, middle), "starter");
+});
+
+test("an order is one of the page's cards or nothing", () => {
   const monthly = { planCode: "ai-staff-monthly-live-year" };
   assert.equal(seminarCard([{ planCode: "vibe02" }], undefined), "entrepreneur");
   assert.equal(seminarCard([{ planCode: "ai-staff-package-physical" }, monthly], undefined), "staff");

@@ -10,11 +10,13 @@ import { PurchaseAgreementContent, CONTRACT_VERSION } from "../components/Purcha
 // AI 超級員工是含一堂課的套裝，所以要選實體或直播；上課日期付款後到學員後台再選。
 
 type Mode = "physical" | "live";
-type Card = "starter" | "entrepreneur" | "staff" | "bundle";
-const CARD_IDS: readonly Card[] = ["starter", "entrepreneur", "staff", "bundle"];
-type Offer = { enabled: boolean; starterPriceTwd: number; entrepreneurPriceTwd: number; staffPriceTwd: number; bundlePriceTwd: number; hiddenCards: Card[];
-  // 幼幼班 is sold as its class-voucher plan: the course plus one voucher, the date picked after payment.
-  starter: { planCode: string; title: string; voucherMode: Mode } | null;
+type Card = "starter" | "middle" | "entrepreneur" | "staff" | "bundle";
+const CARD_IDS: readonly Card[] = ["starter", "middle", "entrepreneur", "staff", "bundle"];
+type Single = { planCode: string; title: string; voucherMode: Mode };
+type Offer = { enabled: boolean; starterPriceTwd: number; middlePriceTwd: number; entrepreneurPriceTwd: number; staffPriceTwd: number; bundlePriceTwd: number; hiddenCards: Card[];
+  // 小學班 and 中學班 are each sold as a class-voucher plan: the course plus one voucher, the date picked after payment.
+  starter: Single | null; middle: Single | null;
+  coaching: { meetings: number; days: number };
   gifts: { slug: string; title: string; voucherMode: Mode | null }[] };
 type Pkg = { planCode: string; title: string; deliveryMode: Mode; newStudentPriceTwd: number; alumniPriceTwd: number; isActive: boolean };
 type Catalogue = {
@@ -26,6 +28,10 @@ type Region = "tw" | "intl";
 type Applied = { code: string; discountAmount: number; finalPrice: number; basePrice: number; planCode: string };
 
 const SEMINAR_OFFER_CODE = "seminar";
+/** 大學班 bought alone (not sold on this page): with 小學班 and 中學班 it makes the "分開買" total of 大學陪跑班. */
+const UNIVERSITY_ALONE_TWD = 29800;
+/** What this page calls the courses; the student portal still shows the course's own title. */
+const STAGE_NAME: Record<string, string> = { "ai-starter": "小學班", "ai-middle": "中學班" };
 const MODE_LABEL: Record<Mode, string> = { physical: "實體課", live: "直播課" };
 const MODE_NOTE: Record<Mode, string> = { physical: "到教室現場上一堂課", live: "線上同步直播上一堂課" };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -35,12 +41,13 @@ const COUNTRY_CODES = [
   { code: "+81", label: "日本 +81" }, { code: "+1", label: "美國／加拿大 +1" }, { code: "+61", label: "澳洲 +61" },
   { code: "+44", label: "英國 +44" },
 ];
-const GATEWAYS: { region: Region; id: string; gateway: Gateway; paymentMethod?: string; installment?: number; label: string; note: string; min?: number }[] = [
+const GATEWAYS: { region: Region; id: string; gateway: Gateway; paymentMethod?: string; installment?: number; label: string; note: string; min?: number; only?: Card }[] = [
   // Stripe is offered first to buyers in Taiwan too; it is the same checkout as the overseas entry below.
   { region: "tw", id: "stripe-tw", gateway: "stripe", label: "信用卡一次付清（Stripe）", note: "Stripe 安全加密刷卡，以新台幣計價" },
   { region: "tw", id: "newebpay-credit", gateway: "newebpay", paymentMethod: "credit", label: "信用卡一次付清", note: "藍新金流" },
   { region: "tw", id: "ecpay-3", gateway: "ecpay", installment: 3, label: "信用卡分 3 期", note: "綠界，最低 TWD 5,000", min: 5000 },
   { region: "tw", id: "ecpay-6", gateway: "ecpay", installment: 6, label: "信用卡分 6 期", note: "綠界，最低 TWD 5,000", min: 5000 },
+  { region: "tw", id: "ecpay-12", gateway: "ecpay", installment: 12, label: "信用卡分 12 期零利率", note: "綠界，大學陪跑班專用", min: 30000, only: "bundle" },
   { region: "tw", id: "newebpay-atm", gateway: "newebpay", paymentMethod: "atm", label: "ATM 轉帳", note: "藍新金流，取得虛擬帳號後轉帳" },
   { region: "tw", id: "pay4u-3", gateway: "pay4u", installment: 3, label: "無卡分期 3 期", note: "Pay4U，免信用卡，審核後分期" },
   { region: "intl", id: "stripe", gateway: "stripe", label: "Stripe 信用卡", note: "一次付清，以新台幣計價" },
@@ -103,14 +110,16 @@ export default function SeminarOffer() {
     ]).then(([seminar, staff]) => {
       const o = seminar.data;
       const price = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0;
-      if (!seminar.ok || typeof o.enabled !== "boolean" || ![o.starterPriceTwd, o.entrepreneurPriceTwd, o.staffPriceTwd, o.bundlePriceTwd].every(price) || !Array.isArray(o.gifts) || !Array.isArray(o.hiddenCards)) throw new Error("offer");
+      if (!seminar.ok || typeof o.enabled !== "boolean" || ![o.starterPriceTwd, o.middlePriceTwd, o.entrepreneurPriceTwd, o.staffPriceTwd, o.bundlePriceTwd].every(price) || !Array.isArray(o.gifts) || !Array.isArray(o.hiddenCards)) throw new Error("offer");
       if (!staff.ok || !Array.isArray(staff.data.packages)) throw new Error("packages");
       const d = staff.data, policy = d.attendancePolicy, ent = d.entrepreneurOffer, live = d.monthlyLiveOffer;
-      const st = o.starter;
-      setOffer({ enabled: o.enabled, starterPriceTwd: o.starterPriceTwd, entrepreneurPriceTwd: o.entrepreneurPriceTwd, staffPriceTwd: o.staffPriceTwd, bundlePriceTwd: o.bundlePriceTwd,
+      const single = (raw: any, name: string): Single | null => raw && raw.available === true && typeof raw.planCode === "string" && raw.planCode && (raw.voucherMode === "physical" || raw.voucherMode === "live")
+        ? { planCode: raw.planCode, title: typeof raw.title === "string" && raw.title ? raw.title : name, voucherMode: raw.voucherMode } : null;
+      if (!price(o.coaching?.meetings) || !price(o.coaching?.days)) throw new Error("coaching");
+      setOffer({ enabled: o.enabled, starterPriceTwd: o.starterPriceTwd, middlePriceTwd: o.middlePriceTwd, entrepreneurPriceTwd: o.entrepreneurPriceTwd, staffPriceTwd: o.staffPriceTwd, bundlePriceTwd: o.bundlePriceTwd,
         hiddenCards: CARD_IDS.filter((id) => (o.hiddenCards as unknown[]).includes(id)),
-        starter: st && st.available === true && typeof st.planCode === "string" && st.planCode && (st.voucherMode === "physical" || st.voucherMode === "live")
-          ? { planCode: st.planCode, title: typeof st.title === "string" && st.title ? st.title : "AI 大學幼幼班", voucherMode: st.voucherMode } : null,
+        starter: single(o.starter, "小學班"), middle: single(o.middle, "中學班"),
+        coaching: { meetings: o.coaching.meetings, days: o.coaching.days },
         gifts: (o.gifts as { slug: unknown; title: unknown; voucherMode?: unknown }[]).filter((gift) => typeof gift.slug === "string" && typeof gift.title === "string")
           .map((gift) => ({ slug: gift.slug as string, title: gift.title as string, voucherMode: gift.voucherMode === "physical" || gift.voucherMode === "live" ? gift.voucherMode : null })) });
       setCatalogue({
@@ -126,14 +135,14 @@ export default function SeminarOffer() {
 
   const packages = catalogue?.packages ?? [];
   const staffReady = packages.length > 0 && !!catalogue?.monthlyLivePlan;
-  const available: Record<Card, boolean> = { starter: !!offer?.starter, entrepreneur: !!catalogue?.entrepreneur, staff: staffReady, bundle: staffReady };
+  const available: Record<Card, boolean> = { starter: !!offer?.starter, middle: !!offer?.middle, entrepreneur: !!catalogue?.entrepreneur, staff: staffReady, bundle: staffReady };
   const pkg = packages.find((pack) => pack.deliveryMode === mode);
   const needsMode = card === "staff" || card === "bundle";
   const alumni = !!user && !!catalogue?.isAlumni;
   // Same rule as the server: a returning student keeps their own package price when it is lower.
   const staffPriceFor = (pack: Pkg | undefined) => !offer ? 0
     : alumni && pack && pack.alumniPriceTwd > 0 ? Math.min(offer.staffPriceTwd, pack.alumniPriceTwd) : offer.staffPriceTwd;
-  const seminarPrice = !offer || !card ? 0 : card === "starter" ? offer.starterPriceTwd : card === "entrepreneur" ? offer.entrepreneurPriceTwd : card === "bundle" ? offer.bundlePriceTwd : staffPriceFor(pkg);
+  const seminarPrice = !offer || !card ? 0 : card === "starter" ? offer.starterPriceTwd : card === "middle" ? offer.middlePriceTwd : card === "entrepreneur" ? offer.entrepreneurPriceTwd : card === "bundle" ? offer.bundlePriceTwd : staffPriceFor(pkg);
   const codeAllowed = card === "entrepreneur" || card === "staff";
   const codePlan = card === "entrepreneur" ? catalogue?.entrepreneur?.planCode ?? "" : card === "staff" ? pkg?.planCode ?? "" : "";
   // A code counts only for the plan and price it was checked against.
@@ -146,7 +155,9 @@ export default function SeminarOffer() {
 
   function pick(next: Card) {
     setCard(next); setError("");
-    if (next === "entrepreneur" || next === "starter") setMode("");
+    // 12 months belongs to one plan; choosing another drops it.
+    if (GATEWAYS.some((entry) => entry.id === method && entry.only && entry.only !== next)) setMethod("");
+    if (next !== "staff" && next !== "bundle") setMode("");
     else if (packages.length === 1) setMode(packages[0].deliveryMode);
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
@@ -199,6 +210,7 @@ export default function SeminarOffer() {
     if (!country) return "請選擇手機國碼";
     if (!/^[0-9 \-]{6,15}$/.test(localPhone.trim())) return "請填寫有效手機號碼";
     if (!gateway) return "請選擇付款方式";
+    if (gateway.only && gateway.only !== card) return `${gateway.label}不適用此方案，請選擇其他付款方式`;
     if (gateway.min && expected < gateway.min) return `${gateway.label}最低金額為 ${twd(gateway.min)}，請選擇其他付款方式`;
     if (needsMode && !catalogue.policy) return "參加條款載入失敗，請重新整理後再付款";
     if (needsMode && !consent) return "請勾選同意 AI 超級員工的參加條款";
@@ -221,6 +233,7 @@ export default function SeminarOffer() {
     if (gateway!.min && total < gateway!.min) { setError(`${gateway!.label}最低金額為 ${twd(gateway!.min)}，請選擇其他付款方式`); setBusy(false); return; }
     try {
       const items = card === "starter" ? [{ planCode: offer!.starter!.planCode }]
+        : card === "middle" ? [{ planCode: offer!.middle!.planCode }]
         : card === "entrepreneur" ? [{ planCode: catalogue!.entrepreneur!.planCode }]
         : [{ planCode: pkg!.planCode }, { planCode: catalogue!.monthlyLivePlan! }];
       const response = await fetch("/api/course-bundles/checkout", {
@@ -252,20 +265,26 @@ export default function SeminarOffer() {
   const cta = "w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-xl font-black text-base bg-gradient-to-r from-primary to-accent text-white shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed";
   // The package's own voucher plus one for each gift course that sells class vouchers.
   const bundleVouchers = 1 + (offer?.gifts.filter((gift) => gift.voucherMode).length ?? 0);
-  const giftLabel = (gift: Offer["gifts"][number]) => gift.voucherMode ? `${gift.title}（含${MODE_LABEL[gift.voucherMode]}選課券一張）` : gift.title;
+  const giftLabel = (gift: Offer["gifts"][number]) => {
+    const name = STAGE_NAME[gift.slug] ?? gift.title;
+    return gift.voucherMode ? `${name}（含${MODE_LABEL[gift.voucherMode]}選課券一張）` : name;
+  };
   const starterMode = offer?.starter?.voucherMode ?? "physical";
+  const middleMode = offer?.middle?.voucherMode ?? "physical";
   const allCards: { id: Card; name: string; price: number; publicPrice: number; lines: string[]; best?: boolean }[] = offer ? [
-    { id: "starter", name: offer.starter?.title ?? "AI 大學幼幼班", price: offer.starterPriceTwd, publicPrice: 0,
-      lines: ["幼幼班線上課程，付款後立即開通", `${MODE_LABEL[starterMode]}選課券一張（日期付款後到學員後台再選）`] },
+    { id: "starter", name: "小學班", price: offer.starterPriceTwd, publicPrice: 0,
+      lines: [`${MODE_LABEL[starterMode]} 3 小時（選課券一張，日期付款後再選）`, "5 堂線上課程，付款後立即開通"] },
+    { id: "middle", name: "中學班", price: offer.middlePriceTwd, publicPrice: 0,
+      lines: ["學會用 AI 助理，做出自己的一頁式網站", "中學班線上課程（陸續開放）", `${MODE_LABEL[middleMode]}選課券一張（日期付款後再選）`, `送小學班（價值 ${twd(offer.starterPriceTwd)}）`] },
     { id: "entrepreneur", name: "AI 創業家", price: offer.entrepreneurPriceTwd, publicPrice: publicEntTwd,
       lines: ["AI 創業家完整線上課程", "付款後立即開通"] },
     { id: "staff", name: "AI 超級員工", price: offer.staffPriceTwd, publicPrice: publicStaffTwd,
       lines: ["AI 超級員工錄播課程一年", "一堂實體課或直播課（日期付款後再選）", "每月直播一年"] },
-    { id: "bundle", name: "大套裝｜創業家＋超級員工", price: offer.bundlePriceTwd, publicPrice: publicEntTwd && publicStaffTwd ? publicEntTwd + publicStaffTwd : 0, best: true,
-      lines: ["AI 創業家＋AI 超級員工兩門課", bundleVouchers > 1 ? `共 ${bundleVouchers} 張選課券：AI 超級員工一堂（實體或直播）＋下方贈送課程，日期付款後再選` : "一堂實體課或直播課（日期付款後再選）", "每月直播一年"] },
+    { id: "bundle", name: "大學陪跑班", price: offer.bundlePriceTwd, publicPrice: offer.starterPriceTwd + offer.middlePriceTwd + UNIVERSITY_ALONE_TWD, best: true,
+      lines: [`${offer.coaching.days} 天內 ${offer.coaching.meetings} 次陪跑會議（工作人員會跟你約時間）`, "大學班：AI 創業家網站課、AI 超級員工", `共 ${bundleVouchers} 張選課券，日期付款後再選`, "線上課可以看一年", "每月直播一年", "可用信用卡分 12 期零利率"] },
   ] : [];
   const cards = allCards.filter((entry) => !offer!.hiddenCards.includes(entry.id));
-  const countText = ["", "", "兩個", "三個", "四個"][cards.length] ?? "";
+  const countText = ["", "", "兩個", "三個", "四個", "五個"][cards.length] ?? "";
   const chosen = cards.find((entry) => entry.id === card);
   const detailsStep = needsMode ? 3 : 2;
 
@@ -307,7 +326,7 @@ export default function SeminarOffer() {
             <section className={STEP_CARD} data-testid="step-seminar-plan">
               <StepHead n={1} title="選方案" note={countText ? `${countText}方案選一個，選好後下面會出現付款資料。` : "選好方案後下面會出現付款資料。"} />
               {cards.length === 0 && <p className="text-sm text-muted-foreground" data-testid="seminar-offer-no-cards">目前沒有開放的方案。</p>}
-              <div className={`grid items-stretch gap-4 ${cards.length >= 4 ? "md:grid-cols-2 lg:grid-cols-4" : cards.length === 3 ? "md:grid-cols-3" : cards.length === 2 ? "md:grid-cols-2" : "max-w-md"}`} role="radiogroup" aria-label="方案">
+              <div className={`grid items-stretch gap-4 ${cards.length >= 4 ? "md:grid-cols-2 lg:grid-cols-3" : cards.length === 3 ? "md:grid-cols-3" : cards.length === 2 ? "md:grid-cols-2" : "max-w-md"}`} role="radiogroup" aria-label="方案">
                 {cards.map((entry) => {
                   const on = card === entry.id, open = available[entry.id];
                   return (
@@ -322,7 +341,7 @@ export default function SeminarOffer() {
                       <ul className="mt-4 flex-1 space-y-2 text-sm leading-relaxed">
                         {entry.lines.map((line) => <li key={line} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />{line}</li>)}
                         {entry.id === "bundle" && offer.gifts.map((gift) => (
-                          <li key={gift.slug} className="flex gap-2 font-bold" data-testid={`text-seminar-gift-${gift.slug}`}><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />加贈 {giftLabel(gift)}</li>
+                          <li key={gift.slug} className="flex gap-2 font-bold" data-testid={`text-seminar-gift-${gift.slug}`}><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />含 {giftLabel(gift)}</li>
                         ))}
                       </ul>
                       <span className={`mt-5 block rounded-xl py-2.5 text-center text-sm font-black ${on ? "bg-gradient-to-r from-primary to-accent text-white" : "border border-primary text-primary"}`}>
@@ -414,12 +433,12 @@ export default function SeminarOffer() {
                               ))}
                             </div>
                             <div className="space-y-2">
-                              {GATEWAYS.filter((entry) => entry.region === region).map((entry) => {
+                              {GATEWAYS.filter((entry) => entry.region === region && (!entry.only || entry.only === card)).map((entry) => {
                                 const disabled = !!entry.min && expected < entry.min;
                                 return (
                                   <label key={entry.id} className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors ${method === entry.id ? "border-primary bg-primary/5" : "border-border"} ${disabled ? "cursor-not-allowed opacity-45" : ""}`}>
                                     <input type="radio" name="so-gateway" className="accent-primary" disabled={disabled} checked={method === entry.id} onChange={() => { setMethod(entry.id); setError(""); }} data-testid={`radio-seminar-gateway-${entry.id}`} />
-                                    <span className="flex-1"><b>{entry.label}</b><span className="block text-xs text-muted-foreground">{entry.note}</span></span>
+                                    <span className="flex-1"><b>{entry.label}</b><span className="block text-xs text-muted-foreground">{entry.note}{entry.installment === 12 ? `，每期約 ${twd(Math.round(expected / 12))}` : ""}</span></span>
                                   </label>
                                 );
                               })}
@@ -443,8 +462,8 @@ export default function SeminarOffer() {
                                 {codeError || (activeCode ? `已套用 ${activeCode.code}，折抵 ${twd(activeCode.discountAmount)}` : "")}
                               </p>
                             </div>
-          ) : (card === "bundle" || card === "starter") && (
-                            <p className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground" data-testid="text-seminar-code-bundle">{card === "bundle" ? "大套裝" : "此方案"}已是最優惠價格，不適用優惠碼。</p>
+          ) : (card === "bundle" || card === "starter" || card === "middle") && (
+                            <p className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground" data-testid="text-seminar-code-bundle">此方案已是最優惠價格，不適用優惠碼。</p>
                           )}
                           <details className="rounded-xl border border-border p-3 text-sm"><summary className="cursor-pointer font-bold">購課合約（{CONTRACT_VERSION}）</summary><div className="mt-3 max-h-64 overflow-auto"><PurchaseAgreementContent /></div></details>
                           {needsMode && (catalogue.policy ? (
@@ -461,7 +480,7 @@ export default function SeminarOffer() {
                           <button type="submit" disabled={busy} className={cta} data-testid="button-seminar-pay">
                             {busy ? "建立付款中…" : expected > 0 ? `前往付款 ${twd(expected)}` : "前往付款"}
                           </button>
-                          <p className="text-xs leading-relaxed text-muted-foreground">金額以伺服器確認為準；若與頁面不同，不會前往付款。付款完成後即開通課程{card === "starter" ? "，選課券會發到你的帳號" : ""}。</p>
+                          <p className="text-xs leading-relaxed text-muted-foreground">金額以伺服器確認為準；若與頁面不同，不會前往付款。付款完成後即開通課程{card === "starter" || card === "middle" ? "，選課券會發到你的帳號" : ""}。</p>
                         </section>
                       </form>
                     )}
@@ -474,7 +493,7 @@ export default function SeminarOffer() {
                       <h2 className="text-lg font-black mb-3">{chosen.name}{needsMode && pkg ? `・${MODE_LABEL[pkg.deliveryMode]}` : ""}</h2>
                       <div className="space-y-1.5 pb-4 border-b border-border text-sm">
                         {chosen.publicPrice > seminarPrice && (
-                          <div className="flex items-baseline justify-between"><span className="text-muted-foreground">原價</span><span className="line-through text-muted-foreground">{twd(chosen.publicPrice)}</span></div>
+                          <div className="flex items-baseline justify-between"><span className="text-muted-foreground">{card === "bundle" ? "分開買" : "原價"}</span><span className="line-through text-muted-foreground">{twd(chosen.publicPrice)}</span></div>
                         )}
                         <div className="flex items-baseline justify-between"><span>說明會價</span><span className="font-bold">{twd(seminarPrice)}</span></div>
                         {activeCode && (
@@ -484,8 +503,20 @@ export default function SeminarOffer() {
                         {card === "starter" && (
                           <div className="flex items-baseline justify-between text-muted-foreground" data-testid="text-seminar-starter-voucher"><span>含{MODE_LABEL[starterMode]}選課券一張</span><span>已含</span></div>
                         )}
+                        {card === "middle" && (
+                          <div className="space-y-1.5 text-muted-foreground" data-testid="text-seminar-middle-included">
+                            <div className="flex items-baseline justify-between"><span>含{MODE_LABEL[middleMode]}選課券一張</span><span>已含</span></div>
+                            <div className="flex items-baseline justify-between"><span>小學班（含{MODE_LABEL[starterMode]}選課券一張）</span><span>免費</span></div>
+                          </div>
+                        )}
+                        {card === "bundle" && (
+                          <div className="flex items-baseline justify-between text-muted-foreground"><span>{offer.coaching.days} 天內 {offer.coaching.meetings} 次陪跑會議</span><span>已含</span></div>
+                        )}
+                        {(card === "starter" || card === "middle") && offer.starter && (
+                          <p className="text-xs text-muted-foreground">小學班在學員後台的課名是「{offer.starter.title}」。</p>
+                        )}
                         {card === "bundle" && offer.gifts.map((gift) => (
-                          <div key={gift.slug} className="flex items-baseline justify-between text-muted-foreground"><span>加贈 {giftLabel(gift)}</span><span>免費</span></div>
+                          <div key={gift.slug} className="flex items-baseline justify-between text-muted-foreground"><span>{giftLabel(gift)}</span><span>已含</span></div>
                         ))}
                       </div>
                       <div className="flex items-baseline justify-between pt-4">
