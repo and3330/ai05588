@@ -7,7 +7,7 @@ import { usersTable, courseBundlesTable as bundles, commerceSettingsTable, cours
 import { CohortCheckoutError } from "../lib/cohortCommerce";
 import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, readSeminarOffer, seminarGiftPlan, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
 import { starterAddonTerms } from "../lib/multiCoursePricing";
-import { SEMINAR_OFFER_KEY, SEMINAR_GIFT_COURSES, SEMINAR_COACHING, SEMINAR_PLAN_TITLES, MIDDLE_COURSE, type SeminarCard, validSeminarPrice, validSeminarGifts, validSeminarHidden } from "../lib/seminarOffer";
+import { SEMINAR_OFFER_KEY, SEMINAR_GIFT_COURSES, SEMINAR_PLAN_TITLES, MIDDLE_COURSE, type SeminarCard, validSeminarPrice, validSeminarGifts, validSeminarHidden } from "../lib/seminarOffer";
 import { STARTER_COURSE } from "../lib/multiCoursePricing";
 import { createCohortGatewayCheckout } from "../lib/cohortGateways";
 import { requireSameOrigin } from "../lib/require-same-origin";
@@ -81,7 +81,7 @@ async function seminarOfferPayload() {
   const [starter,middle] = [await single(STARTER_COURSE,"AI 大學小學班"),await single(MIDDLE_COURSE,"AI 大學中學班")];
   return { ...offer, gifts, starter,
     // 中學班 includes 小學班, so it is closed too while 小學班's course cannot be given.
-    middle: {...middle, available: middle.available && !!starter.voucherMode}, coaching: SEMINAR_COACHING,
+    middle: {...middle, available: middle.available && !!starter.voucherMode},
     giftChoices: SEMINAR_GIFT_COURSES.map(slug => ({slug,title:title(slug)})) };
 }
 router.get("/seminar-offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await seminarOfferPayload()); }));
@@ -102,7 +102,7 @@ router.put("/admin/seminar-offer",requireSameOrigin,admin,run(async (req,res) =>
 // A seminar plan lists up to five courses; the payment page gets the plan's name instead of all of them.
 function gatewayTitle(row:Bundle) {
   const plan = SEMINAR_PLAN_TITLES[row.checkoutData.seminarOffer as SeminarCard];
-  return plan ? `AI大學 ${plan}` : row.items.map(i=>`${i.courseTitle} · ${i.planTitle}`).join(" + ");
+  return plan ? (plan.startsWith("AI 大學") ? plan : `AI大學 ${plan}`) : row.items.map(i=>`${i.courseTitle} · ${i.planTitle}`).join(" + ");
 }
 router.post("/course-bundles/checkout",requireSameOrigin,run(async (req,res) => {
   let bundleId:string|undefined;

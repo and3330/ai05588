@@ -15,7 +15,7 @@ import { MONTHLY_LIVE_PLAN, readStaffContent, timedSnapshot, hasStudentHistory, 
 import { resolveStaffBundle, readStaffBundleOffers } from "./staffBundleOffers";
 import { STAFF_PACKAGE_CODES } from "./staffPackageCatalog";
 import { STARTER_COURSE, starterPriceInOrderTwd } from "./multiCoursePricing";
-import { SEMINAR_OFFER_CODE, SEMINAR_OFFER_KEY, SEMINAR_ENTREPRENEUR_PLAN, MIDDLE_COURSE, SEMINAR_COACHING, SEMINAR_PLAN_TITLES, seminarCard, seminarOfferTerms, seminarStaffPriceTwd } from "./seminarOffer";
+import { SEMINAR_OFFER_CODE, SEMINAR_OFFER_KEY, SEMINAR_ENTREPRENEUR_PLAN, MIDDLE_COURSE, SEMINAR_PLAN_TITLES, seminarCard, seminarOfferTerms, seminarStaffPriceTwd } from "./seminarOffer";
 import { hasCurrentAttendanceConsent, attendanceConsentSnapshot, type AttendanceConsentInput } from "./staffAttendancePolicy";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -60,7 +60,7 @@ export async function seminarGiftPlan(tx: Tx | typeof db, slug: string) {
   return { course: course?.isActive ? course : null, plan: plan ?? null,
     voucherMode: voucherPlan ? voucherPlan.seatDeliveryMode as "physical" | "live" : null };
 }
-/** The same course rights, but for one year (大學陪跑班's online courses can be watched for a year). */
+/** The same course rights, but for one year (AI 大學全修班's online courses can be watched for a year). */
 async function yearOf(tx: Tx, grant: CourseGrantSnapshot): Promise<TimedContentSnapshot> {
   if (grant.mode === "timed") return grant;
   const courses = grant.mode === "scoped" ? grant.courses.map(c => ({ courseId: c.courseId, courseSlug: c.courseSlug, lessonIds: c.lessonIds }))
@@ -120,7 +120,7 @@ export function validateBundleInput(input: BundleInput) {
   if (input.seminarOfferCode !== undefined) {
     if (input.seminarOfferCode !== SEMINAR_OFFER_CODE) throw new CohortCheckoutError("方案代碼無效");
     // Single-course cards may take a discount code on top of the seminar price; the big package may not.
-    if (input.partnerCode?.trim() && input.bundleOfferCode !== undefined) throw new CohortCheckoutError("大學陪跑班已是優惠價，不可再併用優惠碼");
+    if (input.partnerCode?.trim() && input.bundleOfferCode !== undefined) throw new CohortCheckoutError("AI 大學全修班已是優惠價，不可再併用優惠碼");
   }
   if (input.items.length >= 2 && !input.bundleOfferCode &&
     !input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(c=>c===i.planCode)) && input.partnerCode?.trim()) throw new CohortCheckoutError("雙課優惠不可與優惠碼併用");
@@ -128,9 +128,9 @@ export function validateBundleInput(input: BundleInput) {
   if (input.installment !== undefined && (!Number.isSafeInteger(input.installment) || input.installment <= 0)) throw new CohortCheckoutError("分期期數無效");
   if (["stripe", "airwallex"].includes(input.gateway) && input.installment) throw new CohortCheckoutError("此金流不支援分期");
   if (input.gateway !== "newebpay" && method && !["card", "credit"].includes(method)) throw new CohortCheckoutError("此金流不支援所選付款方式");
-  // 12 months is offered for 大學陪跑班 alone: a seminar order with a bundle code is that plan or is refused.
+  // 12 months is offered for AI 大學全修班 alone: a seminar order with a bundle code is that plan or is refused.
   const university = input.seminarOfferCode !== undefined && input.bundleOfferCode !== undefined;
-  if (input.installment === 12 && !(input.gateway === "ecpay" && university)) throw new CohortCheckoutError("只有大學陪跑班可用綠界分 12 期，其他方案請選 3 或 6 期");
+  if (input.installment === 12 && !(input.gateway === "ecpay" && university)) throw new CohortCheckoutError("只有 AI 大學全修班可用綠界分 12 期，其他方案請選 3 或 6 期");
   if (input.gateway === "ecpay" && input.installment && ![3, 6, 12].includes(input.installment)) throw new CohortCheckoutError("綠界僅支援 3 或 6 期");
   if (input.gateway === "pay4u" && input.installment && input.installment !== 3) throw new CohortCheckoutError("Pay4U 僅支援 3 期");
   if (input.gateway === "newebpay" && input.installment && (! [3, 6].includes(input.installment) || (method && !["credit", "card"].includes(method)))) throw new CohortCheckoutError("分期付款條件無效");
@@ -311,7 +311,7 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
     ? await reserveDiscount(tx, input.partnerCode, items[0].onlineAmountTwd, staffBundle?.code ?? items[0].planCode) : null;
   if (partner) items[0].onlineAmountTwd = partner.finalPrice;
   // What a seminar plan adds to its main course, each its own line at 0: 中學班 includes 小學班;
-  // 大學陪跑班 includes the courses the admin ticked, for one year like the rest of that plan.
+  // AI 大學全修班 includes the courses the admin ticked, for one year like the rest of that plan.
   if (seminarKind === "middle") items.push(await seminarGiftItem(tx, STARTER_COURSE, false));
   if (seminar && seminarKind === "bundle") {
     for (const slug of seminar.giftCourseSlugs) items.push(await seminarGiftItem(tx, slug, true));
@@ -329,7 +329,6 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   const checkoutData = { ...(consent ? { attendanceConsent: consent } : {}),
     ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
     ...(seminar ? { seminarOffer: seminarKind } : {}),
-    ...(seminarKind === "bundle" ? { coaching: SEMINAR_COACHING } : {}),
     source: input.source ?? null, referralCode: input.referralCode ?? null, contractVersion: input.contractVersion, partner,
     paymentMethod: input.paymentMethod ?? null, installment: input.installment ?? null };
   const [order] = await tx.insert(ordersTable).values({ userId: user.id, orderNumber: reference,

@@ -9,7 +9,7 @@ type CardId = "starter" | "middle" | "entrepreneur" | "staff" | "bundle";
 type SeminarOffer = { enabled: boolean; starterPriceTwd: number; middlePriceTwd: number; entrepreneurPriceTwd: number; staffPriceTwd: number; bundlePriceTwd: number; giftCourseSlugs: string[]; giftChoices: Gift[];
   hiddenCards: CardId[]; starter?: { available?: boolean } | null; middle?: { available?: boolean } | null };
 const CARDS: { id: CardId; label: string }[] = [
-  { id: "starter", label: "小學班" }, { id: "middle", label: "中學班" }, { id: "entrepreneur", label: "AI 創業家" }, { id: "staff", label: "AI 超級員工" }, { id: "bundle", label: "大學陪跑班" },
+  { id: "starter", label: "小學班" }, { id: "middle", label: "中學班" }, { id: "entrepreneur", label: "AI 創業家" }, { id: "staff", label: "AI 超級員工" }, { id: "bundle", label: "AI 大學全修班" },
 ];
 
 const PAGE_PATH = "/seminar-offer";
@@ -22,7 +22,7 @@ function parse(data: unknown): SeminarOffer {
   return offer as SeminarOffer;
 }
 
-/** 說明會限定方案：各方案的價格與顯示／隱藏、大學陪跑班含哪些課、開關。只影響 /seminar-offer 這一頁的訂單。 */
+/** 說明會限定方案：各方案的價格與顯示／隱藏、AI 大學全修班含哪些課、開關。只影響 /seminar-offer 這一頁的訂單。 */
 export function SeminarOfferPanel() {
   const [offer, setOffer] = useState<SeminarOffer | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -91,8 +91,8 @@ export function SeminarOfferPanel() {
       <CardHeader>
         <CardTitle className="text-lg">說明會限定方案（收單頁）</CardTitle>
         <p className="mt-1 text-sm text-muted-foreground">
-          說明會結束後給學員的收單頁，可賣小學班、中學班、大學陪跑班，另外還有單買的 AI 創業家、AI 超級員工，下面可以決定哪幾個要顯示。這裡的價格<b>只在這一頁生效</b>，
-          官網售價與原本的結帳頁都不會變。小學班、中學班與大學陪跑班不能再用優惠碼；已購課學員買 AI 超級員工時，若原本的學員價更低，會用學員價。
+          說明會結束後給學員的收單頁，可賣小學班、中學班、AI 大學全修班，另外還有單買的 AI 創業家、AI 超級員工，下面可以決定哪幾個要顯示。這裡的價格<b>只在這一頁生效</b>，
+          官網售價與原本的結帳頁都不會變。小學班、中學班與 AI 大學全修班不能再用優惠碼；已購課學員買 AI 超級員工時，若原本的學員價更低，會用學員價。
         </p>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <span className="rounded bg-muted px-2 py-1 font-mono text-xs" data-testid="text-seminar-offer-url">{PAGE_PATH}</span>
@@ -116,7 +116,7 @@ export function SeminarOfferPanel() {
               {field("seminar-offer-middle", "中學班（TWD 元）", middle, setMiddle, "開通中學班課程與小學班，兩班各一張選課券。")}
               {field("seminar-offer-entrepreneur", "AI 創業家（TWD 元）", entrepreneur, setEntrepreneur, "單買 AI 創業家的價格。")}
               {field("seminar-offer-staff", "AI 超級員工（TWD 元）", staff, setStaff, "單買 AI 超級員工的價格，實體與直播同價。")}
-              {field("seminar-offer-bundle", "大學陪跑班（TWD 元）", bundle, setBundle, "AI 創業家＋AI 超級員工，加上下面勾選的課程；線上課看一年。12 次陪跑會議由工作人員登記。")}
+              {field("seminar-offer-bundle", "AI 大學全修班（TWD 元）", bundle, setBundle, "AI 創業家＋AI 超級員工，加上下面勾選的課程；線上課看一年。AI 超級大禮包由工作人員發送。")}
             </div>
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">頁面上顯示的方案</legend>
@@ -142,7 +142,7 @@ export function SeminarOfferPanel() {
               )}
             </fieldset>
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">大學陪跑班另外包含的課程</legend>
+              <legend className="text-sm font-medium">AI 大學全修班另外包含的課程</legend>
               {offer.giftChoices.map((gift) => (
                 <label key={gift.slug} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" className="h-4 w-4" checked={gifts.includes(gift.slug)} disabled={saving} data-testid={`checkbox-seminar-gift-${gift.slug}`}

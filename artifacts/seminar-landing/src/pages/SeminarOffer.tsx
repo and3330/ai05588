@@ -16,7 +16,6 @@ type Single = { planCode: string; title: string; voucherMode: Mode };
 type Offer = { enabled: boolean; starterPriceTwd: number; middlePriceTwd: number; entrepreneurPriceTwd: number; staffPriceTwd: number; bundlePriceTwd: number; hiddenCards: Card[];
   // 小學班 and 中學班 are each sold as a class-voucher plan: the course plus one voucher, the date picked after payment.
   starter: Single | null; middle: Single | null;
-  coaching: { meetings: number; days: number };
   gifts: { slug: string; title: string; voucherMode: Mode | null }[] };
 type Pkg = { planCode: string; title: string; deliveryMode: Mode; newStudentPriceTwd: number; alumniPriceTwd: number; isActive: boolean };
 type Catalogue = {
@@ -28,7 +27,7 @@ type Region = "tw" | "intl";
 type Applied = { code: string; discountAmount: number; finalPrice: number; basePrice: number; planCode: string };
 
 const SEMINAR_OFFER_CODE = "seminar";
-/** 大學班 bought alone (not sold on this page): with 小學班 and 中學班 it makes the "分開買" total of 大學陪跑班. */
+/** 大學班 bought alone (not sold on this page): with 小學班 and 中學班 it makes the "分開買" total of AI 大學全修班. */
 const UNIVERSITY_ALONE_TWD = 29800;
 /** What this page calls the courses; the student portal still shows the course's own title. */
 const STAGE_NAME: Record<string, string> = { "ai-starter": "小學班", "ai-middle": "中學班" };
@@ -47,7 +46,7 @@ const GATEWAYS: { region: Region; id: string; gateway: Gateway; paymentMethod?: 
   { region: "tw", id: "newebpay-credit", gateway: "newebpay", paymentMethod: "credit", label: "信用卡一次付清", note: "藍新金流" },
   { region: "tw", id: "ecpay-3", gateway: "ecpay", installment: 3, label: "信用卡分 3 期", note: "綠界，最低 TWD 5,000", min: 5000 },
   { region: "tw", id: "ecpay-6", gateway: "ecpay", installment: 6, label: "信用卡分 6 期", note: "綠界，最低 TWD 5,000", min: 5000 },
-  { region: "tw", id: "ecpay-12", gateway: "ecpay", installment: 12, label: "信用卡分 12 期零利率", note: "綠界，大學陪跑班專用", min: 30000, only: "bundle" },
+  { region: "tw", id: "ecpay-12", gateway: "ecpay", installment: 12, label: "信用卡分 12 期零利率", note: "綠界，AI 大學全修班專用", min: 30000, only: "bundle" },
   { region: "tw", id: "newebpay-atm", gateway: "newebpay", paymentMethod: "atm", label: "ATM 轉帳", note: "藍新金流，取得虛擬帳號後轉帳" },
   { region: "tw", id: "pay4u-3", gateway: "pay4u", installment: 3, label: "無卡分期 3 期", note: "Pay4U，免信用卡，審核後分期" },
   { region: "intl", id: "stripe", gateway: "stripe", label: "Stripe 信用卡", note: "一次付清，以新台幣計價" },
@@ -115,11 +114,9 @@ export default function SeminarOffer() {
       const d = staff.data, policy = d.attendancePolicy, ent = d.entrepreneurOffer, live = d.monthlyLiveOffer;
       const single = (raw: any, name: string): Single | null => raw && raw.available === true && typeof raw.planCode === "string" && raw.planCode && (raw.voucherMode === "physical" || raw.voucherMode === "live")
         ? { planCode: raw.planCode, title: typeof raw.title === "string" && raw.title ? raw.title : name, voucherMode: raw.voucherMode } : null;
-      if (!price(o.coaching?.meetings) || !price(o.coaching?.days)) throw new Error("coaching");
       setOffer({ enabled: o.enabled, starterPriceTwd: o.starterPriceTwd, middlePriceTwd: o.middlePriceTwd, entrepreneurPriceTwd: o.entrepreneurPriceTwd, staffPriceTwd: o.staffPriceTwd, bundlePriceTwd: o.bundlePriceTwd,
         hiddenCards: CARD_IDS.filter((id) => (o.hiddenCards as unknown[]).includes(id)),
         starter: single(o.starter, "小學班"), middle: single(o.middle, "中學班"),
-        coaching: { meetings: o.coaching.meetings, days: o.coaching.days },
         gifts: (o.gifts as { slug: unknown; title: unknown; voucherMode?: unknown }[]).filter((gift) => typeof gift.slug === "string" && typeof gift.title === "string")
           .map((gift) => ({ slug: gift.slug as string, title: gift.title as string, voucherMode: gift.voucherMode === "physical" || gift.voucherMode === "live" ? gift.voucherMode : null })) });
       setCatalogue({
@@ -275,13 +272,13 @@ export default function SeminarOffer() {
     { id: "starter", name: "小學班", price: offer.starterPriceTwd, publicPrice: 0,
       lines: [`${MODE_LABEL[starterMode]} 3 小時（選課券一張，日期付款後再選）`, "5 堂線上課程，付款後立即開通"] },
     { id: "middle", name: "中學班", price: offer.middlePriceTwd, publicPrice: 0,
-      lines: ["學會用 AI 助理，做出自己的一頁式網站", "中學班線上課程（陸續開放）", `${MODE_LABEL[middleMode]}選課券一張（日期付款後再選）`, `送小學班（價值 ${twd(offer.starterPriceTwd)}）`] },
+      lines: ["學會用 AI 助理，做出自己的一頁式網站", "線上課 8 小時（陸續開放）", `${MODE_LABEL[middleMode]} 6 小時（選課券一張，日期付款後再選）`, `送小學班（價值 ${twd(offer.starterPriceTwd)}）`] },
     { id: "entrepreneur", name: "AI 創業家", price: offer.entrepreneurPriceTwd, publicPrice: publicEntTwd,
       lines: ["AI 創業家完整線上課程", "付款後立即開通"] },
     { id: "staff", name: "AI 超級員工", price: offer.staffPriceTwd, publicPrice: publicStaffTwd,
       lines: ["AI 超級員工錄播課程一年", "一堂實體課或直播課（日期付款後再選）", "每月直播一年"] },
-    { id: "bundle", name: "大學陪跑班", price: offer.bundlePriceTwd, publicPrice: offer.starterPriceTwd + offer.middlePriceTwd + UNIVERSITY_ALONE_TWD, best: true,
-      lines: [`${offer.coaching.days} 天內 ${offer.coaching.meetings} 次陪跑會議（工作人員會跟你約時間）`, "大學班：AI 創業家網站課、AI 超級員工", `共 ${bundleVouchers} 張選課券，日期付款後再選`, "線上課可以看一年", "每月直播一年", "可用信用卡分 12 期零利率"] },
+    { id: "bundle", name: "AI 大學全修班", price: offer.bundlePriceTwd, publicPrice: offer.starterPriceTwd + offer.middlePriceTwd + UNIVERSITY_ALONE_TWD, best: true,
+      lines: ["送 AI 超級大禮包", "大學班：AI 創業家網站課、AI 超級員工", `共 ${bundleVouchers} 張選課券，日期付款後再選`, "線上課可以看一年", "老師 1 對 1 諮詢 30 分鐘", "終身 LINE 社群討論", "每月直播一年", "可用信用卡分 12 期零利率"] },
   ] : [];
   const cards = allCards.filter((entry) => !offer!.hiddenCards.includes(entry.id));
   const countText = ["", "", "兩個", "三個", "四個", "五個"][cards.length] ?? "";
@@ -510,7 +507,7 @@ export default function SeminarOffer() {
                           </div>
                         )}
                         {card === "bundle" && (
-                          <div className="flex items-baseline justify-between text-muted-foreground"><span>{offer.coaching.days} 天內 {offer.coaching.meetings} 次陪跑會議</span><span>已含</span></div>
+                          <div className="flex items-baseline justify-between text-muted-foreground"><span>AI 超級大禮包</span><span>已含</span></div>
                         )}
                         {(card === "starter" || card === "middle") && offer.starter && (
                           <p className="text-xs text-muted-foreground">小學班在學員後台的課名是「{offer.starter.title}」。</p>

@@ -633,7 +633,7 @@ test("seminar page sells 小學班 at its own price with a class voucher; hidden
   });
 });
 
-test("seminar page sells 中學班 with 小學班, and 大學陪跑班 with everything for one year (rollback)",async()=>{
+test("seminar page sells 中學班 with 小學班, and AI 大學全修班 with everything for one year (rollback)",async()=>{
   const {STAFF_PACKAGE_CODES}=await import("./staffPackageCatalog");
   const {STAFF_ATTENDANCE_POLICY}=await import("./staffAttendancePolicy");
   const {seedCourses}=await import("../seed-courses");
@@ -684,11 +684,11 @@ test("seminar page sells 中學班 with 小學班, and 大學陪跑班 with ever
       assert.equal(enrolled.length,1,`${slug} is opened`);
     }
 
-    // 大學陪跑班: 39,800, five courses for one year, three vouchers, the meetings on the order.
+    // AI 大學全修班: 39,800, five courses for one year, three vouchers, the meetings on the order.
     const university=await reserveCourseBundle(tx,{...base(1),seminarOfferCode:"seminar",bundleOfferCode:"entrepreneur-staff-physical",
       attendanceConsent:true,attendancePolicyVersion:STAFF_ATTENDANCE_POLICY.version,items:[{planCode:STAFF_PACKAGE_CODES.physical},{planCode:"ai-staff-monthly-live-year"}]});
     assert.equal(university.amountTwd,39800);
-    // 12 months: ECPay and 大學陪跑班 only.
+    // 12 months: ECPay and AI 大學全修班 only.
     const uni={seminarOfferCode:"seminar",bundleOfferCode:"entrepreneur-staff-physical",attendanceConsent:true,attendancePolicyVersion:STAFF_ATTENDANCE_POLICY.version,items:[{planCode:STAFF_PACKAGE_CODES.physical},{planCode:"ai-staff-monthly-live-year"}]};
     const twelve=await reserveCourseBundle(tx,{...base(2),...uni,gateway:"ecpay",installment:12});
     assert.equal(twelve.amountTwd,39800); assert.equal(twelve.checkoutData.installment,12);
@@ -698,8 +698,8 @@ test("seminar page sells 中學班 with 小學班, and 大學陪跑班 with ever
     await assert.rejects(reserveCourseBundle(tx,{...base(2),gateway:"ecpay",installment:12,seminarOfferCode:"seminar",bundleOfferCode:"entrepreneur-staff-physical",items:middleItems}),/內容不符/);
     // 中學班 keeps 3 and 6.
     assert.equal((await reserveCourseBundle(tx,{...base(2),gateway:"ecpay",installment:6,seminarOfferCode:"seminar",items:middleItems})).amountTwd,18800); assert.equal(university.discountTwd,0);
-    assert.match(university.items[0].planTitle,/大學陪跑班/);
-    assert.deepEqual(university.checkoutData.coaching,{meetings:12,days:180});
+    assert.match(university.items[0].planTitle,/AI 大學全修班/);
+    assert.equal(university.checkoutData.coaching,undefined,"no coaching meetings are sold");
     assert.deepEqual(await settle(university),["ai-middle","ai-staff-gorkbot","ai-starter"]);
     const rights=(await tx.select().from(s.timedCourseAccessTable).where(eq(s.timedCourseAccessTable.userId,users[1].id))).filter(r=>r.kind==="recordings");
     for (const slug of ["ai-starter","ai-middle","ai-video","vibecoding","ai-staff-gorkbot"]) {

@@ -5,7 +5,7 @@ import { STAFF_PACKAGE_CODES } from "./staffPackageCatalog";
  * They apply only to orders that ask for them by code, from the page /seminar-offer;
  * the public prices and the shared checkout are untouched. Pure rules, no database.
  */
-// v2: the three plans of 2026-12-27 (小學班／中學班／大學陪跑班). The first version's row
+// v2: the three plans of 2026-12-27 (小學班／中學班／AI 大學全修班). The first version's row
 // ("seminar_offer", 2,000 and 18,800 for other contents) must never price these plans.
 export const SEMINAR_OFFER_KEY = "seminar_offer_v2";
 export const SEMINAR_OFFER_CODE = "seminar";
@@ -16,14 +16,12 @@ const MONTHLY_LIVE_PLAN = "ai-staff-monthly-live-year";
 export const SEMINAR_GIFT_COURSES = ["ai-starter", "ai-middle", "ai-video"] as const;
 /** 中學班: sold only here, as its class-voucher plan (online course plus one in-person class). */
 export const MIDDLE_COURSE = "ai-middle";
-/** 大學陪跑班's meetings. The site does not count them; staff read this from the order. */
-export const SEMINAR_COACHING = { meetings: 12, days: 180 } as const;
-/** starter = 小學班 (the ai-starter course), middle = 中學班, bundle = 大學陪跑班. */
+/** starter = 小學班 (the ai-starter course), middle = 中學班, bundle = AI 大學全修班. */
 export type SeminarCard = "starter" | "middle" | "entrepreneur" | "staff" | "bundle";
 export const SEMINAR_CARDS: readonly SeminarCard[] = ["starter", "middle", "entrepreneur", "staff", "bundle"];
 /** What the order is called for the cards whose stored plan title says something else. */
 export const SEMINAR_PLAN_TITLES: Partial<Record<SeminarCard, string>> = {
-  starter: "小學班", middle: "中學班", bundle: "大學陪跑班（180 天內 12 次陪跑會議）",
+  starter: "小學班", middle: "中學班", bundle: "AI 大學全修班（送 AI 超級大禮包）",
 };
 export const SEMINAR_OFFER_DEFAULTS = {
   enabled: true, starterPriceTwd: 2980, middlePriceTwd: 18800, entrepreneurPriceTwd: 8800, staffPriceTwd: 12800, bundlePriceTwd: 39800,

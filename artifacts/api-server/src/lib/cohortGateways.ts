@@ -60,7 +60,7 @@ export async function createCohortGatewayCheckout(input: CohortGatewayCheckoutIn
     const cfg = getEcpayPaymentConfig();
     if (!cfg.configured) throw new Error("ECPay is not configured");
     if (input.installment && ![3, 6, 12].includes(input.installment)) throw new Error("ECPay supports 3, 6 or 12 installments");
-    // 12 is for 大學陪跑班 only (checked at the order); no plan under this amount may reach it.
+    // 12 is for AI 大學全修班 only (checked at the order); no plan under this amount may reach it.
     if (input.installment === 12 && amountTwd < 30000) throw new Error("ECPay 12 installments need at least NT$30,000");
     if (input.installment && amountTwd < 5000) throw new Error("ECPay installment minimum is NT$5,000");
     const fields: Record<string, string> = {
