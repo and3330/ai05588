@@ -41,8 +41,9 @@ export async function redeemCourseSeat(tx: Tx, userId: number, seatId: string, c
     if (!bundle || bundle.paymentStatus !== "paid") throw new CohortCheckoutError("套裝尚未付款完成", 409);
     if (!item || !item.includesPhysicalClass) throw new CohortCheckoutError("選班資格與原訂單不符", 409);
   }
-  // Only explicitly admin-issued universal vouchers may choose either mode.
-  const universal = ["admin","upsell"].includes(seat.source) && seat.deliveryMode === "any";
+  // A purchased universal voucher must match the paid middle offer snapshot above.
+  const universal = seat.deliveryMode === "any" && (["admin","upsell"].includes(seat.source) ||
+    (bundle?.checkoutData.seminarOffer === "middle" && item?.courseSlug === "ai-staff-gorkbot"));
   if (cohort.courseId !== seat.courseId || (!universal && cohort.deliveryMode !== seat.deliveryMode)) throw new CohortCheckoutError("請選擇套裝對應的課程與授課方式");
   const now = new Date();
   if (cohort.status !== "open" || cohort.signupDeadline <= now || !cohort.sessions.length ||

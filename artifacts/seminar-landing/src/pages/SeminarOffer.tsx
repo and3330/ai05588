@@ -14,7 +14,7 @@ type Card = "starter" | "middle" | "entrepreneur" | "staff" | "bundle";
 const CARD_IDS: readonly Card[] = ["starter", "middle", "entrepreneur", "staff", "bundle"];
 type Single = { planCode: string; title: string; voucherMode: Mode };
 type Offer = { enabled: boolean; starterPriceTwd: number; middlePriceTwd: number; entrepreneurPriceTwd: number; staffPriceTwd: number; bundlePriceTwd: number; hiddenCards: Card[];
-  // 小學班 and 中學班 are each sold as a class-voucher plan: the course plus one voucher, the date picked after payment.
+  // Both use class plan codes. The middle offer swaps its own voucher for a staff voucher.
   starter: Single | null; middle: Single | null;
   gifts: { slug: string; title: string; voucherMode: Mode | null }[] };
 type Pkg = { planCode: string; title: string; deliveryMode: Mode; newStudentPriceTwd: number; alumniPriceTwd: number; isActive: boolean };
@@ -135,6 +135,7 @@ export default function SeminarOffer() {
   const available: Record<Card, boolean> = { starter: !!offer?.starter, middle: !!offer?.middle, entrepreneur: !!catalogue?.entrepreneur, staff: staffReady, bundle: staffReady };
   const pkg = packages.find((pack) => pack.deliveryMode === mode);
   const needsMode = card === "staff" || card === "bundle";
+  const needsConsent = needsMode || card === "middle";
   const alumni = !!user && !!catalogue?.isAlumni;
   // Same rule as the server: a returning student keeps their own package price when it is lower.
   const staffPriceFor = (pack: Pkg | undefined) => !offer ? 0
@@ -209,8 +210,8 @@ export default function SeminarOffer() {
     if (!gateway) return "請選擇付款方式";
     if (gateway.only && gateway.only !== card) return `${gateway.label}不適用此方案，請選擇其他付款方式`;
     if (gateway.min && expected < gateway.min) return `${gateway.label}最低金額為 ${twd(gateway.min)}，請選擇其他付款方式`;
-    if (needsMode && !catalogue.policy) return "參加條款載入失敗，請重新整理後再付款";
-    if (needsMode && !consent) return "請勾選同意 AI 超級員工的參加條款";
+    if (needsConsent && !catalogue.policy) return "參加條款載入失敗，請重新整理後再付款";
+    if (needsConsent && !consent) return "請勾選同意 AI 超級員工的參加條款";
     if (!agreed) return "請閱讀並同意購課合約";
     return null;
   }
@@ -241,7 +242,7 @@ export default function SeminarOffer() {
           name: user ? user.name : name.trim(), email: user ? user.email : email.trim(), password: user ? undefined : password, phone,
           partnerCode: code ? code.code : undefined,
           contractVersion: CONTRACT_VERSION, referralCode: localStorage.getItem("referral_code") || undefined, source: withAiReferral(`seminar_offer:${card}`),
-          ...(needsMode ? { attendanceConsent: true, attendancePolicyVersion: catalogue!.policy!.version } : {}),
+          ...(needsConsent ? { attendanceConsent: true, attendancePolicyVersion: catalogue!.policy!.version } : {}),
         }),
       });
       const data = await readJson(response);
@@ -267,12 +268,11 @@ export default function SeminarOffer() {
     return gift.voucherMode ? `${name}（含${MODE_LABEL[gift.voucherMode]}選課券一張）` : name;
   };
   const starterMode = offer?.starter?.voucherMode ?? "physical";
-  const middleMode = offer?.middle?.voucherMode ?? "physical";
   const allCards: { id: Card; name: string; price: number; publicPrice: number; lines: string[]; best?: boolean }[] = offer ? [
     { id: "starter", name: "小學班", price: offer.starterPriceTwd, publicPrice: 0,
       lines: [`${MODE_LABEL[starterMode]} 3 小時（選課券一張，日期付款後再選）`, "5 堂線上課程，付款後立即開通"] },
     { id: "middle", name: "中學班", price: offer.middlePriceTwd, publicPrice: 0,
-      lines: ["學會用 AI 助理，做出自己的一頁式網站", "線上課 8 小時（陸續開放）", `${MODE_LABEL[middleMode]} 6 小時（選課券一張，日期付款後再選）`, `送小學班（價值 ${twd(offer.starterPriceTwd)}）`] },
+      lines: ["打造自己的超級 AI 小幫手", "中學班線上課 8 小時（陸續開放）", "付款後自動開通 AI 超級員工線上課一年", `送小學班（價值 ${twd(offer.starterPriceTwd)}），含${MODE_LABEL[starterMode]}選課券 1 張`, "員工班通用選課券 1 張（一年內實體或直播擇一）"] },
     { id: "entrepreneur", name: "AI 創業家", price: offer.entrepreneurPriceTwd, publicPrice: publicEntTwd,
       lines: ["AI 創業家完整線上課程", "付款後立即開通"] },
     { id: "staff", name: "AI 超級員工", price: offer.staffPriceTwd, publicPrice: publicStaffTwd,
@@ -463,7 +463,7 @@ export default function SeminarOffer() {
                             <p className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground" data-testid="text-seminar-code-bundle">此方案已是最優惠價格，不適用優惠碼。</p>
                           )}
                           <details className="rounded-xl border border-border p-3 text-sm"><summary className="cursor-pointer font-bold">購課合約（{CONTRACT_VERSION}）</summary><div className="mt-3 max-h-64 overflow-auto"><PurchaseAgreementContent /></div></details>
-                          {needsMode && (catalogue.policy ? (
+                          {needsConsent && (catalogue.policy ? (
                             <label className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3" data-testid="label-seminar-attendance">
                               <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-primary" checked={consent} onChange={(e) => { setConsent(e.target.checked); setError(""); }} data-testid="checkbox-seminar-attendance" />
                               <span className="text-xs leading-relaxed text-sky-950"><b>AI 超級員工參加條款：</b>{catalogue.policy.text}</span>
@@ -502,7 +502,8 @@ export default function SeminarOffer() {
                         )}
                         {card === "middle" && (
                           <div className="space-y-1.5 text-muted-foreground" data-testid="text-seminar-middle-included">
-                            <div className="flex items-baseline justify-between"><span>含{MODE_LABEL[middleMode]}選課券一張</span><span>已含</span></div>
+                            <div className="flex items-baseline justify-between"><span>AI 超級員工線上課一年</span><span>免費</span></div>
+                            <div className="flex items-baseline justify-between"><span>員工班通用選課券 1 張（一年內實體或直播擇一）</span><span>已含</span></div>
                             <div className="flex items-baseline justify-between"><span>小學班（含{MODE_LABEL[starterMode]}選課券一張）</span><span>免費</span></div>
                           </div>
                         )}

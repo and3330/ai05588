@@ -113,7 +113,7 @@ export function SeminarOfferPanel() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {field("seminar-offer-starter", "小學班（TWD 元）", starter, setStarter, "開通 AI 小學課程，另含一張選課券，學員付款後到後台選梯次。")}
-              {field("seminar-offer-middle", "中學班（TWD 元）", middle, setMiddle, "開通中學班課程與小學班，兩班各一張選課券。")}
+              {field("seminar-offer-middle", "中學班（TWD 元）", middle, setMiddle, "開通中學班、小學班與 AI 超級員工線上課（一年）。共 2 張券：小學班 1 張、員工班通用券 1 張（實體或直播擇一）。")}
               {field("seminar-offer-entrepreneur", "AI 創業家（TWD 元）", entrepreneur, setEntrepreneur, "單買 AI 創業家的價格。")}
               {field("seminar-offer-staff", "AI 超級員工（TWD 元）", staff, setStaff, "單買 AI 超級員工的價格，實體與直播同價。")}
               {field("seminar-offer-bundle", "AI 大學全修班（TWD 元）", bundle, setBundle, "AI 創業家＋AI 超級員工，加上下面勾選的課程；線上課看一年。AI 超級大禮包由工作人員發送。")}
@@ -137,7 +137,7 @@ export function SeminarOfferPanel() {
               )}
               {!hidden.includes("middle") && offer.middle?.available !== true && (
                 <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="seminar-offer-middle-warning">
-                  中學班目前無法在這一頁販售：需要上架中、含選課券的中學班方案，而且AI 小學也要有含選課券的方案。請到方案管理確認。
+                  中學班目前無法在這一頁販售：需要上架中、含選課券的中學班方案，小學班的選課券方案，以及 AI 超級員工課程與錄播設定。請到方案管理確認。
                 </p>
               )}
             </fieldset>

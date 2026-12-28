@@ -14,14 +14,14 @@ export const SEMINAR_ENTREPRENEUR_PLAN = "vibe02";
 const MONTHLY_LIVE_PLAN = "ai-staff-monthly-live-year";
 /** Courses that can come free with the big package. */
 export const SEMINAR_GIFT_COURSES = ["ai-starter", "ai-middle", "ai-video"] as const;
-/** 中學班: sold only here, as its class-voucher plan (online course plus one in-person class). */
+/** 中學班: sold only here, using its original plan code. The class voucher now belongs to staff. */
 export const MIDDLE_COURSE = "ai-middle";
 /** starter = 小學班 (the ai-starter course), middle = 中學班, bundle = AI 大學全修班. */
 export type SeminarCard = "starter" | "middle" | "entrepreneur" | "staff" | "bundle";
 export const SEMINAR_CARDS: readonly SeminarCard[] = ["starter", "middle", "entrepreneur", "staff", "bundle"];
 /** What the order is called for the cards whose stored plan title says something else. */
 export const SEMINAR_PLAN_TITLES: Partial<Record<SeminarCard, string>> = {
-  starter: "小學班", middle: "中學班", bundle: "AI 大學全修班（送 AI 超級大禮包）",
+  starter: "小學班", middle: "中學班｜打造自己的超級 AI 小幫手", bundle: "AI 大學全修班（送 AI 超級大禮包）",
 };
 export const SEMINAR_OFFER_DEFAULTS = {
   enabled: true, starterPriceTwd: 2980, middlePriceTwd: 18800, entrepreneurPriceTwd: 8800, staffPriceTwd: 12800, bundlePriceTwd: 39800,

@@ -60,6 +60,18 @@ export async function seminarGiftPlan(tx: Tx | typeof db, slug: string) {
   return { course: course?.isActive ? course : null, plan: plan ?? null,
     voucherMode: voucherPlan ? voucherPlan.seatDeliveryMode as "physical" | "live" : null };
 }
+/** Borrow the staff package catalogue ID, not its price, monthly live gift or fixed mode. */
+export async function middleStaffGift(tx: Tx | typeof db): Promise<CourseBundleItem | null> {
+  const [plan] = await tx.select().from(productPlansTable).where(eq(productPlansTable.code, STAFF_PACKAGE_CODES.physical));
+  const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, "ai-staff-gorkbot"));
+  if (!course?.isActive || !plan?.grantsCourseCodes.includes(course.slug) || !(await readStaffContent(tx)).version) return null;
+  const grant = await timedSnapshot(tx, plan.code, "recordings", false);
+  return { planId: plan.id, planCode: plan.code, planTitle: "贈送｜AI 超級員工線上課一年＋通用選課券一張",
+    courseSlug: course.slug, courseTitle: course.title, contentAccessKind: "recordings", contentValidityMonths: 12,
+    seatDeliveryMode: "any", seatValidityMonths: 12, includesPhysicalClass: true,
+    onlineAmountTwd: 0, physicalAmountTwd: 0, addonAmountTwd: 0, addons: [],
+    cohortId: null, registrationId: null, grant, cohort: null };
+}
 /** The same course rights, but for one year (AI 大學全修班's online courses can be watched for a year). */
 async function yearOf(tx: Tx, grant: CourseGrantSnapshot): Promise<TimedContentSnapshot> {
   if (grant.mode === "timed") return grant;
@@ -166,13 +178,14 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   const seminarBundle = { enabled: true, priceTwd: seminar?.bundlePriceTwd ?? null };
   const staffBundle = resolveStaffBundle(input.bundleOfferCode, input.items,
     seminarKind === "bundle" ? { physical: seminarBundle, live: seminarBundle } : bundlePricing.config);
-  const needsAttendanceConsent = input.items.some(i => Object.values(STAFF_PACKAGE_CODES).some(code => code === i.planCode));
+  const needsAttendanceConsent = includesStaffGift || seminarKind === "middle";
   if (needsAttendanceConsent && !hasCurrentAttendanceConsent(input)) {
     throw new CohortCheckoutError("請勾選並確認最新的實體名額與線上同步直播參加條款");
   }
   await lockCohortBuyer(tx, input.userId);
   const requestKey = crypto.createHash("sha256").update(JSON.stringify({
     ...(includesStaffGift ? { staffGiftPolicy: "monthly-live-year-v1" } : {}),
+    ...(seminarKind === "middle" ? { middlePolicy: "staff-recordings-any-v1" } : {}),
     pricingVersion: pricing.version,
     ...(needsAttendanceConsent ? { attendancePolicyVersion: input.attendancePolicyVersion } : {}),
     ...(staffBundle ? { bundleOfferCode: staffBundle.code, bundlePriceTwd: staffBundle.priceTwd } : {}),
@@ -312,7 +325,20 @@ export async function reserveCourseBundle(tx: Tx, input: BundleInput): Promise<B
   if (partner) items[0].onlineAmountTwd = partner.finalPrice;
   // What a seminar plan adds to its main course, each its own line at 0: 中學班 includes 小學班;
   // AI 大學全修班 includes the courses the admin ticked, for one year like the rest of that plan.
-  if (seminarKind === "middle") items.push(await seminarGiftItem(tx, STARTER_COURSE, false));
+  if (seminarKind === "middle") {
+    const middle = items[0];
+    if (middle.courseSlug !== MIDDLE_COURSE || middle.cohortId || !starterGift?.voucherMode) {
+      throw new CohortCheckoutError("中學班方案或小學班選課券設定不完整", 409);
+    }
+    // Only the standalone middle offer swaps its seat. The full bundle keeps its original seat.
+    middle.courseTitle = "AI 大學中學班";
+    middle.includesPhysicalClass = false;
+    delete middle.seatDeliveryMode;
+    delete middle.seatValidityMonths;
+    const staff = await middleStaffGift(tx);
+    if (!staff) throw new CohortCheckoutError("AI 超級員工課程尚未設定完成，暫時無法付款", 409);
+    items.push(await seminarGiftItem(tx, STARTER_COURSE, false), staff);
+  }
   if (seminar && seminarKind === "bundle") {
     for (const slug of seminar.giftCourseSlugs) items.push(await seminarGiftItem(tx, slug, true));
   }
@@ -418,8 +444,10 @@ export async function finalizeBundlePaymentInTransaction(tx: Tx, input: CohortPa
   // All fulfillment is in this transaction; any missing grant/service rolls every write back.
   for (const item of row.items) await grantCoursesFromSnapshot(row.userId,item.grant as CourseGrantSnapshot,`${row.gateway}:bundle:${row.reference}`,null,tx);
   for (const item of row.items.filter(i => i.seatDeliveryMode)) {
+    const middleStaffSeat = row.checkoutData.seminarOffer === "middle" && item.courseSlug === "ai-staff-gorkbot" &&
+      item.seatDeliveryMode === "any" && item.seatValidityMonths === 12 && !item.registrationId;
     if (!item.includesPhysicalClass ||
-      !["physical", "live"].includes(item.seatDeliveryMode!)) throw new CohortCheckoutError("套裝選班權益快照無效", 409);
+      (!middleStaffSeat && !["physical", "live"].includes(item.seatDeliveryMode!))) throw new CohortCheckoutError("套裝選班權益快照無效", 409);
     const [course] = await tx.select().from(coursesTable).where(eq(coursesTable.slug, item.courseSlug));
     if (!course) throw new CohortCheckoutError("套裝課程不存在", 409);
     await tx.insert(courseSeatEntitlementsTable).values({

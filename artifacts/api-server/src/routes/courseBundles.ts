@@ -5,7 +5,7 @@ import { db } from "@workspace/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { usersTable, courseBundlesTable as bundles, commerceSettingsTable, coursesTable, productsTable } from "@workspace/db/schema";
 import { CohortCheckoutError } from "../lib/cohortCommerce";
-import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, readSeminarOffer, seminarGiftPlan, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
+import { partyOrderSummary, revokePartyOrder, reserveCourseBundle, validateBundleInput, readDualCourseOffer, readSeminarOffer, seminarGiftPlan, middleStaffGift, multiCourseDiscountTwd, MAX_ORDER_COURSES, refreshBundle, attachBundleCheckout, failBundleCheckout, type Bundle } from "../lib/courseBundleCommerce";
 import { starterAddonTerms } from "../lib/multiCoursePricing";
 import { SEMINAR_OFFER_KEY, SEMINAR_GIFT_COURSES, SEMINAR_PLAN_TITLES, MIDDLE_COURSE, type SeminarCard, validSeminarPrice, validSeminarGifts, validSeminarHidden } from "../lib/seminarOffer";
 import { STARTER_COURSE } from "../lib/multiCoursePricing";
@@ -79,9 +79,13 @@ async function seminarOfferPayload() {
       available: !!(s.course && s.plan && s.voucherMode && s.plan.isActive && product?.isActive && product.currency.toUpperCase() === "TWD") };
   };
   const [starter,middle] = [await single(STARTER_COURSE,"AI 大學小學班"),await single(MIDDLE_COURSE,"AI 大學中學班")];
+  const staffReady = middle.available && await middleStaffGift(db).then(Boolean).catch((error) => {
+    console.error("Middle offer staff configuration unavailable", error instanceof Error ? error.name : "error");
+    return false;
+  });
   return { ...offer, gifts, starter,
     // 中學班 includes 小學班, so it is closed too while 小學班's course cannot be given.
-    middle: {...middle, available: middle.available && !!starter.voucherMode},
+    middle: {...middle, available: middle.available && !!starter.voucherMode && staffReady},
     giftChoices: SEMINAR_GIFT_COURSES.map(slug => ({slug,title:title(slug)})) };
 }
 router.get("/seminar-offer",run(async (_req,res) => { res.setHeader("Cache-Control","no-store"); res.json(await seminarOfferPayload()); }));
