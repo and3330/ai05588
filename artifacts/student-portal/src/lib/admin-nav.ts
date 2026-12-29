@@ -45,6 +45,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         children: [
           { href: "/admin/courses", label: "課程中心", roles: AS },
           { href: "/admin/lessons", label: "單元總表（跨課程）", roles: A },
+          { href: "/student-new", label: "新建課後台（試用）", roles: A },
         ],
       },
       {

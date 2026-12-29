@@ -59,6 +59,12 @@ function PageLoader() {
   );
 }
 
+/** Leaves this site for a page of the student portal, which is a separate app on the same domain. */
+function ToStudentPortal({ path }: { path: string }) {
+  useEffect(() => { window.location.replace(`/student-portal${path}${window.location.search}`); }, [path]);
+  return <PageLoader />;
+}
+
 function Router() {
   return (
     <Suspense fallback={<PageLoader />}>
@@ -97,6 +103,8 @@ function Router() {
         <Route path="/seminar" component={SeminarAd} />
         {/* 說明會限定方案：三張卡片的收單頁，只靠連結進來。 */}
         <Route path="/seminar-offer" component={SeminarOffer} />
+        {/* 新建課後台在學員平台裡；只打 /student-new 也帶得過去。 */}
+        <Route path="/student-new">{() => <ToStudentPortal path="/student-new" />}</Route>
         <Route path="/index2" component={Index2} />
         <Route path="/academy">
           {() => <Redirect to={`/${window.location.search}${window.location.hash}`} replace />}

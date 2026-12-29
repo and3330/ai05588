@@ -41,6 +41,7 @@ import { detectCountryFromPhone } from "../lib/phone-country";
 import { FX_RATES_TO_TWD, toTWD, toTaipeiDate, eachDateStr, financeRange, UNKNOWN_PROJECT, SHARED_PROJECT, buildPlanToProjectMap, resolveProject, computeProjectPnl, computeAdRoas, channelFeeFor, channelLabel, computeFinanceSummary, computeChannelPnl, computeCourseStats, computeSourceStats, computeDailyOrders, listIncomeRecords } from "../lib/financeReports";
 import { captureShowcaseScreenshot } from "./board";
 import { requireSameOrigin } from "../lib/require-same-origin";
+import { deleteLessonIfUnused } from "../lib/lessonUsage";
 import { lessonAttachmentError } from "../lib/lessonAttachment";
 import { CreateAdminContentBody, UpdateAdminContentBody } from "@workspace/api-zod";
 
@@ -308,6 +309,15 @@ router.delete("/admin/lessons/:id", requireAdmin, async (req, res) => {
     const id = parseInt(req.params.id as string, 10);
     if (isNaN(id)) {
       res.status(400).json({ message: "無效的課程 ID" });
+      return;
+    }
+
+    // 新建課後台帶這個參數：有學員進度、作業或權限用到就不刪，刪完補齊編號。
+    if (req.query.onlyIfUnused === "1") {
+      const result = await db.transaction((tx) => deleteLessonIfUnused(tx, id));
+      if (result.status === "not_found") res.status(404).json({ message: "找不到這個單元" });
+      else if (result.status === "blocked") res.status(409).json({ code: "LESSON_IN_USE", message: result.message });
+      else res.json({ message: "單元已刪除" });
       return;
     }
 

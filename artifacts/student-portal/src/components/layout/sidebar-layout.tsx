@@ -389,7 +389,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
 
   // Students who type an admin address go back to their dashboard instead of
   // seeing an empty admin page (the API refuses them either way).
-  if (isStudentRole && location.startsWith("/admin")) return <Redirect to="/dashboard" />;
+  if (isStudentRole && (location.startsWith("/admin") || findAdminChild(location))) return <Redirect to="/dashboard" />;
 
   const adminGroups: NavGroup[] = adminNavForRole(user.role).map((g) => ({
     title: g.title,
@@ -648,7 +648,7 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           !isLessonView && "md:pb-4"
         )}>
           <div className={cn("mx-auto", isLessonView ? "max-w-[1600px]" : "max-w-5xl")}>
-            {(user.role === "admin" || user.role === "sub_admin") && location.startsWith("/admin/") && (
+            {(user.role === "admin" || user.role === "sub_admin") && (location.startsWith("/admin/") || findAdminChild(location)) && (
               <AdminSectionNav role={user.role} />
             )}
             {children}
