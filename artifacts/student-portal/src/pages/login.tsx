@@ -9,6 +9,8 @@ import { motion } from "framer-motion";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { BeautifulInput } from "@/components/ui/beautiful-input";
 import { AlertCircle } from "lucide-react";
+import { SocialLoginButtons } from "@/components/social-login-buttons";
+import { socialMessage } from "@/lib/social-login";
 
 // Matches LoginBody schema from API
 const loginSchema = z.object({
@@ -21,6 +23,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export default function Login() {
   const [, setLocation] = useLocation();
   const [apiError, setApiError] = React.useState<string | null>(null);
+  const [socialError] = React.useState(() => socialMessage(window.location.search));
   const queryClient = useQueryClient();
 
   const form = useForm<LoginFormValues>({
@@ -91,6 +94,15 @@ export default function Login() {
             <p className="text-muted-foreground text-lg mb-8">
               登入您的帳號，繼續打造專屬的自動賺錢系統。
             </p>
+
+            {socialError && (
+              <div role="alert" className="mb-6 p-4 rounded-xl bg-destructive/10 text-destructive flex items-center gap-3">
+                <AlertCircle className="w-5 h-5 shrink-0" />
+                <p className="text-base font-medium">{socialError}</p>
+              </div>
+            )}
+
+            <SocialLoginButtons divider="或用 Email 登入" />
 
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <BeautifulInput

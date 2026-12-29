@@ -9,6 +9,7 @@ import { motion } from "framer-motion";
 import { BeautifulButton } from "@/components/ui/beautiful-button";
 import { BeautifulInput } from "@/components/ui/beautiful-input";
 import { Sparkles, AlertCircle } from "lucide-react";
+import { SocialLoginButtons } from "@/components/social-login-buttons";
 
 // Matches RegisterBody schema from API
 const registerSchema = z.object({
@@ -84,6 +85,8 @@ export default function Register() {
             <p className="text-muted-foreground text-lg mb-8">
               免費加入 AI 大學：試看課程、讀知識文章、逛社群討論區，準備好了再買課。
             </p>
+
+            <SocialLoginButtons divider="或用 Email 註冊" />
 
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
               <BeautifulInput
