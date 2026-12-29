@@ -3,7 +3,7 @@ import { Link, Redirect, useLocation } from "wouter";
 import { useGetMe, useLogout, getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Building2, Home, User, CalendarDays } from "lucide-react";
+import { BookOpen, Settings, LogOut, Menu, X, Loader2, Sparkles, Award, Bot, Wand2, Coins, ClipboardList, FileCheck, Wrench, Users, ChevronDown, ChevronLeft, ChevronRight, BarChart3, History, MessageCircle, Video, Smartphone, PieChart, CalendarCheck, Download, Megaphone, FileDown, Gift, Globe, Bell, Brain, HelpCircle, Mail, Receipt, Flame, Tag, Clapperboard, Languages, Home, User, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import { adminNavForRole, findAdminChild } from "@/lib/admin-nav";
@@ -196,7 +196,6 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
   const [hasAiVideoCourse, setHasAiVideoCourse] = React.useState(false);
   const [hasAnyCourse, setHasAnyCourse] = React.useState(false);
   const [coursesLoaded, setCoursesLoaded] = React.useState(false);
-  const [isTaiwan, setIsTaiwan] = React.useState(false);
   const [hasDigitalDownloads, setHasDigitalDownloads] = React.useState(false);
 
   React.useEffect(() => {
@@ -230,10 +229,6 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
         setHasAnyCourse(true);
       })
       .finally(() => setCoursesLoaded(true));
-    fetch("/api/tax-lookup/availability", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : { available: false }))
-      .then((d) => setIsTaiwan(Boolean(d.available)))
-      .catch(() => setIsTaiwan(false));
   }, [user]);
 
   React.useEffect(() => {
@@ -322,9 +317,6 @@ export function SidebarLayout({ children }: SidebarLayoutProps) {
           : [{ href: "/consultation", label: "一對一預約", icon: CalendarCheck }]),
         { href: "/forum", label: "社群討論區", icon: MessageCircle },
         { href: "/faq", label: "常見問答", icon: HelpCircle },
-        ...(isTaiwan
-          ? [{ href: "/enterprise-support", label: "台灣企業轉型輔助", icon: Building2 }]
-          : []),
       ],
     },
     {
